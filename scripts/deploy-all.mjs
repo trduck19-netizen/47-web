@@ -25,6 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { verifyDistAgainstManifest } from './lib/dist-manifest.mjs';
+import { formatLogPathLabel, sanitizeLogText } from './lib/log-sanitizer.mjs';
 
 function getGitMeta() {
   const dirty = spawnSync('git', ['status', '--porcelain'], {
@@ -73,6 +74,8 @@ function runShellStep(label, commandLine) {
       env: {
         ...process.env,
         WRANGLER_SEND_METRICS: 'false',
+        NO_COLOR: '1',
+        FORCE_COLOR: '0',
       },
     }
   );
@@ -136,7 +139,7 @@ function main() {
     if (logFileArg) {
       const target = path.resolve(logFileArg);
       fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.writeFileSync(target, logChunks.join(''), 'utf8');
+      fs.writeFileSync(target, sanitizeLogText(logChunks.join(''), { repoRoot: process.cwd() }), 'utf8');
     }
     process.exit(0);
   }
@@ -159,8 +162,8 @@ function main() {
         manifestVerified = 'false';
       } else {
         writeOut(`\n=== [deploy:all] Verify Full Every-File SHA-256 Dist Manifest ===\n`);
-        writeOut(`DIST_DIR=${deployDistDir}\n`);
-        writeOut(`DIST_MANIFEST_PATH=${path.resolve(manifestArg)}\n`);
+        writeOut(`DIST_DIR=${formatLogPathLabel(deployDistDir, process.cwd(), 'EXTERNAL_DIST')}\n`);
+        writeOut(`DIST_MANIFEST_PATH=${formatLogPathLabel(path.resolve(manifestArg), process.cwd(), 'EXTERNAL_MANIFEST')}\n`);
         const vRes = verifyDistAgainstManifest({
           distDir: deployDistDir,
           manifestPath: manifestArg,
@@ -276,7 +279,7 @@ function main() {
     if (logFileArg) {
       const target = path.resolve(logFileArg);
       fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.writeFileSync(target, logChunks.join(''), 'utf8');
+      fs.writeFileSync(target, sanitizeLogText(logChunks.join(''), { repoRoot: process.cwd() }), 'utf8');
     }
     process.exitCode = exitCode;
   }

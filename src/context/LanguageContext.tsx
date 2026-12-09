@@ -22,6 +22,8 @@ interface LanguageContextType {
   syncLanguageFromUrl: () => string;
   /** Nonce tăng khi người dùng bấm chọn lại đúng ngôn ngữ đang bật (chống DOM stale do trình duyệt tự dịch). */
   localeRenderNonce: number;
+  /** True khi chunk từ điển của ngôn ngữ hiện tại đã sẵn sàng (chặn pre-paint flash tiếng Việt). */
+  isLocaleReady: boolean;
   /**
    * Hàm dịch hỗ trợ cả 2 cách gọi:
    * 1. t('nav.catalog')
@@ -153,6 +155,42 @@ async function loadLocaleChunk(code: string): Promise<any | null> {
 
 export async function preloadLocale(code: string): Promise<void> {
   await loadLocaleChunk(code);
+}
+
+/** Kiểm tra đồng bộ xem từ điển của mã ngôn ngữ đã có sẵn trong bộ nhớ chưa ('vi' luôn sẵn sàng 0ms). */
+export function isLocaleChunkLoaded(code: string | null | undefined): boolean {
+  const cleanCode = String(code || DEFAULT_LANGUAGE).trim().toLowerCase().split(/[-_]/)[0] || DEFAULT_LANGUAGE;
+  return cleanCode === DEFAULT_LANGUAGE || Boolean(dictionaries[cleanCode]);
+}
+
+/**
+ * Chờ nạp xong chunk ngôn ngữ ban đầu trước khi React mount lần đầu (chặn flash tiếng Việt ở /zh, /lo, /th, /ru, /en).
+ * - '/' (vi) trả về ngay tức thì (0ms overhead).
+ * - Có timeout an toàn (mặc định 3500ms) để không bao giờ treo màn hình preloader khi mạng chập chờn.
+ */
+export async function ensureInitialLocaleReady(
+  timeoutMs = 3500,
+  overrides?: { pathname?: string; search?: string }
+): Promise<boolean> {
+  const targetLang = detectInitialLanguage(overrides);
+  if (isLocaleChunkLoaded(targetLang) || Boolean(loadLocaleSyncInNode(targetLang))) {
+    return true;
+  }
+  const safeTimeout = Math.max(50, Math.min(10000, Number(timeoutMs) || 3500));
+  let timerId: ReturnType<typeof setTimeout> | null = null;
+  try {
+    const loaded = await Promise.race<boolean>([
+      loadLocaleChunk(targetLang).then((dict) => Boolean(dict)),
+      new Promise<boolean>((resolve) => {
+        timerId = setTimeout(() => resolve(false), safeTimeout);
+      }),
+    ]);
+    return loaded || isLocaleChunkLoaded(targetLang);
+  } catch {
+    return isLocaleChunkLoaded(targetLang);
+  } finally {
+    if (timerId !== null) clearTimeout(timerId);
+  }
 }
 
 // Preload en.json synchronously in Node so all existing synchronous EN unit tests pass 100%
@@ -460,17 +498,25 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
   languageRef.current = language;
   const [dictVersion, setDictVersion] = useState<number>(0);
   const hadInitialDictRef = useRef<boolean>(Boolean(dictionaries[language]));
+  const [isLocaleReady, setIsLocaleReady] = useState<boolean>(() => isLocaleChunkLoaded(language));
+  const langSwitchSeqRef = useRef<number>(0);
   const [localeRenderNonce, setLocaleRenderNonce] = useState<number>(0);
   const [isPseudo, setIsPseudoState] = useState<boolean>(detectInitialPseudoMode);
   const [brandVersion, setBrandVersion] = useState<number>(0);
 
   // Đăng ký nhận sự kiện hoàn tất nạp chunk từ điển bất đồng bộ để re-render t() & Proxy tức thì
   useEffect(() => {
-    const onLoaded = () => setDictVersion((v) => v + 1);
+    const onLoaded = () => {
+      setDictVersion((v) => v + 1);
+      if (isLocaleChunkLoaded(languageRef.current)) {
+        setIsLocaleReady(true);
+      }
+    };
     localeLoadListeners.add(onLoaded);
     if (!hadInitialDictRef.current && dictionaries[languageRef.current]) {
       hadInitialDictRef.current = true;
       setDictVersion((v) => v + 1);
+      setIsLocaleReady(true);
     }
     return () => {
       localeLoadListeners.delete(onLoaded);
@@ -478,9 +524,23 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
   }, []);
 
   useEffect(() => {
-    if (language !== DEFAULT_LANGUAGE && !dictionaries[language]) {
-      void loadLocaleChunk(language);
+    if (isLocaleChunkLoaded(language)) {
+      setIsLocaleReady(true);
+      return;
     }
+    setIsLocaleReady(false);
+    let cancelled = false;
+    const fallbackTimer = setTimeout(() => {
+      if (!cancelled) setIsLocaleReady(true);
+    }, 3500);
+    void loadLocaleChunk(language).finally(() => {
+      clearTimeout(fallbackTimer);
+      if (!cancelled) setIsLocaleReady(true);
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(fallbackTimer);
+    };
   }, [language]);
 
   // Tự động làm mới mọi chuỗi dịch & Proxy t.x.y ngay khi Admin cập nhật Tên sàn / Nhãn AI / Đơn vị Core
@@ -503,27 +563,48 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     if (typeof window === 'undefined') return languageRef.current;
     const explicitLang = detectExplicitLanguageFromUrl(window.location.pathname, window.location.search);
     const nextLang = explicitLang || DEFAULT_LANGUAGE;
-    if (nextLang === DEFAULT_LANGUAGE) {
-      safeClearStaleEnglishStorage();
-    } else if (!dictionaries[nextLang]) {
-      void loadLocaleChunk(nextLang);
-    }
-    if (nextLang !== languageRef.current) {
-      languageRef.current = nextLang;
-      applyDocumentLocaleGuard(nextLang);
-      setLanguageState(nextLang);
-      try {
-        window.dispatchEvent(new CustomEvent('pine_language_changed', { detail: nextLang }));
-      } catch {}
-    } else if (typeof document !== 'undefined' && document.documentElement) {
-      applyDocumentLocaleGuard(nextLang);
-      if (
-        document.documentElement.classList.contains('translated-ltr') ||
-        document.documentElement.classList.contains('translated-rtl')
-      ) {
-        setLocaleRenderNonce((n) => n + 1);
+    const commitUrlSync = () => {
+      if (nextLang === DEFAULT_LANGUAGE) {
+        safeClearStaleEnglishStorage();
       }
+      if (nextLang !== languageRef.current) {
+        languageRef.current = nextLang;
+        applyDocumentLocaleGuard(nextLang);
+        setLanguageState(nextLang);
+        setIsLocaleReady(true);
+        try {
+          window.dispatchEvent(new CustomEvent('pine_language_changed', { detail: nextLang }));
+        } catch {}
+      } else if (typeof document !== 'undefined' && document.documentElement) {
+        applyDocumentLocaleGuard(nextLang);
+        if (
+          document.documentElement.classList.contains('translated-ltr') ||
+          document.documentElement.classList.contains('translated-rtl')
+        ) {
+          setLocaleRenderNonce((n) => n + 1);
+        }
+      }
+    };
+
+    if (nextLang !== DEFAULT_LANGUAGE && !isLocaleChunkLoaded(nextLang) && !loadLocaleSyncInNode(nextLang)) {
+      const seq = ++langSwitchSeqRef.current;
+      let timerId: ReturnType<typeof setTimeout> | null = null;
+      void Promise.race([
+        loadLocaleChunk(nextLang),
+        new Promise((resolve) => {
+          timerId = setTimeout(resolve, 1500);
+        }),
+      ]).finally(() => {
+        if (timerId !== null) clearTimeout(timerId);
+        if (seq === langSwitchSeqRef.current) {
+          commitUrlSync();
+        }
+      });
+      return nextLang;
     }
+
+    langSwitchSeqRef.current += 1;
+    commitUrlSync();
     return nextLang;
   }, []);
 
@@ -532,34 +613,54 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     const normalized = String(newLang || '').toLowerCase();
     const isValid = ACTIVE_LANGUAGES.some((l) => l.code === normalized);
     const targetLang = isValid ? normalized : DEFAULT_LANGUAGE;
-    const isSameLang = targetLang === languageRef.current;
-    languageRef.current = targetLang;
-    if (targetLang !== DEFAULT_LANGUAGE && !dictionaries[targetLang]) {
-      void loadLocaleChunk(targetLang);
+    const commitLangSwitch = () => {
+      const isSameLang = targetLang === languageRef.current;
+      languageRef.current = targetLang;
+      setLanguageState(targetLang);
+      setIsLocaleReady(true);
+
+      // URL-first 100%: ngôn ngữ quốc tế bám theo tiền tố /{lang}/ (không ghi vào localStorage để tránh rò rỉ sang tab VI)
+      if (targetLang === DEFAULT_LANGUAGE) {
+        safeClearStaleEnglishStorage();
+        safeSetLanguageStorage(DEFAULT_LANGUAGE);
+      } else {
+        safeClearStaleEnglishStorage();
+      }
+      applyDocumentLocaleGuard(targetLang);
+
+      // Chuẩn hóa và đồng bộ URL tức thì mà không reload trang (Việc 2)
+      syncUrlWithLanguage(targetLang);
+
+      // Nếu người dùng chủ động bấm chọn lại đúng ngôn ngữ đang bật (ví dụ bấm lại "English" trên /en/ sau khi trình duyệt tự dịch đè DOM),
+      // tăng localeRenderNonce để ép React vẽ lại cây DOM sạch theo đúng locale hiện tại ngay lập tức.
+      if (isSameLang) {
+        setLocaleRenderNonce((n) => n + 1);
+      }
+
+      try {
+        window.dispatchEvent(new CustomEvent('pine_language_changed', { detail: targetLang }));
+      } catch {}
+    };
+
+    if (targetLang !== DEFAULT_LANGUAGE && !isLocaleChunkLoaded(targetLang) && !loadLocaleSyncInNode(targetLang)) {
+      const seq = ++langSwitchSeqRef.current;
+      let timerId: ReturnType<typeof setTimeout> | null = null;
+      void Promise.race([
+        loadLocaleChunk(targetLang),
+        new Promise((resolve) => {
+          timerId = setTimeout(resolve, 1500);
+        }),
+      ]).finally(() => {
+        if (timerId !== null) clearTimeout(timerId);
+        if (seq === langSwitchSeqRef.current) {
+          commitLangSwitch();
+        }
+      });
+      return;
     }
-    setLanguageState(targetLang);
 
-    // URL-first 100%: ngôn ngữ EN bám theo tiền tố /en/ (không ghi 'en' vào localStorage để tránh rò rỉ sang tab/utility VI)
-    if (targetLang === DEFAULT_LANGUAGE) {
-      safeClearStaleEnglishStorage();
-      safeSetLanguageStorage(DEFAULT_LANGUAGE);
-    } else {
-      safeClearStaleEnglishStorage();
-    }
-    applyDocumentLocaleGuard(targetLang);
-
-    // Chuẩn hóa và đồng bộ URL tức thì mà không reload trang (Việc 2)
-    syncUrlWithLanguage(targetLang);
-
-    // Nếu người dùng chủ động bấm chọn lại đúng ngôn ngữ đang bật (ví dụ bấm lại "English" trên /en/ sau khi trình duyệt tự dịch đè DOM),
-    // tăng localeRenderNonce để ép React vẽ lại cây DOM sạch theo đúng locale hiện tại ngay lập tức.
-    if (isSameLang) {
-      setLocaleRenderNonce((n) => n + 1);
-    }
-
-    try {
-      window.dispatchEvent(new CustomEvent('pine_language_changed', { detail: targetLang }));
-    } catch {}
+    langSwitchSeqRef.current += 1;
+    commitLangSwitch();
   }, []);
 
   // Đồng bộ thẻ <html lang> và chuẩn hóa URL ban đầu (?lang=en -> /en/, /vi/* -> /*) đúng 1 lần khi mount.
@@ -695,6 +796,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
       setLanguage,
       syncLanguageFromUrl,
       localeRenderNonce,
+      isLocaleReady,
       t,
       formatCurrency: handleFormatCurrency,
       formatDateTime: handleFormatDateTime,
@@ -710,6 +812,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
       setLanguage,
       syncLanguageFromUrl,
       localeRenderNonce,
+      isLocaleReady,
       t,
       handleFormatCurrency,
       handleFormatDateTime,
@@ -740,6 +843,7 @@ export const useLanguage = (): LanguageContextType => {
       setLanguage: () => {},
       syncLanguageFromUrl: () => 'vi',
       localeRenderNonce: 0,
+      isLocaleReady: true,
       t: fallbackTranslate as any,
       formatCurrency: (amount) => formatCurrency(amount, 'vi'),
       formatDateTime: (date, opt) => formatDateTime(date, 'vi', opt),

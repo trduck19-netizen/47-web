@@ -45,6 +45,7 @@ const TranslationsModule = React.lazy(() => import('./modules/TranslationsModule
 const VouchersModule = React.lazy(() => import('./modules/VouchersModule').then((m) => ({ default: m.VouchersModule })));
 const HomepageSectionsModule = React.lazy(() => import('./modules/HomepageSectionsModule').then((m) => ({ default: m.HomepageSectionsModule })));
 const AutomationCenterModule = React.lazy(() => import('./modules/AutomationCenterModule').then((m) => ({ default: m.AutomationCenterModule })));
+const AiControlCenterModule = React.lazy(() => import('./modules/AiControlCenterModule').then((m) => ({ default: m.AiControlCenterModule })));
 const SupplierConnectorsModule = React.lazy(() => import('./modules/SupplierConnectorsModule').then((m) => ({ default: m.SupplierConnectorsModule })));
 const ScamRiskModule = React.lazy(() => import('./modules/ScamRiskModule').then((m) => ({ default: m.ScamRiskModule })));
 const PeerMarketModule = React.lazy(() => import('./modules/PeerMarketModule').then((m) => ({ default: m.PeerMarketModule })));
@@ -110,6 +111,7 @@ const tabTitlesVi: Record<AdminModuleTab, string> = {
   content: 'Quản Trị Nội Dung & CMS',
   'api-keys': 'Quản Lý Khóa API & Phân Quyền',
   'automation-center': 'Trung Tâm Tự Động Hóa & Tích Hợp API',
+  'ai-control-center': 'Trung Tâm AI & Kho Tri Thức RAG',
   'supplier-connectors': 'Nguồn Hàng API Ngoài & Webhook NCC',
   'security-logs': 'Nhật Ký Bảo Mật & Audit Log',
   profile: 'Tài Khoản & Bảo Mật Admin',
@@ -154,6 +156,7 @@ const tabTitlesEn: Record<AdminModuleTab, string> = {
   content: 'Website Content CMS',
   'api-keys': 'API Keys & Scopes',
   'automation-center': 'Automation Center & Integrations',
+  'ai-control-center': 'AI Center & RAG Knowledge',
   'supplier-connectors': 'External API Suppliers & Webhooks',
   'security-logs': 'Security Audit Logs',
   profile: 'Admin Account & Security',
@@ -173,6 +176,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
     const raw = window.location.hash.replace(/^#\/?/, '');
     const hash = raw.split('?')[0].split('/')[0];
       if (hash === 'events' || hash === 'su-kien') return 'news';
+      if (hash === 'ai-center' || hash === 'ai-rag' || hash === 'ai') return 'ai-control-center';
     const validTabs: AdminModuleTab[] = [
       'dashboard',
       'brand-identity',
@@ -212,6 +216,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
       'content',
       'api-keys',
       'automation-center',
+      'ai-control-center',
       'supplier-connectors',
       'security-logs',
       'profile',
@@ -540,11 +545,14 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
         'content',
         'api-keys',
       'automation-center',
+      'ai-control-center',
       'supplier-connectors',
       'security-logs',
         'profile',
       ];
-      if (validTabs.includes(hash as AdminModuleTab)) {
+      if (hash === 'ai-center' || hash === 'ai-rag' || hash === 'ai') {
+        setCurrentTab('ai-control-center');
+      } else if (validTabs.includes(hash as AdminModuleTab)) {
         setCurrentTab(hash as AdminModuleTab);
       } else if (hash === 'login' && isAuthenticated) {
         setCurrentTab('dashboard');
@@ -882,7 +890,14 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
         )}
 
         {currentTab === 'automation-center' && (
-          <AutomationCenterModule onShowToast={showToast} />
+          <AutomationCenterModule
+            onShowToast={showToast}
+            onOpenAiCenter={() => setCurrentTab('ai-control-center')}
+          />
+        )}
+
+        {currentTab === 'ai-control-center' && (
+          <AiControlCenterModule />
         )}
 
         {currentTab === 'supplier-connectors' && (

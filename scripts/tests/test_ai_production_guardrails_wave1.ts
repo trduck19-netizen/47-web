@@ -384,6 +384,12 @@ async function run() {
     applyDecision: true,
     fetchImpl: (async (url: any, init: any) => {
       const u = String(url);
+      if (u.includes('cloudflare-dns.com/dns-query')) {
+        return new Response(JSON.stringify({ Status: 0, Answer: [{ type: 1, data: '93.184.216.34' }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/dns-json' },
+        });
+      }
       if (u.includes('langfuse.example.test')) {
         langfuseBatchCaptured = JSON.parse(String(init?.body || '{}'));
         return new Response(JSON.stringify({ successes: [] }), { status: 207 });

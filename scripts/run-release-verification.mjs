@@ -25,6 +25,7 @@ import {
   writeDistManifestFile,
 } from './lib/dist-manifest.mjs';
 import { inspectLogFileEncoding, scanDocsLogEncodings } from './check-docs-logs-utf8.mjs';
+import { formatLogPathLabel, sanitizeLogText } from './lib/log-sanitizer.mjs';
 
 export const TSC_PASS2_BASELINE_HISTORICAL = 1612;
 export const TSC_PASS2_BASELINE_CURRENT = 1601;
@@ -387,6 +388,8 @@ function main() {
           ...process.env,
           ...publicFrontendEnv,
           BUILD_TIME: deterministicBuildTime,
+          NO_COLOR: '1',
+          FORCE_COLOR: '0',
         },
       }
     );
@@ -397,9 +400,13 @@ function main() {
       process.exit(1);
     }
     const wtGit = getGitSha(tempWorktreeDir);
+    const cleanBuildOutput = sanitizeLogText(`${buildInWt.stdout || ''}${buildInWt.stderr || ''}`, {
+      repoRoot: PRIMARY_REPO_ROOT,
+      extraRoots: [tempWorktreeDir],
+    });
     fs.writeFileSync(
       path.join(OUT_DOCS_DIR, 'build_success.log'),
-      `${buildInWt.stdout || ''}${buildInWt.stderr || ''}\n---\nVERIFIED_SHA=${wtGit.sha} DIRTY_FILES=${wtGit.dirtyCount} PUBLIC_ENV_KEYS=${publicEnvKeys.join(',') || 'none'} BUILD_TIME=${deterministicBuildTime} BUILD_EXIT=${buildInWt.status}\n`,
+      `${cleanBuildOutput}\n---\nVERIFIED_SHA=${wtGit.sha} DIRTY_FILES=${wtGit.dirtyCount} PUBLIC_ENV_KEYS=${publicEnvKeys.join(',') || 'none'} BUILD_TIME=${deterministicBuildTime} BUILD_EXIT=${buildInWt.status}\n`,
       'utf8'
     );
     execRoot = tempWorktreeDir;
@@ -420,10 +427,13 @@ function main() {
         encoding: 'utf8',
         maxBuffer: 64 * 1024 * 1024,
         timeout: timeoutMs,
-        env: { ...process.env, ...publicFrontendEnv, ...envExtra },
+        env: { ...process.env, ...publicFrontendEnv, NO_COLOR: '1', FORCE_COLOR: '0', ...envExtra },
       });
       const exitCode = typeof res.status === 'number' ? res.status : 1;
-      const rawOutput = `${res.stdout || ''}${res.stderr || ''}`;
+      const rawOutput = sanitizeLogText(`${res.stdout || ''}${res.stderr || ''}`, {
+        repoRoot: PRIMARY_REPO_ROOT,
+        extraRoots: tempWorktreeDir ? [tempWorktreeDir] : [],
+      });
       const gitNow = getGitSha(execRoot);
       const finishedAt = new Date().toISOString();
       const fullLog =
@@ -703,14 +713,17 @@ function main() {
     const extraGateLogs = ['locale_parity_check.log', 'report_integrity_check.log']
       .map((name) => path.join(OUT_DOCS_DIR, name))
       .filter((p) => fs.existsSync(p));
-    const utf8Scan = scanDocsLogEncodings(OUT_DOCS_DIR, extraGateLogs, { excludeNames: ['utf8_log_guard.log'] });
+    const utf8Scan = scanDocsLogEncodings(OUT_DOCS_DIR, extraGateLogs, {
+      excludeNames: ['utf8_log_guard.log'],
+      checkHygiene: true,
+    });
     const utf8Exit = utf8Scan.ok ? 0 : 1;
     const utf8FinishedAt = new Date().toISOString();
     const gitNow8 = getGitSha(execRoot);
     const utf8Lines = [
-      `[UTF-8 Log Guard] Dir=${OUT_DOCS_DIR}`,
-      `[UTF-8 Log Guard] Scanned ${utf8Scan.checked.length} monitored release log file(s) (excluding self log while writing).`,
-      ...utf8Scan.failures.map((f) => `  FAIL: ${f.file} -> detected ${f.encoding} (${f.bytes} B)`),
+      `[UTF-8 Log Guard] Dir=${formatLogPathLabel(OUT_DOCS_DIR, PRIMARY_REPO_ROOT, 'SCRATCH_VERIFY')}`,
+      `[UTF-8 Log Guard] Scanned ${utf8Scan.checked.length} monitored release log file(s) (excluding self log while writing, hygiene=strict).`,
+      ...utf8Scan.failures.map((f) => `  FAIL: ${f.file} -> ${f.reason || `detected ${f.encoding}`} (${f.bytes} B)`),
       `---`,
       `VERIFIED_SHA=${gitNow8.sha} DIRTY_FILES=${gitNow8.dirtyCount} CLEAN_WORKTREE=${USE_CLEAN_WORKTREE} STARTED_AT=${utf8StartedAt} FINISHED_AT=${utf8FinishedAt}`,
       `UTF8_LOG_GUARD_EXIT=${utf8Exit} (checked=${utf8Scan.checked.length}, failed=${utf8Scan.failures.length})`,
@@ -761,8 +774,8 @@ function main() {
         throw new Error(`Exported dist parity verification failed: ${parity.errors.join(' | ')}`);
       }
       exportedManifestInfo = {
-        distDir: path.relative(PRIMARY_REPO_ROOT, targetDistDir).replace(/\\/g, '/') || 'dist',
-        manifestPath: path.relative(PRIMARY_REPO_ROOT, writtenPath).replace(/\\/g, '/'),
+        distDir: formatLogPathLabel(targetDistDir, PRIMARY_REPO_ROOT, 'EXTERNAL_DIST') || 'dist',
+        manifestPath: formatLogPathLabel(writtenPath, PRIMARY_REPO_ROOT, 'EXTERNAL_MANIFEST'),
         totalFiles: manifest.totalFiles,
         totalBytes: manifest.totalBytes,
         manifestDigestSha256: manifest.manifestDigestSha256,

@@ -8,6 +8,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { formatLogPathLabel, inspectLogHygiene } from './lib/log-sanitizer.mjs';
 
 const DEFAULT_DOCS_DIR = path.resolve(process.cwd(), 'docs');
 
@@ -19,6 +20,8 @@ const MONITORED_EXACT = new Set([
   'tsc_full_check.log',
   'rule10_secrets_check.log',
   'i18n_check.log',
+  'locale_parity_check.log',
+  'report_integrity_check.log',
   'cart_risk_browser.log',
   'd1_migration_verify.log',
   'k3_hkh_price_d1_forensics.log',
@@ -47,11 +50,16 @@ export function inspectLogFileEncoding(filePath) {
 
 export function scanDocsLogEncodings(docsDir = DEFAULT_DOCS_DIR, extraFiles = [], options = {}) {
   const excludeNames = new Set((options.excludeNames || []).map((n) => String(n).toLowerCase()));
+  const checkHygiene = Boolean(options.checkHygiene);
   const files = new Set();
   if (fs.existsSync(docsDir)) {
     for (const entry of fs.readdirSync(docsDir)) {
-      if (!entry.endsWith('.log')) continue;
       if (excludeNames.has(entry.toLowerCase())) continue;
+      if (checkHygiene && entry === 'release_verification_summary.json') {
+        files.add(path.join(docsDir, entry));
+        continue;
+      }
+      if (!entry.endsWith('.log')) continue;
       if (MONITORED_EXACT.has(entry) || MONITORED_RE.test(entry)) {
         files.add(path.join(docsDir, entry));
       }
@@ -67,11 +75,29 @@ export function scanDocsLogEncodings(docsDir = DEFAULT_DOCS_DIR, extraFiles = []
   const failures = [];
   const checked = [];
   for (const fullPath of sorted) {
-    const rel = path.relative(process.cwd(), fullPath).replace(/\\/g, '/');
+    const rel = formatLogPathLabel(fullPath, process.cwd(), 'EXTERNAL_LOG');
+    const baseName = path.basename(fullPath);
     const res = inspectLogFileEncoding(fullPath);
-    checked.push({ file: rel, ...res });
-    if (!res.ok) {
-      failures.push({ file: rel, ...res });
+    let hygiene = { ok: true, ansiCount: 0, hostPathCount: 0, samples: [] };
+    // Enforce ANSI & host-path hygiene on current-run exact logs, summary JSON, and explicit extraFiles
+    const isHygieneTarget =
+      checkHygiene &&
+      res.ok &&
+      (MONITORED_EXACT.has(baseName) ||
+        baseName === 'release_verification_summary.json' ||
+        extraFiles.some((ef) => path.resolve(ef) === fullPath));
+    if (isHygieneTarget) {
+      hygiene = inspectLogHygiene(fs.readFileSync(fullPath, 'utf8'));
+    }
+    const ok = res.ok && hygiene.ok;
+    const reason = !res.ok
+      ? `detected ${res.encoding}`
+      : !hygiene.ok
+        ? `hygiene violation (ansi=${hygiene.ansiCount}, hostPaths=${hygiene.hostPathCount})`
+        : null;
+    checked.push({ file: rel, ...res, ok, ansiCount: hygiene.ansiCount, hostPathCount: hygiene.hostPathCount, reason });
+    if (!ok) {
+      failures.push({ file: rel, ...res, ok, ansiCount: hygiene.ansiCount, hostPathCount: hygiene.hostPathCount, reason });
     }
   }
   return { ok: failures.length === 0, checked, failures };
@@ -80,11 +106,14 @@ export function scanDocsLogEncodings(docsDir = DEFAULT_DOCS_DIR, extraFiles = []
 function parseCliArgs(argv) {
   let targetDir = DEFAULT_DOCS_DIR;
   let logFileOut = null;
+  let checkHygiene = false;
   const excludeNames = [];
   const extraFiles = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--dir' && argv[i + 1]) {
+    if (a === '--check-hygiene') {
+      checkHygiene = true;
+    } else if (a === '--dir' && argv[i + 1]) {
       targetDir = path.resolve(argv[++i]);
     } else if (a.startsWith('--dir=')) {
       targetDir = path.resolve(a.slice('--dir='.length));
@@ -103,7 +132,7 @@ function parseCliArgs(argv) {
   if (logFileOut) {
     excludeNames.push(path.basename(logFileOut));
   }
-  return { targetDir, logFileOut, excludeNames, extraFiles };
+  return { targetDir, logFileOut, checkHygiene, excludeNames, extraFiles };
 }
 
 const isDirectEntry =
@@ -111,13 +140,15 @@ const isDirectEntry =
   process.argv[1]?.endsWith('check-docs-logs-utf8.mjs');
 
 if (isDirectEntry) {
-  const { targetDir, logFileOut, excludeNames, extraFiles } = parseCliArgs(process.argv.slice(2));
-  const result = scanDocsLogEncodings(targetDir, extraFiles, { excludeNames });
+  const { targetDir, logFileOut, checkHygiene, excludeNames, extraFiles } = parseCliArgs(process.argv.slice(2));
+  const result = scanDocsLogEncodings(targetDir, extraFiles, { excludeNames, checkHygiene });
   const lines = [];
-  lines.push(`[UTF-8 Log Guard] Dir=${targetDir}`);
-  lines.push(`[UTF-8 Log Guard] Scanned ${result.checked.length} monitored release log file(s).`);
+  lines.push(`[UTF-8 Log Guard] Dir=${formatLogPathLabel(targetDir, process.cwd(), 'EXTERNAL_DIR')}`);
+  lines.push(
+    `[UTF-8 Log Guard] Scanned ${result.checked.length} monitored release log file(s)${checkHygiene ? ' (hygiene=strict)' : ''}.`
+  );
   for (const fail of result.failures) {
-    lines.push(`  FAIL: ${fail.file} -> detected ${fail.encoding} (${fail.bytes} B)`);
+    lines.push(`  FAIL: ${fail.file} -> ${fail.reason || `detected ${fail.encoding}`} (${fail.bytes} B)`);
   }
   const exitCode = result.ok ? 0 : 1;
   lines.push(`SCANNED_AT_UTC=${new Date().toISOString()}`);

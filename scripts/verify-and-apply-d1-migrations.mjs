@@ -1265,8 +1265,8 @@ function main() {
         statementsToApply.push(ddl);
       }
     }
+    statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_ai_logs_trace_id ON ai_automation_logs(trace_id);');
   }
-  statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_ai_logs_trace_id ON ai_automation_logs(trace_id);');
   statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0082_ai_observability_and_guardrails_v1');`);
 
   // Migration 0083: AI Production Wave 2 (Steps 4, 5, 9, 10: D1 RAG KB + routing/tools/rag/cache columns)
@@ -1302,8 +1302,8 @@ function main() {
         statementsToApply.push(ddl);
       }
     }
+    statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_ai_logs_routing_tier ON ai_automation_logs(routing_tier, created_at DESC);');
   }
-  statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_ai_logs_routing_tier ON ai_automation_logs(routing_tier, created_at DESC);');
   statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0083_ai_rag_tools_cache_routing_v2');`);
 
   // 2. Apply all missing DDL cleanly via temporary SQL file (skipped in --verify-only mode or when nothing to apply)

@@ -72,6 +72,7 @@ const tabTitles: Record<AdminModuleTab, { title: string; subtitle: string }> = {
   telegram: { title: 'Tích Hợp Telegram Bot', subtitle: 'Cấu hình kênh thông báo Telegram tự động cho đơn hàng, giftcode mới và cảnh báo hệ thống' },
   messages: { title: 'Trung Tâm Nhắn Tin & CSKH', subtitle: 'Trả lời hội thoại khách hàng, gian hàng và quản lý hỗ trợ trực tuyến thời gian thực' },
   'automation-center': { title: 'Trung Tâm Tự Động Hóa & API', subtitle: 'Quản lý webhook, nhà cung cấp vận chuyển, cổng thanh toán và tác vụ tự động hệ thống' },
+  'ai-control-center': { title: 'Trung Tâm AI & Kho Tri Thức RAG', subtitle: 'Giám sát Trace & Token, quản trị 97+ đoạn chính sách RAG (D1), Tools, Định tuyến Gemini 3.x & Cache' },
   'supplier-connectors': { title: 'Nguồn Hàng API & Webhook NCC', subtitle: 'Kết nối kho mã đối tác, đồng bộ giá vốn, tồn kho tự động và nhật ký webhook' },
   translations: { title: 'Quản Lý Bản Dịch (i18n)', subtitle: 'Quản lý chuỗi song ngữ Việt – Anh trên toàn sàn và kiểm tra độ phủ ngôn ngữ' },
   vouchers: { title: 'Mã Giảm Giá Sàn & Gian Hàng', subtitle: 'Quản lý Voucher 2 tầng ưu tiên hàng số và xét duyệt mã giảm giá của từng shop' },
@@ -119,6 +120,7 @@ const tabTitlesEn: Record<string, { title: string; subtitle: string }> = {
   telegram: { title: 'Telegram Bot & Channel Alerts', subtitle: 'Configure automated Telegram channels for orders, new codes, and system alerts' },
   messages: { title: 'Messages & Customer Support', subtitle: 'Manage live buyer/seller conversations and real-time customer support inbox' },
   'automation-center': { title: 'Automation Center & Integrations', subtitle: 'Manage webhooks, shipping carriers, payment gateways, and scheduled platform automations' },
+  'ai-control-center': { title: 'AI Center & RAG Knowledge', subtitle: 'Inspect Trace & Token logs, manage D1 Policy RAG chunks, Scoped Tools, Gemini 3.x Routing & Context Caching' },
   'supplier-connectors': { title: 'API Suppliers & Webhooks', subtitle: 'Connect upstream digital suppliers, auto-pricing rules, stock sync, and webhook logs' },
 };
 
@@ -160,6 +162,7 @@ const shortTabTitles: Record<AdminModuleTab, string> = {
   telegram: 'Telegram Bot',
   messages: 'Nhắn Tin & CSKH',
   'automation-center': 'Tự Động Hóa',
+  'ai-control-center': 'Trung Tâm AI & RAG',
   'supplier-connectors': 'Nguồn Hàng API',
   translations: 'Bản Dịch i18n',
   vouchers: 'Mã Giảm Giá',

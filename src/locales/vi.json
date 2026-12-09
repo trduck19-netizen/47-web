@@ -800,7 +800,7 @@
       "findSimilar": "Tìm sản phẩm tương tự",
       "voucherXtra": "Voucher Xtra",
       "allTab": "🔥 Tất Cả Gói",
-      "physicalTab": "🚚 Hàng Vật Lý (Ship)",
+      "physicalTab": "🚚 Hàng Vật Lý (Giao Hàng)",
       "digitalTab": "⚡ Hàng Số (Mã 0s)",
       "pageInfo": "Trang {page} / {totalPages} • Tổng {total} gói",
       "showingInfo": "Đang hiển thị {shown} / {total} gói (Trang {page} / {totalPages})",
@@ -4611,7 +4611,13 @@
     "kbStatusOn": "BẬT",
     "kbStatusOff": "TẮT",
     "kbEditBtn": "Sửa tri thức",
-    "kbReenableBtn": "Bật lại"
+    "kbReenableBtn": "Bật lại",
+    "centerMenuLabel": "Trung Tâm AI & Kho RAG",
+    "centerPageTitle": "Trung Tâm Điều Khiển AI, Kho Tri Thức RAG & Định Tuyến",
+    "centerPageSubtitle": "Giám sát Nhật ký Trace & Token, quản trị Kho Chính Sách RAG (D1), cấu hình Function Calling, Định tuyến Gemini 3.x & Context Caching.",
+    "automationBannerTitle": "Hệ Thống AI Sản Xuất (Trace • Kho RAG • Tools • Router & Cache)",
+    "automationBannerDesc": "Mở trực tiếp bảng điều khiển AI để xem Trace/Token, quản lý & thử truy xuất 97+ đoạn chính sách RAG và điều chỉnh công tắc Định tuyến / Cache.",
+    "openAiCenterBtn": "Mở Trung Tâm AI & RAG"
   },
   "sellerSuspension": {
     "restored": "Đã khôi phục gian hàng về {status}.",

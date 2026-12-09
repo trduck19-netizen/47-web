@@ -219,7 +219,7 @@ async function fetchPublicProductById(productId: string): Promise<StoreProduct |
 }
 
 export const App: React.FC = () => {
-  const { language, syncLanguageFromUrl, localeRenderNonce, t } = useLanguage();
+  const { language, syncLanguageFromUrl, localeRenderNonce, isLocaleReady, t } = useLanguage();
   const syncLanguageFromUrlRef = useRef(syncLanguageFromUrl);
   syncLanguageFromUrlRef.current = syncLanguageFromUrl;
   const popStateSeqRef = useRef(0);
@@ -707,8 +707,9 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('pine_show_toast', handleCustomToast);
   }, [showToast]);
 
-  // Persistent Screen-Covering Splash Preloader Dismissal
+  // Persistent Screen-Covering Splash Preloader Dismissal (waits for target locale chunk to avoid VI flash)
   useEffect(() => {
+    if (!isLocaleReady) return;
     const dismissPreloader = () => {
       const preloader = document.getElementById('app-preloader');
       if (preloader) {
@@ -730,7 +731,7 @@ export const App: React.FC = () => {
       cancelAnimationFrame(rafId);
       clearTimeout(timeoutId);
     };
-  }, []);
+  }, [isLocaleReady]);
 
   // Initial Load & Deep Link Router
   useEffect(() => {

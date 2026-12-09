@@ -4,7 +4,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
 import { BrandProvider } from './context/BrandContext';
-import { LanguageProvider } from './context/LanguageContext';
+import { LanguageProvider, ensureInitialLocaleReady } from './context/LanguageContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import './index.css';
 import './pine-mall-buttons.css';
@@ -23,15 +23,24 @@ if (typeof window !== 'undefined') {
   });
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <ErrorBoundary>
-      <BrandProvider>
-        <LanguageProvider>
-          <App />
-        </LanguageProvider>
-      </BrandProvider>
-    </ErrorBoundary>
-  </React.StrictMode>
-);
+async function bootstrapApp() {
+  try {
+    await ensureInitialLocaleReady(3500);
+  } catch {
+    // Fail-safe: never block React mount if locale chunk prefetch fails
+  }
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <ErrorBoundary>
+        <BrandProvider>
+          <LanguageProvider>
+            <App />
+          </LanguageProvider>
+        </BrandProvider>
+      </ErrorBoundary>
+    </React.StrictMode>
+  );
+}
+
+void bootstrapApp();
 

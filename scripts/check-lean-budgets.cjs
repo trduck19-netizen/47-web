@@ -23,7 +23,7 @@ const stage = stageArg ? stageArg.split('=')[1] : (args.includes('--post') ? 'po
 
 console.log('='.repeat(80));
 console.log(`🛡️  LEAN GUARD SCANNER — HỆ THỐNG GIÁM SÁT NGÂN SÁCH KÍCH THƯỚC DỰ ÁN`);
-console.log(`   Chế độ kiểm tra: [${stage.toUpperCase()}] | Thư mục gốc: ${root}`);
+console.log(`   Chế độ kiểm tra: [${stage.toUpperCase()}] | Thư mục gốc: <REPO_ROOT>`);
 console.log('='.repeat(80));
 
 let failures = [];

@@ -147,6 +147,7 @@ export interface AiLogEntry {
   toolsUsed?: string[];
   ragSources?: string[];
   cacheMode?: AiCacheMode;
+  throwOnWriteError?: boolean;
   startedAtIso?: string;
   env?: Partial<AiAutomationEnv>;
   waitUntil?: (p: Promise<any>) => void;
@@ -231,7 +232,9 @@ export async function ensureAiLogsTable(db: D1Database): Promise<void> {
       )
     `)
     .run()
-    .catch(() => {});
+    .catch((createErr: any) => {
+      console.warn('[ai_logs] ensureAiLogsTable CREATE TABLE failed:', String(createErr?.message || createErr));
+    });
 
   // Idempotently add Wave 1 observability columns for legacy/in-memory DBs (0 ALTERs on migrated D1).
   // Only memoize in _aiLogsSchemaEnsuredDbs after confirming PRAGMA succeeded and all ALTERs passed.
@@ -248,16 +251,33 @@ export async function ensureAiLogsTable(db: D1Database): Promise<void> {
           } catch (alterErr: any) {
             if (!/duplicate column/i.test(String(alterErr?.message || ''))) {
               allAltersOk = false;
+              console.warn(`[ai_logs] ensureAiLogsTable ALTER ${col.name} failed:`, String(alterErr?.message || alterErr));
             }
           }
         }
       }
       schemaVerified = allAltersOk;
     }
-  } catch {}
+  } catch (inspectErr: any) {
+    console.warn('[ai_logs] ensureAiLogsTable PRAGMA table_info failed:', String(inspectErr?.message || inspectErr));
+  }
 
   if (schemaVerified && db && typeof db === 'object') {
     _aiLogsSchemaEnsuredDbs.add(db);
+  }
+}
+
+async function logAdminAuditWithWarn(
+  db: D1Database,
+  payload: Parameters<typeof logAdminAudit>[1],
+  contextLabel: string
+): Promise<boolean> {
+  try {
+    await logAdminAudit(db, payload);
+    return true;
+  } catch (err: any) {
+    console.warn(`[ai_audit] logAdminAudit failed (${contextLabel}):`, String(err?.message || err));
+    return false;
   }
 }
 
@@ -407,7 +427,12 @@ export async function logAiAutomationDecision(db: D1Database, entry: AiLogEntry)
       cacheMode
     )
     .run()
-    .catch((e: any) => console.warn('[AI log write warning]', e?.message));
+    .catch((e: any) => {
+      console.warn('[AI log write warning]', e?.message || e);
+      if (entry.throwOnWriteError) {
+        throw e;
+      }
+    });
 
   if (entry.env && isLangfuseConfigured(entry.env)) {
     const lfPromise = sendLangfuseTraceIfConfigured({
@@ -435,7 +460,9 @@ export async function logAiAutomationDecision(db: D1Database, entry: AiLogEntry)
         startedAtIso: entry.startedAtIso || nowIso,
         endedAtIso: nowIso,
       },
-    }).catch(() => {});
+    }).catch((lfErr: any) => {
+      console.warn('[ai_logs] Langfuse trace bridge failed:', String(lfErr?.message || lfErr));
+    });
     if (typeof entry.waitUntil === 'function') {
       entry.waitUntil(lfPromise);
     } else if (entry.fetchImpl) {
@@ -1541,12 +1568,16 @@ export async function recordDeterministicRejectIfNeeded(params: {
     routingTier: 'RULE_ONLY',
     cacheMode: 'NONE',
   });
-  await logAdminAudit(params.db, {
-    actorName: 'AI Moderator (Rule Engine)',
-    action: 'AI_REJECT_SELLER_PRODUCT',
-    targetId: params.productId,
-    details: { product_name: params.name, seller_id: params.sellerId, safety_score: score, policy_flags: outcome.flags },
-  }).catch(() => {});
+  await logAdminAuditWithWarn(
+    params.db,
+    {
+      actorName: 'AI Moderator (Rule Engine)',
+      action: 'AI_REJECT_SELLER_PRODUCT',
+      targetId: params.productId,
+      details: { product_name: params.name, seller_id: params.sellerId, safety_score: score, policy_flags: outcome.flags },
+    },
+    `rule_reject:${params.productId}`
+  );
   return {
     rejected: true,
     score,
@@ -1662,6 +1693,7 @@ interface ProductTextScamMatch {
   reasonVi?: string;
   reasonEn?: string;
   rejectReasonCombined?: string;
+  auditLogFailed?: boolean;
 }
 
 export async function checkProductTextAgainstScamReports(params: {
@@ -1733,22 +1765,47 @@ export async function checkProductTextAgainstScamReports(params: {
   const reasonVi = `Phát hiện SĐT/STK trong nội dung sản phẩm trùng với danh sách cảnh báo lừa đảo (${matchedTypes.join(', ')}).`;
   const reasonEn = `Detected phone/bank account in listing text matching scam risk alert signals (${matchedTypes.join(', ')}).`;
 
+  let auditLogFailed = false;
   if (params.productId && params.sellerId) {
-    await logAiAutomationDecision(params.db, {
-      module: 'PRODUCT_MOD',
-      targetId: params.productId,
-      actorId: params.sellerId,
-      model: 'rule_engine',
-      score: 0,
-      decision: 'REJECTED',
-      escalated: true,
-      summaryVi: reasonVi,
-      summaryEn: reasonEn,
-      policyFlags: flags,
-      latencyMs: Date.now() - startedAt,
-      routingTier: 'RULE_ONLY',
-      cacheMode: 'NONE',
-    }).catch(() => {});
+    try {
+      await logAiAutomationDecision(params.db, {
+        module: 'PRODUCT_MOD',
+        targetId: params.productId,
+        actorId: params.sellerId,
+        model: 'rule_engine',
+        score: 0,
+        decision: 'REJECTED',
+        escalated: true,
+        summaryVi: reasonVi,
+        summaryEn: reasonEn,
+        policyFlags: flags,
+        latencyMs: Date.now() - startedAt,
+        routingTier: 'RULE_ONLY',
+        cacheMode: 'NONE',
+        throwOnWriteError: true,
+      });
+    } catch (auditErr: any) {
+      auditLogFailed = true;
+      console.error(
+        '[ai_scam_reject] Failed to write ai_automation_logs for REJECTED product:',
+        params.productId,
+        String(auditErr?.message || auditErr)
+      );
+      await logAdminAuditWithWarn(
+        params.db,
+        {
+          actorName: 'AI Moderator (Scam Risk Fallback)',
+          action: 'AI_SCAM_REJECT_AUDIT_FALLBACK',
+          targetId: params.productId,
+          details: {
+            seller_id: params.sellerId,
+            policy_flags: flags,
+            ai_log_error: String(auditErr?.message || auditErr).slice(0, 300),
+          },
+        },
+        `scam_reject_fallback:${params.productId}`
+      );
+    }
   }
 
   return {
@@ -1759,6 +1816,7 @@ export async function checkProductTextAgainstScamReports(params: {
     reasonVi,
     reasonEn,
     rejectReasonCombined: `${reasonVi} (${reasonEn})`,
+    ...(auditLogFailed ? { auditLogFailed: true } : {}),
   };
 }
 
@@ -1875,13 +1933,19 @@ export async function evaluateSellerProductWithAi(params: {
         .prepare("UPDATE seller_products SET status = 'REJECTED', reject_reason = ?, updated_at = ? WHERE id = ?")
         .bind(`${reasonVi} (${reasonEn})`, nowIso, prod.id)
         .run();
-      await bumpCatalogEpoch(env.DB).catch(() => {});
-      await logAdminAudit(env.DB, {
-        actorName: 'AI Moderator (Rule Engine)',
-        action: 'AI_REJECT_SELLER_PRODUCT',
-        targetId: prod.id,
-        details: { product_name: prod.name, seller_id: prod.seller_id, safety_score: score, policy_flags: flags },
-      }).catch(() => {});
+      await bumpCatalogEpoch(env.DB).catch((e: any) => {
+        console.warn('[ai_mod] bumpCatalogEpoch failed (rule reject):', String(e?.message || e));
+      });
+      await logAdminAuditWithWarn(
+        env.DB,
+        {
+          actorName: 'AI Moderator (Rule Engine)',
+          action: 'AI_REJECT_SELLER_PRODUCT',
+          targetId: prod.id,
+          details: { product_name: prod.name, seller_id: prod.seller_id, safety_score: score, policy_flags: flags },
+        },
+        `eval_rule_reject:${prod.id}`
+      );
     }
 
     await logAiAutomationDecision(env.DB, {
@@ -1936,13 +2000,19 @@ export async function evaluateSellerProductWithAi(params: {
         .prepare("UPDATE seller_products SET status = 'REJECTED', reject_reason = ?, updated_at = ? WHERE id = ?")
         .bind(scamTextCheck.rejectReasonCombined || `${reasonVi} (${reasonEn})`, nowIso, prod.id)
         .run();
-      await bumpCatalogEpoch(env.DB).catch(() => {});
-      await logAdminAudit(env.DB, {
-        actorName: 'AI Moderator (Scam Risk Check)',
-        action: 'AI_REJECT_SELLER_PRODUCT',
-        targetId: prod.id,
-        details: { product_name: prod.name, seller_id: prod.seller_id, safety_score: 0, policy_flags: combinedFlags },
-      }).catch(() => {});
+      await bumpCatalogEpoch(env.DB).catch((e: any) => {
+        console.warn('[ai_mod] bumpCatalogEpoch failed (scam reject):', String(e?.message || e));
+      });
+      await logAdminAuditWithWarn(
+        env.DB,
+        {
+          actorName: 'AI Moderator (Scam Risk Check)',
+          action: 'AI_REJECT_SELLER_PRODUCT',
+          targetId: prod.id,
+          details: { product_name: prod.name, seller_id: prod.seller_id, safety_score: 0, policy_flags: combinedFlags },
+        },
+        `eval_scam_reject:${prod.id}`
+      );
     }
 
     return {
@@ -2129,25 +2199,35 @@ Nguyên tắc CỨNG BẮT BUỘC:
         .prepare("UPDATE seller_products SET status = 'APPROVED', reject_reason = NULL, updated_at = ? WHERE id = ?")
         .bind(nowIso, prod.id)
         .run();
-      await logAdminAudit(env.DB, {
-        actorName: `AI Moderator (${gemRes.model})`,
-        action: 'AI_APPROVE_SELLER_PRODUCT',
-        targetId: prod.id,
-        details: { product_name: prod.name, seller_id: prod.seller_id, safety_score: adjustedScore },
-      }).catch(() => {});
+      await logAdminAuditWithWarn(
+        env.DB,
+        {
+          actorName: `AI Moderator (${gemRes.model})`,
+          action: 'AI_APPROVE_SELLER_PRODUCT',
+          targetId: prod.id,
+          details: { product_name: prod.name, seller_id: prod.seller_id, safety_score: adjustedScore },
+        },
+        `eval_ai_approve:${prod.id}`
+      );
     } else {
       await env.DB
         .prepare("UPDATE seller_products SET status = 'REJECTED', reject_reason = ?, updated_at = ? WHERE id = ?")
         .bind(`${reasonVi} (${reasonEn})`, nowIso, prod.id)
         .run();
-      await logAdminAudit(env.DB, {
-        actorName: `AI Moderator (${gemRes.model})`,
-        action: 'AI_REJECT_SELLER_PRODUCT',
-        targetId: prod.id,
-        details: { product_name: prod.name, seller_id: prod.seller_id, safety_score: adjustedScore, policy_flags: mergedFlags },
-      }).catch(() => {});
+      await logAdminAuditWithWarn(
+        env.DB,
+        {
+          actorName: `AI Moderator (${gemRes.model})`,
+          action: 'AI_REJECT_SELLER_PRODUCT',
+          targetId: prod.id,
+          details: { product_name: prod.name, seller_id: prod.seller_id, safety_score: adjustedScore, policy_flags: mergedFlags },
+        },
+        `eval_ai_reject:${prod.id}`
+      );
     }
-    await bumpCatalogEpoch(env.DB).catch(() => {});
+    await bumpCatalogEpoch(env.DB).catch((e: any) => {
+      console.warn('[ai_mod] bumpCatalogEpoch failed (ai decision):', String(e?.message || e));
+    });
     changed = true;
   }
 

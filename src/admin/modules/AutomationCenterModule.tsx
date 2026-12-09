@@ -23,6 +23,8 @@ import {
   X,
   Play,
   RotateCcw,
+  Bot,
+  ArrowRight,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 
@@ -49,9 +51,10 @@ interface AutomationSummary {
 
 interface AutomationCenterModuleProps {
   onShowToast?: (message: string, type: 'success' | 'error' | 'info' | 'warning') => void;
+  onOpenAiCenter?: () => void;
 }
 
-export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ onShowToast }) => {
+export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ onShowToast, onOpenAiCenter }) => {
   const { t } = useLanguage();
 
   const [isLoading, setIsLoading] = useState(true);
@@ -294,6 +297,41 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
             <span>{t('automationCenter.testAll')}</span>
           </button>
         </div>
+      </div>
+
+      {/* 1.5. AI PRODUCTION STACK QUICK-ACCESS CARD (Trace, RAG Knowledge, Tools, Router & Cache) */}
+      <div
+        data-testid="automation-ai-center-card"
+        className="bg-white dark:bg-slate-900/90 border border-violet-200 dark:border-violet-500/30 rounded-xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm"
+      >
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div className="p-2.5 rounded-xl bg-violet-100 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/30 shrink-0">
+            <Bot className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+              {t('aiAutomation.automationBannerTitle')}
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              {t('aiAutomation.automationBannerDesc')}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          data-testid="automation-open-ai-center-btn"
+          onClick={() => {
+            if (onOpenAiCenter) {
+              onOpenAiCenter();
+            } else if (typeof window !== 'undefined') {
+              window.location.hash = '#/ai-control-center';
+            }
+          }}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shadow-sm transition cursor-pointer shrink-0"
+        >
+          <span>{t('aiAutomation.openAiCenterBtn')}</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
       </div>
 
       {/* 2. SERVICES GRID (3 Columns on Desktop, Zero Horizontal Overflow) */}

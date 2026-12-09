@@ -187,7 +187,7 @@
     "buyNow": "Купить",
     "addToCart": "В корзину",
     "outOfStock": "Нет в наличии",
-    "instantDelivery": "Мгновенная доставка 0s",
+    "instantDelivery": "Мгновенная выдача 0с",
     "physicalDelivery": "Доставка по всей стране",
     "depositCore": "Пополнение счета {coreUnit}",
     "discount": "Скидка",
@@ -4611,7 +4611,13 @@
     "kbStatusOn": "ВКЛ",
     "kbStatusOff": "ВЫКЛ",
     "kbEditBtn": "Редактировать",
-    "kbReenableBtn": "Включить снова"
+    "kbReenableBtn": "Включить снова",
+    "centerMenuLabel": "Центр ИИ и база RAG",
+    "centerPageTitle": "Центр управления ИИ, база RAG и маршрутизация",
+    "centerPageSubtitle": "Мониторинг Trace и токенов, управление базой RAG (D1), настройка инструментов, маршрутизации Gemini 3.x и кэширования.",
+    "automationBannerTitle": "Платформа ИИ (Trace • База RAG • Инструменты • Роутер и кэш)",
+    "automationBannerDesc": "Откройте консоль ИИ для просмотра Trace/токенов, тестирования 97+ фрагментов RAG и настройки роутера/кэша.",
+    "openAiCenterBtn": "Открыть центр ИИ и RAG"
   },
   "sellerSuspension": {
     "restored": "Магазин восстановлен на {status}.",

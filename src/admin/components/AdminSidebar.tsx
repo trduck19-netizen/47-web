@@ -83,9 +83,33 @@ export type AdminModuleTab =
   | 'content'
   | 'api-keys'
   | 'automation-center'
+  | 'ai-control-center'
   | 'supplier-connectors'
   | 'security-logs'
   | 'profile';
+
+/**
+ * Matches an Admin sidebar navigation item against a normalized search query.
+ * For short tokens (<= 3 chars such as "ai", "api", "rag", "bot"), requires token/word
+ * boundary matching so searching "AI" does not return noisy Vietnamese substrings like
+ * "Tài Trợ" ("tai") or "Thương Mại" ("mai").
+ */
+export function matchesAdminSidebarQuery(
+  rawQuery: string,
+  item: { id: string; label: string; keywords?: string[] }
+): boolean {
+  const normalizedQuery = normalizeVietnamese(rawQuery).trim();
+  if (!normalizedQuery) return true;
+  const haystack = normalizeVietnamese(`${item.label} ${item.id} ${(item.keywords || []).join(' ')}`);
+  if (normalizedQuery.length <= 3 && !/\s/.test(normalizedQuery)) {
+    const tokens = haystack.split(/[^a-z0-9]+/).filter(Boolean);
+    if (normalizedQuery.length <= 2) {
+      return tokens.some((tok) => tok === normalizedQuery);
+    }
+    return tokens.some((tok) => tok === normalizedQuery || tok.startsWith(normalizedQuery));
+  }
+  return haystack.includes(normalizedQuery);
+}
 
 interface AdminSidebarProps {
   currentTab: AdminModuleTab;
@@ -427,7 +451,15 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           icon: Cpu,
           badge: 'LIVE',
           badgeColor: 'bg-purple-500 text-white font-bold',
-          keywords: ['automation', 'ai', 'gemini', 'api', 'integration', 'sepay', 'shipping', 'ghtk', 'ghn', 'viettel post', 'smtp', 'resend', 'telegram', 'tu dong hoa'],
+          keywords: ['automation', 'ai', 'rag', 'gemini', 'api', 'integration', 'sepay', 'shipping', 'ghtk', 'ghn', 'viettel post', 'smtp', 'resend', 'telegram', 'tu dong hoa', 'cai dat', 'settings'],
+        },
+        {
+          id: 'ai-control-center',
+          label: t('aiAutomation.centerMenuLabel'),
+          icon: Bot,
+          badge: 'AI',
+          badgeColor: 'bg-violet-600 text-white font-bold',
+          keywords: ['ai', 'rag', 'gemini', 'router', 'cache', 'trace', 'token', 'knowledge', 'tri thuc', 'cau hinh ai', 'cai dat', 'settings', 'guardrails', 'langfuse'],
         },
         {
           id: 'supplier-connectors',
@@ -464,10 +496,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     ? sections
         .map((sec) => ({
           ...sec,
-          items: sec.items.filter((item) => {
-            const haystack = normalizeVietnamese(`${item.label} ${item.id} ${(item.keywords || []).join(' ')}`);
-            return haystack.includes(normalizedQuery);
-          }),
+          items: sec.items.filter((item) => matchesAdminSidebarQuery(normalizedQuery, item)),
         }))
         .filter((sec) => sec.items.length > 0)
     : sections;

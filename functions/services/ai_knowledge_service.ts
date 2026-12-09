@@ -321,21 +321,27 @@ export async function ensureAiKnowledgeTable(db: D1Database): Promise<void> {
         )
       `)
       .run();
+    let indexOk = true;
     await db
       .prepare('CREATE INDEX IF NOT EXISTS idx_ai_kb_active_doc ON ai_knowledge_chunks(is_active, source_doc, priority DESC)')
       .run()
-      .catch(() => {});
-    if (db && typeof db === 'object') {
+      .catch((idxErr: any) => {
+        indexOk = false;
+        console.warn('[ai_kb] ensureAiKnowledgeTable CREATE INDEX failed:', String(idxErr?.message || idxErr));
+      });
+    if (indexOk && db && typeof db === 'object') {
       _kbTableEnsuredDbs.add(db);
     }
-  } catch {
-    // Allow fallback on minimal unit test mocks
+  } catch (tblErr: any) {
+    console.warn('[ai_kb] ensureAiKnowledgeTable failed:', String(tblErr?.message || tblErr));
   }
 }
 
 export async function bumpAiKnowledgeEpoch(db: D1Database): Promise<string> {
   const nextEpoch = `${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
-  await setSettingD1(db, AI_KB_EPOCH_SETTING_KEY, nextEpoch).catch(() => {});
+  await setSettingD1(db, AI_KB_EPOCH_SETTING_KEY, nextEpoch).catch((epochErr: any) => {
+    console.warn('[ai_kb] bumpAiKnowledgeEpoch setSettingD1 failed:', String(epochErr?.message || epochErr));
+  });
   if (db && typeof db === 'object') {
     _kbCacheByDb.delete(db);
   }

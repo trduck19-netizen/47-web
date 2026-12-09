@@ -800,7 +800,7 @@
       "findSimilar": "Find Similar",
       "voucherXtra": "Voucher Xtra",
       "allTab": "🔥 All Packages",
-      "physicalTab": "🚚 Physical Goods (Ship)",
+      "physicalTab": "🚚 Physical Goods (Delivery)",
       "digitalTab": "⚡ Digital Goods (0s Code)",
       "pageInfo": "Page {page} / {totalPages} • Total {total} packages",
       "showingInfo": "Showing {shown} / {total} packages (Page {page} / {totalPages})",
@@ -4611,7 +4611,13 @@
     "kbStatusOn": "ON",
     "kbStatusOff": "OFF",
     "kbEditBtn": "Edit chunk",
-    "kbReenableBtn": "Re-enable"
+    "kbReenableBtn": "Re-enable",
+    "centerMenuLabel": "AI Center & RAG",
+    "centerPageTitle": "AI Control Center, RAG Knowledge & Model Routing",
+    "centerPageSubtitle": "Inspect Trace & Token logs, manage D1 Policy RAG chunks, configure Scoped Tools, Gemini 3.x Routing & Context Caching.",
+    "automationBannerTitle": "Production AI Stack (Traces • RAG Knowledge • Tools • Router & Cache)",
+    "automationBannerDesc": "Open the dedicated AI Console to inspect Traces/Tokens, search & test 97+ RAG policy chunks, and toggle Smart Routing / Context Caching.",
+    "openAiCenterBtn": "Open AI Center & RAG"
   },
   "sellerSuspension": {
     "restored": "The shop was restored to {status}.",

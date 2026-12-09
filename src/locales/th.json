@@ -747,7 +747,7 @@
       "side1Badge": "คุ้มครองกระเป๋า Core",
       "side1Title": "48H–168H ฝากสัญญาไว้",
       "side1Desc": "พัสดุดิจิทัล 48 ชม. • พัสดุจริง 168 ชม",
-      "side2Badge": "VietQR 0ส",
+      "side2Badge": "VietQR 0 วิ",
       "side2Title": "เติมเงินอัตโนมัติทันที",
       "side2Desc": "เครดิตยอดคงเหลือกระเป๋าสตางค์แบบเรียลไทม์ 24/7",
       "prevSlide": "สไลด์ก่อนหน้า",
@@ -757,11 +757,11 @@
     "services": {
       "instantDelivery": "0 วินาทีทันที",
       "courierShipping": "จัดส่งพัสดุ",
-      "protection168h": "การป้องกัน 48 ชม. / 168 ชม",
+      "protection168h": "คุ้มครอง 48/168 ชม.",
       "vietqrTopup": "VietQR เติมเงิน",
       "luckyWheel": "วงล้อนำโชค",
       "vouchers": "บัตรกำนัล",
-      "support247": "สนับสนุนตลอด 24 ชั่วโมงทุกวัน",
+      "support247": "ช่วยเหลือ 24/7",
       "digitalDeals": "ข้อเสนอดิจิทัล"
     },
     "paginationSummary": "หน้า {page} / {totalPages} • แพ็กเกจทั้งหมด {total}",
@@ -772,7 +772,7 @@
     "showingCount_plural": "กำลังแสดง {from} - {to} จาก {total} แพ็กเกจ",
     "categories": {
       "sectionTitle": "หมวดหมู่หลายอุตสาหกรรม",
-      "sectionSubtitle": "(5 อุตสาหกรรมราชการ)",
+      "sectionSubtitle": "(5 หมวดหมู่หลัก)",
       "sortBy": "จัดเรียงตาม:",
       "sortNewest": "ใหม่ล่าสุด",
       "sortPopular": "ขายดีที่สุด",
@@ -800,7 +800,7 @@
       "findSimilar": "ค้นหาที่คล้ายกัน",
       "voucherXtra": "บัตรกำนัลเอ็กซ์ตร้า",
       "allTab": "🔥 ทุกแพ็คเกจ",
-      "physicalTab": "🚚 สินค้าที่จับต้องได้ (เรือ)",
+      "physicalTab": "🚚 สินค้าจริง (จัดส่ง)",
       "digitalTab": "⚡ สินค้าดิจิทัล (รหัส 0s)",
       "pageInfo": "หน้า {page} / {totalPages} • แพ็กเกจทั้งหมด {total}",
       "showingInfo": "กำลังแสดงแพ็กเกจ {shown} / {total} (หน้า {page} / {totalPages})",
@@ -4611,7 +4611,13 @@
     "kbStatusOn": "เปิด",
     "kbStatusOff": "ปิด",
     "kbEditBtn": "แก้ไข",
-    "kbReenableBtn": "เปิดอีกครั้ง"
+    "kbReenableBtn": "เปิดอีกครั้ง",
+    "centerMenuLabel": "ศูนย์ AI และคลัง RAG",
+    "centerPageTitle": "ศูนย์ควบคุม AI คลังความรู้ RAG และการเลือกโมเดล",
+    "centerPageSubtitle": "ตรวจสอบ Trace และ Token, จัดการคลังนโยบาย RAG (D1), ตั้งค่า Tools, การเลือกโมเดล Gemini 3.x และ Context Caching",
+    "automationBannerTitle": "ระบบ AI ระดับโปรดักชัน (Trace • คลัง RAG • Tools • Router & Cache)",
+    "automationBannerDesc": "เปิดคอนโซล AI เพื่อดู Trace/Token ค้นหาและทดสอบคลังนโยบาย RAG 97+ รายการ และปรับสวิตช์ Router / Cache",
+    "openAiCenterBtn": "เปิดศูนย์ AI และ RAG"
   },
   "sellerSuspension": {
     "restored": "ร้านค้าได้รับการคืนค่าเป็น {status}",

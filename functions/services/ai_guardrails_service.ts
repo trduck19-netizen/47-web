@@ -795,6 +795,69 @@ export function inspectHomepageOutputText(text: string): { safe: boolean; flags:
 
 // ==================== STEP 3: HTTPS/SSRF-SAFE NON-BLOCKING LANGFUSE REST BRIDGE ====================
 
+export const OFFICIAL_LANGFUSE_HOSTS = new Set<string>([
+  'cloud.langfuse.com',
+  'us.cloud.langfuse.com',
+  'eu.cloud.langfuse.com',
+  'hipaa.cloud.langfuse.com',
+]);
+
+function isPrivateOrReservedIpv4Octets(a: number, b: number, c: number, d: number): boolean {
+  if ([a, b, c, d].some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
+  if (a === 169 && b === 254) return true; // Link-local / Cloud metadata
+  if (a === 172 && b >= 16 && b <= 31) return true; // RFC1918
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true; // IETF / TEST-NET-1
+  if (a === 192 && b === 168) return true; // RFC1918
+  if (a === 198 && (b === 18 || b === 19)) return true; // Benchmarking 198.18.0.0/15
+  if (a === 198 && b === 51 && c === 100) return true; // TEST-NET-2
+  if (a === 203 && b === 0 && c === 113) return true; // TEST-NET-3
+  if (a >= 224) return true; // Multicast (224.0.0.0/4) + Reserved/Broadcast (240.0.0.0/4)
+  return false;
+}
+
+/**
+ * Returns true if `ip` is a loopback, RFC1918 private, CGNAT, link-local, ULA, multicast,
+ * IPv4-mapped IPv6 (dotted or hex form like `::ffff:7f00:1`), NAT64, or malformed IP literal.
+ */
+export function isPrivateOrReservedIp(rawIp: string): boolean {
+  const ip = String(rawIp || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!ip) return true;
+
+  // Dotted IPv4 literal
+  const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
+  if (ipv4Match) {
+    return isPrivateOrReservedIpv4Octets(
+      Number(ipv4Match[1]),
+      Number(ipv4Match[2]),
+      Number(ipv4Match[3]),
+      Number(ipv4Match[4])
+    );
+  }
+
+  // IPv6 literal
+  if (ip.includes(':')) {
+    if (ip === '::' || ip === '::1') return true;
+    // Strip zone index if present
+    const cleanV6 = ip.split('%')[0];
+    // Any IPv4-mapped IPv6 (::ffff:a.b.c.d, ::ffff:7f00:1, 0:0:0:0:0:ffff:...)
+    if (/(?:^|:)ffff:/i.test(cleanV6)) return true;
+    // NAT64 well-known prefix 64:ff9b::/96
+    if (/^64:ff9b:/i.test(cleanV6)) return true;
+    // ULA fc00::/7, Link-local fe80::/10, Multicast ff00::/8, Documentation 2001:db8::/32
+    if (/^(?:fc|fd)[0-9a-f]{2}:/i.test(cleanV6)) return true;
+    if (/^fe[89ab][0-9a-f]:/i.test(cleanV6)) return true;
+    if (/^ff[0-9a-f]{2}:/i.test(cleanV6)) return true;
+    if (/^2001:0?db8:/i.test(cleanV6)) return true;
+    // All-zero / loopback expanded forms like 0:0:0:0:0:0:0:0 or 0:0:0:0:0:0:0:1
+    if (/^(?:0+:)+0*1?$/.test(cleanV6)) return true;
+    return false;
+  }
+
+  return true;
+}
+
 export function isLangfuseConfigured(env: Partial<LangfuseEnvConfig> | undefined): boolean {
   const pub = String(env?.LANGFUSE_PUBLIC_KEY || '').trim();
   const sec = String(env?.LANGFUSE_SECRET_KEY || '').trim();
@@ -816,25 +879,88 @@ export function validateSafeLangfuseBaseUrl(rawBaseUrl: unknown): string | null 
     !host ||
     host === 'localhost' ||
     host.endsWith('.localhost') ||
-    host === '::' ||
-    host === '::1' ||
-    host.startsWith('::ffff:') ||
-    host === '0.0.0.0' ||
     host.endsWith('.local') ||
-    host.endsWith('.internal') ||
-    /^0\./.test(host) ||
-    /^127\./.test(host) ||
-    /^10\./.test(host) ||
-    /^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host) ||
-    /^192\.168\./.test(host) ||
-    /^169\.254\./.test(host) ||
-    /^172\.(?:1[6-9]|2\d|3[01])\./.test(host) ||
-    /^(?:(?:fc|fd)[0-9a-f]{2}|fe[89ab][0-9a-f]):/i.test(host)
+    host.endsWith('.internal')
   ) {
     return null;
   }
+  // If hostname is an IPv4 or IPv6 literal, validate strictly via isPrivateOrReservedIp
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(':')) {
+    if (isPrivateOrReservedIp(host)) return null;
+  }
   const cleanPath = parsed.pathname.replace(/\/+$/, '');
   return `${parsed.origin}${cleanPath}`;
+}
+
+export type DnsResolveFn = (hostname: string) => Promise<string[]>;
+
+/**
+ * Resolves A + AAAA records via Cloudflare DNS-over-HTTPS (or injected `dnsResolveImpl` for tests)
+ * and fails closed unless at least 1 valid public IP is returned and ZERO private/reserved IPs appear.
+ * Note: Cloudflare Workers runtime does not allow raw TCP IP pinning for HTTPS SNI, so combining
+ * OFFICIAL_LANGFUSE_HOSTS + pre-fetch DoH verification + `redirect: 'manual'` + Cloudflare Edge
+ * RFC1918 egress isolation closes the DNS rebinding / SSRF surface.
+ */
+export async function resolveAndVerifyPublicDns(
+  hostname: string,
+  options?: { dnsResolveImpl?: DnsResolveFn; fetchImpl?: typeof fetch }
+): Promise<{ ok: boolean; ips: string[]; error?: string }> {
+  const host = String(hostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return { ok: false, ips: [], error: 'EMPTY_HOST' };
+
+  // Direct public IP literal already checked by validateSafeLangfuseBaseUrl
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(':')) {
+    return isPrivateOrReservedIp(host)
+      ? { ok: false, ips: [host], error: 'LANGFUSE_DNS_PRIVATE_OR_UNRESOLVED' }
+      : { ok: true, ips: [host] };
+  }
+
+  let resolvedIps: string[] = [];
+  if (typeof options?.dnsResolveImpl === 'function') {
+    try {
+      const list = await options.dnsResolveImpl(host);
+      resolvedIps = Array.isArray(list) ? list.map((x) => String(x || '').trim()).filter(Boolean) : [];
+    } catch {
+      return { ok: false, ips: [], error: 'LANGFUSE_DNS_PRIVATE_OR_UNRESOLVED' };
+    }
+  } else {
+    const dohFetch = options?.fetchImpl || fetch;
+    const queryType = async (rrType: 'A' | 'AAAA'): Promise<string[]> => {
+      const url = `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=${rrType}`;
+      const res = await dohFetch(url, {
+        method: 'GET',
+        headers: { Accept: 'application/dns-json' },
+        redirect: 'manual',
+        signal: AbortSignal.timeout(2000),
+      });
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => {});
+        return [];
+      }
+      const data: any = await res.json().catch(() => null);
+      if (!data || Number(data.Status) !== 0 || !Array.isArray(data.Answer)) return [];
+      const expectedCode = rrType === 'A' ? 1 : 28;
+      return data.Answer.filter((a: any) => Number(a?.type) === expectedCode && typeof a?.data === 'string')
+        .map((a: any) => String(a.data).trim())
+        .filter(Boolean);
+    };
+    try {
+      const [aRecords, aaaaRecords] = await Promise.all([queryType('A'), queryType('AAAA')]);
+      resolvedIps = [...aRecords, ...aaaaRecords];
+    } catch {
+      return { ok: false, ips: [], error: 'LANGFUSE_DNS_PRIVATE_OR_UNRESOLVED' };
+    }
+  }
+
+  if (resolvedIps.length === 0) {
+    return { ok: false, ips: [], error: 'LANGFUSE_DNS_PRIVATE_OR_UNRESOLVED' };
+  }
+  for (const ip of resolvedIps) {
+    if (isPrivateOrReservedIp(ip)) {
+      return { ok: false, ips: resolvedIps, error: 'LANGFUSE_DNS_PRIVATE_OR_UNRESOLVED' };
+    }
+  }
+  return { ok: true, ips: resolvedIps };
 }
 
 function encodeBase64Ascii(str: string): string {
@@ -848,6 +974,7 @@ export async function sendLangfuseTraceIfConfigured(params: {
   env?: Partial<LangfuseEnvConfig>;
   trace: LangfuseTracePayload;
   fetchImpl?: typeof fetch;
+  dnsResolveImpl?: DnsResolveFn;
 }): Promise<{ configured: boolean; sent: boolean; status?: number; error?: string }> {
   if (!isLangfuseConfigured(params.env)) {
     return { configured: false, sent: false };
@@ -856,6 +983,21 @@ export async function sendLangfuseTraceIfConfigured(params: {
   const baseUrl = validateSafeLangfuseBaseUrl(params.env?.LANGFUSE_BASE_URL);
   if (!baseUrl) {
     return { configured: true, sent: false, error: 'LANGFUSE_BASE_URL must be a public HTTPS URL' };
+  }
+
+  const parsedHost = new URL(baseUrl).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!OFFICIAL_LANGFUSE_HOSTS.has(parsedHost)) {
+    const dnsCheck = await resolveAndVerifyPublicDns(parsedHost, {
+      dnsResolveImpl: params.dnsResolveImpl,
+      fetchImpl: params.fetchImpl,
+    });
+    if (!dnsCheck.ok) {
+      return {
+        configured: true,
+        sent: false,
+        error: dnsCheck.error || 'LANGFUSE_DNS_PRIVATE_OR_UNRESOLVED',
+      };
+    }
   }
 
   const pub = String(params.env?.LANGFUSE_PUBLIC_KEY || '').trim();
@@ -924,10 +1066,14 @@ export async function sendLangfuseTraceIfConfigured(params: {
         Authorization: `Basic ${encodeBase64Ascii(`${pub}:${sec}`)}`,
       },
       body: JSON.stringify(body),
+      redirect: 'manual',
       signal: AbortSignal.timeout(4000),
     });
     // Always drain/cancel response stream so Cloudflare Workers never leaks outbound connection slots
     await res.body?.cancel().catch(() => {});
+    if (res.status >= 300 && res.status < 400) {
+      return { configured: true, sent: false, status: res.status, error: 'LANGFUSE_REDIRECT_BLOCKED' };
+    }
     return { configured: true, sent: res.ok, status: res.status };
   } catch (err: any) {
     return { configured: true, sent: false, error: err?.message || 'Langfuse ingestion error' };

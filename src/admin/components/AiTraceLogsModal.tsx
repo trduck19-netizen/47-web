@@ -4,7 +4,8 @@ import { AccessibleModalShell } from '../../components/ui/AccessibleModalShell';
 import { useLanguage } from '../../context/LanguageContext';
 
 export type AiTraceModuleFilter = 'ALL' | 'CSKH' | 'PRODUCT_MOD' | 'HOMEPAGE_AI';
-type ModalTab = 'traces' | 'knowledge' | 'config';
+export type AiControlCenterTab = 'traces' | 'knowledge' | 'config';
+type ModalTab = AiControlCenterTab;
 
 interface AiLogSummary {
   total: number;
@@ -102,6 +103,8 @@ interface AiTraceLogsModalProps {
   isOpen: boolean;
   onClose: () => void;
   defaultModule?: AiTraceModuleFilter;
+  defaultTab?: AiControlCenterTab;
+  mode?: 'modal' | 'page';
   getAdminHeaders: () => Record<string, string>;
 }
 
@@ -140,10 +143,12 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
   isOpen,
   onClose,
   defaultModule = 'ALL',
+  defaultTab = 'traces',
+  mode = 'modal',
   getAdminHeaders,
 }) => {
   const { language, t } = useLanguage();
-  const [activeTab, setActiveTab] = useState<ModalTab>('traces');
+  const [activeTab, setActiveTab] = useState<ModalTab>(defaultTab);
   const [moduleFilter, setModuleFilter] = useState<AiTraceModuleFilter>(defaultModule);
   const [logs, setLogs] = useState<AiTraceLogRow[]>([]);
   const [summary, setSummary] = useState<AiLogSummary>(EMPTY_SUMMARY);
@@ -327,7 +332,7 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      setActiveTab('traces');
+      setActiveTab(defaultTab);
       setModuleFilter(defaultModule);
       detailAbortRef.current?.abort();
       kbAbortRef.current?.abort();
@@ -348,7 +353,13 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
       setKbTogglingId('');
       setKbTestHits(null);
       setCfgNotice('');
-      fetchLogs(defaultModule);
+      if (defaultTab === 'knowledge') {
+        fetchKnowledge('');
+      } else if (defaultTab === 'config') {
+        fetchWave2Config();
+      } else {
+        fetchLogs(defaultModule);
+      }
     } else {
       listAbortRef.current?.abort();
       detailAbortRef.current?.abort();
@@ -373,7 +384,7 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
       kbTestAbortRef.current?.abort();
       cfgAbortRef.current?.abort();
     };
-  }, [isOpen, defaultModule, fetchLogs]);
+  }, [isOpen, defaultModule, defaultTab, fetchLogs, fetchKnowledge, fetchWave2Config]);
 
   const handleSwitchTab = (nextTab: ModalTab) => {
     // Abort any in-flight fetches from inactive tabs AND clear their loading flags so controls never strand disabled
@@ -665,14 +676,8 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
       ? summary.guardrailTriggeredRows
       : summary.injectionBlockedCount + summary.outputGuardrailBlockedCount;
 
-  return (
-    <AccessibleModalShell
-      isOpen={isOpen}
-      onClose={onClose}
-      labelledBy="ai-trace-logs-modal-title"
-      containerClassName="items-center justify-center p-2 sm:p-4"
-      panelClassName="w-full max-w-5xl max-h-[88vh] flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white shadow-2xl overflow-hidden"
-    >
+  const panelBody = (
+    <>
       {/* Header */}
       <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/70 flex items-center justify-between gap-3 shrink-0">
         <div className="min-w-0 flex items-center gap-2.5">
@@ -682,7 +687,7 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h3 id="ai-trace-logs-modal-title" className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                {t('aiAutomation.traceModalTitle')}
+                {mode === 'page' ? t('aiAutomation.centerPageTitle') : t('aiAutomation.traceModalTitle')}
               </h3>
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
@@ -695,7 +700,7 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
               </span>
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-              {t('aiAutomation.traceModalSubtitle')}
+              {mode === 'page' ? t('aiAutomation.centerPageSubtitle') : t('aiAutomation.traceModalSubtitle')}
             </p>
           </div>
         </div>
@@ -713,14 +718,16 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
             <RefreshCw className={`w-3.5 h-3.5 ${loading || kbLoading || cfgLoading ? 'animate-spin' : ''}`} />
             <span>{t('aiAutomation.refreshBtn')}</span>
           </button>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('aiAutomation.traceDetailClose')}
-            className="p-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          {mode !== 'page' && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t('aiAutomation.traceDetailClose')}
+              className="p-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -1484,6 +1491,30 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
           </div>
         </div>
       )}
+    </>
+  );
+
+  if (mode === 'page') {
+    if (!isOpen) return null;
+    return (
+      <div
+        data-testid="ai-control-center-page"
+        className="w-full max-w-full flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white shadow-sm overflow-hidden"
+      >
+        {panelBody}
+      </div>
+    );
+  }
+
+  return (
+    <AccessibleModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      labelledBy="ai-trace-logs-modal-title"
+      containerClassName="items-center justify-center p-2 sm:p-4"
+      panelClassName="w-full max-w-5xl max-h-[88vh] flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white shadow-2xl overflow-hidden"
+    >
+      {panelBody}
     </AccessibleModalShell>
   );
 };

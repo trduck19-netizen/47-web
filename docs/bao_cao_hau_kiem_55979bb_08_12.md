@@ -26,7 +26,7 @@
 - **Commit `58fd029` — Slice 1 (`i18n-storefront`, `25` tệp):**
   - `src/locales/{vi,en,zh,lo,th,ru}.json` (`+85` khóa lá đối xứng `5,276 → 5,361`, sửa `lo.json` & `ru.json`).
   - `src/context/LanguageContext.tsx` (xuất `translateForLanguage`), `src/utils/{fulfillmentAndEscrowPolicy,productCardPresenter,productPackageUtils,storeCategoryLocalization,textUtils}.ts`, `src/types/floatingNotification.ts`.
-  - `src/components/{FloatingAnnouncement,NewsView,NewsDetailModal,ProductDetailModal,StoreView,Toast}.tsx`, `src/components/mall/UniversalMallView.tsx`, `src/components/shipping/ShippingTrackingModal.tsx`, `src/components/sponsored/{FeaturedStoresStrip,SponsoredSlotCard}.tsx`, `src/components/voucher/ShopeeCouponModal.tsx`, `src/components/wishlist/WishlistDrawerModal.tsx`. (Đã kiểm toán `MallFooter.tsx`: duy nhất 1 điểm render tại `UniversalMallView.tsx:4583`, `0` `isEn`.)
+  - `src/components/{FloatingAnnouncement,NewsView,NewsDetailModal,ProductDetailModal,StoreView,Toast}.tsx`, `src/components/mall/UniversalMallView.tsx`, `src/components/shipping/ShippingTrackingModal.tsx`, `src/components/sponsored/{FeaturedStoresStrip,SponsoredSlotCard}.tsx`, `src/components/voucher/ShopeeCouponModal.tsx`, `src/components/wishlist/WishlistDrawerModal.tsx`. (Đã kiểm toán `MallFooter.tsx`: duy nhất 1 điểm render `<MallFooter` trong `UniversalMallView.tsx` [dòng `4599` tại HEAD], `0` `isEn`.)
 - **Commit `a5d2c66` — Slice 2 (`edge-routing`, `7` tệp):**
   - `functions/_worker.ts`, `functions/services/html_security_headers.ts`, `src/App.tsx`, `src/components/seller/sellerPortalTheme.ts`, `index.html`, `src/index.css`, `public/_headers`.
 - **Commit `1f86788` — Slice 3 (`backend-d1`, `9` tệp, gồm `2` tệp mới):**
