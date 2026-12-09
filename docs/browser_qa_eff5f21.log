@@ -1,0 +1,20 @@
+# Live Post-Deploy Browser & Slow-Network CDP QA (1366x768) — SHA eff5f21
+TIMESTAMP_UTC=2026-12-09T11:47:19.418Z
+VIEWPORT=1366x768
+TARGET_ORIGIN=https://universal-mall-shop.pages.dev
+[PASS] THEME_DARK_VI | lang=vi | light=true | dark=false | metaColorScheme=light | mallBg=rgb(245, 245, 245) | viFlashHits=0 | overflowPx=0 | brokenImgs=0
+[PASS] THEME_DARK_EN | lang=en | light=true | dark=false | metaColorScheme=light | mallBg=rgb(245, 245, 245) | viFlashHits=0 | overflowPx=0 | brokenImgs=0
+[PASS] THEME_DARK_ZH | lang=zh | light=true | dark=false | metaColorScheme=light | mallBg=rgb(245, 245, 245) | viFlashHits=0 | overflowPx=0 | brokenImgs=0
+[PASS] THEME_DARK_LO | lang=lo | light=true | dark=false | metaColorScheme=light | mallBg=rgb(245, 245, 245) | viFlashHits=0 | overflowPx=0 | brokenImgs=0
+[PASS] THEME_DARK_TH | lang=th | light=true | dark=false | metaColorScheme=light | mallBg=rgb(245, 245, 245) | viFlashHits=0 | overflowPx=0 | brokenImgs=0
+[PASS] THEME_DARK_RU | lang=ru | light=true | dark=false | metaColorScheme=light | mallBg=rgb(245, 245, 245) | viFlashHits=0 | overflowPx=0 | brokenImgs=0
+[PASS] THEME_LIGHT_VI | lang=vi | light=true | dark=false | metaColorScheme=light | mallBg=rgb(245, 245, 245) | viFlashHits=0 | overflowPx=0 | brokenImgs=0
+[PASS] THEME_LIGHT_EN | lang=en | light=true | dark=false | metaColorScheme=light | mallBg=rgb(245, 245, 245) | viFlashHits=0 | overflowPx=0 | brokenImgs=0
+[PASS] THEME_LIGHT_ZH | lang=zh | light=true | dark=false | metaColorScheme=light | mallBg=rgb(245, 245, 245) | viFlashHits=0 | overflowPx=0 | brokenImgs=0
+[PASS] THEME_LIGHT_LO | lang=lo | light=true | dark=false | metaColorScheme=light | mallBg=rgb(245, 245, 245) | viFlashHits=0 | overflowPx=0 | brokenImgs=0
+[PASS] THEME_LIGHT_TH | lang=th | light=true | dark=false | metaColorScheme=light | mallBg=rgb(245, 245, 245) | viFlashHits=0 | overflowPx=0 | brokenImgs=0
+[PASS] THEME_LIGHT_RU | lang=ru | light=true | dark=false | metaColorScheme=light | mallBg=rgb(245, 245, 245) | viFlashHits=0 | overflowPx=0 | brokenImgs=0
+[PASS] SLOW_SWITCH_ZH_TO_TH_2200MS | delayedChunks=1 | midSamplesViFlash=0 | finalLang=th | finalPath=/th/ | finalOverflowPx=0
+CONSOLE_ERRORS=0
+VISUAL_EVIDENCE_WEBP=docs/visual_evidence/post_c03f233_09_12/live_eff5f21_zh_light_1366x768.webp (51582 bytes), docs/visual_evidence/post_c03f233_09_12/live_eff5f21_th_slow_switch_1366x768.webp (67106 bytes)
+BROWSER_QA_EXIT=0

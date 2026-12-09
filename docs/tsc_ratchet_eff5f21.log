@@ -1,0 +1,32 @@
+# TypeScript Per-File Diff-Zero & Ratchet Audit Log
+TIMESTAMP_UTC=2026-12-09T11:45:58.382Z
+MODE=verify-only
+HEAD_SHA=eff5f21
+PREV_BASELINE_SHA=640b8a0
+COMMIT_RANGE=640b8a0..eff5f21
+COMMITS_IN_RANGE=5
+  - eff5f21 fix(csp): remove .style.colorScheme from index.html inline script to preserve strict §4(d1) CSP invariant
+  - 8f08c1a fix(audit): resolve all 8 Round 1 findings (P1-1 seller allow_dark_mode isolation, P2-1/P2-2 popstate deferred commit & timer identity, P2-3 pure handleToggleTheme, LOW-1..4)
+  - 09c3c5f fix(audit): close post-c03f233 INFO-2/4/5 & unified storefront theme SSOT (§2 slow-network locale switch, §3 per-commit tsc ratchet log, §4 direct log hygiene count, §5 locale-agnostic light default)
+  - e895b9e docs(release): record c03f233 post-802e12b audit fixes (§1-§15 excl. §12), 10-gate, 3-round cold review, D1 count & no-cache CDP evidence [skip ci]
+  - c03f233 chore(tsc): ratchet tsc-baseline.json 1565->1564 at 640b8a0 and pin baselineSha in Suite #62 (§11, §15)
+PREV_MAX_TOTAL=1564
+CURRENT_TOTAL=1564
+NEW_MAX_TOTAL=1564
+DELTA_VS_PREV=0
+CHECKED_CHANGED_TS_FILES=9
+PER_FILE_DIFF_ZERO_PASSED=true
+RATCHET_GATE_PASSED=true
+CAN_RATCHET_DOWN=false
+PER_FILE_BREAKDOWN:
+  - scripts/tests/test_post_55979bb_full_closure.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_post_802e12b_audit_fixes.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/App.tsx: 23 -> 23 (delta=+0, inBaseline=true)
+  - src/components/LanguageSelector.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/mall/UniversalMallView.tsx: 24 -> 24 (delta=+0, inBaseline=true)
+  - src/components/seller/SellerPortalApp.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/context/LanguageContext.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/utils/crossTabSync.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/utils/storefrontTheme.ts: 0 -> 0 (delta=+0, inBaseline=false)
+NOTE=verify-only mode: scripts/tsc-baseline.json unchanged
+TSC_RATCHET_EXIT=0
