@@ -982,6 +982,9 @@ export async function callGeminiWithToolsAndStructuredOutput<T = Record<string, 
   const maxToolCalls = Math.max(1, Math.min(3, Number(params.maxToolCalls) || 3));
   const budgetMs = Math.max(4000, Math.min(18000, Number(params.budgetMs) || 14000));
   const toolsBlock = [{ functionDeclarations: params.functionDeclarations }];
+  const declaredToolNames = new Set(
+    params.functionDeclarations.map((d) => String(d?.name || '').trim()).filter(Boolean)
+  );
 
   let activeModel = primaryModel;
   let activeCachedName = params.cachedContentName || null;
@@ -1101,8 +1104,29 @@ export async function callGeminiWithToolsAndStructuredOutput<T = Record<string, 
     const fnCalls = extractFunctionCalls(payload);
 
     if (fnCalls.length === 0) {
+      const blockReason = payload?.promptFeedback?.blockReason ? String(payload.promptFeedback.blockReason) : undefined;
       // Model chose to reply directly without calling tools — check if valid JSON already!
       const directText = extractCandidateText(payload);
+      if (!directText && blockReason) {
+        return {
+          ok: false,
+          model: activeModel,
+          error: `Gemini blocked prompt (${blockReason})`,
+          latencyMs: Date.now() - startedAt,
+          httpStatus: res.status,
+          traceId,
+          startedAtIso,
+          usage: totalUsage,
+          toolsUsed: Array.from(toolsUsedSet),
+          verifiedOrderCodes: Array.from(verifiedOrderCodesSet),
+          ragSources: Array.from(ragSourcesSet),
+          forceEscalate,
+          escalationSummaries,
+          guardrailFlags: Array.from(guardrailFlagsSet),
+          executedToolTranscript,
+          cacheInvalidated,
+        };
+      }
       if (directText) {
         const cleanRaw = stripJsonCodeFence(directText);
         try {
@@ -1155,7 +1179,21 @@ export async function callGeminiWithToolsAndStructuredOutput<T = Record<string, 
     }
 
     const outcomes = await Promise.all(
-      allowedBatch.map((fc) => executeAiToolCall(params.toolContext, fc.name, fc.args))
+      allowedBatch.map((fc) => {
+        const cleanFcName = String(fc.name || '').trim();
+        if (!declaredToolNames.has(cleanFcName)) {
+          return Promise.resolve({
+            toolName: cleanFcName || 'unknown',
+            ok: false,
+            response: { error: 'TOOL_NOT_ENABLED_IN_SCOPE' },
+            verifiedOrderCodes: [] as string[],
+            ragSources: [] as string[],
+            forceEscalate: false,
+            guardrailFlags: ['TOOL_DISALLOWED_NAME_BLOCKED'],
+          });
+        }
+        return executeAiToolCall(params.toolContext, cleanFcName, fc.args);
+      })
     );
     totalExecutedCalls += outcomes.length;
 

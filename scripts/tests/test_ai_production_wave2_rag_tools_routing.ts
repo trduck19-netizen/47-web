@@ -1364,6 +1364,96 @@ async function run() {
     true
   );
 
+  // R2-P2-NEW-2: Server-side declaredToolNames enforcement blocks hallucinated create_admin_escalation_request during Admin Copilot mode (0 DB writes)
+  const ticketsBeforeCopilot = (
+    raw.prepare("SELECT COUNT(*) as c FROM security_logs WHERE action = 'AI_CSKH_ESCALATION_TICKET' AND target_id = 'conv_w2_e2e'").get() as { c: number }
+  ).c;
+  let copilotHackTurn = 0;
+  const copilotHackEval = await generateSupportAiSuggestion({
+    env: { DB: db as any, GEMINI_API_KEY: 'test_key_copilot_guard' },
+    conversationId: 'conv_w2_e2e',
+    allowEscalationTicketTool: false,
+    fetchImpl: (async () => {
+      copilotHackTurn++;
+      if (copilotHackTurn === 1) {
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                finishReason: 'STOP',
+                content: {
+                  role: 'model',
+                  parts: [
+                    {
+                      functionCall: {
+                        name: 'create_admin_escalation_request',
+                        args: { category: 'REFUND_REQUEST', summary: 'Should be blocked server-side' },
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+            usageMetadata: { promptTokenCount: 200, candidatesTokenCount: 20, totalTokenCount: 220 },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return makeGeminiJsonResponse({ reply: 'Draft safe', confidence: 88, intent: 'ORDER_STATUS', escalate: false, escalation_reason: '' });
+    }) as any,
+  });
+  const ticketsAfterCopilot = (
+    raw.prepare("SELECT COUNT(*) as c FROM security_logs WHERE action = 'AI_CSKH_ESCALATION_TICKET' AND target_id = 'conv_w2_e2e'").get() as { c: number }
+  ).c;
+  check(
+    'R2-P2-NEW-2: Server enforces declaredToolNames — blocks hallucinated create_admin_escalation_request in Copilot mode with 0 security_logs writes',
+    ticketsAfterCopilot === ticketsBeforeCopilot &&
+      (copilotHackEval.guardrail_flags || []).includes('TOOL_DISALLOWED_NAME_BLOCKED'),
+    true
+  );
+
+  // R2-LOW-3: Safety-blocked tool turn short-circuits immediately (only 1 API call, zero redundant synthesis retry)
+  let blockTurnCalls = 0;
+  const blockTurnRes = await callGeminiWithToolsAndStructuredOutput({
+    env: { GEMINI_API_KEY: 'test_key_block' },
+    systemPrompt: 'SYS',
+    userPrompt: 'USR',
+    responseSchema: SUPPORT_CSKH_RESPONSE_SCHEMA,
+    toolContext: buyerToolCtx,
+    functionDeclarations: AI_CSKH_FUNCTION_DECLARATIONS,
+    fetchImpl: (async () => {
+      blockTurnCalls++;
+      return new Response(
+        JSON.stringify({
+          promptFeedback: { blockReason: 'SAFETY' },
+          usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 0, totalTokenCount: 100 },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as any,
+  });
+  check(
+    'R2-LOW-3: Tool turn short-circuits immediately on promptFeedback.blockReason (1 call, 0 wasted synthesis retries)',
+    !blockTurnRes.ok && blockTurnCalls === 1 && String(blockTurnRes.error || '').includes('SAFETY'),
+    true
+  );
+
+  // R2-P2-NEW-1: Structural check that AiTraceLogsModal resets loading flags whenever aborting tab switches/close
+  const updatedModalSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'admin', 'components', 'AiTraceLogsModal.tsx'), 'utf8');
+  const switchTabBlock = updatedModalSrc.slice(
+    updatedModalSrc.indexOf('const handleSwitchTab'),
+    updatedModalSrc.indexOf('const handleSelectModule')
+  );
+  check(
+    'R2-P2-NEW-1: AiTraceLogsModal resets setLoading/setLoadingDetailId/setKbLoading/setKbTesting/setCfgLoading on tab switch abort',
+    switchTabBlock.includes('setLoading(false)') &&
+      switchTabBlock.includes("setLoadingDetailId('')") &&
+      switchTabBlock.includes('setKbLoading(false)') &&
+      switchTabBlock.includes('setKbTesting(false)') &&
+      switchTabBlock.includes('setCfgLoading(false)'),
+    true
+  );
+
   raw.close();
 
   const failed = results.filter((r) => !r.pass);

@@ -17,6 +17,8 @@ interface Env {
   GEMINI_API_KEY?: string;
   AI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  GEMINI_MODEL_LITE?: string;
+  GEMINI_MODEL_STRONG?: string;
   GEMINI_FALLBACK_MODEL?: string;
   IMAGE_AI_API_KEY?: string;
   LANGFUSE_PUBLIC_KEY?: string;
@@ -235,6 +237,8 @@ Output strictly JSON array: [{"alt_vi": "...", "alt_en": "..."}]`;
         inputSnapshot: JSON.stringify({ section_id: sectionId, aspect_ratio: aspectRatio, sample_count: sampleCount, prompt: userPrompt }),
         outputSnapshot: errMsg,
         httpStatus: status,
+        routingTier: 'LITE',
+        cacheMode: 'IMPLICIT',
         startedAtIso: altMeta.startedAtIso,
         env,
         waitUntil: waitUntilFn,

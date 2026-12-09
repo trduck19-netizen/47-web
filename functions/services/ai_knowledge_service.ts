@@ -439,6 +439,7 @@ export async function retrieveKnowledgeChunks(
   const docs = filteredChunks.map((chunk) => {
     const titleNorm = normalizeVietnameseSearchText(`${chunk.title_vi} ${chunk.title_en}`);
     const bodyNorm = normalizeVietnameseSearchText(`${chunk.content_vi} ${chunk.content_en} ${chunk.keywords_ascii}`);
+    const titleTokenSet = new Set(titleNorm.split(/\s+/).filter(Boolean));
     const fullTokens = `${titleNorm} ${bodyNorm}`.split(/\s+/).filter(Boolean);
     const termFreq = new Map<string, number>();
     for (const tok of fullTokens) {
@@ -447,6 +448,7 @@ export async function retrieveKnowledgeChunks(
     return {
       chunk,
       titleNorm,
+      titleTokenSet,
       bodyNorm,
       len: Math.max(1, fullTokens.length),
       termFreq,
@@ -476,14 +478,15 @@ export async function retrieveKnowledgeChunks(
       if (df === 0) continue;
       const idf = Math.log(1 + (N - df + 0.5) / (df + 0.5));
       const allowSubstring = term.length >= 4;
-      const tf = d.termFreq.get(term) || (allowSubstring && d.bodyNorm.includes(term) ? 1 : 0);
+      const titleHit = d.titleTokenSet.has(term) || (allowSubstring && d.titleNorm.includes(term));
+      const tf = d.termFreq.get(term) || (allowSubstring && (d.bodyNorm.includes(term) || d.titleNorm.includes(term)) ? 1 : 0);
       if (tf <= 0) continue;
       const isDirectQueryTerm = baseTokenSet.has(term);
       const weight = isDirectQueryTerm ? 1.0 : 0.45;
       const bm25 = idf * ((tf * (k1 + 1)) / (tf + k1 * (1 - b + b * (d.len / avgDocLen))));
       score += bm25 * weight;
 
-      if (d.titleNorm.includes(term)) {
+      if (titleHit) {
         score += (isDirectQueryTerm ? 1.6 : 0.6);
       }
     }

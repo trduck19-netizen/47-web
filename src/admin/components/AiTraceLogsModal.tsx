@@ -330,9 +330,18 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
       setActiveTab('traces');
       setModuleFilter(defaultModule);
       detailAbortRef.current?.abort();
+      kbAbortRef.current?.abort();
+      kbTestAbortRef.current?.abort();
+      cfgAbortRef.current?.abort();
       detailReqSeqRef.current++;
+      kbReqSeqRef.current++;
+      kbTestReqSeqRef.current++;
+      cfgReqSeqRef.current++;
       setSelectedLog(null);
       setLoadingDetailId('');
+      setKbLoading(false);
+      setKbTesting(false);
+      setCfgLoading(false);
       setKbFormOpen(false);
       setKbDeletePendingId('');
       setKbDeletingId('');
@@ -351,6 +360,11 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
       kbReqSeqRef.current++;
       kbTestReqSeqRef.current++;
       cfgReqSeqRef.current++;
+      setLoading(false);
+      setLoadingDetailId('');
+      setKbLoading(false);
+      setKbTesting(false);
+      setCfgLoading(false);
     }
     return () => {
       listAbortRef.current?.abort();
@@ -362,22 +376,27 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
   }, [isOpen, defaultModule, fetchLogs]);
 
   const handleSwitchTab = (nextTab: ModalTab) => {
-    // Abort any in-flight fetches from inactive tabs so stale errors/payloads never bleed across tabs
+    // Abort any in-flight fetches from inactive tabs AND clear their loading flags so controls never strand disabled
     if (nextTab !== 'traces') {
       listAbortRef.current?.abort();
       detailAbortRef.current?.abort();
       listReqSeqRef.current++;
       detailReqSeqRef.current++;
+      setLoading(false);
+      setLoadingDetailId('');
     }
     if (nextTab !== 'knowledge') {
       kbAbortRef.current?.abort();
       kbTestAbortRef.current?.abort();
       kbReqSeqRef.current++;
       kbTestReqSeqRef.current++;
+      setKbLoading(false);
+      setKbTesting(false);
     }
     if (nextTab !== 'config') {
       cfgAbortRef.current?.abort();
       cfgReqSeqRef.current++;
+      setCfgLoading(false);
     }
     setActiveTab(nextTab);
     setErrorMsg('');
