@@ -212,14 +212,21 @@ async function main(): Promise<void> {
       const report = JSON.parse(proc.stdout.trim()) as ParityReport;
       assert.equal(report.ok, true);
       assert.equal(report.reference, 'vi');
-      assert.equal(report.referenceLeafCount, 5361, `Expected exact 5,361 leaf keys, got ${report.referenceLeafCount}`);
+      assert.ok(
+        report.referenceLeafCount >= 5388,
+        `Expected >= 5,388 leaf keys (non-regression floor), got ${report.referenceLeafCount}`
+      );
       assert.deepEqual(report.checkedLanguages, [...EXPECTED_ACTIVE_CODES]);
 
       for (const code of EXPECTED_ACTIVE_CODES) {
         const res = report.results[code];
         assert.ok(res, `Missing parity result entry for ${code}`);
         assert.equal(res.ok, true, `Locale ${code} parity ok must be true`);
-        assert.equal(res.leafCount, 5361, `Locale ${code} must have exact 5,361 leaf keys`);
+        assert.equal(
+          res.leafCount,
+          report.referenceLeafCount,
+          `Locale ${code} must match reference vi leaf count (${report.referenceLeafCount})`
+        );
         assert.equal(res.missingCount, 0, `Locale ${code} must have 0 missing keys`);
         assert.equal(res.extraCount, 0, `Locale ${code} must have 0 extra keys`);
         assert.equal(res.emptyCount, 0, `Locale ${code} must have 0 empty values where vi is non-empty`);
