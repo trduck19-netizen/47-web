@@ -34,6 +34,7 @@ import {
   AI_CSKH_FUNCTION_DECLARATIONS,
   executeAiToolCall,
   type AiToolExecutionContext,
+  type AiToolExecutionOutcome,
 } from './ai_tools_service';
 import {
   invalidateExplicitCacheHandle,
@@ -929,6 +930,7 @@ export async function callGeminiWithToolsAndStructuredOutput<T = Record<string, 
   httpStatus: number;
   traceId: string;
   startedAtIso: string;
+  blockReason?: string;
   usage: GeminiTokenUsage;
   toolsUsed: string[];
   verifiedOrderCodes: string[];
@@ -1116,6 +1118,7 @@ export async function callGeminiWithToolsAndStructuredOutput<T = Record<string, 
           httpStatus: res.status,
           traceId,
           startedAtIso,
+          blockReason,
           usage: totalUsage,
           toolsUsed: Array.from(toolsUsedSet),
           verifiedOrderCodes: Array.from(verifiedOrderCodesSet),
@@ -1178,16 +1181,16 @@ export async function callGeminiWithToolsAndStructuredOutput<T = Record<string, 
       contents.push(modelContent);
     }
 
-    const outcomes = await Promise.all(
-      allowedBatch.map((fc) => {
+    const outcomes: AiToolExecutionOutcome[] = await Promise.all(
+      allowedBatch.map((fc): Promise<AiToolExecutionOutcome> => {
         const cleanFcName = String(fc.name || '').trim();
         if (!declaredToolNames.has(cleanFcName)) {
           return Promise.resolve({
             toolName: cleanFcName || 'unknown',
             ok: false,
             response: { error: 'TOOL_NOT_ENABLED_IN_SCOPE' },
-            verifiedOrderCodes: [] as string[],
-            ragSources: [] as string[],
+            verifiedOrderCodes: [],
+            ragSources: [],
             forceEscalate: false,
             guardrailFlags: ['TOOL_DISALLOWED_NAME_BLOCKED'],
           });
@@ -2691,6 +2694,7 @@ Nguyên tắc CỨNG BẮT BUỘC:
     httpStatus: number;
     traceId: string;
     startedAtIso: string;
+    blockReason?: string;
     usage: GeminiTokenUsage;
     cacheInvalidated?: boolean;
   };
@@ -2760,6 +2764,7 @@ Nguyên tắc CỨNG BẮT BUỘC:
     routing.allowAutoEscalateToStrong &&
     !toolForceEscalate &&
     !gemRes.unconfigured &&
+    !gemRes.blockReason &&
     configuredModels.strongModel !== routing.model &&
     elapsedMs < 9000 &&
     (!gemRes.ok ||

@@ -1454,6 +1454,29 @@ async function run() {
     true
   );
 
+  // R3-LOW-NEW-1 & R3-LOW-NEW-2: 2-char token 'ai' does not substring-match 'email'/'detail' in BM25; blockReason prevents wasted STRONG promotion
+  const bm25Noise = await retrieveKnowledgeChunks(db as any, 'xy', { lang: 'vi', topK: 4, minScore: 0.5 });
+  let safetyBlockTotalCalls = 0;
+  const safetyBlockedEval = await generateSupportAiSuggestion({
+    env: { DB: db as any, GEMINI_API_KEY: 'test_key_safety_no_promo' },
+    conversationId: 'conv_w2_promo',
+    fetchImpl: (async () => {
+      safetyBlockTotalCalls++;
+      return new Response(
+        JSON.stringify({
+          promptFeedback: { blockReason: 'SAFETY' },
+          usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 0, totalTokenCount: 100 },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as any,
+  });
+  check(
+    'R3-LOW-NEW-1 & R3-LOW-NEW-2: Short 2-char non-token yields 0 BM25 substring hits; promptFeedback.blockReason blocks LITE->STRONG auto-promotion (1 call)',
+    bm25Noise.hits.length === 0 && !safetyBlockedEval.ok && safetyBlockTotalCalls === 1,
+    true
+  );
+
   raw.close();
 
   const failed = results.filter((r) => !r.pass);
