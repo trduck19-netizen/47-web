@@ -1018,7 +1018,10 @@ export async function resolveAndVerifyPublicDns(
       if (!data || typeof data !== 'object') {
         throw new Error('DOH_INVALID_JSON');
       }
-      const dnsStatus = Number(data.Status);
+      if (typeof data.Status !== 'number' || !Number.isInteger(data.Status)) {
+        throw new Error('DOH_INVALID_STATUS');
+      }
+      const dnsStatus = data.Status;
       // Allow NOERROR (0) and NXDOMAIN (3); fail closed on SERVFAIL (2), REFUSED (5), etc.
       if (dnsStatus !== 0 && dnsStatus !== 3) {
         throw new Error(`DOH_STATUS_${dnsStatus}`);

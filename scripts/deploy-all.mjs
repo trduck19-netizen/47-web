@@ -288,20 +288,24 @@ function main() {
     writeOut(`DEPLOY_SHOP_UPLOADED=${shopUploaded}\n`);
     writeOut(`DEPLOY_ADMIN_UPLOADED=${adminUploaded}\n`);
     writeOut(`DIRTY_POST=${postGit.count}\n`);
-    writeOut(`DEPLOY_ALL_EXIT=${exitCode}\n`);
+    // Check deploy log hygiene BEFORE stamping DEPLOY_ALL_EXIT so exitCode and log marker always agree
+    let sanitizedBody = sanitizeLogText(logChunks.join(''), { repoRoot: process.cwd() });
+    if (logFileArg) {
+      const deployHygiene = inspectLogHygiene(sanitizedBody);
+      if (!deployHygiene.ok) {
+        const warnLine = `[deploy:all] WARN: deploy log hygiene issue (ansi=${deployHygiene.ansiCount}, hostPaths=${deployHygiene.hostPathCount})\n`;
+        process.stderr.write(warnLine);
+        if (exitCode === 0) exitCode = 1;
+        sanitizedBody += warnLine;
+      }
+    }
+    const exitLine = `DEPLOY_ALL_EXIT=${exitCode}\n`;
+    writeOut(exitLine);
     // Always write UTF-8 AFTER postDirty measurement so writing into docs/ never dirties git during deploy!
     if (logFileArg) {
       const target = path.resolve(logFileArg);
       fs.mkdirSync(path.dirname(target), { recursive: true });
-      const sanitizedDeployLog = sanitizeLogText(logChunks.join(''), { repoRoot: process.cwd() });
-      const deployHygiene = inspectLogHygiene(sanitizedDeployLog);
-      fs.writeFileSync(target, sanitizedDeployLog, 'utf8');
-      if (!deployHygiene.ok) {
-        process.stderr.write(
-          `[deploy:all] WARN: deploy log hygiene issue (ansi=${deployHygiene.ansiCount}, hostPaths=${deployHygiene.hostPathCount})\n`
-        );
-        if (exitCode === 0) exitCode = 1;
-      }
+      fs.writeFileSync(target, `${sanitizedBody}${exitLine}`, 'utf8');
     }
     process.exitCode = exitCode;
   }

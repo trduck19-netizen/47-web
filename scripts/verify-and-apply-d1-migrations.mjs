@@ -1247,6 +1247,11 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0081_seller_telegram_bot_wave2');`);
   }
 
+  // Base DDL above unconditionally ensures `ai_automation_logs` exists with all 26 columns (0068+0082+0083).
+  const aiLogsTableEnsuredInBatch = statementsToApply.some((stmt) =>
+    /CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+ai_automation_logs\b/i.test(stmt)
+  );
+
   // Migration 0082: AI Production Observability & Guardrails Wave 1 (Steps 2, 3, 7, 8)
   if (tableSet.has('ai_automation_logs')) {
     const aiCols0082 = [
@@ -1265,6 +1270,8 @@ function main() {
         statementsToApply.push(ddl);
       }
     }
+  }
+  if (tableSet.has('ai_automation_logs') || aiLogsTableEnsuredInBatch) {
     statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_ai_logs_trace_id ON ai_automation_logs(trace_id);');
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0082_ai_observability_and_guardrails_v1');`);
   }
@@ -1302,6 +1309,8 @@ function main() {
         statementsToApply.push(ddl);
       }
     }
+  }
+  if (tableSet.has('ai_automation_logs') || aiLogsTableEnsuredInBatch) {
     statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_ai_logs_routing_tier ON ai_automation_logs(routing_tier, created_at DESC);');
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0083_ai_rag_tools_cache_routing_v2');`);
   }
@@ -1463,11 +1472,8 @@ function main() {
     postAiLogCols.has('tools_used') &&
     postAiLogCols.has('rag_sources') &&
     postAiLogCols.has('cache_mode');
-  const has0082State = postAiLogCols.size === 0 ? true : (hasAi0082Cols && hasAiTraceIdIndex && has0082);
-  const has0083State =
-    hasAiKbTable &&
-    hasAiKbIndex &&
-    (postAiLogCols.size === 0 ? true : (hasAi0083Cols && hasAiRoutingIdx && has0083));
+  const has0082State = hasAi0082Cols && hasAiTraceIdIndex && has0082;
+  const has0083State = hasAiKbTable && hasAiKbIndex && hasAi0083Cols && hasAiRoutingIdx && has0083;
   const hasStcRateCols = postStcCols.size === 0 || (postStcCols.has('rate_window_started_at') && postStcCols.has('rate_window_count'));
   const hasSpForfeitCol = postSpCampCols.size === 0 || postSpCampCols.has('needs_manual_forfeit');
   const hasAttemptLeaseOwnerCol =

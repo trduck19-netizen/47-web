@@ -227,6 +227,9 @@ async function main() {
     assert.ok(clean.includes('(files=10/10)'), 'Non-greedy sanitizer must preserve trailing (files=10/10)');
     assert.equal(inspectLogHygiene('c:\\users\\farm2\\x.txt').ok, false, 'Lowercase Windows user path must be flagged');
     assert.equal(inspectLogHygiene('{"p":"C:\\\\Users\\\\farm2\\\\x.json"}').ok, false, 'JSON-escaped Windows path must be flagged');
+    const bareHomeRedacted = sanitizeLogText('HOME=C:\\Users\\farm2 (done)', { repoRoot: ROOT });
+    assert.equal(bareHomeRedacted.toLowerCase().includes('farm2'), false, 'Bare home dir must not leak username');
+    assert.ok(bareHomeRedacted.includes('(done)'), 'Bare home dir redaction must preserve trailing punctuation');
 
     const externalManifest = formatLogPathLabel(
       path.resolve(ROOT, '../../Users/farm2/scratch/manifest_test.json'),
@@ -300,6 +303,15 @@ async function main() {
       }) as any,
     });
     assert.equal(partialDohFail.ok, false, 'Partial DoH HTTP 503 on AAAA must fail closed');
+
+    const nullStatusDoh = await resolveAndVerifyPublicDns('nullstatus.attacker.example', {
+      fetchImpl: (async (url: any) => {
+        const u = String(url);
+        if (u.includes('type=AAAA')) return new Response(JSON.stringify({ Status: null, Answer: [] }), { status: 200 });
+        return new Response(JSON.stringify({ Status: 0, Answer: [{ type: 1, data: '93.184.216.34' }] }), { status: 200 });
+      }) as any,
+    });
+    assert.equal(nullStatusDoh.ok, false, 'DoH payload with Status:null must fail closed (not coerce to 0)');
 
     const baseTrace = {
       traceId: 'tr_ssrf_1',
@@ -467,35 +479,30 @@ async function main() {
     }
   });
 
-  // 8. §9: Migration 0082 & 0083 CREATE INDEX strictly inside table guard
-  await step('§9: Migration verifier places idx_ai_logs_trace_id (0082) & idx_ai_logs_routing_tier (0083) inside ai_automation_logs guard', () => {
+  // 8. §9: Migration 0082 & 0083 guarded index/stamp creation (works on BOTH fresh DBs and legacy pre-0082 DBs)
+  await step('§9: Migration verifier guards idx_ai_logs_trace_id (0082) & idx_ai_logs_routing_tier (0083) via aiLogsTableEnsuredInBatch (fresh & legacy safe)', () => {
     const migSrc = readRepo('scripts/verify-and-apply-d1-migrations.mjs');
 
+    const createAiLogsPos = migSrc.indexOf('CREATE TABLE IF NOT EXISTS ai_automation_logs');
     const block0082Start = migSrc.indexOf('// Migration 0082:');
     const block0083Start = migSrc.indexOf('// Migration 0083:');
     const applyStart = migSrc.indexOf('// 2. Apply all missing DDL');
-    assert.ok(block0082Start > 0 && block0083Start > block0082Start && applyStart > block0083Start);
+    assert.ok(createAiLogsPos > 0 && block0082Start > createAiLogsPos && block0083Start > block0082Start && applyStart > block0083Start);
+    assert.ok(migSrc.includes('aiLogsTableEnsuredInBatch'), 'Must explicitly track whether ai_automation_logs is guaranteed in batch');
 
     const s0082 = migSrc.slice(block0082Start, block0083Start);
-    const guard0082Open = s0082.indexOf("if (tableSet.has('ai_automation_logs'))");
+    const guard0082Idx = s0082.indexOf("if (tableSet.has('ai_automation_logs') || aiLogsTableEnsuredInBatch)");
+    const alter0082End = s0082.indexOf('ALTER TABLE ai_automation_logs ADD COLUMN http_status');
     const idx0082Pos = s0082.indexOf('idx_ai_logs_trace_id');
     const insert0082Pos = s0082.indexOf("'0082_ai_observability_and_guardrails_v1'");
-    assert.ok(guard0082Open > 0 && idx0082Pos > guard0082Open && idx0082Pos < insert0082Pos);
-    // Verify the closing brace of the guard comes AFTER idx_ai_logs_trace_id
-    const betweenGuardAndIdx0082 = s0082.slice(guard0082Open, idx0082Pos);
-    const openBraces82 = (betweenGuardAndIdx0082.match(/\{/g) || []).length;
-    const closeBraces82 = (betweenGuardAndIdx0082.match(/\}/g) || []).length;
-    assert.ok(openBraces82 > closeBraces82, 'idx_ai_logs_trace_id must sit INSIDE if (tableSet.has(ai_automation_logs))');
+    assert.ok(guard0082Idx > alter0082End && idx0082Pos > guard0082Idx && insert0082Pos > idx0082Pos);
 
     const s0083 = migSrc.slice(block0083Start, applyStart);
-    const guard0083Open = s0083.indexOf("if (tableSet.has('ai_automation_logs'))");
+    const guard0083Idx = s0083.indexOf("if (tableSet.has('ai_automation_logs') || aiLogsTableEnsuredInBatch)");
+    const alter0083End = s0083.indexOf('ALTER TABLE ai_automation_logs ADD COLUMN cache_mode');
     const idx0083Pos = s0083.indexOf('idx_ai_logs_routing_tier');
     const insert0083Pos = s0083.indexOf("'0083_ai_rag_tools_cache_routing_v2'");
-    assert.ok(guard0083Open > 0 && idx0083Pos > guard0083Open && idx0083Pos < insert0083Pos);
-    const betweenGuardAndIdx0083 = s0083.slice(guard0083Open, idx0083Pos);
-    const openBraces83 = (betweenGuardAndIdx0083.match(/\{/g) || []).length;
-    const closeBraces83 = (betweenGuardAndIdx0083.match(/\}/g) || []).length;
-    assert.ok(openBraces83 > closeBraces83, 'idx_ai_logs_routing_tier must sit INSIDE if (tableSet.has(ai_automation_logs))');
+    assert.ok(guard0083Idx > alter0083End && idx0083Pos > guard0083Idx && insert0083Pos > idx0083Pos);
   });
 
   // 9. §13: Admin AI Control Center discoverability, lazy load & short-query search precision
