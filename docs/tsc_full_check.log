@@ -134,7 +134,6 @@ functions/api/admin/growth.ts(126,7): error TS2353: Object literal may only spec
 functions/api/admin/growth.ts(126,37): error TS2339: Property 'keyName' does not exist on type '{ authorized: boolean; statusCode?: 401 | 403 | undefined; adminId?: string | undefined; adminName?: string | undefined; adminRole?: "ADMIN" | "SUPER_ADMIN" | "OWNER_MASTER" | "API_KEY" | undefined; isSuperAdminOwner?: boolean | undefined; error?: string | undefined; scope?: string | undefined; }'.
 functions/api/admin/history.ts(7,10): error TS6133: 'verifyToken' is declared but its value is never read.
 functions/api/admin/homepage-sections.ts(124,7): error TS2554: Expected 2 arguments, but got 8.
-functions/api/admin/homepage-sections/ai-generate-image.ts(53,11): error TS6133: 'sectionId' is declared but its value is never read.
 functions/api/admin/homepage-sections/upload-image.ts(144,60): error TS2345: Argument of type 'Uint8Array<ArrayBufferLike>' is not assignable to parameter of type 'BufferSource'.
   Type 'Uint8Array<ArrayBufferLike>' is not assignable to type 'ArrayBufferView<ArrayBuffer>'.
     Types of property 'buffer' are incompatible.
@@ -381,21 +380,21 @@ functions/data/compact_seed_news.ts(219,5): error TS2353: Object literal may onl
 functions/data/compact_seed_news.ts(253,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
 functions/data/compact_seed_news.ts(286,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
 functions/data/compact_seed_news.ts(319,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
-functions/services/d1_service.ts(6906,7): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any>'.
+functions/services/d1_service.ts(6955,7): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any>'.
   Property 'success' is missing in type '{ results: any[]; }' but required in type 'D1Result<any>'.
-functions/services/d1_service.ts(8267,19): error TS2339: Property 'forEach' does not exist on type 'never'.
-functions/services/d1_service.ts(8345,23): error TS2488: Type 'never' must have a '[Symbol.iterator]()' method that returns an iterator.
-functions/services/d1_service.ts(8420,24): error TS2304: Cannot find name 'clm'.
-functions/services/d1_service.ts(8421,22): error TS2304: Cannot find name 'tot'.
-functions/services/d1_service.ts(8422,26): error TS2304: Cannot find name 'coverUrl'.
-functions/services/d1_service.ts(8423,24): error TS2304: Cannot find name 'iconUrl'.
-functions/services/d1_service.ts(8424,22): error TS2304: Cannot find name 'desc'.
-functions/services/d1_service.ts(8425,18): error TS2304: Cannot find name 'rew'.
-functions/services/d1_service.ts(8426,21): error TS2304: Cannot find name 'startTime'.
-functions/services/d1_service.ts(8427,19): error TS2304: Cannot find name 'endTime'.
-functions/services/d1_service.ts(8931,3): error TS6133: 'db' is declared but its value is never read.
-functions/services/d1_service.ts(8932,3): error TS6133: 'aggregates' is declared but its value is never read.
-functions/services/d1_service.ts(8933,3): error TS6133: 'events' is declared but its value is never read.
+functions/services/d1_service.ts(8316,19): error TS2339: Property 'forEach' does not exist on type 'never'.
+functions/services/d1_service.ts(8394,23): error TS2488: Type 'never' must have a '[Symbol.iterator]()' method that returns an iterator.
+functions/services/d1_service.ts(8469,24): error TS2304: Cannot find name 'clm'.
+functions/services/d1_service.ts(8470,22): error TS2304: Cannot find name 'tot'.
+functions/services/d1_service.ts(8471,26): error TS2304: Cannot find name 'coverUrl'.
+functions/services/d1_service.ts(8472,24): error TS2304: Cannot find name 'iconUrl'.
+functions/services/d1_service.ts(8473,22): error TS2304: Cannot find name 'desc'.
+functions/services/d1_service.ts(8474,18): error TS2304: Cannot find name 'rew'.
+functions/services/d1_service.ts(8475,21): error TS2304: Cannot find name 'startTime'.
+functions/services/d1_service.ts(8476,19): error TS2304: Cannot find name 'endTime'.
+functions/services/d1_service.ts(8980,3): error TS6133: 'db' is declared but its value is never read.
+functions/services/d1_service.ts(8981,3): error TS6133: 'aggregates' is declared but its value is never read.
+functions/services/d1_service.ts(8982,3): error TS6133: 'events' is declared but its value is never read.
 functions/services/giveaway_simulation_service.ts(1,28): error TS2307: Cannot find module '@cloudflare/workers-types' or its corresponding type declarations.
 functions/services/giveaway_simulation_service.ts(265,112): error TS7006: Parameter 'e' implicitly has an 'any' type.
 functions/services/google_auth_service.ts(6,29): error TS6133: 'getSigningSecret' is declared but its value is never read.
@@ -791,18 +790,18 @@ src/admin/modules/ProductsModule.tsx(5,3): error TS6133: 'DollarSign' is declare
 src/admin/modules/ProductsModule.tsx(5,15): error TS6133: 'Layers' is declared but its value is never read.
 src/admin/modules/ProductsModule.tsx(5,30): error TS6133: 'ShoppingBag' is declared but its value is never read.
 src/admin/modules/ProductsModule.tsx(5,43): error TS6133: 'Eye' is declared but its value is never read.
-src/admin/modules/SellerModerationModule.tsx(16,3): error TS6133: 'Package' is declared but its value is never read.
-src/admin/modules/SellerModerationModule.tsx(20,3): error TS6133: 'CheckCircle2' is declared but its value is never read.
-src/admin/modules/SellerModerationModule.tsx(22,3): error TS6133: 'XCircle' is declared but its value is never read.
-src/admin/modules/SellerModerationModule.tsx(23,3): error TS6133: 'Search' is declared but its value is never read.
-src/admin/modules/SellerModerationModule.tsx(24,3): error TS6133: 'Filter' is declared but its value is never read.
-src/admin/modules/SellerModerationModule.tsx(29,3): error TS6133: 'Check' is declared but its value is never read.
-src/admin/modules/SellerModerationModule.tsx(31,3): error TS6133: 'Eye' is declared but its value is never read.
-src/admin/modules/SellerModerationModule.tsx(32,3): error TS6133: 'SlidersHorizontal' is declared but its value is never read.
-src/admin/modules/SellerModerationModule.tsx(35,3): error TS6133: 'DollarSign' is declared but its value is never read.
-src/admin/modules/SellerModerationModule.tsx(36,3): error TS6133: 'ArrowUpRight' is declared but its value is never read.
-src/admin/modules/SellerModerationModule.tsx(38,3): error TS6133: 'FileSpreadsheet' is declared but its value is never read.
-src/admin/modules/SellerModerationModule.tsx(40,3): error TS6133: 'Send' is declared but its value is never read.
+src/admin/modules/SellerModerationModule.tsx(28,3): error TS6133: 'Package' is declared but its value is never read.
+src/admin/modules/SellerModerationModule.tsx(32,3): error TS6133: 'CheckCircle2' is declared but its value is never read.
+src/admin/modules/SellerModerationModule.tsx(34,3): error TS6133: 'XCircle' is declared but its value is never read.
+src/admin/modules/SellerModerationModule.tsx(35,3): error TS6133: 'Search' is declared but its value is never read.
+src/admin/modules/SellerModerationModule.tsx(36,3): error TS6133: 'Filter' is declared but its value is never read.
+src/admin/modules/SellerModerationModule.tsx(41,3): error TS6133: 'Check' is declared but its value is never read.
+src/admin/modules/SellerModerationModule.tsx(43,3): error TS6133: 'Eye' is declared but its value is never read.
+src/admin/modules/SellerModerationModule.tsx(44,3): error TS6133: 'SlidersHorizontal' is declared but its value is never read.
+src/admin/modules/SellerModerationModule.tsx(47,3): error TS6133: 'DollarSign' is declared but its value is never read.
+src/admin/modules/SellerModerationModule.tsx(48,3): error TS6133: 'ArrowUpRight' is declared but its value is never read.
+src/admin/modules/SellerModerationModule.tsx(50,3): error TS6133: 'FileSpreadsheet' is declared but its value is never read.
+src/admin/modules/SellerModerationModule.tsx(52,3): error TS6133: 'Send' is declared but its value is never read.
 src/admin/modules/SePayModule.tsx(434,17): error TS2339: Property 'note' does not exist on type 'SePayWebhookLog'.
 src/admin/modules/SePayModule.tsx(435,107): error TS2339: Property 'note' does not exist on type 'SePayWebhookLog'.
 src/admin/modules/SePayModule.tsx(436,21): error TS2339: Property 'note' does not exist on type 'SePayWebhookLog'.
@@ -1728,6 +1727,6 @@ src/utils/productPackageUtils.ts(529,113): error TS2339: Property 'status' does 
 src/utils/productPackageUtils.ts(538,9): error TS2353: Object literal may only specify known properties, and 'status' does not exist in type 'GiveawayCampaign'.
 
 ---
-VERIFIED_SHA=80969b7 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-08T17:15:04.549Z FINISHED_AT=2026-12-08T17:15:37.833Z
+VERIFIED_SHA=f8f9844 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-09T05:19:38.268Z FINISHED_AT=2026-12-09T05:20:04.238Z
 PASS2_EXIT=2
-TSC_FULL_SUMMARY={"tscFullExitCode":2,"totalErrors":1565,"baselineCurrent":1601,"baselineCurrentSha":"4b4e86c","deltaVsCurrentBaseline":-36,"baselineGatePassed":true,"baselineA3f59aa":1612,"deltaVsA3f59aa":-47,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/data/seedNews.ts",291],["functions/_worker.ts",128],["src/components/seller/SellerCenterView.tsx",85],["functions/api/sync.ts",60],["src/services/marketingService.ts",51],["src/admin/modules/NewsModule.tsx",39],["src/services/dataService.ts",37],["src/admin/services/adminDataService.ts",36],["src/components/GiveawaysView.tsx",36],["src/data/defaultUpcomingGames.ts",35]],"topCodes":[["TS6133",399],["TS2353",285],["TS2339",283],["TS2554",127],["TS2322",120],["TS2345",99],["TS2367",47],["TS7006",40],["TS2304",30],["TS2551",29]],"perFileRatchet":{"effectiveMaxTotal":1566,"totalCeilingPassed":true,"diffBaseMode":"baselineSha","diffBaseSha":"55979bb","scopeLimited":false,"checkedChangedTsFiles":42,"checkedChangedTsFileList":["functions/_worker.ts","functions/api/admin/members/[id].ts","functions/api/admin/sepay-credit.ts","functions/api/platform-leads/[id].ts","functions/api/platform-leads/index.ts","functions/api/platform-leads/visibility.ts","functions/api/telegram/miniapp-auth.ts","functions/services/d1_ip_rate_limit.ts","functions/services/html_security_headers.ts","functions/services/seller_telegram_bot_service.ts","scripts/tests/test_post_210a396_and_tg_wave2.ts","scripts/tests/test_post_55979bb_full_closure.ts","scripts/tests/test_storefront_6_languages.ts","src/App.tsx","src/admin/components/RecentBalanceChangesWidget.tsx","src/admin/modules/ApiKeysModule.tsx","src/admin/modules/DashboardModule.tsx","src/admin/modules/MembersModule.tsx","src/admin/modules/PlatformLeadsModule.tsx","src/admin/services/adminDataService.ts","src/components/FloatingAnnouncement.tsx","src/components/NewsDetailModal.tsx","src/components/NewsView.tsx","src/components/ProductDetailModal.tsx","src/components/StoreView.tsx","src/components/Toast.tsx","src/components/mall/UniversalMallView.tsx","src/components/seller/sellerPortalTheme.ts","src/components/shipping/ShippingTrackingModal.tsx","src/components/sponsored/FeaturedStoresStrip.tsx","src/components/sponsored/SponsoredSlotCard.tsx","src/components/voucher/ShopeeCouponModal.tsx","src/components/wishlist/WishlistDrawerModal.tsx","src/context/LanguageContext.tsx","src/services/dataService.ts","src/shared/apiScopeTiers.ts","src/types/floatingNotification.ts","src/utils/fulfillmentAndEscrowPolicy.ts","src/utils/productCardPresenter.ts","src/utils/productPackageUtils.ts","src/utils/storeCategoryLocalization.ts","src/utils/textUtils.ts"],"perFileDiffZeroPassed":true,"perFileRegressions":[],"ratchetGatePassed":true,"canRatchetDown":true}}
+TSC_FULL_SUMMARY={"tscFullExitCode":2,"totalErrors":1564,"baselineCurrent":1601,"baselineCurrentSha":"4b4e86c","deltaVsCurrentBaseline":-37,"baselineGatePassed":true,"baselineA3f59aa":1612,"deltaVsA3f59aa":-48,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/data/seedNews.ts",291],["functions/_worker.ts",128],["src/components/seller/SellerCenterView.tsx",85],["functions/api/sync.ts",60],["src/services/marketingService.ts",51],["src/admin/modules/NewsModule.tsx",39],["src/services/dataService.ts",37],["src/admin/services/adminDataService.ts",36],["src/components/GiveawaysView.tsx",36],["src/data/defaultUpcomingGames.ts",35]],"topCodes":[["TS6133",398],["TS2353",285],["TS2339",283],["TS2554",127],["TS2322",120],["TS2345",99],["TS2367",47],["TS7006",40],["TS2304",30],["TS2551",29]],"perFileRatchet":{"effectiveMaxTotal":1565,"totalCeilingPassed":true,"diffBaseMode":"baselineSha","diffBaseSha":"80969b7","scopeLimited":false,"checkedChangedTsFiles":20,"checkedChangedTsFileList":["functions/api/admin/ai/config.ts","functions/api/admin/ai/logs.ts","functions/api/admin/homepage-sections/ai-generate-image.ts","functions/api/admin/homepage-sections/ai-suggest.ts","functions/api/admin/messages/[id]/ai-draft.ts","functions/api/admin/seller-products/[id]/ai-review.ts","functions/api/admin/seller-products/ai-scan-pending.ts","functions/api/messages/_router.ts","functions/api/seller/products/[id].ts","functions/api/seller/products/index.ts","functions/services/ai_guardrails_service.ts","functions/services/d1_service.ts","functions/services/gemini_ai_service.ts","functions/services/sponsored_slots_service.ts","scripts/tests/test_ai_production_guardrails_wave1.ts","scripts/tests/test_post_55979bb_full_closure.ts","scripts/tests/test_storefront_6_languages.ts","src/admin/components/AiTraceLogsModal.tsx","src/admin/modules/MessagesModule.tsx","src/admin/modules/SellerModerationModule.tsx"],"perFileDiffZeroPassed":true,"perFileRegressions":[],"ratchetGatePassed":true,"canRatchetDown":true}}

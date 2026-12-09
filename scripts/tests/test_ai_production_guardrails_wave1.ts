@@ -5,6 +5,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { createProdSchemaD1Harness } from '../lib/d1-schema-test-helper.mjs';
 import {
   detectPromptInjection,
@@ -75,25 +76,10 @@ function makeGeminiResponse(jsonObj: unknown, usage?: { prompt?: number; output?
 }
 
 async function run() {
-  // 1. Real D1 Production Schema + Migration 0082 compatibility with pre-0082 legacy rows
-  const { db, raw } = createProdSchemaD1Harness();
-
-  // Seed 1 legacy pre-0082 row (mirrors the 7 existing rows on live D1 47webdanganh)
-  raw
-    .prepare(
-      `INSERT INTO ai_automation_logs (id, module, target_id, actor_id, model, score, decision, escalated, summary_vi, summary_en, policy_flags, latency_ms, created_at)
-       VALUES ('ailog_legacy_1', 'PRODUCT_MOD', 'sprod_legacy', 'sel_legacy', 'rule_engine', 100, 'APPROVED', 0, 'Legacy VI', 'Legacy EN', NULL, 2, '2026-12-02T10:00:00.000Z')`
-    )
-    .run();
-
+  // 1a. Verify Migration 0082 upgrade path on an isolated legacy pre-0082 13-column ai_automation_logs table
   const mig0082Sql = fs.readFileSync(
     path.join(process.cwd(), 'functions', 'migrations', '0082_ai_observability_and_guardrails_v1.sql'),
     'utf8'
-  );
-  raw.exec(mig0082Sql);
-
-  const colsAfter0082 = new Set(
-    (raw.prepare('PRAGMA table_info(ai_automation_logs)').all() as Array<{ name: string }>).map((r) => r.name)
   );
   const expectedNewCols = [
     'trace_id',
@@ -106,16 +92,77 @@ async function run() {
     'guardrail_flags',
     'http_status',
   ];
+  {
+    const upgradeDb = new DatabaseSync(':memory:');
+    upgradeDb.exec(`
+      CREATE TABLE schema_migrations (id TEXT PRIMARY KEY, description TEXT, applied_at TEXT DEFAULT CURRENT_TIMESTAMP);
+      CREATE TABLE ai_automation_logs (
+        id TEXT PRIMARY KEY,
+        module TEXT NOT NULL,
+        target_id TEXT NOT NULL,
+        actor_id TEXT,
+        model TEXT NOT NULL,
+        score INTEGER,
+        decision TEXT NOT NULL,
+        escalated INTEGER NOT NULL DEFAULT 0,
+        summary_vi TEXT,
+        summary_en TEXT,
+        policy_flags TEXT,
+        latency_ms INTEGER DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+    `);
+    upgradeDb
+      .prepare(
+        `INSERT INTO ai_automation_logs (id, module, target_id, actor_id, model, score, decision, escalated, summary_vi, summary_en, policy_flags, latency_ms, created_at)
+         VALUES ('ailog_pre0082_1', 'PRODUCT_MOD', 'sprod_pre', 'sel_pre', 'rule_engine', 100, 'APPROVED', 0, 'Pre VI', 'Pre EN', NULL, 2, '2026-12-02T10:00:00.000Z')`
+      )
+      .run();
+    upgradeDb.exec(mig0082Sql);
+    const upgradedCols = new Set(
+      (upgradeDb.prepare('PRAGMA table_info(ai_automation_logs)').all() as Array<{ name: string }>).map((r) => r.name)
+    );
+    const migRow = upgradeDb
+      .prepare("SELECT id FROM schema_migrations WHERE id = '0082_ai_observability_and_guardrails_v1'")
+      .get() as { id?: string } | undefined;
+    const traceIdx = upgradeDb
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_ai_logs_trace_id'")
+      .get() as { name?: string } | undefined;
+    upgradeDb.close();
+    check(
+      'Migration 0082 upgrades legacy pre-0082 table with all 9 columns + idx_ai_logs_trace_id',
+      expectedNewCols.every((c) => upgradedCols.has(c)) && traceIdx?.name === 'idx_ai_logs_trace_id',
+      true
+    );
+    check('Migration 0082 recorded in schema_migrations', migRow?.id, '0082_ai_observability_and_guardrails_v1');
+  }
+
+  // 1b. Real D1 Production Schema (`schema/d1_prod_schema.sql`) — supports both pre-0082 and post-0082 exported snapshots
+  const { db, raw } = createProdSchemaD1Harness();
+
+  // Seed 1 legacy pre-0082-shaped row (supplying only the 13 original columns; mirrors the 7 existing rows on live D1 47webdanganh)
+  raw
+    .prepare(
+      `INSERT INTO ai_automation_logs (id, module, target_id, actor_id, model, score, decision, escalated, summary_vi, summary_en, policy_flags, latency_ms, created_at)
+       VALUES ('ailog_legacy_1', 'PRODUCT_MOD', 'sprod_legacy', 'sel_legacy', 'rule_engine', 100, 'APPROVED', 0, 'Legacy VI', 'Legacy EN', NULL, 2, '2026-12-02T10:00:00.000Z')`
+    )
+    .run();
+
+  const colsBefore = new Set(
+    (raw.prepare('PRAGMA table_info(ai_automation_logs)').all() as Array<{ name: string }>).map((r) => r.name)
+  );
+  if (!colsBefore.has('trace_id')) {
+    raw.exec(mig0082Sql);
+  }
+
+  const colsAfter0082 = new Set(
+    (raw.prepare('PRAGMA table_info(ai_automation_logs)').all() as Array<{ name: string }>).map((r) => r.name)
+  );
   check(
-    'Migration 0082 adds all 9 observability columns on real schema/d1_prod_schema.sql',
+    'Production schema/d1_prod_schema.sql has all 9 observability columns on ai_automation_logs',
     expectedNewCols.every((c) => colsAfter0082.has(c)),
     true
   );
-
-  const migRow = raw
-    .prepare("SELECT id FROM schema_migrations WHERE id = '0082_ai_observability_and_guardrails_v1'")
-    .get() as { id?: string } | undefined;
-  check('Migration 0082 recorded in schema_migrations', migRow?.id, '0082_ai_observability_and_guardrails_v1');
 
   const legacyDetail = await getAiAutomationLogDetail(db as any, 'ailog_legacy_1');
   check(

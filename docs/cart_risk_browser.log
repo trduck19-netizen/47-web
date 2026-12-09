@@ -6,5 +6,5 @@ PASS vi: CAUTION/HIGH wording, high acknowledgement, blocked cart badge and safe
 PASS en: CAUTION/HIGH wording, high acknowledgement, blocked cart badge and safe subtotal, eligible checkout, blocked payment selector
 
 ---
-VERIFIED_SHA=80969b7 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-08T17:20:00.377Z FINISHED_AT=2026-12-08T17:20:24.813Z
+VERIFIED_SHA=f8f9844 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-09T05:23:19.958Z FINISHED_AT=2026-12-09T05:23:28.322Z
 CART_BROWSER_EXIT=0

@@ -1,11 +1,11 @@
 -- ============================================================================
 -- Authoritative Cloudflare D1 Production Schema Snapshot (DDL ONLY — ZERO DATA)
--- Database: 47webdanganh | Tables: 142 | Indexes: 243
+-- Database: 47webdanganh | Tables: 150 | Indexes: 253
 -- Generated via: node scripts/export-d1-schema.mjs
 -- ============================================================================
 PRAGMA foreign_keys = OFF;
 
--- [1] TABLES (142)
+-- [1] TABLES (150)
 CREATE TABLE admin_settings (
           key TEXT PRIMARY KEY,
           value_json TEXT NOT NULL,
@@ -25,7 +25,7 @@ CREATE TABLE ai_automation_logs (
       policy_flags TEXT DEFAULT NULL,
       latency_ms INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+    , trace_id TEXT DEFAULT NULL, prompt_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0, cached_tokens INTEGER NOT NULL DEFAULT 0, total_tokens INTEGER NOT NULL DEFAULT 0, input_snapshot TEXT DEFAULT NULL, output_snapshot TEXT DEFAULT NULL, guardrail_flags TEXT DEFAULT NULL, http_status INTEGER NOT NULL DEFAULT 200);
 CREATE TABLE bank_alias_map (
       alias TEXT PRIMARY KEY,
       bank_bin TEXT NOT NULL,
@@ -1448,14 +1448,6 @@ CREATE TABLE seller_subaccounts (
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
-CREATE TABLE seller_third_party_apps (
-            id TEXT PRIMARY KEY,
-            app_name TEXT NOT NULL,
-            app_url TEXT DEFAULT '',
-            description TEXT DEFAULT '',
-            developer_email TEXT DEFAULT '',
-            created_at TEXT NOT NULL DEFAULT (datetime('now'))
-          );
 CREATE TABLE seller_telegram_bot_orders (
       order_id TEXT PRIMARY KEY,
       parent_order_id TEXT DEFAULT NULL,
@@ -1522,10 +1514,16 @@ CREATE TABLE seller_telegram_customers (
       linked_member_id TEXT DEFAULT NULL,
       linked_at TEXT DEFAULT NULL,
       last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      rate_window_started_at TEXT DEFAULT NULL,
-      rate_window_count INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')), rate_window_started_at TEXT DEFAULT NULL, rate_window_count INTEGER NOT NULL DEFAULT 0,
       UNIQUE(seller_id, telegram_user_id)
+    );
+CREATE TABLE seller_telegram_link_tokens (
+      token TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      member_id TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 CREATE TABLE seller_telegram_owner_sessions (
       seller_id TEXT NOT NULL,
@@ -1535,6 +1533,14 @@ CREATE TABLE seller_telegram_owner_sessions (
       expires_at TEXT NOT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       PRIMARY KEY (seller_id, telegram_chat_id)
+    );
+CREATE TABLE seller_telegram_product_overrides (
+      seller_id TEXT NOT NULL,
+      product_id TEXT NOT NULL,
+      bot_visible INTEGER NOT NULL DEFAULT 1,
+      last_low_stock_alert_at TEXT DEFAULT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (seller_id, product_id)
     );
 CREATE TABLE seller_telegram_stock_watches (
       id TEXT PRIMARY KEY,
@@ -1549,28 +1555,20 @@ CREATE TABLE seller_telegram_stock_watches (
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       UNIQUE(seller_id, product_id, telegram_user_id)
     );
-CREATE TABLE seller_telegram_link_tokens (
-      token TEXT PRIMARY KEY,
-      seller_id TEXT NOT NULL,
-      member_id TEXT NOT NULL,
-      expires_at TEXT NOT NULL,
-      used_at TEXT DEFAULT NULL,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-CREATE TABLE seller_telegram_product_overrides (
-      seller_id TEXT NOT NULL,
-      product_id TEXT NOT NULL,
-      bot_visible INTEGER NOT NULL DEFAULT 1,
-      last_low_stock_alert_at TEXT DEFAULT NULL,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-      PRIMARY KEY (seller_id, product_id)
-    );
 CREATE TABLE seller_telegram_webhook_dedup (
       bot_public_id TEXT NOT NULL,
       update_id INTEGER NOT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       PRIMARY KEY (bot_public_id, update_id)
     );
+CREATE TABLE seller_third_party_apps (
+            id TEXT PRIMARY KEY,
+            app_name TEXT NOT NULL,
+            app_url TEXT DEFAULT '',
+            description TEXT DEFAULT '',
+            developer_email TEXT DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+          );
 CREATE TABLE seller_voucher_redemptions (
       id TEXT PRIMARY KEY, voucher_id TEXT NOT NULL, voucher_code TEXT NOT NULL, seller_id TEXT NOT NULL,
       member_id TEXT NOT NULL, order_id TEXT NOT NULL, parent_order_id TEXT DEFAULT NULL,
@@ -2172,10 +2170,11 @@ CREATE TABLE wcg_virtual_events (
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
 
--- [2] INDEXES (243)
+-- [2] INDEXES (253)
 CREATE INDEX idx_ai_keys_hash ON mission_ai_api_keys(api_key_hash);
 CREATE INDEX idx_ai_logs_module_created ON ai_automation_logs(module, created_at DESC);
 CREATE INDEX idx_ai_logs_target ON ai_automation_logs(target_id, created_at DESC);
+CREATE INDEX idx_ai_logs_trace_id ON ai_automation_logs(trace_id);
 CREATE INDEX idx_bam_bin ON bank_alias_map(bank_bin);
 CREATE INDEX idx_cart_items_seller ON cart_items(seller_id);
 CREATE INDEX idx_cart_items_user ON cart_items(user_id, updated_at);
@@ -2380,10 +2379,13 @@ CREATE INDEX idx_stbo_parent ON seller_telegram_bot_orders(parent_order_id);
 CREATE INDEX idx_stbo_seller_user ON seller_telegram_bot_orders(seller_id, telegram_user_id, created_at DESC);
 CREATE INDEX idx_stc_seller_member ON seller_telegram_customers(seller_id, linked_member_id);
 CREATE INDEX idx_stlt_seller_member ON seller_telegram_link_tokens(seller_id, member_id, expires_at DESC);
-CREATE INDEX idx_stwd_created ON seller_telegram_webhook_dedup(created_at);
 CREATE INDEX idx_store_products_active ON store_products(is_active);
 CREATE INDEX idx_store_products_search_v2 ON store_products(is_active, current_price, created_at);
 CREATE INDEX idx_store_products_seller_v2 ON store_products(seller_id, is_active);
+CREATE INDEX idx_stos_expires ON seller_telegram_owner_sessions(expires_at);
+CREATE INDEX idx_stsw_seller_product_status ON seller_telegram_stock_watches(seller_id, product_id, status, created_at ASC);
+CREATE INDEX idx_stsw_seller_user ON seller_telegram_stock_watches(seller_id, telegram_user_id, status);
+CREATE INDEX idx_stwd_created ON seller_telegram_webhook_dedup(created_at);
 CREATE INDEX idx_sub_link ON mission_submissions(mission_id, proof_link);
 CREATE INDEX idx_sub_mission ON mission_submissions(mission_id, status);
 CREATE INDEX idx_sub_user ON mission_submissions(user_id, status);
@@ -2412,9 +2414,6 @@ CREATE INDEX idx_tsl_entity_time ON trust_score_logs(entity_type, entity_id, cre
 CREATE INDEX idx_tsl_pair_cap ON trust_score_logs(entity_type, entity_id, counterparty_id, reason_code, created_at DESC);
 CREATE INDEX idx_uai_dev_ip_dev ON user_ai_api_devices(key_id, ip_address, device_id);
 CREATE INDEX idx_uai_dev_key ON user_ai_api_devices(key_id);
-CREATE INDEX idx_stos_expires ON seller_telegram_owner_sessions(expires_at);
-CREATE INDEX idx_stsw_seller_product_status ON seller_telegram_stock_watches(seller_id, product_id, status, created_at ASC);
-CREATE INDEX idx_stsw_seller_user ON seller_telegram_stock_watches(seller_id, telegram_user_id, status);
 CREATE INDEX idx_uak_active ON user_ai_api_keys(is_active);
 CREATE INDEX idx_uak_hash ON user_ai_api_keys(key_hash);
 CREATE INDEX idx_uak_member ON user_ai_api_keys(member_id);

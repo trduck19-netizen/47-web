@@ -1,0 +1,16 @@
+# Live Browser Visual QA Log — Target SHA: f8f9844
+TIMESTAMP_UTC=2026-12-09T05:29:11Z
+SUBAGENT_ID=a523b661-9e6a-46be-8463-c270e9cbddc2
+HOST_VERIFIED_ORIGINS=https://universal-mall-shop.pages.dev,https://admin-universal-mall.pages.dev
+HOST_BLOCKED_ORIGINS=none
+VIEWPORT=1366x768
+MODE=READ_ONLY
+
+[PASS] SHOP_VI_HOME | https://universal-mall-shop.pages.dev/ | http=200 | lang=vi | overflowPx<=0 (body=1356px) | brokenImages=0 (10/10) | consoleErrors=0
+[PASS] SHOP_EN_HOME | https://universal-mall-shop.pages.dev/en/ | http=200 | lang=en | overflowPx<=0 (body=1269.6px) | brokenImages=0 (10/10) | consoleErrors=0
+[PASS] ADMIN_DASHBOARD | https://admin-universal-mall.pages.dev/admin#/dashboard | http=200 | lang=vi | overflowPx<=0 (body=1269.6px) | brokenImages=0 (8/8) | consoleErrors=0
+[PASS] ADMIN_AI_TRACE_MODAL | https://admin-universal-mall.pages.dev/admin#/marketplace (Products -> AiTraceLogsModal) | GET /api/admin/ai/logs?module=PRODUCT_MOD&limit=50 http=200 | GET /api/admin/ai/logs?id=ailog_1796407918883_oaoab http=200 | rows=6 | legacyPre0082Safe=true | modalWidth=1022.4px | tableWidth=973.6px | overflowPx<=0 | brokenImages=0 (5/5) | consoleErrors=0
+
+BROWSER_QA_PASSED=4/4
+BROWSER_QA_FAILED=0
+BROWSER_QA_EXIT=0
