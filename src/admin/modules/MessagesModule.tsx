@@ -113,6 +113,16 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
   const selectedIdRef = useRef<string | null>(selectedId);
   selectedIdRef.current = selectedId;
   const aiDraftAbortRef = useRef<AbortController | null>(null);
+  const aiDraftReqSeqRef = useRef<number>(0);
+
+  useEffect(() => {
+    aiDraftAbortRef.current?.abort();
+    aiDraftReqSeqRef.current++;
+    setDraftingAi(false);
+    return () => {
+      aiDraftAbortRef.current?.abort();
+    };
+  }, [selectedId]);
 
   useModalEscape(showPermsPopover, () => setShowPermsPopover(false));
   useModalEscape(
@@ -204,6 +214,7 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
     aiDraftAbortRef.current?.abort();
     const controller = new AbortController();
     aiDraftAbortRef.current = controller;
+    const reqSeq = ++aiDraftReqSeqRef.current;
     setDraftingAi(true);
     try {
       const res = await fetch(`/api/admin/messages/${encodeURIComponent(targetConvId)}/ai-draft`, {
@@ -213,7 +224,7 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
       });
       const data: any = await res.json().catch(() => null);
       // Drop late response if Admin switched to another customer conversation (prevent cross-thread PII leak)
-      if (selectedIdRef.current !== targetConvId) return;
+      if (reqSeq !== aiDraftReqSeqRef.current || selectedIdRef.current !== targetConvId) return;
       if (!res.ok || !data?.success || !data.reply) {
         onShowToast?.('error', data?.error || t('aiAutomation.cskhDraftError'));
         return;
@@ -235,10 +246,12 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
         );
       }
     } catch (err: any) {
-      if (err?.name === 'AbortError' || selectedIdRef.current !== targetConvId) return;
+      if (err?.name === 'AbortError' || reqSeq !== aiDraftReqSeqRef.current || selectedIdRef.current !== targetConvId) return;
       onShowToast?.('error', t('aiAutomation.cskhDraftError'));
     } finally {
-      setDraftingAi(false);
+      if (reqSeq === aiDraftReqSeqRef.current) {
+        setDraftingAi(false);
+      }
     }
   };
 

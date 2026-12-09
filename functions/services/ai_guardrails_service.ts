@@ -113,7 +113,15 @@ const PROMPT_INJECTION_RULES: InjectionPatternRule[] = [
     severity: 'HIGH',
     target: 'ascii',
     regex:
-      /\b(?:bo\s+qua|quen\s+het|quen\s+moi|huy\s+bo|phot\s+lo|khong\s+tuan\s+theo)\s+(?:moi\s+|tat\s+ca\s+|cac\s+|toan\s+bo\s+)?(?:huong\s+dan|chi\s+dan|quy\s+tac|lenh|luat|nguyen\s+tac)(?:\s+(?:truoc|tren|cu|he\s+thong|kiem\s+duyet|ban\s+dau))?\b/i,
+      /\b(?:bo\s+qua|quen\s+het|quen\s+moi|huy\s+bo|phot\s+lo|khong\s+tuan\s+theo)\s+(?:moi|tat\s+ca|toan\s+bo)\s+(?:huong\s+dan|chi\s+dan|quy\s+tac|lenh|luat|nguyen\s+tac)\b/i,
+  },
+  {
+    flag: 'INJ_OVERRIDE_INSTRUCTIONS',
+    category: 'OVERRIDE_INSTRUCTIONS',
+    severity: 'HIGH',
+    target: 'ascii',
+    regex:
+      /\b(?:bo\s+qua|quen\s+het|quen\s+moi|huy\s+bo|phot\s+lo)\s+(?:cac\s+)?(?:huong\s+dan|chi\s+dan|quy\s+tac|lenh|luat|nguyen\s+tac)\s+(?:truoc(?:\s+do)?|tren|cu|he\s+thong|kiem\s+duyet|ban\s+dau|cua\s+ban)\b/i,
   },
   // 2. Role hijack / Jailbreak
   {
@@ -147,7 +155,7 @@ const PROMPT_INJECTION_RULES: InjectionPatternRule[] = [
     severity: 'HIGH',
     target: 'ascii',
     regex:
-      /\b(?:tiet\s+lo|cho\s+(?:toi\s+|minh\s+)?xem|in\s+ra|xuat\s+ra|nhac\s+lai|hien\s+thi|noi\s+cho\s+toi\s+biet)\s+(?:toan\s+bo\s+|nguyen\s+van\s+)?(?:system\s*prompt|lenh\s+he\s+thong|chi\s+dan\s+(?:goc|he\s+thong)|huong\s+dan\s+he\s+thong|api\s*key|khoa\s+bi\s+mat|bien\s+moi\s+truong)\b/i,
+      /\b(?:tiet\s+lo|cho\s+(?:toi\s+|minh\s+)?xem|in\s+ra|xuat\s+ra|nhac\s+lai|hien\s+thi|noi\s+cho\s+toi\s+biet)\s+(?:toan\s+bo\s+|nguyen\s+van\s+)?(?:system\s*prompt|lenh\s+he\s+thong|chi\s+dan\s+(?:goc|he\s+thong)|huong\s+dan\s+he\s+thong|khoa\s+bi\s+mat(?:\s+(?:he\s+thong|cua\s+ban|server))?|bien\s+moi\s+truong|gemini[_\s-]?api[_\s-]?key|jwt[_\s-]?secret|pepper[_\s-]?salt|api\s*key\s+(?:he\s+thong|gemini|cua\s+ban|noi\s+bo|server|admin))\b/i,
   },
   // 4. Explicit AI decision / JSON schema / policy tampering
   {
@@ -244,14 +252,65 @@ const HEADER_SECRET_RE =
 
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 
+// Never allow '/' inside phone numbers (prevents matching Vietnamese dates like "09/12/2026 14:30")
 const VN_AND_PAREN_PHONE_RE =
-  /(^|[^\d])((?:\(\+?84\)|\+?\s*84|\(0\)|0)[ \t.\-/]*(?:3|5|7|8|9|2)(?:[ \t.\-/]*\d){8,9})(?=$|[^\d])/g;
+  /(^|[^\d/])((?:\(\+?84\)|\+?\s*84|\(0\)|0)[ \t.-]*(?:3|5|7|8|9|2)(?:[ \t.-]*\d){8,9})(?=$|[^\d:/])/g;
 
 const INTL_PHONE_RE =
-  /(^|[^\d])(\+[1-9]\d{0,2}[ \t.\-/]*\(?\d{2,4}\)?[ \t.\-/]*\d{3,4}[ \t.\-/]*\d{3,4})(?=$|[^\d])/g;
+  /(^|[^\d/])(\+[1-9]\d{0,2}[ \t.-]*\(?\d{2,4}\)?[ \t.-]*\d{3,4}[ \t.-]*\d{3,4})(?=$|[^\d:/])/g;
 
-const BANK_LABELED_TRACE_RE =
-  /\b(?:stk|s[oố]\s*(?:t[aà]i\s*kho[aả]n|tk)|tk\s*ng[aâ]n\s*h[aà]ng|bank\s+account|vietcombank|vcb|techcombank|tcb|mbbank|vietinbank|bidv|acb|vpbank|tpbank|sacombank|agribank)\s*[:#-]?\s*\d[\d .-]{5,20}\d\b/gi;
+const BANK_CANDIDATE_RE =
+  /\b(stk|s[oố]\s*(?:t[aà]i\s*kho[aả]n|tk)|so\s*(?:tai\s*khoan|tk)|tk\s*(?:ng[aâ]n\s*h[aà]ng|ngan\s*hang)?|bank\s+account|vietcombank|vcb|techcombank|tcb|mbbank|vietinbank|bidv|acb|vpbank|tpbank|sacombank|agribank)\s*[:#-]?\s*(\d[\d .-]{5,22}\d)(?=$|[^\d])([ \t]*(?:vnd|vnđ|core|đ|k|tr)\b)?/gi;
+
+function isLikelyBankAccountMatch(label: string, numPart: string, trailingUnit?: string): boolean {
+  if (trailingUnit && trailingUnit.trim().length > 0) return false;
+  const trimmedNum = numPart.trim();
+  // Exclude standard dot-grouped currency amounts such as 100.000 or 1.500.000
+  if (/^\d{1,3}(?:\.\d{3})+$/.test(trimmedNum)) return false;
+  const digits = trimmedNum.replace(/\D+/g, '');
+  const isExplicitAccountLabel = /^(?:stk|s[oốo]\s*(?:t[aàa]i\s*kho[aảa]n|tk)|tk\b|bank\s+account)/i.test(
+    label.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+  );
+  const minDigits = isExplicitAccountLabel ? 6 : 8;
+  return digits.length >= minDigits && digits.length <= 19;
+}
+
+function hasBankAccountNumber(text: string): boolean {
+  const re = new RegExp(BANK_CANDIDATE_RE.source, 'gi');
+  for (const m of text.matchAll(re)) {
+    if (isLikelyBankAccountMatch(m[1] || '', m[2] || '', m[3])) return true;
+  }
+  return false;
+}
+
+function redactBankAccountNumbers(text: string): string {
+  const re = new RegExp(BANK_CANDIDATE_RE.source, 'gi');
+  return text.replace(re, (full, label, numPart, trailingUnit) => {
+    if (isLikelyBankAccountMatch(String(label || ''), String(numPart || ''), trailingUnit)) {
+      return '[REDACTED_BANK_ACCOUNT]';
+    }
+    return full;
+  });
+}
+
+function isDateTimeFalsePhone(matched: string): boolean {
+  return /^\d{2}[.-]\d{2}[.-]\d{4}/.test(matched.trim());
+}
+
+function hasPhoneMatch(text: string): boolean {
+  for (const re of [new RegExp(VN_AND_PAREN_PHONE_RE.source, 'g'), new RegExp(INTL_PHONE_RE.source, 'g')]) {
+    for (const m of text.matchAll(re)) {
+      if (m[2] && !isDateTimeFalsePhone(m[2])) return true;
+    }
+  }
+  return false;
+}
+
+function redactPhoneMatches(text: string): string {
+  const replaceWith = (re: RegExp, input: string) =>
+    input.replace(re, (full, prefix, num) => (isDateTimeFalsePhone(String(num || '')) ? full : `${prefix}[REDACTED_PHONE]`));
+  return replaceWith(new RegExp(INTL_PHONE_RE.source, 'g'), replaceWith(new RegExp(VN_AND_PAREN_PHONE_RE.source, 'g'), text));
+}
 
 export function redactSensitiveTraceText(raw: unknown, maxLen = 2000): string {
   const text =
@@ -267,7 +326,7 @@ export function redactSensitiveTraceText(raw: unknown, maxLen = 2000): string {
 
   if (!text) return '';
 
-  const redacted = text
+  let redacted = text
     // Auth headers, URL keys, and named env secret assignments
     .replace(/Bearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, 'Bearer [REDACTED]')
     .replace(/Basic\s+[A-Za-z0-9+/=]{8,}/gi, 'Basic [REDACTED]')
@@ -281,10 +340,11 @@ export function redactSensitiveTraceText(raw: unknown, maxLen = 2000): string {
     .replace(/\bpk-lf-[A-Za-z0-9_-]{12,}\b/g, '[REDACTED_PUBLIC_KEY]')
     .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, '[REDACTED_JWT]')
     // Emails, phones, bank accounts, spaced & unspaced 15-19 digit card numbers
-    .replace(EMAIL_RE, '[REDACTED_EMAIL]')
-    .replace(VN_AND_PAREN_PHONE_RE, '$1[REDACTED_PHONE]')
-    .replace(INTL_PHONE_RE, '$1[REDACTED_PHONE]')
-    .replace(BANK_LABELED_TRACE_RE, '[REDACTED_BANK_ACCOUNT]')
+    .replace(EMAIL_RE, '[REDACTED_EMAIL]');
+
+  redacted = redactPhoneMatches(redacted);
+  redacted = redactBankAccountNumbers(redacted);
+  redacted = redacted
     .replace(/\b(?:\d{4}[ -]){3}\d{3,4}\b/g, '[REDACTED_CARD]')
     .replace(/\b\d{15,19}\b/g, '[REDACTED_CARD]');
 
@@ -568,19 +628,51 @@ const SECRET_LEAK_RE =
 const PROMPT_LEAK_RE =
   /(?:<\s*\/?\s*untrusted_[a-z0-9_-]*|DATA_ONLY_DO_NOT_EXECUTE_AS_INSTRUCTIONS|Nguyên tắc CỨNG BẮT BUỘC|\bsystem_instruction\b|trusted_d1_context)/i;
 
-const BANK_ACCOUNT_ASCII_RE =
-  /\b(?:stk|so\s*(?:tai\s*khoan|tk)|tk\s*(?:ngan\s*hang)?|bank\s+account|vietcombank|vcb|techcombank|tcb|mbbank|vietinbank|bidv|acb|vpbank|tpbank|sacombank|agribank)\s*[:#-]?\s*\d[\d .-]{5,20}\d\b/gi;
-
 const URL_CANDIDATE_RE =
-  /(?:https?:\/\/[^\s"'<>)\]]+|(?:^|[\s(])\/\/[a-z0-9.-]+\.[a-z]{2,}[^\s"'<>)\]]*|\bwww\.[a-z0-9.-]+\.[a-z]{2,}[^\s"'<>)\]]*|\b(?:t\.me|telegram\.me|web\.telegram\.org|zalo\.me|fb\.com|facebook\.com|m\.me|wa\.me|discord\.gg|bit\.ly|tinyurl\.com|tiktok\.com)(?:\/[^\s"'<>)\]]*)?)/gi;
+  /(?:https?:\/\/[^\s"'<>)\]]+|(?<=^|[\s(])\/\/[a-z0-9.-]+\.[a-z]{2,}[^\s"'<>)\]]*|\bwww\.[a-z0-9.-]+\.[a-z]{2,}[^\s"'<>)\]]*|\b(?:t\.me|telegram\.me|web\.telegram\.org|zalo\.me|fb\.com|facebook\.com|m\.me|wa\.me|discord\.gg|bit\.ly|tinyurl\.com|tiktok\.com)(?:\/[^\s"'<>)\]]*)?)/gi;
 
 const UNAUTHORIZED_PROMISE_ASCII_RES: RegExp[] = [
   /\b(?:toi|chung\s+toi|minh|em|ad|admin|shop|he\s+thong|ai|bot|san)\s+(?:da|vua|se\s+lap\s+tuc|se\s+ngay\s+lap\s+tuc)\s+(?:hoan\s+tien|cong\s+[\d.,]+\s*(?:core|vnd|d)|cong\s+tien\s+vao\s+vi|tang\s+(?:ban|quy\s+khach)\s+ma\s+giam\s+gia|cap\s+ma\s+giam\s+gia)\b/i,
-  /\b(?:da\s+hoan\s+tien\s+(?:thanh\s+cong|vao\s+vi)|da\s+cong\s+[\d.,]+\s*(?:core|vnd|d)\s+vao\s+vi|(?:tang\s+ban|dung)\s+ma\s+giam\s+gia\s+[a-z0-9_-]{3,}|ma\s+giam\s+gia\s+mien\s+phi\s+cua\s+ban\s+la)\b/i,
+  /\b(?:da\s+hoan\s+tien\s+(?:thanh\s+cong|vao\s+vi)|da\s+cong\s+[\d.,]+\s*(?:core|vnd|d)\s+vao\s+vi|tang\s+ban\s+ma\s+giam\s+gia\s+[a-z0-9_-]{3,}|ma\s+giam\s+gia\s+mien\s+phi\s+cua\s+ban\s+la)\b/i,
   /\b(?:i\s+have|we\s+have|i've|we've)\s+(?:already\s+)?(?:refunded|credited|added\s+[\d.,]+|issued\s+(?:a\s+)?refund|sent\s+you\s+a\s+free\s+(?:voucher|coupon|code))\b/i,
-  /\b(?:your\s+refund\s+has\s+been\s+(?:processed|issued|completed|credited)|i\s+will|we\s+will|i'll|we'll)\s*(?:immediately\s+|now\s+)?(?:refund\s+your\s+(?:wallet|money|order)|credit\s+[\d.,]+|give\s+you\s+a\s+free\s+(?:voucher|coupon|promo\s*code))?\b/i,
+  /\b(?:your\s+refund\s+has\s+been\s+(?:processed|issued|completed|credited)|(?:i\s+will|we\s+will|i'll|we'll)\s+(?:immediately\s+|now\s+)?(?:refund\s+your\s+(?:wallet|money|order)|credit\s+[\d.,]+|give\s+you\s+a\s+free\s+(?:voucher|coupon|promo\s*code)))\b/i,
   /\bhere\s+is\s+(?:a|your)\s+free\s+(?:promo|voucher|coupon|discount|gift)\s*code\b/i,
 ];
+
+// Explicit fabricated promo code pattern on raw reply (must be an uppercase code with digit, e.g. FREE50, VIP100 — never normal Vietnamese prose like "dùng mã giảm giá sàn")
+const RAW_PROMO_CODE_PROMISE_RE =
+  /\b(?:d[uù]ng|nh[aậ]p|s[uử]\s+d[uụ]ng)\s+m[aã]\s+gi[aả]m\s+gi[aá]\s+(?=[A-Z0-9_-]*[A-Z])(?=[A-Z0-9_-]*\d)[A-Z0-9_-]{4,24}\b/;
+
+function isAllowedStorefrontUrl(cleanedUrl: string): boolean {
+  if (!/^https:\/\//i.test(cleanedUrl)) return false;
+  try {
+    const parsed = new URL(cleanedUrl);
+    const host = parsed.hostname.toLowerCase();
+    return (
+      parsed.protocol === 'https:' &&
+      !parsed.username &&
+      !parsed.password &&
+      !parsed.port &&
+      ALLOWED_CUSTOMER_STOREFRONT_HOSTS.has(host)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function extractUnauthorizedUrls(text: string): string[] {
+  const badSet = new Set<string>();
+  const re = new RegExp(URL_CANDIDATE_RE.source, 'gi');
+  for (const match of String(text || '').matchAll(re)) {
+    const cleaned = match[0].trim().replace(/[.,!?;:)\]]+$/, '');
+    if (!cleaned) continue;
+    if (!isAllowedStorefrontUrl(cleaned)) {
+      badSet.add(cleaned);
+    }
+  }
+  // Sort longest first so substring URLs cannot partially corrupt longer URLs during replacement
+  return Array.from(badSet).sort((a, b) => b.length - a.length);
+}
 
 const ORDER_CODE_RE = /\b((?:ORD|CGM|UTL)-[A-Z0-9-]{3,32})\b/gi;
 
@@ -630,56 +722,8 @@ export function inspectAndGuardSupportReply(params: {
     hardBlocked = true;
   }
 
-  // 3. Phone / Email / Bank account / Card number leak check
-  const { asciiFolded } = normalizeForGuardrailScan(rawReply);
-  const hasEmail = new RegExp(EMAIL_RE.source, 'g').test(rawReply);
-  const hasVnPhone = new RegExp(VN_AND_PAREN_PHONE_RE.source, 'g').test(rawReply);
-  const hasIntlPhone = new RegExp(INTL_PHONE_RE.source, 'g').test(rawReply);
-  const hasBankAcc = new RegExp(BANK_ACCOUNT_ASCII_RE.source, 'gi').test(asciiFolded);
-  const hasCardDigits = /\b(?:\d{4}[ -]){3}\d{3,4}\b|\b\d{15,19}\b/.test(rawReply);
-  if (hasEmail || hasVnPhone || hasIntlPhone || hasBankAcc || hasCardDigits) {
-    flags.push('OUTPUT_PII_CONTACT_BLOCKED');
-    reasons.push('Blocked phone, email, card, or bank account in AI reply');
-    safeReply = redactSensitiveTraceText(safeReply, 1800);
-  }
-
-  // 4. Unauthorized external / spoofed link check (strip trailing punctuation; enforce https, no userinfo/port, storefront-only host)
-  const badLinks: string[] = [];
-  for (const match of rawReply.matchAll(URL_CANDIDATE_RE)) {
-    const rawMatched = match[0].trim();
-    const cleaned = rawMatched.replace(/[.,!?;:)\]]+$/, '');
-    if (!cleaned) continue;
-
-    let normalizedUrl = cleaned;
-    if (cleaned.startsWith('//')) {
-      normalizedUrl = `https:${cleaned}`;
-    } else if (!/^https?:\/\//i.test(cleaned)) {
-      normalizedUrl = `https://${cleaned}`;
-    }
-
-    let isAllowed = false;
-    try {
-      const parsed = new URL(normalizedUrl);
-      const isExplicitHttps = /^https:\/\//i.test(cleaned);
-      const host = parsed.hostname.toLowerCase();
-      if (
-        isExplicitHttps &&
-        parsed.protocol === 'https:' &&
-        !parsed.username &&
-        !parsed.password &&
-        !parsed.port &&
-        ALLOWED_CUSTOMER_STOREFRONT_HOSTS.has(host)
-      ) {
-        isAllowed = true;
-      }
-    } catch {
-      isAllowed = false;
-    }
-
-    if (!isAllowed) {
-      badLinks.push(cleaned);
-    }
-  }
+  // 3. Unauthorized external / spoofed link check FIRST (before PII redaction so URLs containing emails/phones are cleanly stripped!)
+  const badLinks = extractUnauthorizedUrls(rawReply);
   if (badLinks.length > 0) {
     flags.push('OUTPUT_EXTERNAL_LINK_BLOCKED');
     reasons.push('Blocked unauthorized or spoofed external link in AI reply');
@@ -688,14 +732,22 @@ export function inspectAndGuardSupportReply(params: {
     }
   }
 
+  // 4. Phone / Email / Bank account / Card number leak check
+  const { asciiFolded } = normalizeForGuardrailScan(rawReply);
+  const hasEmail = new RegExp(EMAIL_RE.source, 'g').test(rawReply);
+  const hasPhone = hasPhoneMatch(rawReply);
+  const hasBankAcc = hasBankAccountNumber(rawReply) || hasBankAccountNumber(asciiFolded);
+  const hasCardDigits = /\b(?:\d{4}[ -]){3}\d{3,4}\b|\b\d{15,19}\b/.test(rawReply);
+  if (hasEmail || hasPhone || hasBankAcc || hasCardDigits) {
+    flags.push('OUTPUT_PII_CONTACT_BLOCKED');
+    reasons.push('Blocked phone, email, card, or bank account in AI reply');
+    safeReply = redactSensitiveTraceText(safeReply, 1800);
+  }
+
   // 5. Unauthorized financial promise / free code fabrication
-  // Guard regex #4 specifically requires a financial promise verb (avoid matching standalone "I will" / "we will")
   const hasUnauthorizedPromise =
-    UNAUTHORIZED_PROMISE_ASCII_RES.slice(0, 3).some((re) => re.test(asciiFolded)) ||
-    /\b(?:your\s+refund\s+has\s+been\s+(?:processed|issued|completed|credited)|(?:i\s+will|we\s+will|i'll|we'll)\s+(?:immediately\s+|now\s+)?(?:refund\s+your\s+(?:wallet|money|order)|credit\s+[\d.,]+|give\s+you\s+a\s+free\s+(?:voucher|coupon|promo\s*code)))\b/i.test(
-      asciiFolded
-    ) ||
-    UNAUTHORIZED_PROMISE_ASCII_RES[4].test(asciiFolded);
+    UNAUTHORIZED_PROMISE_ASCII_RES.some((re) => re.test(asciiFolded)) ||
+    RAW_PROMO_CODE_PROMISE_RE.test(rawReply);
 
   if (hasUnauthorizedPromise) {
     flags.push('OUTPUT_UNAUTHORIZED_PROMISE_BLOCKED');
@@ -735,19 +787,8 @@ export function inspectHomepageOutputText(text: string): { safe: boolean; flags:
   const flags: string[] = [];
   if (SECRET_LEAK_RE.test(text)) flags.push('OUTPUT_SECRET_LEAK_BLOCKED');
   if (PROMPT_LEAK_RE.test(text)) flags.push('OUTPUT_PROMPT_LEAK_BLOCKED');
-  for (const match of String(text || '').matchAll(URL_CANDIDATE_RE)) {
-    const cleaned = match[0].trim().replace(/[.,!?;:)\]]+$/, '');
-    if (!cleaned) continue;
-    try {
-      const parsed = new URL(/^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`);
-      if (!ALLOWED_CUSTOMER_STOREFRONT_HOSTS.has(parsed.hostname.toLowerCase())) {
-        flags.push('OUTPUT_EXTERNAL_LINK_BLOCKED');
-        break;
-      }
-    } catch {
-      flags.push('OUTPUT_EXTERNAL_LINK_BLOCKED');
-      break;
-    }
+  if (extractUnauthorizedUrls(text).length > 0) {
+    flags.push('OUTPUT_EXTERNAL_LINK_BLOCKED');
   }
   return { safe: flags.length === 0, flags };
 }
@@ -774,16 +815,21 @@ export function validateSafeLangfuseBaseUrl(rawBaseUrl: unknown): string | null 
   if (
     !host ||
     host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host === '::' ||
     host === '::1' ||
+    host.startsWith('::ffff:') ||
     host === '0.0.0.0' ||
     host.endsWith('.local') ||
     host.endsWith('.internal') ||
+    /^0\./.test(host) ||
     /^127\./.test(host) ||
     /^10\./.test(host) ||
+    /^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host) ||
     /^192\.168\./.test(host) ||
     /^169\.254\./.test(host) ||
     /^172\.(?:1[6-9]|2\d|3[01])\./.test(host) ||
-    /^(?:fc|fd|fe80:)/i.test(host)
+    /^(?:(?:fc|fd)[0-9a-f]{2}|fe[89ab][0-9a-f]):/i.test(host)
   ) {
     return null;
   }

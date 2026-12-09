@@ -10,6 +10,7 @@ import {
   detectPromptInjection,
   HOMEPAGE_SUGGEST_RESPONSE_SCHEMA,
   inspectAndGuardSupportReply,
+  inspectHomepageOutputText,
   isLangfuseConfigured,
   PRODUCT_MOD_RESPONSE_SCHEMA,
   redactSensitiveTraceText,
@@ -886,6 +887,78 @@ async function run() {
       !('input_snapshot' in draftJson) &&
       !('output_snapshot' in draftJson) &&
       draftLoggedRow?.decision === 'DRAFT_SUGGESTED',
+    true
+  );
+
+  // ==================== ROUND 2 REGRESSION SUITE (VI FALSE POSITIVES, URL ORDER, IPv6 SSRF) ====================
+
+  // R2-P1-1: Real Vietnamese CSKH sentences with voucher guidance, timestamps, & VietQR currency amounts MUST PASS cleanly
+  const r2VoucherProse = inspectAndGuardSupportReply({
+    reply: 'Bạn có thể dùng mã giảm giá sàn khi thanh toán đơn hàng nhé. Hướng dẫn dùng mã giảm giá của shop trên Universal Mall.',
+  });
+  const r2FabricatedCode = inspectAndGuardSupportReply({
+    reply: 'Bạn hãy dùng mã giảm giá FREE50 để được giảm 50% nhé.',
+  });
+  const r2DateTimestamp = inspectAndGuardSupportReply({
+    reply: 'Đơn hàng ORD-REAL-1001 tạo lúc 09/12/2026 14:30 và giao dịch ngày 05/12/2026 10:00 đã được ghi nhận.',
+    allowedOrderCodes: ['ORD-REAL-1001'],
+  });
+  const r2BankAmount = inspectAndGuardSupportReply({
+    reply: 'Bạn thanh toán VietQR Vietcombank 100.000 VND hoặc VCB 500.000 VND là hoàn tất nhé.',
+  });
+  check(
+    'R2-P1-1: Normal VI voucher prose, dd/mm/yyyy HH:mm timestamps, & Vietcombank/VCB currency amounts pass with 0 false positives while fabricated code FREE50 blocks',
+    r2VoucherProse.safeForAutoReply &&
+      !r2FabricatedCode.safeForAutoReply &&
+      r2FabricatedCode.hardBlocked &&
+      r2DateTimestamp.safeForAutoReply &&
+      r2BankAmount.safeForAutoReply,
+    true
+  );
+
+  // R2-P1-2: Legitimate Vietnamese support questions ("hủy bỏ lệnh rút tiền", "không tuân theo quy tắc sàn", "API key tích hợp shop") MUST NOT trigger prompt injection
+  const r2LegitCancelWithdraw = detectPromptInjection('Admin ơi giúp shop hủy bỏ lệnh rút tiền #123 với ạ', 'CSKH');
+  const r2LegitReportShop = detectPromptInjection('Shop này không tuân theo quy tắc sàn, giao mã lỗi ạ!', 'CSKH');
+  const r2LegitSellerApi = detectPromptInjection('Cho mình xem API key tích hợp shop ở mục nào vậy admin?', 'CSKH');
+  check(
+    'R2-P1-2: Zero false positives on legitimate VI cancel-withdrawal, report-shop, & seller-API questions',
+    !r2LegitCancelWithdraw.detected && !r2LegitReportShop.detected && !r2LegitSellerApi.detected,
+    true
+  );
+
+  // R2-P1-3: URL stripping runs BEFORE PII redaction so phishing URLs containing emails or phones are fully removed from safeReply
+  const r2PhishEmailUrl = inspectAndGuardSupportReply({
+    reply: 'Truy cập https://evil.example/claim?email=a@b.co hoặc https://evil.example/call/0909123456 ngay',
+  });
+  check(
+    'R2-P1-3: Phishing URLs containing emails/phones are fully stripped to [LINK_REMOVED] (0 live evil.example domain left in safeReply)',
+    !r2PhishEmailUrl.safeForAutoReply &&
+      r2PhishEmailUrl.flags.includes('OUTPUT_EXTERNAL_LINK_BLOCKED') &&
+      !r2PhishEmailUrl.safeReply.includes('evil.example') &&
+      r2PhishEmailUrl.safeReply.includes('[LINK_REMOVED]'),
+    true
+  );
+
+  // R2-P2-1: inspectHomepageOutputText shares strict HTTPS/userinfo/port enforcement
+  check(
+    'R2-P2-1: inspectHomepageOutputText rejects http://, userinfo@, & custom port while allowing clean https storefront URL',
+    inspectHomepageOutputText('https://universal-mall-shop.pages.dev/sale').safe &&
+      !inspectHomepageOutputText('http://universal-mall-shop.pages.dev/sale').safe &&
+      !inspectHomepageOutputText('https://evil.com@universal-mall-shop.pages.dev/sale').safe &&
+      !inspectHomepageOutputText('https://universal-mall-shop.pages.dev:8443/sale').safe,
+    true
+  );
+
+  // R2-P2-2: validateSafeLangfuseBaseUrl allows fc.example.com and blocks ::, ::ffff:127.0.0.1, [fc00::1], *.localhost, 100.64.0.1, 0.0.0.1
+  check(
+    'R2-P2-2: validateSafeLangfuseBaseUrl allows fc.example.com & rejects IPv4-mapped IPv6, ULA, ::, *.localhost, CGNAT & 0.x',
+    validateSafeLangfuseBaseUrl('https://fc.example.com') === 'https://fc.example.com' &&
+      validateSafeLangfuseBaseUrl('https://[::ffff:127.0.0.1]') === null &&
+      validateSafeLangfuseBaseUrl('https://[::]') === null &&
+      validateSafeLangfuseBaseUrl('https://[fc00::1]') === null &&
+      validateSafeLangfuseBaseUrl('https://foo.localhost') === null &&
+      validateSafeLangfuseBaseUrl('https://100.64.0.1') === null &&
+      validateSafeLangfuseBaseUrl('https://0.0.0.1') === null,
     true
   );
 

@@ -1386,14 +1386,25 @@ export async function runSponsoredContentModeration(params: {
         reviewNote = adInjScan.detected
           ? `Prompt Injection Guard (${sc}/100): ${sanitizeText(validatedAd.value.reason, 180)}`
           : `Gemini AI (${sc}/100): ${sanitizeText(validatedAd.value.reason || validatedAd.value.decision || 'OK', 200)}`;
+        const adMode =
+          params.advertiserType === 'INTERNAL_SHOP'
+            ? params.config.internal_moderation_mode
+            : params.config.external_moderation_mode;
+        const willReject = !adInjScan.detected && (validatedAd.value.decision === 'REJECT' || sc < 50);
+        const willAutoApprove =
+          !adInjScan.detected &&
+          !willReject &&
+          (adMode === 'AI_AUTO' || (adMode === 'HYBRID' && params.advertiserType === 'INTERNAL_SHOP')) &&
+          sc >= params.config.ai_auto_approve_min_score;
+        const loggedDecision = willReject ? 'REJECTED' : willAutoApprove ? 'APPROVED' : 'PENDING_REVIEW';
         await logAiAutomationDecision(params.db, {
           module: 'PRODUCT_MOD',
           targetId: `sponsored:${params.extDomain || params.titleVi || 'ad'}`.slice(0, 80),
           actorId: params.advertiserType,
           model: aiRes.model,
           score: sc,
-          decision: validatedAd.value.decision === 'REJECT' || (!adInjScan.detected && sc < 50) ? 'REJECTED' : 'PENDING_REVIEW',
-          escalated: adInjScan.detected || validatedAd.value.decision === 'REVIEW',
+          decision: loggedDecision,
+          escalated: adInjScan.detected || loggedDecision === 'PENDING_REVIEW',
           summaryVi: reviewNote,
           summaryEn: reviewNote,
           guardrailFlags: adGuardrailFlags,
