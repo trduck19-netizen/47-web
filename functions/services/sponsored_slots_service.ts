@@ -1394,7 +1394,8 @@ export async function runSponsoredContentModeration(params: {
         const willAutoApprove =
           !adInjScan.detected &&
           !willReject &&
-          (adMode === 'AI_AUTO' || (adMode === 'HYBRID' && params.advertiserType === 'INTERNAL_SHOP')) &&
+          (adMode === 'AI_AUTO' ||
+            (adMode === 'HYBRID' && (params.advertiserType === 'INTERNAL_SHOP' || domainAllowStatus === 'ALLOWED'))) &&
           sc >= params.config.ai_auto_approve_min_score;
         const loggedDecision = willReject ? 'REJECTED' : willAutoApprove ? 'APPROVED' : 'PENDING_REVIEW';
         await logAiAutomationDecision(params.db, {

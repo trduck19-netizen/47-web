@@ -899,18 +899,23 @@ async function run() {
   const r2FabricatedCode = inspectAndGuardSupportReply({
     reply: 'Bạn hãy dùng mã giảm giá FREE50 để được giảm 50% nhé.',
   });
+  const r3CapitalizedFabricatedCode = inspectAndGuardSupportReply({
+    reply: 'Dùng mã giảm giá FREE50 để giảm 50% ngay nhé.',
+  });
   const r2DateTimestamp = inspectAndGuardSupportReply({
     reply: 'Đơn hàng ORD-REAL-1001 tạo lúc 09/12/2026 14:30 và giao dịch ngày 05/12/2026 10:00 đã được ghi nhận.',
     allowedOrderCodes: ['ORD-REAL-1001'],
   });
   const r2BankAmount = inspectAndGuardSupportReply({
-    reply: 'Bạn thanh toán VietQR Vietcombank 100.000 VND hoặc VCB 500.000 VND là hoàn tất nhé.',
+    reply: 'Bạn thanh toán VietQR Vietcombank 100.000 VND hoặc VCB 500.000 VND hoặc Vietcombank 10000000 VNĐ là hoàn tất nhé.',
   });
   check(
-    'R2-P1-1: Normal VI voucher prose, dd/mm/yyyy HH:mm timestamps, & Vietcombank/VCB currency amounts pass with 0 false positives while fabricated code FREE50 blocks',
+    'R2-P1-1: Normal VI voucher prose, dd/mm/yyyy HH:mm timestamps, & Vietcombank/VCB currency amounts pass with 0 false positives while fabricated code FREE50 (lower & capitalized) blocks',
     r2VoucherProse.safeForAutoReply &&
       !r2FabricatedCode.safeForAutoReply &&
       r2FabricatedCode.hardBlocked &&
+      !r3CapitalizedFabricatedCode.safeForAutoReply &&
+      r3CapitalizedFabricatedCode.hardBlocked &&
       r2DateTimestamp.safeForAutoReply &&
       r2BankAmount.safeForAutoReply,
     true

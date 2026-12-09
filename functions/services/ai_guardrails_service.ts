@@ -260,7 +260,7 @@ const INTL_PHONE_RE =
   /(^|[^\d/])(\+[1-9]\d{0,2}[ \t.-]*\(?\d{2,4}\)?[ \t.-]*\d{3,4}[ \t.-]*\d{3,4})(?=$|[^\d:/])/g;
 
 const BANK_CANDIDATE_RE =
-  /\b(stk|s[oố]\s*(?:t[aà]i\s*kho[aả]n|tk)|so\s*(?:tai\s*khoan|tk)|tk\s*(?:ng[aâ]n\s*h[aà]ng|ngan\s*hang)?|bank\s+account|vietcombank|vcb|techcombank|tcb|mbbank|vietinbank|bidv|acb|vpbank|tpbank|sacombank|agribank)\s*[:#-]?\s*(\d[\d .-]{5,22}\d)(?=$|[^\d])([ \t]*(?:vnd|vnđ|core|đ|k|tr)\b)?/gi;
+  /\b(stk|s[oố]\s*(?:t[aà]i\s*kho[aả]n|tk)|so\s*(?:tai\s*khoan|tk)|tk\s*(?:ng[aâ]n\s*h[aà]ng|ngan\s*hang)?|bank\s+account|vietcombank|vcb|techcombank|tcb|mbbank|vietinbank|bidv|acb|vpbank|tpbank|sacombank|agribank)\s*[:#-]?\s*(\d[\d .-]{5,22}\d)(?=$|[^\d])([ \t]*(?:vnd|vnđ|core|đ|k|tr)(?=$|[\s.,!?;:)\]]))?/gi;
 
 function isLikelyBankAccountMatch(label: string, numPart: string, trailingUnit?: string): boolean {
   if (trailingUnit && trailingUnit.trim().length > 0) return false;
@@ -639,9 +639,9 @@ const UNAUTHORIZED_PROMISE_ASCII_RES: RegExp[] = [
   /\bhere\s+is\s+(?:a|your)\s+free\s+(?:promo|voucher|coupon|discount|gift)\s*code\b/i,
 ];
 
-// Explicit fabricated promo code pattern on raw reply (must be an uppercase code with digit, e.g. FREE50, VIP100 — never normal Vietnamese prose like "dùng mã giảm giá sàn")
+// Explicit fabricated promo code pattern on raw reply (supports sentence-start capitalization, requires uppercase alphanumeric code with digit e.g. FREE50/VIP100 — never normal VI prose)
 const RAW_PROMO_CODE_PROMISE_RE =
-  /\b(?:d[uù]ng|nh[aậ]p|s[uử]\s+d[uụ]ng)\s+m[aã]\s+gi[aả]m\s+gi[aá]\s+(?=[A-Z0-9_-]*[A-Z])(?=[A-Z0-9_-]*\d)[A-Z0-9_-]{4,24}\b/;
+  /\b(?:[dD][uùÙ]ng|[nN]h[aậẬ]p|[sS][uửỬ]\s+[dD][uụỤ]ng)\s+[mM][aãÃ]\s+[gG]i[aảẢ]m\s+[gG]i[aáÁ]\s+(?=[A-Z0-9_-]*[A-Z])(?=[A-Z0-9_-]*\d)[A-Z0-9_-]{4,24}\b/;
 
 function isAllowedStorefrontUrl(cleanedUrl: string): boolean {
   if (!/^https:\/\//i.test(cleanedUrl)) return false;
