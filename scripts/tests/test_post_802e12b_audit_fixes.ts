@@ -612,13 +612,16 @@ async function main() {
       'setLanguage must commit ONLY after loadedDict resolves and target chunk is actually loaded'
     );
     assert.ok(
-      langCtxSrc.includes('setTimeout(finalizeUrlSync, IN_APP_LOCALE_SWITCH_TIMEOUT_MS)'),
-      'syncLanguageFromUrl must use IN_APP_LOCALE_SWITCH_TIMEOUT_MS upper bound instead of 1500ms'
+      langCtxSrc.includes('if (loadedDict && isLocaleChunkLoaded(nextLang)) {\n            commitUrlSync();\n          }'),
+      'syncLanguageFromUrl must also defer commit until loadedDict resolves (zero premature VI flash on slow/offline popstate)'
     );
-    assert.ok(
-      langSelSrc.includes('aria-busy={isSwitchingLocale || undefined}'),
-      'LanguageSelector must reflect isSwitchingLocale via aria-busy'
+    assert.equal(
+      langCtxSrc.includes('finalizeUrlSync'),
+      false,
+      'syncLanguageFromUrl must NOT prematurely commit on timeout or failed load'
     );
+    const ariaBusyCount = (langSelSrc.match(/aria-busy=\{isSwitchingLocale \|\| undefined\}/g) || []).length;
+    assert.equal(ariaBusyCount, 2, 'LanguageSelector must reflect isSwitchingLocale via aria-busy on BOTH dropdown and pill/footer variants');
   });
 
   // 11. Post-c03f233 §3 (INFO-4) & §4 (INFO-5): Per-commit tsc ratchet log & direct monitored log count in hygiene guard
@@ -646,10 +649,14 @@ async function main() {
     });
     assert.ok(sampleLog.includes('COMMIT_RANGE=640b8a0..abc1234'));
     assert.ok(sampleLog.includes('CHECKED_CHANGED_TS_FILES=2'));
-    assert.ok(sampleLog.includes('- src/App.tsx: 3 -> 3 (delta=+0, new=false)'));
-    assert.ok(sampleLog.includes('- src/utils/storefrontTheme.ts: 0 -> 0 (delta=+0, new=true)'));
+    assert.ok(sampleLog.includes('- src/App.tsx: 3 -> 3 (delta=+0, inBaseline=true)'));
+    assert.ok(sampleLog.includes('- src/utils/storefrontTheme.ts: 0 -> 0 (delta=+0, inBaseline=false)'));
     assert.ok(sampleLog.includes('TSC_RATCHET_EXIT=0'));
     assert.equal(inspectLogHygiene(sampleLog).ok, true, 'Generated tsc ratchet log must be ANSI-free and host-path-free');
+    assert.ok(
+      readRepo('scripts/update-tsc-baseline.mjs').includes("formatLogPathLabel(resolvedLogPath, rootDir, 'EXTERNAL_LOG')"),
+      'update-tsc-baseline stdout JSON must sanitize external --log-file paths via formatLogPathLabel'
+    );
 
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcg-log-info5-'));
     try {
@@ -758,6 +765,15 @@ async function main() {
         newValue: 'light',
       });
       assert.deepEqual(observed, ['dark', 'light']);
+
+      // Simulate cross-tab localStorage.clear() (key === null, newValue === null) -> resets cleanly to light default
+      store.clear();
+      (globalThis as any).window.dispatchEvent({
+        type: 'storage',
+        key: null,
+        newValue: null,
+      });
+      assert.deepEqual(observed, ['dark', 'light', 'light']);
       unsub();
 
       // Restricted storage (throwing setItem) must still update DOM cleanly
@@ -781,7 +797,18 @@ async function main() {
     const htmlSrc = readRepo('index.html');
 
     assert.equal(appSrc.includes('useState(true)'), false, 'App.tsx must NOT default isDarkMode to true on storefront');
-    assert.ok(appSrc.includes('readStorefrontThemePreference() === \'dark\''), 'App.tsx must initialize isDarkMode via storefrontTheme SSOT');
+    assert.ok(appSrc.includes("if (currentTab === 'admin') return;\n    if (currentTab === 'seller') return;"), 'App.tsx must isolate BOTH admin and seller tabs from storefront theme DOM overrides (preserving allow_dark_mode=false)');
+    assert.equal(
+      /setIsDarkMode\(\(prev\)\s*=>[\s\S]{0,120}persistStorefrontTheme/.test(appSrc),
+      false,
+      'App.tsx handleToggleTheme must NOT call impure persistStorefrontTheme inside setState updater'
+    );
+    assert.equal(
+      /setIsDarkMode\(\(prev\)\s*=>[\s\S]{0,120}persistStorefrontTheme/.test(sellerSrc),
+      false,
+      'SellerPortalApp handleToggleTheme must NOT call impure persistStorefrontTheme inside setState updater'
+    );
+    assert.ok(appSrc.includes("readStorefrontThemePreference() === 'dark'"), 'App.tsx must initialize isDarkMode via storefrontTheme SSOT');
     assert.ok(appSrc.includes('subscribeStorefrontThemeChanges'), 'App.tsx must subscribe to storefront theme changes');
     assert.ok(mallSrc.includes('subscribeStorefrontThemeChanges'), 'UniversalMallView must subscribe to storefront theme changes');
     assert.ok(mallSrc.includes('persistStorefrontTheme'), 'UniversalMallView must persist theme via storefrontTheme SSOT');

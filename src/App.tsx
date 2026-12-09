@@ -514,9 +514,10 @@ export const App: React.FC = () => {
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => readStorefrontThemePreference() === 'dark');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  // Initialize & synchronize Storefront Theme across tabs & same-tab controls (Admin owns its own pine_theme)
+  // Initialize & synchronize Storefront Theme across tabs & same-tab controls (Admin owns pine_theme; Seller owns allow_dark_mode gate)
   useEffect(() => {
     if (currentTab === 'admin') return;
+    if (currentTab === 'seller') return;
     const initialTheme = readStorefrontThemePreference();
     setIsDarkMode(initialTheme === 'dark');
     applyStorefrontThemeToDocument(initialTheme);
@@ -527,11 +528,9 @@ export const App: React.FC = () => {
   }, [currentTab]);
 
   const handleToggleTheme = () => {
-    setIsDarkMode((prev) => {
-      const next = !prev;
-      persistStorefrontTheme(next ? 'dark' : 'light');
-      return next;
-    });
+    const next = !isDarkMode;
+    setIsDarkMode(next);
+    persistStorefrontTheme(next ? 'dark' : 'light');
   };
 
   // Toast Helper

@@ -89,10 +89,10 @@ export function subscribeStorefrontThemeChanges(onChange: (theme: StorefrontThem
 
   const handleStorage = (ev: StorageEvent) => {
     // Non-null 'light'/'dark' writes on wcg_shopee_theme/pine_shopee_theme are already dispatched
-    // by subscribeCrossTabEvents below; only handle explicit key removal here to avoid double-delivery.
+    // by subscribeCrossTabEvents below; handle explicit key removal or cross-tab localStorage.clear() here.
     if (
-      (ev.key === STOREFRONT_THEME_STORAGE_KEY || ev.key === LEGACY_STOREFRONT_THEME_STORAGE_KEY) &&
-      ev.newValue === null
+      ev.newValue === null &&
+      (ev.key === null || ev.key === STOREFRONT_THEME_STORAGE_KEY || ev.key === LEGACY_STOREFRONT_THEME_STORAGE_KEY)
     ) {
       onChange(readStorefrontThemePreference());
     }

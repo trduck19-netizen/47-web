@@ -240,6 +240,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
     return (
       <div
         data-testid={`language-selector-${variant}`}
+        aria-busy={isSwitchingLocale || undefined}
         className={`relative z-20 inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 max-w-full ${className}`}
       >
         {displayLanguages.map((lang) => {

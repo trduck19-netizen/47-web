@@ -634,26 +634,39 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
 
     if (nextLang !== DEFAULT_LANGUAGE && !isLocaleChunkLoaded(nextLang) && !loadLocaleSyncInNode(nextLang)) {
       const seq = ++langSwitchSeqRef.current;
-      let committed = false;
       setIsSwitchingLocale(true);
-      const finalizeUrlSync = () => {
-        if (committed) return;
-        committed = true;
-        if (pendingSwitchTimerRef.current !== null) {
-          clearTimeout(pendingSwitchTimerRef.current);
+      // Hoãn commit Back/Forward popstate cho tới khi chunk mục tiêu thực sự tải xong (0 flash tiếng Việt trên mạng chậm).
+      // Timer chặn trên chỉ gỡ cờ isSwitchingLocale; App.tsx đã giữ nguyên URL popped qua guard urlDerivedLang !== language.
+      const busyCapTimer = setTimeout(() => {
+        if (pendingSwitchTimerRef.current === busyCapTimer) {
           pendingSwitchTimerRef.current = null;
         }
         if (isMountedRef.current && seq === langSwitchSeqRef.current) {
           setIsSwitchingLocale(false);
-          commitUrlSync();
         }
-      };
-      const timerId = setTimeout(finalizeUrlSync, IN_APP_LOCALE_SWITCH_TIMEOUT_MS);
-      pendingSwitchTimerRef.current = timerId;
-      void loadLocaleChunk(nextLang).finally(() => {
-        clearTimeout(timerId);
-        finalizeUrlSync();
-      });
+      }, IN_APP_LOCALE_SWITCH_TIMEOUT_MS);
+      pendingSwitchTimerRef.current = busyCapTimer;
+      void loadLocaleChunk(nextLang)
+        .then((loadedDict) => {
+          clearTimeout(busyCapTimer);
+          if (pendingSwitchTimerRef.current === busyCapTimer) {
+            pendingSwitchTimerRef.current = null;
+          }
+          if (!isMountedRef.current || seq !== langSwitchSeqRef.current) return;
+          setIsSwitchingLocale(false);
+          if (loadedDict && isLocaleChunkLoaded(nextLang)) {
+            commitUrlSync();
+          }
+        })
+        .catch(() => {
+          clearTimeout(busyCapTimer);
+          if (pendingSwitchTimerRef.current === busyCapTimer) {
+            pendingSwitchTimerRef.current = null;
+          }
+          if (isMountedRef.current && seq === langSwitchSeqRef.current) {
+            setIsSwitchingLocale(false);
+          }
+        });
       return nextLang;
     }
 

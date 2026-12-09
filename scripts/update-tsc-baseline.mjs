@@ -20,7 +20,7 @@ import {
   evaluateTscPerFileDiffAndRatchet,
   TSC_PASS2_BASELINE_CURRENT,
 } from './run-release-verification.mjs';
-import { inspectLogHygiene, sanitizeLogText } from './lib/log-sanitizer.mjs';
+import { formatLogPathLabel, inspectLogHygiene, sanitizeLogText } from './lib/log-sanitizer.mjs';
 
 export function parseTscByFile(rawOutput) {
   const byFile = {};
@@ -118,11 +118,11 @@ export function buildTscRatchetLogText({
     lines.push('  (no changed .ts/.tsx files in range)');
   } else {
     for (const file of ratchetEval.checkedChangedTsFileList) {
-      const isNew = !prevByFile || !Object.prototype.hasOwnProperty.call(prevByFile, file);
-      const before = isNew ? 0 : Number(prevByFile[file] ?? 0);
+      const inBaseline = Boolean(prevByFile && Object.prototype.hasOwnProperty.call(prevByFile, file));
+      const before = inBaseline ? Number(prevByFile[file] ?? 0) : 0;
       const after = Number(currentByFile[file] ?? 0);
       const d = after - before;
-      lines.push(`  - ${file}: ${before} -> ${after} (delta=${d >= 0 ? `+${d}` : String(d)}, new=${isNew})`);
+      lines.push(`  - ${file}: ${before} -> ${after} (delta=${d >= 0 ? `+${d}` : String(d)}, inBaseline=${inBaseline})`);
     }
   }
   if (ratchetEval.perFileRegressions.length > 0) {
@@ -252,7 +252,7 @@ function main() {
     }
     fs.mkdirSync(path.dirname(resolvedLogPath), { recursive: true });
     fs.writeFileSync(resolvedLogPath, logText, 'utf8');
-    writtenLogRel = path.relative(rootDir, resolvedLogPath).replace(/\\/g, '/');
+    writtenLogRel = formatLogPathLabel(resolvedLogPath, rootDir, 'EXTERNAL_LOG');
   }
 
   console.log(

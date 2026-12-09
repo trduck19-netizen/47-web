@@ -441,12 +441,10 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
 
   const handleToggleTheme = useCallback(() => {
     if (!portalConfig.allow_dark_mode) return;
-    setIsDarkMode((prev) => {
-      const next = !prev;
-      persistStorefrontTheme(next ? 'dark' : 'light');
-      return next;
-    });
-  }, [portalConfig.allow_dark_mode]);
+    const next = !isDarkMode;
+    setIsDarkMode(next);
+    persistStorefrontTheme(next ? 'dark' : 'light');
+  }, [portalConfig.allow_dark_mode, isDarkMode]);
 
   const handleToggleLanguage = useCallback(() => {
     const nextLang = isEn ? 'vi' : 'en';
