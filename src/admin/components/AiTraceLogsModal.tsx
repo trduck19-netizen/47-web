@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, Bot, Eye, Loader2, Plus, RefreshCw, Search, ShieldAlert, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { BookOpen, Bot, Eye, Loader2, Pencil, Plus, RefreshCw, RotateCcw, Search, ShieldAlert, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { AccessibleModalShell } from '../../components/ui/AccessibleModalShell';
 import { useLanguage } from '../../context/LanguageContext';
 
@@ -165,14 +165,20 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
   const [kbFormOpen, setKbFormOpen] = useState<boolean>(false);
   const [kbSaving, setKbSaving] = useState<boolean>(false);
   const [kbDeletePendingId, setKbDeletePendingId] = useState<string>('');
+  const [kbDeletingId, setKbDeletingId] = useState<string>('');
+  const [kbTogglingId, setKbTogglingId] = useState<string>('');
   const [kbForm, setKbForm] = useState({
     id: '',
+    source_doc: 'custom',
+    section_code: 'Custom',
     title_vi: '',
     title_en: '',
     canonical_path_vi: '/ho-tro',
+    canonical_path_en: '',
     content_vi: '',
     content_en: '',
     priority: 75,
+    is_active: true,
   });
 
   // Steps 4/5/9/10: Wave 2 Config state
@@ -188,6 +194,8 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
 
   const getAdminHeadersRef = useRef(getAdminHeaders);
   getAdminHeadersRef.current = getAdminHeaders;
+  const networkErrorTextRef = useRef(t('aiAutomation.networkError'));
+  networkErrorTextRef.current = t('aiAutomation.networkError');
 
   const listAbortRef = useRef<AbortController | null>(null);
   const listReqSeqRef = useRef<number>(0);
@@ -195,6 +203,8 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
   const detailReqSeqRef = useRef<number>(0);
   const kbAbortRef = useRef<AbortController | null>(null);
   const kbReqSeqRef = useRef<number>(0);
+  const kbTestAbortRef = useRef<AbortController | null>(null);
+  const kbTestReqSeqRef = useRef<number>(0);
   const cfgAbortRef = useRef<AbortController | null>(null);
   const cfgReqSeqRef = useRef<number>(0);
 
@@ -225,7 +235,7 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
       setLangfuseConfigured(Boolean(data.langfuse_configured));
     } catch (err: any) {
       if (err?.name === 'AbortError' || reqSeq !== listReqSeqRef.current) return;
-      setErrorMsg(err?.message || 'Network error');
+      setErrorMsg(err?.message || networkErrorTextRef.current);
     } finally {
       if (reqSeq === listReqSeqRef.current) {
         setLoading(false);
@@ -260,7 +270,7 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
       setKbActiveCount(Number(data.activeCount || 0));
     } catch (err: any) {
       if (err?.name === 'AbortError' || reqSeq !== kbReqSeqRef.current) return;
-      setErrorMsg(err?.message || 'Network error');
+      setErrorMsg(err?.message || networkErrorTextRef.current);
     } finally {
       if (reqSeq === kbReqSeqRef.current) {
         setKbLoading(false);
@@ -307,7 +317,7 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
       }
     } catch (err: any) {
       if (err?.name === 'AbortError' || reqSeq !== cfgReqSeqRef.current) return;
-      setErrorMsg(err?.message || 'Network error');
+      setErrorMsg(err?.message || networkErrorTextRef.current);
     } finally {
       if (reqSeq === cfgReqSeqRef.current) {
         setCfgLoading(false);
@@ -325,6 +335,8 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
       setLoadingDetailId('');
       setKbFormOpen(false);
       setKbDeletePendingId('');
+      setKbDeletingId('');
+      setKbTogglingId('');
       setKbTestHits(null);
       setCfgNotice('');
       fetchLogs(defaultModule);
@@ -332,21 +344,41 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
       listAbortRef.current?.abort();
       detailAbortRef.current?.abort();
       kbAbortRef.current?.abort();
+      kbTestAbortRef.current?.abort();
       cfgAbortRef.current?.abort();
       listReqSeqRef.current++;
       detailReqSeqRef.current++;
       kbReqSeqRef.current++;
+      kbTestReqSeqRef.current++;
       cfgReqSeqRef.current++;
     }
     return () => {
       listAbortRef.current?.abort();
       detailAbortRef.current?.abort();
       kbAbortRef.current?.abort();
+      kbTestAbortRef.current?.abort();
       cfgAbortRef.current?.abort();
     };
   }, [isOpen, defaultModule, fetchLogs]);
 
   const handleSwitchTab = (nextTab: ModalTab) => {
+    // Abort any in-flight fetches from inactive tabs so stale errors/payloads never bleed across tabs
+    if (nextTab !== 'traces') {
+      listAbortRef.current?.abort();
+      detailAbortRef.current?.abort();
+      listReqSeqRef.current++;
+      detailReqSeqRef.current++;
+    }
+    if (nextTab !== 'knowledge') {
+      kbAbortRef.current?.abort();
+      kbTestAbortRef.current?.abort();
+      kbReqSeqRef.current++;
+      kbTestReqSeqRef.current++;
+    }
+    if (nextTab !== 'config') {
+      cfgAbortRef.current?.abort();
+      cfgReqSeqRef.current++;
+    }
     setActiveTab(nextTab);
     setErrorMsg('');
     setCfgNotice('');
@@ -405,6 +437,11 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
   const handleTestRagQuery = async () => {
     const q = kbTestQuery.trim();
     if (!q) return;
+    kbTestAbortRef.current?.abort();
+    const controller = new AbortController();
+    kbTestAbortRef.current = controller;
+    const reqSeq = ++kbTestReqSeqRef.current;
+
     setKbTesting(true);
     setErrorMsg('');
     try {
@@ -413,22 +450,45 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
         method: 'GET',
         headers: getAdminHeadersRef.current(),
         cache: 'no-store',
+        signal: controller.signal,
       });
       const data: any = await res.json().catch(() => null);
+      if (reqSeq !== kbTestReqSeqRef.current) return;
       if (!res.ok || !data?.success) {
         setErrorMsg(data?.error || `HTTP ${res.status}`);
         return;
       }
       setKbTestHits(Array.isArray(data.hits) ? data.hits : []);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Network error');
+      if (err?.name === 'AbortError' || reqSeq !== kbTestReqSeqRef.current) return;
+      setErrorMsg(err?.message || networkErrorTextRef.current);
     } finally {
-      setKbTesting(false);
+      if (reqSeq === kbTestReqSeqRef.current) {
+        setKbTesting(false);
+      }
     }
   };
 
+  const handleOpenEditKbChunk = (c: AiKnowledgeChunkItem) => {
+    setKbDeletePendingId('');
+    setKbForm({
+      id: c.id,
+      source_doc: c.source_doc || 'custom',
+      section_code: c.section_code || 'Custom',
+      title_vi: c.title_vi || '',
+      title_en: c.title_en || '',
+      canonical_path_vi: c.canonical_path_vi || '/ho-tro',
+      canonical_path_en: c.canonical_path_en || '',
+      content_vi: c.content_vi || '',
+      content_en: c.content_en || '',
+      priority: Number(c.priority || 75),
+      is_active: Boolean(c.is_active),
+    });
+    setKbFormOpen(true);
+  };
+
   const handleSaveKbChunk = async () => {
-    if (!kbForm.title_vi.trim() || !kbForm.content_vi.trim()) return;
+    if (kbSaving || !kbForm.title_vi.trim() || !kbForm.content_vi.trim()) return;
     setKbSaving(true);
     setErrorMsg('');
     try {
@@ -438,14 +498,16 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
         headers: { ...getAdminHeadersRef.current(), 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...(isEdit ? { id: kbForm.id } : {}),
-          source_doc: 'custom',
+          source_doc: kbForm.source_doc || 'custom',
+          section_code: kbForm.section_code || 'Custom',
           title_vi: kbForm.title_vi.trim(),
           title_en: (kbForm.title_en || kbForm.title_vi).trim(),
           canonical_path_vi: kbForm.canonical_path_vi.trim() || '/ho-tro',
+          ...(kbForm.canonical_path_en.trim() ? { canonical_path_en: kbForm.canonical_path_en.trim() } : {}),
           content_vi: kbForm.content_vi.trim(),
           content_en: (kbForm.content_en || kbForm.content_vi).trim(),
           priority: kbForm.priority,
-          is_active: true,
+          is_active: isEdit ? kbForm.is_active : true,
         }),
       });
       const data: any = await res.json().catch(() => null);
@@ -454,16 +516,65 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
         return;
       }
       setKbFormOpen(false);
-      setKbForm({ id: '', title_vi: '', title_en: '', canonical_path_vi: '/ho-tro', content_vi: '', content_en: '', priority: 75 });
+      setKbForm({
+        id: '',
+        source_doc: 'custom',
+        section_code: 'Custom',
+        title_vi: '',
+        title_en: '',
+        canonical_path_vi: '/ho-tro',
+        canonical_path_en: '',
+        content_vi: '',
+        content_en: '',
+        priority: 75,
+        is_active: true,
+      });
       await fetchKnowledge(kbSearch);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Network error');
+      setErrorMsg(err?.message || networkErrorTextRef.current);
     } finally {
       setKbSaving(false);
     }
   };
 
+  const handleReenableKbChunk = async (c: AiKnowledgeChunkItem) => {
+    if (kbTogglingId) return;
+    setKbTogglingId(c.id);
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/admin/ai/knowledge', {
+        method: 'PUT',
+        headers: { ...getAdminHeadersRef.current(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: c.id,
+          source_doc: c.source_doc,
+          section_code: c.section_code,
+          canonical_path_vi: c.canonical_path_vi,
+          canonical_path_en: c.canonical_path_en,
+          title_vi: c.title_vi,
+          title_en: c.title_en,
+          content_vi: c.content_vi,
+          content_en: c.content_en,
+          priority: c.priority,
+          is_active: true,
+        }),
+      });
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        setErrorMsg(data?.error || `HTTP ${res.status}`);
+        return;
+      }
+      await fetchKnowledge(kbSearch);
+    } catch (err: any) {
+      setErrorMsg(err?.message || networkErrorTextRef.current);
+    } finally {
+      setKbTogglingId('');
+    }
+  };
+
   const handleDeleteKbChunk = async (id: string) => {
+    if (kbDeletingId) return;
+    setKbDeletingId(id);
     setErrorMsg('');
     try {
       const res = await fetch(`/api/admin/ai/knowledge?id=${encodeURIComponent(id)}`, {
@@ -478,7 +589,9 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
       setKbDeletePendingId('');
       await fetchKnowledge(kbSearch);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Network error');
+      setErrorMsg(err?.message || networkErrorTextRef.current);
+    } finally {
+      setKbDeletingId('');
     }
   };
 
@@ -908,7 +1021,7 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
                             <div className="flex items-center gap-1 mt-0.5 flex-wrap">
                               {row.escalated && (
                                 <span className="inline-block px-1.5 rounded text-[9px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">
-                                  ESCALATED
+                                  {t('aiAutomation.escalatedBadge')}
                                 </span>
                               )}
                               {row.tools_used && row.tools_used.length > 0 && (
@@ -996,7 +1109,19 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  setKbForm({ id: '', title_vi: '', title_en: '', canonical_path_vi: '/ho-tro', content_vi: '', content_en: '', priority: 75 });
+                  setKbForm({
+                    id: '',
+                    source_doc: 'custom',
+                    section_code: 'Custom',
+                    title_vi: '',
+                    title_en: '',
+                    canonical_path_vi: '/ho-tro',
+                    canonical_path_en: '',
+                    content_vi: '',
+                    content_en: '',
+                    priority: 75,
+                    is_active: true,
+                  });
                   setKbFormOpen(true);
                 }}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white cursor-pointer shrink-0"
@@ -1053,7 +1178,9 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
                     <div key={hit.chunk_id} className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/50 text-xs">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold text-slate-900 dark:text-white truncate">{hit.title}</span>
-                        <span className="font-mono text-[10px] text-emerald-700 dark:text-emerald-300 shrink-0">score {hit.score}</span>
+                        <span className="font-mono text-[10px] text-emerald-700 dark:text-emerald-300 shrink-0">
+                          {t('aiAutomation.kbScoreLabel', { score: String(hit.score) })}
+                        </span>
                       </div>
                       <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-2">{hit.excerpt}</p>
                       <div className="text-[10px] font-mono text-sky-700 dark:text-sky-400 mt-0.5 truncate">{hit.citation_url}</div>
@@ -1173,27 +1300,63 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
                                 : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
                             }`}
                           >
-                            P{c.priority} · {c.is_active ? 'ON' : 'OFF'}
+                            P{c.priority} · {c.is_active ? t('aiAutomation.kbStatusOn') : t('aiAutomation.kbStatusOff')}
                           </span>
                         </td>
                         <td className="p-2 text-right">
                           {kbDeletePendingId === c.id ? (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteKbChunk(c.id)}
-                              className="px-2 py-1 rounded-lg text-[10px] font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
-                            >
-                              {t('aiAutomation.kbDeleteConfirmBtn')}
-                            </button>
+                            <div className="inline-flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                disabled={kbDeletingId === c.id}
+                                onClick={() => handleDeleteKbChunk(c.id)}
+                                className="px-2 py-1 rounded-lg text-[10px] font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer disabled:opacity-50"
+                              >
+                                {kbDeletingId === c.id ? <Loader2 className="w-3 h-3 animate-spin inline" /> : t('aiAutomation.kbDeleteConfirmBtn')}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={kbDeletingId === c.id}
+                                onClick={() => setKbDeletePendingId('')}
+                                aria-label={t('aiAutomation.kbCancelBtn')}
+                                className="p-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer disabled:opacity-50"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
                           ) : (
-                            <button
-                              type="button"
-                              onClick={() => setKbDeletePendingId(c.id)}
-                              aria-label={t('aiAutomation.kbDeleteConfirmBtn')}
-                              className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-slate-600 dark:text-slate-300 hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            <div className="inline-flex items-center justify-end gap-1">
+                              {!c.is_active && (
+                                <button
+                                  type="button"
+                                  disabled={kbTogglingId === c.id}
+                                  onClick={() => handleReenableKbChunk(c)}
+                                  title={t('aiAutomation.kbReenableBtn')}
+                                  aria-label={t('aiAutomation.kbReenableBtn')}
+                                  className="p-1.5 rounded-lg bg-emerald-100 dark:bg-emerald-500/20 hover:bg-emerald-200 dark:hover:bg-emerald-500/30 text-emerald-700 dark:text-emerald-300 cursor-pointer disabled:opacity-50"
+                                >
+                                  {kbTogglingId === c.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditKbChunk(c)}
+                                title={t('aiAutomation.kbEditBtn')}
+                                aria-label={t('aiAutomation.kbEditBtn')}
+                                className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-violet-100 dark:hover:bg-violet-500/20 text-slate-600 dark:text-slate-300 hover:text-violet-700 dark:hover:text-violet-300 cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setKbDeletePendingId(c.id)}
+                                title={t('aiAutomation.kbDeleteConfirmBtn')}
+                                aria-label={t('aiAutomation.kbDeleteConfirmBtn')}
+                                className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-slate-600 dark:text-slate-300 hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           )}
                         </td>
                       </tr>

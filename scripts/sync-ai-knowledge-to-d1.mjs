@@ -32,12 +32,20 @@ import { normalizeVietnameseSearchText } from '../functions/services/ai_knowledg
 const DEFAULT_BRAND_VARS = {
   brandName: 'Pine Universal Mall',
   coreUnitName: 'Core',
-  hotline: '0386.767.888',
-  supportEmail: 'support@universal-mall-shop.pages.dev',
+  hotline: 'Kênh Hỗ Trợ Trực Tuyến Universal Mall (/ho-tro)',
+  supportEmail: 'Trung Tâm Hỗ Trợ (/ho-tro)',
   zaloUrl: '',
   telegramUrl: '',
   siteUrl: 'https://universal-mall-shop.pages.dev',
 };
+
+function sanitizeRagChunkForStep8(text) {
+  return String(text || '')
+    .replace(/\bwcg_ai_usr_[*a-z0-9_]*/gi, 'Personal API Key (prefix wcg-ai-usr)')
+    .replace(/\bwcg_ai_[*a-z0-9_]*/gi, 'Platform API Key (prefix wcg-ai)')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 function sqlQuote(val) {
   if (val === null || val === undefined) return 'NULL';
@@ -63,11 +71,11 @@ export function buildAllPlatformKnowledgeChunks() {
     content_en,
     priority,
   }) => {
-    const cleanVi = String(content_vi || '').replace(/\s+/g, ' ').trim().slice(0, 2200);
-    const cleanEn = String(content_en || '').replace(/\s+/g, ' ').trim().slice(0, 2200);
+    const cleanVi = sanitizeRagChunkForStep8(content_vi).slice(0, 2200);
+    const cleanEn = sanitizeRagChunkForStep8(content_en).slice(0, 2200);
     if (!cleanVi && !cleanEn) return;
-    const tVi = String(title_vi || '').trim().slice(0, 180);
-    const tEn = String(title_en || tVi).trim().slice(0, 180);
+    const tVi = sanitizeRagChunkForStep8(title_vi).slice(0, 180);
+    const tEn = sanitizeRagChunkForStep8(title_en || tVi).slice(0, 180);
     const keywords = normalizeVietnameseSearchText(`${tVi} ${tEn} ${section_code} ${source_doc}`).slice(0, 500);
     chunks.push({
       id,
@@ -245,7 +253,7 @@ export function generateKnowledgeSyncSql(chunks) {
   content_hash = excluded.content_hash,
   updated_by = excluded.updated_by,
   updated_at = excluded.updated_at
-WHERE ai_knowledge_chunks.is_custom = 0;`);
+WHERE ai_knowledge_chunks.is_custom = 0 AND ai_knowledge_chunks.updated_by = 'sync-script';`);
   }
 
   statements.push(
@@ -255,10 +263,50 @@ WHERE ai_knowledge_chunks.is_custom = 0;`);
   return statements.join('\n');
 }
 
+export function generateKnowledgeSyncBatches(chunks, batchSize = 25) {
+  const nowIso = new Date().toISOString();
+  const epochVal = `${Date.now()}_sync_${chunks.length}`;
+  const batches = [];
+  for (let i = 0; i < chunks.length; i += batchSize) {
+    const slice = chunks.slice(i, i + batchSize);
+    const stmts = slice.map(
+      (c) => `INSERT INTO ai_knowledge_chunks (
+  id, source_doc, section_code, canonical_path_vi, canonical_path_en,
+  title_vi, title_en, content_vi, content_en, keywords_ascii,
+  priority, is_active, is_custom, content_hash, updated_by, created_at, updated_at
+) VALUES (
+  ${sqlQuote(c.id)}, ${sqlQuote(c.source_doc)}, ${sqlQuote(c.section_code)}, ${sqlQuote(c.canonical_path_vi)}, ${sqlQuote(c.canonical_path_en)},
+  ${sqlQuote(c.title_vi)}, ${sqlQuote(c.title_en)}, ${sqlQuote(c.content_vi)}, ${sqlQuote(c.content_en)}, ${sqlQuote(c.keywords_ascii)},
+  ${c.priority}, 1, 0, ${sqlQuote(c.content_hash)}, 'sync-script', ${sqlQuote(nowIso)}, ${sqlQuote(nowIso)}
+) ON CONFLICT(id) DO UPDATE SET
+  source_doc = excluded.source_doc,
+  section_code = excluded.section_code,
+  canonical_path_vi = excluded.canonical_path_vi,
+  canonical_path_en = excluded.canonical_path_en,
+  title_vi = excluded.title_vi,
+  title_en = excluded.title_en,
+  content_vi = excluded.content_vi,
+  content_en = excluded.content_en,
+  keywords_ascii = excluded.keywords_ascii,
+  priority = excluded.priority,
+  content_hash = excluded.content_hash,
+  updated_by = excluded.updated_by,
+  updated_at = excluded.updated_at
+WHERE ai_knowledge_chunks.is_custom = 0 AND ai_knowledge_chunks.updated_by = 'sync-script';`
+    );
+    batches.push(stmts.join('\n'));
+  }
+  batches.push(
+    `INSERT INTO system_settings (key, value, updated_at) VALUES ('wcg_ai_kb_epoch_v1', ${sqlQuote(JSON.stringify(epochVal))}, ${sqlQuote(nowIso)}) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at;`
+  );
+  return batches;
+}
+
 function main() {
   const args = process.argv.slice(2);
   const isRemote = args.includes('--remote');
   const isLocal = args.includes('--local');
+  const useOAuth = args.includes('--use-oauth');
   const isDryRun = args.includes('--dry-run') || (!isRemote && !isLocal);
 
   const chunks = buildAllPlatformKnowledgeChunks();
@@ -267,8 +315,9 @@ function main() {
     byDoc[c.source_doc] = (byDoc[c.source_doc] || 0) + 1;
   }
   const sql = generateKnowledgeSyncSql(chunks);
+  const batches = generateKnowledgeSyncBatches(chunks, 25);
 
-  console.log(`[AI-KB-SYNC] Mode=${isRemote ? 'REMOTE' : isLocal ? 'LOCAL' : 'DRY_RUN'} totalChunks=${chunks.length} sqlBytes=${Buffer.byteLength(sql, 'utf8')}`);
+  console.log(`[AI-KB-SYNC] Mode=${isRemote ? 'REMOTE' : isLocal ? 'LOCAL' : 'DRY_RUN'} totalChunks=${chunks.length} batches=${batches.length} sqlBytes=${Buffer.byteLength(sql, 'utf8')}`);
   console.log(`[AI-KB-SYNC] Breakdown=${JSON.stringify(byDoc)}`);
 
   if (isDryRun) {
@@ -278,21 +327,26 @@ function main() {
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcg-ai-kb-sync-'));
   try {
-    const sqlFile = path.join(tmpDir, 'sync_ai_kb.sql');
-    fs.writeFileSync(sqlFile, `${sql}\n`, 'utf8');
     const env = { ...process.env };
-    delete env.CLOUDFLARE_API_TOKEN;
+    if (useOAuth) {
+      delete env.CLOUDFLARE_API_TOKEN;
+    }
     const modeFlag = isRemote ? '--remote' : '--local';
-    const cmd = `npx wrangler d1 execute 47webdanganh ${modeFlag} --yes --file "${sqlFile}"`;
-    const res = spawnSync(process.platform === 'win32' ? 'cmd.exe' : 'sh', process.platform === 'win32' ? ['/d', '/s', '/c', cmd] : ['-c', cmd], {
-      env,
-      encoding: 'utf8',
-      timeout: 60000,
-    });
-    if (res.stdout) process.stdout.write(res.stdout);
-    if (res.stderr) process.stderr.write(res.stderr);
-    if (res.status !== 0) {
-      throw new Error(`wrangler d1 execute exited with ${res.status}`);
+    for (let idx = 0; idx < batches.length; idx++) {
+      const sqlFile = path.join(tmpDir, `sync_ai_kb_batch_${idx + 1}.sql`);
+      fs.writeFileSync(sqlFile, `${batches[idx]}\n`, 'utf8');
+      console.log(`[AI-KB-SYNC] Applying batch ${idx + 1}/${batches.length} (${Buffer.byteLength(batches[idx], 'utf8')} bytes)...`);
+      const cmd = `npx wrangler d1 execute 47webdanganh ${modeFlag} --yes --file "${sqlFile}"`;
+      const res = spawnSync(process.platform === 'win32' ? 'cmd.exe' : 'sh', process.platform === 'win32' ? ['/d', '/s', '/c', cmd] : ['-c', cmd], {
+        env,
+        encoding: 'utf8',
+        timeout: 60000,
+      });
+      if (res.stdout) process.stdout.write(res.stdout);
+      if (res.stderr) process.stderr.write(res.stderr);
+      if (res.status !== 0) {
+        throw new Error(`wrangler d1 execute batch ${idx + 1}/${batches.length} exited with ${res.status}`);
+      }
     }
     console.log('AI_KB_SYNC_EXIT=0');
   } finally {

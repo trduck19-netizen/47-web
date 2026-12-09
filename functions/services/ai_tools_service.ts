@@ -239,7 +239,11 @@ async function execLookupMyOrder(
     if (r?.parent_order_code) verifiedOrderCodes.push(String(r.parent_order_code));
     if (r?.id) orderIdsForShip.push(String(r.id));
     const cleanProd = sanitizeDbStringForLlm(r?.product_name, 100);
-    if (cleanProd.flagged) guardrailFlags.push('TOOL_OUTPUT_INJECTION_SANITIZED');
+    const cleanCarrier = sanitizeDbStringForLlm(r?.shipping_carrier, 40);
+    const cleanTrack = sanitizeDbStringForLlm(r?.tracking_code, 64);
+    if (cleanProd.flagged || cleanCarrier.flagged || cleanTrack.flagged) {
+      guardrailFlags.push('TOOL_OUTPUT_INJECTION_SANITIZED');
+    }
     ordersOut.push({
       source: 'marketplace_seller_order',
       order_code: String(r.order_code || ''),
@@ -252,8 +256,8 @@ async function execLookupMyOrder(
       code_delivered: Boolean(r.has_delivered_code),
       hold_until: r.hold_until || null,
       expires_at: r.expires_at || null,
-      shipping_carrier: r.shipping_carrier || null,
-      tracking_code: r.tracking_code || null,
+      shipping_carrier: cleanCarrier.text || null,
+      tracking_code: cleanTrack.text || null,
       created_at: r.created_at || null,
       _order_id: String(r.id || ''),
     });
@@ -268,7 +272,7 @@ async function execLookupMyOrder(
               id, order_code, product_title, product_type, total_amount, status,
               payment_status, payment_method, shipping_status, shipping_carrier,
               tracking_code, hold_until, expires_at, created_at,
-              (delivered_codes != '') AS has_delivered_code
+              (COALESCE(delivered_codes, '') NOT IN ('', '[]') OR COALESCE(delivered_codes_json, '') NOT IN ('', '[]')) AS has_delivered_code
             FROM orders
             WHERE (member_id = ? OR user_id = ?) AND UPPER(order_code) = ?
             ORDER BY created_at DESC
@@ -283,7 +287,7 @@ async function execLookupMyOrder(
               id, order_code, product_title, product_type, total_amount, status,
               payment_status, payment_method, shipping_status, shipping_carrier,
               tracking_code, hold_until, expires_at, created_at,
-              (delivered_codes != '') AS has_delivered_code
+              (COALESCE(delivered_codes, '') NOT IN ('', '[]') OR COALESCE(delivered_codes_json, '') NOT IN ('', '[]')) AS has_delivered_code
             FROM orders
             WHERE (member_id = ? OR user_id = ?)
             ORDER BY created_at DESC
@@ -297,7 +301,11 @@ async function execLookupMyOrder(
       if (r?.order_code) verifiedOrderCodes.push(String(r.order_code));
       if (r?.id) orderIdsForShip.push(String(r.id));
       const cleanProd = sanitizeDbStringForLlm(r?.product_title, 100);
-      if (cleanProd.flagged) guardrailFlags.push('TOOL_OUTPUT_INJECTION_SANITIZED');
+      const cleanCarrier = sanitizeDbStringForLlm(r?.shipping_carrier, 40);
+      const cleanTrack = sanitizeDbStringForLlm(r?.tracking_code, 64);
+      if (cleanProd.flagged || cleanCarrier.flagged || cleanTrack.flagged) {
+        guardrailFlags.push('TOOL_OUTPUT_INJECTION_SANITIZED');
+      }
       ordersOut.push({
         source: 'platform_order',
         order_code: String(r.order_code || ''),
@@ -310,8 +318,8 @@ async function execLookupMyOrder(
         code_delivered: Boolean(r.has_delivered_code),
         hold_until: r.hold_until || null,
         expires_at: r.expires_at || null,
-        shipping_carrier: r.shipping_carrier || null,
-        tracking_code: r.tracking_code || null,
+        shipping_carrier: cleanCarrier.text || null,
+        tracking_code: cleanTrack.text || null,
         shipping_status: r.shipping_status || null,
         created_at: r.created_at || null,
         _order_id: String(r.id || ''),
@@ -319,9 +327,12 @@ async function execLookupMyOrder(
     }
   }
 
-  // Enrich active shipping status from `shipping_orders` without exposing customer phone/address PII
-  if (orderIdsForShip.length > 0) {
-    const placeholders = orderIdsForShip.map(() => '?').join(',');
+  // Enrich active shipping status from `shipping_orders` (matching both id and order_code) without exposing phone/address PII
+  const shipLookupKeys = Array.from(
+    new Set([...orderIdsForShip, ...ordersOut.map((o) => String(o.order_code || '')).filter(Boolean)])
+  );
+  if (shipLookupKeys.length > 0) {
+    const placeholders = shipLookupKeys.map(() => '?').join(',');
     const shipRes = await ctx.db
       .prepare(`
         SELECT order_id, carrier, tracking_code, current_status, updated_at
@@ -329,7 +340,7 @@ async function execLookupMyOrder(
         WHERE order_id IN (${placeholders})
         ORDER BY CASE WHEN current_status = 'CANCELLED' THEN 1 ELSE 0 END ASC, rowid DESC
       `)
-      .bind(...orderIdsForShip)
+      .bind(...shipLookupKeys)
       .all<any>()
       .catch(() => ({ results: [] as any[] }));
     const shipByOrder = new Map<string, any>();
@@ -340,10 +351,15 @@ async function execLookupMyOrder(
       }
     }
     for (const o of ordersOut) {
-      const ship = shipByOrder.get(o._order_id);
+      const ship = shipByOrder.get(o._order_id) || shipByOrder.get(o.order_code);
       if (ship) {
-        o.shipping_carrier = ship.carrier || o.shipping_carrier;
-        o.tracking_code = ship.tracking_code || o.tracking_code;
+        const cleanShipCarrier = sanitizeDbStringForLlm(ship.carrier, 40);
+        const cleanShipTrack = sanitizeDbStringForLlm(ship.tracking_code, 64);
+        if (cleanShipCarrier.flagged || cleanShipTrack.flagged) {
+          guardrailFlags.push('TOOL_OUTPUT_INJECTION_SANITIZED');
+        }
+        o.shipping_carrier = cleanShipCarrier.text || o.shipping_carrier;
+        o.tracking_code = cleanShipTrack.text || o.tracking_code;
         o.shipping_status = ship.current_status || o.shipping_status || null;
         o.shipping_updated_at = ship.updated_at || null;
       }
@@ -399,6 +415,8 @@ async function execCheckProductAvailability(
       AND COALESCE(sp.is_paused, 0) = 0
       AND sp.deleted_at IS NULL
       AND s.status IN ('ACTIVE', 'TRIAL')
+      AND s.deleted_at IS NULL
+      AND COALESCE(s.fraud_banned, 0) = 0
   `;
 
   let rows: any[] = [];
@@ -410,7 +428,19 @@ async function execCheckProductAvailability(
       .catch(() => ({ results: [] as any[] }));
     rows = r?.results || [];
   } else {
-    const likeTerm = `%${queryText.replace(/[%_\\]/g, '')}%`;
+    const cleanQuery = queryText.replace(/[%_\\]/g, '').trim();
+    if (!cleanQuery) {
+      return {
+        toolName: 'check_product_availability',
+        ok: true,
+        response: { found: false, count: 0, products: [] },
+        verifiedOrderCodes: [],
+        ragSources: [],
+        forceEscalate: false,
+        guardrailFlags,
+      };
+    }
+    const likeTerm = `%${cleanQuery}%`;
     const r = await ctx.db
       .prepare(`${baseSelect} AND (sp.name LIKE ? OR sp.game_name LIKE ? OR sp.game_slug LIKE ?) ORDER BY sp.is_featured DESC, sp.created_at DESC LIMIT 5`)
       .bind(likeTerm, likeTerm, likeTerm)
@@ -671,26 +701,43 @@ async function execCreateAdminEscalationRequest(
     requires_human_approval: true,
   });
 
-  await ctx.db
-    .prepare(`
-      INSERT INTO security_logs (
-        id, actor_name, actor_email, action, target_id, target_user, ip_address, severity, details, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `)
-    .bind(
-      ticketId,
-      'AI CSKH Assistant (Human-in-the-Loop)',
-      null,
-      'AI_CSKH_ESCALATION_TICKET',
-      ctx.conversationId,
-      ctx.buyerMemberId || ctx.sellerId || ctx.actorDisplayName || null,
-      'ai_tool_internal',
-      category === 'REFUND_REQUEST' || category === 'DISPUTE' ? 'WARN' : 'INFO',
-      detailsJson,
-      nowIso
-    )
-    .run()
-    .catch(() => {});
+  try {
+    await ctx.db
+      .prepare(`
+        INSERT INTO security_logs (
+          id, actor_name, actor_email, action, target_id, target_user, ip_address, severity, details, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `)
+      .bind(
+        ticketId,
+        'AI CSKH Assistant (Human-in-the-Loop)',
+        null,
+        'AI_CSKH_ESCALATION_TICKET',
+        ctx.conversationId,
+        ctx.buyerMemberId || ctx.sellerId || ctx.actorDisplayName || null,
+        'ai_tool_internal',
+        category === 'REFUND_REQUEST' || category === 'DISPUTE' ? 'WARN' : 'INFO',
+        detailsJson,
+        nowIso
+      )
+      .run();
+  } catch (err: any) {
+    return {
+      toolName: 'create_admin_escalation_request',
+      ok: false,
+      response: {
+        created: false,
+        status: 'PERSIST_FAILED',
+        reason: String(err?.message || 'D1 write failed').slice(0, 120),
+        note: 'Không thể lưu phiếu tạm vào DB nhưng hội thoại vẫn được chuyển bắt buộc sang Quản trị viên.',
+      },
+      verifiedOrderCodes: [],
+      ragSources: [],
+      forceEscalate: true,
+      escalationSummary: `[${category}] Ticket persist failed — manual Admin review required`,
+      guardrailFlags: ['ESCALATION_TICKET_PERSIST_FAILED'],
+    };
+  }
 
   return {
     toolName: 'create_admin_escalation_request',

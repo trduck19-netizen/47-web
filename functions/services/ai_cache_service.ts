@@ -25,6 +25,8 @@ export interface ExplicitCacheHandle {
 }
 
 const CACHE_SETTING_PREFIX = 'wcg_ai_explicit_cache_v1';
+const EXPLICIT_CACHE_NEGATIVE_BACKOFF_MS = 10 * 60 * 1000;
+const _explicitCacheBackoffUntilMs = new Map<string, number>();
 
 // Official Gemini minimum token thresholds for Context Caching
 export function getMinCacheTokensForModel(modelName: string): number {
@@ -128,8 +130,19 @@ export async function resolveContextCacheForRequest(params: {
     };
   }
 
+  const backoffKey = `${modelName}:${prefixHash}`;
+  const backoffUntil = _explicitCacheBackoffUntilMs.get(backoffKey) || 0;
+  if (backoffUntil > Date.now()) {
+    return {
+      cachedContentName: null,
+      cacheMode: 'IMPLICIT',
+      prefixHash,
+      estimatedPrefixTokens,
+    };
+  }
+
   const settingKey = buildCacheSettingKey(moduleName, modelName);
-  const saved = await getSettingD1(db, settingKey, { bypassCache: false }).catch(() => null);
+  const saved = await getSettingD1<ExplicitCacheHandle | null>(db, settingKey, null, false).catch(() => null);
   if (isExplicitCacheHandleValid(saved, prefixHash, modelName)) {
     return {
       cachedContentName: saved.cacheName,
@@ -174,6 +187,9 @@ export async function resolveContextCacheForRequest(params: {
 
     if (!res.ok) {
       await res.body?.cancel?.().catch(() => {});
+      if (res.status === 400 || res.status === 403) {
+        _explicitCacheBackoffUntilMs.set(backoffKey, Date.now() + EXPLICIT_CACHE_NEGATIVE_BACKOFF_MS);
+      }
       return {
         cachedContentName: null,
         cacheMode: 'IMPLICIT',

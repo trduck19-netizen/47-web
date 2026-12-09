@@ -200,10 +200,10 @@ const COMPACT_CORE_FALLBACK_CHUNKS: AiKnowledgeChunkRecord[] = [
     title_vi: 'Chính sách bảo mật dữ liệu & Khóa API Tài Khoản Cá Nhân',
     title_en: 'Privacy Policy & Personal Account API Keys',
     content_vi:
-      'Universal Mall không bán dữ liệu cá nhân. Mật khẩu băm 1 chiều kèm Pepper phía máy chủ, kho mã AUTO_VAULT mã hóa AES-256-GCM, Khóa API AI cá nhân (wcg_ai_usr_*) chỉ lưu mã băm SHA-256 và luôn tắt quyền thanh toán mặc định (chỉ bật thủ công qua xác thực 2 bước).',
+      'Universal Mall không bán dữ liệu cá nhân. Mật khẩu băm 1 chiều kèm Pepper phía máy chủ, kho mã AUTO_VAULT mã hóa AES-256-GCM, Khóa API AI cá nhân chỉ lưu mã băm SHA-256 và luôn tắt quyền thanh toán mặc định (chỉ bật thủ công qua xác thực 2 bước).',
     content_en:
-      'Universal Mall never sells personal data. Passwords use server-side one-way salted hashing, AUTO_VAULT uses AES-256-GCM, and Personal AI API Keys (wcg_ai_usr_*) store SHA-256 hashes only with payment permissions disabled by default (manual step-up enable required).',
-    keywords_ascii: 'bao mat privacy api key wcg_ai_usr mat khau aes-256 sha-256 du lieu ca nhan tai khoan',
+      'Universal Mall never sells personal data. Passwords use server-side one-way salted hashing, AUTO_VAULT uses AES-256-GCM, and Personal AI API Keys store SHA-256 hashes only with payment permissions disabled by default (manual step-up enable required).',
+    keywords_ascii: 'bao mat privacy api key personal api mat khau aes-256 sha-256 du lieu ca nhan tai khoan',
     priority: 85,
     is_active: true,
     is_custom: false,
@@ -369,7 +369,7 @@ function mapKnowledgeRow(r: any): AiKnowledgeChunkRecord {
 async function loadActiveKnowledgeChunks(db: D1Database): Promise<AiKnowledgeChunkRecord[]> {
   await ensureAiKnowledgeTable(db);
   const now = Date.now();
-  const epochRaw = await getSettingD1(db, AI_KB_EPOCH_SETTING_KEY, { bypassCache: false }).catch(() => null);
+  const epochRaw = await getSettingD1<string | null>(db, AI_KB_EPOCH_SETTING_KEY, null, false).catch(() => null);
   const epoch = typeof epochRaw === 'string' && epochRaw ? epochRaw : 'v0';
 
   if (db && typeof db === 'object') {
@@ -388,7 +388,7 @@ async function loadActiveKnowledgeChunks(db: D1Database): Promise<AiKnowledgeChu
       FROM ai_knowledge_chunks
       WHERE is_active = 1
       ORDER BY priority DESC, id ASC
-      LIMIT 300
+      LIMIT 1000
     `)
     .all<any>()
     .catch(() => ({ results: [] as any[] }));
@@ -458,8 +458,9 @@ export async function retrieveKnowledgeChunks(
   const docFreq = new Map<string, number>();
   for (const term of expandedTerms) {
     let df = 0;
+    const allowSubstring = term.length >= 4;
     for (const d of docs) {
-      if (d.termFreq.has(term) || d.bodyNorm.includes(term) || d.titleNorm.includes(term)) df++;
+      if (d.termFreq.has(term) || (allowSubstring && (d.bodyNorm.includes(term) || d.titleNorm.includes(term)))) df++;
     }
     docFreq.set(term, df);
   }
@@ -474,7 +475,8 @@ export async function retrieveKnowledgeChunks(
       const df = docFreq.get(term) || 0;
       if (df === 0) continue;
       const idf = Math.log(1 + (N - df + 0.5) / (df + 0.5));
-      const tf = d.termFreq.get(term) || (d.bodyNorm.includes(term) ? 1 : 0);
+      const allowSubstring = term.length >= 4;
+      const tf = d.termFreq.get(term) || (allowSubstring && d.bodyNorm.includes(term) ? 1 : 0);
       if (tf <= 0) continue;
       const isDirectQueryTerm = baseTokenSet.has(term);
       const weight = isDirectQueryTerm ? 1.0 : 0.45;
@@ -547,6 +549,7 @@ export async function listKnowledgeChunksAdmin(
   }
   const whereClause = whereParts.length > 0 ? `WHERE ${whereParts.join(' AND ')}` : '';
 
+  const sqlLimit = searchNorm ? Math.max(limit, 500) : limit;
   const [rowsRes, statsRes] = await Promise.all([
     db
       .prepare(`
@@ -559,7 +562,7 @@ export async function listKnowledgeChunksAdmin(
         ORDER BY is_custom DESC, priority DESC, id ASC
         LIMIT ?
       `)
-      .bind(...binds, limit)
+      .bind(...binds, sqlLimit)
       .all<any>()
       .catch(() => ({ results: [] as any[] })),
     db
@@ -576,12 +579,14 @@ export async function listKnowledgeChunksAdmin(
 
   let chunks = (rowsRes?.results || []).map(mapKnowledgeRow);
   if (searchNorm) {
-    chunks = chunks.filter((c) => {
-      const hay = normalizeVietnameseSearchText(
-        `${c.id} ${c.section_code} ${c.title_vi} ${c.title_en} ${c.content_vi} ${c.content_en} ${c.keywords_ascii}`
-      );
-      return hay.includes(searchNorm);
-    });
+    chunks = chunks
+      .filter((c) => {
+        const hay = normalizeVietnameseSearchText(
+          `${c.id} ${c.section_code} ${c.title_vi} ${c.title_en} ${c.content_vi} ${c.content_en} ${c.keywords_ascii}`
+        );
+        return hay.includes(searchNorm);
+      })
+      .slice(0, limit);
   }
 
   return {
@@ -594,6 +599,7 @@ export async function listKnowledgeChunksAdmin(
 
 export interface UpsertKnowledgeChunkInput {
   id?: string;
+  mode?: 'create' | 'update';
   source_doc?: string;
   section_code?: string;
   canonical_path_vi: string;
@@ -633,9 +639,15 @@ export async function upsertKnowledgeChunkAdmin(
     };
   }
 
-  // Defense against KB poisoning: block prompt injection payloads inside knowledge chunks
-  const injCheck = detectPromptInjection(`${titleVi}\n${titleEn}\n${contentVi}\n${contentEn}`, 'PRODUCT_MOD');
-  if (injCheck.severity === 'HIGH') {
+  const rawSectionCode = String(input.section_code || 'Custom').trim().slice(0, 40);
+  const rawKeywords = String(input.keywords_ascii || '').trim().slice(0, 500);
+
+  // Defense against KB poisoning: scan ALL prompt-visible fields (including section_code & keywords_ascii) and block ANY detected severity
+  const injCheck = detectPromptInjection(
+    `${rawSectionCode}\n${titleVi}\n${titleEn}\n${contentVi}\n${contentEn}\n${rawKeywords}`,
+    'PRODUCT_MOD'
+  );
+  if (injCheck.detected) {
     return {
       ok: false,
       error: `Nội dung tri thức chứa mẫu lệnh không an toàn (${injCheck.flags.join(', ')}) và đã bị từ chối.`,
@@ -643,20 +655,56 @@ export async function upsertKnowledgeChunkAdmin(
     };
   }
 
+  const sectionCode = rawSectionCode.replace(/[<>]/g, '').trim().slice(0, 40) || 'Custom';
   const rawDoc = String(input.source_doc || 'custom').trim() as KnowledgeSourceDoc;
   const sourceDoc: KnowledgeSourceDoc = ALLOWED_KNOWLEDGE_SOURCE_DOCS.has(rawDoc) ? rawDoc : 'custom';
-  const cleanId =
-    String(input.id || '')
-      .trim()
-      .replace(/[^a-zA-Z0-9_-]/g, '')
-      .slice(0, 80) || `kb_custom_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
-  const sectionCode = String(input.section_code || 'Custom').trim().slice(0, 40);
+  const requestedId = String(input.id || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 80);
+
+  const existingRow = requestedId
+    ? await db
+        .prepare('SELECT id, is_custom, source_doc FROM ai_knowledge_chunks WHERE id = ? LIMIT 1')
+        .bind(requestedId)
+        .first<{ id: string; is_custom: number; source_doc: string }>()
+        .catch(() => null)
+    : null;
+
+  if (input.mode === 'create' && existingRow) {
+    return {
+      ok: false,
+      error: 'Mã đoạn tri thức (id) đã tồn tại. Vui lòng dùng PUT để cập nhật hoặc để trống id để tạo mới.',
+      statusCode: 409,
+    };
+  }
+  if (input.mode === 'update' && !existingRow) {
+    return {
+      ok: false,
+      error: 'Không tìm thấy đoạn tri thức cần cập nhật.',
+      statusCode: 404,
+    };
+  }
+
+  const cleanId = requestedId || `kb_custom_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
   const keywordsAscii = normalizeVietnameseSearchText(
-    input.keywords_ascii || `${titleVi} ${titleEn} ${sectionCode} ${sourceDoc}`
+    rawKeywords || `${titleVi} ${titleEn} ${sectionCode} ${sourceDoc}`
   ).slice(0, 500);
   const priority = Math.max(1, Math.min(100, Math.round(Number(input.priority ?? 65) || 65)));
   const isActive = input.is_active !== false ? 1 : 0;
-  const isCustom = input.is_custom !== undefined ? (input.is_custom ? 1 : 0) : cleanId.startsWith('kb_custom_') ? 1 : 0;
+  // Server-enforced ownership: POST creates custom chunks (`is_custom = 1`); PUT strictly preserves existing `is_custom`
+  const isCustom =
+    existingRow !== null
+      ? Number(existingRow.is_custom) === 1
+        ? 1
+        : 0
+      : input.mode === 'create'
+        ? 1
+        : input.is_custom !== undefined
+          ? input.is_custom
+            ? 1
+            : 0
+          : 1;
   const updatedBy = String(input.updated_by || 'Admin').trim().slice(0, 80);
   const nowIso = new Date().toISOString();
 

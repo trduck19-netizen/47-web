@@ -789,10 +789,10 @@ async function run() {
     true
   );
 
-  // R1-P2-1: Gemini 2.5 Flash thinkingBudget=0, thought-part skipping & thoughtsTokenCount folded into outputTokens
+  // R1-P2-1: Gemini 2.5 Flash-Lite thinkingBudget=0, thought-part skipping & thoughtsTokenCount folded into outputTokens
   let capturedThinkingCfg: any = null;
   const thinkRes = await callGeminiStructuredJson({
-    env: { GEMINI_API_KEY: 'mock_key_value', GEMINI_MODEL: 'gemini-2.5-flash' },
+    env: { GEMINI_API_KEY: 'mock_key_value', GEMINI_MODEL: 'gemini-2.5-flash-lite' },
     systemPrompt: 'sys',
     userPrompt: 'usr',
     fetchImpl: (async (_u: any, init: any) => {

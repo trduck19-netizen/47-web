@@ -100,6 +100,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           inputSnapshot: JSON.stringify({ section_id: sectionId, aspect_ratio: aspectRatio, prompt: userPrompt }),
           outputSnapshot: JSON.stringify({ blocked: true, flags: guardrailFlags }),
           httpStatus: 400,
+          routingTier: 'RULE_ONLY',
+          cacheMode: 'NONE',
           env,
           waitUntil: waitUntilFn,
         }).catch(() => {});

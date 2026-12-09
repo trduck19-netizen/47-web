@@ -27,6 +27,7 @@ import {
   validateSponsoredAdPayload,
   wrapUntrustedData,
 } from './ai_guardrails_service';
+import { resolveConfiguredModels } from './ai_router_service';
 
 export type SponsoredZoneId =
   | 'FLASH_SALE_TOP'
@@ -1362,6 +1363,8 @@ export async function runSponsoredContentModeration(params: {
       desc_en: params.descEn,
     };
     try {
+      const adModels = resolveConfiguredModels(params.env);
+      const adTier = adInjScan.detected ? 'STRONG' : 'LITE';
       const aiRes = await callGeminiStructuredJson<{
         safety_score?: number;
         decision?: 'APPROVE' | 'REVIEW' | 'REJECT';
@@ -1374,6 +1377,9 @@ export async function runSponsoredContentModeration(params: {
         temperature: 0.15,
         maxOutputTokens: 350,
         responseSchema: SPONSORED_AD_RESPONSE_SCHEMA,
+        modelOverride: adTier === 'STRONG' ? adModels.strongModel : adModels.liteModel,
+        fallbackModelOverride: adModels.fallbackModel,
+        thinkingLevel: adTier === 'STRONG' ? 'medium' : 'minimal',
       });
       const validatedAd = aiRes.ok && aiRes.data ? validateSponsoredAdPayload(aiRes.data) : null;
       if (aiRes.ok && validatedAd?.ok && validatedAd.value) {

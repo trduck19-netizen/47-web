@@ -57,7 +57,10 @@ export function resolveConfiguredModels(env?: Partial<AiRouterEnv>): {
   strongModel: string;
   fallbackModel: string;
 } {
-  const pinnedSingle = String(env?.GEMINI_MODEL || '').trim();
+  const rawPinned = String(env?.GEMINI_MODEL || '').trim();
+  // Ignore deprecated non-lite `gemini-2.5-flash` (shut down Dec 1, 2026) so legacy env pins cannot downgrade STRONG traffic
+  const isDeprecated25Flash = /^gemini-2\.5-flash$/i.test(rawPinned);
+  const pinnedSingle = isDeprecated25Flash ? '' : rawPinned;
   const liteModel =
     String(env?.GEMINI_MODEL_LITE || '').trim() ||
     (pinnedSingle && /lite/i.test(pinnedSingle) ? pinnedSingle : DEFAULT_LITE_GEMINI_MODEL);
@@ -66,6 +69,10 @@ export function resolveConfiguredModels(env?: Partial<AiRouterEnv>): {
     (pinnedSingle && !/lite/i.test(pinnedSingle) ? pinnedSingle : DEFAULT_STRONG_GEMINI_MODEL);
   const fallbackModel = String(env?.GEMINI_FALLBACK_MODEL || '').trim() || DEFAULT_FALLBACK_GEMINI_MODEL;
   return { liteModel, strongModel, fallbackModel };
+}
+
+function supportsMinimalThinkingLevel(modelName: string): boolean {
+  return /^gemini-(?:3\.5-flash-lite|3\.6-flash|3\.1-flash-lite|3-flash)/i.test(String(modelName || '').trim());
 }
 
 /**
@@ -95,8 +102,12 @@ export function buildGeminiGenerationConfig(
   }
 
   if (isGemini3OrNewerModel(modelName)) {
-    // Gemini 3.5 Flash-Lite / 3.6 Flash deprecate temperature/topP/topK & use thinkingLevel
-    const level: GeminiThinkingLevel = opts.thinkingLevel || (/lite/i.test(modelName) ? 'minimal' : 'low');
+    // Gemini 3.5 Flash-Lite / 3.6 Flash deprecate temperature/topP/topK & use thinkingLevel.
+    // Clamp `minimal` -> `low` for models (e.g., gemini-3.8-flash / gemini-4-* / gemini-3.1-pro-*) whose minimum level is `low`.
+    let level: GeminiThinkingLevel = opts.thinkingLevel || (/lite/i.test(modelName) ? 'minimal' : 'low');
+    if (level === 'minimal' && !supportsMinimalThinkingLevel(modelName)) {
+      level = 'low';
+    }
     config.thinkingConfig = { thinkingLevel: level };
   } else {
     if (typeof opts.temperature === 'number' && Number.isFinite(opts.temperature)) {

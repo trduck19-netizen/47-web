@@ -90,6 +90,7 @@ const IN_SCOPE_UI_FILES = [
   'src/components/seller/SellerDigitalBundlesPanel.tsx',
   'src/components/seller/SellerTelegramBotManager.tsx',
   'src/admin/modules/AdminSellerTelegramBotsModule.tsx',
+  'src/admin/components/AiTraceLogsModal.tsx',
 ];
 
 // Danh mục toàn bộ các thư mục giao diện UI (khi chạy ở chế độ audit toàn sàn --all)

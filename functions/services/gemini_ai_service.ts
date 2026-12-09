@@ -724,11 +724,9 @@ export async function callGeminiStructuredJson<T = Record<string, any>>(params: 
 }> {
   const apiKey = resolveGeminiApiKey(params.env);
   const configured = resolveConfiguredModels(params.env);
-  const primaryModel =
-    String(params.modelOverride || params.env?.GEMINI_MODEL || configured.liteModel).trim() || DEFAULT_GEMINI_MODEL;
+  const primaryModel = String(params.modelOverride || configured.liteModel).trim() || DEFAULT_GEMINI_MODEL;
   const fallbackModel =
-    String(params.fallbackModelOverride || params.env?.GEMINI_FALLBACK_MODEL || configured.fallbackModel).trim() ||
-    FALLBACK_GEMINI_MODEL;
+    String(params.fallbackModelOverride || configured.fallbackModel).trim() || FALLBACK_GEMINI_MODEL;
   const startedAt = Date.now();
   const startedAtIso = new Date(startedAt).toISOString();
   const traceId = createAiUuid();
@@ -938,15 +936,14 @@ export async function callGeminiWithToolsAndStructuredOutput<T = Record<string, 
   forceEscalate: boolean;
   escalationSummaries: string[];
   guardrailFlags: string[];
+  executedToolTranscript: Array<{ tool: string; result: Record<string, any> }>;
   cacheInvalidated?: boolean;
 }> {
   const apiKey = resolveGeminiApiKey(params.env);
   const configured = resolveConfiguredModels(params.env);
-  const primaryModel =
-    String(params.modelOverride || params.env?.GEMINI_MODEL || configured.liteModel).trim() || DEFAULT_GEMINI_MODEL;
+  const primaryModel = String(params.modelOverride || configured.liteModel).trim() || DEFAULT_GEMINI_MODEL;
   const fallbackModel =
-    String(params.fallbackModelOverride || params.env?.GEMINI_FALLBACK_MODEL || configured.fallbackModel).trim() ||
-    FALLBACK_GEMINI_MODEL;
+    String(params.fallbackModelOverride || configured.fallbackModel).trim() || FALLBACK_GEMINI_MODEL;
   const startedAt = Date.now();
   const startedAtIso = new Date(startedAt).toISOString();
   const traceId = createAiUuid();
@@ -976,6 +973,7 @@ export async function callGeminiWithToolsAndStructuredOutput<T = Record<string, 
       forceEscalate: false,
       escalationSummaries: [],
       guardrailFlags: [],
+      executedToolTranscript: [],
     };
   }
 
@@ -1041,8 +1039,13 @@ export async function callGeminiWithToolsAndStructuredOutput<T = Record<string, 
       lastError = err?.message || 'Timeout calling Gemini tool turn';
       if (activeModel !== fallbackModel && !fallbackTried) {
         fallbackTried = true;
+        const switching3To25 = isGemini3OrNewerModel(activeModel) && !isGemini3OrNewerModel(fallbackModel);
         activeModel = fallbackModel;
         activeCachedName = null;
+        if (switching3To25 && executedToolTranscript.length > 0) {
+          // Avoid replaying opaque Gemini 3.x thoughtSignature parts to legacy Gemini 2.5 -> synthesize via transcript
+          break;
+        }
         round -= 1;
         continue;
       }
@@ -1064,8 +1067,12 @@ export async function callGeminiWithToolsAndStructuredOutput<T = Record<string, 
       }
       if ((res.status === 404 || res.status === 429 || res.status === 503) && activeModel !== fallbackModel && !fallbackTried) {
         fallbackTried = true;
+        const switching3To25 = isGemini3OrNewerModel(activeModel) && !isGemini3OrNewerModel(fallbackModel);
         activeModel = fallbackModel;
         activeCachedName = null;
+        if (switching3To25 && executedToolTranscript.length > 0) {
+          break;
+        }
         round -= 1;
         continue;
       }
@@ -1084,6 +1091,7 @@ export async function callGeminiWithToolsAndStructuredOutput<T = Record<string, 
         forceEscalate,
         escalationSummaries,
         guardrailFlags: Array.from(guardrailFlagsSet),
+        executedToolTranscript,
         cacheInvalidated,
       };
     }
@@ -1115,6 +1123,7 @@ export async function callGeminiWithToolsAndStructuredOutput<T = Record<string, 
             forceEscalate,
             escalationSummaries,
             guardrailFlags: Array.from(guardrailFlagsSet),
+            executedToolTranscript,
             cacheInvalidated,
           };
         } catch {
@@ -1133,14 +1142,17 @@ export async function callGeminiWithToolsAndStructuredOutput<T = Record<string, 
       break;
     }
 
-    // Preserve exact verbatim `candidates[0].content` (retains Gemini 3.x `thoughtSignature`!)
+    const remainingSlots = Math.max(0, maxToolCalls - totalExecutedCalls);
+    if (remainingSlots === 0) break;
+
+    const allowedBatch = fnCalls.slice(0, remainingSlots);
+    const skippedBatch = fnCalls.slice(remainingSlots);
+
+    // Preserve exact verbatim `candidates[0].content` (retains Gemini 3.x `thoughtSignature`!) ONLY after verifying remainingSlots > 0
     const modelContent = payload?.candidates?.[0]?.content;
     if (modelContent && Array.isArray(modelContent.parts)) {
       contents.push(modelContent);
     }
-
-    const allowedBatch = fnCalls.slice(0, Math.max(0, maxToolCalls - totalExecutedCalls));
-    if (allowedBatch.length === 0) break;
 
     const outcomes = await Promise.all(
       allowedBatch.map((fc) => executeAiToolCall(params.toolContext, fc.name, fc.args))
@@ -1167,6 +1179,16 @@ export async function callGeminiWithToolsAndStructuredOutput<T = Record<string, 
       executedToolTranscript.push({ tool: out.toolName, result: out.response });
     }
 
+    // Guarantee strict 1:1 functionCall <-> functionResponse cardinality when parallel calls exceed maxToolCalls
+    for (const skippedFc of skippedBatch) {
+      const skipRespObj: Record<string, any> = {
+        name: skippedFc.name,
+        response: { result: { skipped: true, reason: 'MAX_TOOL_CALLS_REACHED' } },
+      };
+      if (skippedFc.id) skipRespObj.id = skippedFc.id;
+      fnResponseParts.push({ functionResponse: skipRespObj });
+    }
+
     contents.push({
       role: 'user',
       parts: fnResponseParts,
@@ -1175,7 +1197,7 @@ export async function callGeminiWithToolsAndStructuredOutput<T = Record<string, 
     if (totalExecutedCalls >= maxToolCalls) break;
   }
 
-  // Final structured synthesis turn with strict `responseSchema` and NO `tools` (guarantees valid JSON)
+  // Final structured synthesis turn with strict `responseSchema` (with 1 fallback retry on 429/503)
   const remainingFinalMs = budgetMs - (Date.now() - startedAt);
   if (remainingFinalMs < 1800) {
     return {
@@ -1193,64 +1215,128 @@ export async function callGeminiWithToolsAndStructuredOutput<T = Record<string, 
       forceEscalate,
       escalationSummaries,
       guardrailFlags: Array.from(guardrailFlagsSet),
+      executedToolTranscript,
       cacheInvalidated,
     };
   }
 
-  try {
-    const synthEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const synthGenConfig = buildGeminiGenerationConfig(activeModel, {
-      responseMimeType: 'application/json',
-      responseSchema: params.responseSchema,
-      maxOutputTokens: params.maxOutputTokens ?? 700,
-      temperature: 0.2,
-      thinkingLevel: params.thinkingLevel || 'low',
-    });
+  const synthModelsToTry =
+    activeModel !== fallbackModel ? [activeModel, fallbackModel] : [activeModel];
+  const hasToolHistory = executedToolTranscript.length > 0;
+  let synthLastError = 'Error during Gemini structured synthesis';
 
-    const hasToolHistory = executedToolTranscript.length > 0;
-    const synthUseGemini3ToolsModeNone = hasToolHistory && isGemini3OrNewerModel(activeModel);
-    const synthBody: Record<string, any> = {
-      generationConfig: synthGenConfig,
-    };
+  for (let sIdx = 0; sIdx < synthModelsToTry.length; sIdx++) {
+    const synthModel = synthModelsToTry[sIdx];
+    const synthRemainingMs = budgetMs - (Date.now() - startedAt);
+    if (synthRemainingMs < 1500) break;
 
-    if (synthUseGemini3ToolsModeNone) {
-      // Gemini 3.x supports tools + responseSchema together; mode=NONE guarantees final JSON while preserving thoughtSignature & functionCall history
-      synthBody.contents = contents;
-      synthBody.system_instruction = { parts: [{ text: params.systemPrompt }] };
-      synthBody.tools = toolsBlock;
-      synthBody.toolConfig = { functionCallingConfig: { mode: 'NONE' } };
-    } else if (hasToolHistory) {
-      // Legacy Gemini 2.5 fallback does not allow combining tools + responseSchema -> serialize verified tool results as text context
-      synthBody.system_instruction = { parts: [{ text: params.systemPrompt }] };
-      synthBody.contents = [
-        {
-          role: 'user',
-          parts: [
-            {
-              text: `${params.userPrompt}\n\nverified_tool_results:\n${JSON.stringify(executedToolTranscript)}\n\nHãy trả lời đúng định dạng JSON theo responseSchema dựa trên các kết quả công cụ đã xác thực ở trên.`,
-            },
-          ],
-        },
-      ];
-    } else {
-      synthBody.system_instruction = { parts: [{ text: params.systemPrompt }] };
-      synthBody.contents = contents;
-    }
+    try {
+      const synthEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(synthModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const synthGenConfig = buildGeminiGenerationConfig(synthModel, {
+        responseMimeType: 'application/json',
+        responseSchema: params.responseSchema,
+        maxOutputTokens: params.maxOutputTokens ?? 700,
+        temperature: 0.2,
+        thinkingLevel: params.thinkingLevel || 'low',
+      });
 
-    const synthRes = await fetchImpl(synthEndpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(synthBody),
-      signal: AbortSignal.timeout(Math.min(8000, remainingFinalMs)),
-    });
+      const canReplayNativeToolHistory =
+        hasToolHistory &&
+        sIdx === 0 &&
+        synthModel === activeModel &&
+        isGemini3OrNewerModel(synthModel);
+      const synthBody: Record<string, any> = {
+        system_instruction: { parts: [{ text: params.systemPrompt }] },
+        generationConfig: synthGenConfig,
+      };
 
-    lastHttpStatus = synthRes.status;
-    if (!synthRes.ok) {
-      const errBody = await synthRes.text().catch(() => '');
+      if (canReplayNativeToolHistory) {
+        // Gemini 3.x supports tools + responseSchema together; mode=NONE guarantees final JSON while preserving thoughtSignature & functionCall history
+        synthBody.contents = contents;
+        synthBody.tools = toolsBlock;
+        synthBody.toolConfig = { functionCallingConfig: { mode: 'NONE' } };
+      } else if (hasToolHistory) {
+        // Fallback / legacy Gemini 2.5 does not allow combining tools + responseSchema or replaying 3.x thoughtSignature -> serialize verified tool results as text context
+        synthBody.contents = [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: `${params.userPrompt}\n\nverified_tool_results:\n${JSON.stringify(executedToolTranscript)}\n\nHãy trả lời đúng định dạng JSON theo responseSchema dựa trên các kết quả công cụ đã xác thực ở trên.`,
+              },
+            ],
+          },
+        ];
+      } else {
+        synthBody.contents = contents;
+      }
+
+      const synthRes = await fetchImpl(synthEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(synthBody),
+        signal: AbortSignal.timeout(Math.min(8000, synthRemainingMs)),
+      });
+
+      lastHttpStatus = synthRes.status;
+      if (!synthRes.ok) {
+        const errBody = await synthRes.text().catch(() => '');
+        synthLastError = `HTTP ${synthRes.status}: ${errBody.slice(0, 180)}`;
+        if ((synthRes.status === 429 || synthRes.status === 503 || synthRes.status === 404) && sIdx < synthModelsToTry.length - 1) {
+          continue;
+        }
+        return {
+          ok: false,
+          model: synthModel,
+          error: synthLastError,
+          latencyMs: Date.now() - startedAt,
+          httpStatus: synthRes.status,
+          traceId,
+          startedAtIso,
+          usage: totalUsage,
+          toolsUsed: Array.from(toolsUsedSet),
+          verifiedOrderCodes: Array.from(verifiedOrderCodesSet),
+          ragSources: Array.from(ragSourcesSet),
+          forceEscalate,
+          escalationSummaries,
+          guardrailFlags: Array.from(guardrailFlagsSet),
+          executedToolTranscript,
+          cacheInvalidated,
+        };
+      }
+
+      const synthPayload: any = await synthRes.json().catch(() => null);
+      totalUsage = addTokenUsage(totalUsage, extractUsageMetadata(synthPayload));
+      const rawText = extractCandidateText(synthPayload);
+      if (!rawText) {
+        synthLastError = 'Gemini không trả nội dung JSON ở lượt tổng hợp sau khi gọi tool.';
+        if (sIdx < synthModelsToTry.length - 1) continue;
+        return {
+          ok: false,
+          model: synthModel,
+          error: synthLastError,
+          latencyMs: Date.now() - startedAt,
+          httpStatus: synthRes.status,
+          traceId,
+          startedAtIso,
+          usage: totalUsage,
+          toolsUsed: Array.from(toolsUsedSet),
+          verifiedOrderCodes: Array.from(verifiedOrderCodesSet),
+          ragSources: Array.from(ragSourcesSet),
+          forceEscalate,
+          escalationSummaries,
+          guardrailFlags: Array.from(guardrailFlagsSet),
+          executedToolTranscript,
+          cacheInvalidated,
+        };
+      }
+      const cleanRaw = stripJsonCodeFence(rawText);
+      const parsed = JSON.parse(cleanRaw) as T;
       return {
-        ok: false,
-        model: activeModel,
-        error: `HTTP ${synthRes.status}: ${errBody.slice(0, 180)}`,
+        ok: true,
+        model: synthModel,
+        data: parsed,
+        rawText: cleanRaw,
         latencyMs: Date.now() - startedAt,
         httpStatus: synthRes.status,
         traceId,
@@ -1262,71 +1348,34 @@ export async function callGeminiWithToolsAndStructuredOutput<T = Record<string, 
         forceEscalate,
         escalationSummaries,
         guardrailFlags: Array.from(guardrailFlagsSet),
+        executedToolTranscript,
         cacheInvalidated,
       };
+    } catch (err: any) {
+      lastHttpStatus = 0;
+      synthLastError = err?.message || 'Error during Gemini structured synthesis';
+      if (sIdx < synthModelsToTry.length - 1) continue;
     }
-
-    const synthPayload: any = await synthRes.json().catch(() => null);
-    totalUsage = addTokenUsage(totalUsage, extractUsageMetadata(synthPayload));
-    const rawText = extractCandidateText(synthPayload);
-    if (!rawText) {
-      return {
-        ok: false,
-        model: activeModel,
-        error: 'Gemini không trả nội dung JSON ở lượt tổng hợp sau khi gọi tool.',
-        latencyMs: Date.now() - startedAt,
-        httpStatus: synthRes.status,
-        traceId,
-        startedAtIso,
-        usage: totalUsage,
-        toolsUsed: Array.from(toolsUsedSet),
-        verifiedOrderCodes: Array.from(verifiedOrderCodesSet),
-        ragSources: Array.from(ragSourcesSet),
-        forceEscalate,
-        escalationSummaries,
-        guardrailFlags: Array.from(guardrailFlagsSet),
-        cacheInvalidated,
-      };
-    }
-    const cleanRaw = stripJsonCodeFence(rawText);
-    const parsed = JSON.parse(cleanRaw) as T;
-    return {
-      ok: true,
-      model: activeModel,
-      data: parsed,
-      rawText: cleanRaw,
-      latencyMs: Date.now() - startedAt,
-      httpStatus: synthRes.status,
-      traceId,
-      startedAtIso,
-      usage: totalUsage,
-      toolsUsed: Array.from(toolsUsedSet),
-      verifiedOrderCodes: Array.from(verifiedOrderCodesSet),
-      ragSources: Array.from(ragSourcesSet),
-      forceEscalate,
-      escalationSummaries,
-      guardrailFlags: Array.from(guardrailFlagsSet),
-      cacheInvalidated,
-    };
-  } catch (err: any) {
-    return {
-      ok: false,
-      model: activeModel,
-      error: err?.message || 'Error during Gemini structured synthesis',
-      latencyMs: Date.now() - startedAt,
-      httpStatus: 0,
-      traceId,
-      startedAtIso,
-      usage: totalUsage,
-      toolsUsed: Array.from(toolsUsedSet),
-      verifiedOrderCodes: Array.from(verifiedOrderCodesSet),
-      ragSources: Array.from(ragSourcesSet),
-      forceEscalate,
-      escalationSummaries,
-      guardrailFlags: Array.from(guardrailFlagsSet),
-      cacheInvalidated,
-    };
   }
+
+  return {
+    ok: false,
+    model: synthModelsToTry[synthModelsToTry.length - 1] || activeModel,
+    error: synthLastError,
+    latencyMs: Date.now() - startedAt,
+    httpStatus: lastHttpStatus,
+    traceId,
+    startedAtIso,
+    usage: totalUsage,
+    toolsUsed: Array.from(toolsUsedSet),
+    verifiedOrderCodes: Array.from(verifiedOrderCodesSet),
+    ragSources: Array.from(ragSourcesSet),
+    forceEscalate,
+    escalationSummaries,
+    guardrailFlags: Array.from(guardrailFlagsSet),
+    executedToolTranscript,
+    cacheInvalidated,
+  };
 }
 
 // ==================== MODULE A: AI TỰ DUYỆT SẢN PHẨM (RULE ENGINE + GEMINI) ====================
@@ -1448,6 +1497,8 @@ export async function recordDeterministicRejectIfNeeded(params: {
     summaryEn: reasonEn,
     policyFlags: outcome.flags,
     latencyMs: 1,
+    routingTier: 'RULE_ONLY',
+    cacheMode: 'NONE',
   });
   await logAdminAudit(params.db, {
     actorName: 'AI Moderator (Rule Engine)',
@@ -1654,6 +1705,8 @@ export async function checkProductTextAgainstScamReports(params: {
       summaryEn: reasonEn,
       policyFlags: flags,
       latencyMs: Date.now() - startedAt,
+      routingTier: 'RULE_ONLY',
+      cacheMode: 'NONE',
     }).catch(() => {});
   }
 
@@ -1693,6 +1746,8 @@ export async function recordLayer1ProductPassForActiveShop(params: {
     summaryEn,
     policyFlags: [],
     latencyMs: 1,
+    routingTier: 'RULE_ONLY',
+    cacheMode: 'NONE',
   });
 }
 
@@ -1800,6 +1855,8 @@ export async function evaluateSellerProductWithAi(params: {
       summaryEn: reasonEn,
       policyFlags: flags,
       latencyMs: 1,
+      routingTier: 'RULE_ONLY',
+      cacheMode: 'NONE',
     });
 
     return {
@@ -2275,9 +2332,10 @@ function sanitizeUntrustedContextLabel(raw: unknown, maxLen = 120): { text: stri
 export async function generateSupportAiSuggestion(params: {
   env: AiAutomationEnv;
   conversationId: string;
+  allowEscalationTicketTool?: boolean;
   fetchImpl?: typeof fetch;
 }): Promise<SupportAiEvaluation> {
-  const { env, conversationId, fetchImpl } = params;
+  const { env, conversationId, allowEscalationTicketTool = true, fetchImpl } = params;
   const startedAtIso = new Date().toISOString();
   const conv = await getConversationWithParties(env.DB, conversationId);
   if (!conv) {
@@ -2546,13 +2604,21 @@ Nguyên tắc CỨNG BẮT BUỘC:
 
   const apiKey = resolveGeminiApiKey(env);
   const useToolsThisCall = Boolean(routing.needsTools && cfg.tool_calling_enabled);
+  const activeDeclarations = allowEscalationTicketTool
+    ? AI_CSKH_FUNCTION_DECLARATIONS
+    : AI_CSKH_FUNCTION_DECLARATIONS.filter((d) => d.name !== 'create_admin_escalation_request');
+  const cacheModuleTag = useToolsThisCall
+    ? allowEscalationTicketTool
+      ? 'CSKH_TOOLS'
+      : 'CSKH_COPILOT_TOOLS'
+    : 'CSKH';
   const cacheResolution = await resolveContextCacheForRequest({
     db: env.DB,
     apiKey,
-    moduleName: useToolsThisCall ? 'CSKH_TOOLS' : 'CSKH',
+    moduleName: cacheModuleTag,
     modelName: routing.model,
     systemPrompt,
-    tools: useToolsThisCall ? [{ functionDeclarations: AI_CSKH_FUNCTION_DECLARATIONS }] : undefined,
+    tools: useToolsThisCall ? [{ functionDeclarations: activeDeclarations }] : undefined,
     explicitEnabled: cfg.explicit_context_cache_enabled,
     ttlSeconds: cfg.explicit_cache_ttl_seconds,
     fetchImpl,
@@ -2596,6 +2662,7 @@ Nguyên tắc CỨNG BẮT BUỘC:
   let toolForceEscalate = false;
   let toolEscalationSummaries: string[] = [];
   let toolGuardrailFlags: string[] = [];
+  let toolTranscript: Array<{ tool: string; result: Record<string, any> }> = [];
 
   if (useToolsThisCall) {
     const toolRes = await callGeminiWithToolsAndStructuredOutput<SupportJsonShape>({
@@ -2604,7 +2671,7 @@ Nguyên tắc CỨNG BẮT BUỘC:
       userPrompt,
       responseSchema: SUPPORT_CSKH_RESPONSE_SCHEMA,
       toolContext,
-      functionDeclarations: AI_CSKH_FUNCTION_DECLARATIONS,
+      functionDeclarations: activeDeclarations,
       modelOverride: routing.model,
       fallbackModelOverride: routing.fallbackModel,
       thinkingLevel: routing.thinkingLevel,
@@ -2613,7 +2680,7 @@ Nguyên tắc CỨNG BẮT BUỘC:
       maxToolCalls: 3,
       budgetMs: 14000,
       cachedContentName: cacheResolution.cachedContentName,
-      cacheModuleName: 'CSKH_TOOLS',
+      cacheModuleName: cacheModuleTag,
       db: env.DB,
       fetchImpl,
     });
@@ -2624,6 +2691,7 @@ Nguyên tắc CỨNG BẮT BUỘC:
     toolForceEscalate = toolRes.forceEscalate;
     toolEscalationSummaries = toolRes.escalationSummaries;
     toolGuardrailFlags = toolRes.guardrailFlags;
+    toolTranscript = toolRes.executedToolTranscript;
   } else {
     gemRes = await callGeminiStructuredJson<SupportJsonShape>({
       env,
@@ -2636,7 +2704,7 @@ Nguyên tắc CỨNG BẮT BUỘC:
       fallbackModelOverride: routing.fallbackModel,
       thinkingLevel: routing.thinkingLevel,
       cachedContentName: cacheResolution.cachedContentName,
-      cacheModuleName: 'CSKH',
+      cacheModuleName: cacheModuleTag,
       db: env.DB,
       fetchImpl,
     });
@@ -2646,12 +2714,13 @@ Nguyên tắc CỨNG BẮT BUỘC:
   let effectiveCacheMode: AiCacheMode = gemRes.cacheInvalidated ? 'IMPLICIT' : cacheResolution.cacheMode;
   let validatedSupport = gemRes.ok && gemRes.data ? validateSupportAiPayload(gemRes.data) : null;
 
-  // Step 10 Auto-Escalation: If LITE returned low confidence (< 70, non-escalated) or invalid schema, promote ONCE to STRONG
+  // Step 10 Auto-Escalation: If LITE returned low confidence (< 70, non-escalated) or failed/invalid schema, promote ONCE to STRONG
   const configuredModels = resolveConfiguredModels(env);
   const elapsedMs = Date.now() - wave2StartMs;
   const shouldPromoteToStrong =
     routing.tier === 'LITE' &&
     routing.allowAutoEscalateToStrong &&
+    !toolForceEscalate &&
     !gemRes.unconfigured &&
     configuredModels.strongModel !== routing.model &&
     elapsedMs < 9000 &&
@@ -2660,19 +2729,67 @@ Nguyên tắc CỨNG BẮT BUỘC:
       (validatedSupport.value && !validatedSupport.value.escalate && validatedSupport.value.confidence < 70));
 
   if (shouldPromoteToStrong) {
-    const strongRes = await callGeminiStructuredJson<SupportJsonShape>({
-      env,
-      systemPrompt,
-      userPrompt,
-      temperature: 0.2,
-      maxOutputTokens: 700,
-      responseSchema: SUPPORT_CSKH_RESPONSE_SCHEMA,
-      modelOverride: configuredModels.strongModel,
-      fallbackModelOverride: routing.model,
-      thinkingLevel: 'low',
-      timeoutMs: Math.max(3000, 14000 - elapsedMs),
-      fetchImpl,
-    });
+    const remainingBudgetMs = Math.max(3000, 14000 - elapsedMs);
+    let strongRes: {
+      ok: boolean;
+      unconfigured?: boolean;
+      model: string;
+      data?: SupportJsonShape;
+      rawText?: string;
+      error?: string;
+      latencyMs: number;
+      httpStatus: number;
+      traceId: string;
+      startedAtIso: string;
+      usage: GeminiTokenUsage;
+    };
+
+    if (useToolsThisCall && toolTranscript.length === 0) {
+      // LITE failed before executing tools -> run STRONG with full scoped tools enabled
+      const strongToolRes = await callGeminiWithToolsAndStructuredOutput<SupportJsonShape>({
+        env,
+        systemPrompt,
+        userPrompt,
+        responseSchema: SUPPORT_CSKH_RESPONSE_SCHEMA,
+        toolContext,
+        functionDeclarations: activeDeclarations,
+        modelOverride: configuredModels.strongModel,
+        fallbackModelOverride: configuredModels.fallbackModel,
+        thinkingLevel: 'low',
+        maxOutputTokens: 700,
+        maxToolRounds: 2,
+        maxToolCalls: 3,
+        budgetMs: remainingBudgetMs,
+        fetchImpl,
+      });
+      strongRes = strongToolRes;
+      toolsUsed = Array.from(new Set([...toolsUsed, ...strongToolRes.toolsUsed]));
+      toolVerifiedOrderCodes = Array.from(new Set([...toolVerifiedOrderCodes, ...strongToolRes.verifiedOrderCodes]));
+      toolRagSources = Array.from(new Set([...toolRagSources, ...strongToolRes.ragSources]));
+      if (strongToolRes.forceEscalate) toolForceEscalate = true;
+      toolEscalationSummaries = [...toolEscalationSummaries, ...strongToolRes.escalationSummaries];
+      toolGuardrailFlags = Array.from(new Set([...toolGuardrailFlags, ...strongToolRes.guardrailFlags]));
+    } else {
+      // Preserve any already-fetched tool results from LITE so STRONG never answers blind
+      const strongPrompt =
+        toolTranscript.length > 0
+          ? `${userPrompt}\n\nverified_tool_results:\n${JSON.stringify(toolTranscript)}`
+          : userPrompt;
+      strongRes = await callGeminiStructuredJson<SupportJsonShape>({
+        env,
+        systemPrompt,
+        userPrompt: strongPrompt,
+        temperature: 0.2,
+        maxOutputTokens: 700,
+        responseSchema: SUPPORT_CSKH_RESPONSE_SCHEMA,
+        modelOverride: configuredModels.strongModel,
+        fallbackModelOverride: configuredModels.fallbackModel,
+        thinkingLevel: 'low',
+        timeoutMs: remainingBudgetMs,
+        fetchImpl,
+      });
+    }
+
     const combinedUsage = addTokenUsage(gemRes.usage, strongRes.usage);
     const strongValid = strongRes.ok && strongRes.data ? validateSupportAiPayload(strongRes.data) : null;
     if (strongRes.ok && strongValid?.ok && strongValid.value) {

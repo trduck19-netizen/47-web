@@ -49,6 +49,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const evalRes = await generateSupportAiSuggestion({
       env: env as any,
       conversationId,
+      allowEscalationTicketTool: false,
     });
 
     const waitUntilFn = typeof context.waitUntil === 'function' ? context.waitUntil.bind(context) : undefined;

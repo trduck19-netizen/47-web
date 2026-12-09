@@ -76,7 +76,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const body = (await request.json().catch(() => ({}))) as any;
     const out = await upsertKnowledgeChunkAdmin(env.DB, {
       ...body,
-      is_custom: body.is_custom !== undefined ? Boolean(body.is_custom) : true,
+      mode: 'create',
+      is_custom: true,
       updated_by: auth.adminName || 'Admin',
     });
 
@@ -120,6 +121,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     const out = await upsertKnowledgeChunkAdmin(env.DB, {
       ...body,
+      mode: 'update',
       updated_by: auth.adminName || 'Admin',
     });
 
