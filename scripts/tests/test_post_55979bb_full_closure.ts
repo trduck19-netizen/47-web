@@ -367,7 +367,7 @@ async function main() {
     assert.ok(runnerSrc.includes("args: ['run', 'check:report-integrity']") && runnerSrc.includes("logFile: 'report_integrity_check.log'"));
     assert.ok(runnerSrc.includes('checks.reportIntegrity') && runnerSrc.includes("failures.push('reportIntegrity')"));
 
-    const PINNED_TSC_BASELINE_SHA = '726d6bc';
+    const PINNED_TSC_BASELINE_SHA = '00a5647';
     const baseline = JSON.parse(readRepo('scripts/tsc-baseline.json'));
     assert.equal(
       String(baseline.baselineSha || ''),

@@ -1,0 +1,39 @@
+# Live Shopee-Standard Storefront UI Facelift QA & Pixel Audit (SHA=00a5647)
+TIMESTAMP_UTC=2026-12-11T15:33:59.818Z
+TARGET_ORIGIN=https://universal-mall-shop.pages.dev
+[PASS 1/1] HTTP GET /mall-logo.svg crisp vector multi-industry emblem (<4KB, 0 CODE GAME) -> {"status":200,"bytes":1174}
+[PASS 2/2] Edge SSR 6-Locale VI (/san-gia) HTTP 200 + X-Build-Id=00a5647 + BCP-47 + 7 hreflang -> {"status":200,"buildId":"00a5647","htmlLang":"vi","contentLang":"vi-vn","hreflangCount":7}
+[PASS 3/3] Edge SSR 6-Locale EN (/en/store) HTTP 200 + X-Build-Id=00a5647 + BCP-47 + 7 hreflang -> {"status":200,"buildId":"00a5647","htmlLang":"en","contentLang":"en-us","hreflangCount":7}
+[PASS 4/4] Edge SSR 6-Locale ZH (/zh/store) HTTP 200 + X-Build-Id=00a5647 + BCP-47 + 7 hreflang -> {"status":200,"buildId":"00a5647","htmlLang":"zh","contentLang":"zh-cn","hreflangCount":7}
+[PASS 5/5] Edge SSR 6-Locale LO (/lo/store) HTTP 200 + X-Build-Id=00a5647 + BCP-47 + 7 hreflang -> {"status":200,"buildId":"00a5647","htmlLang":"lo","contentLang":"lo-la","hreflangCount":7}
+[PASS 6/6] Edge SSR 6-Locale TH (/th/store) HTTP 200 + X-Build-Id=00a5647 + BCP-47 + 7 hreflang -> {"status":200,"buildId":"00a5647","htmlLang":"th","contentLang":"th-th","hreflangCount":7}
+[PASS 7/7] Edge SSR 6-Locale RU (/ru/store) HTTP 200 + X-Build-Id=00a5647 + BCP-47 + 7 hreflang -> {"status":200,"buildId":"00a5647","htmlLang":"ru","contentLang":"ru-ru","hreflangCount":7}
+[PASS 8/8] PC 1366x768 Home `/` Header <=122px, Flash Sale <=630px, Light Popup, /mall-logo.svg, 0 "Test" chips, 0 overflow -> {"topbarHeightPx":27,"stickyHeaderHeightPx":85,"headerHeightPx":112,"hasHarmonizedGradient":true,"logoSrc":"/mall-logo.svg","logoNaturalW":64,"hasSyntheticTestChip":false,"flashSectionTopPx":551,"firstFlashCardTopPx":622,"popupVisible":false,"popupClosePos":null,"brokenImagesCount":0,"overflowPx":0}
+SCREENSHOT_SAVED={"fileName":"live_00a5647_home_vi_pc_1366x768.webp","bytes":79822,"kib":77.95}
+[PASS 9/9] PC 1366x768 `/store` 0 duplicate search input, sticky sort bar sticks at scrollY=500, 0 overflow -> {"totalSearchInputsOnPage":1,"duplicateMainSearchInputs":0,"stickyHeaderBottomAtScroll":85,"sortBarTopAtScroll500":86,"didSortBarStick":true,"findSimilarRestSize":{"w":202,"h":25},"overflowPx":0}
+SCREENSHOT_SAVED={"fileName":"live_00a5647_store_vi_pc_1366x768.webp","bytes":76176,"kib":74.39}
+[PASS 10/10] PC 1366x768 `/store` real-mouse click on `store-card-find-similar-btn` opens Top-Layer `SimilarProductsModal` -> {"clickedPt":{"x":245,"y":444,"w":202,"h":25},"open":true,"similarCardsCount":2}
+[PASS 11/11] PC 1366x768 `ProductDetailModal` 3-block grid + `packageSelectorTopPx < buyBtnTopPx` + single fetchPriority=high -> {"has3Blocks":true,"galleryLeftPx":191,"purchaseLeftPx":764,"packageSelectorTopPx":363,"addToCartBtnTopPx":590,"highPriorityImgCount":1,"overflowPx":0}
+SCREENSHOT_SAVED={"fileName":"live_00a5647_modal_vi_pc_1366x768.webp","bytes":54428,"kib":53.15}
+[PASS 12/12] Mobile 390x844 Home `/` Flash Sale <=680px, 5-button bottom nav intact, 0 broken images, 0 overflow -> {"topbarHeightPx":37,"stickyHeaderHeightPx":104,"headerBottomPx":141,"flashSectionTopPx":603,"firstFlashCardTopPx":670,"bottomNavButtonCount":5,"brokenImagesCount":0,"overflowPx":0}
+SCREENSHOT_SAVED={"fileName":"live_00a5647_home_vi_mobile_390x844.webp","bytes":99362,"kib":97.03}
+[PASS 13/13] Mobile 390x844 `/store` cardWidthPx >= 174, 0 fulfillment/Heart overlap, sticky sort bar gap=0px at scrollY=500, 0 overflow -> {"cardWidthPx":181,"hasFulfillmentMicroTag":true,"badgeHeartOverlap":false,"stickyHeaderBottomPx":104,"sortBarTopAtScroll500Px":104,"gapOrOverlapPx":0,"overflowPx":0}
+SCREENSHOT_SAVED={"fileName":"live_00a5647_store_vi_mobile_390x844.webp","bytes":110266,"kib":107.68}
+[PASS 14/14] Mobile 390x844 `ProductDetailModal` Top Gallery visible + Package Selector above Buy + Sticky `Chat | Thêm Giỏ | Mua Ngay` bar (0px overflow) -> {"galleryTopPx":164,"galleryHeightPx":260,"purchaseTopPx":440,"packageSelectorTopPx":642,"quantitySelectorTopPx":828,"infoBlockTopPx":1090,"mobileChatBtnSize":{"w":48,"h":44,"text":"Chat"},"mobileBuyBtnTopPx":788,"stickyOverflowPx":0,"overflowPx":0}
+SCREENSHOT_SAVED={"fileName":"live_00a5647_modal_vi_mobile_390x844.webp","bytes":73238,"kib":71.52}
+[PASS 15/15] Mobile 390x844 `/san-gia` floating QuickChatWidget hidden (0 overlap on link input) & 0px overflow -> {"quickChatVisibleOnMobileSanGia":false,"overflowPx":0}
+[PASS 16/16] PC 1366x768 EN `/en/store` sort bar & chrome 0 Vietnamese leaks + 0 overflow + 0 broken images -> {"htmlLang":"en","sortBarText":"Sort by Popular Latest Top Sales Price In Stock","findSimText":"Find Similar","hasViLeak":false,"brokenImagesCount":0,"overflowPx":0}
+SCREENSHOT_SAVED={"fileName":"live_00a5647_store_en_pc_1366x768.webp","bytes":76326,"kib":74.54}
+[PASS 17/17] Mobile 390x844 EN `/en/store` + ProductDetailModal sticky `Chat` button 0px overflow & 0 VI leaks -> {"chatText":"Chat","stickyBarText":"Chat Add to Cart Sign In to Buy (VND 9)","hasViLeakInStickyBar":false,"stickyOverflowPx":0,"overflowPx":0}
+[PASS 18/18] PC 1366x768 ZH `/zh/store` sort bar & chrome 0 Vietnamese leaks + 0 overflow + 0 broken images -> {"htmlLang":"zh","sortBarText":"排序方式 综合推荐 最新上架 最热销 价格 仅看有货","findSimText":"查找类似的","hasViLeak":false,"brokenImagesCount":0,"overflowPx":0}
+[PASS 19/19] Mobile 390x844 ZH `/zh/store` + ProductDetailModal sticky `客服` button 0px overflow & 0 VI leaks -> {"chatText":"客服","stickyBarText":"客服 添加到购物车 登录购买 (VND 9)","hasViLeakInStickyBar":false,"stickyOverflowPx":0,"overflowPx":0}
+SCREENSHOT_SAVED={"fileName":"live_00a5647_store_zh_mobile_390x844.webp","bytes":107596,"kib":105.07}
+[PASS 20/20] PC 1366x768 LO `/lo/store` sort bar & chrome 0 Vietnamese leaks + 0 overflow + 0 broken images -> {"htmlLang":"lo","sortBarText":"ຈັດລຽງຕາມ ຍອດນິຍົມ ໃໝ່ລ່າສຸດ ຂາຍດີ ລາຄາ ມີສິນຄ້າ","findSimText":"ຊອກຫາທີ່ຄ້າຍຄືກັນ","hasViLeak":false,"brokenImagesCount":0,"overflowPx":0}
+[PASS 21/21] Mobile 390x844 LO `/lo/store` + ProductDetailModal sticky `ແຊັດ` button 0px overflow & 0 VI leaks -> {"chatText":"ແຊັດ","stickyBarText":"ແຊັດ ເພີ່ມໃສ່ກະຕ່າ ເຂົ້າສູ່ລະບົບເພື່ອຊື້ (VND 9)","hasViLeakInStickyBar":false,"stickyOverflowPx":0,"overflowPx":0}
+[PASS 22/22] PC 1366x768 TH `/th/store` sort bar & chrome 0 Vietnamese leaks + 0 overflow + 0 broken images -> {"htmlLang":"th","sortBarText":"เรียงโดย ยอดนิยม ล่าสุด ขายดี ราคา มีสินค้า","findSimText":"ค้นหาที่คล้ายกัน","hasViLeak":false,"brokenImagesCount":0,"overflowPx":0}
+[PASS 23/23] Mobile 390x844 TH `/th/store` + ProductDetailModal sticky `แชท` button 0px overflow & 0 VI leaks -> {"chatText":"แชท","stickyBarText":"แชท เพิ่มลงในรถเข็น ลงชื่อเข้าใช้เพื่อซื้อ (VND 9)","hasViLeakInStickyBar":false,"stickyOverflowPx":0,"overflowPx":0}
+[PASS 24/24] PC 1366x768 RU `/ru/store` sort bar & chrome 0 Vietnamese leaks + 0 overflow + 0 broken images -> {"htmlLang":"ru","sortBarText":"Сортировка Популярные Новинки Хиты продаж Цена В наличии","findSimText":"Найти похожие","hasViLeak":false,"brokenImagesCount":0,"overflowPx":0}
+[PASS 25/25] Mobile 390x844 RU `/ru/store` + ProductDetailModal sticky `Чат` button 0px overflow & 0 VI leaks -> {"chatText":"Чат","stickyBarText":"Чат В корзину Войдите, чтобы купить (VND 9)","hasViLeakInStickyBar":false,"stickyOverflowPx":0,"overflowPx":0}
+CONSOLE_ERRORS=0
+CHECKS_PASSED=25/25
+BROWSER_QA_EXIT=0

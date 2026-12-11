@@ -1,5 +1,5 @@
-[UTF-8 Log Guard] Dir=scratch/nhom3_verify
+[UTF-8 Log Guard] Dir=<SCRATCH_VERIFY>/verify_docs_00a5647
 [UTF-8 Log Guard] Scanned 11 monitored release log file(s) (excluding self log while writing, hygiene=strict).
 ---
-VERIFIED_SHA=3497934 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-11T14:07:57.880Z FINISHED_AT=2026-12-11T14:07:57.893Z
+VERIFIED_SHA=00a5647 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-11T15:28:34.672Z FINISHED_AT=2026-12-11T15:28:34.685Z
 UTF8_LOG_GUARD_EXIT=0 (checked=11, failed=0)

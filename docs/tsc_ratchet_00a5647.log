@@ -1,0 +1,59 @@
+# TypeScript Per-File Diff-Zero & Ratchet Audit Log
+TIMESTAMP_UTC=2026-12-11T15:31:01.720Z
+MODE=ratchet
+HEAD_SHA=00a5647
+PREV_BASELINE_SHA=726d6bc
+COMMIT_RANGE=726d6bc..00a5647
+COMMITS_IN_RANGE=10
+  - 00a5647 feat(storefront): Shopee-standard UI facelift across PC 1366x768 & Mobile 390x844 (2-tier header, above-the-fold, 181px cards, sticky sort bar, 3-block modal, 6 locales & Suite #67)
+  - f212d6d docs(nhom4): record EXPLAIN QUERY PLAN audit and migration 0086 report (e4ab278)
+  - e4ab278 perf(d1): add 28 composite indexes for hot queries via migration 0086 (0 full scans)
+  - a6f3b89 docs(nhom3): record live acceptance and release report for sync optimization, Edge rate limit and health (3497934)
+  - 3497934 perf(edge): trim public /api/sync payload with SWR cache, add Zero-D1 Edge rate limiter, and upgrade /api/health (Suite #69)
+  - c55d49b docs(nhom2): record live acceptance and release report for D1 billing kill switch (46e370a)
+  - 46e370a feat(guard): add D1 billing kill switch cron worker, KV 503 gate, Tier-0 scope and Admin controls (Suite #68)
+  - c0fee7e docs(nhom1): record live acceptance and release report for auto-approve sellers (b1d9bc1)
+  - b1d9bc1 feat(sellers): add SUPER_ADMIN auto-approve mode with risk=0 guard, audit log and UI badges (Migration 0085, Suite #67)
+  - 2cfea19 docs(release): record 726d6bc Deal Hunter Round 2 hardening (6/6 Cold Review closed, Suite #63 16/16, 10-gate, TSC ratchet 1563 and 6-lang live CDP) [skip ci]
+PREV_MAX_TOTAL=1563
+CURRENT_TOTAL=1558
+NEW_MAX_TOTAL=1558
+DELTA_VS_PREV=-5
+CHECKED_CHANGED_TS_FILES=32
+PER_FILE_DIFF_ZERO_PASSED=true
+RATCHET_GATE_PASSED=true
+CAN_RATCHET_DOWN=true
+PER_FILE_BREAKDOWN:
+  - functions/_worker.ts: 128 -> 128 (delta=+0, inBaseline=true)
+  - functions/api/admin/d1-guard.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/admin/seller-config.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/admin/sellers/[id]/approve.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/admin/sellers/index.ts: 1 -> 1 (delta=+0, inBaseline=true)
+  - functions/api/seller/index.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/sync.ts: 60 -> 60 (delta=+0, inBaseline=true)
+  - functions/services/d1_billing_guard_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/d1_service.ts: 14 -> 14 (delta=+0, inBaseline=true)
+  - functions/services/edge_rate_limit_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/marketplace_service.ts: 5 -> 5 (delta=+0, inBaseline=true)
+  - functions/services/mission_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_admin_and_user_api_rbac.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_d1_billing_kill_switch.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_post_55979bb_full_closure.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_seller_auto_approve.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_shopee_ui_facelift.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_storefront_6_languages.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_sync_ratelimit_health.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_ui_sync_and_admin_refresh.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/admin/modules/ApiKeysModule.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/admin/modules/AutomationCenterModule.tsx: 7 -> 7 (delta=+0, inBaseline=true)
+  - src/admin/modules/D1BillingGuardCard.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/admin/modules/SellerMarketplaceConfigPanel.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/admin/modules/SellerModerationModule.tsx: 12 -> 12 (delta=+0, inBaseline=true)
+  - src/components/FloatingAnnouncement.tsx: 3 -> 3 (delta=+0, inBaseline=true)
+  - src/components/ProductCard.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/ProductDetailModal.tsx: 12 -> 12 (delta=+0, inBaseline=true)
+  - src/components/StoreView.tsx: 5 -> 0 (delta=-5, inBaseline=true)
+  - src/components/mall/UniversalMallView.tsx: 24 -> 24 (delta=+0, inBaseline=true)
+  - src/shared/tier0Scopes.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - workers/d1-billing-guard-worker.ts: 0 -> 0 (delta=+0, inBaseline=false)
+TSC_RATCHET_EXIT=0

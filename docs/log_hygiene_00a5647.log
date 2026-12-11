@@ -1,0 +1,6 @@
+[UTF-8 Log Guard] Dir=docs
+[UTF-8 Log Guard] Scanned 188 monitored release log file(s) (hygiene=strict; hygieneChecked=21, baseMonitored=188, extraExplicit=0, sha=00a5647).
+MONITORED_TOTAL_CHECKED=188
+HYGIENE_STRICT_CHECKED=21
+SCANNED_AT_UTC=2026-12-11T15:35:26.781Z
+UTF8_LOG_GUARD_EXIT=0 (checked=188, failed=0)
