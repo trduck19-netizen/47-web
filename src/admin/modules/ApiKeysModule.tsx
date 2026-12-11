@@ -140,6 +140,7 @@ export type ApiKeyScope =
   | 'SYSTEM_SETTINGS_READ'
   | 'SYSTEM_DIAGNOSTICS_READ'
   | 'SYSTEM_MAINTENANCE_MANAGE'
+  | 'D1_GUARD_MANAGE'
   | 'WALLET_ADJUST_MANAGE'
   | 'UPCOMING_GAMES_FULL'
   | 'BUNDLE_CONTENT_SEO'
@@ -1144,6 +1145,17 @@ export const ALL_API_SCOPES: ScopeOption[] = [
     name: 'Bảo Trì Hệ Thống & Token Kiểm Toán Tạm (Maintenance — Tier-0)',
     category: 'Bảo Mật',
     description: 'Quyền Tier-0: tạo/thu hồi Token kiểm toán tạm thời (/api/admin/temporary-token), chạy init/schema maintenance (/api/init-database) và tự tái cân bằng kho.',
+    color: 'rose',
+    badgeBg: 'bg-rose-500/10',
+    badgeText: 'text-rose-500',
+    badgeBorder: 'border-rose-500/20',
+    icon: ShieldAlert,
+  },
+  {
+    id: 'D1_GUARD_MANAGE',
+    name: 'Quản Lý Kill Switch D1 & Hạn Mức Rows Read (D1 Guard — Tier-0)',
+    category: 'Bảo Mật',
+    description: 'Quyền Tier-0: xem/sửa ngưỡng cảnh báo & ngắt D1 Rows Read, chuyển chế độ AUTO/FORCE_ON/FORCE_OFF và kích hoạt kiểm tra ngay (/api/admin/d1-guard).',
     color: 'rose',
     badgeBg: 'bg-rose-500/10',
     badgeText: 'text-rose-500',

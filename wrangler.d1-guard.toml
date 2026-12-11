@@ -1,0 +1,20 @@
+name = "d1-billing-guard-worker"
+main = "workers/d1-billing-guard-worker.ts"
+compatibility_date = "2024-09-23"
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+[[kv_namespaces]]
+binding = "D1_GUARD_KV"
+id = "1c5de505482449d7b0ce2097d9e8028c"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "47webdanganh"
+database_id = "f1c32d22-9ad3-41a7-93a4-e9025240c6b2"
+
+[vars]
+CF_ACCOUNT_ID = "9e6387498b4b3426ea4bd7656ff5142d"
+SHOP_ORIGIN = "https://universal-mall-shop.pages.dev"
+ADMIN_ORIGIN = "https://admin-universal-mall.pages.dev"

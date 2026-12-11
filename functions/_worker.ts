@@ -194,6 +194,12 @@ import * as sellerScamRiskRefreshApi from './api/seller/scam-risk/refresh';
 import * as sellerScamRiskAppealApi from './api/seller/scam-risk/appeal';
 import * as adminMessagesAiDraftApi from './api/admin/messages/[id]/ai-draft';
 import * as adminSellerConfigApi from './api/admin/seller-config';
+import * as adminD1GuardApi from './api/admin/d1-guard';
+import {
+  isKillSwitchExemptRequest,
+  readCachedKillSwitchState,
+  buildKillSwitch503Response,
+} from './services/d1_billing_guard_service';
 
 // Marketplace Phase 2 (11/11/2026): Multi-store Orders, 3-tier Ledger, Reconciliation, Withdrawals
 import * as sellerOrdersMultiApi from './api/seller-orders/multi';
@@ -455,6 +461,11 @@ interface Env {
   TELEGRAM_WEBHOOK_SECRET?: string;
   TELEGRAM_ADMIN_CHAT_ID?: string;
   TELEGRAM_NOTIFY_KEY?: string;
+  D1_GUARD_KV?: KVNamespace;
+  D1_GUARD_WORKER_URL?: string;
+  D1_GUARD_CRON_SECRET?: string;
+  CF_ACCOUNT_ID?: string;
+  CF_ANALYTICS_API_TOKEN?: string;
 }
 
 let lastGiveawaySimulationTick = 0;
@@ -558,6 +569,14 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       redirectUrl.hostname = 'codegame.shop';
       redirectUrl.protocol = 'https:';
       return Response.redirect(redirectUrl.toString(), 301);
+    }
+
+    // D1 Billing Kill Switch Gate (Zero-D1-Read KV check before any DB access)
+    if (env.D1_GUARD_KV && !isKillSwitchExemptRequest(url, method)) {
+      const killState = await readCachedKillSwitchState(env.D1_GUARD_KV);
+      if (killState.active) {
+        return buildKillSwitch503Response(request, killState);
+      }
     }
 
     // Dynamic PWA /manifest.json driven by Cloudflare D1 Brand Identity SSOT
@@ -3330,6 +3349,14 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         if (method === 'OPTIONS') return await adminSellerConfigApi.onRequestOptions();
         if (method === 'GET') return await adminSellerConfigApi.onRequestGet(context);
         if (method === 'PUT') return await adminSellerConfigApi.onRequestPut(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/admin/d1-guard') {
+        if (method === 'OPTIONS') return await adminD1GuardApi.onRequestOptions(context);
+        if (method === 'GET') return await adminD1GuardApi.onRequestGet(context);
+        if (method === 'PUT') return await adminD1GuardApi.onRequestPut(context);
+        if (method === 'POST') return await adminD1GuardApi.onRequestPost(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
 

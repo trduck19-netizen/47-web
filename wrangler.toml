@@ -10,3 +10,7 @@ database_id = "f1c32d22-9ad3-41a7-93a4-e9025240c6b2"
 [[queues.producers]]
 queue = "scam-risk-sync-queue"
 binding = "SCAM_SYNC_QUEUE"
+
+[[kv_namespaces]]
+binding = "D1_GUARD_KV"
+id = "1c5de505482449d7b0ce2097d9e8028c"

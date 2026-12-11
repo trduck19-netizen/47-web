@@ -27,6 +27,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { D1BillingGuardCard } from './D1BillingGuardCard';
 
 interface AutomationService {
   id: string;
@@ -478,6 +479,9 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
           );
         })}
       </div>
+
+      {/* 2b. D1 BILLING KILL SWITCH CARD */}
+      <D1BillingGuardCard onShowToast={onShowToast} />
 
       {/* 3. MODAL SERVICE DETAILS & PARAMETERS */}
       {selectedServiceForConfig && (

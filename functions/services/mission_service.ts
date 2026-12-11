@@ -562,6 +562,9 @@ export function hasScope(scopeStr: string | undefined | null, requiredScope: str
   if (target === 'SYSTEM_MAINTENANCE_MANAGE') {
     return false; // Tier-0 strict: SYSTEM_MAINTENANCE_MANAGE or ADMIN_FULL
   }
+  if (target === 'D1_GUARD_MANAGE') {
+    return false; // Tier-0 strict: explicit D1_GUARD_MANAGE or ADMIN_FULL only
+  }
   if (target === 'AUTOMATION_CENTER_FULL') {
     return has('SYSTEM_SETTINGS_FULL') || has('UNIVERSAL_MALL_FULL');
   }
