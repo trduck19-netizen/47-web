@@ -63,7 +63,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     await ensureDealHunterSchema(env.DB);
     const url = new URL(request.url);
     const statusFilter = String(url.searchParams.get('status') || 'ALL').trim().toUpperCase();
-    const limit = Math.max(1, Math.min(200, Math.round(Number(url.searchParams.get('limit') || 100))));
+    const rawLimit = url.searchParams.get('limit');
+    const parsedLimit = rawLimit !== null && rawLimit !== '' ? Number(rawLimit) : 100;
+    const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(200, Math.round(parsedLimit))) : 100;
 
     const [summaryRow, totalClicksRow, conversionsRes, clicksRes] = await Promise.all([
       env.DB.prepare(
@@ -234,6 +236,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           ? 'PLATFORM_POOL'
           : undefined;
 
+    const rawOrderAmount = body.order_amount_vnd ?? 0;
+    const rawGrossComm = body.gross_commission_vnd ?? 0;
+    const parsedOrderAmount = Number(rawOrderAmount);
+    const parsedGrossComm = Number(rawGrossComm);
+    if (!Number.isFinite(parsedOrderAmount) || parsedOrderAmount < 0 || !Number.isFinite(parsedGrossComm) || parsedGrossComm < 0) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'INVALID_NUMERIC_FIELD',
+          error: 'Giá trị đơn hàng và hoa hồng gộp phải là số không âm hợp lệ.',
+        }),
+        { status: 400, headers: HEADERS }
+      );
+    }
+
     const created = await createPendingDealHunterConversion({
       db: env.DB,
       provider: String(body.provider || 'D1_CATALOG'),
@@ -242,8 +259,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       buyerMemberId: body.buyer_member_id ? String(body.buyer_member_id) : null,
       contextSellerId: body.context_seller_id ? String(body.context_seller_id) : null,
       credentialMode: credMode,
-      orderAmountVnd: Number(body.order_amount_vnd || 0),
-      grossCommissionVnd: Number(body.gross_commission_vnd || 0),
+      orderAmountVnd: parsedOrderAmount,
+      grossCommissionVnd: parsedGrossComm,
     });
 
     if (!created.ok) {

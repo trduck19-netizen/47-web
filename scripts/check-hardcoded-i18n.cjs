@@ -93,6 +93,10 @@ const IN_SCOPE_UI_FILES = [
   'src/admin/components/AiTraceLogsModal.tsx',
   'src/admin/modules/AiControlCenterModule.tsx',
   'src/admin/modules/AutomationCenterModule.tsx',
+  'src/components/deal-hunter/DealHunterPageView.tsx',
+  'src/components/deal-hunter/DealHunterWorkspace.tsx',
+  'src/components/seller/SellerDealHunterManager.tsx',
+  'src/admin/modules/AdminDealHunterModule.tsx',
 ];
 
 // Danh mục toàn bộ các thư mục giao diện UI (khi chạy ở chế độ audit toàn sàn --all)
@@ -199,9 +203,9 @@ function scanUiFile(filePath) {
     // Loại bỏ comment cuối dòng
     const cleanLine = rawLine.replace(/\/\/.*$/, '').replace(/\{\/\*.*?\*\/\}/g, '');
 
-    // 4. Kiểm tra xem dòng có hàm dịch t(...) hoặc toán tử song ngữ không
+    // 4. Kiểm tra xem dòng có hàm dịch t(...)/tr(...) hoặc toán tử song ngữ không
     const isHandledByI18n =
-      /\bt\s*(\(|\.|\?\.|\bglossary\b)/.test(cleanLine) ||
+      /\b(?:t|tr)\s*(\(|\.|\?\.|\bglossary\b)/.test(cleanLine) ||
       /\b(isEn)\b|\blanguage\s*===/ .test(cleanLine) ||
       /\bformat(Currency|DateTime|Number|Vnd|Core)\b/.test(cleanLine);
 
@@ -209,11 +213,11 @@ function scanUiFile(filePath) {
       continue;
     }
 
-    // Kiểm tra thêm xem dòng này có nằm trong nhánh ternary isEn gần đó (trong phạm vi 4 dòng trước, kể cả khi isEn và dấu ? tách dòng)
+    // Kiểm tra thêm xem dòng này có nằm trong nhánh ternary isEn hoặc tr(...) gần đó (trong phạm vi 4 dòng trước)
     let isInsideBilingualTernary = false;
     const lookbackStart = Math.max(0, idx - 4);
     const lookbackWindow = lines.slice(lookbackStart, idx).map((l) => l.trim()).join(' ');
-    if (/\b(isEn|language\s*===)\s*(?:['"][^'"]+['"]\s*)?\?/.test(lookbackWindow)) {
+    if (/\b(isEn|language\s*===)\s*(?:['"][^'"]+['"]\s*)?\?|\btr\s*\(/.test(lookbackWindow)) {
       isInsideBilingualTernary = true;
     }
     if (isInsideBilingualTernary) {
@@ -386,8 +390,8 @@ function scanUiFile(filePath) {
 
     for (const argExpr of topArgs) {
       if (!VIETNAMESE_ACCENT_REGEX.test(argExpr)) continue;
-      // Only skip this specific argument if THIS argument itself uses t()/isEn/language ===
-      if (/\b(?:t|tRef\.current)\s*\(|\b(?:isEn|isEnRef\.current)\b|\blanguage\s*===/.test(argExpr)) continue;
+      // Only skip this specific argument if THIS argument itself uses t()/tr()/isEn/language ===
+      if (/\b(?:t|tr|tRef\.current)\s*\(|\b(?:isEn|isEnRef\.current)\b|\blanguage\s*===/.test(argExpr)) continue;
       const beforeStr = content.slice(0, tcMatch.index);
       const callLine = beforeStr.split(/\r?\n/).length;
       violations.push({
@@ -476,6 +480,8 @@ function runScanner() {
     'src/components/wishlist/WishlistDrawerModal.tsx',
     'src/admin/modules/AutomationCenterModule.tsx',
     'src/components/ProductDetailModal.tsx',
+    'src/components/deal-hunter/DealHunterPageView.tsx',
+    'src/components/deal-hunter/DealHunterWorkspace.tsx',
   ];
   for (const rel of STRICT_NO_TERNARY_FILES) {
     const abs = path.join(__dirname, '..', rel);

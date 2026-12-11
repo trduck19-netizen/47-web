@@ -10,6 +10,8 @@ import {
   encryptCredentialsMap,
   ensureDealHunterSchema,
   getDealHunterGlobalPolicy,
+  parseAdminMechanismOverrides,
+  parseDealHunterSplitJson,
 } from '../../../services/deal_hunter_service';
 
 interface Env {
@@ -138,6 +140,10 @@ async function buildSafeSellerDealHunterPayload(db: D1Database, env: Env, seller
         hidden_vouchers: cfgRow ? Number(cfgRow.mech_hidden_vouchers) === 1 : true,
         video_live_deals: cfgRow ? Number(cfgRow.mech_video_live_deals) === 1 : true,
       },
+      admin_override: parseAdminMechanismOverrides(cfgRow?.admin_override_json),
+      custom_split_pct: cfgRow?.custom_split_json
+        ? parseDealHunterSplitJson(cfgRow.custom_split_json, policy.split_pct)
+        : null,
       admin_locked_mechanisms: surface.admin_locked_mechanisms,
       effective_mechanisms: surface.effective_mechanisms,
       effective_split_pct: surface.effective_split_pct,
@@ -184,6 +190,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           error: storeAuth.error || 'Vui lòng đăng nhập Cổng Người Bán.',
         }),
         { status: storeAuth.status || 401, headers: HEADERS }
+      );
+    }
+
+    const getRoleStr = String(storeAuth.role || '').toUpperCase();
+    if (!['OWNER', 'MARKETING'].includes(getRoleStr)) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'INSUFFICIENT_SELLER_ROLE',
+          error: 'Chỉ Chủ gian hàng (OWNER) hoặc Quản lý Marketing (MARKETING) mới có quyền truy cập mục Săn Giá.',
+        }),
+        { status: 403, headers: HEADERS }
       );
     }
 
@@ -237,12 +255,12 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     }
 
     const roleStr = String(storeAuth.role || '').toUpperCase();
-    if (roleStr === 'VIEW_ORDERS') {
+    if (!['OWNER', 'MARKETING'].includes(roleStr)) {
       return new Response(
         JSON.stringify({
           success: false,
           code: 'INSUFFICIENT_SELLER_ROLE',
-          error: 'Chỉ Chủ gian hàng (OWNER) hoặc Quản lý Marketing mới được thay đổi cấu hình Săn Giá.',
+          error: 'Chỉ Chủ gian hàng (OWNER) hoặc Quản lý Marketing (MARKETING) mới được thay đổi cấu hình Săn Giá.',
         }),
         { status: 403, headers: HEADERS }
       );
@@ -279,6 +297,33 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const rawCustomCredsObj =
+      body?.custom_credentials && typeof body.custom_credentials === 'object'
+        ? body.custom_credentials
+        : body?.credentials && typeof body.credentials === 'object'
+          ? body.credentials
+          : null;
+    const isMutatingCustomCreds =
+      String(body?.credential_mode || '').trim().toUpperCase() === 'SELLER_CUSTOM' ||
+      Boolean(body?.clear_credentials) ||
+      body?.custom_credentials !== undefined ||
+      body?.credentials !== undefined;
+
+    if (
+      (storeAuth.authSource === 'USER_API_KEY' || storeAuth.authType === 'USER_API_KEY') &&
+      isMutatingCustomCreds
+    ) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'USER_API_KEY_CREDENTIAL_MUTATION_FORBIDDEN',
+          error:
+            'Khóa API cá nhân không được phép bật chế độ SELLER_CUSTOM hoặc ghi/xóa khóa Affiliate riêng. Vui lòng thao tác trực tiếp trên Web.',
+        }),
+        { status: 403, headers: HEADERS }
+      );
+    }
+
     const nextEnabled =
       typeof body?.enabled === 'boolean'
         ? body.enabled
@@ -309,10 +354,10 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     let nextEncryptedCreds = existing?.encrypted_credentials_json || '';
     if (body?.clear_credentials === true) {
       nextEncryptedCreds = '';
-    } else if (body?.custom_credentials && typeof body.custom_credentials === 'object') {
+    } else if (rawCustomCredsObj) {
       const incoming: Record<string, string> = {};
       for (const field of ALLOWED_SELLER_CREDENTIAL_FIELDS) {
-        const val = body.custom_credentials[field];
+        const val = rawCustomCredsObj[field];
         if (typeof val === 'string' && val.trim()) {
           incoming[field] = val.trim().slice(0, 512);
         }

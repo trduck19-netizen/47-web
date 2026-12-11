@@ -9,7 +9,7 @@ export interface DealHunterPageViewProps {
   onOpenLogin?: () => void;
   onNavigateBack?: () => void;
   onNavigateStore?: () => void;
-  onNavigateInternalStoreSlug?: (slug: string) => void;
+  onNavigateInternalStoreSlug?: (slug: string, productId?: string) => void;
 }
 
 export const DealHunterPageView: React.FC<DealHunterPageViewProps> = ({

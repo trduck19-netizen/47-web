@@ -375,6 +375,7 @@ const CANONICAL_VI_ONLY_PATHS = [
   '/su-kien',
   '/nhiem-vu',
   '/giai-phap-san',
+  '/san-gia',
   '/tai-khoan',
   '/muc-luc-a-z',
   '/sap-ra-mat',

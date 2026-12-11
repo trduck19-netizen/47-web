@@ -23,6 +23,21 @@ interface Env {
 }
 
 const ALLOW_METHODS = 'GET, HEAD, PUT, POST, OPTIONS';
+const ALLOWED_PROVIDER_CREDENTIAL_FIELDS = new Set<string>([
+  'api_key',
+  'api_secret',
+  'app_id',
+  'app_secret',
+  'app_key',
+  'access_token',
+  'utm_source',
+  'accesstrade_utm_source',
+  'campaign_id',
+  'shopee_affiliate_id',
+  'tiktok_affiliate_id',
+  'postback_secret',
+  'webhook_secret',
+]);
 const HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
   'Cache-Control': 'no-store, no-cache, must-revalidate',
@@ -260,27 +275,31 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         .bind(pid)
         .first<DealHunterProviderRow>();
 
-      // P0 RBAC Guard: Changing auto_settle_postback=true or rotating postback_secret can trigger Core settlement,
-      // so require Tier-0 DEAL_HUNTER_SETTLE scope!
-      const wantsAutoSettle =
-        pu.auto_settle_postback === true || pu.auto_settle_postback === 1;
-      const touchesPostbackSecret = Boolean(
-        pu?.credentials &&
-          typeof pu.credentials === 'object' &&
-          (pu.credentials.postback_secret || pu.credentials.webhook_secret)
-      );
-      if (wantsAutoSettle || touchesPostbackSecret) {
-        const settleAuth = await verifyAdminAuth(request, env as any, 'DEAL_HUNTER_SETTLE');
-        if (!settleAuth.authorized) {
+      // Normalize & whitelist incoming credential keys FIRST (blocks whitespace/case key-smuggling like " postback_secret ")
+      const incomingCreds: Record<string, string> = {};
+      if (pu.credentials !== undefined && pu.credentials !== null) {
+        if (typeof pu.credentials !== 'object' || Array.isArray(pu.credentials)) {
           return new Response(
-            JSON.stringify({
-              success: false,
-              code: 'TIER0_SETTLE_REQUIRED',
-              error:
-                'Yêu cầu quyền Tier-0 DEAL_HUNTER_SETTLE để bật tự động giải ngân Postback hoặc xoay khóa Postback Secret.',
-            }),
-            { status: settleAuth.statusCode || 403, headers: HEADERS }
+            JSON.stringify({ success: false, code: 'INVALID_CREDENTIALS_OBJECT', error: 'Trường credentials không hợp lệ.' }),
+            { status: 400, headers: HEADERS }
           );
+        }
+        for (const [rawKey, rawVal] of Object.entries(pu.credentials)) {
+          const normKey = String(rawKey || '').trim().toLowerCase();
+          if (!normKey) continue;
+          if (!ALLOWED_PROVIDER_CREDENTIAL_FIELDS.has(normKey)) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                code: 'INVALID_CREDENTIAL_FIELD',
+                error: `Trường khóa "${normKey}" không nằm trong danh sách cho phép.`,
+              }),
+              { status: 400, headers: HEADERS }
+            );
+          }
+          if (typeof rawVal === 'string' && rawVal.trim()) {
+            incomingCreds[normKey] = rawVal.trim().slice(0, 1024);
+          }
         }
       }
 
@@ -289,42 +308,91 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           ? pu.enabled
             ? 1
             : 0
-          : existingProv
-            ? Number(existingProv.enabled)
-            : 0;
-      const nextComm =
-        pu.commission_default_pct !== undefined
-          ? Math.max(0, Math.min(80, Number(pu.commission_default_pct)))
-          : Number(existingProv?.commission_default_pct ?? 8.0);
-      const nextAutoSettle =
-        typeof pu.auto_settle_postback === 'boolean'
-          ? pu.auto_settle_postback
-            ? 1
-            : 0
-          : existingProv
-            ? Number(existingProv.auto_settle_postback)
-            : 0;
+          : pu.enabled === 1 || pu.enabled === 0
+            ? Number(pu.enabled)
+            : existingProv
+              ? Number(existingProv.enabled)
+              : 0;
+
+      let nextComm = Number(existingProv?.commission_default_pct ?? 8.0);
+      if (pu.commission_default_pct !== undefined && pu.commission_default_pct !== null && pu.commission_default_pct !== '') {
+        const parsedComm = Number(pu.commission_default_pct);
+        if (!Number.isFinite(parsedComm) || parsedComm < 0 || parsedComm > 80) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'INVALID_COMMISSION_PCT',
+              error: 'Tỷ lệ hoa hồng mặc định của cổng phải là số hợp lệ từ 0 đến 80%.',
+            }),
+            { status: 400, headers: HEADERS }
+          );
+        }
+        nextComm = parsedComm;
+      }
+
+      const hasAutoSettleField = pu.auto_settle_postback !== undefined;
+      let nextAutoSettle = existingProv ? Number(existingProv.auto_settle_postback) : 0;
+      if (hasAutoSettleField) {
+        if (pu.auto_settle_postback === true || pu.auto_settle_postback === 1 || pu.auto_settle_postback === '1' || pu.auto_settle_postback === 'true') {
+          nextAutoSettle = 1;
+        } else if (pu.auto_settle_postback === false || pu.auto_settle_postback === 0 || pu.auto_settle_postback === '0' || pu.auto_settle_postback === 'false') {
+          nextAutoSettle = 0;
+        } else {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'INVALID_AUTO_SETTLE_FLAG',
+              error: 'Trường auto_settle_postback không hợp lệ.',
+            }),
+            { status: 400, headers: HEADERS }
+          );
+        }
+      }
+
+      let prevCredsMap: Record<string, string> = {};
+      if (existingProv?.encrypted_credentials_json && env.MARKETPLACE_CODE_KEY && env.MARKETPLACE_CODE_KEY.trim().length >= 16) {
+        prevCredsMap = await decryptCredentialsMap(
+          existingProv.encrypted_credentials_json,
+          env.MARKETPLACE_CODE_KEY
+        ).catch(() => ({}));
+      }
+      const existingHadSecretOrAutoSettle =
+        Number(existingProv?.auto_settle_postback || 0) === 1 ||
+        Boolean(prevCredsMap.postback_secret || prevCredsMap.webhook_secret) ||
+        Boolean(existingProv?.encrypted_credentials_json && (!env.MARKETPLACE_CODE_KEY || env.MARKETPLACE_CODE_KEY.trim().length < 16));
+
+      // P0 RBAC Guard: Require Tier-0 DEAL_HUNTER_SETTLE whenever touching postback secrets,
+      // mutating auto_settle_postback, enabling an auto-settling provider, or clearing secret-bearing credentials!
+      const touchesPostbackSecret = Boolean(incomingCreds.postback_secret || incomingCreds.webhook_secret);
+      const requiresTier0Settle =
+        touchesPostbackSecret ||
+        hasAutoSettleField ||
+        (nextEnabled === 1 && nextAutoSettle === 1) ||
+        (pu.clear_credentials === true && existingHadSecretOrAutoSettle);
+
+      if (requiresTier0Settle) {
+        const settleAuth = await verifyAdminAuth(request, env as any, 'DEAL_HUNTER_SETTLE');
+        if (!settleAuth.authorized) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'TIER0_SETTLE_REQUIRED',
+              error:
+                'Yêu cầu quyền Tier-0 DEAL_HUNTER_SETTLE để cấu hình tự động giải ngân Postback hoặc xoay/xóa khóa Postback Secret.',
+            }),
+            { status: settleAuth.statusCode || 403, headers: HEADERS }
+          );
+        }
+      }
 
       let nextEncrypted = existingProv?.encrypted_credentials_json || '';
       if (pu.clear_credentials === true) {
         nextEncrypted = '';
-      } else if (pu.credentials && typeof pu.credentials === 'object') {
-        const incoming: Record<string, string> = {};
-        for (const [k, v] of Object.entries(pu.credentials)) {
-          if (typeof v === 'string' && v.trim()) {
-            incoming[k.trim().slice(0, 64)] = v.trim().slice(0, 1024);
-          }
-        }
-        if (Object.keys(incoming).length > 0) {
-          let prevMap: Record<string, string> = {};
-          if (nextEncrypted) {
-            prevMap = await decryptCredentialsMap(nextEncrypted, env.MARKETPLACE_CODE_KEY).catch(() => ({}));
-          }
-          nextEncrypted = await encryptCredentialsMap(
-            { ...prevMap, ...incoming },
-            env.MARKETPLACE_CODE_KEY
-          );
-        }
+      } else if (Object.keys(incomingCreds).length > 0) {
+        nextEncrypted = await encryptCredentialsMap(
+          { ...prevCredsMap, ...incomingCreds },
+          env.MARKETPLACE_CODE_KEY
+        );
       }
 
       const nextHealth =

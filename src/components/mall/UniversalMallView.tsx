@@ -3965,9 +3965,27 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               onOpenLogin={onOpenAuth}
               onNavigateBack={() => setSubView('home')}
               onNavigateStore={() => setSubView('store')}
-              onNavigateInternalStoreSlug={(storeSlug) =>
-                setSubView('store-detail', { storeSlug })
-              }
+              onNavigateInternalStoreSlug={(storeSlug, productId) => {
+                if (storeSlug) {
+                  setSubView('store-detail', { storeSlug });
+                } else {
+                  setSubView('store');
+                }
+                if (productId) {
+                  if (typeof window !== 'undefined') {
+                    try {
+                      const nextUrl = new URL(window.location.href);
+                      nextUrl.searchParams.set('pkg', productId);
+                      window.history.replaceState(
+                        window.history.state,
+                        '',
+                        `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`
+                      );
+                    } catch {}
+                  }
+                  onSelectProductById?.(productId);
+                }
+              }}
             />
           </Suspense>
         )}

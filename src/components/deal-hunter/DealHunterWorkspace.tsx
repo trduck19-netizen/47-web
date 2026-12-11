@@ -103,7 +103,7 @@ export interface DealHunterWorkspaceProps {
   onOpenLogin?: () => void;
   onNavigateHome?: () => void;
   onNavigateStore?: () => void;
-  onNavigateInternalStoreSlug?: (slug: string) => void;
+  onNavigateInternalStoreSlug?: (slug: string, productId?: string) => void;
   embeddedInShop?: boolean;
 }
 
@@ -1391,9 +1391,11 @@ export const DealHunterWorkspace: React.FC<DealHunterWorkspaceProps> = ({
                         const internalHref = offer.sellerSlug
                           ? `${langPrefix}/gian-hang/${encodeURIComponent(offer.sellerSlug)}${
                               offer.internalProductId
-                                ? `?product=${encodeURIComponent(offer.internalProductId)}`
+                                ? `?pkg=${encodeURIComponent(offer.internalProductId)}`
                                 : ''
                             }`
+                          : offer.internalProductId
+                          ? `${langPrefix}/store?pkg=${encodeURIComponent(offer.internalProductId)}`
                           : `${langPrefix}/store`;
 
                         return (
@@ -1460,14 +1462,17 @@ export const DealHunterWorkspace: React.FC<DealHunterWorkspaceProps> = ({
                                 onClick={(e) => {
                                   if (
                                     onNavigateInternalStoreSlug &&
-                                    offer.sellerSlug &&
+                                    (offer.sellerSlug || offer.internalProductId) &&
                                     !e.metaKey &&
                                     !e.ctrlKey &&
                                     !e.shiftKey &&
                                     e.button === 0
                                   ) {
                                     e.preventDefault();
-                                    onNavigateInternalStoreSlug(offer.sellerSlug);
+                                    onNavigateInternalStoreSlug(
+                                      offer.sellerSlug,
+                                      offer.internalProductId || undefined
+                                    );
                                   }
                                 }}
                                 className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold shrink-0 transition-colors"

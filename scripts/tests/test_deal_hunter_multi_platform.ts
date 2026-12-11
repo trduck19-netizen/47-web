@@ -26,6 +26,11 @@ import { createSignedToken, hashPasswordPBKDF2 } from '../../functions/services/
 import { computeSha256, hasScope } from '../../functions/services/mission_service';
 import { TIER0_RESTRICTED_SCOPES } from '../../src/shared/tier0Scopes';
 import { getScopeSecurityTier } from '../../src/shared/apiScopeTiers';
+import { generateUserAiApiKey } from '../../functions/services/user_ai_api_service';
+import {
+  detectInitialLanguage,
+  isCanonicalVietnameseOnlyPath,
+} from '../../src/context/LanguageContext';
 import {
   extractAndResolvePlatformUrl,
   isWithinPriceBand,
@@ -1019,15 +1024,16 @@ async function main(): Promise<void> {
     assert.equal(hasScope('DEAL_HUNTER_SETTLE', 'DEAL_HUNTER_MANAGE'), true);
 
     // Tier-1 DEAL_HUNTER_MANAGE, BUNDLE_FULL_OPERATIONS & regular ADMIN JWT MUST be blocked (403) from Step 2 approve_settle!
-    for (const nonTier0Headers of [
+    const nonTier0HeaderList: Array<Record<string, string>> = [
       { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
       { 'Content-Type': 'application/json', 'X-Api-Key': tier1OpsBundleKey },
       { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
-    ]) {
+    ];
+    for (const nonTier0Headers of nonTier0HeaderList) {
       const blockedSettle = await adminConversionsApi.onRequestPost({
         request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conversions', {
           method: 'POST',
-          headers: nonTier0Headers as Record<string, string>,
+          headers: nonTier0Headers,
           body: JSON.stringify({ action: 'approve_settle', conversion_id: settleConvId }),
         }),
         env,
@@ -1279,6 +1285,416 @@ async function main(): Promise<void> {
         }
       }
     }
+  });
+
+  // ---------------------------------------------------------------------------
+  // 13. Round 1 P0-1: Tier-0 Webhook Auto-Settle & Secret Bypass Hardening
+  // ---------------------------------------------------------------------------
+  await step('Check 13 (P0-1): Tier-1 DEAL_HUNTER_MANAGE blocked 403 on padded/cased postback_secret, numeric auto_settle_postback, re-enabling auto-settle provider, or clearing secret-bearing provider', async () => {
+    // Tier-0 seeds TIKTOK_PARTNER with auto_settle_postback=true, postback_secret, and enabled=false
+    const seedTier0Prov = await adminSettingsApi.onRequestPut({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier0SettleKey },
+        body: JSON.stringify({
+          provider: {
+            provider_id: 'TIKTOK_PARTNER',
+            enabled: false,
+            auto_settle_postback: true,
+            credentials: { postback_secret: 'tier0_seeded_tt_secret_63' },
+          },
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(seedTier0Prov.status, 200);
+
+    // (a) Whitespace-padded / mixed-case postback_secret & webhook_secret MUST be blocked 403 for Tier-1
+    for (const bypassCreds of [
+      { ' postback_secret ': 'attacker_hijack_secret_001' },
+      { 'WEBHOOK_SECRET': 'attacker_hijack_secret_002' },
+    ]) {
+      const paddedRes = await adminSettingsApi.onRequestPut({
+        request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+          body: JSON.stringify({
+            provider: {
+              provider_id: 'SHOPEE_OPENAPI',
+              credentials: bypassCreds,
+            },
+          }),
+        }),
+        env,
+      } as any);
+      assert.equal(paddedRes.status, 403, 'Padded/cased postback/webhook secret must require Tier-0 (403)');
+    }
+
+    // (b) Numeric/string auto_settle_postback (1 or 0) MUST be blocked 403 for Tier-1
+    for (const rawAutoVal of [1, 0, '1', false]) {
+      const numAutoRes = await adminSettingsApi.onRequestPut({
+        request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+          body: JSON.stringify({
+            provider: {
+              provider_id: 'SHOPEE_OPENAPI',
+              auto_settle_postback: rawAutoVal,
+            },
+          }),
+        }),
+        env,
+      } as any);
+      assert.equal(numAutoRes.status, 403, `Tier-1 sending auto_settle_postback=${String(rawAutoVal)} must return 403`);
+    }
+
+    // (c) Re-enabling a disabled provider that has auto_settle_postback=1 MUST be blocked 403 for Tier-1
+    const reEnableRes = await adminSettingsApi.onRequestPut({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({
+          provider: {
+            provider_id: 'TIKTOK_PARTNER',
+            enabled: true,
+          },
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(reEnableRes.status, 403, 'Tier-1 enabling an auto_settle_postback=1 provider must return 403');
+
+    // (d) Clearing credentials on a secret-bearing / auto-settle provider MUST be blocked 403 for Tier-1
+    const clearSecretRes = await adminSettingsApi.onRequestPut({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({
+          provider: {
+            provider_id: 'TIKTOK_PARTNER',
+            clear_credentials: true,
+          },
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(clearSecretRes.status, 403, 'Tier-1 clear_credentials on secret-bearing provider must return 403');
+
+    // (e) Unknown arbitrary credential field MUST be rejected 400
+    const rogueCredRes = await adminSettingsApi.onRequestPut({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({
+          provider: {
+            provider_id: 'SHOPEE_OPENAPI',
+            credentials: { rogue_unlisted_field: 'xyz' },
+          },
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(rogueCredRes.status, 400, 'Unknown credential key must return 400');
+  });
+
+  // ---------------------------------------------------------------------------
+  // 14. Round 1 P1-1: Seller Subaccount MANAGE_STOCK RBAC, USER_API_KEY Guard & admin_override Payload
+  // ---------------------------------------------------------------------------
+  await step('Check 14 (P1-1): MANAGE_STOCK subaccount blocked 403, MARKETING allowed 200, USER_API_KEY blocked 403 on credential mutation, and GET returns admin_override & custom_split_pct', async () => {
+    const staffStockToken = await createSignedToken('usr_dh63_staff_stock', TEST_JWT_SECRET);
+    const staffMktToken = await createSignedToken('usr_dh63_staff_mkt', TEST_JWT_SECRET);
+    seedMemberStmt.run('usr_dh63_staff_stock', 'dh63_stock', 'Stock Staff', 'Stock Staff', 'stock63@example.com', 'MEMBER', 0, pwHash, staffStockToken);
+    seedMemberStmt.run('usr_dh63_staff_mkt', 'dh63_mkt', 'Mkt Staff', 'Mkt Staff', 'mkt63@example.com', 'MEMBER', 0, pwHash, staffMktToken);
+
+    sqlite
+      .prepare(
+        `INSERT INTO seller_subaccounts (id, seller_id, member_id, member_email, role, invited_by, created_at, updated_at)
+         VALUES (?, 'sel_dh63_audio', ?, ?, ?, 'usr_dh63_seller', datetime('now'), datetime('now'))`
+      )
+      .run('sub_dh63_stock', 'usr_dh63_staff_stock', 'stock63@example.com', 'MANAGE_STOCK');
+    sqlite
+      .prepare(
+        `INSERT INTO seller_subaccounts (id, seller_id, member_id, member_email, role, invited_by, created_at, updated_at)
+         VALUES (?, 'sel_dh63_audio', ?, ?, ?, 'usr_dh63_seller', datetime('now'), datetime('now'))`
+      )
+      .run('sub_dh63_mkt', 'usr_dh63_staff_mkt', 'mkt63@example.com', 'MARKETING');
+
+    // MANAGE_STOCK must receive 403 on GET/PUT /api/seller/deal-hunter and GET/POST/PUT/DELETE /api/seller/deal-hunter/offers
+    const stockGetCfg = await sellerDealHunterApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/deal-hunter', {
+        headers: { Authorization: `Bearer ${staffStockToken}` },
+      }),
+      env,
+    } as any);
+    assert.equal(stockGetCfg.status, 403, 'MANAGE_STOCK must get 403 on GET /api/seller/deal-hunter');
+
+    const stockPutCfg = await sellerDealHunterApi.onRequestPut({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/deal-hunter', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${staffStockToken}` },
+        body: JSON.stringify({ enabled: true }),
+      }),
+      env,
+    } as any);
+    assert.equal(stockPutCfg.status, 403, 'MANAGE_STOCK must get 403 on PUT /api/seller/deal-hunter');
+
+    for (const [m, handler] of [
+      ['GET', sellerOffersApi.onRequestGet],
+      ['POST', sellerOffersApi.onRequestPost],
+      ['PUT', sellerOffersApi.onRequestPut],
+      ['DELETE', sellerOffersApi.onRequestDelete],
+    ] as const) {
+      const stockOfferRes = await handler({
+        request: new Request('https://universal-mall-shop.pages.dev/api/seller/deal-hunter/offers?id=dummy', {
+          method: m,
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${staffStockToken}` },
+          ...(m === 'GET' || m === 'DELETE' ? {} : { body: JSON.stringify({ entity_type: 'voucher', code: 'X' }) }),
+        }),
+        env,
+      } as any);
+      assert.equal(stockOfferRes.status, 403, `MANAGE_STOCK must get 403 on ${m} /api/seller/deal-hunter/offers`);
+    }
+
+    // MARKETING subaccount IS allowed (200)
+    const mktGetCfg = await sellerDealHunterApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/deal-hunter', {
+        headers: { Authorization: `Bearer ${staffMktToken}` },
+      }),
+      env,
+    } as any);
+    assert.equal(mktGetCfg.status, 200, 'MARKETING subaccount must be allowed 200 on GET /api/seller/deal-hunter');
+
+    // Personal USER_API_KEY (wcg_ai_usr_*) with 'seller' scope MUST be blocked 403 from SELLER_CUSTOM / custom_credentials / clear_credentials
+    const genAiKey = await generateUserAiApiKey('usr_dh63_seller');
+    const nowIso = new Date().toISOString();
+    sqlite
+      .prepare(
+        `INSERT INTO user_ai_api_keys (
+           id, member_id, name, key_hash, key_prefix, scopes, wallet_permissions,
+           daily_spend_limit, daily_spent_today, daily_spent_date, daily_withdraw_limit, daily_withdrawn_today,
+           max_devices, is_active, call_count, expires_at, revoked_at, created_at, updated_at
+         ) VALUES (
+           'uak_dh63_seller', 'usr_dh63_seller', 'Seller AI Key', ?, ?, '["seller"]', '{}',
+           0, 0, '', 0, 0,
+           5, 1, 0, NULL, NULL, ?, ?
+         )`
+      )
+      .run(genAiKey.keyHash, genAiKey.keyPrefix, nowIso, nowIso);
+
+    for (const forbiddenBody of [
+      { credential_mode: 'SELLER_CUSTOM' },
+      { custom_credentials: { utm_source: 'ai_key_hijack' } },
+      { clear_credentials: true },
+    ]) {
+      const aiMutRes = await sellerDealHunterApi.onRequestPut({
+        request: new Request('https://universal-mall-shop.pages.dev/api/seller/deal-hunter', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${genAiKey.rawKey}`,
+            'CF-Connecting-IP': '203.0.113.77',
+          },
+          body: JSON.stringify(forbiddenBody),
+        }),
+        env,
+      } as any);
+      assert.equal(aiMutRes.status, 403, 'USER_API_KEY must be blocked 403 from affiliate credential mutation');
+    }
+
+    // Admin sets explicit admin_override & custom_split_pct; GET /api/seller/deal-hunter returns both accurately
+    const ovSplitRes = await adminSellersApi.onRequestPatch({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/sellers', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({
+          seller_id: 'sel_dh63_audio',
+          action: 'override',
+          admin_override: { video_live_deals: false },
+          custom_split_pct: { platform: 25, seller: 35, buyer_cashback: 40 },
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(ovSplitRes.status, 200);
+
+    const sellerCfgRes = await sellerDealHunterApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/deal-hunter', {
+        headers: { Authorization: `Bearer ${sellerToken}` },
+      }),
+      env,
+    } as any);
+    assert.equal(sellerCfgRes.status, 200);
+    const sellerCfgJson: any = await sellerCfgRes.json();
+    assert.equal(sellerCfgJson.config.admin_override?.video_live_deals, false);
+    assert.equal(sellerCfgJson.config.custom_split_pct?.seller, 35);
+
+    // Clear override back to clean defaults for subsequent checks
+    await adminSellersApi.onRequestPatch({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/sellers', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({
+          seller_id: 'sel_dh63_audio',
+          action: 'override',
+          admin_override: {},
+          custom_split_pct: null,
+        }),
+      }),
+      env,
+    } as any);
+  });
+
+  // ---------------------------------------------------------------------------
+  // 15. Round 1 P1-2 & P2-2: i18n Scanner Enrollment, Canonical /san-gia VI Path & ?pkg= Deep-Link
+  // ---------------------------------------------------------------------------
+  await step('Check 15 (P1-2 & P2-2): All 4 Deal Hunter UI files enrolled in check-hardcoded-i18n.cjs, /san-gia canonical VI path & ?pkg= internal deep-links', () => {
+    const scannerSrc = readRepoUtf8('scripts/check-hardcoded-i18n.cjs');
+    for (const rel of [
+      'src/components/deal-hunter/DealHunterPageView.tsx',
+      'src/components/deal-hunter/DealHunterWorkspace.tsx',
+      'src/components/seller/SellerDealHunterManager.tsx',
+      'src/admin/modules/AdminDealHunterModule.tsx',
+    ]) {
+      assert.ok(scannerSrc.includes(`'${rel}'`), `check-hardcoded-i18n.cjs must enroll ${rel}`);
+    }
+
+    const strictBlock = scannerSrc.slice(scannerSrc.indexOf('STRICT_NO_TERNARY_FILES'));
+    assert.ok(strictBlock.includes("'src/components/deal-hunter/DealHunterPageView.tsx'"));
+    assert.ok(strictBlock.includes("'src/components/deal-hunter/DealHunterWorkspace.tsx'"));
+
+    // Canonical Vietnamese path /san-gia MUST default to 'vi' even if savedLang='en' or browserLang='en-US'
+    assert.equal(isCanonicalVietnameseOnlyPath('/san-gia'), true);
+    assert.equal(
+      detectInitialLanguage({ pathname: '/san-gia', savedLang: 'en', browserLang: 'en-US' }),
+      'vi'
+    );
+    assert.equal(
+      detectInitialLanguage({ pathname: '/en/san-gia', savedLang: 'vi', browserLang: 'vi-VN' }),
+      'en'
+    );
+
+    // Internal product match links MUST use canonical ?pkg= (0 legacy ?product=)
+    const workspaceSrc = readRepoUtf8('src/components/deal-hunter/DealHunterWorkspace.tsx');
+    const serviceSrc = readRepoUtf8('functions/services/deal_hunter_service.ts');
+    assert.ok(workspaceSrc.includes('?pkg='), 'DealHunterWorkspace must use canonical ?pkg= deep-link');
+    assert.equal(workspaceSrc.includes('?product='), false, 'DealHunterWorkspace must not use legacy ?product=');
+    assert.ok(serviceSrc.includes('?pkg='), 'deal_hunter_service.ts must emit canonical ?pkg= internal_url');
+    assert.equal(serviceSrc.includes('?product='), false, 'deal_hunter_service.ts must not emit legacy ?product=');
+  });
+
+  // ---------------------------------------------------------------------------
+  // 16. Round 1 P2-1 & P2-3: NaN 400 Validation, Cross-Platform ALL Vouchers & Admin/Seller Modal Fields
+  // ---------------------------------------------------------------------------
+  await step('Check 16 (P2-1 & P2-3): NaN numeric inputs return 400 (never 500), platform=ALL vouchers match Shopee & TikTok, and UI supports campaign_id/auto_settle_postback/ALL', async () => {
+    // (a) Non-finite numeric strings return 400 instead of 500 D1 NaN bind crash
+    const nanSellerOffer = await sellerOffersApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/deal-hunter/offers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sellerToken}` },
+        body: JSON.stringify({
+          entity_type: 'offer',
+          platform: 'SHOPEE',
+          title: 'NaN Price Test',
+          normalized_keywords: 'nan price test item',
+          listed_price_vnd: 'not_a_number',
+          target_url: 'https://shopee.vn/product/111/222',
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(nanSellerOffer.status, 400, 'NaN listed_price_vnd on seller offers must return 400');
+
+    const nanAdminCat = await adminCatalogApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/catalog', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({
+          entity_type: 'voucher',
+          platform: 'ALL',
+          code: 'NANVOUCH',
+          title: 'NaN Voucher',
+          discount_type: 'PERCENT',
+          discount_value: 'NaN_str',
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(nanAdminCat.status, 400, 'NaN discount_value on admin catalog must return 400');
+
+    const nanConvLimit = await adminConversionsApi.onRequestGet({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conversions?limit=abc', {
+        headers: { 'X-Api-Key': tier1ManageKey },
+      }),
+      env,
+    } as any);
+    assert.equal(nanConvLimit.status, 200, '?limit=abc on conversions GET must safely fallback to 200');
+
+    // (b) Cross-platform platform='ALL' voucher matches BOTH Shopee and TikTok resolutions
+    const createAllVoucher = await adminCatalogApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/catalog', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({
+          entity_type: 'voucher',
+          platform: 'ALL',
+          code: 'ALLPLAT63',
+          title: 'Cross-Platform Universal Deal Voucher',
+          category_keyword: '',
+          discount_type: 'FIXED',
+          discount_value: 95000,
+          min_order_vnd: 99000,
+          is_active: true,
+        }),
+      }),
+      env,
+    } as any);
+    assert.ok(createAllVoucher.status === 200 || createAllVoucher.status === 201);
+
+    const resolveShopeeAll = await publicResolveApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.88' },
+        body: JSON.stringify({ input_text: 'Sony WH-CH720N https://s.shopee.vn/4fSonyShort01' }),
+      }),
+      env,
+    } as any);
+    assert.equal(resolveShopeeAll.status, 200);
+    const shopeeAllJson: any = await resolveShopeeAll.json();
+    const shopeeVoucherCodes = (shopeeAllJson.matched_vouchers || []).map((v: any) => v.code);
+    assert.ok(shopeeVoucherCodes.includes('ALLPLAT63'), 'platform=ALL voucher must match Shopee link');
+
+    const resolveTiktokAll = await publicResolveApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.89' },
+        body: JSON.stringify({ input_text: 'Anker Soundcore R50i NC https://vt.tiktok.com/ZSAnkerShort02' }),
+      }),
+      env,
+    } as any);
+    assert.equal(resolveTiktokAll.status, 200);
+    const tiktokAllJson: any = await resolveTiktokAll.json();
+    const tiktokVoucherCodes = (tiktokAllJson.matched_vouchers || []).map((v: any) => v.code);
+    assert.ok(tiktokVoucherCodes.includes('ALLPLAT63'), 'platform=ALL voucher must match TikTok link');
+
+    // (c) UI contract checks for SellerDealHunterManager.tsx & AdminDealHunterModule.tsx
+    const sellerSrc = readRepoUtf8('src/components/seller/SellerDealHunterManager.tsx');
+    const adminSrc = readRepoUtf8('src/admin/modules/AdminDealHunterModule.tsx');
+
+    // Seller checks cfg.admin_override BEFORE cfg.admin_locked_mechanisms (prevents false lock after SELLER_CUSTOM -> PLATFORM_POOL)
+    const idxAdminOverride = sellerSrc.indexOf('if (cfg.admin_override');
+    const idxLockedMechs = sellerSrc.indexOf('cfg.admin_locked_mechanisms');
+    assert.ok(
+      idxAdminOverride > 0 && idxLockedMechs > idxAdminOverride,
+      'SellerDealHunterManager must check cfg.admin_override BEFORE cfg.admin_locked_mechanisms'
+    );
+    assert.ok(sellerSrc.includes('campaign_id'), 'SellerDealHunterManager must support AccessTrade campaign_id');
+    assert.ok(sellerSrc.includes('<option value="ALL">'), 'SellerDealHunterManager must support platform="ALL" vouchers');
+
+    assert.ok(adminSrc.includes('auto_settle_postback'), 'AdminDealHunterModule must expose auto_settle_postback toggle');
+    assert.ok(adminSrc.includes('campaign_id'), 'AdminDealHunterModule must expose campaign_id input');
+    assert.ok(adminSrc.includes('shopee_affiliate_id'), 'AdminDealHunterModule must expose shopee_affiliate_id input');
+    assert.ok(adminSrc.includes('tiktok_affiliate_id'), 'AdminDealHunterModule must expose tiktok_affiliate_id input');
+    assert.ok(adminSrc.includes('<option value="ALL">'), 'AdminDealHunterModule must support platform="ALL" vouchers');
   });
 
   console.log(`\n🎉 Suite #63 PASSED (${passed}/${passed} checks)!`);

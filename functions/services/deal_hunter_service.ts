@@ -656,6 +656,19 @@ export function validateSafeDealImageUrl(rawImageUrl: string | undefined | null)
   return parsed.toString().slice(0, 500);
 }
 
+function sanitizeDealImageUrlOrFallback(rawImageUrl: unknown): string {
+  try {
+    return validateSafeDealImageUrl(typeof rawImageUrl === 'string' ? rawImageUrl : '');
+  } catch {
+    return '/package-placeholder.svg';
+  }
+}
+
+function toSafeNonNegInt(raw: unknown, fallback = 0): number {
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : fallback;
+}
+
 export function validateSafeOutboundDealUrl(rawUrlStr: string): string {
   const clean = String(rawUrlStr || '').trim();
   if (!clean) return '';
@@ -846,7 +859,10 @@ export async function extractAndResolvePlatformUrl(
         currentPlatform = nextCheck.platform;
         hops += 1;
 
-        if (!ALLOWED_SHORTENER_HOSTS.has(currentUrl.hostname.toLowerCase())) {
+        if (
+          !ALLOWED_SHORTENER_HOSTS.has(currentUrl.hostname.toLowerCase()) &&
+          !currentUrl.pathname.startsWith('/universal-link')
+        ) {
           break;
         }
       } else {
@@ -1330,9 +1346,9 @@ async function fetchExternalProviderAdapterOffers(params: {
             external_item_id: String(item.sku || item.product_id || ''),
             normalized_keywords: normalizeDealKeywords(String(item.name || '')).join(' '),
             title: String(item.name || 'Verified Offer').slice(0, 180),
-            image_url: String(item.image || '/package-placeholder.svg'),
-            listed_price_vnd: Math.max(0, Math.round(Number(item.discount || item.price || 0))),
-            original_price_vnd: Math.max(0, Math.round(Number(item.price || 0))),
+            image_url: sanitizeDealImageUrlOrFallback(item.image),
+            listed_price_vnd: toSafeNonNegInt(item.discount ?? item.price, 0),
+            original_price_vnd: toSafeNonNegInt(item.price, 0),
             shop_name: String(item.merchant || 'AccessTrade Partner'),
             is_mall: true,
             rating_star: 4.9,
@@ -1390,9 +1406,9 @@ async function fetchExternalProviderAdapterOffers(params: {
               external_item_id: String(n.itemId || ''),
               normalized_keywords: normalizeDealKeywords(String(n.productName || '')).join(' '),
               title: String(n.productName || 'Shopee Affiliate Offer').slice(0, 180),
-              image_url: String(n.imageUrl || '/package-placeholder.svg'),
-              listed_price_vnd: Math.max(0, Math.round(Number(n.priceMin || 0))),
-              original_price_vnd: Math.max(0, Math.round(Number(n.priceMin || 0))),
+              image_url: sanitizeDealImageUrlOrFallback(n.imageUrl),
+              listed_price_vnd: toSafeNonNegInt(n.priceMin, 0),
+              original_price_vnd: toSafeNonNegInt(n.priceMin, 0),
               shop_name: String(n.shopName || 'Shopee Store'),
               is_mall: true,
               rating_star: 4.9,
@@ -1444,9 +1460,9 @@ async function fetchExternalProviderAdapterOffers(params: {
               external_item_id: pid,
               normalized_keywords: normalizeDealKeywords(String(p.title || '')).join(' '),
               title: String(p.title || 'TikTok Shop Offer').slice(0, 180),
-              image_url: String(p.main_image_url || '/package-placeholder.svg'),
-              listed_price_vnd: Math.max(0, Math.round(Number(p.price?.amount || p.sale_price || 0))),
-              original_price_vnd: Math.max(0, Math.round(Number(p.original_price?.amount || p.price?.amount || 0))),
+              image_url: sanitizeDealImageUrlOrFallback(p.main_image_url),
+              listed_price_vnd: toSafeNonNegInt(p.price?.amount ?? p.sale_price, 0),
+              original_price_vnd: toSafeNonNegInt(p.original_price?.amount ?? p.price?.amount, 0),
               shop_name: String(p.shop_name || 'TikTok Shop'),
               is_mall: true,
               rating_star: 4.9,
@@ -1771,8 +1787,8 @@ export async function resolveDealHunterLink(params: {
       () => ({})
     );
     if (Object.keys(provCreds).length === 0) continue;
-    if (surfaceState.credential_mode === 'PLATFORM_POOL' && Object.keys(activeOutboundCredentials).length === 0) {
-      activeOutboundCredentials = provCreds;
+    if (surfaceState.credential_mode === 'PLATFORM_POOL') {
+      activeOutboundCredentials = { ...provCreds, ...activeOutboundCredentials };
     }
     const extOffers = await fetchExternalProviderAdapterOffers({
       providerRow: prov,
@@ -2023,7 +2039,7 @@ export async function resolveDealHunterLink(params: {
         original_price_vnd: Math.max(priceVnd, Math.round(Number(sp.original_price_core || priceVnd))),
         net_effective_price_vnd: priceVnd,
         savings_vs_source_vnd: Math.max(0, baseline - priceVnd),
-        internal_url: `/gian-hang/${encodeURIComponent(String(sp.seller_slug || ''))}?product=${encodeURIComponent(String(sp.id))}`,
+        internal_url: `/gian-hang/${encodeURIComponent(String(sp.seller_slug || ''))}?pkg=${encodeURIComponent(String(sp.id))}`,
         is_best_deal: false,
       });
     }
@@ -2234,8 +2250,8 @@ export async function createPendingDealHunterConversion(params: {
     ? parseDealHunterSplitJson(clickRow.snapshot_split_json, policy.split_pct)
     : policy.split_pct;
 
-  const orderAmountVnd = Math.max(0, Math.round(Number(params.orderAmountVnd || 0)));
-  const grossCommissionVnd = Math.max(0, Math.round(Number(params.grossCommissionVnd || 0)));
+  const orderAmountVnd = toSafeNonNegInt(params.orderAmountVnd, 0);
+  const grossCommissionVnd = toSafeNonNegInt(params.grossCommissionVnd, 0);
 
   const shares = computeConversionSplitShares({
     grossCommissionVnd,
@@ -2468,6 +2484,8 @@ export async function settleDealHunterConversionAtomic(
     }
   }
 
+  const pinnedBuyerMemberId = String(conv.buyer_member_id || '').trim();
+  const pinnedContextSellerId = String(conv.context_seller_id || '').trim();
   const walletTxId = buyerCashbackCore > 0 ? `tx_dh_${crypto.randomUUID()}` : `noop_wtx_${cleanId}`;
   const sellerLedgerId = sellerCommissionCore > 0 ? `sled_dh_${crypto.randomUUID()}` : `noop_sled_${cleanId}`;
 
@@ -2478,6 +2496,10 @@ export async function settleDealHunterConversionAtomic(
            WHEN EXISTS (
              SELECT 1 FROM deal_hunter_conversions
              WHERE id = ? AND status = 'PENDING'
+               AND buyer_cashback_core = ?
+               AND seller_commission_core = ?
+               AND COALESCE(buyer_member_id, '') = ?
+               AND COALESCE(context_seller_id, '') = ?
                AND NOT (credential_mode = 'SELLER_CUSTOM' AND (buyer_cashback_core > 0 OR seller_commission_core > 0))
            )
            AND (? <= 0 OR EXISTS (SELECT 1 FROM members WHERE id = ?))
@@ -2490,6 +2512,10 @@ export async function settleDealHunterConversionAtomic(
       )
       .bind(
         cleanId,
+        buyerCashbackCore,
+        sellerCommissionCore,
+        pinnedBuyerMemberId,
+        pinnedContextSellerId,
         buyerCashbackCore,
         buyerMemberId,
         sellerCommissionCore,
@@ -2504,9 +2530,22 @@ export async function settleDealHunterConversionAtomic(
              settled_by = ?,
              settled_at = ?,
              updated_at = ?
-         WHERE id = ? AND status = 'PENDING'`
+         WHERE id = ? AND status = 'PENDING'
+           AND buyer_cashback_core = ?
+           AND seller_commission_core = ?
+           AND COALESCE(buyer_member_id, '') = ?
+           AND COALESCE(context_seller_id, '') = ?`
       )
-      .bind(cleanActor, nowIso, nowIso, cleanId),
+      .bind(
+        cleanActor,
+        nowIso,
+        nowIso,
+        cleanId,
+        buyerCashbackCore,
+        sellerCommissionCore,
+        pinnedBuyerMemberId,
+        pinnedContextSellerId
+      ),
   ];
 
   if (buyerCashbackCore > 0) {

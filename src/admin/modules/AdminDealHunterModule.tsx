@@ -128,7 +128,7 @@ const EMPTY_OFFER_FORM = {
 
 const EMPTY_VOUCHER_FORM = {
   id: '',
-  platform: 'SHOPEE' as 'SHOPEE' | 'TIKTOK',
+  platform: 'SHOPEE' as 'SHOPEE' | 'TIKTOK' | 'ALL',
   code: '',
   title: '',
   category_keyword: '',
@@ -145,6 +145,13 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
   const { language } = useLanguage();
   const isEn = language === 'en';
   const tr = useCallback((vi: string, en: string) => (isEn ? en : vi), [isEn]);
+  const formatVnd = useCallback(
+    (val: number) =>
+      isEn
+        ? `${Number(val || 0).toLocaleString('en-US')} VND`
+        : `${Number(val || 0).toLocaleString('vi-VN')}đ`,
+    [isEn]
+  );
 
   const [subTab, setSubTab] = useState<AdminSubTab>('settings');
   const [loading, setLoading] = useState<boolean>(true);
@@ -177,6 +184,9 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
     api_secret: '',
     app_id: '',
     utm_source: '',
+    campaign_id: '',
+    shopee_affiliate_id: '',
+    tiktok_affiliate_id: '',
     webhook_secret: '',
     clear_credentials: false,
   });
@@ -554,6 +564,9 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       api_secret: '',
       app_id: '',
       utm_source: '',
+      campaign_id: '',
+      shopee_affiliate_id: '',
+      tiktok_affiliate_id: '',
       webhook_secret: '',
       clear_credentials: false,
     });
@@ -569,6 +582,13 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       if (providerCredForm.api_secret.trim()) creds.api_secret = providerCredForm.api_secret.trim();
       if (providerCredForm.app_id.trim()) creds.app_id = providerCredForm.app_id.trim();
       if (providerCredForm.utm_source.trim()) creds.utm_source = providerCredForm.utm_source.trim();
+      if (providerCredForm.campaign_id.trim()) creds.campaign_id = providerCredForm.campaign_id.trim();
+      if (providerCredForm.shopee_affiliate_id.trim()) {
+        creds.shopee_affiliate_id = providerCredForm.shopee_affiliate_id.trim();
+      }
+      if (providerCredForm.tiktok_affiliate_id.trim()) {
+        creds.tiktok_affiliate_id = providerCredForm.tiktok_affiliate_id.trim();
+      }
       if (providerCredForm.webhook_secret.trim()) {
         creds.webhook_secret = providerCredForm.webhook_secret.trim();
         creds.postback_secret = providerCredForm.webhook_secret.trim();
@@ -1746,19 +1766,21 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                         </td>
                         <td className="py-2.5 px-3">
                           <div className="font-extrabold text-emerald-600 dark:text-emerald-400 truncate">
-                            {Number(o.listed_price_vnd || 0).toLocaleString()}đ
+                            {formatVnd(o.listed_price_vnd)}
                           </div>
                           {Number(o.original_price_vnd || 0) > Number(o.listed_price_vnd || 0) && (
                             <div className="text-[10px] text-slate-400 line-through truncate">
-                              {Number(o.original_price_vnd).toLocaleString()}đ
+                              {formatVnd(o.original_price_vnd)}
                             </div>
                           )}
                         </td>
                         <td className="py-2.5 px-3">
-                          <div className="font-semibold truncate">{Number(o.commission_pct ?? 0)}% HH</div>
+                          <div className="font-semibold truncate">
+                            {Number(o.commission_pct ?? 0)}% {tr('HH', 'Comm')}
+                          </div>
                           {o.video_live_deal_url ? (
                             <div className="text-[10px] font-bold text-violet-600 dark:text-violet-400 truncate">
-                              Video/Live: -{Number(o.video_live_discount_vnd || 0).toLocaleString()}đ
+                              Video/Live: -{formatVnd(o.video_live_discount_vnd)}
                             </div>
                           ) : (
                             <div className="text-[10px] text-slate-400">—</div>
@@ -1853,11 +1875,11 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                         <td className="py-2.5 px-3">
                           <div className="font-bold text-emerald-600 dark:text-emerald-400 truncate">
                             {v.discount_type === 'PERCENT'
-                              ? `${v.discount_value}% (max ${Number(v.max_discount_vnd || 0).toLocaleString()}đ)`
-                              : `-${Number(v.discount_value || 0).toLocaleString()}đ`}
+                              ? `${v.discount_value}% (max ${formatVnd(v.max_discount_vnd)})`
+                              : `-${formatVnd(v.discount_value)}`}
                           </div>
                           <div className="text-[10px] text-slate-500 truncate">
-                            Min: {Number(v.min_order_vnd || 0).toLocaleString()}đ
+                            Min: {formatVnd(v.min_order_vnd)}
                           </div>
                         </td>
                         <td className="py-2.5 px-3 text-right">
@@ -1867,7 +1889,12 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                               onClick={() => {
                                 setVoucherForm({
                                   id: v.id,
-                                  platform: v.platform === 'TIKTOK' ? 'TIKTOK' : 'SHOPEE',
+                                  platform:
+                                    v.platform === 'ALL'
+                                      ? 'ALL'
+                                      : v.platform === 'TIKTOK'
+                                      ? 'TIKTOK'
+                                      : 'SHOPEE',
                                   code: v.code || '',
                                   title: v.title || '',
                                   category_keyword: v.category_keyword || '',
@@ -1882,6 +1909,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                                 setVoucherModalOpen(true);
                               }}
                               className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                              title={tr('Sửa', 'Edit')}
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -1891,6 +1919,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                                 setDeleteVaultTarget({ kind: 'voucher', id: v.id, label: v.code })
                               }
                               className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 cursor-pointer"
+                              title={tr('Xóa', 'Delete')}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -2046,10 +2075,10 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                             </td>
                             <td className="py-2.5 px-3">
                               <div className="font-bold truncate">
-                                {Number(c.order_amount_vnd || 0).toLocaleString()}đ
+                                {formatVnd(c.order_amount_vnd)}
                               </div>
                               <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold truncate">
-                                HH: {Number(c.gross_commission_vnd || 0).toLocaleString()}đ
+                                {tr('HH', 'Comm')}: {formatVnd(c.gross_commission_vnd)}
                               </div>
                             </td>
                             <td className="py-2.5 px-3">
@@ -2057,7 +2086,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                                 +{Number(c.buyer_cashback_core || 0).toLocaleString()} Core ({tr('Khách', 'Buyer')})
                               </div>
                               <div className="text-[10px] text-slate-500 truncate">
-                                Shop: +{Number(c.seller_commission_core || 0)} · Sàn: +{Number(c.platform_share_core || 0)}
+                                {tr('Shop', 'Shop')}: +{Number(c.seller_commission_core || 0)} · {tr('Sàn', 'Platform')}: +{Number(c.platform_share_core || 0)}
                               </div>
                             </td>
                             <td className="py-2.5 px-3">
@@ -2173,7 +2202,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
         onClose={() => setProviderModal(null)}
         labelledBy="admin-dh-provider-modal-title"
         disableDismiss={saving}
-        panelClassName="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 text-slate-900 dark:text-white"
+        panelClassName="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 text-slate-900 dark:text-white max-h-[90vh] overflow-y-auto"
       >
         <h3 id="admin-dh-provider-modal-title" className="text-sm font-extrabold flex items-center gap-2 mb-3">
           <ShieldCheck className="w-4 h-4 text-emerald-500" />
@@ -2212,6 +2241,27 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
 
           {providerModal?.provider_id !== 'D1_CATALOG' && (
             <>
+              <div className="p-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/30">
+                <label className="inline-flex items-start gap-2 font-bold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={providerCredForm.auto_settle_postback}
+                    onChange={(e) =>
+                      setProviderCredForm((p) => ({ ...p, auto_settle_postback: e.target.checked }))
+                    }
+                    className="mt-0.5"
+                  />
+                  <span>
+                    {tr(
+                      'Tự động tất toán Core ngay khi nhận Webhook Postback hợp lệ',
+                      'Auto-settle Core balances immediately on verified Webhook Postback'
+                    )}{' '}
+                    <span className="inline-flex px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300">
+                      Tier-0 DEAL_HUNTER_SETTLE
+                    </span>
+                  </span>
+                </label>
+              </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block font-bold mb-1">App ID / Partner ID</label>
@@ -2231,6 +2281,63 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                     onChange={(e) => setProviderCredForm((p) => ({ ...p, utm_source: e.target.value }))}
                     placeholder="universal_mall_vn"
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block font-bold mb-1">
+                    Campaign ID{' '}
+                    {providerModal?.masked_credentials?.campaign_id && (
+                      <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono">
+                        ({providerModal.masked_credentials.campaign_id})
+                      </span>
+                    )}
+                  </label>
+                  <input
+                    type="text"
+                    value={providerCredForm.campaign_id}
+                    onChange={(e) => setProviderCredForm((p) => ({ ...p, campaign_id: e.target.value }))}
+                    placeholder={tr('AccessTrade Campaign', 'AccessTrade Campaign')}
+                    className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">
+                    Shopee Aff ID{' '}
+                    {providerModal?.masked_credentials?.shopee_affiliate_id && (
+                      <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono">
+                        ({providerModal.masked_credentials.shopee_affiliate_id})
+                      </span>
+                    )}
+                  </label>
+                  <input
+                    type="text"
+                    value={providerCredForm.shopee_affiliate_id}
+                    onChange={(e) =>
+                      setProviderCredForm((p) => ({ ...p, shopee_affiliate_id: e.target.value }))
+                    }
+                    placeholder="Shopee ID"
+                    className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">
+                    TikTok Aff ID{' '}
+                    {providerModal?.masked_credentials?.tiktok_affiliate_id && (
+                      <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono">
+                        ({providerModal.masked_credentials.tiktok_affiliate_id})
+                      </span>
+                    )}
+                  </label>
+                  <input
+                    type="text"
+                    value={providerCredForm.tiktok_affiliate_id}
+                    onChange={(e) =>
+                      setProviderCredForm((p) => ({ ...p, tiktok_affiliate_id: e.target.value }))
+                    }
+                    placeholder="TikTok ID"
+                    className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
                   />
                 </div>
               </div>
@@ -2647,12 +2754,21 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               <select
                 value={voucherForm.platform}
                 onChange={(e) =>
-                  setVoucherForm((p) => ({ ...p, platform: e.target.value === 'TIKTOK' ? 'TIKTOK' : 'SHOPEE' }))
+                  setVoucherForm((p) => ({
+                    ...p,
+                    platform:
+                      e.target.value === 'ALL'
+                        ? 'ALL'
+                        : e.target.value === 'TIKTOK'
+                        ? 'TIKTOK'
+                        : 'SHOPEE',
+                  }))
                 }
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
               >
                 <option value="SHOPEE">SHOPEE</option>
                 <option value="TIKTOK">TIKTOK</option>
+                <option value="ALL">{tr('Tất cả (SHOPEE + TIKTOK)', 'ALL (Shopee + TikTok)')}</option>
               </select>
             </div>
             <div>
@@ -2687,7 +2803,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
               >
                 <option value="PERCENT">%</option>
-                <option value="FIXED">VNĐ</option>
+                <option value="FIXED">{tr('VNĐ', 'VND')}</option>
               </select>
             </div>
             <div>

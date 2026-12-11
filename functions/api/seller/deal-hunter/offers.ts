@@ -52,14 +52,15 @@ async function requireUnlockedSeller(request: Request, env: Env, writeMode: bool
       ),
     };
   }
-  if (writeMode && String(storeAuth.role || '').toUpperCase() === 'VIEW_ORDERS') {
+  const roleStr = String(storeAuth.role || '').toUpperCase();
+  if (!['OWNER', 'MARKETING'].includes(roleStr)) {
     return {
       ok: false as const,
       response: new Response(
         JSON.stringify({
           success: false,
           code: 'INSUFFICIENT_SELLER_ROLE',
-          error: 'Tài khoản nhân viên chỉ xem đơn hàng không có quyền sửa Kho Săn Giá.',
+          error: 'Chỉ Chủ gian hàng (OWNER) hoặc Quản lý Marketing (MARKETING) mới có quyền quản lý Kho Săn Giá.',
         }),
         { status: 403, headers: HEADERS }
       ),
@@ -142,6 +143,22 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   }
 };
 
+function parseFiniteIntField(raw: unknown, fallback: number | null, min: number, max = 1_000_000_000): number | null {
+  if (raw === undefined || raw === null || raw === '') return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return null;
+  const rounded = Math.round(n);
+  if (rounded < min || rounded > max) return null;
+  return rounded;
+}
+
+function parseFiniteFloatField(raw: unknown, fallback: number | null, min: number, max: number): number | null {
+  if (raw === undefined || raw === null || raw === '') return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < min || n > max) return null;
+  return n;
+}
+
 async function upsertSellerEntity(env: Env, sellerId: string, body: any, isUpdate: boolean): Promise<Response> {
   const entityType = String(body?.entity_type || (body?.code && !body?.target_url ? 'voucher' : 'offer'))
     .trim()
@@ -166,15 +183,19 @@ async function upsertSellerEntity(env: Env, sellerId: string, body: any, isUpdat
     const code = String(body?.code || '').trim().toUpperCase().slice(0, 40);
     const title = String(body?.title || '').trim().slice(0, 160);
     const discountType = String(body?.discount_type || 'PERCENT').trim().toUpperCase() === 'FIXED' ? 'FIXED' : 'PERCENT';
-    const discountValue = Math.max(1, Math.round(Number(body?.discount_value || 0)));
-    if (!code || !title || !Number.isFinite(discountValue)) {
+    const discountValue = parseFiniteIntField(body?.discount_value, null, 1);
+    const maxDiscountVnd = parseFiniteIntField(body?.max_discount_vnd, 50000, 0);
+    const minOrderVnd = parseFiniteIntField(body?.min_order_vnd, 0, 0);
+    if (!code || !title || discountValue === null || maxDiscountVnd === null || minOrderVnd === null) {
       return new Response(
-        JSON.stringify({ success: false, code: 'INVALID_VOUCHER_FIELDS', error: 'Vui lòng nhập đủ mã, tiêu đề và mức giảm.' }),
+        JSON.stringify({
+          success: false,
+          code: 'INVALID_VOUCHER_FIELDS',
+          error: 'Vui lòng nhập đủ mã, tiêu đề và các trường số mức giảm / đơn tối thiểu hợp lệ.',
+        }),
         { status: 400, headers: HEADERS }
       );
     }
-    const maxDiscountVnd = Math.max(0, Math.round(Number(body?.max_discount_vnd ?? 50000)));
-    const minOrderVnd = Math.max(0, Math.round(Number(body?.min_order_vnd ?? 0)));
     const categoryKeyword = String(body?.category_keyword || '').trim().slice(0, 80);
     const externalShopId = String(body?.external_shop_id || '').trim().slice(0, 40);
     const validUntil = body?.valid_until ? String(body.valid_until).trim().slice(0, 40) : null;
@@ -261,8 +282,8 @@ async function upsertSellerEntity(env: Env, sellerId: string, body: any, isUpdat
     );
   }
   const title = String(body?.title || '').trim().slice(0, 200);
-  const listedPriceVnd = Math.round(Number(body?.listed_price_vnd || 0));
-  if (!title || !Number.isFinite(listedPriceVnd) || listedPriceVnd <= 0) {
+  const listedPriceVnd = parseFiniteIntField(body?.listed_price_vnd, null, 1);
+  if (!title || listedPriceVnd === null) {
     return new Response(
       JSON.stringify({ success: false, code: 'INVALID_OFFER_FIELDS', error: 'Vui lòng nhập tiêu đề sản phẩm và giá bán hợp lệ (> 0).' }),
       { status: 400, headers: HEADERS }
@@ -278,16 +299,33 @@ async function upsertSellerEntity(env: Env, sellerId: string, body: any, isUpdat
   }
   const rawVideoUrl = String(body?.video_live_deal_url || '').trim();
   const videoLiveDealUrl = rawVideoUrl ? validateSafeOutboundDealUrl(rawVideoUrl) : '';
-  const videoLiveDiscountVnd = Math.max(0, Math.round(Number(body?.video_live_discount_vnd || 0)));
-  const originalPriceVnd = Math.max(listedPriceVnd, Math.round(Number(body?.original_price_vnd || listedPriceVnd)));
+  const videoLiveDiscountVnd = parseFiniteIntField(body?.video_live_discount_vnd, 0, 0);
+  const parsedOrigPrice = parseFiniteIntField(body?.original_price_vnd, listedPriceVnd, 0);
+  const ratingStar = parseFiniteFloatField(body?.rating_star, 4.9, 1, 5);
+  const soldCount = parseFiniteIntField(body?.sold_count, 0, 0);
+  const commissionPct = parseFiniteFloatField(body?.commission_pct, 8.0, 0, 80);
+  if (
+    videoLiveDiscountVnd === null ||
+    parsedOrigPrice === null ||
+    ratingStar === null ||
+    soldCount === null ||
+    commissionPct === null
+  ) {
+    return new Response(
+      JSON.stringify({
+        success: false,
+        code: 'INVALID_NUMERIC_FIELD',
+        error: 'Một hoặc nhiều trường số (giá gốc, giảm video/live, đánh giá, lượt bán, % hoa hồng) không hợp lệ.',
+      }),
+      { status: 400, headers: HEADERS }
+    );
+  }
+  const originalPriceVnd = Math.max(listedPriceVnd, parsedOrigPrice);
   const externalShopId = String(body?.external_shop_id || '').trim().slice(0, 40);
   const externalItemId = String(body?.external_item_id || '').trim().slice(0, 40);
   const shopName = String(body?.shop_name || '').trim().slice(0, 120);
   const imageUrl = validateSafeDealImageUrl(body?.image_url);
   const isMall = body?.is_mall ? 1 : 0;
-  const ratingStar = Math.max(1, Math.min(5, Number(body?.rating_star || 4.9)));
-  const soldCount = Math.max(0, Math.round(Number(body?.sold_count || 0)));
-  const commissionPct = Math.max(0, Math.min(80, Number(body?.commission_pct ?? 8.0)));
   const isActive = body?.is_active === false || body?.is_active === 0 ? 0 : 1;
 
   // Enforce ownership check on linked_internal_product_id if provided

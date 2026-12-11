@@ -59,7 +59,7 @@ interface CuratedOfferRow {
 
 interface VoucherRow {
   id: string;
-  platform: 'SHOPEE' | 'TIKTOK';
+  platform: 'SHOPEE' | 'TIKTOK' | 'ALL';
   code: string;
   title: string;
   category_keyword: string;
@@ -93,7 +93,7 @@ const EMPTY_OFFER_FORM = {
 
 const EMPTY_VOUCHER_FORM = {
   id: '',
-  platform: 'SHOPEE' as 'SHOPEE' | 'TIKTOK',
+  platform: 'SHOPEE' as 'SHOPEE' | 'TIKTOK' | 'ALL',
   code: '',
   title: '',
   category_keyword: '',
@@ -114,6 +114,13 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
   const { language } = useLanguage();
   const isEn = language === 'en';
   const tr = useCallback((vi: string, en: string) => (isEn ? en : vi), [isEn]);
+  const formatVnd = useCallback(
+    (val: number) =>
+      isEn
+        ? `${Number(val || 0).toLocaleString('en-US')} VND`
+        : `${Number(val || 0).toLocaleString('vi-VN')}đ`,
+    [isEn]
+  );
 
   const [loading, setLoading] = useState<boolean>(true);
   const [savingConfig, setSavingConfig] = useState<boolean>(false);
@@ -162,12 +169,14 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
     has_custom_credentials: boolean;
     accesstrade_api_key_masked: string;
     utm_source_masked: string;
+    campaign_id_masked: string;
     shopee_affiliate_id_masked: string;
     tiktok_affiliate_id_masked: string;
   }>({
     has_custom_credentials: false,
     accesstrade_api_key_masked: '',
     utm_source_masked: '',
+    campaign_id_masked: '',
     shopee_affiliate_id_masked: '',
     tiktok_affiliate_id_masked: '',
   });
@@ -176,6 +185,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
   const [credInputs, setCredInputs] = useState({
     accesstrade_api_key: '',
     utm_source: '',
+    campaign_id: '',
     shopee_affiliate_id: '',
     tiktok_affiliate_id: '',
   });
@@ -282,16 +292,17 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
     });
 
     let parsedOverride: Record<string, any> = {};
-    if (cfg.admin_locked_mechanisms && typeof cfg.admin_locked_mechanisms === 'object') {
-      for (const [k, isLockedVal] of Object.entries(cfg.admin_locked_mechanisms)) {
-        if (isLockedVal === true) parsedOverride[k] = false;
-      }
-    } else if (cfg.admin_override && typeof cfg.admin_override === 'object') {
+    if (cfg.admin_override && typeof cfg.admin_override === 'object') {
       parsedOverride = cfg.admin_override;
     } else if (typeof cfg.admin_override_json === 'string' && cfg.admin_override_json.trim()) {
       try {
         parsedOverride = JSON.parse(cfg.admin_override_json);
       } catch {}
+    } else if (cfg.admin_locked_mechanisms && typeof cfg.admin_locked_mechanisms === 'object') {
+      for (const [k, isLockedVal] of Object.entries(cfg.admin_locked_mechanisms)) {
+        if (k === 'core_cashback' && cfg.credential_mode === 'SELLER_CUSTOM') continue;
+        if (isLockedVal === true) parsedOverride[k] = false;
+      }
     }
     const normalizedOverrides: Partial<Record<MechanismKey, boolean>> = {};
     const mapAlias: Array<[MechanismKey, string]> = [
@@ -310,7 +321,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
     }
     setAdminOverrides(normalizedOverrides);
 
-    let parsedSplit: any = cfg.effective_split_pct || null;
+    let parsedSplit: any = cfg.custom_split_pct || cfg.effective_split_pct || null;
     if (!parsedSplit && cfg.custom_split && typeof cfg.custom_split === 'object') {
       parsedSplit = cfg.custom_split;
     } else if (!parsedSplit && typeof cfg.custom_split_json === 'string' && cfg.custom_split_json.trim()) {
@@ -337,11 +348,13 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
           data.has_credentials ||
           data.has_custom_credentials ||
           masked.accesstrade_api_key ||
+          masked.campaign_id ||
           masked.shopee_affiliate_id ||
           masked.tiktok_affiliate_id
       ),
       accesstrade_api_key_masked: String(masked.accesstrade_api_key || ''),
       utm_source_masked: String(masked.utm_source || ''),
+      campaign_id_masked: String(masked.campaign_id || ''),
       shopee_affiliate_id_masked: String(masked.shopee_affiliate_id || ''),
       tiktok_affiliate_id_masked: String(masked.tiktok_affiliate_id || ''),
     });
@@ -431,6 +444,9 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
       if (credInputs.utm_source.trim()) {
         customCredentialsPayload.utm_source = credInputs.utm_source.trim();
       }
+      if (credInputs.campaign_id.trim()) {
+        customCredentialsPayload.campaign_id = credInputs.campaign_id.trim();
+      }
       if (credInputs.shopee_affiliate_id.trim()) {
         customCredentialsPayload.shopee_affiliate_id = credInputs.shopee_affiliate_id.trim();
       }
@@ -474,6 +490,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
       setCredInputs({
         accesstrade_api_key: '',
         utm_source: '',
+        campaign_id: '',
         shopee_affiliate_id: '',
         tiktok_affiliate_id: '',
       });
@@ -575,7 +592,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
   const openEditVoucher = (row: VoucherRow) => {
     setVoucherForm({
       id: row.id,
-      platform: row.platform === 'TIKTOK' ? 'TIKTOK' : 'SHOPEE',
+      platform: row.platform === 'ALL' ? 'ALL' : row.platform === 'TIKTOK' ? 'TIKTOK' : 'SHOPEE',
       code: row.code || '',
       title: row.title || '',
       category_keyword: row.category_keyword || '',
@@ -982,7 +999,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                       {lockedByAdmin && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30">
                           <Lock className="w-2.5 h-2.5" />
-                          {tr('Locked by Platform Admin · Đang khóa bởi Quản trị Sàn', 'Locked by Platform Admin')}
+                          {tr('Đang khóa bởi Quản trị Sàn', 'Locked by Platform Admin')}
                         </span>
                       )}
                       {!lockedByAdmin && lockedByCustomKey && (
@@ -1161,6 +1178,27 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                       className="w-full px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
                     />
                   </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">
+                      AccessTrade Campaign ID{' '}
+                      {configuredKeys.campaign_id_masked && (
+                        <span className="text-emerald-600 dark:text-emerald-400 font-mono">
+                          ({configuredKeys.campaign_id_masked})
+                        </span>
+                      )}
+                    </label>
+                    <input
+                      type="text"
+                      value={credInputs.campaign_id}
+                      onChange={(e) => setCredInputs((p) => ({ ...p, campaign_id: e.target.value }))}
+                      placeholder={
+                        configuredKeys.campaign_id_masked
+                          ? tr('Để trống nếu giữ Campaign ID đã lưu', 'Leave blank to keep saved Campaign ID')
+                          : tr('Nhập AccessTrade Campaign ID (tùy chọn)...', 'Enter AccessTrade Campaign ID (optional)...')
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                    />
+                  </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">
                       Shopee Affiliate ID{' '}
@@ -1335,22 +1373,22 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                       </td>
                       <td className="py-2.5 px-3">
                         <div className="font-extrabold text-emerald-600 dark:text-emerald-400 truncate">
-                          {Number(row.listed_price_vnd || 0).toLocaleString()}đ
+                          {formatVnd(row.listed_price_vnd)}
                         </div>
                         {Number(row.original_price_vnd || 0) > Number(row.listed_price_vnd || 0) && (
                           <div className="text-[10px] text-slate-400 line-through truncate">
-                            {Number(row.original_price_vnd).toLocaleString()}đ
+                            {formatVnd(row.original_price_vnd)}
                           </div>
                         )}
                       </td>
                       <td className="py-2.5 px-3">
                         <div className="truncate text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                          HH: {Number(row.commission_pct ?? 0)}%
+                          {tr('HH', 'Comm')}: {Number(row.commission_pct ?? 0)}%
                         </div>
                         {row.video_live_deal_url ? (
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold text-violet-600 dark:text-violet-400 truncate">
                             <Video className="w-3 h-3 shrink-0" />
-                            -{Number(row.video_live_discount_vnd || 0).toLocaleString()}đ
+                            -{formatVnd(row.video_live_discount_vnd)}
                           </span>
                         ) : (
                           <span className="text-[10px] text-slate-400">—</span>
@@ -1430,11 +1468,11 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                       <td className="py-2.5 px-3">
                         <div className="font-bold text-emerald-600 dark:text-emerald-400 truncate">
                           {v.discount_type === 'PERCENT'
-                            ? `${v.discount_value}% (max ${Number(v.max_discount_vnd || 0).toLocaleString()}đ)`
-                            : `-${Number(v.discount_value || 0).toLocaleString()}đ`}
+                            ? `${v.discount_value}% (max ${formatVnd(v.max_discount_vnd)})`
+                            : `-${formatVnd(v.discount_value)}`}
                         </div>
                         <div className="text-[10px] text-slate-500 truncate">
-                          Min: {Number(v.min_order_vnd || 0).toLocaleString()}đ
+                          Min: {formatVnd(v.min_order_vnd)}
                         </div>
                       </td>
                       <td className="py-2.5 px-3 text-right">
@@ -1517,7 +1555,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
               required
               value={offerForm.title}
               onChange={(e) => setOfferForm((p) => ({ ...p, title: e.target.value }))}
-              placeholder="Tai nghe Bluetooth Anker Soundcore R50i NC"
+              placeholder={tr('Tai nghe Bluetooth Anker Soundcore R50i NC', 'Anker Soundcore R50i NC Wireless Earbuds')}
               className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
             />
           </div>
@@ -1531,7 +1569,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
               required
               value={offerForm.normalized_keywords}
               onChange={(e) => setOfferForm((p) => ({ ...p, normalized_keywords: e.target.value }))}
-              placeholder="anker soundcore r50i nc tai nghe bluetooth"
+              placeholder={tr('anker soundcore r50i nc tai nghe bluetooth', 'anker soundcore r50i nc wireless earbuds')}
               className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
             />
           </div>
@@ -1654,13 +1692,19 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                 onChange={(e) =>
                   setVoucherForm((p) => ({
                     ...p,
-                    platform: e.target.value === 'TIKTOK' ? 'TIKTOK' : 'SHOPEE',
+                    platform:
+                      e.target.value === 'ALL'
+                        ? 'ALL'
+                        : e.target.value === 'TIKTOK'
+                        ? 'TIKTOK'
+                        : 'SHOPEE',
                   }))
                 }
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
               >
                 <option value="SHOPEE">SHOPEE</option>
                 <option value="TIKTOK">TIKTOK</option>
+                <option value="ALL">{tr('Tất cả (SHOPEE + TIKTOK)', 'ALL (Shopee + TikTok)')}</option>
               </select>
             </div>
             <div>
@@ -1683,7 +1727,10 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
               required
               value={voucherForm.title}
               onChange={(e) => setVoucherForm((p) => ({ ...p, title: e.target.value }))}
-              placeholder="Giảm 15% tối đa 50.000đ đơn từ 99.000đ"
+              placeholder={tr(
+                'Giảm 15% tối đa 50.000đ đơn từ 99.000đ',
+                '15% OFF up to 50,000 VND on orders from 99,000 VND'
+              )}
               className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
             />
           </div>
@@ -1702,7 +1749,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
               >
                 <option value="PERCENT">%</option>
-                <option value="FIXED">VNĐ</option>
+                <option value="FIXED">{tr('VNĐ', 'VND')}</option>
               </select>
             </div>
             <div>
