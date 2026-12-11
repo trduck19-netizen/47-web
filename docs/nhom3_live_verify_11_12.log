@@ -1,0 +1,13 @@
+[NHOM3-LIVE-VERIFY] UTC=2026-12-11T14:13:25.458Z SHOP=https://universal-mall-shop.pages.dev ADMIN=https://admin-universal-mall.pages.dev
+SYNC_BEFORE bytes=1105417 kib=1079.51 coldMs=1334 warmMs=149 games=593 cacheControl="public, max-age=0, must-revalidate" cdnCacheControl="no-store"
+SYNC_AFTER=PASS coldBytes=192604 coldKiB=188.09 coldMs=1184 warm1Ms=115 warm2Ms=143 games=0 gamesOmitted=true cacheControl="public, max-age=60, stale-while-revalidate=300" cdnCacheControl="public, max-age=60, stale-while-revalidate=300" syncCache=HIT xBuildId=3497934
+SYNC_INCLUDE_GAMES=PASS bytes=1105469 kib=1079.56 games=593
+SHOP_HEALTH=PASS status=200 d1Ms=10 kvMs=7 build=3497934
+ADMIN_HEALTH=PASS status=200 d1Ms=10 kvMs=4 build=3497934
+WORKER_HEALTH=PASS status=200
+STOREFRONT_CDP_VI=PASS overflowPx=0 bodyLen=4098 consoleErrors=0
+STOREFRONT_CDP_EN=PASS overflowPx=0 bodyLen=4085 consoleErrors=0
+RATE_LIMIT_BURST_429=PASS attempts=66 status=429 retryAfter=8 limit=30 scope=ip
+HEALTH_EXEMPT_AFTER_BURST=PASS status=200
+PINE_GAME_STORE_AFTER=ACTIVE
+NHOM3_LIVE_VERIFY_EXIT=0
