@@ -1,0 +1,62 @@
+# TypeScript Per-File Diff-Zero & Ratchet Audit Log
+TIMESTAMP_UTC=2026-12-11T17:45:47.824Z
+MODE=verify-only
+HEAD_SHA=a62c624
+PREV_BASELINE_SHA=00a5647
+COMMIT_RANGE=00a5647..a62c624
+COMMITS_IN_RANGE=2
+  - a62c624 fix(audit): remediate 34 platform findings + 8 cold-review items across Edge guard, D1/DealHunter/Seller, Migration 0087 & 6-locale UI
+  - 8b85bce docs(release): record 00a5647 Shopee-standard Storefront UI facelift report, Cold Review, TSC ratchet (1558), live 6-locale CDP pixels & WebP evidence [skip ci]
+PREV_MAX_TOTAL=1558
+CURRENT_TOTAL=1558
+NEW_MAX_TOTAL=1558
+DELTA_VS_PREV=0
+CHECKED_CHANGED_TS_FILES=42
+PER_FILE_DIFF_ZERO_PASSED=true
+RATCHET_GATE_PASSED=true
+CAN_RATCHET_DOWN=false
+PER_FILE_BREAKDOWN:
+  - functions/_worker.ts: 128 -> 128 (delta=+0, inBaseline=true)
+  - functions/api/admin/d1-guard.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/admin/seller-config.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/admin/sellers/[id]/approve.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/deal-hunter/my-cashback.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/seller/index.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/sync.ts: 60 -> 60 (delta=+0, inBaseline=true)
+  - functions/api/webhooks/deal-hunter/[provider].ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/d1_billing_guard_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/deal_hunter_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/edge_rate_limit_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/marketplace_service.ts: 5 -> 5 (delta=+0, inBaseline=true)
+  - functions/services/mission_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/scam_risk_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_admin_and_user_api_rbac.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_catalog_epoch_sync.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_d1_billing_kill_switch.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_deal_hunter_multi_platform.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_hau_kiem_66dfb63.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_hau_kiem_a3f59aa.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_post_55979bb_full_closure.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_post_65e387c_refund_shipping_fixes.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_post_audit_73afb96_2981b5b.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_pr3_kpi_inventory_auth_ui.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_seller_auto_approve.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_shopee_ui_facelift.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_storefront_6_languages.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_sync_ratelimit_health.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/admin/components/AdminSidebar.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/admin/modules/AutomationCenterModule.tsx: 7 -> 7 (delta=+0, inBaseline=true)
+  - src/admin/modules/D1BillingGuardCard.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/admin/modules/SellerMarketplaceConfigPanel.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/admin/modules/SellerModerationModule.tsx: 12 -> 12 (delta=+0, inBaseline=true)
+  - src/admin/services/adminDataService.ts: 36 -> 36 (delta=+0, inBaseline=true)
+  - src/components/ProductDetailModal.tsx: 12 -> 12 (delta=+0, inBaseline=true)
+  - src/components/StoreView.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/UserProfileModal.tsx: 16 -> 16 (delta=+0, inBaseline=true)
+  - src/components/mall/UniversalMallView.tsx: 24 -> 24 (delta=+0, inBaseline=true)
+  - src/config/sellerIndustries.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/services/dataService.ts: 37 -> 37 (delta=+0, inBaseline=true)
+  - src/utils/productPackageUtils.ts: 10 -> 10 (delta=+0, inBaseline=true)
+  - workers/d1-billing-guard-worker.ts: 0 -> 0 (delta=+0, inBaseline=false)
+NOTE=verify-only mode: scripts/tsc-baseline.json unchanged
+TSC_RATCHET_EXIT=0

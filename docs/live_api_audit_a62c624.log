@@ -1,0 +1,13 @@
+# Live Remediation Contract Probes — SHA a62c624 | UTC=2026-12-11T17:42:19.926Z
+[PASS] CRON_WORKER_HEALTH | HTTP=200 body={"ok":true,"worker":"d1-billing-guard-worker","kv_bound":true,"d1_bound":true,"analytics_token_configured":true,"cron_secret_configured":tru
+[PASS] SHOP_HEALTH | HTTP=200 X-Build-Id=a62c624 d1_ok=true kv_ok=true d1_ms=5 kv_ms=0
+[PASS] ADMIN_HEALTH | HTTP=200 X-Build-Id=a62c624 d1_ok=true kv_ok=true d1_ms=14 kv_ms=0
+[PASS] SYNC_PUBLIC_HEADERS_P2_7 | HTTP=200 bytes=192604 games_omitted=true X-Build-Id=a62c624 Vary="Authorization, X-Sync-Key, X-Admin-Key, X-Api-Key" Cache-Control="public, max-age=60, stale-while-revalidate=300" CDN-Cache-Control="no-store"
+[PASS] SYNC_INVALID_API_KEY_401_P1_2 | HTTP=401 Cache-Control="private, no-cache, no-store, must-revalidate" CDN-Cache-Control="no-store" body={"success":false,"code":"SYNC_UNAUTHORIZED","error":"Yêu cầu đăng nhập hoặc khóa bảo mật quản trị (Admin Token / X-Sync-
+[PASS] DEAL_HUNTER_UNSIGNED_WEBHOOK_401_LOW_1 | HTTP=401 body={"success":false,"code":"INVALID_WEBHOOK_SIGNATURE","error":"Thiếu header chữ ký xác thực Postback."}
+[PASS] MALL_LOGO_SVG_LOW_3 | HTTP=200 bytes=1174
+[PASS] INDEX_HTML_PRELOADER_AND_CSP_LOW_3 | HTTP=200 hasMallLogo=true hasInlineStyleDot=false
+[PASS] DEAL_HUNTER_NUMERIC_SHOPEE_TITLE_LOW_3 | HTTP=200 title=""
+PROBES_PASSED=9/9
+PROBES_FAILED=0
+LIVE_API_AUDIT_EXIT=0

@@ -567,13 +567,13 @@ SUMMARY: 32/32 checks passed.
 > node --import tsx --test scripts/tests/test_admin_reset_password.ts
 
 ▶ admin password reset and storefront login with shared configuration
-  ✔ requires admin authorization, a non-empty string password and configured pepper (22.5976ms)
-  ✔ reports no successful write for an absent member (0.4691ms)
-  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.8019ms)
-  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (15.4835ms)
-  ✔ only authorized operators see no-store deployment fingerprints (8.4011ms)
-  ✔ new member bootstrap still accepts its configured initial credentials (27.9593ms)
-✔ admin password reset and storefront login with shared configuration (110.0927ms)
+  ✔ requires admin authorization, a non-empty string password and configured pepper (25.3183ms)
+  ✔ reports no successful write for an absent member (0.5279ms)
+  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (17.1411ms)
+  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (21.5794ms)
+  ✔ only authorized operators see no-store deployment fingerprints (10.4684ms)
+  ✔ new member bootstrap still accepts its configured initial credentials (31.2654ms)
+✔ admin password reset and storefront login with shared configuration (126.4498ms)
 ℹ tests 7
 ℹ suites 0
 ℹ pass 7
@@ -581,7 +581,7 @@ SUMMARY: 32/32 checks passed.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 359.3568
+ℹ duration_ms 430.553
 
 > universal-commerce-platform@1.0.0 test:scam-risk
 > node --import tsx scripts/tests/test_scam_risk_dot1.ts
@@ -867,7 +867,7 @@ SUMMARY: 23 passed, 0 failed
   ✅ B1.2: CodeInventoryModule has zero productName.trim().toLowerCase() title fallbacks
   ✅ B2: Real product containing "Test" in title is preserved in /api/sync & migration 0032 while explicit markers are filtered
   ✅ B4.1: GET /api/api-keys returns capabilities matching actorRole (ADMIN=false vs SUPER_ADMIN/Master=true)
-  ✅ B4.2: Public GET /api/sync with invalid key omits private fields while protected POST /api/sync rejects with 401/403
+  ✅ B4.2: Public GET /api/sync omits private fields while invalid explicit keys reject with 401/403 on GET & POST
   ✅ B4.3: ApiKeysModule gates Master Key actions + ADMIN_FULL preset behind capabilities & shows conditional Cloudflare Secret notice
   ✅ B5.1: ApiKeysModule renders docCategory === "history" documentation panel (VI/EN)
   ✅ B5.2: CrawlerModule has 0 LaTeX \rightarrow literals and Rule 9 table-fixed w-full without min-w-[820/840px]
@@ -1408,8 +1408,9 @@ Summary: 5 passed, 0 failed
   ✅ [15] Cold-review R4: giveaways/claim no isAdmin bypass, orders/create replay blocked when payment OFF, balance oracle redacted when wallet_view OFF, gateway test-connection/transactions/fields gated
   ✅ [16] Tier-0 SSOT 24/24 parity (mission_service == ApiKeysModule) + Deal Hunter Tier-0/Tier-1 RBAC + pay-debt atomic db.batch() & Idempotency-Key
   ✅ [17] Manual SePay credit prevents ghost wallet_transactions row: fail-closed UI, canonical TX-MANUAL-${txId}, zero /api/sync pushback
+  ✅ [18] P1-9a: Hardcoded key_system_master ID never auto-elevates to OWNER_MASTER when scope is downgraded to MARKETPLACE_MANAGE
 
-🎉 Suite #60 PASSED (17/17 checks)!
+🎉 Suite #60 PASSED (18/18 checks)!
 
 > universal-commerce-platform@1.0.0 test:6lang
 > node --import tsx scripts/tests/test_storefront_6_languages.ts
@@ -1423,8 +1424,9 @@ Summary: 5 passed, 0 failed
   ✅ [5] formatUtils formats vi as 20.000đ without GMT suffix and en/zh/lo/th/ru as VND + Asia/Ho_Chi_Minh (GMT+7)
   ✅ [6] storefrontMultilangText performs 6-way selection and maps getSellerPortalHref strictly to /seller (vi) vs /en/seller (en, zh, lo, th, ru)
   ✅ [7] Edge SSR (_worker.ts) routes /zh/, /lo/, /th/, /ru/ storefront paths through renderSeoHtml (excluding /admin, /seller, static files) with localized <html lang> and 6 hreflang + x-default tags
+  ✅ [8] Post-00a5647 audit: zh/ru mistranslations removed, new namespaces symmetric across 6 locales, industry labels localized, i18n scanner scope extended
 
-🎉 Suite #61 PASSED (7/7 checks)!
+🎉 Suite #61 PASSED (8/8 checks)!
 
 
 > universal-commerce-platform@1.0.0 test:post-55979bb-closure
@@ -1618,8 +1620,12 @@ Summary: 13/13 checks passed.
   ✅ [14] Check 14 (P1-1): MANAGE_STOCK subaccount blocked 403, MARKETING allowed 200, USER_API_KEY blocked 403 on credential mutation, and GET returns admin_override & custom_split_pct
   ✅ [15] Check 15 (P1-2 & P2-2): All 4 Deal Hunter UI files enrolled in check-hardcoded-i18n.cjs, /san-gia canonical VI path & ?pkg= internal deep-links
   ✅ [16] Check 16 (P2-1 & P2-3): NaN numeric inputs return 400 (never 500), platform=ALL vouchers match Shopee & TikTok, and UI supports campaign_id/auto_settle_postback/ALL
+  ✅ [17] Check 17 (P1-6 & LOW-1): Webhook 2-phase lifecycle (PENDING->APPROVED/REJECTED, idempotent 200, conflict 409, immediate REJECT, settlement failure surfaced) & signature/64KB guards
+  ✅ [18] Check 18 (P1-7 & LOW-3): Clickless conversion honors SELLER_CUSTOM, admin_override core_cashback=false & mech_core_cashback=0; Shopee /product/<shop>/<item> never becomes numeric title
+  ✅ [19] Check 19 (P2-1): GET /api/deal-hunter/my-cashback enforces 60 req/60s D1 rate limit with Retry-After
+  ✅ [20] Check 20 (P2-9..11 & LOW-2): Migration 0087 6 composite indexes eliminate FULL_SCAN & TEMP_BTREE on storefront & Deal Hunter hot queries + standalone 0085/0086/0087 schema_migrations & 0086/0087 batch projection
 
-🎉 Suite #63 PASSED (16/16 checks)!
+🎉 Suite #63 PASSED (20/20 checks)!
 
 > universal-commerce-platform@1.0.0 test:seller-auto-approve
 > node --import tsx scripts/tests/test_seller_auto_approve.ts
@@ -1632,8 +1638,13 @@ Summary: 13/13 checks passed.
   ✅ [5] Risky shop (risk_score > 0), missing PEPPER_SALT (fail-closed), and REJECTED resubmission stay PENDING
   ✅ [6] Manual approve marks approval_mode=MANUAL and admin sellers list distinguishes AUTO vs MANUAL
   ✅ [7] Frontend Admin UI wires SUPER_ADMIN gate & 6-locale t(sellerAutoApprove.*) badges
+  ✅ [8] P1-8a: Block auto-approve when bank/phone missing, invalid/unlinked, or called via USER_API_KEY
+  ✅ [9] P1-8b: assessShopRisk propagates D1 read errors (fail-closed) so POST /api/seller stays PENDING on D1 outage
+  ✅ [10] P1-9b: getMarketplaceConfigStrict distinguishes READ_ERROR/CORRUPT_DATA and PUT /api/admin/seller-config aborts 503 without overwriting auto_approve_seller_enabled
+  ✅ [11] P1-10: SUSPENDED shop blocked 403, soft-deleted slug returns clean 409 (no raw SQLite 500), and atomic db.batch() blocks duplicate bank_account race 409
+  ✅ [12] P2-2: approve.ts preserves AUTO only for TRIAL(AUTO)->ACTIVE; clears auto_approved_* on manual approvals & REJECTED resubmits
 
-ALL SUITE #67 CHECKS PASSED (7/7)
+ALL SUITE #67 CHECKS PASSED (12/12)
 
 > universal-commerce-platform@1.0.0 test:d1-billing-kill-switch
 > node --import tsx scripts/tests/test_d1_billing_kill_switch.ts
@@ -1644,7 +1655,14 @@ ALL SUITE #67 CHECKS PASSED (7/7)
   ✅ [3] Edge 503 gate blocks public routes with 0 D1 queries while NEVER blocking Admin, /api/health, Auth, or static assets
   ✅ [4] Admin API /api/admin/d1-guard enforces Tier-0 D1_GUARD_MANAGE RBAC and supports FORCE_ON / FORCE_OFF override
   ✅ [5] Standalone cron worker /health and /run-now enforce CRON_SECRET and omit raw secrets
-=== Suite #68 COMPLETE: 5/5 passed ===
+  ✅ [6] P0-1 (H3-1): Admin host is NOT a blanket bypass and static extensions never exempt /api/* (0 D1 reads on bypass PoCs)
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+  ✅ [7] P0-2 (H3-2): signed inbound webhooks pass active kill switch while unsigned spoofed POSTs get 503 with 0 D1 prepares
+  ✅ [8] P1-4 (H3-4): getD1GuardConfig 3-state status + KV READ_ERROR/CORRUPT_DATA never disarm FORCE_ON
+  ✅ [9] P1-5 (H3-6): period rollover resets rows baseline (no stale tripped rows under new period) + billing_cycle_day 1..31 clamped per UTC month
+  ✅ [10] P2-4 (H3-5): PUT AUTO recomputes immediately against new trip threshold, and PUT never trusts a KV READ_ERROR default
+  ✅ [11] P2-5 (H3-7): cron /run-now requires CRON_SECRET >= 16 + strict Bearer + SHA-256 digest compare, returns 502 on analytics error; Admin POST & card fail visibly
+=== Suite #68 COMPLETE: 11/11 passed ===
 
 > universal-commerce-platform@1.0.0 test:sync-ratelimit-health
 > node --import tsx scripts/tests/test_sync_ratelimit_health.ts
@@ -1655,26 +1673,38 @@ ALL SUITE #67 CHECKS PASSED (7/7)
   ✅ [2] Edge Rate Limiter enforces IP, API key, and noip:pool limits with 429 + Retry-After while exempting /api/health & /api/admin/*
   ✅ [3] /api/health verifies D1 + KV guard (200 healthy, 503 degraded) without leaking secrets
   ✅ [4] Cron health monitor alerts on >= 2 consecutive failures and notifies on recovery
-=== Suite #69 COMPLETE: 4/4 passed ===
+  ✅ [5] P1-1a (H4-1 / ISSUE-412): only CF-Connecting-IP is trusted; rotating X-Forwarded-For consumes shared noip:pool first
+  ✅ [6] P1-1b (H4-1): 10,000 bogus X-Api-Key buckets can NEVER evict an active POST /api/auth/login 429 block (isolated LRU stores)
+  ✅ [7] P1-2 (H4-2): ONE unified per-IP ceiling on GET /api/sync; invalid explicit credentials -> 401/403 BEFORE catalog D1 reads; fresh/no-cache ignored for anonymous
+  ✅ [8] P1-3 (H3-8 + H4-3a): /api/health is rate-limited (60/min/IP), uses cached kill-switch read, skips D1 while kill switch active, memoizes healthy probe
+  ✅ [9] P2-6 (H4-3b): Edge sliding-window policies cover auth writes, /api/auth/me, POST /api/sync, deal-hunter, orders, giveaways claim, vouchers redeem and /api/ai/* (admin & webhooks exempt)
+  ✅ [10] P2-7 (H4-4): every GET /api/sync carries Vary on credential headers, CDN-Cache-Control: no-store, and the whole non-public branch is private/no-store
+  ✅ [11] P2-8 (H4-5): client services recognize admin-universal-mall, hydrate games via /api/games when games_omitted, and handle 401/403 cleanly
+=== Suite #69 COMPLETE: 11/11 passed ===
 
 > universal-commerce-platform@1.0.0 test:shopee-ui-facelift
 > node --import tsx scripts/tests/test_shopee_ui_facelift.ts
 
 
-=== Suite #67: Shopee-Standard Storefront UI Facelift (PC 1366x768 & Mobile 390x844) ===
+=== Suite #70: Shopee-Standard Storefront UI Facelift (PC 1366x768 & Mobile 390x844) ===
   ✅ [1] public/mall-logo.svg (< 4 KB, valid SVG, zero CODE GAME) & UniversalMallView harmonized header + dummy "Test" filter + unwrapped /store
   ✅ [2] StoreView & ProductCard remove duplicate search input, expose Shopee sort bar, separate fulfillmentBadge from Heart overlay & preserve E2E testids
   ✅ [3] ProductDetailModal enforces 3-Block Grid (Gallery order-1 -> Purchase order-2 -> Details order-3), Package Selector before CTA, Hook order & Mobile Chat CTA
   ✅ [4] FloatingAnnouncement cyber theme adapts to Light Mode retail palette, 0 conflicting CSS position classes & 0 overflow-x masking
   ✅ [5] All 11 new Shopee UI Facelift i18n keys resolve across all 6 locales (vi, en, zh, lo, th, ru) with 0 VI leaks & authentic native scripts
+  ✅ [6] P1-11 & P2-12: groupStoreProductsByGame aggregates child stock & max(created_at) (behavioral)
+  ✅ [7] P1-11 & P2-12: StoreView uses getProductTotalStock + catalog-order tie-break (source contract)
+  ✅ [8] P1-13 & LOW-3: mobile bell hit-area, /san-gia pb-20, /mall-logo.svg splash & sidebar (source contract)
+  ✅ [9] P2-13 & P2-14: ProductDetailModal seller-id normalization, CTA min-w-0 & true packages.length (source contract)
+  ✅ [10] P2-16: /a-z icon fallback & routing to store only when the game has products (source contract)
 
-🎉 Suite #67 PASSED (5/5 checks)!
+🎉 Suite #70 PASSED (10/10 checks)!
 
 
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-11T15:27:44.716Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-11T17:37:29.168Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -1701,7 +1731,7 @@ Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
 > node scripts/tests/e2e_wrangler_trust_visual.mjs
 
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-11T15:28:00.466Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-11T17:37:46.247Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -1767,7 +1797,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7895:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:505:55)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:545:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:481:17)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
     at async main (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:467:3) {
@@ -1783,7 +1813,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7895:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:505:55)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:545:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:638:17)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
     at async main (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:625:3) {
@@ -1797,8 +1827,8 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7895:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:505:55)
-    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:705:20)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:545:55)
+    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:706:20)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
     at async main (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:698:3) {
   code: 'ERR_SQLITE_ERROR',
@@ -1811,7 +1841,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7895:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:505:55)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:545:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:515:17)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:510:3) {
@@ -1826,7 +1856,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7895:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:505:55)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:545:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:529:17)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:523:3) {
@@ -1841,7 +1871,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7895:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:505:55)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:545:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:544:17)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:539:3) {
@@ -1858,7 +1888,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7895:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:505:55)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:545:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:561:17)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:552:3) {
@@ -1884,12 +1914,12 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:638:19)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:605:3)
-[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797002753804
+[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797010526635
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7895:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:505:55)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:545:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:863:23)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:841:3) {
@@ -1904,7 +1934,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7895:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:505:55)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:545:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:894:24)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:841:3) {
@@ -1918,8 +1948,8 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7895:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:505:55)
-    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:921:24)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:545:55)
+    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:935:27)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:841:3) {
   code: 'ERR_SQLITE_ERROR',
@@ -1928,13 +1958,13 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 }
 [loadAllGiveawaysD1 error] no such table: giveaway_codes
 [Migration 0044 schema fixes error] Error: no such table: seller_disputes
-    at Object.run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:281:26)
+    at Object.run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:284:26)
     at <anonymous> (<CLEAN_WORKTREE>\functions\services\d1_service.ts:3028:12)
     at async ensureSchemaUpgrades (<CLEAN_WORKTREE>\functions\services\d1_service.ts:6039:27)
     at async onRequestGet (<CLEAN_WORKTREE>\functions\api\admin\orders\index.ts:610:5)
-    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:703:23)
+    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:706:23)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:48:5)
-    at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:671:3) {
+    at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:674:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -1942,13 +1972,13 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Heal tx error] table wallet_transactions has no column named member_email
 [Heal order error] table orders has no column named balance_before
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_codes
-    at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:272:29)
+    at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:275:29)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7895:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:505:55)
-    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:772:21)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:545:55)
+    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:775:21)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:48:5)
-    at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:671:3) {
+    at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:674:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -1968,33 +1998,33 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Heal tx error] table wallet_transactions has no column named member_email
 [Heal order error] table orders has no column named product_id
 [Multi Seller Order Pay Core Error] Error: INJECTED_PHASE3_MID_BATCH_FAILURE
-    at Object.onStatement (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:688:17)
-    at Object.run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:488:42)
-    at Object.batch (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:522:35)
+    at Object.onStatement (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:690:17)
+    at Object.run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:490:42)
+    at Object.batch (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:524:35)
     at async runPhase3Fulfill (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:852:9)
     at async onRequestPost (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:1469:14)
-    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:694:21)
+    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:696:21)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
-    at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:682:3)
+    at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:684:3)
 [Multi Seller Order Pay Core Error] Error: RESERVED_CODE_STATE_CONFLICT: code sc_1 is no longer RESERVED
     at runPhase3Fulfill (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:703:23)
     at async onRequestPost (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:1469:14)
-    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:711:25)
+    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:713:25)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
-    at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:682:3)
+    at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:684:3)
 [recordLedgerTransaction error] Error: INJECTED_PHASE4_HOLD_LEDGER_FAIL
-    at Object.onStatement (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:730:17)
-    at Object.run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:488:42)
-    at Object.batch (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:522:35)
-    at async recordLedgerTransaction (<CLEAN_WORKTREE>\functions\services\marketplace_service.ts:671:5)
+    at Object.onStatement (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:732:17)
+    at Object.run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:490:42)
+    at Object.batch (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:524:35)
+    at async recordLedgerTransaction (<CLEAN_WORKTREE>\functions\services\marketplace_service.ts:726:5)
     at async finalizeHoldAndSettle (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:516:27)
     at async runPhase3Fulfill (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:923:14)
     at async onRequestPost (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:1469:14)
-    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:736:18)
+    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:738:18)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
-    at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:724:3)
+    at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:726:3)
 [Migration 0044 schema fixes error] Error: no such table: seller_disputes
-    at Object.run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:489:26)
+    at Object.run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:491:26)
     at <anonymous> (<CLEAN_WORKTREE>\functions\services\d1_service.ts:3028:12) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
@@ -2003,14 +2033,14 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Heal tx error] table wallet_transactions has no column named description
 [Heal order error] table orders has no column named product_id
 [loadAllStoreProductsD1 seller_products error] Error: no such column: sp.industry_id
-    at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:483:29)
+    at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:485:29)
     at async Promise.all (index 2)
     at async loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7928:104)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:505:55)
-    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1299:17)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:545:55)
+    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1301:17)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
-    at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1291:3) {
+    at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1293:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -2020,13 +2050,13 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Sync D1 SepayTx Err] INJECTED_SEPAY_TX_ERR
 [Sync D1 Seller Orders Join Err, fallback simple SELECT *] no such column: sp.delivery_type
 [searchUnified games error] Error: no such column: banner_url
-    at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:483:29)
+    at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:485:29)
     at runGamesSearch (<CLEAN_WORKTREE>\functions\services\search_service.ts:461:14)
     at async Promise.all (index 1)
     at async searchUnified (<CLEAN_WORKTREE>\functions\services\search_service.ts:487:3)
-    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1322:23)
+    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1324:23)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
-    at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1314:3) {
+    at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1316:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -2066,7 +2096,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
   errcode: 1,
   errstr: 'SQL logic error'
 }
-[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797002766094_17726abb2f9e03c6 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
+[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797010540639_28851bfaf26f5dbb WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_03 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
 [DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwr_m4_03 WATCH_NOTIFY_BATCH_AND_VERIFY_READ_FAILED SQLITE_BUSY: raw_internal_stack_should_not_leak_write
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_01 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
@@ -2077,6 +2107,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [DigitalWatch] Failed reading cron sweep cursor: INJECTED_CURSOR_READ_D1_ERROR
 [DigitalWatch] Failed persisting cron sweep cursor: INJECTED_CURSOR_WRITE_D1_ERROR
 [Tombstones] Error reading tombstones: no such column: delete_reason
+[Tombstones] Error reading tombstones: no such column: delete_reason
 [PeerMarket] Strict D1 config write threw: INJECTED_D1_WRITE_DENIED
 [PeerMarket] Failed reading config from system_settings: INJECTED_POST_WRITE_READ_FAULT
 [Migration 0073_purge_unverified_sepay_and_orphan_carts error] INJECTED_CART_DELETE_FAILURE
@@ -2085,24 +2116,26 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [d1_ip_rate_limit] bucket consume failed (fail-closed 503): SIMULATED_D1_RATE_LIMIT_FAULT
 [d1_ip_rate_limit] bucket consume failed (fail-closed 503): simulated D1 read timeout
 DataService processing error: ReferenceError: localStorage is not defined
-    at DataService.processData (<CLEAN_WORKTREE>\src\services\dataService.ts:1183:26)
+    at DataService.processData (<CLEAN_WORKTREE>\src\services\dataService.ts:1220:26)
     at new DataService (<CLEAN_WORKTREE>\src\services\dataService.ts:155:10)
-    at <anonymous> (<CLEAN_WORKTREE>\src\services\dataService.ts:5211:28)
+    at <anonymous> (<CLEAN_WORKTREE>\src\services\dataService.ts:5248:28)
     at ModuleJob.run (node:internal/modules/esm/module_job:437:25)
     at async node:internal/modules/esm/loader:639:26
     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
 Error initializing AdminDataService: ReferenceError: localStorage is not defined
     at AdminDataService.init (<CLEAN_WORKTREE>\src\admin\services\adminDataService.ts:366:29)
     at new AdminDataService (<CLEAN_WORKTREE>\src\admin\services\adminDataService.ts:270:10)
-    at <anonymous> (<CLEAN_WORKTREE>\src\admin\services\adminDataService.ts:6846:33)
+    at <anonymous> (<CLEAN_WORKTREE>\src\admin\services\adminDataService.ts:6896:33)
     at ModuleJob.run (node:internal/modules/esm/module_job:437:25)
     at async node:internal/modules/esm/loader:639:26
     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
 [seller-telegram-bot] st:cancel failed to clear owner session: { seller_id: 'sel_s62', error: 'SIMULATED_D1_SESSION_DELETE_FAULT' }
 [AI log write warning] SIMULATED_AI_LOGS_WRITE_FAIL
+[SePay Webhook] Rejected request: webhook secret not configured { code: 'SEPAY_WEBHOOK_NOT_CONFIGURED', windowCount: 1 }
+[Telegram Webhook] Rejected request: webhook secret not configured { code: 'TELEGRAM_WEBHOOK_NOT_CONFIGURED', windowCount: 1 }
 [loadAllGiveawaysD1 error] clm is not defined
 [loadAllGiveawaysD1 error] clm is not defined
 
 ---
-VERIFIED_SHA=00a5647 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-11T15:24:59.751Z FINISHED_AT=2026-12-11T15:28:25.455Z
+VERIFIED_SHA=a62c624 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-11T17:34:33.624Z FINISHED_AT=2026-12-11T17:38:10.311Z
 FULL_SUITE_EXIT=0

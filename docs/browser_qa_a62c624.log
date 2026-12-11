@@ -1,0 +1,30 @@
+# Live 34-Finding Remediation Wave Browser QA & Pixel Audit (SHA=a62c624)
+TIMESTAMP_UTC=2026-12-11T17:43:47.517Z
+SHOP_ORIGIN=https://universal-mall-shop.pages.dev
+ADMIN_ORIGIN=https://admin-universal-mall.pages.dev
+BROWSER_TOOL_NOTE=Chrome DevTools MCP unavailable in worker session; verified directly via real Headless Chrome CDP (chrome.exe) against live production URLs.
+[PASS 1] Mobile 390x844 `/` P1-13 mall-notifications-btn visible (>=44x44 hit box) & opens #mall-notif-popover -> {"found":true,"display":"flex","position":"relative","w":32,"h":32,"hitW":44,"hitH":44,"cx":276,"cy":18,"hitMatch":true,"overflowPx":0,"brokenCount":0,"popoverOpened":true}
+SCREENSHOT_SAVED={"fileName":"live_a62c624_mobile_bell_popover_390x844.webp","bytes":94652,"kib":92.43}
+[PASS 2] Mobile 390x844 `/store` P1-11 inStockOnly filter works & 0 overflow -> {"hasSortBar":true,"hasInStockBtn":true,"beforeCards":3,"afterCards":3,"overflowPx":0,"afterOverflow":0,"broken":0}
+[PASS 3] Desktop 1366x768 `ProductDetailModal` P2-14 3 flex-1 min-w-0 CTA buttons 0px overflow & accurate package count -> {"open":true,"pkgOptionButtons":0,"displayedPkgCount":1,"pkgSnippet":"Chọn gói sản phẩm: 1 gói có sẵn Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP Hàng Số Giao mã tự động • Đã bán: 0 9đ Cò","hasMinW0":true,"maxBtnOverflowPx":0,"maxScrollOverflowPx":4,"pageOverflowPx":0}
+SCREENSHOT_SAVED={"fileName":"live_a62c624_modal_cta_pc_1366x768.webp","bytes":53552,"kib":52.3}
+[PASS 4] Desktop 1366x768 `/zh/store` P2-15 0 "老虎机" / 0 "0 年代" / localized industry label -> {"htmlLang":"zh","hasSlotMachine":false,"hasZeroEra":false,"hasViIndustry":false,"hasZhIndustry":true,"overflowPx":0,"broken":0}
+SCREENSHOT_SAVED={"fileName":"live_a62c624_zh_store_pc_1366x768.webp","bytes":75140,"kib":73.38}
+[PASS 5] Desktop 1366x768 `/zh/store` ProductDetailModal CR-P2-1 0 VI industry leak & 0 mistranslation -> {"open":true,"modalLeaksViIndustry":false,"modalHasZhIndustry":true,"modalHasSlotMachine":false,"modalHasZeroEra":false,"overflowPx":0}
+SCREENSHOT_SAVED={"fileName":"live_a62c624_zh_modal_1366x768.webp","bytes":50866,"kib":49.67}
+[PASS 6] Desktop 1366x768 /en/store (EN) localized & 0 overflow / 0 broken images -> {"htmlLang":"en","hasViIndustry":false,"hasRuZeroC":false,"overflowPx":0,"broken":0,"sortBarText":"Sort by Popular Latest Top Sales Price In Stock"}
+[PASS 7] Desktop 1366x768 /lo/store (LO) localized & 0 overflow / 0 broken images -> {"htmlLang":"lo","hasViIndustry":false,"hasRuZeroC":false,"overflowPx":0,"broken":0,"sortBarText":"ຈັດລຽງຕາມ ຍອດນິຍົມ ໃໝ່ລ່າສຸດ ຂາຍດີ ລາຄາ ມີສິນຄ້າ"}
+[PASS 8] Desktop 1366x768 /th/store (TH) localized & 0 overflow / 0 broken images -> {"htmlLang":"th","hasViIndustry":false,"hasRuZeroC":false,"overflowPx":0,"broken":0,"sortBarText":"เรียงโดย ยอดนิยม ล่าสุด ขายดี ราคา มีสินค้า"}
+[PASS 9] Desktop 1366x768 /ru/store (RU) localized & 0 overflow / 0 broken images -> {"htmlLang":"ru","hasViIndustry":false,"hasRuZeroC":false,"overflowPx":0,"broken":0,"sortBarText":"Сортировка Популярные Новинки Хиты продаж Цена В наличии"}
+SCREENSHOT_SAVED={"fileName":"live_a62c624_ru_store_1366x768.webp","bytes":77098,"kib":75.29}
+[PASS 10] Desktop 1366x768 `/san-gia` LOW-3 pb-20 spacing & non-numeric Shopee fallback -> {"hasShell":true,"paddingBottomPx":80,"hasBareNumericTitle":false,"overflowPx":0}
+SCREENSHOT_SAVED={"fileName":"live_a62c624_san_gia_pc_1366x768.webp","bytes":64140,"kib":62.64}
+[PASS 11] Desktop 1366x768 `/a-z` P2-16 game directory tiles clean & 0 broken images -> {"tileCount":593,"overflowPx":0,"broken":0}
+SCREENSHOT_SAVED={"fileName":"live_a62c624_az_directory_pc_1366x768.webp","bytes":77278,"kib":75.47}
+[PASS 12] Live CDN `zh-BPDlD7dV.js` chunk contains P1-12 userProfile + P2-15 sellerIndustries & 0 老虎机/0 年代 -> {"status":200,"bytes":278967,"hasUserProfile":true,"hasZhIndustry":true,"hasSlotMachine":false,"hasZeroEra":false,"resourcesLoaded":223}
+[PASS 13] Laptop 1280x720 `admin-universal-mall.pages.dev/admin` clean render, 0px overflow, 0 /logo.webp -> {"pathname":"/admin","textLen":303,"overflowPx":0,"broken":0,"hasLegacyLogoWebp":false,"logoImgs":[]}
+SCREENSHOT_SAVED={"fileName":"live_a62c624_admin_gate_1280x720.webp","bytes":20318,"kib":19.84}
+CONSOLE_ERRORS=0
+CHECKS_PASSED=13/13
+SCREENSHOTS_COUNT=8
+BROWSER_QA_EXIT=0

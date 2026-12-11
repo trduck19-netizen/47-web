@@ -1,0 +1,19 @@
+
+ ⛅️ wrangler 4.163.0 (update available 4.173.1)
+───────────────────────────────────────────────
+Total Upload: 42.29 KiB / gzip: 11.43 KiB
+Your Worker has access to the following bindings:
+Binding                                                           Resource                  
+env.D1_GUARD_KV (1c5de505482449d7b0ce2097d9e8028c)                KV Namespace              
+env.DB (47webdanganh)                                             D1 Database               
+env.CF_ACCOUNT_ID ("9e6387498b4b3426ea4bd7656ff5142d")            Environment Variable      
+env.SHOP_ORIGIN ("https://universal-mall-shop.pages.dev")         Environment Variable      
+env.ADMIN_ORIGIN ("https://admin-universal-mall.pages.dev")       Environment Variable      
+
+Uploaded d1-billing-guard-worker (3.05 sec)
+Deployed d1-billing-guard-worker triggers (0.87 sec)
+  https://d1-billing-guard-worker.synqpe.workers.dev
+  schedule: */15 * * * *
+Current Version ID: 9f846ef7-bea0-4da0-8a76-35e38493152e
+
+WORKER_DEPLOY_EXIT=0
