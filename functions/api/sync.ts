@@ -282,6 +282,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                       request.headers.get('Pragma')?.includes('no-cache') ||
                       url.searchParams.has('nocache') ||
                       url.searchParams.has('fresh');
+    const includeGames =
+      authorized ||
+      url.searchParams.get('include_games') === '1' ||
+      url.searchParams.get('include_games') === 'true';
 
     // Public allowed keys for unauthenticated queries
     // NOTE: 'wcg_master_state_v4' and 'wcg_admin_giveaways_v4' are STRICTLY EXCLUDED
@@ -448,23 +452,25 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const nowMs = Date.now();
     const isPublicCacheable = !authorized && !isNoCache;
     const reqEpoch = request.headers.get('X-Internal-Catalog-Epoch') || '';
+    const cacheEpochKey = reqEpoch ? `${reqEpoch}:g=${includeGames ? '1' : '0'}` : '';
     const PUBLIC_CACHE_TTL_MS = 300000;
 
-    if (isPublicCacheable && reqEpoch) {
-      // 1. Isolate in-memory cache (CHỈ HIT khi epoch khớp 100%)
+    if (isPublicCacheable && cacheEpochKey) {
+      // 1. Isolate in-memory cache (CHỈ HIT khi epoch + includeGames khớp 100%)
       if (
         globalScope.__wcg_public_sync_cache &&
-        globalScope.__wcg_public_sync_cache.epoch === reqEpoch &&
+        globalScope.__wcg_public_sync_cache.epochKey === cacheEpochKey &&
         nowMs - globalScope.__wcg_public_sync_cache.cachedAt < PUBLIC_CACHE_TTL_MS
       ) {
         return new Response(globalScope.__wcg_public_sync_cache.bodyStr, {
           headers: {
             ...CORS_HEADERS,
-            'Cache-Control': 'public, max-age=0, must-revalidate',
-            'CDN-Cache-Control': 'no-store',
+            'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+            'CDN-Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
             'X-Catalog-Epoch': reqEpoch,
             'X-Server-Time': new Date().toISOString(),
             'X-Cache-Status': 'HIT-ISOLATE',
+            'X-Sync-Cache': 'HIT',
             'cf-cache-status': 'HIT',
           },
         });
@@ -504,8 +510,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             env.DB,
             [
               'wcg_master_state_v4',
-              'wcg_admin_games_v5',
-              'wcg_admin_games_v4',
+              ...(includeGames ? ['wcg_admin_games_v5', 'wcg_admin_games_v4'] : []),
               'wcg_admin_free_codes_v5',
               'wcg_admin_free_codes_v4',
               'wcg_admin_custom_free_codes_v1',
@@ -882,7 +887,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       success: true,
       timestamp: masterState.timestamp || new Date().toISOString(),
       serverTime: new Date().toISOString(),
-      games: (() => {
+      games_omitted: !includeGames,
+      games_endpoint: '/api/games',
+      games: includeGames ? (() => {
         const rawGames = (Array.isArray(d1Settings['wcg_admin_games_v5']) && d1Settings['wcg_admin_games_v5'].length > 0)
           ? d1Settings['wcg_admin_games_v5']
           : (Array.isArray(d1Settings['wcg_admin_games_v4']) && d1Settings['wcg_admin_games_v4'].length > 0)
@@ -968,7 +975,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           }).catch(() => {});
         }
         return filterOutTombstones(normalized, 'game', tombstonesMap, (g: any) => ({ id: g?.id, slug: g?.slug }));
-      })(),
+      })() : [],
       freeCodes: authorized ? (() => {
         const d1Fc = (Array.isArray(d1Settings['wcg_admin_free_codes_v5']) && d1Settings['wcg_admin_free_codes_v5'].length > 0)
           ? d1Settings['wcg_admin_free_codes_v5']
@@ -1592,8 +1599,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     const bodyStr = JSON.stringify(responsePayload);
-    if (!authorized && !isNoCache && reqEpoch) {
+    if (!authorized && !isNoCache && cacheEpochKey) {
       globalScope.__wcg_public_sync_cache = {
+        epochKey: cacheEpochKey,
         epoch: reqEpoch,
         bodyStr,
         cachedAt: nowMs,
@@ -1604,12 +1612,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       headers: {
         ...CORS_HEADERS,
         'Cache-Control': isPublicCacheable
-          ? 'public, max-age=0, must-revalidate'
+          ? 'public, max-age=60, stale-while-revalidate=300'
           : 'no-cache, no-store, must-revalidate',
-        'CDN-Cache-Control': 'no-store',
+        'CDN-Cache-Control': isPublicCacheable
+          ? 'public, max-age=60, stale-while-revalidate=300'
+          : 'no-store',
         ...(reqEpoch ? { 'X-Catalog-Epoch': reqEpoch } : {}),
         'X-Server-Time': new Date().toISOString(),
         'X-Cache-Status': isPublicCacheable ? 'MISS' : 'BYPASS',
+        'X-Sync-Cache': isPublicCacheable ? 'MISS' : 'BYPASS',
       },
     });
 

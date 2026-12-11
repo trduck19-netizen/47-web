@@ -12,6 +12,7 @@ import { sendTelegramMessageDetailed } from './telegram_service';
 export const D1_GUARD_STATE_KEY = 'd1_kill_switch_v1';
 export const D1_GUARD_CONFIG_KEY = 'd1_guard_config_v1';
 export const D1_GUARD_ALERT_STATE_KEY = 'd1_guard_alert_state_v1';
+export const D1_HEALTH_MONITOR_STATE_KEY = 'd1_health_monitor_state_v1';
 
 export const DEFAULT_WARN_ROWS_READ = 5_000_000_000;
 export const DEFAULT_TRIP_ROWS_READ = 20_000_000_000;
@@ -47,6 +48,13 @@ export interface D1KillSwitchState {
 export interface D1GuardAlertState {
   last_warn_period: string | null;
   last_warn_at: string | null;
+}
+
+export interface D1HealthMonitorState {
+  consecutive_failures: number;
+  alert_sent: boolean;
+  last_checked_at: string;
+  last_status_summary: string;
 }
 
 export interface D1GuardEnv {
@@ -738,4 +746,131 @@ export function buildKillSwitch503Response(request: Request, state: D1KillSwitch
       'Content-Type': 'text/html; charset=utf-8',
     },
   });
+}
+
+export interface HealthMonitorTickResult {
+  allHealthy: boolean;
+  consecutive_failures: number;
+  alerted: boolean;
+  recovered: boolean;
+  targets: Array<{ origin: string; status: number; ok: boolean; reason?: string }>;
+  telegram?: { sent: boolean; reason?: string } | null;
+}
+
+export async function evaluateHealthMonitorTick(
+  env: D1GuardEnv,
+  opts?: { fetchImpl?: typeof fetch; now?: Date; failureThreshold?: number }
+): Promise<HealthMonitorTickResult> {
+  const fetchImpl = opts?.fetchImpl || fetch;
+  const nowIso = (opts?.now || new Date()).toISOString();
+  const failureThreshold = Math.max(2, Number(opts?.failureThreshold || 2));
+  const origins = [
+    String(env.SHOP_ORIGIN || 'https://universal-mall-shop.pages.dev').replace(/\/+$/, ''),
+    String(env.ADMIN_ORIGIN || 'https://admin-universal-mall.pages.dev').replace(/\/+$/, ''),
+  ];
+
+  const targets: Array<{ origin: string; status: number; ok: boolean; reason?: string }> = [];
+  for (const origin of origins) {
+    try {
+      const res = await fetchImpl(`${origin}/api/health`, {
+        method: 'GET',
+        signal: AbortSignal.timeout(8_000),
+      });
+      const json: any = await res.json().catch(() => null);
+      const isHealthy = res.status === 200 && Boolean(json?.ok);
+      targets.push({
+        origin,
+        status: res.status,
+        ok: isHealthy,
+        ...(isHealthy ? {} : { reason: json?.status || `HTTP_${res.status}` }),
+      });
+    } catch (err: any) {
+      targets.push({
+        origin,
+        status: 0,
+        ok: false,
+        reason: err?.message || 'FETCH_ERROR',
+      });
+    }
+  }
+
+  const allHealthy = targets.every((t) => t.ok);
+  let prevState: D1HealthMonitorState = {
+    consecutive_failures: 0,
+    alert_sent: false,
+    last_checked_at: nowIso,
+    last_status_summary: 'OK',
+  };
+  if (env.D1_GUARD_KV) {
+    try {
+      const raw = await env.D1_GUARD_KV.get(D1_HEALTH_MONITOR_STATE_KEY, 'json');
+      if (raw && typeof raw === 'object') {
+        prevState = {
+          consecutive_failures: Number((raw as any).consecutive_failures || 0),
+          alert_sent: Boolean((raw as any).alert_sent),
+          last_checked_at: String((raw as any).last_checked_at || nowIso),
+          last_status_summary: String((raw as any).last_status_summary || ''),
+        };
+      }
+    } catch {
+      // ignore read failure
+    }
+  }
+
+  const summary = targets.map((t) => `${t.origin}:${t.status}${t.ok ? ' OK' : ' FAIL'}`).join(' | ');
+  let consecutive_failures = allHealthy ? 0 : prevState.consecutive_failures + 1;
+  let alert_sent = prevState.alert_sent;
+  let alerted = false;
+  let recovered = false;
+  let telegram: { sent: boolean; reason?: string } | null = null;
+
+  if (!allHealthy && consecutive_failures >= failureThreshold && !prevState.alert_sent) {
+    alerted = true;
+    alert_sent = true;
+    const msg = `🚨 <b>[CẢNH BÁO /api/health LỖI LIÊN TIẾP]</b>\n📉 <b>Số lần lỗi liên tiếp:</b> <code>${consecutive_failures}</code>\n🌐 <b>Trạng thái:</b> <code>${summary}</code>\n⏰ <b>Thời điểm (UTC):</b> <code>${nowIso}</code>`;
+    telegram = await sendD1GuardTelegramAlert(env, msg, fetchImpl);
+    await logAdminAudit(env.DB as any, {
+      actorName: 'd1-billing-guard',
+      actorEmail: 'cron@universal-mall',
+      action: 'HEALTH_CHECK_DEGRADED',
+      targetId: '/api/health',
+      severity: 'CRITICAL',
+      ipAddress: 'cloudflare-cron',
+      details: { consecutive_failures, targets, telegram, checked_at: nowIso },
+    }).catch(() => {});
+  } else if (allHealthy && prevState.alert_sent) {
+    recovered = true;
+    alert_sent = false;
+    consecutive_failures = 0;
+    const msg = `✅ <b>[/api/health ĐÃ PHỤC HỒI BÌNH THƯỜNG]</b>\n🌐 <b>Trạng thái:</b> <code>${summary}</code>\n⏰ <b>Thời điểm (UTC):</b> <code>${nowIso}</code>`;
+    telegram = await sendD1GuardTelegramAlert(env, msg, fetchImpl);
+    await logAdminAudit(env.DB as any, {
+      actorName: 'd1-billing-guard',
+      actorEmail: 'cron@universal-mall',
+      action: 'HEALTH_CHECK_RECOVERED',
+      targetId: '/api/health',
+      severity: 'INFO',
+      ipAddress: 'cloudflare-cron',
+      details: { targets, telegram, checked_at: nowIso },
+    }).catch(() => {});
+  }
+
+  if (env.D1_GUARD_KV) {
+    const nextMonitor: D1HealthMonitorState = {
+      consecutive_failures,
+      alert_sent,
+      last_checked_at: nowIso,
+      last_status_summary: summary,
+    };
+    await env.D1_GUARD_KV.put(D1_HEALTH_MONITOR_STATE_KEY, JSON.stringify(nextMonitor)).catch(() => {});
+  }
+
+  return {
+    allHealthy,
+    consecutive_failures,
+    alerted,
+    recovered,
+    targets,
+    telegram,
+  };
 }

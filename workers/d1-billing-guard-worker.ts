@@ -5,6 +5,7 @@
  */
 import {
   evaluateAndApplyD1Guard,
+  evaluateHealthMonitorTick,
   type D1GuardEnv,
 } from '../functions/services/d1_billing_guard_service';
 
@@ -34,6 +35,11 @@ function isAuthorizedCronRequest(request: Request, env: D1GuardWorkerEnv): boole
 export default {
   async scheduled(_controller: ScheduledController, env: D1GuardWorkerEnv, _ctx: ExecutionContext): Promise<void> {
     const result = await evaluateAndApplyD1Guard(env, { trigger: 'cron' });
+    const healthRes = await evaluateHealthMonitorTick(env).catch((err: any) => ({
+      allHealthy: false,
+      consecutive_failures: -1,
+      error: err?.message || 'health_tick_error',
+    }));
     console.log(
       '[D1GuardCron]',
       JSON.stringify({
@@ -43,6 +49,7 @@ export default {
         rows_read: result.state.rows_read,
         trip_rows_read: result.state.trip_rows_read,
         analyticsError: result.analyticsError || null,
+        healthMonitor: healthRes,
       })
     );
   },

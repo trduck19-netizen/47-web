@@ -200,6 +200,7 @@ import {
   readCachedKillSwitchState,
   buildKillSwitch503Response,
 } from './services/d1_billing_guard_service';
+import { enforceEdgeRateLimit } from './services/edge_rate_limit_service';
 
 // Marketplace Phase 2 (11/11/2026): Multi-store Orders, 3-tier Ledger, Reconciliation, Withdrawals
 import * as sellerOrdersMultiApi from './api/seller-orders/multi';
@@ -816,7 +817,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         );
       }
 
-      // 0a. /api/health (Zero-DDL lightweight liveness & D1 readiness check)
+      // 0a. /api/health (Zero-DDL lightweight liveness, D1 + KV readiness check)
       if (pathname === '/api/health' && (method === 'GET' || method === 'HEAD')) {
         const buildId = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : 'live';
         const isAdminHost = url.hostname.toLowerCase().includes('admin-universal-mall');
@@ -835,14 +836,43 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           }
           d1Ms = Math.round(performance.now() - t0);
         }
-        const status = env.DB ? (d1Ok ? 200 : 503) : 200;
+        const kvBound = Boolean(env.D1_GUARD_KV);
+        let kvOk = !kvBound;
+        let kvMs = 0;
+        let killSwitchActive = false;
+        if (env.D1_GUARD_KV) {
+          const kv0 = performance.now();
+          try {
+            const kvVal: any = await Promise.race([
+              env.D1_GUARD_KV.get('d1_kill_switch_v1', 'json'),
+              new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 2000)),
+            ]);
+            if (kvVal !== undefined) {
+              kvOk = true;
+              killSwitchActive = Boolean(kvVal?.active);
+            } else {
+              kvOk = false;
+            }
+          } catch {
+            kvOk = false;
+          }
+          kvMs = Math.round(performance.now() - kv0);
+        }
+        const overallOk = (env.DB ? d1Ok : true) && (kvBound ? kvOk : true);
+        const status = overallOk ? 200 : 503;
         const payload = JSON.stringify({
-          ok: env.DB ? d1Ok : true,
-          status: env.DB ? (d1Ok ? 'healthy' : 'degraded') : 'healthy',
+          ok: overallOk,
+          status: overallOk ? 'healthy' : 'degraded',
           service: isAdminHost ? 'admin-universal-mall' : 'universal-mall-shop',
           build_id: buildId,
-          d1_ok: d1Ok,
+          d1_ok: env.DB ? d1Ok : true,
           d1_ms: d1Ms,
+          kv_ok: kvOk,
+          kv_ms: kvMs,
+          checks: {
+            d1: { ok: env.DB ? d1Ok : true, latency_ms: d1Ms },
+            kv_guard: { ok: kvOk, bound: kvBound, kill_switch_active: killSwitchActive, latency_ms: kvMs },
+          },
           timestamp: new Date().toISOString(),
         });
         return new Response(method === 'HEAD' ? null : payload, {
@@ -854,6 +884,12 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
             'Access-Control-Allow-Origin': '*',
           },
         });
+      }
+
+      // 0b. Edge Rate Limiter (Zero-D1-Read in-isolate sliding window guard for heavy routes)
+      const edgeRateLimitRes = await enforceEdgeRateLimit(request, pathname, method);
+      if (edgeRateLimitRes) {
+        return edgeRateLimitRes;
       }
 
       // 0. /api/db-status
@@ -1068,6 +1104,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         if (method === 'GET') {
           const authHeader = request.headers.get('Authorization') || '';
           const syncKeyHeader = request.headers.get('X-Sync-Key') || '';
+          const apiKeyHeader = request.headers.get('X-Api-Key') || request.headers.get('X-Admin-Key') || '';
           const hasIfNoneMatch = Boolean(request.headers.get('If-None-Match'));
           const explicitBypass = url.searchParams.has('nocache') || url.searchParams.has('fresh');
           const isNoCache = explicitBypass ||
@@ -1075,25 +1112,26 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
                               request.headers.get('Cache-Control')?.includes('no-cache') ||
                               request.headers.get('Pragma')?.includes('no-cache')
                             ));
-          const isPublic = !authHeader && !syncKeyHeader && !isNoCache && !url.searchParams.has('key');
+          const isPublic = !authHeader && !syncKeyHeader && !apiKeyHeader && !isNoCache && !url.searchParams.has('key');
+          const includeGamesParam = url.searchParams.get('include_games') === '1' || url.searchParams.get('include_games') === 'true';
           const currentEpoch = env.DB ? await getCatalogEpoch(env.DB) : '0';
-          const etag = `W/"sync-${currentEpoch}"`;
+          const etag = includeGamesParam ? `W/"sync-full-${currentEpoch}"` : `W/"sync-${currentEpoch}"`;
           const buildTag = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : 'live';
 
           const reqHeaders = new Headers(request.headers);
           reqHeaders.set('X-Internal-Catalog-Epoch', currentEpoch);
           const epochCtx = { ...context, request: new Request(request, { headers: reqHeaders }) };
 
-          // Đồng bộ tức thì qua Catalog Epoch + ETag / 304 + Edge Cache theo khóa epoch cho public GET /api/sync
+          // Đồng bộ tức thì qua Catalog Epoch + ETag / 304 + Edge Cache (max-age=60, SWR=300) cho public GET /api/sync
           if (isPublic) {
             if (matchesIfNoneMatch(request.headers.get('If-None-Match'), etag)) {
               return new Response(null, {
                 status: 304,
                 headers: {
                   'Access-Control-Allow-Origin': '*',
-                  'Access-Control-Expose-Headers': 'ETag, X-Catalog-Epoch, X-Cache-Status, X-Build-Id',
-                  'Cache-Control': 'public, max-age=0, must-revalidate',
-                  'CDN-Cache-Control': 'no-store',
+                  'Access-Control-Expose-Headers': 'ETag, X-Catalog-Epoch, X-Cache-Status, X-Sync-Cache, X-Build-Id',
+                  'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+                  'CDN-Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
                   'ETag': etag,
                   'X-Catalog-Epoch': currentEpoch,
                   'X-Cache-Status': 'NOT-MODIFIED',
@@ -1105,7 +1143,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
             const cacheUrl = new URL(request.url);
             const cacheKey = cache
               ? new Request(
-                  `${cacheUrl.origin}${cacheUrl.pathname}?_epoch=${encodeURIComponent(currentEpoch)}&_b=${encodeURIComponent(buildTag)}`,
+                  `${cacheUrl.origin}${cacheUrl.pathname}?_epoch=${encodeURIComponent(currentEpoch)}&_b=${encodeURIComponent(buildTag)}&_g=${includeGamesParam ? '1' : '0'}`,
                   { method: 'GET' }
                 )
               : null;
@@ -1114,10 +1152,11 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
               const cached = await cache.match(cacheKey);
               if (cached) {
                 const resHeaders = new Headers(cached.headers);
-                resHeaders.set('Cache-Control', 'public, max-age=0, must-revalidate');
-                resHeaders.set('CDN-Cache-Control', 'no-store');
+                resHeaders.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+                resHeaders.set('CDN-Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
                 resHeaders.set('ETag', etag);
                 resHeaders.set('X-Catalog-Epoch', currentEpoch);
+                resHeaders.set('X-Sync-Cache', 'HIT');
                 resHeaders.set('CF-Edge-Cache-Status', 'HIT');
                 return new Response(cached.body, { status: cached.status, headers: resHeaders });
               }
@@ -1127,16 +1166,14 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
             if (response.status === 200) {
               const responseText = normalizeSyncUpcomingGamesJson(await response.text());
               const headers = new Headers(response.headers);
-              headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
-              headers.set('CDN-Cache-Control', 'no-store');
+              headers.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+              headers.set('CDN-Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
               headers.set('ETag', etag);
               headers.set('X-Catalog-Epoch', currentEpoch);
-              headers.set('Access-Control-Expose-Headers', 'ETag, X-Catalog-Epoch, X-Cache-Status, X-Server-Time, X-Build-Id');
+              headers.set('Access-Control-Expose-Headers', 'ETag, X-Catalog-Epoch, X-Cache-Status, X-Sync-Cache, X-Server-Time, X-Build-Id');
 
               if (cache && cacheKey) {
                 const edgeHeaders = new Headers(headers);
-                edgeHeaders.set('Cache-Control', 'public, max-age=300');
-                edgeHeaders.delete('CDN-Cache-Control');
                 ctx.waitUntil(cache.put(cacheKey, new Response(responseText, { status: response.status, headers: edgeHeaders })));
               }
 
@@ -1144,6 +1181,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
                 status: response.status,
                 headers,
               });
+              resOut.headers.set('X-Sync-Cache', 'MISS');
               resOut.headers.set('CF-Edge-Cache-Status', 'MISS');
               return resOut;
             }
