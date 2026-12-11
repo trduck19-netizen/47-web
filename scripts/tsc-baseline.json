@@ -1,8 +1,8 @@
 {
-  "maxTotalErrors": 1564,
-  "baselineSha": "640b8a0",
-  "updatedAt": "2026-12-09T08:38:26.995Z",
-  "filesWithDebtCount": 169,
+  "maxTotalErrors": 1563,
+  "baselineSha": "726d6bc",
+  "updatedAt": "2026-12-11T13:10:17.483Z",
+  "filesWithDebtCount": 168,
   "byFile": {
     "functions/_worker.ts": 128,
     "functions/api/admin/audit-log.ts": 1,
@@ -82,7 +82,6 @@
     "src/admin/AdminApp.tsx": 1,
     "src/admin/components/AdminLoginGuard.tsx": 3,
     "src/admin/components/AdminModuleSkeleton.tsx": 1,
-    "src/admin/components/AdminSidebar.tsx": 1,
     "src/admin/components/LuckyWheelAdminManager.tsx": 10,
     "src/admin/components/RecentBalanceChangesWidget.tsx": 1,
     "src/admin/components/TemporaryAuditTokenManager.tsx": 2,

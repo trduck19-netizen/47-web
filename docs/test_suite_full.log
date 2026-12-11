@@ -567,13 +567,13 @@ SUMMARY: 32/32 checks passed.
 > node --import tsx --test scripts/tests/test_admin_reset_password.ts
 
 ▶ admin password reset and storefront login with shared configuration
-  ✔ requires admin authorization, a non-empty string password and configured pepper (54.365ms)
-  ✔ reports no successful write for an absent member (0.8978ms)
-  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (28.4129ms)
-  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (34.5726ms)
-  ✔ only authorized operators see no-store deployment fingerprints (19.2941ms)
-  ✔ new member bootstrap still accepts its configured initial credentials (57.6874ms)
-✔ admin password reset and storefront login with shared configuration (239.8845ms)
+  ✔ requires admin authorization, a non-empty string password and configured pepper (21.6534ms)
+  ✔ reports no successful write for an absent member (0.4944ms)
+  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.5425ms)
+  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (15.9933ms)
+  ✔ only authorized operators see no-store deployment fingerprints (10.6885ms)
+  ✔ new member bootstrap still accepts its configured initial credentials (29.7544ms)
+✔ admin password reset and storefront login with shared configuration (113.6818ms)
 ℹ tests 7
 ℹ suites 0
 ℹ pass 7
@@ -581,7 +581,7 @@ SUMMARY: 32/32 checks passed.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 696.5951
+ℹ duration_ms 340.6816
 
 > universal-commerce-platform@1.0.0 test:scam-risk
 > node --import tsx scripts/tests/test_scam_risk_dot1.ts
@@ -1614,13 +1614,17 @@ Summary: 13/13 checks passed.
   ✅ [10] Check 10: RBAC DEAL_HUNTER_MANAGE (Tier-1) vs DEAL_HUNTER_SETTLE (Tier-0) blocks operational keys 403 from minting Core
   ✅ [11] Check 11: 6-locale parity on dealHunter.* (>= 5,551 keys, 0 VI leak on zh/lo/th/ru) & Edge SSR /san-gia across 6 locales
   ✅ [12] Check 12: Zero interference with main Mall/Shop search bars + React.lazy, table-fixed, AccessibleModalShell, 0 window.confirm & useMemo [t] deps
+  ✅ [13] Check 13 (P0-1): Tier-1 DEAL_HUNTER_MANAGE blocked 403 on padded/cased postback_secret, numeric auto_settle_postback, re-enabling auto-settle provider, or clearing secret-bearing provider
+  ✅ [14] Check 14 (P1-1): MANAGE_STOCK subaccount blocked 403, MARKETING allowed 200, USER_API_KEY blocked 403 on credential mutation, and GET returns admin_override & custom_split_pct
+  ✅ [15] Check 15 (P1-2 & P2-2): All 4 Deal Hunter UI files enrolled in check-hardcoded-i18n.cjs, /san-gia canonical VI path & ?pkg= internal deep-links
+  ✅ [16] Check 16 (P2-1 & P2-3): NaN numeric inputs return 400 (never 500), platform=ALL vouchers match Shopee & TikTok, and UI supports campaign_id/auto_settle_postback/ALL
 
-🎉 Suite #63 PASSED (12/12 checks)!
+🎉 Suite #63 PASSED (16/16 checks)!
 
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-09T13:52:48.152Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-11T12:52:52.647Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -1647,7 +1651,7 @@ Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
 > node scripts/tests/e2e_wrangler_trust_visual.mjs
 
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-09T13:53:15.080Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-11T12:53:08.023Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -1830,7 +1834,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:638:19)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:605:3)
-[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1796824151043
+[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1796993471075
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7883:10)
@@ -2012,7 +2016,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
   errcode: 1,
   errstr: 'SQL logic error'
 }
-[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1796824173785_682eda8fd9dfb736 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
+[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1796993483222_891f94b234f0d912 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_03 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
 [DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwr_m4_03 WATCH_NOTIFY_BATCH_AND_VERIFY_READ_FAILED SQLITE_BUSY: raw_internal_stack_should_not_leak_write
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_01 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
@@ -2022,7 +2026,6 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [PeerMarket] Failed reading config from system_settings: INJECTED_SETTINGS_READ_ERROR
 [DigitalWatch] Failed reading cron sweep cursor: INJECTED_CURSOR_READ_D1_ERROR
 [DigitalWatch] Failed persisting cron sweep cursor: INJECTED_CURSOR_WRITE_D1_ERROR
-[Tombstones] Error reading tombstones: no such column: delete_reason
 [Tombstones] Error reading tombstones: no such column: delete_reason
 [PeerMarket] Strict D1 config write threw: INJECTED_D1_WRITE_DENIED
 [PeerMarket] Failed reading config from system_settings: INJECTED_POST_WRITE_READ_FAULT
@@ -2049,5 +2052,5 @@ Error initializing AdminDataService: ReferenceError: localStorage is not defined
 [AI log write warning] SIMULATED_AI_LOGS_WRITE_FAIL
 
 ---
-VERIFIED_SHA=07713b0 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-09T13:47:22.588Z FINISHED_AT=2026-12-09T13:53:58.326Z
+VERIFIED_SHA=726d6bc DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-11T12:50:16.503Z FINISHED_AT=2026-12-11T12:53:32.592Z
 FULL_SUITE_EXIT=0

@@ -367,14 +367,14 @@ async function main() {
     assert.ok(runnerSrc.includes("args: ['run', 'check:report-integrity']") && runnerSrc.includes("logFile: 'report_integrity_check.log'"));
     assert.ok(runnerSrc.includes('checks.reportIntegrity') && runnerSrc.includes("failures.push('reportIntegrity')"));
 
-    const PINNED_TSC_BASELINE_SHA = '640b8a0';
+    const PINNED_TSC_BASELINE_SHA = '726d6bc';
     const baseline = JSON.parse(readRepo('scripts/tsc-baseline.json'));
     assert.equal(
       String(baseline.baselineSha || ''),
       PINNED_TSC_BASELINE_SHA,
       `tsc-baseline.json baselineSha must be pinned to ${PINNED_TSC_BASELINE_SHA}, got ${baseline.baselineSha}`
     );
-    assert.ok(Number(baseline.maxTotalErrors) <= 1564, `tsc-baseline.json maxTotalErrors must stay <= 1564, got ${baseline.maxTotalErrors}`);
+    assert.ok(Number(baseline.maxTotalErrors) <= 1563, `tsc-baseline.json maxTotalErrors must stay <= 1563, got ${baseline.maxTotalErrors}`);
     const diffGate = collectChangedFilesForDiffGate(ROOT, { baselineSha: baseline.baselineSha });
     assert.equal(diffGate.ok, true);
     assert.equal(diffGate.diffBaseMode, 'baselineSha');

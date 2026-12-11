@@ -1,0 +1,73 @@
+# TypeScript Per-File Diff-Zero & Ratchet Audit Log
+TIMESTAMP_UTC=2026-12-11T13:09:46.726Z
+MODE=verify-only
+HEAD_SHA=726d6bc
+PREV_BASELINE_SHA=640b8a0
+COMMIT_RANGE=640b8a0..726d6bc
+COMMITS_IN_RANGE=12
+  - 726d6bc fix(deal-hunter): close all 6 Round 1 Cold Review findings (P0-1 Tier-0 postback_secret gate, P1-1 seller RBAC, P1-2 84-file i18n, P2-1..3 and Suite #63 16/16)
+  - a7a1df3 docs(release): record 07713b0 combined release (4b6c075 theme/rag/ratchet + Deal Hunter 0084), 10-gate, 3-round cold review, D1 84/84 & live CDP evidence [skip ci]
+  - 07713b0 feat(deal-hunter): add multi-tier Shopee & TikTok Deal Hunter engine (Migration 0084, 6 tables, RBAC scopes, 6-lang /san-gia, Admin & Seller portals, Suite #63 12/12)
+  - 4b6c075 fix(audit): resolve Round 2 P1/LOW (remove bare shrink-0 clipping LanguageSelector pills in UserProfileModal + fallback on empty git HEAD stderr)
+  - 11d842f fix(audit): resolve all 3 Round 1 LOWs (UserProfileModal spacing/wrap, Lao theme terminology parity, single-line git log errors & empty-table DB test)
+  - 624137c fix(ui,ai,scripts): fix inverted UserProfileModal theme labels, clarify topbar theme actions across 6 langs, preserve 0 activeCount via nullish check, and surface git log errors in tsc:ratchet
+  - f71bf9e docs(release): record eff5f21 post-c03f233 fixes (§2-§5), 10-gate, 3-round cold review, tsc ratchet, log hygiene & live CDP evidence [skip ci]
+  - eff5f21 fix(csp): remove .style.colorScheme from index.html inline script to preserve strict §4(d1) CSP invariant
+  - 8f08c1a fix(audit): resolve all 8 Round 1 findings (P1-1 seller allow_dark_mode isolation, P2-1/P2-2 popstate deferred commit & timer identity, P2-3 pure handleToggleTheme, LOW-1..4)
+  - 09c3c5f fix(audit): close post-c03f233 INFO-2/4/5 & unified storefront theme SSOT (§2 slow-network locale switch, §3 per-commit tsc ratchet log, §4 direct log hygiene count, §5 locale-agnostic light default)
+  - e895b9e docs(release): record c03f233 post-802e12b audit fixes (§1-§15 excl. §12), 10-gate, 3-round cold review, D1 count & no-cache CDP evidence [skip ci]
+  - c03f233 chore(tsc): ratchet tsc-baseline.json 1565->1564 at 640b8a0 and pin baselineSha in Suite #62 (§11, §15)
+PREV_MAX_TOTAL=1564
+CURRENT_TOTAL=1563
+NEW_MAX_TOTAL=1564
+DELTA_VS_PREV=-1
+CHECKED_CHANGED_TS_FILES=43
+PER_FILE_DIFF_ZERO_PASSED=true
+RATCHET_GATE_PASSED=true
+CAN_RATCHET_DOWN=true
+PER_FILE_BREAKDOWN:
+  - functions/_worker.ts: 128 -> 128 (delta=+0, inBaseline=true)
+  - functions/api/admin/deal-hunter/catalog.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/admin/deal-hunter/conversions.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/admin/deal-hunter/sellers.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/admin/deal-hunter/settings.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/deal-hunter/config.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/deal-hunter/my-cashback.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/deal-hunter/resolve.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/seller/deal-hunter/index.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/seller/deal-hunter/offers.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/webhooks/deal-hunter/[provider].ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/ai_knowledge_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/deal_hunter_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/mission_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_admin_and_user_api_rbac.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_deal_hunter_multi_platform.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_post_55979bb_full_closure.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_post_802e12b_audit_fixes.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_seller_portal_standalone.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_storefront_6_languages.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/App.tsx: 23 -> 23 (delta=+0, inBaseline=true)
+  - src/admin/AdminApp.tsx: 1 -> 1 (delta=+0, inBaseline=true)
+  - src/admin/components/AdminSidebar.tsx: 1 -> 0 (delta=-1, inBaseline=true)
+  - src/admin/components/AdminTopbar.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/admin/modules/AdminDealHunterModule.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/admin/modules/ApiKeysModule.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/LanguageSelector.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/UserProfileModal.tsx: 16 -> 16 (delta=+0, inBaseline=true)
+  - src/components/deal-hunter/DealHunterPageView.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/deal-hunter/DealHunterWorkspace.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/mall/MallFooter.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/mall/UniversalMallView.tsx: 24 -> 24 (delta=+0, inBaseline=true)
+  - src/components/seller/PublicStoreView.tsx: 1 -> 1 (delta=+0, inBaseline=true)
+  - src/components/seller/SellerCenterView.tsx: 85 -> 85 (delta=+0, inBaseline=true)
+  - src/components/seller/SellerDealHunterManager.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/seller/SellerPortalApp.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/seller/SellerPortalSidebar.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/seller/sellerPortalTheme.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/context/LanguageContext.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/shared/apiScopeTiers.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/shared/tier0Scopes.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/utils/crossTabSync.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/utils/storefrontTheme.ts: 0 -> 0 (delta=+0, inBaseline=false)
+NOTE=verify-only mode: scripts/tsc-baseline.json unchanged
+TSC_RATCHET_EXIT=0

@@ -1,0 +1,35 @@
+# Live Deal Hunter (0084) HTTP + 6-Locale Chrome CDP Verification — SHA 726d6bc
+TIMESTAMP_UTC=2026-12-11T12:59:45.000Z
+SHOP_ORIGIN=https://universal-mall-shop.pages.dev
+ADMIN_ORIGIN=https://admin-universal-mall.pages.dev
+[PASS] SSR_SANGIA_VI | path=/san-gia | http=200 | build=726d6bc | Content-Language=vi-VN | hreflangCount=7
+[PASS] SSR_SANGIA_EN | path=/en/san-gia | http=200 | build=726d6bc | Content-Language=en-US | hreflangCount=7
+[PASS] SSR_SANGIA_ZH | path=/zh/san-gia | http=200 | build=726d6bc | Content-Language=zh-CN | hreflangCount=7
+[PASS] SSR_SANGIA_LO | path=/lo/san-gia | http=200 | build=726d6bc | Content-Language=lo-LA | hreflangCount=7
+[PASS] SSR_SANGIA_TH | path=/th/san-gia | http=200 | build=726d6bc | Content-Language=th-TH | hreflangCount=7
+[PASS] SSR_SANGIA_RU | path=/ru/san-gia | http=200 | build=726d6bc | Content-Language=ru-RU | hreflangCount=7
+[PASS] DH_SSRF_LOOPBACK_HTTP | POST /api/deal-hunter/resolve (http://127.0.0.1/admin) | http=400 (expected=400) | code=SSRF_NON_HTTPS_BLOCKED | build=726d6bc
+[PASS] DH_SSRF_METADATA_HTTPS | POST /api/deal-hunter/resolve (https://169.254.169.254/latest/meta-data/) | http=400 (expected=400) | code=SSRF_IP_OR_HOST_BLOCKED | build=726d6bc
+[PASS] DH_PUBLIC_CONFIG | GET SHOP/api/deal-hunter/config | http=200 (expected=200) | build=726d6bc
+[PASS] DH_MY_CASHBACK_UNAUTH | GET SHOP/api/deal-hunter/my-cashback | http=401 (expected=401) | build=726d6bc
+[PASS] DH_SELLER_UNAUTH | GET SHOP/api/seller/deal-hunter | http=401 (expected=401) | build=726d6bc
+[PASS] DH_ADMIN_SHOP_UNAUTH | GET SHOP/api/admin/deal-hunter/settings | http=401 (expected=401) | build=726d6bc
+[PASS] DH_ADMIN_CONSOLE_UNAUTH | GET ADMIN/api/admin/deal-hunter/settings | http=401 (expected=401) | build=726d6bc
+[PASS] DH_WEBHOOK_UNSIGNED | POST SHOP/api/webhooks/deal-hunter/ACCESSTRADE | http=503 (expected=401/503) | build=726d6bc
+[PASS] CDP_DESKTOP_VI | 1366x768 /san-gia | lang=vi | overflowPx=0 | brokenImgs=0 | coreCashback=true | vouchers=4 | crossLinks=3
+[PASS] CDP_MOBILE_VI | 390x844 /san-gia | overflowPx=0 | brokenImgs=0
+[PASS] CDP_DESKTOP_EN | 1366x768 /en/san-gia | lang=en | overflowPx=0 | brokenImgs=0 | coreCashback=true | vouchers=4 | crossLinks=3 | viLeaks=0
+[PASS] CDP_MOBILE_EN | 390x844 /en/san-gia | overflowPx=0 | brokenImgs=0
+[PASS] CDP_DESKTOP_ZH | 1366x768 /zh/san-gia | lang=zh | overflowPx=0 | brokenImgs=0 | coreCashback=true | vouchers=4 | crossLinks=3 | viLeaks=0
+[PASS] CDP_MOBILE_ZH | 390x844 /zh/san-gia | overflowPx=0 | brokenImgs=0
+[PASS] CDP_DESKTOP_LO | 1366x768 /lo/san-gia | lang=lo | overflowPx=0 | brokenImgs=0 | coreCashback=true | vouchers=4 | crossLinks=3 | viLeaks=0
+[PASS] CDP_MOBILE_LO | 390x844 /lo/san-gia | overflowPx=0 | brokenImgs=0
+[PASS] CDP_DESKTOP_TH | 1366x768 /th/san-gia | lang=th | overflowPx=0 | brokenImgs=0 | coreCashback=true | vouchers=4 | crossLinks=3 | viLeaks=0
+[PASS] CDP_MOBILE_TH | 390x844 /th/san-gia | overflowPx=0 | brokenImgs=0
+[PASS] CDP_DESKTOP_RU | 1366x768 /ru/san-gia | lang=ru | overflowPx=0 | brokenImgs=0 | coreCashback=true | vouchers=4 | crossLinks=3 | viLeaks=0
+[PASS] CDP_MOBILE_RU | 390x844 /ru/san-gia | overflowPx=0 | brokenImgs=0
+[PASS] MAIN_HOME_SEARCH_ISOLATED | path=/ | hasDealHunterInput=false | visibleSearchInputs=1 | overflowPx=0
+[PASS] STORE_CATALOG_SEARCH_ISOLATED | path=/store | hasDealHunterInput=false | visibleSearchInputs=2 | overflowPx=0
+CONSOLE_ERRORS=0
+VISUAL_EVIDENCE_WEBP=docs/visual_evidence/deal_hunter_11_12/live_726d6bc_sangia_vi_1366x768.webp (68536 bytes), docs/visual_evidence/deal_hunter_11_12/live_726d6bc_sangia_vi_results_1366x768.webp (71274 bytes), docs/visual_evidence/deal_hunter_11_12/live_726d6bc_sangia_vi_mobile_390x844.webp (34540 bytes), docs/visual_evidence/deal_hunter_11_12/live_726d6bc_sangia_en_tiktok_1366x768.webp (67988 bytes), docs/visual_evidence/deal_hunter_11_12/live_726d6bc_sangia_en_results_1366x768.webp (71648 bytes), docs/visual_evidence/deal_hunter_11_12/live_726d6bc_sangia_zh_1366x768.webp (67962 bytes)
+BROWSER_QA_EXIT=0
