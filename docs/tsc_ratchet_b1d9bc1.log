@@ -1,0 +1,30 @@
+# TypeScript Per-File Diff-Zero & Ratchet Audit Log
+TIMESTAMP_UTC=2026-12-11T13:32:37.681Z
+MODE=verify-only
+HEAD_SHA=b1d9bc1
+PREV_BASELINE_SHA=726d6bc
+COMMIT_RANGE=726d6bc..b1d9bc1
+COMMITS_IN_RANGE=2
+  - b1d9bc1 feat(sellers): add SUPER_ADMIN auto-approve mode with risk=0 guard, audit log and UI badges (Migration 0085, Suite #67)
+  - 2cfea19 docs(release): record 726d6bc Deal Hunter Round 2 hardening (6/6 Cold Review closed, Suite #63 16/16, 10-gate, TSC ratchet 1563 and 6-lang live CDP) [skip ci]
+PREV_MAX_TOTAL=1563
+CURRENT_TOTAL=1563
+NEW_MAX_TOTAL=1563
+DELTA_VS_PREV=0
+CHECKED_CHANGED_TS_FILES=10
+PER_FILE_DIFF_ZERO_PASSED=true
+RATCHET_GATE_PASSED=true
+CAN_RATCHET_DOWN=false
+PER_FILE_BREAKDOWN:
+  - functions/api/admin/seller-config.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/admin/sellers/[id]/approve.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/admin/sellers/index.ts: 1 -> 1 (delta=+0, inBaseline=true)
+  - functions/api/seller/index.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/d1_service.ts: 14 -> 14 (delta=+0, inBaseline=true)
+  - functions/services/marketplace_service.ts: 5 -> 5 (delta=+0, inBaseline=true)
+  - scripts/tests/test_post_55979bb_full_closure.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_seller_auto_approve.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/admin/modules/SellerMarketplaceConfigPanel.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/admin/modules/SellerModerationModule.tsx: 12 -> 12 (delta=+0, inBaseline=true)
+NOTE=verify-only mode: scripts/tsc-baseline.json unchanged
+TSC_RATCHET_EXIT=0

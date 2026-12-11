@@ -1,0 +1,14 @@
+[NHOM1-LIVE-VERIFY] UTC=2026-12-11T13:28:51.942Z SHOP=https://universal-mall-shop.pages.dev ADMIN=https://admin-universal-mall.pages.dev
+PINE_GAME_STORE_BEFORE={"id":"sel_1796908804351_w5l85","name":"Pine Game Store","slug":"pine-game-store","status":"ACTIVE","approval_mode":null}
+INITIAL_CONFIG enabled=false target=TRIAL
+CREATED_TEST_MEMBERS=4
+SCENARIO_1_OFF_PENDING=PASS sellerId=sel_1796995744721_7m102 status=PENDING
+SCENARIO_2A_PRIOR_PENDING_UNCHANGED=PASS sellerId=sel_1796995744721_7m102 status=PENDING
+SCENARIO_2B_AUTO_TRIAL=PASS sellerId=sel_1796995747676_psw00 status=TRIAL approval_mode=AUTO risk_score=0
+UI_CDP_VI=PASS overflowPx=0 autoBadge="Tự duyệt" pineBadge="Duyệt tay" toggleAriaChecked=true consoleErrors=0
+UI_CDP_EN=PASS overflowPx=0 autoBadge="Auto-approved" pineBadge="Manual" toggleAriaChecked=true consoleErrors=0
+SCENARIO_3_AUTO_ACTIVE=PASS sellerId=sel_1796995758756_dgs2y status=ACTIVE approval_mode=AUTO
+SCENARIO_4_RISKY_PENDING=PASS sellerId=sel_1796995760081_42ht6 status=PENDING risk_score=40
+SCENARIO_5_AUDIT_LOGS=PASS count=2
+CLEANUP_VERIFY test_sellers=0 test_members=0 test_scam=0 pine_status=ACTIVE
+NHOM1_LIVE_VERIFY_EXIT=0
