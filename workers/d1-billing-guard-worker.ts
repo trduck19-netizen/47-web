@@ -13,23 +13,46 @@ export interface D1GuardWorkerEnv extends D1GuardEnv {
   CRON_SECRET?: string;
 }
 
-function timingSafeEqualString(a: string, b: string): boolean {
-  if (!a || !b) return false;
-  const maxLen = Math.max(a.length, b.length);
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < maxLen; i++) {
-    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+const MIN_CRON_SECRET_LENGTH = 16;
+const utf8 = new TextEncoder();
+
+async function sha256Digest(value: string): Promise<Uint8Array> {
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', utf8.encode(value)));
+}
+
+/** Fixed-length (32-byte SHA-256) constant-time comparison: leaks neither length nor prefix. */
+function constantTimeEqualDigest(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.byteLength !== 32 || b.byteLength !== 32) return false;
+  let diff = 0;
+  for (let i = 0; i < 32; i++) {
+    diff |= a[i] ^ b[i];
   }
   return diff === 0;
 }
 
-function isAuthorizedCronRequest(request: Request, env: D1GuardWorkerEnv): boolean {
+function getConfiguredCronSecret(env: D1GuardWorkerEnv): string {
   const configured = String(env.CRON_SECRET || '').trim();
+  return configured.length >= MIN_CRON_SECRET_LENGTH ? configured : '';
+}
+
+async function isAuthorizedCronRequest(request: Request, env: D1GuardWorkerEnv): Promise<boolean> {
+  const configured = getConfiguredCronSecret(env);
   if (!configured) return false;
+  const candidates: string[] = [];
   const auth = String(request.headers.get('Authorization') || '').trim();
-  const bearer = auth.replace(/^Bearer\s+/i, '').trim();
+  const bearerMatch = /^Bearer\s+(.+)$/i.exec(auth);
+  if (bearerMatch && bearerMatch[1].trim()) candidates.push(bearerMatch[1].trim());
   const alt = String(request.headers.get('X-Cron-Secret') || '').trim();
-  return timingSafeEqualString(bearer, configured) || timingSafeEqualString(alt, configured);
+  if (alt) candidates.push(alt);
+  if (candidates.length === 0) return false;
+
+  const expectedDigest = await sha256Digest(configured);
+  let authorized = false;
+  for (const candidate of candidates) {
+    const candidateDigest = await sha256Digest(candidate);
+    if (constantTimeEqualDigest(candidateDigest, expectedDigest)) authorized = true;
+  }
+  return authorized;
 }
 
 export default {
@@ -69,7 +92,7 @@ export default {
               kv_bound: Boolean(env.D1_GUARD_KV),
               d1_bound: Boolean(env.DB),
               analytics_token_configured: Boolean(env.CF_ANALYTICS_API_TOKEN),
-              cron_secret_configured: Boolean(env.CRON_SECRET),
+              cron_secret_configured: Boolean(getConfiguredCronSecret(env)),
               timestamp: new Date().toISOString(),
             }),
         {
@@ -80,20 +103,29 @@ export default {
     }
 
     if (pathname === '/run-now' && method === 'POST') {
-      if (!isAuthorizedCronRequest(request, env)) {
+      if (!getConfiguredCronSecret(env)) {
+        // Fail-closed: missing or too-short (< 16 chars) CRON_SECRET is a server misconfiguration.
+        return new Response(
+          JSON.stringify({ success: false, code: 'SERVER_MISCONFIGURED', error: 'CRON_SECRET must be configured with >= 16 characters.' }),
+          { status: 503, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }
+        );
+      }
+      if (!(await isAuthorizedCronRequest(request, env))) {
         return new Response(
           JSON.stringify({ success: false, error: 'Unauthorized' }),
-          { status: 401, headers: { 'Content-Type': 'application/json; charset=utf-8' } }
+          { status: 401, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }
         );
       }
       const result = await evaluateAndApplyD1Guard(env, { trigger: 'manual_run_now' });
+      const failed = Boolean(result.analyticsError) || !result.ok;
       return new Response(
         JSON.stringify({
-          success: result.ok || !result.analyticsError,
           ...result,
+          success: !failed,
         }),
         {
-          status: 200,
+          // P2-5 (H3-7): analytics / KV failures surface as HTTP 502 (never a fake green 200).
+          status: failed ? 502 : 200,
           headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
         }
       );

@@ -180,6 +180,29 @@ export function getProductTotalStock(product: StoreProduct | UtilityProduct): nu
   return packages.reduce((sum, pkg) => sum + (Number(pkg.stock_quantity) || 0), 0);
 }
 
+interface ProductTimestampLike {
+  created_at?: string | number | null;
+  createdAt?: string | number | null;
+  updated_at?: string | number | null;
+}
+
+function readRawCreatedValue(product: unknown): string | number | null {
+  if (!product || typeof product !== 'object') return null;
+  const meta = product as ProductTimestampLike;
+  return meta.created_at || meta.createdAt || meta.updated_at || null;
+}
+
+/**
+ * Mốc thời gian tạo (ms) của sản phẩm: đọc `created_at || createdAt || updated_at`.
+ * Trả về 0 khi thiếu hoặc không parse được (để caller giữ nguyên thứ tự catalog gốc).
+ */
+export function getProductCreatedTimestampMs(product: unknown): number {
+  const raw = readRawCreatedValue(product);
+  if (raw === null || raw === undefined || raw === '') return 0;
+  const parsed = typeof raw === 'number' ? raw : new Date(raw).getTime();
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 /**
  * Lấy tổng số lượng đã bán từ tất cả các gói con
  */
@@ -247,12 +270,17 @@ export function groupStoreProductsByGame(
   for (const prod of products) {
     // Nếu sản phẩm đã có mảng packages riêng (đã là sản phẩm cha), chỉ chuẩn hóa note theo ngôn ngữ hiện hành
     if (Array.isArray(prod.packages) && prod.packages.length > 1) {
-      results.push({
+      const normalizedProd: StoreProduct = {
         ...prod,
         packages: prod.packages.map((pkg) => ({
           ...pkg,
           note: localizePackageNote(pkg.note, langOverride),
         })),
+      };
+      // P1-11: tồn kho cấp cha phải bằng tổng tồn kho gói con (không tin số cũ lưu ở cha)
+      results.push({
+        ...normalizedProd,
+        stock_quantity: getProductTotalStock(normalizedProd),
       });
       continue;
     }
@@ -305,6 +333,17 @@ export function groupStoreProductsByGame(
         )
       );
 
+      // P2-12: sản phẩm gộp mang mốc created_at mới nhất của mọi gói con (sort "Mới nhất")
+      let newestCreatedMs = 0;
+      let newestCreatedRaw: string | number | null = null;
+      for (const item of list) {
+        const ms = getProductCreatedTimestampMs(item);
+        if (ms > newestCreatedMs) {
+          newestCreatedMs = ms;
+          newestCreatedRaw = readRawCreatedValue(item);
+        }
+      }
+
       const parentProduct: StoreProduct = {
         ...lead,
         id: lead.id,
@@ -315,6 +354,9 @@ export function groupStoreProductsByGame(
         virtual_sold_count: totalVirtualSold,
         packages,
       };
+      if (newestCreatedMs > 0 && newestCreatedRaw !== null) {
+        (parentProduct as StoreProduct & ProductTimestampLike).created_at = newestCreatedRaw;
+      }
 
       results.push(parentProduct);
     }

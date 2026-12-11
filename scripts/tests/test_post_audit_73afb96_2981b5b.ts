@@ -144,6 +144,8 @@ function createSqliteD1(opts: SqliteAdapterOptions = {}) {
       name TEXT NOT NULL,
       slug TEXT NOT NULL,
       status TEXT DEFAULT 'ACTIVE',
+      fraud_banned INTEGER DEFAULT 0,
+      reject_reason TEXT DEFAULT NULL,
       pending_balance_core INTEGER DEFAULT 0,
       available_balance_core INTEGER DEFAULT 0,
       withdrawn_balance_core INTEGER DEFAULT 0,

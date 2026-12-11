@@ -104,7 +104,21 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-Requested-With, X-Forwarded-Sync, Idempotency-Key, idempotency-key, Cache-Control, cache-control, Pragma, pragma, Apikey, apikey, x-api-key, X-Api-Key',
+  // P2-7 (H4-4): responses differ by credential headers — shared caches must key on them.
+  'Vary': 'Authorization, X-Sync-Key, X-Admin-Key, X-Api-Key',
 };
+
+const SYNC_PRIVATE_NO_STORE = 'private, no-cache, no-store, must-revalidate';
+const SYNC_PUBLIC_CLIENT_CACHE = 'public, max-age=60, stale-while-revalidate=300';
+
+function hasExplicitSyncCredentialHeaders(request: Request): boolean {
+  return Boolean(
+    (request.headers.get('Authorization') || '').trim() ||
+      (request.headers.get('X-Api-Key') || '').trim() ||
+      (request.headers.get('X-Admin-Key') || '').trim() ||
+      (request.headers.get('X-Sync-Key') || '').trim()
+  );
+}
 
 interface AuthResult {
   authorized: boolean;
@@ -278,10 +292,37 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const authResult = await isAuthorized(request, env);
     const authorized = authResult.authorized;
 
-    const isNoCache = request.headers.get('Cache-Control')?.includes('no-cache') ||
-                      request.headers.get('Pragma')?.includes('no-cache') ||
-                      url.searchParams.has('nocache') ||
-                      url.searchParams.has('fresh');
+    // P1-2 (H4-2): explicit credentials that fail verification are rejected immediately with 401/403
+    // BEFORE any catalog/settings table is read from D1 (no more 200 + full scan for `Bearer fake`).
+    if (!authorized && hasExplicitSyncCredentialHeaders(request)) {
+      const rejectStatus = authResult.status === 403 ? 403 : 401;
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: rejectStatus === 403 ? 'SYNC_FORBIDDEN' : 'SYNC_UNAUTHORIZED',
+          error: authResult.error || (rejectStatus === 403 ? 'Forbidden' : 'Unauthorized'),
+          message: rejectStatus === 403
+            ? 'Thông tin xác thực không có quyền đồng bộ dữ liệu quản trị.'
+            : 'Thông tin xác thực không hợp lệ hoặc đã hết hạn.',
+          message_en: rejectStatus === 403
+            ? 'The supplied credentials are not allowed to sync admin data.'
+            : 'The supplied credentials are invalid or expired.',
+        }),
+        {
+          status: rejectStatus,
+          headers: { ...CORS_HEADERS, 'Cache-Control': SYNC_PRIVATE_NO_STORE, 'CDN-Cache-Control': 'no-store' },
+        }
+      );
+    }
+
+    const requestedNoCache = Boolean(
+      request.headers.get('Cache-Control')?.includes('no-cache') ||
+      request.headers.get('Pragma')?.includes('no-cache') ||
+      url.searchParams.has('nocache') ||
+      url.searchParams.has('fresh')
+    );
+    // P1-2: cache-bypass hints are honored ONLY for authorized callers (anonymous floods stay cache-served).
+    const isNoCache = authorized && requestedNoCache;
     const includeGames =
       authorized ||
       url.searchParams.get('include_games') === '1' ||
@@ -375,7 +416,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           }
           else if (specificKey === 'wcg_admin_members_v4') val = await loadAllMembersD1(env.DB, !authorized);
           else {
-            const isFresh = url.searchParams.get('fresh') === '1' || url.searchParams.has('_t') || specificKey === 'wcg_news_articles_v1';
+            const isFresh = (authorized && (url.searchParams.get('fresh') === '1' || url.searchParams.has('_t'))) || specificKey === 'wcg_news_articles_v1';
             const effectiveKey = (isTestTenant && !specificKey.startsWith('test_')) ? ('test_' + specificKey) : specificKey;
             val = await getSettingD1(env.DB, effectiveKey, null, isFresh);
           }
@@ -423,7 +464,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             is_stale: isFallbackActive,
             timestamp: new Date().toISOString(),
           }),
-          { headers: { ...CORS_HEADERS, 'Cache-Control': 'no-cache, no-store, must-revalidate' } }
+          { headers: { ...CORS_HEADERS, 'Cache-Control': SYNC_PRIVATE_NO_STORE, 'CDN-Cache-Control': 'no-store' } }
         );
       }
 
@@ -437,9 +478,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         {
           headers: {
             ...CORS_HEADERS,
-            'Cache-Control': (authorized || isNoCache)
-              ? 'no-cache, no-store, must-revalidate'
-              : 'public, max-age=0, must-revalidate',
+            // P2-7: `?key=` queries are outside the public epoch cache — always private/no-store.
+            'Cache-Control': SYNC_PRIVATE_NO_STORE,
             'CDN-Cache-Control': 'no-store',
           },
         }
@@ -465,8 +505,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         return new Response(globalScope.__wcg_public_sync_cache.bodyStr, {
           headers: {
             ...CORS_HEADERS,
-            'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
-            'CDN-Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+            'Cache-Control': SYNC_PUBLIC_CLIENT_CACHE,
+            'CDN-Cache-Control': 'no-store',
             'X-Catalog-Epoch': reqEpoch,
             'X-Server-Time': new Date().toISOString(),
             'X-Cache-Status': 'HIT-ISOLATE',
@@ -1612,11 +1652,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       headers: {
         ...CORS_HEADERS,
         'Cache-Control': isPublicCacheable
-          ? 'public, max-age=60, stale-while-revalidate=300'
-          : 'no-cache, no-store, must-revalidate',
-        'CDN-Cache-Control': isPublicCacheable
-          ? 'public, max-age=60, stale-while-revalidate=300'
-          : 'no-store',
+          ? SYNC_PUBLIC_CLIENT_CACHE
+          : SYNC_PRIVATE_NO_STORE,
+        // P2-7: Worker caches public payloads by catalog epoch in caches.default; shared CDN must not store.
+        'CDN-Cache-Control': 'no-store',
         ...(reqEpoch ? { 'X-Catalog-Epoch': reqEpoch } : {}),
         'X-Server-Time': new Date().toISOString(),
         'X-Cache-Status': isPublicCacheable ? 'MISS' : 'BYPASS',
@@ -1640,6 +1679,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         status: 500,
         headers: {
           ...CORS_HEADERS,
+          'Cache-Control': SYNC_PRIVATE_NO_STORE,
+          'CDN-Cache-Control': 'no-store',
           'X-Server-Time': new Date().toISOString(),
         },
       }

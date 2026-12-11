@@ -58,6 +58,67 @@ async function computeHmacSha256Hex(secret: string, rawBody: string): Promise<st
     .join('');
 }
 
+const MAX_WEBHOOK_BODY_BYTES = 65536;
+
+async function readRequestTextBounded(
+  request: Request,
+  maxBytes: number
+): Promise<{ ok: true; text: string } | { ok: false; status: number; code: string; error: string }> {
+  const rawLen = request.headers.get('Content-Length');
+  if (rawLen !== null && rawLen.trim() !== '') {
+    const parsedLen = Number(rawLen);
+    if (Number.isFinite(parsedLen) && parsedLen > maxBytes) {
+      return {
+        ok: false,
+        status: 413,
+        code: 'PAYLOAD_TOO_LARGE',
+        error: `Payload Postback vượt quá giới hạn tối đa ${maxBytes} bytes.`,
+      };
+    }
+  }
+
+  if (!request.body) {
+    return { ok: true, text: '' };
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value && value.byteLength > 0) {
+        totalBytes += value.byteLength;
+        if (totalBytes > maxBytes) {
+          await reader.cancel().catch(() => {});
+          return {
+            ok: false,
+            status: 413,
+            code: 'PAYLOAD_TOO_LARGE',
+            error: `Payload Postback vượt quá giới hạn tối đa ${maxBytes} bytes.`,
+          };
+        }
+        chunks.push(value);
+      }
+    }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // ignore if stream already closed/cancelled
+    }
+  }
+
+  const merged = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, text: new TextDecoder('utf-8').decode(merged) };
+}
+
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   if (request.method.toUpperCase() !== 'POST') {
@@ -65,6 +126,57 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   }
 
   try {
+    // LOW-1 (H1-3): Validate provider param, signature-header presence, and Content-Length <= 64 KB
+    // BEFORE touching D1 (consumeD1RateBucket / ensureDealHunterSchema / SELECT) or reading body,
+    // guaranteeing 0 D1 prepares for unsigned or oversized spoofed requests.
+    const rawProviderSeg =
+      String((params as any)?.provider || '') ||
+      new URL(request.url).pathname.split('/').filter(Boolean).pop() ||
+      '';
+    const providerId = normalizeWebhookProviderParam(rawProviderSeg);
+    if (!providerId) {
+      return new Response(
+        JSON.stringify({ success: false, code: 'UNKNOWN_PROVIDER', error: 'Cổng Postback không hợp lệ.' }),
+        { status: 404, headers: HEADERS }
+      );
+    }
+
+    const directSecretCandidate = String(
+      request.headers.get('X-Webhook-Secret') ||
+        request.headers.get('X-Deal-Hunter-Signature') ||
+        request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ||
+        ''
+    ).trim();
+    const hmacCandidate = String(request.headers.get('X-Signature-Hmac256') || '')
+      .trim()
+      .toLowerCase();
+
+    if (!directSecretCandidate && !hmacCandidate) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'INVALID_WEBHOOK_SIGNATURE',
+          error: 'Thiếu header chữ ký xác thực Postback.',
+        }),
+        { status: 401, headers: HEADERS }
+      );
+    }
+
+    const rawContentLen = request.headers.get('Content-Length');
+    if (rawContentLen !== null && rawContentLen.trim() !== '') {
+      const parsedContentLen = Number(rawContentLen);
+      if (Number.isFinite(parsedContentLen) && parsedContentLen > MAX_WEBHOOK_BODY_BYTES) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'PAYLOAD_TOO_LARGE',
+            error: `Payload Postback vượt quá giới hạn tối đa ${MAX_WEBHOOK_BODY_BYTES} bytes.`,
+          }),
+          { status: 413, headers: HEADERS }
+        );
+      }
+    }
+
     if (!env.DB) {
       return new Response(
         JSON.stringify({ success: false, code: 'DB_UNAVAILABLE', error: 'Database not ready' }),
@@ -85,18 +197,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           status: rate.status,
           headers: rate.retryAfter ? { ...HEADERS, 'Retry-After': String(rate.retryAfter) } : HEADERS,
         }
-      );
-    }
-
-    const rawProviderSeg =
-      String((params as any)?.provider || '') ||
-      new URL(request.url).pathname.split('/').filter(Boolean).pop() ||
-      '';
-    const providerId = normalizeWebhookProviderParam(rawProviderSeg);
-    if (!providerId) {
-      return new Response(
-        JSON.stringify({ success: false, code: 'UNKNOWN_PROVIDER', error: 'Cổng Postback không hợp lệ.' }),
-        { status: 404, headers: HEADERS }
       );
     }
 
@@ -157,22 +257,34 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const rawBodyText = await request.text();
-    const directSecretCandidate =
-      String(
-        request.headers.get('X-Webhook-Secret') ||
-          request.headers.get('X-Deal-Hunter-Signature') ||
-          request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ||
-          ''
-      ).trim();
-    const hmacCandidate = String(request.headers.get('X-Signature-Hmac256') || '')
-      .trim()
-      .toLowerCase();
-
-    let signatureValid = false;
-    if (directSecretCandidate) {
-      signatureValid = timingSafeEqualStr(directSecretCandidate, expectedSecret);
+    const directValid = directSecretCandidate
+      ? timingSafeEqualStr(directSecretCandidate, expectedSecret)
+      : false;
+    if (!directValid && !hmacCandidate) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'INVALID_WEBHOOK_SIGNATURE',
+          error: 'Chữ ký xác thực Postback không hợp lệ.',
+        }),
+        { status: 401, headers: HEADERS }
+      );
     }
+
+    const bodyRead = await readRequestTextBounded(request, MAX_WEBHOOK_BODY_BYTES);
+    if (!bodyRead.ok) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: bodyRead.code,
+          error: bodyRead.error,
+        }),
+        { status: bodyRead.status, headers: HEADERS }
+      );
+    }
+    const rawBodyText = bodyRead.text;
+
+    let signatureValid = directValid;
     if (!signatureValid && hmacCandidate) {
       const expectedHmac = (await computeHmacSha256Hex(expectedSecret, rawBodyText)).toLowerCase();
       signatureValid = timingSafeEqualStr(hmacCandidate, expectedHmac);
@@ -214,6 +326,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       Math.round(Number(payload.gross_commission_vnd ?? payload.pub_commission ?? payload.commission ?? 0))
     );
 
+    const incomingStatus = String(payload.status || payload.order_status || 'PENDING')
+      .trim()
+      .toUpperCase();
+    const isApproveStatus = incomingStatus === 'APPROVED' || incomingStatus === 'COMPLETED';
+    const isRejectStatus =
+      incomingStatus === 'REJECTED' ||
+      incomingStatus === 'CANCELLED' ||
+      incomingStatus === 'CANCELED' ||
+      incomingStatus === 'REFUNDED';
+    const rejectReason = String(
+      payload.reject_reason || payload.reason || `Postback status: ${incomingStatus}`
+    )
+      .trim()
+      .slice(0, 500);
+    const autoSettleEnabled = Number(providerRow.auto_settle_postback) === 1;
+    const webhookActor = `WEBHOOK_AUTO_${providerId}`;
+
     const created = await createPendingDealHunterConversion({
       db: env.DB,
       provider: providerId,
@@ -223,7 +352,113 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       grossCommissionVnd,
     });
 
+    // P1-6 (H1-1): 2-phase affiliate postback lifecycle on existing (provider, external_order_id)
     if (!created.ok) {
+      if (created.code === 'DUPLICATE_EXTERNAL_ORDER' && (isApproveStatus || isRejectStatus)) {
+        const existing = await env.DB.prepare(
+          'SELECT * FROM deal_hunter_conversions WHERE provider = ? AND external_order_id = ? LIMIT 1'
+        )
+          .bind(providerId, externalOrderId)
+          .first<any>();
+
+        if (existing) {
+          const existingStatus = String(existing.status || '').toUpperCase();
+          const targetTerminalStatus = isApproveStatus ? 'APPROVED' : 'REJECTED';
+
+          if (existingStatus === targetTerminalStatus) {
+            return new Response(
+              JSON.stringify({
+                success: true,
+                idempotent: true,
+                provider: providerId,
+                conversion: existing,
+              }),
+              { status: 200, headers: HEADERS }
+            );
+          }
+
+          if (existingStatus === 'PENDING') {
+            if (isRejectStatus) {
+              const rejected = await settleDealHunterConversionAtomic(
+                env.DB,
+                existing.id,
+                'REJECT',
+                webhookActor,
+                rejectReason
+              );
+              if (!rejected.ok || !rejected.conversion) {
+                return new Response(
+                  JSON.stringify({
+                    success: false,
+                    code: rejected.code || 'AUTO_REJECT_FAILED',
+                    error: rejected.error || 'Không thể chuyển đơn đối soát sang REJECTED.',
+                  }),
+                  { status: rejected.statusCode || 500, headers: HEADERS }
+                );
+              }
+              return new Response(
+                JSON.stringify({
+                  success: true,
+                  transitioned: true,
+                  provider: providerId,
+                  conversion: rejected.conversion,
+                }),
+                { status: 200, headers: HEADERS }
+              );
+            }
+
+            if (isApproveStatus && autoSettleEnabled) {
+              const settled = await settleDealHunterConversionAtomic(
+                env.DB,
+                existing.id,
+                'APPROVE',
+                webhookActor
+              );
+              if (!settled.ok || !settled.conversion) {
+                return new Response(
+                  JSON.stringify({
+                    success: false,
+                    code: settled.code || 'AUTO_SETTLE_FAILED',
+                    error: settled.error || 'Không thể tự động giải ngân đơn đối soát.',
+                  }),
+                  { status: settled.statusCode || 500, headers: HEADERS }
+                );
+              }
+              return new Response(
+                JSON.stringify({
+                  success: true,
+                  transitioned: true,
+                  provider: providerId,
+                  conversion: settled.conversion,
+                }),
+                { status: 200, headers: HEADERS }
+              );
+            }
+
+            // auto_settle_postback === 0: keep PENDING for manual Tier-0 settlement, acknowledge cleanly
+            return new Response(
+              JSON.stringify({
+                success: true,
+                pending_manual_settle: true,
+                provider: providerId,
+                conversion: existing,
+              }),
+              { status: 200, headers: HEADERS }
+            );
+          }
+
+          // Conflicting terminal state (e.g., APPROVED -> REJECTED or REJECTED -> APPROVED)
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'CONVERSION_STATE_CONFLICT',
+              error: `Đơn hàng (${providerId}: ${externalOrderId}) đã kết thúc ở trạng thái ${existingStatus}, không thể chuyển sang ${targetTerminalStatus}.`,
+            }),
+            { status: 409, headers: HEADERS }
+          );
+        }
+      }
+
       return new Response(
         JSON.stringify({ success: false, code: created.code, error: created.error }),
         { status: created.statusCode, headers: HEADERS }
@@ -231,24 +466,46 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     let finalConversion = created.conversion;
-    const incomingStatus = String(payload.status || payload.order_status || 'PENDING')
-      .trim()
-      .toUpperCase();
 
-    if (
-      Number(providerRow.auto_settle_postback) === 1 &&
-      (incomingStatus === 'APPROVED' || incomingStatus === 'COMPLETED') &&
-      finalConversion?.id
-    ) {
+    if (isRejectStatus && finalConversion?.id) {
+      const rejected = await settleDealHunterConversionAtomic(
+        env.DB,
+        finalConversion.id,
+        'REJECT',
+        webhookActor,
+        rejectReason
+      );
+      if (!rejected.ok || !rejected.conversion) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: rejected.code || 'AUTO_REJECT_FAILED',
+            error: rejected.error || 'Không thể từ chối đơn đối soát vừa tạo.',
+            conversion_id: finalConversion.id,
+          }),
+          { status: rejected.statusCode || 500, headers: HEADERS }
+        );
+      }
+      finalConversion = rejected.conversion;
+    } else if (autoSettleEnabled && isApproveStatus && finalConversion?.id) {
       const settled = await settleDealHunterConversionAtomic(
         env.DB,
         finalConversion.id,
         'APPROVE',
-        `WEBHOOK_AUTO_${providerId}`
+        webhookActor
       );
-      if (settled.ok && settled.conversion) {
-        finalConversion = settled.conversion;
+      if (!settled.ok || !settled.conversion) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: settled.code || 'AUTO_SETTLE_FAILED',
+            error: settled.error || 'Không thể tự động giải ngân đơn đối soát.',
+            conversion_id: finalConversion.id,
+          }),
+          { status: settled.statusCode || 500, headers: HEADERS }
+        );
       }
+      finalConversion = settled.conversion;
     }
 
     return new Response(

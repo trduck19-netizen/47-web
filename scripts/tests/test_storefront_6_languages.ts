@@ -22,6 +22,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import {
   ACTIVE_LANGUAGES,
@@ -727,6 +728,146 @@ async function main(): Promise<void> {
           `Excluded route ${excludedPath} must fall through to env.ASSETS.fetch`
         );
       }
+    }
+  );
+
+  // ---------------------------------------------------------------------------
+  // 9. Post-00a5647 audit (P1-12, P2-3, P2-15, P2-16, P2-5 handoff): 6-locale closure
+  // ---------------------------------------------------------------------------
+  await runCase(
+    'Post-00a5647 audit: zh/ru mistranslations removed, new namespaces symmetric across 6 locales, industry labels localized, i18n scanner scope extended',
+    async () => {
+      const VI_DIACRITIC_RE = /[ạảãầấậẩẫằắặẳẵẹẻẽềếệểễịỉĩọỏõồốộổỗờớợởỡụủũừứựửữỳýỵỷỹđĐ]/;
+      const loadLocale = (code: StorefrontActiveLang): Record<string, any> =>
+        JSON.parse(readRepoUtf8(`src/locales/${code}.json`));
+      const locales = Object.fromEntries(EXPECTED_ACTIVE_CODES.map((c) => [c, loadLocale(c)])) as Record<
+        StorefrontActiveLang,
+        Record<string, any>
+      >;
+      const flatten = (obj: any, prefix = ''): Record<string, string> => {
+        const out: Record<string, string> = {};
+        for (const [k, v] of Object.entries(obj || {})) {
+          const key = prefix ? `${prefix}.${k}` : k;
+          if (v && typeof v === 'object') Object.assign(out, flatten(v, key));
+          else out[key] = String(v);
+        }
+        return out;
+      };
+
+      // (a) zh: no "老虎机" (gambling slot machine) and no "0 年代" (= "the 2000s"); ru: no "0С"
+      const zhRaw = readRepoUtf8('src/locales/zh.json');
+      assert.equal(zhRaw.includes('老虎机'), false, 'zh.json must not translate "Sponsored Slots" as 老虎机 (slot machine)');
+      assert.equal(/0\s*年代/.test(zhRaw), false, 'zh.json must not translate "0s" as 0 年代');
+      assert.equal(String(locales.zh.mall?.footer?.aboutDesc || '').includes('0 秒'), true, 'zh mall.footer.aboutDesc must use 0 秒');
+      assert.equal(readRepoUtf8('src/locales/ru.json').includes('0С'), false, 'ru.json must not contain uppercase 0С');
+
+      // (b) New namespaces symmetric across all 6 locales, non-empty, and non-Vietnamese outside vi
+      const namespaces = [
+        'd1Guard',
+        'sellerConfigPanel',
+        'sellerModerationTable',
+        'automationCenter.serviceDesc',
+        'sellerIndustries',
+        'userProfile',
+      ];
+      for (const ns of namespaces) {
+        const pick = (code: StorefrontActiveLang) =>
+          ns.split('.').reduce((node: any, seg) => (node ? node[seg] : undefined), locales[code]);
+        const viFlat = flatten(pick('vi'));
+        const viKeys = Object.keys(viFlat).sort();
+        assert.ok(viKeys.length > 0, `vi.json must define namespace ${ns}`);
+        for (const code of EXPECTED_ACTIVE_CODES) {
+          const flat = flatten(pick(code));
+          assert.deepEqual(Object.keys(flat).sort(), viKeys, `${code}.json namespace ${ns} must mirror vi.json keys`);
+          for (const [k, v] of Object.entries(flat)) {
+            assert.ok(v.trim().length > 0, `${code}.json ${ns}.${k} must not be empty`);
+            if (code !== 'vi') {
+              assert.equal(VI_DIACRITIC_RE.test(v), false, `${code}.json ${ns}.${k} leaks Vietnamese: "${v}"`);
+            }
+          }
+        }
+      }
+      for (const key of ['loadErrorBanner', 'lastCheckErrorLabel', 'saveDisabledOnLoadError']) {
+        for (const code of EXPECTED_ACTIVE_CODES) {
+          assert.ok(String(locales[code].d1Guard?.[key] || '').trim(), `${code}.json missing d1Guard.${key}`);
+        }
+      }
+
+      // (c) Industry labels persisted as labelVi (e.g. "Thiết Bị Số, Điện Tử & Phụ Kiện") localize on 6 locales
+      const { getLocalizedSellerIndustryLabel, resolveSellerIndustryOption } = await import('../../src/config/sellerIndustries');
+      const techVi = 'Thiết Bị Số, Điện Tử & Phụ Kiện';
+      assert.equal(resolveSellerIndustryOption(techVi)?.id, 'tech');
+      assert.equal(resolveSellerIndustryOption('  electronics & tech accessories ')?.id, 'tech');
+      assert.equal(resolveSellerIndustryOption('Liên Quân Mobile'), null);
+      const nativeScript: Record<string, RegExp> = {
+        zh: /\p{Script=Han}/u,
+        lo: /\p{Script=Lao}/u,
+        th: /\p{Script=Thai}/u,
+        ru: /\p{Script=Cyrillic}/u,
+      };
+      for (const code of EXPECTED_ACTIVE_CODES) {
+        await preloadLocale(code);
+        const label = getLocalizedSellerIndustryLabel(techVi, code, (k) => tStatic(k, code));
+        if (code === 'vi') assert.equal(label, techVi);
+        else if (code === 'en') assert.equal(label, 'Electronics & Tech Accessories');
+        else {
+          assert.equal(VI_DIACRITIC_RE.test(label), false, `${code} industry label leaks Vietnamese: ${label}`);
+          assert.equal(nativeScript[code].test(label), true, `${code} industry label must use native script: ${label}`);
+        }
+        assert.equal(
+          getLocalizedSellerIndustryLabel('Liên Quân Mobile', code, (k) => tStatic(k, code)),
+          'Liên Quân Mobile',
+          'Free-text game names must pass through unchanged'
+        );
+      }
+      const sellerIndustriesSrc = readRepoUtf8('src/config/sellerIndustries.ts');
+      assert.equal(/from\s+['"][^'"]*LanguageContext['"]/.test(sellerIndustriesSrc), false, 'sellerIndustries.ts is bundled in Edge Functions and must not import LanguageContext');
+      assert.ok(
+        readRepoUtf8('src/components/ProductDetailModal.tsx').includes('getLocalizedSellerIndustryLabel('),
+        'ProductDetailModal.tsx must localize industry names via getLocalizedSellerIndustryLabel'
+      );
+      assert.ok(
+        readRepoUtf8('src/components/mall/UniversalMallView.tsx').includes('getLocalizedSellerIndustryLabel('),
+        'UniversalMallView.tsx must localize fallback game_name via getLocalizedSellerIndustryLabel'
+      );
+
+      // (d) Admin/storefront sources: no bare isEn ternaries in fixed files; explicit Rule 9 light/dark tokens
+      const cfgPanelSrc = readRepoUtf8('src/admin/modules/SellerMarketplaceConfigPanel.tsx');
+      assert.equal(/\bisEn\b/.test(cfgPanelSrc), false, 'SellerMarketplaceConfigPanel must not use isEn ternaries');
+      const profileSrc = readRepoUtf8('src/components/UserProfileModal.tsx');
+      assert.equal(/\bisEn\s*\?/.test(profileSrc), false, 'UserProfileModal must not use isEn ternaries');
+      assert.ok(profileSrc.includes("t('userProfile."), 'UserProfileModal must render through userProfile.* keys');
+
+      const modSrc = readRepoUtf8('src/admin/modules/SellerModerationModule.tsx');
+      const sellersStart = modSrc.indexOf("{activeTab === 'sellers' && (");
+      const sellersEnd = modSrc.indexOf("{activeTab === 'products' && (");
+      assert.ok(sellersStart > 0 && sellersEnd > sellersStart, 'SellerModerationModule sellers tab region must exist');
+      const sellersRegion = modSrc.slice(sellersStart, sellersEnd);
+      assert.equal(/\b(bg-card|bg-muted|text-foreground|text-muted-foreground|border-border|divide-border)\b/.test(sellersRegion), false, 'Sellers tab must use explicit Rule 9 light/dark tokens');
+      assert.equal(/\bisEn\b/.test(sellersRegion), false, 'Sellers tab must not use isEn ternaries');
+      assert.ok(sellersRegion.includes('bg-white dark:bg-slate-900'));
+
+      const autoSrc = readRepoUtf8('src/admin/modules/AutomationCenterModule.tsx');
+      assert.ok(autoSrc.includes('getServiceDescription(service)'), 'Automation service cards must render localized descriptions');
+      assert.equal(autoSrc.includes('{service.description}'), false);
+      assert.equal(/className=\{`bg-slate-900\/70/.test(autoSrc), false, 'Automation service cards must not hardcode dark-only backgrounds');
+      assert.ok(autoSrc.includes('bg-white dark:bg-slate-900 text-slate-900 dark:text-white border rounded-xl'));
+
+      // (e) i18n scanner scope extended and all enrolled files scan clean
+      const scanner = createRequire(import.meta.url)(path.join(REPO_ROOT, 'scripts', 'check-hardcoded-i18n.cjs')) as {
+        IN_SCOPE_UI_FILES: string[];
+        scanUiFile: (f: string) => unknown[];
+      };
+      for (const rel of [
+        'src/components/StoreView.tsx',
+        'src/components/ProductCard.tsx',
+        'src/admin/modules/SellerMarketplaceConfigPanel.tsx',
+        'src/components/UserProfileModal.tsx',
+      ]) {
+        assert.ok(scanner.IN_SCOPE_UI_FILES.includes(rel), `${rel} must be enrolled in IN_SCOPE_UI_FILES`);
+        assert.equal(scanner.scanUiFile(path.join(REPO_ROOT, rel)).length, 0, `${rel} must have 0 hardcoded Vietnamese violations`);
+      }
+      assert.ok(scanner.IN_SCOPE_UI_FILES.length >= 89, `IN_SCOPE_UI_FILES must cover >= 89 files (got ${scanner.IN_SCOPE_UI_FILES.length})`);
     }
   );
 

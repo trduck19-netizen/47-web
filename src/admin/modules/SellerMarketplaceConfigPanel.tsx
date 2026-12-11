@@ -122,7 +122,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
   datetimeLocalToIso,
 }) => {
   const { language, t } = useLanguage();
-  const isEn = language === 'en';
+  const numLocale = language === 'en' ? 'en-US' : 'vi-VN';
   const [activeGroup, setActiveGroup] = useState<ConfigGroupId>('finance');
   const [validationError, setValidationError] = useState<{
     fieldId: string;
@@ -169,22 +169,22 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
   }> = [
     {
       id: 'finance',
-      label: isEn ? 'Limits & Finance' : 'Hạn mức & Tài chính',
+      label: t('sellerConfigPanel.groupFinance'),
       icon: Sliders,
     },
     {
       id: 'seller_ui',
-      label: isEn ? 'Seller Portal UI' : 'Giao diện Seller',
+      label: t('sellerConfigPanel.groupSellerUi'),
       icon: Palette,
     },
     {
       id: 'trust_billing',
-      label: isEn ? 'Trust & Daily Billing' : 'Uy tín & Cước định kỳ',
+      label: t('sellerConfigPanel.groupTrustBilling'),
       icon: ShieldCheck,
     },
     {
       id: 'holiday',
-      label: isEn ? 'Holiday Themes' : 'Chủ đề Lễ hội',
+      label: t('sellerConfigPanel.groupHoliday'),
       icon: Sparkles,
     },
   ];
@@ -216,61 +216,61 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
         ok: Number.isFinite(values.trialProductLimit) && values.trialProductLimit >= 1 && values.trialProductLimit <= 50,
         group: 'finance',
         fieldId: 'cfg-trial-product-limit',
-        message: isEn ? 'Trial product limit must be between 1 and 50.' : 'Giới hạn sản phẩm thử việc phải từ 1 đến 50.',
+        message: t('sellerConfigPanel.errTrialProductLimit'),
       },
       {
         ok: Number.isFinite(values.trialOrderMax) && values.trialOrderMax >= 10 && values.trialOrderMax <= 5000,
         group: 'finance',
         fieldId: 'cfg-trial-order-max',
-        message: isEn ? 'Trial max value must be between 10 and 5,000 Core.' : 'Giá trị tối đa mỗi sản phẩm TRIAL phải từ 10 đến 5.000 Core.',
+        message: t('sellerConfigPanel.errTrialOrderMax'),
       },
       {
         ok: Number.isFinite(values.batchFreezeErrorRate) && values.batchFreezeErrorRate >= 0.05 && values.batchFreezeErrorRate <= 1,
         group: 'finance',
         fieldId: 'cfg-batch-freeze-rate',
-        message: isEn ? 'Batch freeze error ratio must be between 0.05 and 1.00.' : 'Tỷ lệ lỗi đóng băng lô phải từ 0.05 đến 1.00.',
+        message: t('sellerConfigPanel.errBatchFreezeRate'),
       },
       {
         ok: Number.isFinite(values.minBatchSize) && values.minBatchSize >= 2 && values.minBatchSize <= 50,
         group: 'finance',
         fieldId: 'cfg-min-batch-size',
-        message: isEn ? 'Minimum batch size must be between 2 and 50 codes.' : 'Quy mô lô tối thiểu phải từ 2 đến 50 mã.',
+        message: t('sellerConfigPanel.errMinBatchSize'),
       },
       {
         ok: Number.isFinite(values.holdHours) && values.holdHours >= 0 && values.holdHours <= 720,
         group: 'finance',
         fieldId: 'cfg-hold-hours',
-        message: isEn ? 'Escrow hold hours must be between 0 and 720 hours.' : 'Thời gian giữ tiền phải từ 0 đến 720 giờ.',
+        message: t('sellerConfigPanel.errHoldHours'),
       },
       {
         ok: Number.isFinite(values.feeRate) && values.feeRate >= 0 && values.feeRate <= 0.5,
         group: 'finance',
         fieldId: 'cfg-fee-rate',
-        message: isEn ? 'Platform fee ratio must be between 0 and 0.50 (50%).' : 'Tỷ lệ phí sàn phải từ 0 đến 0.50 (50%).',
+        message: t('sellerConfigPanel.errFeeRate'),
       },
       {
         ok: Number.isFinite(values.withdrawThreshold) && values.withdrawThreshold >= 1 && values.withdrawThreshold <= 100000,
         group: 'finance',
         fieldId: 'cfg-withdraw-threshold',
-        message: isEn ? 'Manual withdrawal approval threshold must be between 1 and 100,000 Core.' : 'Ngưỡng rút duyệt tay phải từ 1 đến 100.000 Core.',
+        message: t('sellerConfigPanel.errWithdrawThreshold'),
       },
       {
         ok: Number.isFinite(values.maxRejectedDisputes30d) && values.maxRejectedDisputes30d >= 1 && values.maxRejectedDisputes30d <= 20,
         group: 'finance',
         fieldId: 'cfg-max-rejected-disputes',
-        message: isEn ? 'Rejected dispute abuse threshold must be between 1 and 20.' : 'Ngưỡng khiếu nại bị từ chối phải từ 1 đến 20.',
+        message: t('sellerConfigPanel.errMaxRejectedDisputes'),
       },
       {
         ok: Number.isFinite(values.trustMinOrderCore) && values.trustMinOrderCore >= 0 && values.trustMinOrderCore <= 10000000,
         group: 'trust_billing',
         fieldId: 'cfg-trust-min-order',
-        message: isEn ? 'Minimum order threshold for trust score must be >= 0 Core.' : 'Ngưỡng đơn tối thiểu tính điểm uy tín phải >= 0 Core.',
+        message: t('sellerConfigPanel.errTrustMinOrder'),
       },
       {
         ok: Number.isFinite(values.trustDailyBillingMinVnd) && values.trustDailyBillingMinVnd >= 0 && values.trustDailyBillingMinVnd <= 10000000,
         group: 'trust_billing',
         fieldId: 'cfg-trust-daily-billing',
-        message: isEn ? 'Minimum daily billing threshold must be >= 0 VND.' : 'Ngưỡng cước ngày tối thiểu phải >= 0 VNĐ.',
+        message: t('sellerConfigPanel.errTrustDailyBilling'),
       },
     ];
 
@@ -319,28 +319,24 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
             <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Sliders className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" aria-hidden="true" />
               <span>
-                {isEn
-                  ? 'Marketplace Limits, Finance & Portal Configuration'
-                  : 'Cấu Hình Hạn Mức, Tài Chính & Giao Diện Sàn TMĐT'}
+                {t('sellerConfigPanel.panelTitle')}
               </span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {isEn
-                ? 'Settings are organized into 4 focused groups. Unsaved edits persist while switching tabs until saved.'
-                : 'Các thông số được chia thành 4 nhóm rõ ràng. Thay đổi chưa lưu được giữ nguyên khi chuyển qua lại giữa các nhóm.'}
+              {t('sellerConfigPanel.panelSubtitle')}
             </p>
           </div>
           {totalDirtyCount > 0 && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 tabular-nums shrink-0">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-              {isEn ? `${totalDirtyCount} unsaved change(s)` : `${totalDirtyCount} thay đổi chưa lưu`}
+              {t('sellerConfigPanel.unsavedBadge', { count: String(totalDirtyCount) })}
             </span>
           )}
         </div>
 
         <div
           role="tablist"
-          aria-label={isEn ? 'Platform configuration groups' : 'Nhóm cấu hình sàn TMĐT'}
+          aria-label={t('sellerConfigPanel.tablistAria')}
           className="flex flex-wrap items-center gap-1.5"
         >
           {groups.map((grp, idx) => {
@@ -408,7 +404,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
             >
               <div>
                 <label htmlFor="cfg-trial-product-limit" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                  {isEn ? 'Trial Store Product Limit (TRIAL)' : 'Giới Hạn Sản Phẩm Thử Việc (TRIAL)'}
+                  {t('sellerConfigPanel.trialProductLimitLabel')}
                 </label>
                 <div className="relative flex items-center">
                   <input
@@ -421,19 +417,17 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                     className="w-full pl-3 pr-14 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
                   />
                   <span className="absolute right-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 pointer-events-none">
-                    {isEn ? 'items' : 'SP'}
+                    {t('sellerConfigPanel.unitItems')}
                   </span>
                 </div>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-                  {isEn
-                    ? `TRIAL stores may list up to ${values.trialProductLimit || 0} products.`
-                    : `Gian hàng thử việc chỉ được đăng tối đa ${values.trialProductLimit || 0} sản phẩm.`}
+                  {t('sellerConfigPanel.trialProductLimitHint', { count: String(values.trialProductLimit || 0) })}
                 </span>
               </div>
 
               <div>
                 <label htmlFor="cfg-trial-order-max" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                  {isEn ? 'Max Product Price for TRIAL' : 'Giá Trị Tối Đa Mỗi Sản Phẩm TRIAL'}
+                  {t('sellerConfigPanel.trialOrderMaxLabel')}
                 </label>
                 <div className="relative flex items-center">
                   <input
@@ -450,15 +444,13 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                   </span>
                 </div>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-                  {isEn
-                    ? `TRIAL listings cannot exceed ${(values.trialOrderMax || 0).toLocaleString('en-US')} Core.`
-                    : `Sản phẩm gian hàng TRIAL không được đặt giá vượt quá ${(values.trialOrderMax || 0).toLocaleString('vi-VN')} Core.`}
+                  {t('sellerConfigPanel.trialOrderMaxHint', { value: (values.trialOrderMax || 0).toLocaleString(numLocale) })}
                 </span>
               </div>
 
               <div>
                 <label htmlFor="cfg-batch-freeze-rate" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                  {isEn ? 'Code Batch Auto-Freeze Error Ratio' : 'Tỷ Lệ Lỗi Đóng Băng Lô Mã Code'}
+                  {t('sellerConfigPanel.batchFreezeRateLabel')}
                 </label>
                 <div className="relative flex items-center">
                   <input
@@ -476,15 +468,13 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                   </span>
                 </div>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-                  {isEn
-                    ? `Auto-freezes remaining codes when batch error rate hits ${Math.round((values.batchFreezeErrorRate || 0) * 100)}%.`
-                    : `Đạt tỷ lệ lỗi ${Math.round((values.batchFreezeErrorRate || 0) * 100)}% sẽ tự động đóng băng mã còn lại.`}
+                  {t('sellerConfigPanel.batchFreezeRateHint', { percent: String(Math.round((values.batchFreezeErrorRate || 0) * 100)) })}
                 </span>
               </div>
 
               <div>
                 <label htmlFor="cfg-min-batch-size" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                  {isEn ? 'Minimum Batch Size for Freeze Check' : 'Quy Mô Lô Tối Thiểu Để Xét Đóng Băng'}
+                  {t('sellerConfigPanel.minBatchSizeLabel')}
                 </label>
                 <div className="relative flex items-center">
                   <input
@@ -497,19 +487,17 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                     className="w-full pl-3 pr-14 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
                   />
                   <span className="absolute right-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 pointer-events-none">
-                    {isEn ? 'codes' : 'mã'}
+                    {t('sellerConfigPanel.unitCodes')}
                   </span>
                 </div>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-                  {isEn
-                    ? `Applies freeze protection to batches with at least ${values.minBatchSize || 0} codes.`
-                    : `Áp dụng cho lô nạp có từ ${values.minBatchSize || 0} mã trở lên.`}
+                  {t('sellerConfigPanel.minBatchSizeHint', { count: String(values.minBatchSize || 0) })}
                 </span>
               </div>
 
               <div>
                 <label htmlFor="cfg-hold-hours" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                  {isEn ? 'Default Escrow Hold Window (§6.1)' : 'Thời Gian Giữ Tiền Chung (§6.1)'}
+                  {t('sellerConfigPanel.holdHoursLabel')}
                 </label>
                 <div className="relative flex items-center">
                   <input
@@ -522,19 +510,17 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                     className="w-full pl-3 pr-14 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
                   />
                   <span className="absolute right-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 pointer-events-none">
-                    {isEn ? 'hrs' : 'giờ'}
+                    {t('sellerConfigPanel.unitHours')}
                   </span>
                 </div>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-                  {isEn
-                    ? 'Baseline: 168 hrs (7 days). Auto-releases into available balance upon expiry.'
-                    : 'Mặc định: 168 giờ (7 ngày). Tự động giải ngân sang số dư khả dụng khi hết hạn.'}
+                  {t('sellerConfigPanel.holdHoursHint')}
                 </span>
               </div>
 
               <div>
                 <label htmlFor="cfg-fee-rate" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                  {isEn ? 'Platform Fee Ratio — Mode A (§6.3)' : 'Tỷ Lệ Phí Sàn Chế Độ A (§6.3)'}
+                  {t('sellerConfigPanel.feeRateLabel')}
                 </label>
                 <div className="relative flex items-center">
                   <input
@@ -552,15 +538,13 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                   </span>
                 </div>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-                  {isEn
-                    ? `Baseline: 0.05 (${Math.round((values.feeRate || 0) * 100)}%). Deducted upon ledger release.`
-                    : `Mặc định: 0.05 (${Math.round((values.feeRate || 0) * 100)}%). Khấu trừ lúc giải ngân vào sổ cái.`}
+                  {t('sellerConfigPanel.feeRateHint', { percent: String(Math.round((values.feeRate || 0) * 100)) })}
                 </span>
               </div>
 
               <div>
                 <label htmlFor="cfg-withdraw-threshold" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                  {isEn ? 'Manual Withdrawal Review Threshold (§8)' : 'Ngưỡng Rút Tiền Cần Duyệt Tay (§8)'}
+                  {t('sellerConfigPanel.withdrawThresholdLabel')}
                 </label>
                 <div className="relative flex items-center">
                   <input
@@ -577,15 +561,13 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                   </span>
                 </div>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-                  {isEn
-                    ? `Withdrawals above ${(values.withdrawThreshold || 0).toLocaleString('en-US')} Core require manual admin review.`
-                    : `Yêu cầu rút vượt ${(values.withdrawThreshold || 0).toLocaleString('vi-VN')} Core cần Admin duyệt thủ công.`}
+                  {t('sellerConfigPanel.withdrawThresholdHint', { value: (values.withdrawThreshold || 0).toLocaleString(numLocale) })}
                 </span>
               </div>
 
               <div>
                 <label htmlFor="cfg-max-rejected-disputes" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                  {isEn ? 'Rejected Dispute Abuse Flag (30d) (§B)' : 'Ngưỡng Khiếu Nại Từ Chối Gắn Cờ (30 Ngày)'}
+                  {t('sellerConfigPanel.maxRejectedDisputesLabel')}
                 </label>
                 <div className="relative flex items-center">
                   <input
@@ -598,19 +580,17 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                     className="w-full pl-3 pr-16 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
                   />
                   <span className="absolute right-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 pointer-events-none">
-                    {isEn ? 'cases' : 'lần'}
+                    {t('sellerConfigPanel.unitCases')}
                   </span>
                 </div>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-                  {isEn
-                    ? `Flags buyers with ${values.maxRejectedDisputes30d || 0}+ rejected disputes in 30 days.`
-                    : `Tự động gắn cờ lạm dụng khi người mua có từ ${values.maxRejectedDisputes30d || 0} khiếu nại bị từ chối trong 30 ngày.`}
+                  {t('sellerConfigPanel.maxRejectedDisputesHint', { count: String(values.maxRejectedDisputes30d || 0) })}
                 </span>
               </div>
 
               <div>
                 <label htmlFor="cfg-test-seller-ids" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                  {isEn ? 'Direct Real-Money Pilot Seller IDs (§1.11)' : 'Gian Hàng Thử Nghiệm Tiền Thật QR (§1.11)'}
+                  {t('sellerConfigPanel.testSellerIdsLabel')}
                 </label>
                 <input
                   id="cfg-test-seller-ids"
@@ -621,9 +601,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-violet-500"
                 />
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-                  {isEn
-                    ? 'Comma-separated seller IDs enabled for direct QR checkout; others use Core Wallet.'
-                    : 'Chỉ các gian hàng trong danh sách này mới mở thanh toán QR tiền thật; các shop khác bán qua ví Core.'}
+                  {t('sellerConfigPanel.testSellerIdsHint')}
                 </span>
               </div>
 
@@ -854,7 +832,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                       className="w-full pl-3 pr-14 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
                     />
                     <span className="absolute right-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 pointer-events-none">
-                      {isEn ? 'VND' : 'VNĐ'}
+                      {t('sellerConfigPanel.currencyVnd')}
                     </span>
                   </div>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
@@ -1007,7 +985,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                           }}
                           className="w-3.5 h-3.5 rounded accent-violet-600"
                         />
-                        <span className="truncate">{isEn ? hp.labelEn : hp.labelVi}</span>
+                        <span className="truncate">{language === 'en' ? hp.labelEn : hp.labelVi}</span>
                       </label>
                     );
                   })}
@@ -1028,15 +1006,11 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
           <div className="text-xs text-slate-600 dark:text-slate-400">
             {totalDirtyCount > 0 ? (
               <span className="font-semibold text-violet-700 dark:text-violet-300">
-                {isEn
-                  ? `${totalDirtyCount} setting(s) modified across groups — click Save to apply to Cloudflare D1.`
-                  : `Đang có ${totalDirtyCount} thay đổi chưa lưu — bấm Lưu để đồng bộ lên Cloudflare D1.`}
+                {t('sellerConfigPanel.saveBarDirty', { count: String(totalDirtyCount) })}
               </span>
             ) : (
               <span>
-                {isEn
-                  ? 'All platform settings match the latest saved configuration.'
-                  : 'Tất cả thông số đang khớp với cấu hình đã lưu gần nhất.'}
+                {t('sellerConfigPanel.saveBarClean')}
               </span>
             )}
           </div>
@@ -1052,7 +1026,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{isEn ? 'Discard' : 'Hoàn tác'}</span>
+                <span>{t('sellerConfigPanel.discardBtn')}</span>
               </button>
             )}
             <button
@@ -1062,13 +1036,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
             >
               <Save className="w-3.5 h-3.5" aria-hidden="true" />
               <span>
-                {savingConfig
-                  ? isEn
-                    ? 'Saving...'
-                    : 'Đang lưu...'
-                  : isEn
-                  ? 'Save Platform Settings'
-                  : 'Lưu Thiết Lập Sàn TMĐT'}
+                {savingConfig ? t('sellerConfigPanel.savingBtn') : t('sellerConfigPanel.saveBtn')}
               </span>
             </button>
           </div>

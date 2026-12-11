@@ -387,11 +387,16 @@ export async function ensureDealHunterSchema(db: D1Database): Promise<void> {
     db.prepare('CREATE INDEX IF NOT EXISTS idx_dh_seller_cfg_status ON seller_deal_hunter_configs(approval_status, admin_locked, enabled, updated_at DESC)'),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_dh_offers_lookup ON deal_hunter_curated_offers(is_active, platform, external_item_id)'),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_dh_offers_scope ON deal_hunter_curated_offers(scope_seller_id, is_active, updated_at DESC)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_dh_offers_active_scope_price ON deal_hunter_curated_offers(is_active, scope_seller_id, listed_price_vnd ASC)'),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_dh_vouchers_lookup ON deal_hunter_vouchers(is_active, platform, scope_seller_id)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_dh_vouchers_active_scope_discount ON deal_hunter_vouchers(is_active, scope_seller_id, discount_value DESC)'),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_dh_clicks_buyer ON deal_hunter_clicks(buyer_member_id, created_at DESC)'),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_dh_clicks_seller ON deal_hunter_clicks(context_seller_id, created_at DESC)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_dh_clicks_created ON deal_hunter_clicks(created_at DESC)'),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_dh_conv_status ON deal_hunter_conversions(status, created_at DESC)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_dh_conv_created ON deal_hunter_conversions(created_at DESC)'),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_dh_conv_buyer ON deal_hunter_conversions(buyer_member_id, status, created_at DESC)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_dh_conv_buyer_created ON deal_hunter_conversions(buyer_member_id, created_at DESC)'),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_dh_conv_seller ON deal_hunter_conversions(context_seller_id, status, created_at DESC)'),
     db.prepare(`CREATE TABLE IF NOT EXISTS system_settings (
       key TEXT PRIMARY KEY,
@@ -757,7 +762,13 @@ function parseShopeeAndTikTokIdentifiers(
     if (!shopId) shopId = String(url.searchParams.get('shopid') || url.searchParams.get('shop_id') || '').replace(/\D/g, '');
     if (!itemId) itemId = String(url.searchParams.get('itemid') || url.searchParams.get('item_id') || '').replace(/\D/g, '');
     if (!slugSource) {
-      slugSource = decodedPath.replace(/\/i\.\d+\.\d+/g, ' ');
+      // Skip pure-numeric path segments (e.g. /product/<shopId>/<itemId>) so fallback titles never become raw IDs like "123456"
+      slugSource = decodedPath
+        .replace(/\/i\.\d+\.\d+/g, ' ')
+        .split('/')
+        .map((seg) => seg.trim())
+        .filter((seg) => seg.length > 0 && !/^\d+$/.test(seg))
+        .join(' ');
     }
   } else {
     // TikTok patterns: /view/product/<itemId>, /@handle/product/<itemId>, /product/<itemId>, /@handle/video/<id>
@@ -779,7 +790,11 @@ function parseShopeeAndTikTokIdentifiers(
       shopId = String(url.searchParams.get('shop_id') || url.searchParams.get('seller_id') || '').replace(/\D/g, '');
     }
     if (!slugSource) {
-      slugSource = decodedPath;
+      slugSource = decodedPath
+        .split('/')
+        .map((seg) => seg.trim())
+        .filter((seg) => seg.length > 0 && !/^\d+$/.test(seg))
+        .join(' ');
     }
   }
 
@@ -1922,6 +1937,7 @@ export async function resolveDealHunterLink(params: {
     };
   };
 
+  const fallbackTitleKeywords = effectiveKeywords.filter((w) => !/^\d+$/.test(w));
   const sourceOffer: DealOfferCardView = matchedSourceRaw
     ? buildOfferCard(matchedSourceRaw, matchedSourceRaw.listed_price_vnd)
     : buildOfferCard(
@@ -1933,8 +1949,8 @@ export async function resolveDealHunterLink(params: {
           external_item_id: resolved.external_item_id,
           normalized_keywords: effectiveKeywords.join(' '),
           title:
-            effectiveKeywords.length > 0
-              ? effectiveKeywords.map((w) => w.toUpperCase()).join(' ')
+            fallbackTitleKeywords.length > 0
+              ? fallbackTitleKeywords.map((w) => w.toUpperCase()).join(' ')
               : `${resolved.platform} Verified Link`,
           image_url: '/package-placeholder.svg',
           listed_price_vnd: 0,
@@ -2241,14 +2257,58 @@ export async function createPendingDealHunterConversion(params: {
 
   const buyerMemberId = String(params.buyerMemberId || clickRow?.buyer_member_id || '').trim() || null;
   const contextSellerId = String(params.contextSellerId || clickRow?.context_seller_id || '').trim() || null;
-  const credentialMode: DealCredentialMode =
+  let credentialMode: DealCredentialMode =
     params.credentialMode === 'SELLER_CUSTOM' || clickRow?.credential_mode === 'SELLER_CUSTOM'
       ? 'SELLER_CUSTOM'
       : 'PLATFORM_POOL';
 
+  let coreCashbackEnabled = Boolean(buyerMemberId && credentialMode !== 'SELLER_CUSTOM' && policy.mechanisms.core_cashback);
+  let fallbackSplitPct = policy.split_pct;
+
+  // P1-7 (H1-2): Whenever contextSellerId is present, derive effective credential_mode and core_cashback
+  // strictly from sellers + seller_deal_hunter_configs via computeEffectiveSurfaceState (even on clickless conversions).
+  if (contextSellerId) {
+    const [sellerRow, sellerConfigRow] = await Promise.all([
+      db
+        .prepare(
+          `SELECT id, name, slug, status
+           FROM sellers
+           WHERE id = ? AND deleted_at IS NULL AND COALESCE(fraud_banned, 0) = 0
+           LIMIT 1`
+        )
+        .bind(contextSellerId)
+        .first<{ id: string; name: string; slug: string; status: string }>(),
+      db
+        .prepare('SELECT * FROM seller_deal_hunter_configs WHERE seller_id = ? LIMIT 1')
+        .bind(contextSellerId)
+        .first<SellerDealHunterConfigRow>(),
+    ]);
+
+    const surfaceState = computeEffectiveSurfaceState({
+      policy,
+      seller: sellerRow || null,
+      sellerConfig: sellerConfigRow || null,
+      isSubShopSurface: true,
+    });
+
+    if (
+      surfaceState.credential_mode === 'SELLER_CUSTOM' ||
+      sellerConfigRow?.credential_mode === 'SELLER_CUSTOM'
+    ) {
+      credentialMode = 'SELLER_CUSTOM';
+    }
+
+    coreCashbackEnabled = Boolean(
+      buyerMemberId &&
+      credentialMode !== 'SELLER_CUSTOM' &&
+      surfaceState.effective_mechanisms.core_cashback
+    );
+    fallbackSplitPct = surfaceState.effective_split_pct;
+  }
+
   const splitPct = clickRow?.snapshot_split_json
-    ? parseDealHunterSplitJson(clickRow.snapshot_split_json, policy.split_pct)
-    : policy.split_pct;
+    ? parseDealHunterSplitJson(clickRow.snapshot_split_json, fallbackSplitPct)
+    : fallbackSplitPct;
 
   const orderAmountVnd = toSafeNonNegInt(params.orderAmountVnd, 0);
   const grossCommissionVnd = toSafeNonNegInt(params.grossCommissionVnd, 0);
@@ -2258,7 +2318,7 @@ export async function createPendingDealHunterConversion(params: {
     splitPct,
     credentialMode,
     hasContextSeller: Boolean(contextSellerId),
-    coreCashbackEnabled: buyerMemberId ? policy.mechanisms.core_cashback : false,
+    coreCashbackEnabled,
   });
 
   const id = `dhconv_${crypto.randomUUID()}`;

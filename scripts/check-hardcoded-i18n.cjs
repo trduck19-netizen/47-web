@@ -98,6 +98,11 @@ const IN_SCOPE_UI_FILES = [
   'src/components/deal-hunter/DealHunterWorkspace.tsx',
   'src/components/seller/SellerDealHunterManager.tsx',
   'src/admin/modules/AdminDealHunterModule.tsx',
+  // Post-00a5647 audit (P2-3): storefront & admin files touched on 11/12 must stay 100% t()-driven
+  'src/components/StoreView.tsx',
+  'src/components/ProductCard.tsx',
+  'src/admin/modules/SellerMarketplaceConfigPanel.tsx',
+  'src/components/UserProfileModal.tsx',
 ];
 
 // Danh mục toàn bộ các thư mục giao diện UI (khi chạy ở chế độ audit toàn sàn --all)
@@ -484,6 +489,10 @@ function runScanner() {
     'src/components/ProductDetailModal.tsx',
     'src/components/deal-hunter/DealHunterPageView.tsx',
     'src/components/deal-hunter/DealHunterWorkspace.tsx',
+    'src/components/StoreView.tsx',
+    'src/components/ProductCard.tsx',
+    'src/admin/modules/SellerMarketplaceConfigPanel.tsx',
+    'src/components/UserProfileModal.tsx',
   ];
   for (const rel of STRICT_NO_TERNARY_FILES) {
     const abs = path.join(__dirname, '..', rel);

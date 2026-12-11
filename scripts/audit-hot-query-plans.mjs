@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const ROOT_DIR = process.cwd();
@@ -43,6 +44,10 @@ const AUDITED_TABLES = [
   'security_logs',
   'chat_messages',
   'chat_conversations',
+  'deal_hunter_vouchers',
+  'deal_hunter_curated_offers',
+  'deal_hunter_clicks',
+  'deal_hunter_conversions',
 ];
 
 export const HOT_QUERIES = [
@@ -145,10 +150,10 @@ export const HOT_QUERIES = [
   {
     id: 'seller_products_storefront_list',
     area: 'sellers_products',
-    source: 'functions/api/stores/[slug]/products.ts',
+    source: 'functions/api/stores/[slug]/products.ts:78-79',
     table: 'seller_products',
-    condition: "WHERE seller_id = ? AND status = 'ACTIVE' AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 30",
-    sql: "SELECT id, name, price_core FROM seller_products WHERE seller_id = 'sel_1796908804351_w5l85' AND status = 'ACTIVE' AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 30",
+    condition: "WHERE sp.seller_id = ? AND sp.status = 'APPROVED' AND COALESCE(sp.is_paused, 0) = 0 AND sp.deleted_at IS NULL ORDER BY COALESCE(sp.is_featured, 0) DESC, sp.created_at DESC",
+    sql: "SELECT sp.id, sp.name, sp.price_core FROM seller_products sp WHERE sp.seller_id = 'sel_1796908804351_w5l85' AND sp.status = 'APPROVED' AND COALESCE(sp.is_paused, 0) = 0 AND sp.deleted_at IS NULL ORDER BY COALESCE(sp.is_featured, 0) DESC, sp.created_at DESC",
   },
   {
     id: 'seller_products_active_global',
@@ -246,9 +251,49 @@ export const HOT_QUERIES = [
     condition: "WHERE seller_id = ? AND channel_type = 'BUYER_SELLER' ORDER BY last_message_at DESC LIMIT 30",
     sql: "SELECT id, last_message_at FROM chat_conversations WHERE seller_id = 'sel_1796908804351_w5l85' AND channel_type = 'BUYER_SELLER' ORDER BY last_message_at DESC LIMIT 30",
   },
+  {
+    id: 'deal_hunter_vouchers_public_active',
+    area: 'deal_hunter',
+    source: 'functions/services/deal_hunter_service.ts:1850-1853',
+    table: 'deal_hunter_vouchers',
+    condition: 'WHERE is_active = 1 AND scope_seller_id IS NULL ORDER BY discount_value DESC LIMIT 100',
+    sql: 'SELECT id, code, discount_value FROM deal_hunter_vouchers WHERE is_active = 1 AND scope_seller_id IS NULL ORDER BY discount_value DESC LIMIT 100',
+  },
+  {
+    id: 'deal_hunter_offers_public_active',
+    area: 'deal_hunter',
+    source: 'functions/services/deal_hunter_service.ts:1271-1274',
+    table: 'deal_hunter_curated_offers',
+    condition: 'WHERE is_active = 1 AND scope_seller_id IS NULL ORDER BY listed_price_vnd ASC LIMIT 200',
+    sql: 'SELECT id, title, listed_price_vnd FROM deal_hunter_curated_offers WHERE is_active = 1 AND scope_seller_id IS NULL ORDER BY listed_price_vnd ASC LIMIT 200',
+  },
+  {
+    id: 'deal_hunter_clicks_admin_recent',
+    area: 'deal_hunter',
+    source: 'functions/api/admin/deal-hunter/conversions.ts:107-115',
+    table: 'deal_hunter_clicks',
+    condition: 'ORDER BY created_at DESC LIMIT 50',
+    sql: 'SELECT click_code, input_platform, created_at FROM deal_hunter_clicks ORDER BY created_at DESC LIMIT 50',
+  },
+  {
+    id: 'deal_hunter_conversions_admin_recent',
+    area: 'deal_hunter',
+    source: 'functions/api/admin/deal-hunter/conversions.ts:97-103',
+    table: 'deal_hunter_conversions',
+    condition: 'ORDER BY created_at DESC LIMIT 100',
+    sql: 'SELECT id, provider, status, created_at FROM deal_hunter_conversions ORDER BY created_at DESC LIMIT 100',
+  },
+  {
+    id: 'deal_hunter_conversions_buyer_recent',
+    area: 'deal_hunter',
+    source: 'functions/api/deal-hunter/my-cashback.ts:90-95',
+    table: 'deal_hunter_conversions',
+    condition: 'WHERE buyer_member_id = ? ORDER BY created_at DESC LIMIT 50',
+    sql: "SELECT id, provider, buyer_cashback_core, status, created_at FROM deal_hunter_conversions WHERE buyer_member_id = 'mem_sample' ORDER BY created_at DESC LIMIT 50",
+  },
 ];
 
-function classifyPlan(planLines) {
+export function classifyPlan(planLines) {
   let hasFullScan = false;
   let hasTempBtree = false;
   for (const rawLine of planLines) {
@@ -372,4 +417,9 @@ function main() {
   console.log(content);
 }
 
-main();
+const isMainEntry =
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+if (isMainEntry) {
+  main();
+}

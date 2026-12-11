@@ -4,6 +4,7 @@ import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage, sanitizeImageUrl 
 import { AccessibleModalShell } from './ui/AccessibleModalShell';
 import { resolveProductFulfillmentAndEscrow, pickPolicyText } from '../utils/fulfillmentAndEscrowPolicy';
 import { resolveStorefrontPromoBadge, resolveStorefrontTrustBadge } from '../utils/productCardPresenter';
+import { getLocalizedSellerIndustryLabel } from '../config/sellerIndustries';
 import {
   focusRestoredAuthTrigger,
   getProductRestoreFocusSelectors,
@@ -627,9 +628,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   if (!product || !selectedPackage) return null;
 
   const isStoreProduct = 'game_slug' in product;
-  const gameName = isStoreProduct
+  const rawGameName = isStoreProduct
     ? (product as StoreProduct).game_name
     : (product as UtilityProduct).category_label || (product as UtilityProduct).category || t('productDetailModal.utility');
+  const gameName = rawGameName ? getLocalizedSellerIndustryLabel(rawGameName, language, t) : rawGameName;
 
   const rawDefaultImg = resolveProductCoverImage(product, '/package-placeholder.svg');
   const defaultImg = rawDefaultImg.includes('test-game.webp') ? '/package-placeholder.svg' : rawDefaultImg;
@@ -938,17 +940,18 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const escrowShortBadgeText = pickPolicyText(productPolicy.escrow.shortBadge, language);
   const warrantyPolicyText = pickPolicyText(productPolicy.warranty.label, language);
 
-  const hasSellerChatTarget = Boolean(
-    ((product as any).seller_id && String((product as any).seller_id).trim() !== 'admin_store') ||
-      (product as any).seller_slug
-  );
+  // P2-13: chuẩn hóa snake_case + camelCase; sản phẩm của Sàn (admin_store) luôn đi CSKH Sàn
+  const resolvedSellerId = String((product as any).seller_id || (product as any).sellerId || '').trim();
+  const resolvedSellerSlug = String((product as any).seller_slug || (product as any).sellerSlug || '').trim();
+  const hasSellerChatTarget =
+    resolvedSellerId !== 'admin_store' && Boolean(resolvedSellerId || resolvedSellerSlug);
 
   const handleOpenProductChat = () => {
     onClose();
     if (hasSellerChatTarget) {
       dispatchOpenChatIntent({
-        sellerId: (product as any).seller_id || undefined,
-        sellerSlug: (product as any).seller_slug || undefined,
+        sellerId: resolvedSellerId || undefined,
+        sellerSlug: resolvedSellerSlug || undefined,
         productId: product.id,
       });
     } else {
@@ -1548,8 +1551,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     </label>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                       {(() => {
-                        const displayAvailableCount =
-                          packages.length === 1 ? Math.max(0, realStock) : packages.length;
+                        // P2-14: đếm đúng số gói (không dùng realStock — tồn kho hiển thị riêng)
+                        const displayAvailableCount = packages.length;
                         return displayAvailableCount === 1
                           ? t('productDetailModal.availablePackages_one')
                           : t('productDetailModal.availablePackages', { count: displayAvailableCount });
@@ -1935,7 +1938,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         aria-busy={isRiskChecking}
                         disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
                         onClick={handleAddToCart}
-                        className="flex-1 px-3 min-h-[44px] h-[46px] rounded-lg font-bold text-xs sm:text-sm border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        className="flex-1 min-w-0 px-3 min-h-[44px] h-[46px] rounded-lg font-bold text-xs sm:text-sm border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         title={isRiskChecking ? t('shopRisk.checkingRiskHint') : t('productDetailModal.addToCartTitle')}
                       >
                         <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -1954,7 +1957,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                           aria-busy={isRiskChecking}
                           disabled={isRiskChecking || isRiskBlocked}
                           onClick={() => handleTriggerBuyNow('desktop-buy')}
-                          className="flex-1 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+                          className="flex-1 min-w-0 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
                         >
                           <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
                           <span className="truncate">
@@ -1972,7 +1975,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                           aria-busy={isRiskChecking}
                           disabled={isOutOfStock || isRiskChecking || isRiskBlocked || isRiskHighUnacked}
                           onClick={() => handleTriggerBuyNow('desktop-buy')}
-                          className={`flex-1 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                          className={`flex-1 min-w-0 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                             !isOutOfStock && !isRiskBlocked && !isRiskHighUnacked
                               ? isSelectedEscalating
                                 ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-slate-950 font-black'

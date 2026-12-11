@@ -849,14 +849,17 @@ export async function verifyAdminAuth(
           continue;
         }
 
-        const isSystemMasterRecord = keyRecord.id === 'key_system_master';
+        const hasAdminFullScope = hasScope(keyRecord.scope, 'ADMIN_FULL');
+        // P1-9 (H2-2): Never auto-elevate `key_system_master` by hardcoded ID alone when its actual scope
+        // does not grant ADMIN_FULL/FULL (Rule 10.3: Role/Scope-Based Auth).
+        const isVerifiedMasterKey = hasAdminFullScope && keyRecord.id === 'key_system_master';
         return {
           authorized: true,
           adminId: keyRecord.id,
-          adminName: keyRecord.key_name || (isSystemMasterRecord ? 'Master API Key' : 'API Client'),
-          adminRole: isSystemMasterRecord ? 'OWNER_MASTER' : 'API_KEY',
-          isSuperAdminOwner: isSystemMasterRecord || hasScope(keyRecord.scope, 'ADMIN_FULL'),
-          scope: isSystemMasterRecord ? 'FULL' : hasScope(keyRecord.scope, 'ADMIN_FULL') ? 'ADMIN_FULL' : keyRecord.scope,
+          adminName: keyRecord.key_name || (isVerifiedMasterKey ? 'Master API Key' : 'API Client'),
+          adminRole: isVerifiedMasterKey ? 'OWNER_MASTER' : 'API_KEY',
+          isSuperAdminOwner: hasAdminFullScope,
+          scope: isVerifiedMasterKey ? 'FULL' : hasAdminFullScope ? 'ADMIN_FULL' : keyRecord.scope,
         };
       }
     }

@@ -421,7 +421,7 @@ class DataService {
         if (!host.includes('web-code-game.pages.dev') && !host.includes('localhost')) {
           endpoints.push('https://universal-mall-shop.pages.dev/api/sync');
         }
-        if (!host.includes('admin-code-game-shop.pages.dev') && !host.includes('localhost')) {
+        if (!host.includes('admin-code-game-shop.pages.dev') && !host.includes('admin-universal-mall.pages.dev') && !host.includes('localhost')) {
           endpoints.push('https://admin-universal-mall.pages.dev/api/sync');
         }
       }
@@ -509,6 +509,23 @@ class DataService {
     return this.getGiveaways();
   }
 
+  /**
+   * P2-8 (H4-5): hydrate the full games catalog from the paginated, edge-cached `/api/games`
+   * endpoint (max 100/page) when `/api/sync` returns `games_omitted: true`.
+   */
+  private async hydrateGamesFromCatalogApi(maxPages: number = 12): Promise<any[]> {
+    const collected: any[] = [];
+    for (let page = 1; page <= maxPages; page += 1) {
+      const res = await fetch(`/api/games?page=${page}&limit=100`);
+      if (!res.ok) break;
+      const json: any = await res.json().catch(() => null);
+      if (!json || !json.success || !Array.isArray(json.games) || json.games.length === 0) break;
+      collected.push(...json.games);
+      if (!json.hasMore) break;
+    }
+    return collected;
+  }
+
 public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     if (this.activeSyncPromise) {
       return this.activeSyncPromise;
@@ -524,6 +541,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         const isAdmin = typeof window !== 'undefined' && (
           window.location.hash.includes('/admin') ||
           window.location.pathname.startsWith('/admin') ||
+          window.location.hostname.includes('admin-universal-mall') ||
           window.location.hostname.includes('admin-code-game-shop') ||
           Boolean(sessionStorage.getItem('pine_admin_session')) ||
           Boolean(localStorage.getItem('pine_admin_authenticated') === 'true')
@@ -695,6 +713,11 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         const fetchOpts: RequestInit = shouldBypass ? { headers: { 'Cache-Control': 'no-cache, no-store' } } : {};
         const url = shouldBypass ? '/api/sync?fresh=1' : '/api/sync';
         const res = await fetch(url, fetchOpts);
+        if (res.status === 401 || res.status === 403) {
+          // P2-8 (H4-5): explicit credentials rejected by /api/sync — never treat as an empty successful sync.
+          console.warn(`[dataService] /api/sync rejected credentials (HTTP ${res.status}); keeping cached catalog.`);
+          return;
+        }
         if (res.ok) {
           const dateHeader = res.headers.get('date');
           const xServerTime = res.headers.get('X-Server-Time');
@@ -729,6 +752,20 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
                 if (currentGames !== newGames) {
                   localStorage.setItem('pine_admin_games_v5', newGames);
                   hasChanges = true;
+                }
+              } catch {}
+            } else if (json.games_omitted === true) {
+              // P2-8 (H4-5): unauthenticated /api/sync omits the ~660 KB games catalog — hydrate it from
+              // the paginated, edge-cached /api/games endpoint instead of leaving `games` empty.
+              try {
+                const hydratedGames = await this.hydrateGamesFromCatalogApi();
+                if (hydratedGames.length > 0) {
+                  const currentGames = localStorage.getItem('pine_admin_games_v5');
+                  const newGames = JSON.stringify(hydratedGames);
+                  if (currentGames !== newGames) {
+                    localStorage.setItem('pine_admin_games_v5', newGames);
+                    hasChanges = true;
+                  }
                 }
               } catch {}
             }

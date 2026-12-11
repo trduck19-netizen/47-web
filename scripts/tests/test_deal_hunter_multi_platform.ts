@@ -48,6 +48,7 @@ import * as adminCatalogApi from '../../functions/api/admin/deal-hunter/catalog'
 import * as adminConversionsApi from '../../functions/api/admin/deal-hunter/conversions';
 import * as webhookProviderApi from '../../functions/api/webhooks/deal-hunter/[provider]';
 import workerEntry from '../../functions/_worker';
+import { HOT_QUERIES, classifyPlan } from '../audit-hot-query-plans.mjs';
 
 const REPO_ROOT = process.cwd();
 const TEST_JWT_SECRET = 'synthetic_dh63_jwt_secret_key_for_unit_test_001';
@@ -876,11 +877,15 @@ async function main(): Promise<void> {
   // 8. Webhook Postback Signature Verification (timingSafeEqualStr)
   // ---------------------------------------------------------------------------
   await step('Check 8: Webhook timingSafeEqualStr blocks unconfigured (503), rejects bad signature (401), records valid HMAC (201) & blocks duplicate (409)', async () => {
-    // Unconfigured provider -> 503 fail-closed
+    // Unconfigured provider (with signature header present) -> 503 fail-closed
     const unconfRes = await webhookProviderApi.onRequestPost({
       request: new Request('https://universal-mall-shop.pages.dev/api/webhooks/deal-hunter/tiktok_partner', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.19' },
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.19',
+          'X-Webhook-Secret': 'probe_secret_for_unconfigured_provider',
+        },
         body: JSON.stringify({ external_order_id: 'TT_ORD_01', gross_commission_vnd: 20000 }),
       }),
       params: { provider: 'tiktok_partner' },
@@ -1695,6 +1700,591 @@ async function main(): Promise<void> {
     assert.ok(adminSrc.includes('shopee_affiliate_id'), 'AdminDealHunterModule must expose shopee_affiliate_id input');
     assert.ok(adminSrc.includes('tiktok_affiliate_id'), 'AdminDealHunterModule must expose tiktok_affiliate_id input');
     assert.ok(adminSrc.includes('<option value="ALL">'), 'AdminDealHunterModule must support platform="ALL" vouchers');
+  });
+
+  // ---------------------------------------------------------------------------
+  // 17. Audit P1-6 (H1-1) & LOW-1 (H1-3): 2-Phase Postback Lifecycle, Immediate Reject,
+  //     Settlement Failure Surfacing, Missing Signature Pre-Body 401 & 64KB Body Limit 413
+  // ---------------------------------------------------------------------------
+  await step('Check 17 (P1-6 & LOW-1): Webhook 2-phase lifecycle (PENDING->APPROVED/REJECTED, idempotent 200, conflict 409, immediate REJECT, settlement failure surfaced) & signature/64KB guards', async () => {
+    // (a) LOW-1: Missing signature header & oversized Content-Length reject BEFORE touching D1 (0 prepares) OR reading body stream
+    let d1PrepareCount = 0;
+    const countingDb = new Proxy(db as any, {
+      get(target, prop, receiver) {
+        if (prop === 'prepare') {
+          return (...args: any[]) => {
+            d1PrepareCount += 1;
+            return target.prepare(...args);
+          };
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    const countingEnv = { ...env, DB: countingDb };
+
+    let bodyStreamRead = false;
+    const probeStream = new ReadableStream(
+      {
+        pull(controller) {
+          bodyStreamRead = true;
+          controller.enqueue(new TextEncoder().encode('{"external_order_id":"SHOULD_NOT_READ"}'));
+          controller.close();
+        },
+      },
+      { highWaterMark: 0 }
+    );
+    const noSigReq = new Request('https://universal-mall-shop.pages.dev/api/webhooks/deal-hunter/shopee', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'CF-Connecting-IP': '203.0.113.171',
+      },
+      body: probeStream,
+      duplex: 'half',
+    } as any);
+    const noSigRes = await webhookProviderApi.onRequestPost({
+      request: noSigReq,
+      params: { provider: 'shopee' },
+      env: countingEnv,
+    } as any);
+    assert.equal(noSigRes.status, 401, 'Missing signature header must return 401');
+    assert.equal(d1PrepareCount, 0, 'Unsigned webhook spoof must execute 0 D1 prepares');
+    assert.equal(noSigReq.bodyUsed, false, 'Missing signature header must leave request.bodyUsed === false');
+    assert.equal(bodyStreamRead, false, 'Missing signature header must reject BEFORE reading request body stream');
+    await probeStream.cancel().catch(() => {});
+
+    // Also verify oversized Content-Length (> 65536) returns 413 PAYLOAD_TOO_LARGE with 0 D1 prepares
+    const bigClRes = await webhookProviderApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/webhooks/deal-hunter/accesstrade', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.171',
+          'X-Webhook-Secret': WEBHOOK_POSTBACK_SECRET,
+          'Content-Length': '70000',
+        },
+        body: '{}',
+      }),
+      params: { provider: 'accesstrade' },
+      env: countingEnv,
+    } as any);
+    assert.equal(bigClRes.status, 413, 'Content-Length > 65536 must return 413');
+    assert.equal(d1PrepareCount, 0, 'Oversized Content-Length spoof must execute 0 D1 prepares');
+    // Oversized body stream (> 65536 bytes without trusting Content-Length) returns 413
+    const oversizedPayload = JSON.stringify({ external_order_id: 'BIG_1', pad: 'x'.repeat(70000) });
+    const bigBodyRes = await webhookProviderApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/webhooks/deal-hunter/accesstrade', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.171',
+          'X-Webhook-Secret': WEBHOOK_POSTBACK_SECRET,
+        },
+        body: oversizedPayload,
+      }),
+      params: { provider: 'accesstrade' },
+      env,
+    } as any);
+    assert.equal(bigBodyRes.status, 413, 'Actual body > 65536 bytes must return 413');
+
+    // Enable auto_settle_postback = 1 on ACCESSTRADE via Tier-0 key
+    const enableAutoRes = await adminSettingsApi.onRequestPut({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier0SettleKey },
+        body: JSON.stringify({
+          provider: { provider_id: 'ACCESSTRADE', enabled: true, auto_settle_postback: true },
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(enableAutoRes.status, 200);
+
+    // Record a buyer click in Mall surface (PLATFORM_POOL)
+    const buyerClickRes = await publicResolveApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/resolve', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.172',
+          Authorization: `Bearer ${buyerToken}`,
+        },
+        body: JSON.stringify({
+          input_text: 'https://shopee.vn/Sony-WH-CH720N-Wireless-ANC-Headphones-i.88201921.24918273610',
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(buyerClickRes.status, 200);
+    const buyerClickCode = ((await buyerClickRes.json()) as any).click_code;
+    assert.ok(buyerClickCode);
+
+    const balBeforeP16 = Number(
+      (sqlite.prepare("SELECT balance FROM members WHERE id = 'usr_dh63_buyer'").get() as any).balance
+    );
+
+    // (b) 2-phase PENDING -> APPROVED auto-settle -> COMPLETED idempotent replay -> CANCELLED conflict 409
+    const p1Payload = JSON.stringify({
+      external_order_id: 'AT_2PHASE_APPROVE_01',
+      click_code: buyerClickCode,
+      order_amount_vnd: 1000000,
+      gross_commission_vnd: 20000,
+      status: 'PENDING',
+    });
+    const p1Res = await webhookProviderApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/webhooks/deal-hunter/accesstrade', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.172',
+          'X-Webhook-Secret': WEBHOOK_POSTBACK_SECRET,
+        },
+        body: p1Payload,
+      }),
+      params: { provider: 'accesstrade' },
+      env,
+    } as any);
+    assert.equal(p1Res.status, 201);
+    const p1Json: any = await p1Res.json();
+    assert.equal(p1Json.conversion.status, 'PENDING');
+    assert.equal(
+      Number((sqlite.prepare("SELECT balance FROM members WHERE id = 'usr_dh63_buyer'").get() as any).balance),
+      balBeforeP16
+    );
+
+    // Phase 2: APPROVED transitions PENDING -> APPROVED and credits buyer +10.000 Core (50% of 20.000)
+    const p2Res = await webhookProviderApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/webhooks/deal-hunter/accesstrade', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.172',
+          'X-Webhook-Secret': WEBHOOK_POSTBACK_SECRET,
+        },
+        body: JSON.stringify({
+          external_order_id: 'AT_2PHASE_APPROVE_01',
+          click_code: buyerClickCode,
+          order_amount_vnd: 1000000,
+          gross_commission_vnd: 20000,
+          status: 'APPROVED',
+        }),
+      }),
+      params: { provider: 'accesstrade' },
+      env,
+    } as any);
+    assert.equal(p2Res.status, 200);
+    const p2Json: any = await p2Res.json();
+    assert.equal(p2Json.transitioned, true);
+    assert.equal(p2Json.conversion.status, 'APPROVED');
+    assert.equal(
+      Number((sqlite.prepare("SELECT balance FROM members WHERE id = 'usr_dh63_buyer'").get() as any).balance),
+      balBeforeP16 + 10000
+    );
+
+    // Phase 3: Idempotent replay COMPLETED -> 200 idempotent: true, ZERO double-credit!
+    const p3Res = await webhookProviderApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/webhooks/deal-hunter/accesstrade', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.172',
+          'X-Webhook-Secret': WEBHOOK_POSTBACK_SECRET,
+        },
+        body: JSON.stringify({
+          external_order_id: 'AT_2PHASE_APPROVE_01',
+          order_amount_vnd: 1000000,
+          gross_commission_vnd: 20000,
+          status: 'COMPLETED',
+        }),
+      }),
+      params: { provider: 'accesstrade' },
+      env,
+    } as any);
+    assert.equal(p3Res.status, 200);
+    const p3Json: any = await p3Res.json();
+    assert.equal(p3Json.idempotent, true);
+    assert.equal(
+      Number((sqlite.prepare("SELECT balance FROM members WHERE id = 'usr_dh63_buyer'").get() as any).balance),
+      balBeforeP16 + 10000
+    );
+
+    // Opposite terminal state conflict (APPROVED -> CANCELLED) -> 409
+    const conflictRes = await webhookProviderApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/webhooks/deal-hunter/accesstrade', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.172',
+          'X-Webhook-Secret': WEBHOOK_POSTBACK_SECRET,
+        },
+        body: JSON.stringify({
+          external_order_id: 'AT_2PHASE_APPROVE_01',
+          status: 'CANCELLED',
+        }),
+      }),
+      params: { provider: 'accesstrade' },
+      env,
+    } as any);
+    assert.equal(conflictRes.status, 409);
+
+    // (c) 2-phase PENDING -> CANCELLED -> REFUNDED idempotent 200
+    const r1Res = await webhookProviderApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/webhooks/deal-hunter/accesstrade', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.173',
+          'X-Webhook-Secret': WEBHOOK_POSTBACK_SECRET,
+        },
+        body: JSON.stringify({
+          external_order_id: 'AT_2PHASE_REJECT_01',
+          click_code: buyerClickCode,
+          order_amount_vnd: 500000,
+          gross_commission_vnd: 10000,
+          status: 'PENDING',
+        }),
+      }),
+      params: { provider: 'accesstrade' },
+      env,
+    } as any);
+    assert.equal(r1Res.status, 201);
+
+    const r2Res = await webhookProviderApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/webhooks/deal-hunter/accesstrade', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.173',
+          'X-Webhook-Secret': WEBHOOK_POSTBACK_SECRET,
+        },
+        body: JSON.stringify({
+          external_order_id: 'AT_2PHASE_REJECT_01',
+          status: 'CANCELLED',
+          reason: 'Buyer cancelled order',
+        }),
+      }),
+      params: { provider: 'accesstrade' },
+      env,
+    } as any);
+    assert.equal(r2Res.status, 200);
+    const r2Json: any = await r2Res.json();
+    assert.equal(r2Json.conversion.status, 'REJECTED');
+
+    const r3Res = await webhookProviderApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/webhooks/deal-hunter/accesstrade', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.173',
+          'X-Webhook-Secret': WEBHOOK_POSTBACK_SECRET,
+        },
+        body: JSON.stringify({
+          external_order_id: 'AT_2PHASE_REJECT_01',
+          status: 'REFUNDED',
+        }),
+      }),
+      params: { provider: 'accesstrade' },
+      env,
+    } as any);
+    assert.equal(r3Res.status, 200);
+    assert.equal(((await r3Res.json()) as any).idempotent, true);
+
+    // (d) Newly created conversion arriving with status=CANCELED is immediately REJECTED
+    const immRejRes = await webhookProviderApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/webhooks/deal-hunter/accesstrade', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.173',
+          'X-Webhook-Secret': WEBHOOK_POSTBACK_SECRET,
+        },
+        body: JSON.stringify({
+          external_order_id: 'AT_IMMEDIATE_CANCEL_01',
+          order_amount_vnd: 500000,
+          gross_commission_vnd: 10000,
+          status: 'CANCELED',
+        }),
+      }),
+      params: { provider: 'accesstrade' },
+      env,
+    } as any);
+    assert.equal(immRejRes.status, 201);
+    assert.equal(((await immRejRes.json()) as any).conversion.status, 'REJECTED');
+
+    // (e) Surface settlement failure (409 BUYER_MEMBER_NOT_FOUND) instead of silent 201 success: true
+    sqlite
+      .prepare(
+        `INSERT INTO deal_hunter_clicks (
+           click_code, buyer_member_id, context_seller_id, source_surface, input_platform,
+           input_url, external_item_id, target_platform, credential_mode, listed_price_vnd,
+           estimated_cashback_core, snapshot_split_json, created_at
+         ) VALUES (
+           'dhc_ghost_buyer_p16', 'usr_nonexistent_p16', NULL, 'MALL_PAGE', 'SHOPEE',
+           'https://shopee.vn/item', '999', 'SHOPEE', 'PLATFORM_POOL', 500000,
+           10000, '{"platform":30,"seller":20,"buyer_cashback":50}', datetime('now')
+         )`
+      )
+      .run();
+    const failSettleRes = await webhookProviderApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/webhooks/deal-hunter/accesstrade', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.174',
+          'X-Webhook-Secret': WEBHOOK_POSTBACK_SECRET,
+        },
+        body: JSON.stringify({
+          external_order_id: 'AT_SETTLE_FAIL_01',
+          click_code: 'dhc_ghost_buyer_p16',
+          order_amount_vnd: 500000,
+          gross_commission_vnd: 20000,
+          status: 'APPROVED',
+        }),
+      }),
+      params: { provider: 'accesstrade' },
+      env,
+    } as any);
+    assert.equal(failSettleRes.status, 409, 'Failed auto-settlement must surface 409 instead of silent 201 success:true');
+    const failSettleJson: any = await failSettleRes.json();
+    assert.equal(failSettleJson.success, false);
+    assert.equal(failSettleJson.code, 'BUYER_MEMBER_NOT_FOUND');
+  });
+
+  // ---------------------------------------------------------------------------
+  // 18. Audit P1-7 (H1-2) & LOW-3: Sub-Shop Surface State in createPendingDealHunterConversion
+  //     & Non-Numeric Shopee Fallback Title
+  // ---------------------------------------------------------------------------
+  await step('Check 18 (P1-7 & LOW-3): Clickless conversion honors SELLER_CUSTOM, admin_override core_cashback=false & mech_core_cashback=0; Shopee /product/<shop>/<item> never becomes numeric title', async () => {
+    // (a) Switch sel_dh63_audio to SELLER_CUSTOM -> clickless conversion MUST force SELLER_CUSTOM & 0 Core
+    const toCustomRes = await sellerDealHunterApi.onRequestPut({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/deal-hunter', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sellerToken}` },
+        body: JSON.stringify({
+          enabled: true,
+          credential_mode: 'SELLER_CUSTOM',
+          custom_credentials: { utm_source: 'seller_p17_custom' },
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(toCustomRes.status, 200);
+
+    const clicklessCustomRes = await adminConversionsApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conversions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({
+          action: 'create_pending',
+          provider: 'SHOPEE_OPENAPI',
+          external_order_id: 'P17_CLICKLESS_CUSTOM_01',
+          buyer_member_id: 'usr_dh63_buyer',
+          context_seller_id: 'sel_dh63_audio',
+          credential_mode: 'PLATFORM_POOL', // Attempted override MUST be ignored!
+          order_amount_vnd: 2000000,
+          gross_commission_vnd: 100000,
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(clicklessCustomRes.status, 201);
+    const clicklessCustomConv = ((await clicklessCustomRes.json()) as any).conversion;
+    assert.equal(clicklessCustomConv.credential_mode, 'SELLER_CUSTOM');
+    assert.equal(clicklessCustomConv.buyer_cashback_core, 0);
+    assert.equal(clicklessCustomConv.seller_commission_core, 0);
+    assert.equal(clicklessCustomConv.platform_share_core, 0);
+
+    // (b) Switch back to PLATFORM_POOL + Admin locks core_cashback=false -> buyer_cashback_core = 0
+    await sellerDealHunterApi.onRequestPut({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/deal-hunter', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sellerToken}` },
+        body: JSON.stringify({ enabled: true, credential_mode: 'PLATFORM_POOL', mech_core_cashback: true }),
+      }),
+      env,
+    } as any);
+    await adminSellersApi.onRequestPatch({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/sellers', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({
+          seller_id: 'sel_dh63_audio',
+          action: 'override',
+          admin_override: { core_cashback: false },
+        }),
+      }),
+      env,
+    } as any);
+    const adminLockedCbRes = await adminConversionsApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conversions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({
+          action: 'create_pending',
+          provider: 'SHOPEE_OPENAPI',
+          external_order_id: 'P17_ADMIN_LOCK_CB_01',
+          buyer_member_id: 'usr_dh63_buyer',
+          context_seller_id: 'sel_dh63_audio',
+          order_amount_vnd: 2000000,
+          gross_commission_vnd: 100000,
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(adminLockedCbRes.status, 201);
+    assert.equal(((await adminLockedCbRes.json()) as any).conversion.buyer_cashback_core, 0);
+
+    // (c) Clear admin override + seller disables mech_core_cashback=false -> buyer_cashback_core = 0
+    await adminSellersApi.onRequestPatch({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/sellers', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({ seller_id: 'sel_dh63_audio', action: 'override', admin_override: {} }),
+      }),
+      env,
+    } as any);
+    await sellerDealHunterApi.onRequestPut({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/deal-hunter', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sellerToken}` },
+        body: JSON.stringify({ enabled: true, credential_mode: 'PLATFORM_POOL', mech_core_cashback: false }),
+      }),
+      env,
+    } as any);
+    const sellerDisabledCbRes = await adminConversionsApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conversions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({
+          action: 'create_pending',
+          provider: 'SHOPEE_OPENAPI',
+          external_order_id: 'P17_SELLER_OFF_CB_01',
+          buyer_member_id: 'usr_dh63_buyer',
+          context_seller_id: 'sel_dh63_audio',
+          order_amount_vnd: 2000000,
+          gross_commission_vnd: 100000,
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(sellerDisabledCbRes.status, 201);
+    assert.equal(((await sellerDisabledCbRes.json()) as any).conversion.buyer_cashback_core, 0);
+
+    // (d) LOW-3: Bare numeric Shopee URL /product/123456/7890123 never produces numeric fallback title "123456"
+    const numericUrlRes = await publicResolveApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.175' },
+        body: JSON.stringify({ input_text: 'https://shopee.vn/product/123456/7890123' }),
+      }),
+      env,
+    } as any);
+    assert.equal(numericUrlRes.status, 200);
+    const numericUrlJson: any = await numericUrlRes.json();
+    assert.notEqual(numericUrlJson.source_offer?.title?.trim(), '123456');
+    assert.equal(numericUrlJson.source_offer?.title, 'SHOPEE Verified Link');
+  });
+
+  // ---------------------------------------------------------------------------
+  // 19. Audit P2-1 (H1-4): GET /api/deal-hunter/my-cashback D1 Rate Limit (60/60s + Retry-After)
+  // ---------------------------------------------------------------------------
+  await step('Check 19 (P2-1): GET /api/deal-hunter/my-cashback enforces 60 req/60s D1 rate limit with Retry-After', async () => {
+    const rlIp = '203.0.113.199';
+    for (let i = 0; i < 60; i++) {
+      const r = await myCashbackApi.onRequestGet({
+        request: new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/my-cashback', {
+          headers: { Authorization: `Bearer ${buyerToken}`, 'CF-Connecting-IP': rlIp },
+        }),
+        env,
+      } as any);
+      assert.equal(r.status, 200, `Request #${i + 1} should pass within 60/min budget`);
+    }
+    const overLimit = await myCashbackApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/my-cashback', {
+        headers: { Authorization: `Bearer ${buyerToken}`, 'CF-Connecting-IP': rlIp },
+      }),
+      env,
+    } as any);
+    assert.equal(overLimit.status, 429, '61st request in 60s window must return 429');
+    assert.ok(Number(overLimit.headers.get('Retry-After')) > 0, '429 response must include Retry-After header');
+  });
+
+  // ---------------------------------------------------------------------------
+  // 20. Audit P2-9, P2-10, P2-11, LOW-2: Migration 0087 Indexes + EXPLAIN QUERY PLAN (0 FULL_SCAN, 0 TEMP_BTREE)
+  // ---------------------------------------------------------------------------
+  await step('Check 20 (P2-9..11 & LOW-2): Migration 0087 6 composite indexes eliminate FULL_SCAN & TEMP_BTREE on storefront & Deal Hunter hot queries + standalone 0085/0086/0087 schema_migrations & 0086/0087 batch projection', () => {
+    const mig0085Sql = readRepoUtf8('functions/migrations/0085_seller_auto_approve_metadata.sql');
+    const mig0086Sql = readRepoUtf8('functions/migrations/0086_hot_query_composite_indexes.sql');
+    const mig0087Sql = readRepoUtf8('functions/migrations/0087_audit_hot_indexes_v1.sql');
+    for (const [name, sql] of [
+      ['0085', mig0085Sql],
+      ['0086', mig0086Sql],
+      ['0087', mig0087Sql],
+    ] as const) {
+      assert.ok(
+        sql.includes('CREATE TABLE IF NOT EXISTS schema_migrations'),
+        `Migration ${name} must prepend CREATE TABLE IF NOT EXISTS schema_migrations`
+      );
+    }
+
+    // Apply Migration 0087 idempotently on production schema harness
+    sqlite.exec(mig0087Sql);
+    sqlite.exec(mig0087Sql);
+
+    const expected0087Indexes = [
+      'idx_seller_products_storefront_featured_created',
+      'idx_dh_vouchers_active_scope_discount',
+      'idx_dh_offers_active_scope_price',
+      'idx_dh_clicks_created',
+      'idx_dh_conv_created',
+      'idx_dh_conv_buyer_created',
+    ];
+    const prodSchemaSrc = readRepoUtf8('schema/d1_prod_schema.sql');
+    const verifyMigSrc = readRepoUtf8('scripts/verify-and-apply-d1-migrations.mjs');
+
+    for (const idxName of expected0087Indexes) {
+      const row = sqlite
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = ?")
+        .get(idxName) as any;
+      assert.equal(row?.name, idxName, `Index ${idxName} must exist in SQLite after 0087`);
+      assert.ok(prodSchemaSrc.includes(idxName), `schema/d1_prod_schema.sql must mirror ${idxName}`);
+      assert.ok(verifyMigSrc.includes(idxName), `verify-and-apply-d1-migrations.mjs must include ${idxName}`);
+    }
+
+    // Verify P2-11 in-batch projection & strict stamping in verify-and-apply-d1-migrations.mjs
+    assert.ok(verifyMigSrc.includes('projectedTableSet'), 'verify-and-apply-d1-migrations must project in-batch tables');
+    assert.ok(verifyMigSrc.includes('projectedTableCols'), 'verify-and-apply-d1-migrations must project in-batch columns');
+    assert.ok(verifyMigSrc.includes('all0086IndexesPresentOrScheduled'), '0086 must only stamp when all indexes exist/scheduled');
+    assert.ok(verifyMigSrc.includes('all0087IndexesPresentOrScheduled'), '0087 must only stamp when all indexes exist/scheduled');
+    assert.ok(verifyMigSrc.includes("'0087_audit_hot_indexes_v1'"), 'verify-and-apply-d1-migrations must stamp 0087');
+
+    // Run real EXPLAIN QUERY PLAN for verbatim storefront featured query + all 5 Deal Hunter hot queries
+    const targetQueryIds = [
+      'seller_products_storefront_list',
+      'deal_hunter_vouchers_public_active',
+      'deal_hunter_offers_public_active',
+      'deal_hunter_clicks_admin_recent',
+      'deal_hunter_conversions_admin_recent',
+      'deal_hunter_conversions_buyer_recent',
+    ];
+    for (const qId of targetQueryIds) {
+      const qDef = HOT_QUERIES.find((q: any) => q.id === qId);
+      assert.ok(qDef, `HOT_QUERIES in audit-hot-query-plans.mjs must contain ${qId}`);
+      if (qId === 'seller_products_storefront_list') {
+        assert.ok(
+          qDef.sql.includes('ORDER BY COALESCE(sp.is_featured, 0) DESC, sp.created_at DESC'),
+          'seller_products_storefront_list must audit verbatim COALESCE(sp.is_featured, 0) DESC, sp.created_at DESC SQL'
+        );
+      }
+      const planRows = sqlite.prepare(`EXPLAIN QUERY PLAN ${qDef.sql}`).all() as Array<{ detail?: string }>;
+      const planLines = planRows.map((r) => String(r.detail || '')).filter(Boolean);
+      const status = classifyPlan(planLines);
+      assert.equal(
+        status,
+        'INDEX_OPTIMIZED',
+        `Query ${qId} expected INDEX_OPTIMIZED (0 FULL_SCAN, 0 TEMP_BTREE), got ${status}: ${planLines.join(' | ')}`
+      );
+    }
   });
 
   console.log(`\n🎉 Suite #63 PASSED (${passed}/${passed} checks)!`);

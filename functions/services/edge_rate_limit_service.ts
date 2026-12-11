@@ -1,16 +1,30 @@
 /**
  * Zero-D1-Read Edge Sliding-Window Rate Limiter (Nhóm 3)
  *
- * Uses per-isolate bounded memory (<= 5,000 keys) with two-window approximation
- * so bursts are blocked cleanly at Cloudflare Edge with HTTP 429 + Retry-After
- * without incurring any D1 rows read or KV write quota.
+ * Uses per-isolate bounded memory with two-window approximation so bursts are blocked
+ * cleanly at Cloudflare Edge with HTTP 429 + Retry-After without incurring any D1 rows
+ * read or KV write quota.
+ *
+ * Hardening (P1-1 / H4-1, P1-2 / H4-2, P1-3 / H3-8, P2-6 / H4-3b):
+ * - Three ISOLATED LRU stores: `ip` (per-IP buckets), `auth` (brute-force sensitive auth routes)
+ *   and `apikey` (unverified API-key hashes). Flooding thousands of bogus `X-Api-Key` headers can
+ *   only evict other api-key buckets — never an active `POST /api/auth/login` 429 block.
+ * - Only `CF-Connecting-IP` is trusted (ISSUE-412). Without it, the shared `noip:pool` ceiling is
+ *   consumed FIRST, then a hashed `xff:<hash>` sub-bucket (rotating X-Forwarded-For cannot bypass).
+ * - `GET /api/sync` uses ONE unified per-IP ceiling; unauthenticated callers get a stricter
+ *   sub-ceiling inside it (unverified auth headers can no longer add a second 60/min budget).
  */
 
 export interface EdgeRateLimitPolicy {
   bucketName: string;
   windowMs: number;
+  /** Unified per-IP ceiling (shared by every caller of this policy regardless of headers). */
   ipLimit: number;
   apiKeyLimit?: number;
+  /** Store isolation class for the IP buckets of this policy. */
+  store?: 'ip' | 'auth';
+  /** Stricter per-IP sub-ceiling applied only when the request carries NO credential headers. */
+  anonymousIpLimit?: number;
 }
 
 interface CounterBucket {
@@ -20,22 +34,77 @@ interface CounterBucket {
   lastSeenMs: number;
 }
 
-const MAX_BUCKETS = 5000;
-const counterStore = new Map<string, CounterBucket>();
+type EdgeStoreKind = 'ip' | 'auth' | 'apikey';
+
+export const EDGE_RATE_LIMIT_STORE_CAPACITY: Readonly<Record<EdgeStoreKind, number>> = Object.freeze({
+  ip: 5000,
+  auth: 5000,
+  apikey: 2000,
+});
+
+const counterStores: Record<EdgeStoreKind, Map<string, CounterBucket>> = {
+  ip: new Map<string, CounterBucket>(),
+  auth: new Map<string, CounterBucket>(),
+  apikey: new Map<string, CounterBucket>(),
+};
 
 export function resetEdgeRateLimitStoreForTests(): void {
-  counterStore.clear();
+  counterStores.ip.clear();
+  counterStores.auth.clear();
+  counterStores.apikey.clear();
 }
 
+export function getEdgeRateLimitStoreSizesForTests(): Record<EdgeStoreKind, number> {
+  return {
+    ip: counterStores.ip.size,
+    auth: counterStores.auth.size,
+    apikey: counterStores.apikey.size,
+  };
+}
+
+/**
+ * Returns the ONLY trusted client IP (`CF-Connecting-IP`) or `noip:pool` when absent.
+ * Never trusts `X-Forwarded-For` / `True-Client-IP` (ISSUE-412).
+ */
 export function extractEdgeClientIp(request: Request): string {
   const cfIp = request.headers.get('CF-Connecting-IP');
   if (cfIp && cfIp.trim()) return cfIp.trim().slice(0, 80);
-  const xff = request.headers.get('X-Forwarded-For');
-  if (xff && xff.trim()) {
-    const first = xff.split(',')[0]?.trim();
-    if (first) return first.slice(0, 80);
-  }
   return 'noip:pool';
+}
+
+async function sha256Hex16(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest))
+    .slice(0, 8)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+/**
+ * Resolves the IP bucket identity:
+ * - verified `CF-Connecting-IP` → raw IP (ipLess = false)
+ * - otherwise unverified proxy headers → `xff:<sha256-16>` (ipLess = true)
+ * - nothing at all → `noip:anonymous` (ipLess = true, shared pool only)
+ */
+export async function resolveEdgeClientKey(request: Request): Promise<{ bucketKey: string; ipLess: boolean }> {
+  const cfIp = String(request.headers.get('CF-Connecting-IP') || '').trim();
+  if (cfIp) return { bucketKey: cfIp.slice(0, 80), ipLess: false };
+  const untrusted =
+    String(request.headers.get('True-Client-IP') || '').trim() ||
+    String(request.headers.get('X-Forwarded-For') || '')
+      .split(',')[0]
+      .trim();
+  if (untrusted) return { bucketKey: `xff:${await sha256Hex16(untrusted.slice(0, 256))}`, ipLess: true };
+  return { bucketKey: 'noip:anonymous', ipLess: true };
+}
+
+export function hasEdgeCredentialHeaders(request: Request): boolean {
+  return Boolean(
+    request.headers.get('Authorization')?.trim() ||
+      request.headers.get('X-Api-Key')?.trim() ||
+      request.headers.get('X-Admin-Key')?.trim() ||
+      request.headers.get('X-Sync-Key')?.trim()
+  );
 }
 
 export function extractEdgeApiKeyToken(request: Request): string {
@@ -53,14 +122,7 @@ export function extractEdgeApiKeyToken(request: Request): string {
   return '';
 }
 
-async function hashApiKeyPrefix16(rawKey: string): Promise<string> {
-  const bytes = new TextEncoder().encode(rawKey);
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest))
-    .slice(0, 8)
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-}
+const MINUTE_MS = 60_000;
 
 export function matchEdgeRateLimitPolicy(
   pathname: string,
@@ -70,43 +132,48 @@ export function matchEdgeRateLimitPolicy(
   const upperMethod = String(method || 'GET').toUpperCase();
   if (upperMethod === 'OPTIONS') return null;
 
-  const lower = pathname.toLowerCase();
-  // Never rate-limit health checks, Admin console APIs, webhooks, or static assets
+  const collapsed = String(pathname || '/').replace(/\/{2,}/g, '/');
+  const lower = (collapsed.length > 1 ? collapsed.replace(/\/+$/, '') : collapsed).toLowerCase();
+  // Never rate-limit Admin console APIs, verified webhooks, or non-API static/page routes
   if (
-    lower === '/api/health' ||
     lower.startsWith('/api/admin/') ||
+    lower === '/api/webhooks' ||
     lower.startsWith('/api/webhooks/') ||
     !lower.startsWith('/api/')
   ) {
     return null;
   }
+  const isRead = upperMethod === 'GET' || upperMethod === 'HEAD';
+  const isWrite = !isRead;
 
-  if (lower === '/api/sync' && upperMethod === 'GET') {
-    const hasBearerOrKey = Boolean(
-      request.headers.get('Authorization')?.trim() ||
-      request.headers.get('X-Api-Key')?.trim() ||
-      request.headers.get('X-Admin-Key')?.trim() ||
-      request.headers.get('X-Sync-Key')?.trim()
-    );
-    return {
-      bucketName: hasBearerOrKey ? 'sync_auth' : 'sync_public',
-      windowMs: 60_000,
-      ipLimit: hasBearerOrKey ? 60 : 30,
-      apiKeyLimit: 60,
-    };
+  // P1-3 (H3-8 + H4-3a): /api/health is exempt from the kill switch but NOT from flood protection.
+  if (lower === '/api/health') {
+    return isRead ? { bucketName: 'health', windowMs: MINUTE_MS, ipLimit: 60 } : null;
   }
 
-  if (lower === '/api/sync-lite' && upperMethod === 'GET') {
-    return {
-      bucketName: 'sync_lite',
-      windowMs: 60_000,
-      ipLimit: 60,
-      apiKeyLimit: 120,
-    };
+  if (lower === '/api/sync') {
+    if (isRead) {
+      // P1-2 (H4-2): ONE unified per-IP ceiling (60/min); unauthenticated callers additionally
+      // capped at 30/min inside it. Unverified auth headers no longer unlock an extra budget.
+      void request;
+      return {
+        bucketName: 'sync',
+        windowMs: MINUTE_MS,
+        ipLimit: 60,
+        anonymousIpLimit: 30,
+        apiKeyLimit: 60,
+      };
+    }
+    // P2-6: POST /api/sync (admin snapshot writes)
+    return { bucketName: 'sync_write', windowMs: MINUTE_MS, ipLimit: 60, apiKeyLimit: 120 };
+  }
+
+  if (lower === '/api/sync-lite' && isRead) {
+    return { bucketName: 'sync_lite', windowMs: MINUTE_MS, ipLimit: 60, apiKeyLimit: 120 };
   }
 
   if (
-    upperMethod === 'GET' &&
+    isRead &&
     (lower === '/api/games' ||
       lower === '/api/search' ||
       lower.startsWith('/api/marketplace/search') ||
@@ -114,62 +181,90 @@ export function matchEdgeRateLimitPolicy(
       lower.startsWith('/api/products/') ||
       lower.startsWith('/api/stores/'))
   ) {
-    return {
-      bucketName: 'catalog_read',
-      windowMs: 60_000,
-      ipLimit: 60,
-      apiKeyLimit: 120,
-    };
+    return { bucketName: 'catalog_read', windowMs: MINUTE_MS, ipLimit: 60, apiKeyLimit: 120 };
   }
 
+  // Brute-force sensitive auth routes live in the isolated `auth` store.
   if (lower === '/api/auth/login' && upperMethod === 'POST') {
-    return {
-      bucketName: 'auth_login',
-      windowMs: 60_000,
-      ipLimit: 15,
-      apiKeyLimit: 30,
-    };
+    return { bucketName: 'auth_login', windowMs: MINUTE_MS, ipLimit: 15, apiKeyLimit: 30, store: 'auth' };
+  }
+  if (lower === '/api/auth/register' && upperMethod === 'POST') {
+    return { bucketName: 'auth_register', windowMs: MINUTE_MS, ipLimit: 10, apiKeyLimit: 20, store: 'auth' };
+  }
+  if (lower === '/api/auth/reset-password' && upperMethod === 'POST') {
+    return { bucketName: 'auth_reset_password', windowMs: MINUTE_MS, ipLimit: 10, apiKeyLimit: 20, store: 'auth' };
+  }
+  if (lower === '/api/auth/verify-email' && upperMethod === 'POST') {
+    return { bucketName: 'auth_verify_email', windowMs: MINUTE_MS, ipLimit: 15, apiKeyLimit: 30, store: 'auth' };
+  }
+  if (lower === '/api/auth/me' && isRead) {
+    return { bucketName: 'auth_me', windowMs: MINUTE_MS, ipLimit: 120, apiKeyLimit: 240, store: 'auth' };
+  }
+
+  // P2-6 (H4-3b): resource-heavy / write routes previously falling through to D1 rate tables.
+  if (lower === '/api/deal-hunter/resolve' && upperMethod === 'POST') {
+    return { bucketName: 'deal_hunter_resolve', windowMs: MINUTE_MS, ipLimit: 20, apiKeyLimit: 40 };
+  }
+  if (lower === '/api/deal-hunter' || lower.startsWith('/api/deal-hunter/')) {
+    return { bucketName: 'deal_hunter', windowMs: MINUTE_MS, ipLimit: 60, apiKeyLimit: 120 };
+  }
+  if (lower === '/api/orders' || lower.startsWith('/api/orders/')) {
+    return isWrite
+      ? { bucketName: 'orders_write', windowMs: MINUTE_MS, ipLimit: 20, apiKeyLimit: 40 }
+      : { bucketName: 'orders_read', windowMs: MINUTE_MS, ipLimit: 120, apiKeyLimit: 240 };
+  }
+  if (lower === '/api/giveaways/claim' && isWrite) {
+    return { bucketName: 'giveaways_claim', windowMs: MINUTE_MS, ipLimit: 10, apiKeyLimit: 20 };
+  }
+  if (lower === '/api/vouchers/redeem' && isWrite) {
+    return { bucketName: 'vouchers_redeem', windowMs: MINUTE_MS, ipLimit: 20, apiKeyLimit: 40 };
+  }
+  if (lower === '/api/ai' || lower.startsWith('/api/ai/')) {
+    return { bucketName: 'ai', windowMs: MINUTE_MS, ipLimit: 20, apiKeyLimit: 40 };
   }
 
   return null;
 }
 
-function pruneStoreIfNeeded(nowMs: number, windowMs: number): void {
-  if (counterStore.size < MAX_BUCKETS) return;
+function pruneStoreIfNeeded(store: Map<string, CounterBucket>, capacity: number, nowMs: number, windowMs: number): void {
+  if (store.size < capacity) return;
   const staleBefore = nowMs - windowMs * 2;
-  for (const [k, v] of counterStore.entries()) {
+  // Map iteration order == LRU order (least recently used first), so stale entries surface first.
+  for (const [k, v] of store.entries()) {
+    if (store.size < capacity * 0.8) break;
     if (v.lastSeenMs < staleBefore) {
-      counterStore.delete(k);
+      store.delete(k);
     }
-    if (counterStore.size < MAX_BUCKETS * 0.8) break;
   }
-  while (counterStore.size >= MAX_BUCKETS) {
-    const oldestKey = counterStore.keys().next().value;
-    if (!oldestKey) break;
-    counterStore.delete(oldestKey);
+  while (store.size >= capacity) {
+    const oldestKey = store.keys().next().value;
+    if (oldestKey === undefined) break;
+    store.delete(oldestKey);
   }
 }
 
 function checkAndIncrementSlidingWindow(
+  kind: EdgeStoreKind,
   key: string,
   limit: number,
   windowMs: number,
   nowMs: number
 ): { allowed: boolean; remaining: number; resetEpochSec: number; retryAfterSec: number } {
+  const store = counterStores[kind];
   const windowStart = Math.floor(nowMs / windowMs) * windowMs;
   const elapsedFraction = (nowMs - windowStart) / windowMs;
   const prevWeight = Math.max(0, 1 - elapsedFraction);
 
-  let entry = counterStore.get(key);
+  let entry = store.get(key);
   if (!entry) {
-    pruneStoreIfNeeded(nowMs, windowMs);
+    pruneStoreIfNeeded(store, EDGE_RATE_LIMIT_STORE_CAPACITY[kind], nowMs, windowMs);
     entry = {
       currWindowStart: windowStart,
       currCount: 0,
       prevCount: 0,
       lastSeenMs: nowMs,
     };
-    counterStore.set(key, entry);
+    store.set(key, entry);
   } else {
     if (windowStart > entry.currWindowStart) {
       const windowsPassed = Math.floor((windowStart - entry.currWindowStart) / windowMs);
@@ -178,6 +273,9 @@ function checkAndIncrementSlidingWindow(
       entry.currWindowStart = windowStart;
     }
     entry.lastSeenMs = nowMs;
+    // LRU refresh on access: move to the most-recently-used end so active blocks are never evicted first.
+    store.delete(key);
+    store.set(key, entry);
   }
 
   const effectiveCount = entry.currCount + entry.prevCount * prevWeight;
@@ -212,22 +310,34 @@ export async function enforceEdgeRateLimit(
   const policy = matchEdgeRateLimitPolicy(pathname, method, request);
   if (!policy) return null;
 
-  const clientIp = extractEdgeClientIp(request);
-  const ipResult = checkAndIncrementSlidingWindow(
-    `${policy.bucketName}:ip:${clientIp}`,
-    policy.ipLimit,
-    policy.windowMs,
-    nowMs
-  );
+  const ipStore: EdgeStoreKind = policy.store === 'auth' ? 'auth' : 'ip';
+  const client = await resolveEdgeClientKey(request);
+  const ipTiers: Array<{ name: string; limit: number }> = [{ name: policy.bucketName, limit: policy.ipLimit }];
+  if (policy.anonymousIpLimit && !hasEdgeCredentialHeaders(request)) {
+    ipTiers.push({ name: `${policy.bucketName}_anon`, limit: policy.anonymousIpLimit });
+  }
 
-  if (!ipResult.allowed) {
-    return build429Response(policy.ipLimit, ipResult.retryAfterSec, ipResult.resetEpochSec, 'ip');
+  for (const tier of ipTiers) {
+    const ipKeys = client.ipLess
+      ? [
+          // ISSUE-412: shared pool FIRST, then the hashed untrusted sub-bucket.
+          `${tier.name}:ip:noip:pool`,
+          ...(client.bucketKey !== 'noip:anonymous' ? [`${tier.name}:ip:${client.bucketKey}`] : []),
+        ]
+      : [`${tier.name}:ip:${client.bucketKey}`];
+    for (const key of ipKeys) {
+      const ipResult = checkAndIncrementSlidingWindow(ipStore, key, tier.limit, policy.windowMs, nowMs);
+      if (!ipResult.allowed) {
+        return build429Response(tier.limit, ipResult.retryAfterSec, ipResult.resetEpochSec, 'ip');
+      }
+    }
   }
 
   const rawApiKey = extractEdgeApiKeyToken(request);
   if (rawApiKey && policy.apiKeyLimit) {
-    const keyHash16 = await hashApiKeyPrefix16(rawApiKey);
+    const keyHash16 = await sha256Hex16(rawApiKey);
     const keyResult = checkAndIncrementSlidingWindow(
+      'apikey',
       `${policy.bucketName}:apikey:${keyHash16}`,
       policy.apiKeyLimit,
       policy.windowMs,

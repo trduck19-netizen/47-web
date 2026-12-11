@@ -1037,6 +1037,25 @@ class AdminDataService {
     }
   }
 
+  /**
+   * P2-8 (H4-5): hydrate the full games catalog from the paginated, edge-cached `/api/games`
+   * endpoint (max 100/page) when `/api/sync` reports `games_omitted: true`.
+   */
+  private async hydrateGamesFromCatalogApi(maxPages: number = 12): Promise<any[]> {
+    const collected: any[] = [];
+    try {
+      for (let page = 1; page <= maxPages; page += 1) {
+        const res = await fetch(`/api/games?page=${page}&limit=100`);
+        if (!res.ok) break;
+        const json: any = await res.json().catch(() => null);
+        if (!json || !json.success || !Array.isArray(json.games) || json.games.length === 0) break;
+        collected.push(...json.games);
+        if (!json.hasMore) break;
+      }
+    } catch {}
+    return collected;
+  }
+
   private hasActiveAdminCredentials(): boolean {
     if (typeof window === 'undefined') return false;
     try {
@@ -1747,6 +1766,22 @@ class AdminDataService {
               });
               this.safeSetItem(this.KEYS.GAMES, JSON.stringify(this.games));
               hasUpdates = true;
+            } else if (json.games_omitted === true) {
+              // P2-8 (H4-5): never leave the Admin games catalog empty when /api/sync omits games —
+              // hydrate from the paginated /api/games endpoint (keeps the cached list on failure).
+              const hydratedGames = await this.hydrateGamesFromCatalogApi();
+              if (hydratedGames.length > 0) {
+                this.games = hydratedGames.map((g: any) => {
+                  const slug = g.slug || g.id || '';
+                  let icon = g.icon_url || g.iconUrl || '';
+                  if (!icon || icon.includes('codemoi.net') || icon.includes('googleusercontent.com') || icon.startsWith('/game-icons')) {
+                    icon = `/game_icons/${slug}.webp`;
+                  }
+                  return { ...g, icon_url: icon, iconUrl: icon };
+                });
+                this.safeSetItem(this.KEYS.GAMES, JSON.stringify(this.games));
+                hasUpdates = true;
+              }
             }
 
             // 15. Free Codes (Heavy Catalog - ~7.4MB)
@@ -1776,6 +1811,21 @@ class AdminDataService {
               break;
             }
           }
+        } else if (res.status === 401 || res.status === 403) {
+          // P2-8 (H4-5): /api/sync now rejects invalid/expired explicit credentials with 401/403 instead of
+          // returning an empty public payload — surface it clearly and keep every cached snapshot intact.
+          const authErr = `AUTH_REJECTED: HTTP ${res.status} fetching /api/sync (admin session or sync key is invalid/expired)`;
+          this.lastSyncError = authErr;
+          this.ordersSyncMeta = {
+            ...this.ordersSyncMeta,
+            errors: [authErr],
+            fetchedAt: new Date().toISOString(),
+          };
+          this.inventorySyncError = authErr;
+          try {
+            window.dispatchEvent(new CustomEvent('pine_admin_sync_auth_rejected', { detail: { status: res.status } }));
+          } catch {}
+          break;
         } else {
           const httpErr = `HTTP ${res.status} fetching /api/sync`;
           this.lastSyncError = httpErr;

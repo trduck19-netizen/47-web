@@ -460,21 +460,36 @@ async function main() {
   } as any;
 
   const noopCtx = { waitUntil: () => {}, passThroughOnException: () => {} } as any;
+  const syncTestAdminKey = 'synthetic_catalog_epoch_admin_key_0001';
   const syncNormalRes = await worker.fetch(
     new Request('https://universal-mall-shop.pages.dev/api/sync'),
-    { DB: syncMockDb, ASSETS: { fetch: async () => new Response('', { status: 404 }) } } as any,
+    { DB: syncMockDb, ADMIN_API_KEY: syncTestAdminKey, ASSETS: { fetch: async () => new Response('', { status: 404 }) } } as any,
     noopCtx
   );
+  // P1-2 (H4-2): anonymous `?nocache=1` stays public-cached (never bypasses epoch cache), while
+  // authenticated `?nocache=1` bypasses cache with `no-store` + ETag + X-Catalog-Epoch.
   const syncNoCacheRes = await worker.fetch(
     new Request('https://universal-mall-shop.pages.dev/api/sync?nocache=1'),
-    { DB: syncMockDb, ASSETS: { fetch: async () => new Response('', { status: 404 }) } } as any,
+    { DB: syncMockDb, ADMIN_API_KEY: syncTestAdminKey, ASSETS: { fetch: async () => new Response('', { status: 404 }) } } as any,
+    noopCtx
+  );
+  const syncAuthNoCacheRes = await worker.fetch(
+    new Request('https://universal-mall-shop.pages.dev/api/sync?nocache=1', {
+      headers: { Authorization: `Bearer ${syncTestAdminKey}` },
+    }),
+    { DB: syncMockDb, ADMIN_API_KEY: syncTestAdminKey, ASSETS: { fetch: async () => new Response('', { status: 404 }) } } as any,
     noopCtx
   );
   check(
     'reg45_sync_nocache_has_etag_and_epoch',
     syncNoCacheRes.headers.get('ETag') === `W/"sync-${epAfterInvalidate}"` &&
       syncNoCacheRes.headers.get('X-Catalog-Epoch') === epAfterInvalidate &&
-      (syncNoCacheRes.headers.get('Cache-Control') || '').includes('no-store'),
+      (syncNoCacheRes.headers.get('Cache-Control') || '').includes('public, max-age=60') &&
+      !(syncNoCacheRes.headers.get('Cache-Control') || '').includes('no-store') &&
+      syncAuthNoCacheRes.status === 200 &&
+      syncAuthNoCacheRes.headers.get('ETag') === `W/"sync-${epAfterInvalidate}"` &&
+      syncAuthNoCacheRes.headers.get('X-Catalog-Epoch') === epAfterInvalidate &&
+      (syncAuthNoCacheRes.headers.get('Cache-Control') || '').includes('no-store'),
     true
   );
   const syncNormalJson: any = await syncNormalRes.json();

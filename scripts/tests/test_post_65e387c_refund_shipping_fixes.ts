@@ -771,8 +771,11 @@ async function main() {
 
       const pdmSrc = fs.readFileSync(path.join(root, 'src/components/ProductDetailModal.tsx'), 'utf8');
       assert.ok(
-        pdmSrc.includes('packages.length === 1 ? Math.max(0, realStock) : packages.length'),
-        'ProductDetailModal must display realStock when packages.length === 1'
+        pdmSrc.includes('const displayAvailableCount = packages.length;') &&
+          !pdmSrc.includes('packages.length === 1 ? Math.max(0, realStock) : packages.length') &&
+          pdmSrc.includes("t('productDetailModal.availablePackages_one')") &&
+          pdmSrc.includes('const displayStock = realStock <= 0 ? 0 : Math.max(1,'),
+        'ProductDetailModal must report true packages.length for availablePackages (P2-14) while keeping stock display separate'
       );
 
       const appSrc = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');

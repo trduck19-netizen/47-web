@@ -183,6 +183,52 @@ export function getSellerIndustryById(id?: string | null): SellerIndustryOption 
   return SELLER_INDUSTRY_OPTIONS.find((item) => item.id === clean) || SELLER_INDUSTRY_OPTIONS[0];
 }
 
+function normalizeIndustryText(raw: unknown): string {
+  return String(raw ?? '')
+    .normalize('NFC')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+/**
+ * Resolve a stored industry label (seller products persist `labelVi`/`labelEn` as `category_name`/`game_name`)
+ * or an industry id back to its stable `SellerIndustryOption`. Returns `null` for free-text labels.
+ */
+export function resolveSellerIndustryOption(raw?: string | null): SellerIndustryOption | null {
+  const norm = normalizeIndustryText(raw);
+  if (!norm) return null;
+  return (
+    SELLER_INDUSTRY_OPTIONS.find(
+      (item) =>
+        item.id === norm ||
+        normalizeIndustryText(item.labelVi) === norm ||
+        normalizeIndustryText(item.labelEn) === norm
+    ) || null
+  );
+}
+
+/**
+ * 6-locale industry label (vi, en, zh, lo, th, ru) without importing React/LanguageContext
+ * (this module is also bundled into Edge Functions). Pass `t` or `(k) => translateForLanguage(lang, k)`.
+ * Free-text labels that are not a known industry are returned unchanged.
+ */
+export function getLocalizedSellerIndustryLabel(
+  raw: string | null | undefined,
+  language: string,
+  translate: (key: string) => string
+): string {
+  const original = String(raw ?? '');
+  const option = resolveSellerIndustryOption(original);
+  if (!option) return original;
+  const lang = String(language || 'vi').trim().toLowerCase().split(/[-_]/)[0];
+  if (lang === 'vi') return option.labelVi;
+  if (lang === 'en') return option.labelEn;
+  const key = `sellerIndustries.${option.id}`;
+  const translated = typeof translate === 'function' ? String(translate(key) ?? '') : '';
+  return translated && translated !== key ? translated : option.labelEn;
+}
+
 export function isSafeMediaItemUrl(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();

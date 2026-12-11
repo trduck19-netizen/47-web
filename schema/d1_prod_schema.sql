@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Authoritative Cloudflare D1 Production Schema Snapshot (DDL ONLY — ZERO DATA)
--- Database: 47webdanganh | Tables: 157 | Indexes: 292
+-- Database: 47webdanganh | Tables: 157 | Indexes: 298
 -- Generated via: node scripts/export-d1-schema.mjs
 -- ============================================================================
 PRAGMA foreign_keys = OFF;
@@ -2294,7 +2294,7 @@ CREATE TABLE wcg_virtual_events (
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
 
--- [2] INDEXES (292)
+-- [2] INDEXES (298)
 CREATE INDEX idx_ai_kb_active_doc ON ai_knowledge_chunks(is_active, source_doc, priority DESC);
 CREATE INDEX idx_ai_keys_hash ON mission_ai_api_keys(api_key_hash);
 CREATE INDEX idx_ai_logs_module_created ON ai_automation_logs(module, created_at DESC);
@@ -2327,13 +2327,18 @@ CREATE INDEX idx_del_rec_restored ON deleted_records_history(restored_at);
 CREATE INDEX idx_del_rec_type_id ON deleted_records_history(record_type, record_id);
 CREATE INDEX idx_del_rec_type_slug ON deleted_records_history(record_type, record_slug);
 CREATE INDEX idx_dh_clicks_buyer ON deal_hunter_clicks(buyer_member_id, created_at DESC);
+CREATE INDEX idx_dh_clicks_created ON deal_hunter_clicks(created_at DESC);
 CREATE INDEX idx_dh_clicks_seller ON deal_hunter_clicks(context_seller_id, created_at DESC);
 CREATE INDEX idx_dh_conv_buyer ON deal_hunter_conversions(buyer_member_id, status, created_at DESC);
+CREATE INDEX idx_dh_conv_buyer_created ON deal_hunter_conversions(buyer_member_id, created_at DESC);
+CREATE INDEX idx_dh_conv_created ON deal_hunter_conversions(created_at DESC);
 CREATE INDEX idx_dh_conv_seller ON deal_hunter_conversions(context_seller_id, status, created_at DESC);
 CREATE INDEX idx_dh_conv_status ON deal_hunter_conversions(status, created_at DESC);
+CREATE INDEX idx_dh_offers_active_scope_price ON deal_hunter_curated_offers(is_active, scope_seller_id, listed_price_vnd ASC);
 CREATE INDEX idx_dh_offers_lookup ON deal_hunter_curated_offers(is_active, platform, external_item_id);
 CREATE INDEX idx_dh_offers_scope ON deal_hunter_curated_offers(scope_seller_id, is_active, updated_at DESC);
 CREATE INDEX idx_dh_seller_cfg_status ON seller_deal_hunter_configs(approval_status, admin_locked, enabled, updated_at DESC);
+CREATE INDEX idx_dh_vouchers_active_scope_discount ON deal_hunter_vouchers(is_active, scope_seller_id, discount_value DESC);
 CREATE INDEX idx_dh_vouchers_lookup ON deal_hunter_vouchers(is_active, platform, scope_seller_id);
 CREATE INDEX idx_digital_bundle_campaigns_seller ON digital_bundle_campaigns(seller_id, status, updated_at DESC);
 CREATE INDEX idx_digital_bundle_items_campaign ON digital_bundle_items(campaign_id, is_active, sort_order ASC);
@@ -2477,6 +2482,7 @@ CREATE INDEX idx_seller_products_seller ON seller_products(seller_id, deleted_at
 CREATE INDEX idx_seller_products_seller_status_del_created ON seller_products(seller_id, status, deleted_at, created_at DESC);
 CREATE INDEX idx_seller_products_status ON seller_products(status, deleted_at);
 CREATE INDEX idx_seller_products_status_del_created ON seller_products(status, deleted_at, created_at DESC);
+CREATE INDEX idx_seller_products_storefront_featured_created ON seller_products(seller_id, status, deleted_at, COALESCE(is_featured, 0) DESC, created_at DESC);
 CREATE INDEX idx_seller_ratings_buyer ON seller_ratings(buyer_member_id);
 CREATE INDEX idx_seller_ratings_order ON seller_ratings(order_id);
 CREATE INDEX idx_seller_ratings_seller_status ON seller_ratings(seller_id, status);

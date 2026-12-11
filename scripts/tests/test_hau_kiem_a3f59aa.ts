@@ -917,7 +917,8 @@ async function run() {
     );
     assert.equal(syncPostEnv.status, 200, 'env.ADMIN_API_KEY must pass POST /api/sync with HTTP 200');
 
-    // 3. Invalid key on GET /api/sync returns public catalog only (no members/ordersSyncMeta)
+    // 3. P1-2 (H4-2): Invalid explicit key on GET /api/sync fails closed with 401 (no members/ordersSyncMeta);
+    //    unauthenticated GET /api/sync still serves public catalog only.
     const syncGetBad = await getSync(
       makeCtx(
         new Request('https://admin-universal-mall.pages.dev/api/sync?t=12', {
@@ -926,10 +927,21 @@ async function run() {
         { DB: db, ADMIN_API_KEY: MASTER_KEY, JWT_SECRET }
       )
     );
-    assert.equal(syncGetBad.status, 200);
+    assert.equal(syncGetBad.status, 401, 'Invalid explicit key on GET /api/sync must return 401');
     const badGetBody: any = await syncGetBad.json();
     assert.equal(badGetBody.ordersSyncMeta, undefined, 'Invalid key must NOT receive admin ordersSyncMeta');
     assert.equal(badGetBody.members, undefined, 'Invalid key must NOT receive admin members');
+
+    const syncGetPublic = await getSync(
+      makeCtx(
+        new Request('https://universal-mall-shop.pages.dev/api/sync?t=13'),
+        { DB: db, ADMIN_API_KEY: MASTER_KEY, JWT_SECRET }
+      )
+    );
+    assert.equal(syncGetPublic.status, 200, 'Anonymous GET /api/sync must still return 200 public catalog');
+    const pubGetBody: any = await syncGetPublic.json();
+    assert.equal(pubGetBody.ordersSyncMeta, undefined, 'Anonymous GET must NOT receive admin ordersSyncMeta');
+    assert.equal(pubGetBody.members, undefined, 'Anonymous GET must NOT receive admin members');
 
     // 4. Invalid key on POST /api/sync returns 401
     const syncPostBad = await postSync(

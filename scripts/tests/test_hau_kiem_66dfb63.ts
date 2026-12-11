@@ -102,10 +102,13 @@ function createIsolatedD1(hooks: FaultHooks = {}) {
     CREATE TABLE sellers (
       id TEXT PRIMARY KEY,
       member_id TEXT,
+      name TEXT DEFAULT '',
       shop_name TEXT,
       shop_slug TEXT,
       status TEXT DEFAULT 'ACTIVE',
       fraud_banned INTEGER DEFAULT 0,
+      reject_reason TEXT DEFAULT NULL,
+      deleted_at TEXT DEFAULT NULL,
       created_at TEXT DEFAULT (datetime('now'))
     );
     CREATE TABLE seller_products (

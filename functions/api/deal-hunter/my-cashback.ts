@@ -1,3 +1,4 @@
+import { consumeD1RateBucket, resolveRateLimitClientKey } from '../../services/d1_ip_rate_limit';
 import { verifyMemberAuth } from '../../services/mission_service';
 import { ensureDealHunterSchema } from '../../services/deal_hunter_service';
 
@@ -37,6 +38,24 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({ success: false, code: 'DB_UNAVAILABLE', error: 'Database not ready' }),
         { status: 503, headers: HEADERS }
+      );
+    }
+
+    // P2-1 (H1-4): Enforce D1 sliding-window rate limit matching sibling config.ts / resolve.ts
+    const bucketKey = await resolveRateLimitClientKey(request);
+    const rate = await consumeD1RateBucket(env.DB, bucketKey, 'DEAL_HUNTER_MY_CASHBACK', 60, 60);
+    if (!rate.ok) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: rate.code,
+          error: 'Tần suất tra cứu lịch sử Hoàn Ví Core vượt ngưỡng cho phép. Vui lòng thử lại sau.',
+          retry_after: rate.retryAfter,
+        }),
+        {
+          status: rate.status,
+          headers: rate.retryAfter ? { ...HEADERS, 'Retry-After': String(rate.retryAfter) } : HEADERS,
+        }
       );
     }
 

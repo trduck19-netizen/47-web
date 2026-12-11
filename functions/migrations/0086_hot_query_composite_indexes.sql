@@ -1,6 +1,8 @@
 -- Migration 0086: Composite Indexes for Hot Storefront, Admin, Sync, Orders, Wallet & Chat Queries (Nhóm 4)
 -- Read/Audit only — ZERO business logic or SQL query changes; idempotent CREATE INDEX IF NOT EXISTS.
 
+CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, executed_at TEXT DEFAULT (datetime('now')));
+
 -- 1. Sync & Seller SePay Configs
 CREATE INDEX IF NOT EXISTS idx_inventory_codes_created_at
   ON inventory_codes(created_at DESC);

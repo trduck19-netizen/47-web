@@ -44,7 +44,8 @@ function extractWranglerErrorSummary(raw) {
 }
 
 function executeD1Batch({ sql, filePath }) {
-  const wranglerArgs = ['-y', 'wrangler', 'd1', 'execute', '47webdanganh'];
+  const wranglerBin = path.join(ROOT_DIR, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
+  const wranglerArgs = ['d1', 'execute', '47webdanganh'];
   if (isLocal) {
     wranglerArgs.push('--local');
     if (persistArg) wranglerArgs.push(persistArg);
@@ -59,10 +60,24 @@ function executeD1Batch({ sql, filePath }) {
     wranglerArgs.push(`--command=${singleLine}`);
   }
 
-  const res =
-    process.platform === 'win32'
-      ? spawnSync('cmd', ['/c', 'npx', ...wranglerArgs], { cwd: ROOT_DIR, encoding: 'utf8', timeout: 60000 })
-      : spawnSync('npx', wranglerArgs, { cwd: ROOT_DIR, encoding: 'utf8', timeout: 60000 });
+  // Invoke node directly on wrangler.js (bypassing Windows cmd.exe 8,191-char command limit & npx shim).
+  const res = fs.existsSync(wranglerBin)
+    ? spawnSync(process.execPath, [wranglerBin, ...wranglerArgs], {
+        cwd: ROOT_DIR,
+        encoding: 'utf8',
+        timeout: 60000,
+      })
+    : process.platform === 'win32'
+      ? spawnSync('cmd', ['/c', 'npx', '-y', 'wrangler', ...wranglerArgs], {
+          cwd: ROOT_DIR,
+          encoding: 'utf8',
+          timeout: 60000,
+        })
+      : spawnSync('npx', ['-y', 'wrangler', ...wranglerArgs], {
+          cwd: ROOT_DIR,
+          encoding: 'utf8',
+          timeout: 60000,
+        });
 
   if (res.status !== 0) {
     const summary = extractWranglerErrorSummary(`${res.stderr || ''}\n${res.stdout || ''}`);
@@ -73,7 +88,9 @@ function executeD1Batch({ sql, filePath }) {
 
   const stdout = String(res.stdout || '').trim();
   const idx = stdout.indexOf('[');
-  const parsed = JSON.parse(idx >= 0 ? stdout.slice(idx) : stdout);
+  const lastIdx = stdout.lastIndexOf(']');
+  const jsonSlice = idx >= 0 && lastIdx > idx ? stdout.slice(idx, lastIdx + 1) : stdout;
+  const parsed = JSON.parse(jsonSlice);
   return Array.isArray(parsed) ? parsed : [parsed];
 }
 
@@ -116,7 +133,8 @@ function main() {
       SELECT
         MAX(CASE WHEN id = '0065_digital_voucher_ecosystem_v1' THEN 1 ELSE 0 END) AS has_0065,
         MAX(CASE WHEN id = '${MIGRATION_0073_ID}' THEN 1 ELSE 0 END) AS has_0073,
-        MAX(CASE WHEN id = '0086_hot_query_composite_indexes' THEN 1 ELSE 0 END) AS has_0086
+        MAX(CASE WHEN id = '0086_hot_query_composite_indexes' THEN 1 ELSE 0 END) AS has_0086,
+        MAX(CASE WHEN id = '0087_audit_hot_indexes_v1' THEN 1 ELSE 0 END) AS has_0087
       FROM schema_migrations;
       PRAGMA table_info(scam_identifier_reports);
       PRAGMA table_info(scam_sync_state);
@@ -139,6 +157,10 @@ function main() {
       PRAGMA table_info(security_logs);
       PRAGMA table_info(chat_messages);
       PRAGMA table_info(chat_conversations);
+      PRAGMA table_info(deal_hunter_vouchers);
+      PRAGMA table_info(deal_hunter_curated_offers);
+      PRAGMA table_info(deal_hunter_clicks);
+      PRAGMA table_info(deal_hunter_conversions);
     `,
   });
 
@@ -157,6 +179,7 @@ function main() {
   const alreadyHas0065 = Number(inspectRes[9]?.results?.[0]?.has_0065 || 0) === 1;
   const alreadyHas0073 = Number(inspectRes[9]?.results?.[0]?.has_0073 || 0) === 1;
   const alreadyHas0086 = Number(inspectRes[9]?.results?.[0]?.has_0086 || 0) === 1;
+  const alreadyHas0087 = Number(inspectRes[9]?.results?.[0]?.has_0087 || 0) === 1;
   const sirCols = new Set((inspectRes[10]?.results || []).map((r) => String(r.name || '')));
   const sssCols = new Set((inspectRes[11]?.results || []).map((r) => String(r.name || '')));
   const raoCols = new Set((inspectRes[12]?.results || []).map((r) => String(r.name || '')));
@@ -173,14 +196,18 @@ function main() {
     games: new Set((inspectRes[22]?.results || []).map((r) => String(r.name || ''))),
     store_products: new Set((inspectRes[23]?.results || []).map((r) => String(r.name || ''))),
     products: new Set((inspectRes[24]?.results || []).map((r) => String(r.name || ''))),
-    sellers: sellerCols,
+    sellers: new Set(sellerCols),
     seller_products: new Set((inspectRes[25]?.results || []).map((r) => String(r.name || ''))),
     orders: new Set((inspectRes[26]?.results || []).map((r) => String(r.name || ''))),
-    seller_orders: soCols,
+    seller_orders: new Set(soCols),
     wallet_transactions: new Set((inspectRes[27]?.results || []).map((r) => String(r.name || ''))),
     security_logs: new Set((inspectRes[28]?.results || []).map((r) => String(r.name || ''))),
     chat_messages: new Set((inspectRes[29]?.results || []).map((r) => String(r.name || ''))),
     chat_conversations: new Set((inspectRes[30]?.results || []).map((r) => String(r.name || ''))),
+    deal_hunter_vouchers: new Set((inspectRes[31]?.results || []).map((r) => String(r.name || ''))),
+    deal_hunter_curated_offers: new Set((inspectRes[32]?.results || []).map((r) => String(r.name || ''))),
+    deal_hunter_clicks: new Set((inspectRes[33]?.results || []).map((r) => String(r.name || ''))),
+    deal_hunter_conversions: new Set((inspectRes[34]?.results || []).map((r) => String(r.name || ''))),
   };
   const statementsToApply = [];
 
@@ -1549,17 +1576,117 @@ function main() {
     ['chat_conversations', 'idx_chat_conv_seller_channel_time', ['seller_id', 'channel_type', 'last_message_at'], 'CREATE INDEX IF NOT EXISTS idx_chat_conv_seller_channel_time ON chat_conversations(seller_id, channel_type, last_message_at DESC);'],
     ['chat_conversations', 'idx_chat_conv_buyer_channel_time', ['buyer_member_id', 'channel_type', 'last_message_at'], 'CREATE INDEX IF NOT EXISTS idx_chat_conv_buyer_channel_time ON chat_conversations(buyer_member_id, channel_type, last_message_at DESC);'],
   ];
+  // P2-11 (H5-3): Project tables and columns created/altered earlier in `statementsToApply`
+  // so 0086 & 0087 indexes are NOT skipped on fresh/bootstrap upgrades and migrations are ONLY
+  // stamped when 100% of their indexes exist or are scheduled in this batch.
+  const projectedTableSet = new Set(tableSet);
+  const projectedTableCols = Object.fromEntries(
+    Object.entries(tableCols0086).map(([tbl, cols]) => [tbl, new Set(cols)])
+  );
+  const ensureProjectedCols = (tbl) => {
+    if (!projectedTableCols[tbl]) projectedTableCols[tbl] = new Set();
+    return projectedTableCols[tbl];
+  };
+  for (const stmt of statementsToApply) {
+    const createMatch = String(stmt).match(
+      /CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+["`]?([a-zA-Z0-9_]+)["`]?\s*\(([\s\S]*)\)/i
+    );
+    if (createMatch) {
+      const tbl = createMatch[1];
+      projectedTableSet.add(tbl);
+      const colSet = ensureProjectedCols(tbl);
+      const bodyLines = createMatch[2].split(/\r?\n/);
+      for (const rawLine of bodyLines) {
+        const trimmed = rawLine.trim();
+        if (!trimmed || /^(?:PRIMARY|UNIQUE|FOREIGN|CHECK|CONSTRAINT)\b/i.test(trimmed)) continue;
+        const colMatch = trimmed.match(/^["`]?([a-zA-Z_][a-zA-Z0-9_]*)["`]?\s+(?:TEXT|INTEGER|REAL|NUMERIC|BLOB)\b/i);
+        if (colMatch) colSet.add(colMatch[1]);
+      }
+      continue;
+    }
+    const alterMatch = String(stmt).match(
+      /ALTER\s+TABLE\s+["`]?([a-zA-Z0-9_]+)["`]?\s+ADD\s+COLUMN\s+["`]?([a-zA-Z0-9_]+)["`]?/i
+    );
+    if (alterMatch) {
+      const [, tbl, col] = alterMatch;
+      projectedTableSet.add(tbl);
+      ensureProjectedCols(tbl).add(col);
+    }
+  }
+
   const applicable0086Indexes = migration0086Indexes.filter(
     ([tblName, , reqCols]) =>
-      tableSet.has(tblName) && reqCols.every((c) => tableCols0086[tblName]?.has(c))
+      projectedTableSet.has(tblName) && reqCols.every((c) => projectedTableCols[tblName]?.has(c))
   );
+  const scheduled0086Indexes = new Set();
   for (const [, idxName, , ddlSql] of applicable0086Indexes) {
     if (!existingIndexSet.has(idxName)) {
       statementsToApply.push(ddlSql);
+      scheduled0086Indexes.add(idxName);
     }
   }
-  if (!alreadyHas0086 && tableSet.has('sellers')) {
+  const all0086IndexesPresentOrScheduled =
+    applicable0086Indexes.length === migration0086Indexes.length &&
+    migration0086Indexes.every(([, idxName]) => existingIndexSet.has(idxName) || scheduled0086Indexes.has(idxName));
+  if (!alreadyHas0086 && all0086IndexesPresentOrScheduled) {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0086_hot_query_composite_indexes');`);
+  }
+
+  // Migration 0087: Audit Hot Query Composite & Expression Indexes (P2-9, P2-10, LOW-2)
+  const migration0087Indexes = [
+    [
+      'seller_products',
+      'idx_seller_products_storefront_featured_created',
+      ['seller_id', 'status', 'deleted_at', 'is_featured', 'created_at'],
+      'CREATE INDEX IF NOT EXISTS idx_seller_products_storefront_featured_created ON seller_products(seller_id, status, deleted_at, COALESCE(is_featured, 0) DESC, created_at DESC);',
+    ],
+    [
+      'deal_hunter_vouchers',
+      'idx_dh_vouchers_active_scope_discount',
+      ['is_active', 'scope_seller_id', 'discount_value'],
+      'CREATE INDEX IF NOT EXISTS idx_dh_vouchers_active_scope_discount ON deal_hunter_vouchers(is_active, scope_seller_id, discount_value DESC);',
+    ],
+    [
+      'deal_hunter_curated_offers',
+      'idx_dh_offers_active_scope_price',
+      ['is_active', 'scope_seller_id', 'listed_price_vnd'],
+      'CREATE INDEX IF NOT EXISTS idx_dh_offers_active_scope_price ON deal_hunter_curated_offers(is_active, scope_seller_id, listed_price_vnd ASC);',
+    ],
+    [
+      'deal_hunter_clicks',
+      'idx_dh_clicks_created',
+      ['created_at'],
+      'CREATE INDEX IF NOT EXISTS idx_dh_clicks_created ON deal_hunter_clicks(created_at DESC);',
+    ],
+    [
+      'deal_hunter_conversions',
+      'idx_dh_conv_created',
+      ['created_at'],
+      'CREATE INDEX IF NOT EXISTS idx_dh_conv_created ON deal_hunter_conversions(created_at DESC);',
+    ],
+    [
+      'deal_hunter_conversions',
+      'idx_dh_conv_buyer_created',
+      ['buyer_member_id', 'created_at'],
+      'CREATE INDEX IF NOT EXISTS idx_dh_conv_buyer_created ON deal_hunter_conversions(buyer_member_id, created_at DESC);',
+    ],
+  ];
+  const applicable0087Indexes = migration0087Indexes.filter(
+    ([tblName, , reqCols]) =>
+      projectedTableSet.has(tblName) && reqCols.every((c) => projectedTableCols[tblName]?.has(c))
+  );
+  const scheduled0087Indexes = new Set();
+  for (const [, idxName, , ddlSql] of applicable0087Indexes) {
+    if (!existingIndexSet.has(idxName)) {
+      statementsToApply.push(ddlSql);
+      scheduled0087Indexes.add(idxName);
+    }
+  }
+  const all0087IndexesPresentOrScheduled =
+    applicable0087Indexes.length === migration0087Indexes.length &&
+    migration0087Indexes.every(([, idxName]) => existingIndexSet.has(idxName) || scheduled0087Indexes.has(idxName));
+  if (!alreadyHas0087 && all0087IndexesPresentOrScheduled) {
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0087_audit_hot_indexes_v1');`);
   }
 
   // 2. Apply all missing DDL cleanly via temporary SQL file (skipped in --verify-only mode or when nothing to apply)
@@ -1609,7 +1736,8 @@ function main() {
         MAX(CASE WHEN id = '0083_ai_rag_tools_cache_routing_v2' THEN 1 ELSE 0 END) AS has_0083,
         MAX(CASE WHEN id = '0084_deal_hunter_multi_platform_v1' THEN 1 ELSE 0 END) AS has_0084,
         MAX(CASE WHEN id = '0085_seller_auto_approve_metadata' THEN 1 ELSE 0 END) AS has_0085,
-        MAX(CASE WHEN id = '0086_hot_query_composite_indexes' THEN 1 ELSE 0 END) AS has_0086
+        MAX(CASE WHEN id = '0086_hot_query_composite_indexes' THEN 1 ELSE 0 END) AS has_0086,
+        MAX(CASE WHEN id = '0087_audit_hot_indexes_v1' THEN 1 ELSE 0 END) AS has_0087
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
@@ -1684,6 +1812,7 @@ function main() {
   const has0084 = Number(verifyRes[6]?.results?.[0]?.has_0084 || 0) === 1;
   const has0085 = Number(verifyRes[6]?.results?.[0]?.has_0085 || 0) === 1;
   const has0086 = Number(verifyRes[6]?.results?.[0]?.has_0086 || 0) === 1;
+  const has0087 = Number(verifyRes[6]?.results?.[0]?.has_0087 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
   const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
@@ -1718,6 +1847,7 @@ function main() {
   const dealHunterSettingsCount = Number(verifyRes[38]?.results?.[0]?.cnt || 0);
   const postIndexSet = new Set((verifyRes[39]?.results || []).map((r) => String(r.name || '')));
   const hotIdx0086Count = applicable0086Indexes.filter(([, idxName]) => postIndexSet.has(idxName)).length;
+  const hotIdx0087Count = applicable0087Indexes.filter(([, idxName]) => postIndexSet.has(idxName)).length;
   const has0084State = dealHunterTablesCount === 6 && dealHunterSettingsCount >= 11 && has0084;
   const hasAi0082Cols =
     postAiLogCols.has('trace_id') &&
@@ -1778,7 +1908,11 @@ function main() {
       has0085);
   const has0086State =
     !tableSet.has('sellers') ||
-    (hotIdx0086Count === applicable0086Indexes.length && has0086);
+    (hotIdx0086Count === applicable0086Indexes.length &&
+      (!all0086IndexesPresentOrScheduled || has0086));
+  const has0087State =
+    hotIdx0087Count === applicable0087Indexes.length &&
+    (!all0087IndexesPresentOrScheduled || has0087);
 
   const hasMemberTrustScore = postMemberCols.has('trust_score');
   const hasMemberTrustUpdatedAt = postMemberCols.has('trust_updated_at');
@@ -1809,7 +1943,7 @@ function main() {
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
   log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} dot2_appeals=${hasDot2AppealsCols} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
   log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols} has_0077=${has0077} sponsored_tables=${sponsoredTablesCount}/6 has_0078=${has0078} sponsored_hardening_tables=${sponsoredHardeningTablesCount}/3 sp_forfeit_col=${hasSpForfeitCol} has_0079=${has0079} digital_tables=${digitalTablesCount}/7 digital_flags=${digitalFlagsCount}/7 attempt_lease_owner=${hasAttemptLeaseOwnerCol} so_bundle_cols=${hasSoBundleCols} has_0080=${has0080} seller_tg_tables=${sellerTgTablesCount}/6 seller_tg_settings=${sellerTgSettingsCount}/2 has_0081=${has0081} seller_tg_wave2_tables=${sellerTgWave2TablesCount}/2 stc_rate_cols=${hasStcRateCols} has_0082=${has0082} ai_0082_cols=${hasAi0082Cols} ai_trace_idx=${hasAiTraceIdIndex} has_0083=${has0083} ai_kb_tbl=${hasAiKbTable} ai_kb_idx=${hasAiKbIndex} ai_0083_cols=${hasAi0083Cols} ai_routing_idx=${hasAiRoutingIdx} has_0084=${has0084} deal_hunter_tables=${dealHunterTablesCount}/6 deal_hunter_settings=${dealHunterSettingsCount}/11`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081} has_0082=${has0082} has_0083=${has0083} has_0084=${has0084} has_0085=${has0085} has_0086=${has0086} hot_idx_0086=${hotIdx0086Count}/${applicable0086Indexes.length}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081} has_0082=${has0082} has_0083=${has0083} has_0084=${has0084} has_0085=${has0085} has_0086=${has0086} hot_idx_0086=${hotIdx0086Count}/${applicable0086Indexes.length} has_0087=${has0087} hot_idx_0087=${hotIdx0087Count}/${applicable0087Indexes.length}`);
 
   if (
     !hasMemberTrustScore ||
@@ -1838,9 +1972,10 @@ function main() {
     !has0084State ||
     !has0085State ||
     !has0086State ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081 || !has0082 || !has0083 || !has0084 || !has0085 || !has0086))
+    !has0087State ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081 || !has0082 || !has0083 || !has0084 || !has0085 || (all0086IndexesPresentOrScheduled && !has0086) || (all0087IndexesPresentOrScheduled && !has0087)))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0086 columns/table/trigger/index/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0087 columns/table/trigger/index/record missing.');
   }
 
   log(`D1_MIGRATE_VERIFY_EXIT=0`);

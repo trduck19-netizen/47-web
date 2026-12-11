@@ -1,5 +1,5 @@
 /**
- * Suite #67 (Shopee-Standard Storefront UI Facelift Regression & Contract Guard — PC 1366x768 & Mobile 390x844)
+ * Suite #70 (Shopee-Standard Storefront UI Facelift Regression & Contract Guard — PC 1366x768 & Mobile 390x844)
  *
  * Verifies all 3 slices of the Shopee-Standard Storefront UI Facelift across all 6 active locales (vi, en, zh, lo, th, ru):
  * 1. Slice 1 (`public/mall-logo.svg` + `UniversalMallView.tsx`):
@@ -33,6 +33,12 @@
  *    - All 11 new `store.*` & `productDetailModal.*` keys resolve cleanly across `vi, en, zh, lo, th, ru` with `0` Vietnamese
  *      leaks on `en/zh/lo/th/ru`, `0` English leftovers in `lo`, `0` `0С` corruption in `ru`, and zero `overflow-x: hidden/clip`
  *      added to `html` or `body`.
+ * 5. Cross-review 11/12 storefront fixes (P1-11, P1-13, P2-12, P2-13, P2-14, P2-16 `/a-z`, LOW-3):
+ *    - Behavioral: `groupStoreProductsByGame` parent stock = sum of child packages (pre-packaged branch too) and
+ *      parent `created_at` = max(child created_at || createdAt || updated_at).
+ *    - Source contracts: StoreView stock via `getProductTotalStock`, catalog-order tie-break (no Z->A localeCompare),
+ *      mobile bell hit-area classes, CTA `min-w-0`, `packages.length` count, seller-id normalization, `/mall-logo.svg`
+ *      splash/sidebar, zero `.style.` in index.html inline scripts, `/san-gia` `pb-20`, `/a-z` icon fallback & routing.
  */
 
 import assert from 'node:assert/strict';
@@ -40,6 +46,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { preloadLocale, tStatic } from '../../src/context/LanguageContext';
 import type { StorefrontActiveLang } from '../../src/i18n/storefrontMultilangText';
+import {
+  getProductCreatedTimestampMs,
+  getProductTotalStock,
+  groupStoreProductsByGame,
+} from '../../src/utils/productPackageUtils';
+import type { StoreProduct } from '../../src/types/game';
 
 const REPO_ROOT = process.cwd();
 const ACTIVE_LANGS: readonly StorefrontActiveLang[] = ['vi', 'en', 'zh', 'lo', 'th', 'ru'];
@@ -60,7 +72,7 @@ async function step(name: string, fn: () => void | Promise<void>): Promise<void>
 }
 
 async function main(): Promise<void> {
-  console.log('\n=== Suite #67: Shopee-Standard Storefront UI Facelift (PC 1366x768 & Mobile 390x844) ===');
+  console.log('\n=== Suite #70: Shopee-Standard Storefront UI Facelift (PC 1366x768 & Mobile 390x844) ===');
 
   // ---------------------------------------------------------------------------
   // 1. Slice 1: public/mall-logo.svg & UniversalMallView Header / Trending / Store Wrapper
@@ -487,10 +499,211 @@ async function main(): Promise<void> {
     }
   );
 
-  console.log(`\n🎉 Suite #67 PASSED (${passed}/${passed} checks)!\n`);
+  // ---------------------------------------------------------------------------
+  // 5. Cross-review 11/12 storefront fixes (behavioral + source contracts)
+  // ---------------------------------------------------------------------------
+  await step('P1-11 & P2-12: groupStoreProductsByGame aggregates child stock & max(created_at) (behavioral)', () => {
+    const baseProduct = (over: Record<string, unknown>): StoreProduct =>
+      ({
+        id: 'p',
+        title: 'P',
+        game_slug: '',
+        game_name: 'Game',
+        current_price: 1000,
+        original_price: 1000,
+        stock_quantity: 0,
+        sold_count: 0,
+        package_type: 'pack',
+        is_active: true,
+        ...over,
+      }) as unknown as StoreProduct;
+
+    // Pre-packaged parent: parent stock 0 but packages [5, 3] -> 8; stale parent 10 with packages [0, 0] -> 0
+    const grouped = groupStoreProductsByGame(
+      [
+        baseProduct({
+          id: 'pre_instock',
+          game_slug: 'g-pre-a',
+          stock_quantity: 0,
+          packages: [
+            { id: 'a1', name: 'A1', price: 1000, original_price: 1000, stock_quantity: 5 },
+            { id: 'a2', name: 'A2', price: 2000, original_price: 2000, stock_quantity: 3 },
+          ],
+        }),
+        baseProduct({
+          id: 'pre_stale',
+          game_slug: 'g-pre-b',
+          stock_quantity: 10,
+          packages: [
+            { id: 'b1', name: 'B1', price: 1000, original_price: 1000, stock_quantity: 0 },
+            { id: 'b2', name: 'B2', price: 2000, original_price: 2000, stock_quantity: 0 },
+          ],
+        }),
+        baseProduct({ id: 'old_pkg', game_slug: 'g-merge', stock_quantity: 2, created_at: '2025-01-01T00:00:00Z' }),
+        baseProduct({ id: 'new_pkg', game_slug: 'g-merge', stock_quantity: 4, createdAt: '2026-12-01T00:00:00Z' }),
+        baseProduct({ id: 'upd_pkg', game_slug: 'g-merge', stock_quantity: 0, updated_at: '2026-06-01T00:00:00Z' }),
+      ],
+      'vi'
+    );
+    const byId = new Map(grouped.map((p) => [p.id, p]));
+    const preInStock = byId.get('pre_instock');
+    const preStale = byId.get('pre_stale');
+    const merged = byId.get('old_pkg');
+    assert.ok(preInStock && preStale && merged, 'grouped output must contain pre-packaged parents and merged parent');
+    assert.equal(preInStock!.stock_quantity, 8, 'pre-packaged parent stock must equal sum of child packages [5,3]');
+    assert.equal(getProductTotalStock(preInStock!), 8);
+    assert.equal(preStale!.stock_quantity, 0, 'stale parent stock 10 with child packages [0,0] must become 0');
+    assert.equal(merged!.stock_quantity, 6, 'merged parent stock must sum child items [2,4,0]');
+    assert.equal(merged!.packages?.length, 3);
+    assert.equal(
+      getProductCreatedTimestampMs(merged),
+      Date.parse('2026-12-01T00:00:00Z'),
+      'merged parent must carry max(created_at || createdAt || updated_at) of child packages'
+    );
+    assert.equal(getProductCreatedTimestampMs({ updated_at: '2026-06-01T00:00:00Z' }), Date.parse('2026-06-01T00:00:00Z'));
+    assert.equal(getProductCreatedTimestampMs({}), 0, 'missing timestamps must resolve to 0 (catalog order kept)');
+    assert.equal(getProductCreatedTimestampMs({ created_at: 'not-a-date' }), 0);
+  });
+
+  await step('P1-11 & P2-12: StoreView uses getProductTotalStock + catalog-order tie-break (source contract)', () => {
+    const storeSrc = readRepoUtf8('src/components/StoreView.tsx');
+    assert.ok(storeSrc.includes('getProductTotalStock'), 'StoreView must import/use getProductTotalStock');
+    assert.ok(
+      storeSrc.includes('if (inStockOnly && getProductTotalStock(p) <= 0) return false;'),
+      'inStockOnly filter must use getProductTotalStock(p)'
+    );
+    assert.ok(storeSrc.includes('const stockA = getProductTotalStock(a);') && storeSrc.includes('const stockB = getProductTotalStock(b);'));
+    assert.equal(/Number\((?:a|b|p)\.stock_quantity\)/.test(storeSrc), false, 'sort/filter must not read raw a/b/p.stock_quantity');
+    const quickAddIdx = storeSrc.indexOf('const handleQuickAddToCart');
+    const quickAddSlice = storeSrc.slice(quickAddIdx, quickAddIdx + 600);
+    assert.ok(quickAddSlice.includes('getProductTotalStock(product) <= 0'), 'handleQuickAddToCart must check getProductTotalStock');
+    assert.equal(
+      storeSrc.includes('String(b.id).localeCompare(String(a.id))'),
+      false,
+      'newest sort must not fall back to Z->A id localeCompare'
+    );
+    assert.ok(storeSrc.includes('compareCatalogOrder(a, b)'), 'ties without timestamps must keep original catalog order');
+    assert.ok(storeSrc.includes('getProductCreatedTimestampMs(product)'));
+    // P2-15: seller-industry labels stored in game_name render localized (free-text game names pass through)
+    assert.equal(
+      (storeSrc.match(/getLocalizedSellerIndustryLabel\(product\.game_name, language, t\)/g) || []).length,
+      4,
+      'both game_name badges (list + grid) must render + title via getLocalizedSellerIndustryLabel'
+    );
+    assert.equal(/\{product\.game_name\}/.test(storeSrc), false, 'StoreView must not render raw {product.game_name}');
+  });
+
+  await step('P1-13 & LOW-3: mobile bell hit-area, /san-gia pb-20, /mall-logo.svg splash & sidebar (source contract)', () => {
+    const mallSrc = readRepoUtf8('src/components/mall/UniversalMallView.tsx');
+    const bellIdx = mallSrc.indexOf('data-testid="mall-notifications-btn"');
+    assert.ok(bellIdx > 0);
+    const bellTag = mallSrc.slice(mallSrc.lastIndexOf('<button', bellIdx), mallSrc.indexOf('</button>', bellIdx));
+    const bellClass = (bellTag.match(/className="([^"]+)"/) || [])[1] || '';
+    for (const cls of [
+      'inline-flex',
+      'items-center',
+      'justify-center',
+      'sm:justify-start',
+      'min-w-[32px]',
+      'min-h-[32px]',
+      'sm:min-w-0',
+      'sm:min-h-0',
+      'relative',
+      "after:content-['']",
+      'after:absolute',
+      'after:-inset-1.5',
+      'sm:after:hidden',
+    ]) {
+      assert.ok(bellClass.split(/\s+/).includes(cls), `mall-notifications-btn must include class ${cls}`);
+    }
+    assert.equal(bellClass.split(/\s+/).includes('hidden'), false, 'mall-notifications-btn must not be hidden on mobile');
+    assert.equal(bellClass.split(/\s+/).includes('absolute'), false, 'ISSUE-416: bell must not combine absolute + relative');
+    assert.ok(bellTag.includes("popovertarget: 'mall-notif-popover'"), 'bell must keep popovertarget=mall-notif-popover');
+    assert.ok(bellTag.includes('<span className="hidden sm:inline">{t(\'nav.notifications\')}</span>'), 'bell label hidden < sm');
+    assert.ok(mallSrc.includes('id="mall-notif-popover"'));
+
+    assert.ok(
+      mallSrc.includes("{subView === 'deal-hunter' && (\n          <div data-testid=\"deal-hunter-shell\" className=\"pb-20\">"),
+      '/san-gia wrapper must reserve pb-20 below the collapsed Chat Nhanh pill'
+    );
+
+    const indexHtml = readRepoUtf8('index.html');
+    assert.ok(/id="app-preloader-logo"\s+src="\/mall-logo\.svg"/.test(indexHtml), '#app-preloader logo must be /mall-logo.svg');
+    assert.ok(indexHtml.includes('href="/mall-logo.svg"'), 'preload must target /mall-logo.svg');
+    assert.ok(indexHtml.includes("b.logoUrl !== '/logo.webp'"), 'legacy /logo.webp brand cache must not override splash');
+    const inlineScripts = Array.from(indexHtml.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)).map((m) => m[1]);
+    assert.ok(inlineScripts.length > 0);
+    for (const body of inlineScripts) {
+      assert.equal(/\.style\./.test(body), false, 'CSP §4(d1): index.html inline scripts must have 0 .style.* assignments');
+    }
+
+    const sidebarSrc = readRepoUtf8('src/admin/components/AdminSidebar.tsx');
+    assert.ok(sidebarSrc.includes("? '/mall-logo.svg'"), 'AdminSidebar must fall back to /mall-logo.svg');
+    assert.ok(sidebarSrc.includes("rawSidebarLogo === '/logo.webp'"), 'AdminSidebar must replace legacy /logo.webp');
+    assert.equal(sidebarSrc.includes("brand.logoUrl || '/logo.webp'"), false, 'AdminSidebar must not default to /logo.webp');
+  });
+
+  await step('P2-13 & P2-14: ProductDetailModal seller-id normalization, CTA min-w-0 & true packages.length (source contract)', () => {
+    const modalSrc = readRepoUtf8('src/components/ProductDetailModal.tsx');
+    assert.ok(
+      modalSrc.includes("const resolvedSellerId = String((product as any).seller_id || (product as any).sellerId || '').trim();")
+    );
+    assert.ok(
+      modalSrc.includes("const resolvedSellerSlug = String((product as any).seller_slug || (product as any).sellerSlug || '').trim();")
+    );
+    assert.ok(
+      modalSrc.includes("resolvedSellerId !== 'admin_store' && Boolean(resolvedSellerId || resolvedSellerSlug)"),
+      'admin_store must always route Chat to platform support'
+    );
+    assert.ok(modalSrc.includes('sellerId: resolvedSellerId || undefined,') && modalSrc.includes('sellerSlug: resolvedSellerSlug || undefined,'));
+
+    const ctaStart = modalSrc.indexOf('Desktop Inline CTA Row');
+    const ctaEnd = modalSrc.indexOf('data-testid="product-detail-wishlist-btn"', ctaStart);
+    assert.ok(ctaStart > 0 && ctaEnd > ctaStart);
+    const ctaSlice = modalSrc.slice(ctaStart, ctaEnd);
+    const flexOneClasses = Array.from(ctaSlice.matchAll(/className=\{?[`"](flex-1[^`"]*)/g)).map((m) => m[1]);
+    assert.equal(flexOneClasses.length, 3, 'desktop CTA row must have exactly 3 flex-1 buttons');
+    for (const cls of flexOneClasses) {
+      assert.ok(cls.split(/\s+/).includes('min-w-0'), `desktop CTA flex-1 button must include min-w-0 (got "${cls.slice(0, 60)}")`);
+    }
+
+    const pkgIdx = modalSrc.indexOf('data-testid="product-detail-package-selector"');
+    const pkgSlice = modalSrc.slice(pkgIdx, pkgIdx + 1400);
+    assert.ok(pkgSlice.includes('const displayAvailableCount = packages.length;'), 'available package count must be packages.length');
+    assert.equal(pkgSlice.includes('Math.max(0, realStock)'), false, 'package count must not use realStock');
+  });
+
+  await step('P2-16: /a-z icon fallback & routing to store only when the game has products (source contract)', () => {
+    const mallSrc = readRepoUtf8('src/components/mall/UniversalMallView.tsx');
+    const azIdx = mallSrc.indexOf("{subView === 'a-z' && (");
+    assert.ok(azIdx > 0);
+    const azSlice = mallSrc.slice(azIdx, mallSrc.indexOf('Hiện chưa có tựa game nào', azIdx));
+    assert.ok(azSlice.includes('onClick={() => handleOpenAzGame(g)}'), '/a-z click must use handleOpenAzGame');
+    assert.equal(azSlice.includes('handleFilterGameToStore(g.slug || g.id)'), false, '/a-z must not blindly route to empty /store#<slug>');
+    assert.ok(azSlice.includes("resolveGameIconUrl(g.icon_url || (g as any).iconUrl, g.slug, '')"), '/a-z icon must use resolveGameIconUrl');
+    assert.ok(azSlice.includes('<span aria-hidden="true">{azInitial}</span>'), '/a-z tile must render initial letter under the icon');
+    assert.ok(azSlice.includes('e.currentTarget.hidden = true;'), 'broken icon must hide to reveal the initial (no gray tile)');
+    assert.equal(/\.style\./.test(azSlice), false);
+
+    const handlerIdx = mallSrc.indexOf('const handleOpenAzGame');
+    const handlerSlice = mallSrc.slice(handlerIdx, handlerIdx + 600);
+    assert.ok(handlerSlice.includes('azStoreGameKeys.has(slug.toLowerCase())'));
+    assert.ok(handlerSlice.includes('handleFilterGameToStore(slug)'));
+    assert.ok(handlerSlice.includes("setSubView('giveaways')"), 'games without store products must open the giftcode hub');
+
+    // All local /game_icons/<slug>.webp referenced by the bundled A-Z fallback catalog must exist on disk
+    const fallbackGames = JSON.parse(readRepoUtf8('src/data/games188.json')) as Array<{ slug?: string; icon_url?: string }>;
+    const missing = fallbackGames
+      .map((g) => String(g.icon_url || ''))
+      .filter((u) => u.startsWith('/game_icons/'))
+      .filter((u) => !fs.existsSync(path.join(REPO_ROOT, 'public', u.split('?')[0])));
+    assert.deepEqual(missing.slice(0, 5), [], `A-Z fallback icons missing on disk (${missing.length})`);
+  });
+
+  console.log(`\n🎉 Suite #70 PASSED (${passed}/${passed} checks)!\n`);
 }
 
 main().catch((err) => {
-  console.error('❌ Suite #67 FAILED:', err);
+  console.error('❌ Suite #70 FAILED:', err);
   process.exit(1);
 });

@@ -7,6 +7,8 @@
 -- - Preserves all existing sellers (including Pine Game Store) untouched.
 -- ============================================================================
 
+CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, executed_at TEXT DEFAULT (datetime('now')));
+
 ALTER TABLE sellers ADD COLUMN approval_mode TEXT DEFAULT NULL;
 ALTER TABLE sellers ADD COLUMN auto_approved_at TEXT DEFAULT NULL;
 ALTER TABLE sellers ADD COLUMN auto_approved_risk_score INTEGER DEFAULT NULL;

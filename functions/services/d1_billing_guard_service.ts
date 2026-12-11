@@ -91,18 +91,30 @@ export function invalidateKillSwitchIsolateCache(): void {
   isolateKillSwitchCache = null;
 }
 
+function daysInUtcMonth(year: number, month0: number): number {
+  return new Date(Date.UTC(year, month0 + 1, 0)).getUTCDate();
+}
+
+/**
+ * Billing period start (UTC) for a cycle day in `1..31`.
+ * The cycle day is clamped to the actual number of days of each target UTC month
+ * (e.g. cycle day 31 → `2026-02-28`, `2026-04-30`), so accounts whose Cloudflare
+ * billing anchor is the 29th/30th/31st are fully supported.
+ */
 export function computeBillingPeriodStart(now: Date, cycleDayRaw: number): string {
-  const cycleDay = Math.min(28, Math.max(1, Math.floor(Number(cycleDayRaw) || 1)));
+  const cycleDay = Math.min(31, Math.max(1, Math.floor(Number(cycleDayRaw) || 1)));
   let year = now.getUTCFullYear();
   let month = now.getUTCMonth(); // 0-indexed
-  if (now.getUTCDate() < cycleDay) {
+  let effectiveDay = Math.min(cycleDay, daysInUtcMonth(year, month));
+  if (now.getUTCDate() < effectiveDay) {
     month -= 1;
     if (month < 0) {
       month = 11;
       year -= 1;
     }
+    effectiveDay = Math.min(cycleDay, daysInUtcMonth(year, month));
   }
-  return `${year}-${String(month + 1).padStart(2, '0')}-${String(cycleDay).padStart(2, '0')}`;
+  return `${year}-${String(month + 1).padStart(2, '0')}-${String(effectiveDay).padStart(2, '0')}`;
 }
 
 export function normalizeD1GuardConfig(raw: any): D1GuardConfig {
@@ -120,7 +132,7 @@ export function normalizeD1GuardConfig(raw: any): D1GuardConfig {
       ? Math.max(warn_rows_read, Math.floor(tripRaw))
       : Math.max(warn_rows_read, DEFAULT_TRIP_ROWS_READ);
   const billing_cycle_day =
-    Number.isInteger(cycleRaw) && cycleRaw >= 1 && cycleRaw <= 28
+    Number.isInteger(cycleRaw) && cycleRaw >= 1 && cycleRaw <= 31
       ? cycleRaw
       : DEFAULT_BILLING_CYCLE_DAY;
 
@@ -174,15 +186,63 @@ export function normalizeKillSwitchState(
   };
 }
 
-export async function getD1GuardConfig(kv?: KVNamespace | null): Promise<D1GuardConfig> {
-  if (!kv) return { ...DEFAULT_D1_GUARD_CONFIG };
+/**
+ * 3-state discriminated KV read status (KNOWN_ISSUES.md §1.A.5):
+ * - `OK`: valid persisted object
+ * - `UNINITIALIZED`: key absent (`null`) or KV not bound → safe defaults
+ * - `READ_ERROR`: KV transport error → callers MUST NOT transition/overwrite state
+ * - `CORRUPT_DATA`: unparsable JSON / non-object payload → callers MUST NOT disarm
+ */
+export type D1GuardKvReadStatus = 'OK' | 'UNINITIALIZED' | 'READ_ERROR' | 'CORRUPT_DATA';
+
+export interface D1GuardConfigReadResult {
+  status: D1GuardKvReadStatus;
+  config: D1GuardConfig;
+  error?: string;
+}
+
+export interface D1KillSwitchStateReadResult {
+  status: D1GuardKvReadStatus;
+  state: D1KillSwitchState;
+  error?: string;
+}
+
+type RawKvObjectRead =
+  | { status: 'OK'; value: Record<string, any> }
+  | { status: 'UNINITIALIZED' }
+  | { status: 'READ_ERROR'; error: string }
+  | { status: 'CORRUPT_DATA'; error: string };
+
+async function readRawKvObject(kv: KVNamespace, key: string): Promise<RawKvObjectRead> {
+  let rawText: string | null;
   try {
-    const raw = await kv.get(D1_GUARD_CONFIG_KEY, 'json');
-    if (!raw) return { ...DEFAULT_D1_GUARD_CONFIG };
-    return normalizeD1GuardConfig(raw);
-  } catch {
-    return { ...DEFAULT_D1_GUARD_CONFIG };
+    rawText = await kv.get(key);
+  } catch (err: any) {
+    return { status: 'READ_ERROR', error: String(err?.message || 'KV read error').slice(0, 300) };
   }
+  if (rawText === null || rawText === undefined) return { status: 'UNINITIALIZED' };
+  let parsed: any;
+  try {
+    parsed = typeof rawText === 'string' ? JSON.parse(rawText) : rawText;
+  } catch {
+    return { status: 'CORRUPT_DATA', error: `Unparsable JSON in KV key ${key}` };
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { status: 'CORRUPT_DATA', error: `Non-object payload in KV key ${key}` };
+  }
+  return { status: 'OK', value: parsed };
+}
+
+export async function getD1GuardConfig(kv?: KVNamespace | null): Promise<D1GuardConfigReadResult> {
+  if (!kv) return { status: 'UNINITIALIZED', config: { ...DEFAULT_D1_GUARD_CONFIG } };
+  const read = await readRawKvObject(kv, D1_GUARD_CONFIG_KEY);
+  if (read.status === 'OK') {
+    return { status: 'OK', config: normalizeD1GuardConfig(read.value) };
+  }
+  if (read.status === 'UNINITIALIZED') {
+    return { status: 'UNINITIALIZED', config: { ...DEFAULT_D1_GUARD_CONFIG } };
+  }
+  return { status: read.status, config: { ...DEFAULT_D1_GUARD_CONFIG }, error: read.error };
 }
 
 export async function saveD1GuardConfig(
@@ -192,26 +252,46 @@ export async function saveD1GuardConfig(
   await kv.put(D1_GUARD_CONFIG_KEY, JSON.stringify(normalizeD1GuardConfig(config)));
 }
 
+export async function getD1KillSwitchStateResult(
+  kv?: KVNamespace | null,
+  config?: D1GuardConfig
+): Promise<D1KillSwitchStateReadResult> {
+  const cfg = config || { ...DEFAULT_D1_GUARD_CONFIG };
+  if (!kv) {
+    return {
+      status: 'UNINITIALIZED',
+      state: normalizeKillSwitchState({ active: false, reason: 'KV_NOT_BOUND' }, cfg),
+    };
+  }
+  const read = await readRawKvObject(kv, D1_GUARD_STATE_KEY);
+  if (read.status === 'OK') {
+    return { status: 'OK', state: normalizeKillSwitchState(read.value, cfg) };
+  }
+  if (read.status === 'UNINITIALIZED') {
+    return {
+      status: 'UNINITIALIZED',
+      state: normalizeKillSwitchState({ active: false, reason: 'STANDBY_UNINITIALIZED' }, cfg),
+    };
+  }
+  return {
+    status: read.status,
+    state: normalizeKillSwitchState(
+      {
+        active: false,
+        reason: read.status === 'READ_ERROR' ? 'KV_READ_ERROR' : 'KV_CORRUPT_DATA',
+        last_error: read.error,
+      },
+      cfg
+    ),
+    error: read.error,
+  };
+}
+
 export async function getD1KillSwitchState(
   kv?: KVNamespace | null,
   config?: D1GuardConfig
 ): Promise<D1KillSwitchState> {
-  const cfg = config || { ...DEFAULT_D1_GUARD_CONFIG };
-  if (!kv) {
-    return normalizeKillSwitchState({ active: false, reason: 'KV_NOT_BOUND' }, cfg);
-  }
-  try {
-    const raw = await kv.get(D1_GUARD_STATE_KEY, 'json');
-    if (!raw) {
-      return normalizeKillSwitchState({ active: false, reason: 'STANDBY_UNINITIALIZED' }, cfg);
-    }
-    return normalizeKillSwitchState(raw, cfg);
-  } catch (err: any) {
-    return normalizeKillSwitchState(
-      { active: false, reason: 'KV_READ_ERROR', last_error: err?.message || 'KV read error' },
-      cfg
-    );
-  }
+  return (await getD1KillSwitchStateResult(kv, config)).state;
 }
 
 export async function saveD1KillSwitchState(
@@ -410,6 +490,9 @@ export interface EvaluateD1GuardResult {
   warnTriggered: boolean;
   telegram: { sent: boolean; reason?: string } | null;
   analyticsError?: string;
+  configStatus?: D1GuardKvReadStatus;
+  stateStatus?: D1GuardKvReadStatus;
+  aborted?: boolean;
 }
 
 export async function evaluateAndApplyD1Guard(
@@ -428,12 +511,54 @@ export async function evaluateAndApplyD1Guard(
   const fetchImpl = opts?.fetchImpl || fetch;
   const now = opts?.now || new Date();
   const checkedAt = now.toISOString();
-  const config = await getD1GuardConfig(env.D1_GUARD_KV);
-  const previousState = await getD1KillSwitchState(env.D1_GUARD_KV, config);
-  const periodStart = computeBillingPeriodStart(now, config.billing_cycle_day);
+  const configRead = await getD1GuardConfig(env.D1_GUARD_KV);
+  const config = configRead.config;
+  const stateRead = await getD1KillSwitchStateResult(env.D1_GUARD_KV, config);
+  const previousState = stateRead.state;
 
-  let rowsRead = previousState.rows_read;
-  let rowsWritten = previousState.rows_written || 0;
+  // P1-4 (H3-4): transient KV READ_ERROR / CORRUPT_DATA on the config (or READ_ERROR on the
+  // state itself) must NEVER disarm an active FORCE_ON / tripped switch. Abort all transitions,
+  // keep previous `active` + `mode`, and surface the error (no Telegram / no audit spam).
+  const configUnreadable = configRead.status === 'READ_ERROR' || configRead.status === 'CORRUPT_DATA';
+  if (configUnreadable || stateRead.status === 'READ_ERROR') {
+    const abortError = configUnreadable
+      ? `D1_GUARD_CONFIG_${configRead.status}: ${configRead.error || 'unreadable config'}`
+      : `D1_GUARD_STATE_READ_ERROR: ${stateRead.error || 'unreadable state'}`;
+    const preservedState: D1KillSwitchState = {
+      ...previousState,
+      checked_at: checkedAt,
+      last_error: abortError,
+    };
+    // Only annotate state when the state itself was readable (never overwrite a real state we could not read).
+    if (stateRead.status === 'OK') {
+      try {
+        await saveD1KillSwitchState(env.D1_GUARD_KV, preservedState);
+      } catch {
+        // ignore: KV is unhealthy, preserving previous state is the safe default
+      }
+    }
+    return {
+      ok: false,
+      config,
+      previousState,
+      state: preservedState,
+      transitioned: 'NONE',
+      warnTriggered: false,
+      telegram: null,
+      analyticsError: abortError,
+      configStatus: configRead.status,
+      stateStatus: stateRead.status,
+      aborted: true,
+    };
+  }
+
+  const periodStart = computeBillingPeriodStart(now, config.billing_cycle_day);
+  // P1-5 (H3-6): on billing period rollover the usage baseline restarts at 0 — never stamp the
+  // new `billing_period_start` onto the prior period's (possibly tripped) rows_read.
+  const periodRolledOver = previousState.billing_period_start !== periodStart;
+
+  let rowsRead = periodRolledOver ? 0 : previousState.rows_read;
+  let rowsWritten = periodRolledOver ? 0 : previousState.rows_written || 0;
   let analyticsError: string | undefined;
 
   const accountId = String(env.CF_ACCOUNT_ID || '').trim();
@@ -463,6 +588,10 @@ export async function evaluateAndApplyD1Guard(
   } else if (config.mode === 'FORCE_ON') {
     nextActive = true;
     reason = 'MANUAL_FORCE_ON';
+  } else if (analyticsError && periodRolledOver) {
+    // New billing period: prior-period AUTO trip no longer applies (usage baseline reset to 0).
+    nextActive = false;
+    reason = 'NEW_PERIOD_BASELINE_RESET_ANALYTICS_PENDING';
   } else if (analyticsError) {
     // Preserve previous state cleanly when analytics cannot be fetched
     reason = previousState.active ? 'TRIPPED_ANALYTICS_UNAVAILABLE' : 'STANDBY_ANALYTICS_ERROR';
@@ -609,27 +738,191 @@ export async function evaluateAndApplyD1Guard(
     transitioned,
     warnTriggered,
     telegram,
+    configStatus: configRead.status,
+    stateStatus: stateRead.status,
     ...(analyticsError ? { analyticsError } : {}),
   };
 }
 
-export function isKillSwitchExemptRequest(url: URL, method: string): boolean {
-  const m = String(method || 'GET').toUpperCase();
-  if (m === 'OPTIONS') return true;
-  const host = url.hostname.toLowerCase();
-  const pathname = url.pathname.replace(/\/+$/, '') || '/';
-  const lowerPath = pathname.toLowerCase();
+/**
+ * Canonicalizes a URL pathname by collapsing repeated slashes (`//api/sync` -> `/api/sync`)
+ * BEFORE stripping trailing slashes. Prevents double-slash bypasses against Edge Kill Switch
+ * and Admin/API prefix guards (P0-1 / H3-1).
+ */
+export function normalizeGuardPathname(rawPathname: string): string {
+  return String(rawPathname || '/')
+    .replace(/\/{2,}/g, '/')
+    .replace(/\/+$/, '') || '/';
+}
 
-  // Never block health endpoint or Admin host / Admin UI / Admin API / Auth routes
-  if (lowerPath === '/api/health') return true;
-  if (
+const MAX_EXEMPT_WEBHOOK_BODY_BYTES = 65536;
+
+function hasValidOptionalContentLength(headers: Headers): boolean {
+  const raw = headers.get('content-length');
+  if (raw === null || raw.trim() === '') return true;
+  const len = Number(raw);
+  return Number.isFinite(len) && len >= 0 && len <= MAX_EXEMPT_WEBHOOK_BODY_BYTES;
+}
+
+function hasDeclaredBoundedContentLength(headers: Headers): boolean {
+  const raw = headers.get('content-length');
+  if (raw === null || raw.trim() === '') return false;
+  const len = Number(raw);
+  return Number.isFinite(len) && len > 0 && len <= MAX_EXEMPT_WEBHOOK_BODY_BYTES;
+}
+
+function hasNonEmptyRawHeader(headers: Headers, names: string[]): boolean {
+  for (const name of names) {
+    if (String(headers.get(name) || '').trim().length > 0) return true;
+  }
+  return false;
+}
+
+function hasNonEmptyAuthTokenHeader(headers: Headers, names: string[]): boolean {
+  for (const name of names) {
+    const raw = String(headers.get(name) || '').trim();
+    if (!raw) continue;
+    const cleaned = raw.replace(/^(?:Bearer|Apikey)(?:\s+|$)/i, '').trim();
+    if (cleaned.length > 0) return true;
+  }
+  return false;
+}
+
+/**
+ * Verified inbound webhook routes (POST only). Each handler authenticates the caller with a
+ * shared secret / HMAC signature before touching business tables, so letting them through an
+ * active kill switch never drops real-money deposits (SePay/MoMo), COD carrier updates,
+ * affiliate / Deal Hunter postbacks or Telegram bot updates (P0-2 / H3-2).
+ *
+ * When `headers` is supplied (as in `_worker.ts`), require the route's auth/signature header
+ * (or `?secret=` for `shipping/*`, or JSON `Content-Type` + `Content-Length <= 65536` for
+ * `momo/seller/*`) so unsigned spoofed POST floods are rejected at Edge with HTTP 503 and
+ * ZERO D1 prepares. Calling with 2 args (`lowerPath, method`) keeps pure route-pattern matching
+ * for unit tests.
+ */
+const RE_WEBHOOK_SEPAY_PLATFORM = /^\/api\/webhooks(?:\/sepay)?$/;
+const RE_WEBHOOK_SEPAY_SELLER = /^\/api\/webhooks\/sepay\/seller\/[^/]+$/;
+const RE_WEBHOOK_MOMO_SELLER = /^\/api\/webhooks\/momo\/seller\/[^/]+$/;
+const RE_WEBHOOK_SHIPPING = /^\/api\/webhooks\/shipping\/[^/]+$/;
+const RE_WEBHOOK_AFFILIATE_POSTBACK = /^\/api\/webhooks\/affiliate-postback$/;
+const RE_WEBHOOK_DEAL_HUNTER = /^\/api\/webhooks\/deal-hunter\/[^/]+$/;
+const RE_WEBHOOK_TELEGRAM_SELLER = /^\/api\/webhooks\/telegram\/seller\/[^/]+$/;
+const RE_WEBHOOK_TELEGRAM_PLATFORM = /^\/api\/telegram\/webhook$/;
+
+const KILL_SWITCH_EXEMPT_WEBHOOK_POST_ROUTES: RegExp[] = [
+  RE_WEBHOOK_SEPAY_PLATFORM,
+  RE_WEBHOOK_SEPAY_SELLER,
+  RE_WEBHOOK_MOMO_SELLER,
+  RE_WEBHOOK_SHIPPING,
+  RE_WEBHOOK_AFFILIATE_POSTBACK,
+  RE_WEBHOOK_DEAL_HUNTER,
+  RE_WEBHOOK_TELEGRAM_SELLER,
+  RE_WEBHOOK_TELEGRAM_PLATFORM,
+];
+
+export function isKillSwitchExemptWebhookRoute(
+  lowerPath: string,
+  method: string,
+  headers?: Headers | null,
+  url?: URL | null
+): boolean {
+  if (String(method || '').toUpperCase() !== 'POST') return false;
+  const normalizedPath = normalizeGuardPathname(lowerPath).toLowerCase();
+  const matched = KILL_SWITCH_EXEMPT_WEBHOOK_POST_ROUTES.some((re) => re.test(normalizedPath));
+  if (!matched) return false;
+  if (!headers) return true;
+
+  if (!hasValidOptionalContentLength(headers)) return false;
+
+  if (RE_WEBHOOK_SEPAY_PLATFORM.test(normalizedPath)) {
+    return hasNonEmptyAuthTokenHeader(headers, [
+      'authorization',
+      'apikey',
+      'x-api-key',
+      'x-sepay-key',
+      'x-sepay-api-key',
+      'x-webhook-secret',
+    ]);
+  }
+  if (RE_WEBHOOK_SEPAY_SELLER.test(normalizedPath)) {
+    return hasNonEmptyAuthTokenHeader(headers, [
+      'authorization',
+      'apikey',
+      'x-api-key',
+      'x-sepay-key',
+      'x-webhook-secret',
+    ]);
+  }
+  if (RE_WEBHOOK_MOMO_SELLER.test(normalizedPath)) {
+    if (hasNonEmptyRawHeader(headers, ['x-momo-signature']) || hasNonEmptyAuthTokenHeader(headers, ['authorization'])) {
+      return true;
+    }
+    const ct = String(headers.get('content-type') || '').trim().toLowerCase();
+    const isJson = ct === 'application/json' || ct.startsWith('application/json;');
+    return isJson && hasDeclaredBoundedContentLength(headers);
+  }
+  if (RE_WEBHOOK_SHIPPING.test(normalizedPath)) {
+    if (
+      hasNonEmptyRawHeader(headers, ['x-shipping-secret', 'x-webhook-secret']) ||
+      hasNonEmptyAuthTokenHeader(headers, ['authorization'])
+    ) {
+      return true;
+    }
+    return Boolean(url && String(url.searchParams.get('secret') || '').trim().length > 0);
+  }
+  if (RE_WEBHOOK_AFFILIATE_POSTBACK.test(normalizedPath)) {
+    return hasNonEmptyRawHeader(headers, ['x-wcg-signature', 'x-signature']);
+  }
+  if (RE_WEBHOOK_DEAL_HUNTER.test(normalizedPath)) {
+    return (
+      hasNonEmptyRawHeader(headers, ['x-webhook-secret', 'x-deal-hunter-signature', 'x-signature-hmac256']) ||
+      hasNonEmptyAuthTokenHeader(headers, ['authorization'])
+    );
+  }
+  if (RE_WEBHOOK_TELEGRAM_SELLER.test(normalizedPath) || RE_WEBHOOK_TELEGRAM_PLATFORM.test(normalizedPath)) {
+    return hasNonEmptyRawHeader(headers, ['x-telegram-bot-api-secret-token']);
+  }
+  return false;
+}
+
+function isAdminPortalHost(host: string): boolean {
+  return (
     host === 'admin-universal-mall.pages.dev' ||
     host.endsWith('.admin-universal-mall.pages.dev') ||
     host.startsWith('admin.') ||
     host.startsWith('admin-')
+  );
+}
+
+export function isKillSwitchExemptRequest(url: URL, method: string, headers?: Headers | null): boolean {
+  const m = String(method || 'GET').toUpperCase();
+  if (m === 'OPTIONS') return true;
+  const host = url.hostname.toLowerCase();
+  const pathname = normalizeGuardPathname(url.pathname);
+  const lowerPath = pathname.toLowerCase();
+
+  const isReadMethod = m === 'GET' || m === 'HEAD';
+
+  // Never block health endpoint
+  if (lowerPath === '/api/health') return true;
+
+  // P0-1 (H3-1): the Admin host shares the same `_worker.js` + D1 binding, so it is NOT a blanket
+  // bypass. Only the Admin SPA shell (GET/HEAD, non-API, non-manifest) is exempt on that host;
+  // `/api/admin/*` and `/api/auth/*` stay exempt by explicit path below, while public data APIs
+  // such as `/api/sync` (including double-slash `//api/sync`) are blocked like on the storefront host.
+  if (
+    isAdminPortalHost(host) &&
+    isReadMethod &&
+    !lowerPath.startsWith('/api/') &&
+    lowerPath !== '/api' &&
+    lowerPath !== '/manifest.json'
   ) {
     return true;
   }
+
+  // P0-2 (H3-2): signed inbound webhooks (real-money deposits, COD, postbacks, bot updates)
+  if (isKillSwitchExemptWebhookRoute(lowerPath, m, headers, url)) return true;
+
   if (
     lowerPath === '/admin' ||
     lowerPath.startsWith('/admin/') ||
@@ -643,16 +936,20 @@ export function isKillSwitchExemptRequest(url: URL, method: string): boolean {
     return true;
   }
 
-  // Never block static assets needed to render Admin SPA or maintenance assets
+  // Never block static assets needed to render Admin SPA or maintenance assets.
+  // P0-1 (H3-1): static-extension matching is restricted to GET/HEAD outside `/api/`, so
+  // `/api/products/probe.png` can no longer slip through to D1 while the switch is active.
   if (
-    lowerPath.startsWith('/assets/') ||
-    lowerPath.startsWith('/icons/') ||
-    lowerPath.startsWith('/game_icons/') ||
-    lowerPath === '/favicon.ico' ||
-    lowerPath === '/favicon.svg' ||
-    lowerPath === '/robots.txt' ||
-    lowerPath === '/sw.js' ||
-    /\.(js|mjs|css|svg|png|jpg|jpeg|webp|gif|ico|woff2?|ttf|eot|map)$/i.test(lowerPath)
+    isReadMethod &&
+    !lowerPath.startsWith('/api/') &&
+    (lowerPath.startsWith('/assets/') ||
+      lowerPath.startsWith('/icons/') ||
+      lowerPath.startsWith('/game_icons/') ||
+      lowerPath === '/favicon.ico' ||
+      lowerPath === '/favicon.svg' ||
+      lowerPath === '/robots.txt' ||
+      lowerPath === '/sw.js' ||
+      /\.(js|mjs|css|svg|png|jpg|jpeg|webp|gif|ico|woff2?|ttf|eot|map)$/i.test(lowerPath))
   ) {
     return true;
   }
@@ -662,7 +959,7 @@ export function isKillSwitchExemptRequest(url: URL, method: string): boolean {
 
 export function buildKillSwitch503Response(request: Request, state: D1KillSwitchState): Response {
   const url = new URL(request.url);
-  const lowerPath = url.pathname.toLowerCase();
+  const lowerPath = normalizeGuardPathname(url.pathname).toLowerCase();
   const baseHeaders: Record<string, string> = {
     'Retry-After': '900',
     'Cache-Control': 'no-store, no-cache, must-revalidate',

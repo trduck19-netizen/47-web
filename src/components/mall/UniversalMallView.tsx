@@ -58,6 +58,7 @@ import {
 import { fetchShopRiskBatches, getCachedShopRisk, prefetchShopRisk } from '../../hooks/useShopRiskCheck';
 import { useBrand } from '../../context/BrandContext';
 import { groupStoreProductsByGame } from '../../utils/productPackageUtils';
+import { getLocalizedSellerIndustryLabel } from '../../config/sellerIndustries';
 import { presentStorefrontProductCard } from '../../utils/productCardPresenter';
 import { PHYSICAL_DEFAULT_IMAGE_URL, applyImageFallback, resolveGameIconUrl, resolveProductCoverImage, sanitizeImageUrl } from '../../utils/safeImageUrl';
 import { getStorefrontBannerPreset, isHolidayPresetId } from '../seller/storefrontThemes';
@@ -1056,6 +1057,30 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   const azCanonicalTotal = useMemo(() => {
     return Object.values(azGroupedGames).reduce((acc, curr) => acc + (curr ? curr.length : 0), 0);
   }, [azGroupedGames]);
+
+  // P2-16: tập game_slug/category đang có hàng trên Cửa hàng để /a-z chỉ lọc /store khi game thật sự có sản phẩm
+  const azStoreGameKeys = useMemo(() => {
+    const keys = new Set<string>();
+    const rawList = currentStoreProducts && currentStoreProducts.length > 0 ? currentStoreProducts : (storeProducts || []);
+    for (const p of rawList) {
+      const slugKey = String(p?.game_slug || '').toLowerCase().trim();
+      const categoryKey = String(p?.category || '').toLowerCase().trim();
+      if (slugKey) keys.add(slugKey);
+      if (categoryKey) keys.add(categoryKey);
+    }
+    return keys;
+  }, [currentStoreProducts, storeProducts]);
+
+  const handleOpenAzGame = (g: GameItem) => {
+    const slug = String(g.slug || g.id || '').trim();
+    if (slug && azStoreGameKeys.has(slug.toLowerCase())) {
+      handleFilterGameToStore(slug);
+      return;
+    }
+    // Game chưa có gói bán trên Cửa hàng -> mở trung tâm Giftcode thay vì /store#<slug> trống 0 sản phẩm
+    setSubView('giveaways');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   // Prefetch trạng thái rủi ro của toàn bộ gian hàng hiển thị trên kệ vào cache per-seller (`s:<id>|p:`)
   // để cú click "Thêm vào giỏ" lần 1 & lần 2 cập nhật badge tức thì (~0ms) mà vẫn giữ nguyên chốt chặn BLOCKED/HIGH.
@@ -2688,7 +2713,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                                 <span className="truncate">
                                   {isPhysicalProd
                                     ? shipLocation
-                                    : (prod.brand ? contentTranslationService.translateField('brand', prod.brand, 'name', prod.brand, language) : (prod.game_name || shopBrand.name))}
+                                    : (prod.brand
+                                      ? contentTranslationService.translateField('brand', prod.brand, 'name', prod.brand, language)
+                                      : (prod.game_name ? getLocalizedSellerIndustryLabel(prod.game_name, language, t) : shopBrand.name))}
                                 </span>
                               </div>
                             )}
@@ -3054,10 +3081,12 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               type="button"
               {...({ popovertarget: 'mall-notif-popover' } as any)}
               data-testid="mall-notifications-btn"
-              className="mall-notif-trigger hover:opacity-80 transition cursor-pointer hidden sm:flex items-center gap-1 whitespace-nowrap relative"
+              className="mall-notif-trigger hover:opacity-80 transition cursor-pointer inline-flex items-center justify-center sm:justify-start gap-1 min-w-[32px] min-h-[32px] sm:min-w-0 sm:min-h-0 relative after:content-[''] after:absolute after:-inset-1.5 sm:after:hidden whitespace-nowrap shrink-0"
+              title={t('nav.notifications')}
+              aria-label={t('nav.notifications')}
             >
               <Bell className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>{t('nav.notifications')}</span>
+              <span className="hidden sm:inline">{t('nav.notifications')}</span>
               {unreadMessagesCount > 0 && (
                 <span className="w-2 h-2 rounded-full bg-amber-300 shrink-0" aria-hidden="true" />
               )}
@@ -3994,7 +4023,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
 
         {/* SUBVIEW 5.9: SĂN GIÁ RẺ SHOPEE & TIKTOK ĐA TẦNG (/san-gia) */}
         {subView === 'deal-hunter' && (
-          <>
+          <div data-testid="deal-hunter-shell" className="pb-20">
             <style>{'@media (max-width: 639px) { div.fixed.z-40[class*="bottom-[76px]"]:has(> button.rounded-full) { display: none !important; } }'}</style>
             <Suspense
               fallback={
@@ -4038,7 +4067,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 }}
               />
             </Suspense>
-          </>
+          </div>
         )}
 
         {/* SUBVIEW 6: KÊNH NGƯỜI BÁN ĐÃ TÁCH THÀNH CỔNG ĐỘC LẬP /seller (React.lazy trong App.tsx) */}
@@ -4376,25 +4405,34 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     </div>
                     {gamesInLetter.length > 0 ? (
                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
-                        {gamesInLetter.map((g) => (
+                        {gamesInLetter.map((g) => {
+                          const azIconUrl = resolveGameIconUrl(g.icon_url || (g as any).iconUrl, g.slug, '');
+                          const azInitial = (getGameDisplayName(g) || g.name || '#').trim().charAt(0).toUpperCase() || '#';
+                          return (
                           <button
+                            type="button"
                             key={g.id || g.slug}
-                            onClick={() => handleFilterGameToStore(g.slug || g.id)}
+                            data-testid="az-game-item"
+                            onClick={() => handleOpenAzGame(g)}
                             className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 hover:bg-orange-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-left transition flex items-center gap-2 cursor-pointer group"
                           >
-                            <div className="w-7 h-7 rounded bg-slate-200 dark:bg-slate-700 shrink-0 overflow-hidden flex items-center justify-center text-xs">
-                              {resolveGameIconUrl(g.icon_url, g.slug, '') ? (
+                            {/* P2-16: chữ cái đầu luôn hiện bên dưới icon (lazy chưa tải / 404) thay vì ô xám trống */}
+                            <div className="relative w-7 h-7 rounded bg-orange-100 dark:bg-slate-700 shrink-0 overflow-hidden flex items-center justify-center text-xs font-bold text-[#ee4d2d] dark:text-orange-300">
+                              <span aria-hidden="true">{azInitial}</span>
+                              {azIconUrl ? (
                                 <img
-                                  src={resolveGameIconUrl(g.icon_url, g.slug)}
+                                  src={azIconUrl}
                                   alt={g.name}
+                                  width={28}
+                                  height={28}
                                   loading="lazy"
                                   decoding="async"
-                                  onError={(e) => applyImageFallback(e.currentTarget)}
-                                  className="w-full h-full object-cover"
+                                  onError={(e) => {
+                                    e.currentTarget.hidden = true;
+                                  }}
+                                  className="absolute inset-0 w-full h-full object-cover"
                                 />
-                              ) : (
-                                '🎮'
-                              )}
+                              ) : null}
                             </div>
                             <div className="min-w-0 flex-1">
                               <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-[#ee4d2d]" title={getGameDisplayName(g)}>
@@ -4405,7 +4443,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                               </div>
                             </div>
                           </button>
-                        ))}
+                          );
+                        })}
                       </div>
                     ) : (
                       <div className="text-xs text-slate-400 dark:text-slate-500 italic py-2 px-3 bg-slate-50 dark:bg-slate-900/40 rounded-lg border border-dashed border-slate-200 dark:border-slate-800">

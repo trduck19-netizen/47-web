@@ -1281,77 +1281,77 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2 text-xs">
-              <label className="font-semibold text-muted-foreground">{isEn ? 'Filter Status:' : 'Lọc Trạng Thái:'}</label>
+              <label className="font-semibold text-slate-500 dark:text-slate-400">{t('sellerModerationTable.filterStatusLabel')}</label>
               <select
                 value={sellerStatusFilter}
                 onChange={(e) => setSellerStatusFilter(e.target.value)}
-                className="px-2.5 py-1.5 rounded-xl border border-border bg-card text-xs font-semibold focus:outline-none focus:border-primary"
+                className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:border-primary"
               >
-                <option value="">{isEn ? `All (${sellers.length})` : `Tất cả (${sellers.length})`}</option>
-                <option value="PENDING">{isEn ? 'Pending (PENDING)' : 'Chờ Duyệt (PENDING)'}</option>
-                <option value="TRIAL">{isEn ? 'Trial (TRIAL)' : 'Thử Việc (TRIAL)'}</option>
-                <option value="ACTIVE">{isEn ? 'Active (ACTIVE)' : 'Hoạt Động (ACTIVE)'}</option>
-                <option value="SUSPENDED">{isEn ? 'Suspended (SUSPENDED)' : 'Tạm Khóa (SUSPENDED)'}</option>
-                <option value="REJECTED">{isEn ? 'Rejected (REJECTED)' : 'Từ Chối (REJECTED)'}</option>
+                <option value="">{t('sellerModerationTable.filterAll', { count: String(sellers.length) })}</option>
+                <option value="PENDING">{t('sellerModerationTable.filterPending')}</option>
+                <option value="TRIAL">{t('sellerModerationTable.filterTrial')}</option>
+                <option value="ACTIVE">{t('sellerModerationTable.filterActive')}</option>
+                <option value="SUSPENDED">{t('sellerModerationTable.filterSuspended')}</option>
+                <option value="REJECTED">{t('sellerModerationTable.filterRejected')}</option>
               </select>
             </div>
             <button
               onClick={fetchSellers}
-              className="px-3 py-1.5 rounded-xl border border-border hover:bg-muted/50 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> {t?.glossary?.refresh || (isEn ? 'Refresh' : 'Làm mới')}
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> {t('sellerModerationTable.refresh')}
             </button>
           </div>
 
-          <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
             <table className="table-fixed w-full text-xs text-left">
-              <thead className="bg-muted/40 border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
+              <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold">
                 <tr>
-                  <th style={{ width: '28%' }} className="p-3">{isEn ? 'STORE & CONTACT' : 'GIAN HÀNG & LIÊN HỆ'}</th>
-                  <th style={{ width: '18%' }} className="p-3">{isEn ? 'PAYOUT BANK' : 'NGÂN HÀNG RÚT'}</th>
-                  <th style={{ width: '14%' }} className="p-3">{isEn ? 'LIMIT & REPUTATION' : 'HẠN MỨC & UY TÍN'}</th>
-                  <th style={{ width: '14%' }} className="p-3">{isEn ? 'STATUS' : 'TRẠNG THÁI'}</th>
-                  <th style={{ width: '26%' }} className="p-3 text-right">{isEn ? 'MODERATION ACTIONS' : 'THAO TÁC THẨM ĐỊNH'}</th>
+                  <th style={{ width: '28%' }} className="p-3">{t('sellerModerationTable.colStore')}</th>
+                  <th style={{ width: '18%' }} className="p-3">{t('sellerModerationTable.colBank')}</th>
+                  <th style={{ width: '14%' }} className="p-3">{t('sellerModerationTable.colLimit')}</th>
+                  <th style={{ width: '14%' }} className="p-3">{t('sellerModerationTable.colStatus')}</th>
+                  <th style={{ width: '26%' }} className="p-3 text-right">{t('sellerModerationTable.colActions')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                 {loading && sellers.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="p-8 text-center text-muted-foreground">
+                    <td colSpan={5} className="p-8 text-center text-slate-500 dark:text-slate-400">
                       <div className="flex items-center justify-center gap-2">
                         <RefreshCw className="w-4 h-4 animate-spin text-primary" />
-                        <span>{isEn ? (t?.common?.loadingStores || 'Loading stores data...') : (t?.common?.loadingStores || 'Đang tải danh sách gian hàng...')}</span>
+                        <span>{t('sellerModerationTable.loadingStores')}</span>
                       </div>
                     </td>
                   </tr>
                 ) : sellers.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="p-8 text-center text-muted-foreground">
-                      {isEn ? 'No stores found in list.' : 'Không có gian hàng nào trong danh sách.'}
+                    <td colSpan={5} className="p-8 text-center text-slate-500 dark:text-slate-400">
+                      {t('sellerModerationTable.emptyStores')}
                     </td>
                   </tr>
                 ) : (
                   sellers.map((s) => (
-                    <tr key={s.id} className="hover:bg-muted/20 transition-colors">
+                    <tr key={s.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                       <td className="p-3">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <img
                             src={s.avatar_url || '/logo.webp'}
                             alt={s.name}
-                            className="w-8 h-8 rounded-lg object-cover border border-border shrink-0"
+                            className="w-8 h-8 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                             onError={(e) => ((e.target as HTMLElement).style.display = 'none')}
                           />
                           <div className="min-w-0 flex-1">
-                            <div className="font-bold text-foreground truncate" title={s.name}>{s.name}</div>
-                            <div className="text-[10px] text-muted-foreground truncate" title={s.slug}>/{s.slug} • {s.contact_phone || (isEn ? 'No phone' : 'Không số')}</div>
+                            <div className="font-bold text-slate-900 dark:text-white truncate" title={s.name}>{s.name}</div>
+                            <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate" title={s.slug}>/{s.slug} • {s.contact_phone || t('sellerModerationTable.noPhone')}</div>
                           </div>
                         </div>
                       </td>
                       <td className="p-3">
-                        <div className="truncate font-semibold text-foreground" title={s.bank_name || (isEn ? 'Not set' : 'Chưa cài')}>
-                          {s.bank_name || (isEn ? 'Not set' : 'Chưa cài')}
+                        <div className="truncate font-semibold text-slate-900 dark:text-white" title={s.bank_name || t('sellerModerationTable.notSet')}>
+                          {s.bank_name || t('sellerModerationTable.notSet')}
                         </div>
-                        <div className="text-[10px] text-muted-foreground truncate" title={s.bank_account}>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate" title={s.bank_account}>
                           {s.bank_account || '—'} {s.bank_account_name ? `(${s.bank_account_name})` : ''}
                         </div>
                       </td>
@@ -1360,22 +1360,22 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                           const rep = getClientTrustTier(s.reputation_score, 75);
                           return (
                             <div className="flex items-center gap-1 flex-wrap">
-                              <span className="font-bold text-foreground">{rep.score} ⭐</span>
+                              <span className="font-bold text-slate-900 dark:text-white">{rep.score} ⭐</span>
                               <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold border ${rep.badgeClass}`}>
                                 {t(`trust.tiers.${rep.tier}`)}
                               </span>
                             </div>
                           );
                         })()}
-                        <div className="text-[10px] text-muted-foreground">{s.trial_product_limit || 5} {isEn ? 'prods' : 'sp'} / {s.trial_order_max || 200} Core</div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">{s.trial_product_limit || 5} {t('sellerModerationTable.unitProducts')} / {s.trial_order_max || 200} Core</div>
                       </td>
                       <td className="p-3">
                         <div className="flex items-center gap-1 flex-wrap">
-                          {s.status === 'PENDING' && <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 font-bold text-[10px] border border-amber-500/20">{isEn ? 'Pending' : 'Chờ duyệt'}</span>}
-                          {s.status === 'TRIAL' && <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 font-bold text-[10px] border border-blue-500/20">{isEn ? 'Trial' : 'Thử việc'}</span>}
-                          {s.status === 'ACTIVE' && <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 font-bold text-[10px] border border-emerald-500/20">{isEn ? 'Active' : 'Hoạt động'}</span>}
-                          {s.status === 'SUSPENDED' && <span className="px-2 py-0.5 rounded-full bg-destructive/10 text-destructive font-bold text-[10px] border border-destructive/20">{isEn ? 'Suspended' : 'Tạm khóa'}</span>}
-                          {s.status === 'REJECTED' && <span className="px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-bold text-[10px] border border-border">{isEn ? 'Rejected' : 'Từ chối'}</span>}
+                          {s.status === 'PENDING' && <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 font-bold text-[10px] border border-amber-500/20">{t('sellerModerationTable.statusPending')}</span>}
+                          {s.status === 'TRIAL' && <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 font-bold text-[10px] border border-blue-500/20">{t('sellerModerationTable.statusTrial')}</span>}
+                          {s.status === 'ACTIVE' && <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 font-bold text-[10px] border border-emerald-500/20">{t('sellerModerationTable.statusActive')}</span>}
+                          {s.status === 'SUSPENDED' && <span className="px-2 py-0.5 rounded-full bg-destructive/10 text-destructive font-bold text-[10px] border border-destructive/20">{t('sellerModerationTable.statusSuspended')}</span>}
+                          {s.status === 'REJECTED' && <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-[10px] border border-slate-300 dark:border-slate-700">{t('sellerModerationTable.statusRejected')}</span>}
                           {(s.status === 'TRIAL' || s.status === 'ACTIVE') && (
                             s.approval_mode === 'AUTO' ? (
                               <span
@@ -1398,7 +1398,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                             )
                           )}
                         </div>
-                        {s.is_vacation === 1 && <div className="text-[10px] text-amber-500 font-semibold mt-0.5">{isEn ? '🏖️ On Vacation' : '🏖️ Nghỉ bán'}</div>}
+                        {s.is_vacation === 1 && <div className="text-[10px] text-amber-500 font-semibold mt-0.5">{t('sellerModerationTable.onVacation')}</div>}
                       </td>
                       <td className="p-3 text-right">
                         <div className="flex items-center justify-end gap-1.5 flex-wrap">
@@ -1407,23 +1407,23 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                               <button
                                 onClick={() => handleApproveSeller(s.id, 'TRIAL')}
                                 className="px-2 py-1 rounded-lg bg-blue-500 text-white font-bold hover:bg-blue-600 transition-colors cursor-pointer"
-                                title={isEn ? 'Approve to Trial mode (TRIAL)' : 'Duyệt vào chế độ Thử Việc (TRIAL)'}
+                                title={t('sellerModerationTable.approveTrialTitle')}
                               >
-                                {isEn ? 'Approve TRIAL' : 'Duyệt TRIAL'}
+                                {t('sellerModerationTable.approveTrialBtn')}
                               </button>
                               <button
                                 onClick={() => setRequestingInfoSeller(s)}
                                 className="px-2 py-1 rounded-lg border border-amber-500/30 text-amber-500 font-bold hover:bg-amber-500/10 cursor-pointer"
-                                title={isEn ? 'Request additional information' : 'Yêu cầu bổ sung thông tin'}
+                                title={t('sellerModerationTable.requestInfoTitle')}
                               >
-                                {isEn ? 'Request Info' : 'Yêu cầu thêm'}
+                                {t('sellerModerationTable.requestInfoBtn')}
                               </button>
                               <button
                                 onClick={() => setRejectingSeller(s)}
                                 className="px-2 py-1 rounded-lg border border-destructive/30 text-destructive font-bold hover:bg-destructive/10 cursor-pointer"
-                                title={isEn ? 'Reject store registration' : 'Từ chối mở gian hàng'}
+                                title={t('sellerModerationTable.rejectTitle')}
                               >
-                                {isEn ? 'Reject' : 'Từ chối'}
+                                {t('sellerModerationTable.rejectBtn')}
                               </button>
                             </>
                           )}
@@ -1432,16 +1432,16 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                               <button
                                 onClick={() => handleApproveSeller(s.id, 'ACTIVE')}
                                 className="px-2 py-1 rounded-lg bg-emerald-500 text-white font-bold hover:bg-emerald-600 cursor-pointer"
-                                title={isEn ? 'Promote to official ACTIVE status' : 'Nâng hạng lên ACTIVE chính thức'}
+                                title={t('sellerModerationTable.promoteActiveTitle')}
                               >
-                                {isEn ? 'Promote to ACTIVE' : 'Lên ACTIVE'}
+                                {t('sellerModerationTable.promoteActiveBtn')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleToggleSuspendSeller(s, s.status)}
                                 className="px-2 py-1 rounded-lg border border-destructive/30 text-destructive font-bold hover:bg-destructive/10 cursor-pointer"
                               >
-                                {isEn ? 'Suspend' : 'Tạm khóa'}
+                                {t('sellerModerationTable.suspendBtn')}
                               </button>
                             </>
                           )}
@@ -1451,7 +1451,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                               onClick={() => handleToggleSuspendSeller(s, s.status)}
                               className="px-2 py-1 rounded-lg border border-destructive/30 text-destructive font-bold hover:bg-destructive/10 cursor-pointer"
                             >
-                              {isEn ? 'Suspend' : 'Tạm khóa'}
+                              {t('sellerModerationTable.suspendBtn')}
                             </button>
                           )}
                           {s.status === 'SUSPENDED' && (
@@ -1460,7 +1460,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                               onClick={() => handleToggleSuspendSeller(s, s.status)}
                               className="px-2 py-1 rounded-lg border border-emerald-500/30 text-emerald-500 font-bold hover:bg-emerald-500/10 cursor-pointer"
                             >
-                              {isEn ? 'Unsuspend' : 'Mở khóa'}
+                              {t('sellerModerationTable.unsuspendBtn')}
                             </button>
                           )}
                           <button

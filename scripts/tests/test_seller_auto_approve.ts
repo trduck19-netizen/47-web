@@ -10,9 +10,12 @@ import { createProdSchemaD1Harness } from '../lib/d1-schema-test-helper.mjs';
 import { createSignedToken, hashPasswordPBKDF2 } from '../../functions/services/auth_service';
 import { computeSha256 } from '../../functions/services/mission_service';
 import {
+  assessShopRisk,
   hashNormalizedIdentifier,
   normalizeScamIdentifier,
 } from '../../functions/services/scam_risk_service';
+import { getMarketplaceConfigStrict } from '../../functions/services/marketplace_service';
+import { generateUserAiApiKey } from '../../functions/services/user_ai_api_service';
 import * as sellerConfigApi from '../../functions/api/admin/seller-config';
 import * as sellerRegisterApi from '../../functions/api/seller/index';
 import * as adminSellersListApi from '../../functions/api/admin/sellers/index';
@@ -403,6 +406,397 @@ async function main() {
     assert.ok(panelSrc.includes("t('sellerAutoApprove.sectionTitle')"));
     assert.ok(modSrc.includes("t('sellerAutoApprove.badgeAuto')"));
     assert.ok(modSrc.includes("t('sellerAutoApprove.badgeManual')"));
+  });
+
+  // ---------------------------------------------------------------------------
+  // 8-12. Audit Hardening Regressions (P1-8, P1-9, P1-10, P2-2)
+  // ---------------------------------------------------------------------------
+  for (let i = 7; i <= 14; i++) {
+    const tok = await createSignedToken(`usr_s67_m${i}`, TEST_JWT_SECRET);
+    memberTokens.push(tok);
+    insertMember.run(
+      `usr_s67_m${i}`,
+      `s67_m${i}`,
+      `Seller Owner ${i}`,
+      `Seller Owner ${i}`,
+      `seller67_${i}@example.com`,
+      'MEMBER',
+      pwHash,
+      tok
+    );
+  }
+
+  await step('P1-8a: Block auto-approve when bank/phone missing, invalid/unlinked, or called via USER_API_KEY', async () => {
+    // Ensure auto-approve is ON (ACTIVE)
+    const onRes = await sellerConfigApi.onRequestPut({
+      request: makeReq('https://admin-universal-mall.pages.dev/api/admin/seller-config', 'PUT', superToken, {
+        auto_approve_seller_enabled: true,
+        auto_approve_seller_target_status: 'ACTIVE',
+      }),
+      env,
+    } as any);
+    assert.equal(onRes.status, 200);
+
+    // 1. Missing bank_name / bank_account / contact_phone -> stays PENDING
+    const noIdRes = await sellerRegisterApi.onRequestPost({
+      request: makeReq('https://universal-mall-shop.pages.dev/api/seller', 'POST', memberTokens[6], {
+        name: '__TEST_VERIFY__ Shop Missing Id',
+        slug: 'test-verify-missing-id',
+      }),
+      env,
+    } as any);
+    assert.equal(noIdRes.status, 201);
+    const noIdJson: any = await noIdRes.json();
+    assert.equal(noIdJson.status, 'PENDING');
+    assert.equal(noIdJson.approval_mode, null);
+
+    // 2. Unnormalizable garbage phone/bank -> linkShopIdentifier skips -> stays PENDING
+    const badIdRes = await sellerRegisterApi.onRequestPost({
+      request: makeReq('https://universal-mall-shop.pages.dev/api/seller', 'POST', memberTokens[7], {
+        name: '__TEST_VERIFY__ Shop Invalid Id',
+        slug: 'test-verify-invalid-id',
+        contact_phone: 'not-a-phone',
+        bank_name: 'TPBank',
+        bank_account: '---',
+      }),
+      env,
+    } as any);
+    assert.equal(badIdRes.status, 201);
+    const badIdJson: any = await badIdRes.json();
+    assert.equal(badIdJson.status, 'PENDING');
+    assert.equal(badIdJson.approval_mode, null);
+
+    // 3. Personal USER_API_KEY (wcg_ai_usr_*) -> stays PENDING (never auto-approved)
+    const genUsrKey = await generateUserAiApiKey('usr_s67_m9');
+    const nowIso = new Date().toISOString();
+    sqlite
+      .prepare(
+        `INSERT INTO user_ai_api_keys (
+           id, member_id, name, key_hash, key_prefix, scopes, wallet_permissions,
+           daily_spend_limit, daily_spent_today, daily_spent_date, daily_withdraw_limit, daily_withdrawn_today,
+           max_devices, is_active, call_count, expires_at, revoked_at, created_at, updated_at
+         ) VALUES (
+           'uak_s67_m9', 'usr_s67_m9', 'Seller Reg Key', ?, ?, '["seller"]', '{}',
+           0, 0, '', 0, 0, 5, 1, 0, NULL, NULL, ?, ?
+         )`
+      )
+      .run(genUsrKey.keyHash, genUsrKey.keyPrefix, nowIso, nowIso);
+
+    const apiKeyRegRes = await sellerRegisterApi.onRequestPost({
+      request: makeReq(
+        'https://universal-mall-shop.pages.dev/api/seller',
+        'POST',
+        genUsrKey.rawKey,
+        {
+          name: '__TEST_VERIFY__ Shop UserApiKey',
+          slug: 'test-verify-user-apikey',
+          contact_phone: '0911111109',
+        },
+        { 'CF-Connecting-IP': '203.0.113.67' }
+      ),
+      env,
+    } as any);
+    assert.equal(apiKeyRegRes.status, 201);
+    const apiKeyRegJson: any = await apiKeyRegRes.json();
+    assert.equal(apiKeyRegJson.status, 'PENDING');
+    assert.equal(apiKeyRegJson.approval_mode, null);
+  });
+
+  await step('P1-8b: assessShopRisk propagates D1 read errors (fail-closed) so POST /api/seller stays PENDING on D1 outage', async () => {
+    const makeFaultyDb = (failSubstr: string) => ({
+      prepare(sql: string) {
+        const stmt = db.prepare(sql);
+        if (sql.includes(failSubstr)) {
+          return {
+            bind(..._args: any[]) {
+              return {
+                all: async () => {
+                  throw new Error(`D1_FAULT_INJECTED:${failSubstr}`);
+                },
+                first: async () => {
+                  throw new Error(`D1_FAULT_INJECTED:${failSubstr}`);
+                },
+                run: async () => {
+                  throw new Error(`D1_FAULT_INJECTED:${failSubstr}`);
+                },
+              };
+            },
+            all: async () => {
+              throw new Error(`D1_FAULT_INJECTED:${failSubstr}`);
+            },
+            first: async () => {
+              throw new Error(`D1_FAULT_INJECTED:${failSubstr}`);
+            },
+            run: async () => {
+              throw new Error(`D1_FAULT_INJECTED:${failSubstr}`);
+            },
+          };
+        }
+        return stmt;
+      },
+      batch(stmts: any[]) {
+        return db.batch(stmts);
+      },
+      exec(sql: string) {
+        return db.exec(sql);
+      },
+    });
+
+    // Direct assessShopRisk MUST reject when scam_identifier_reports fails
+    await assert.rejects(
+      () =>
+        assessShopRisk({
+          db: makeFaultyDb('FROM scam_identifier_reports') as any,
+          sellerId: shop2Id,
+        }),
+      /D1_FAULT_INJECTED:FROM scam_identifier_reports/
+    );
+
+    // Direct assessShopRisk MUST reject when shop_identifier_links fails
+    await assert.rejects(
+      () =>
+        assessShopRisk({
+          db: makeFaultyDb('FROM shop_identifier_links WHERE seller_id = ? AND is_active = 1') as any,
+          sellerId: shop2Id,
+        }),
+      /D1_FAULT_INJECTED/
+    );
+
+    // POST /api/seller with risky phone while scam_identifier_reports errors -> MUST fail-closed to PENDING (never AUTO ACTIVE)
+    const faultyEnv = { ...env, DB: makeFaultyDb('FROM scam_identifier_reports') };
+    const failClosedRes = await sellerRegisterApi.onRequestPost({
+      request: makeReq('https://universal-mall-shop.pages.dev/api/seller', 'POST', memberTokens[9], {
+        name: '__TEST_VERIFY__ Shop FaultyScamRead',
+        slug: 'test-verify-faulty-scam-read',
+        contact_phone: riskyPhone,
+        bank_name: 'TPBank',
+        bank_account: '1000000010',
+        bank_account_name: 'NGUYEN TEST TEN',
+      }),
+      env: faultyEnv,
+    } as any);
+    assert.equal(failClosedRes.status, 201);
+    const failClosedJson: any = await failClosedRes.json();
+    assert.equal(failClosedJson.status, 'PENDING');
+    assert.equal(failClosedJson.approval_mode, null);
+  });
+
+  await step('P1-9b: getMarketplaceConfigStrict distinguishes READ_ERROR/CORRUPT_DATA and PUT /api/admin/seller-config aborts 503 without overwriting auto_approve_seller_enabled', async () => {
+    // 1. D1 READ_ERROR during regular ADMIN PUT hold_hours -> 503 CONFIG_READ_ERROR, auto_approve stays true!
+    const faultyConfigDb = {
+      prepare(sql: string) {
+        if (sql.includes("key = 'wcg_marketplace_config_v1'") && /^SELECT/i.test(sql.trim())) {
+          return {
+            first: async () => {
+              throw new Error('D1_CONFIG_TIMEOUT');
+            },
+            bind() {
+              return this;
+            },
+          };
+        }
+        return db.prepare(sql);
+      },
+      batch: (s: any[]) => db.batch(s),
+      exec: (s: string) => db.exec(s),
+    };
+
+    const strictReadErr = await getMarketplaceConfigStrict(faultyConfigDb as any);
+    assert.equal(strictReadErr.ok, false);
+    if (!strictReadErr.ok) assert.equal(strictReadErr.status, 'READ_ERROR');
+
+    const put503 = await sellerConfigApi.onRequestPut({
+      request: makeReq('https://admin-universal-mall.pages.dev/api/admin/seller-config', 'PUT', adminToken, {
+        hold_hours: 96,
+      }),
+      env: { ...env, DB: faultyConfigDb },
+    } as any);
+    assert.equal(put503.status, 503);
+    const put503Json: any = await put503.json();
+    assert.equal(put503Json.code, 'CONFIG_READ_ERROR');
+
+    // Verify stored config was NOT overwritten
+    const after503 = await getMarketplaceConfigStrict(db);
+    assert.equal(after503.ok, true);
+    if (after503.ok) {
+      assert.equal(after503.config.auto_approve_seller_enabled, true);
+    }
+
+    // 2. CORRUPT_DATA JSON -> 503 CONFIG_CORRUPT_DATA
+    const savedRow: any = sqlite
+      .prepare("SELECT value FROM system_settings WHERE key = 'wcg_marketplace_config_v1'")
+      .get();
+    sqlite
+      .prepare("UPDATE system_settings SET value = '{corrupt_json' WHERE key = 'wcg_marketplace_config_v1'")
+      .run();
+    try {
+      const corruptRead = await getMarketplaceConfigStrict(db);
+      assert.equal(corruptRead.ok, false);
+      if (!corruptRead.ok) assert.equal(corruptRead.status, 'CORRUPT_DATA');
+
+      const putCorrupt = await sellerConfigApi.onRequestPut({
+        request: makeReq('https://admin-universal-mall.pages.dev/api/admin/seller-config', 'PUT', adminToken, {
+          hold_hours: 48,
+        }),
+        env,
+      } as any);
+      assert.equal(putCorrupt.status, 503);
+      const putCorruptJson: any = await putCorrupt.json();
+      assert.equal(putCorruptJson.code, 'CONFIG_CORRUPT_DATA');
+    } finally {
+      sqlite
+        .prepare("UPDATE system_settings SET value = ? WHERE key = 'wcg_marketplace_config_v1'")
+        .run(savedRow.value);
+    }
+  });
+
+  await step('P1-10: SUSPENDED shop blocked 403, soft-deleted slug returns clean 409 (no raw SQLite 500), and atomic db.batch() blocks duplicate bank_account race 409', async () => {
+    // 1. SUSPENDED shop calling POST /api/seller -> 403 (status stays SUSPENDED)
+    sqlite
+      .prepare(
+        `INSERT INTO sellers (id, owner_member_id, name, slug, status, approval_mode, created_at, updated_at)
+         VALUES ('sel_s67_susp', 'usr_s67_m11', '__TEST_VERIFY__ Suspended Shop', 'test-verify-suspended', 'SUSPENDED', 'AUTO', datetime('now'), datetime('now'))`
+      )
+      .run();
+    const suspRes = await sellerRegisterApi.onRequestPost({
+      request: makeReq('https://universal-mall-shop.pages.dev/api/seller', 'POST', memberTokens[10], {
+        name: '__TEST_VERIFY__ Suspended Reset Try',
+        slug: 'test-verify-suspended-new',
+        contact_phone: '0911111111',
+        bank_name: 'TPBank',
+        bank_account: '1000000011',
+      }),
+      env,
+    } as any);
+    assert.equal(suspRes.status, 403);
+    const suspRow: any = sqlite.prepare("SELECT status FROM sellers WHERE id = 'sel_s67_susp'").get();
+    assert.equal(suspRow.status, 'SUSPENDED', 'SUSPENDED shop must NOT self-reset to PENDING');
+
+    // 2. Soft-deleted slug collision -> clean HTTP 409 without raw SQLite error leak
+    sqlite
+      .prepare(
+        `INSERT INTO sellers (id, owner_member_id, name, slug, status, deleted_at, created_at, updated_at)
+         VALUES ('sel_s67_softdel', 'usr_s67_m12', '__TEST_VERIFY__ SoftDel Shop', 'test-verify-softdel-slug', 'REJECTED', datetime('now'), datetime('now'), datetime('now'))`
+      )
+      .run();
+    const softDelSlugRes = await sellerRegisterApi.onRequestPost({
+      request: makeReq('https://universal-mall-shop.pages.dev/api/seller', 'POST', memberTokens[12], {
+        name: '__TEST_VERIFY__ Fresh Name Same Slug',
+        slug: 'test-verify-softdel-slug',
+        contact_phone: '0911111113',
+        bank_name: 'TPBank',
+        bank_account: '1000000013',
+      }),
+      env,
+    } as any);
+    assert.equal(softDelSlugRes.status, 409);
+    const softDelSlugText = await softDelSlugRes.text();
+    assert.equal(softDelSlugText.includes('UNIQUE constraint'), false, 'Must not leak raw SQLite error text');
+
+    // 3. Atomic db.batch() race simulation: rival shop claims bank_account AFTER pre-check passes, right before db.batch()
+    let injectedRival = false;
+    const racingDb = {
+      prepare: (sql: string) => db.prepare(sql),
+      exec: (sql: string) => db.exec(sql),
+      batch: async (stmts: any[]) => {
+        if (!injectedRival) {
+          injectedRival = true;
+          sqlite
+            .prepare(
+              `INSERT INTO sellers (id, owner_member_id, name, slug, bank_name, bank_account, status, created_at, updated_at)
+               VALUES ('sel_s67_rival', 'usr_s67_m14', '__TEST_VERIFY__ Rival Bank', 'test-verify-rival-bank', 'TPBank', '9999888877', 'PENDING', datetime('now'), datetime('now'))`
+            )
+            .run();
+        }
+        return db.batch(stmts);
+      },
+    };
+    const raceRes = await sellerRegisterApi.onRequestPost({
+      request: makeReq('https://universal-mall-shop.pages.dev/api/seller', 'POST', memberTokens[12], {
+        name: '__TEST_VERIFY__ Race Loser Shop',
+        slug: 'test-verify-race-loser',
+        contact_phone: '0911111113',
+        bank_name: 'TPBank',
+        bank_account: '9999888877',
+      }),
+      env: { ...env, DB: racingDb },
+    } as any);
+    assert.equal(raceRes.status, 409, 'Atomic db.batch() must reject concurrent duplicate bank_account with 409');
+    const bankDupCount: any = sqlite
+      .prepare("SELECT COUNT(*) as c FROM sellers WHERE bank_account = '9999888877' AND deleted_at IS NULL")
+      .get();
+    assert.equal(Number(bankDupCount.c), 1, 'Zero duplicate bank_account rows allowed after batch rollback');
+  });
+
+  await step('P2-2: approve.ts preserves AUTO only for TRIAL(AUTO)->ACTIVE; clears auto_approved_* on manual approvals & REJECTED resubmits', async () => {
+    // 1. Promote shop2Id (TRIAL + AUTO) -> ACTIVE MUST preserve approval_mode='AUTO' & auto_approved_*
+    const shop2Before: any = sqlite
+      .prepare('SELECT status, approval_mode, auto_approved_at, auto_approved_risk_score FROM sellers WHERE id = ?')
+      .get(shop2Id);
+    assert.equal(shop2Before.status, 'TRIAL');
+    assert.equal(shop2Before.approval_mode, 'AUTO');
+
+    const promoteAutoRes = await adminSellerApproveApi.onRequestPost({
+      request: makeReq(`https://admin-universal-mall.pages.dev/api/admin/sellers/${shop2Id}/approve`, 'POST', adminToken, {
+        status: 'ACTIVE',
+      }),
+      env,
+      params: { id: shop2Id },
+    } as any);
+    assert.equal(promoteAutoRes.status, 200);
+    const shop2After: any = sqlite
+      .prepare('SELECT status, approval_mode, auto_approved_at, auto_approved_risk_score FROM sellers WHERE id = ?')
+      .get(shop2Id);
+    assert.equal(shop2After.status, 'ACTIVE');
+    assert.equal(shop2After.approval_mode, 'AUTO');
+    assert.equal(shop2After.auto_approved_at, shop2Before.auto_approved_at);
+    assert.equal(shop2After.auto_approved_risk_score, 0);
+
+    // 2. Suspend shop3Id (was ACTIVE + AUTO), then Admin manually approves back to ACTIVE -> MANUAL + NULL auto_approved_*
+    sqlite.prepare("UPDATE sellers SET status = 'SUSPENDED' WHERE id = ?").run(shop3Id);
+    const reApproveSuspRes = await adminSellerApproveApi.onRequestPost({
+      request: makeReq(`https://admin-universal-mall.pages.dev/api/admin/sellers/${shop3Id}/approve`, 'POST', adminToken, {
+        status: 'ACTIVE',
+      }),
+      env,
+      params: { id: shop3Id },
+    } as any);
+    assert.equal(reApproveSuspRes.status, 200);
+    const shop3After: any = sqlite
+      .prepare('SELECT status, approval_mode, auto_approved_at, auto_approved_risk_score FROM sellers WHERE id = ?')
+      .get(shop3Id);
+    assert.equal(shop3After.status, 'ACTIVE');
+    assert.equal(shop3After.approval_mode, 'MANUAL');
+    assert.equal(shop3After.auto_approved_at, null);
+    assert.equal(shop3After.auto_approved_risk_score, null);
+
+    // 3. REJECTED shop carrying stale approval_mode='AUTO' resubmits -> clears approval_mode & auto_approved_* to NULL
+    sqlite
+      .prepare(
+        `UPDATE sellers
+         SET status = 'REJECTED', approval_mode = 'AUTO', auto_approved_at = '2026-12-11T00:00:00.000Z', auto_approved_risk_score = 0
+         WHERE id = 'sel_s67_rejected'`
+      )
+      .run();
+    const resubmitCleared = await sellerRegisterApi.onRequestPost({
+      request: makeReq('https://universal-mall-shop.pages.dev/api/seller', 'POST', memberTokens[5], {
+        name: '__TEST_VERIFY__ Shop Six Resubmitted V2',
+        slug: 'test-verify-shop-six-v2',
+        contact_phone: '0911111106',
+        bank_name: 'TPBank',
+        bank_account: '1000000006',
+        bank_account_name: 'NGUYEN TEST SIX',
+      }),
+      env,
+    } as any);
+    assert.equal(resubmitCleared.status, 201);
+    const shop6Row: any = sqlite
+      .prepare("SELECT status, approval_mode, auto_approved_at, auto_approved_risk_score FROM sellers WHERE id = 'sel_s67_rejected'")
+      .get();
+    assert.equal(shop6Row.status, 'PENDING');
+    assert.equal(shop6Row.approval_mode, null);
+    assert.equal(shop6Row.auto_approved_at, null);
+    assert.equal(shop6Row.auto_approved_risk_score, null);
   });
 
   console.log(`\nALL SUITE #67 CHECKS PASSED (${passed}/${passed})`);

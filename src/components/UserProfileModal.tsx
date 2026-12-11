@@ -73,18 +73,18 @@ interface UserProfileModalProps {
 
 // 12 Curated Gaming/Cyber Chibi Avatar Presets
 const AVATAR_PRESETS = [
-  { id: 'av_1', name: 'Chiến Binh Rồng', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=DragonWarrior&backgroundColor=f59e0b,ef4444' },
-  { id: 'av_2', name: 'Sát Thủ Bóng Đêm', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=ShadowNinja&backgroundColor=0f172a,312e81' },
-  { id: 'av_3', name: 'Pháp Sư Băng', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=FrostMage&backgroundColor=0284c7,06b6d4' },
-  { id: 'av_4', name: 'Xạ Thủ Cyber', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=CyberGunner&backgroundColor=10b981,047857' },
-  { id: 'av_5', name: 'Kiếm Vương', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=SwordMaster&backgroundColor=8b5cf6,6d28d9' },
-  { id: 'av_6', name: 'Nữ Thần Ánh Sáng', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=LightGoddess&backgroundColor=ec4899,f43f5e' },
-  { id: 'av_7', name: 'Mecha Robot', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=MechaTitan&backgroundColor=3b82f6,1d4ed8' },
-  { id: 'av_8', name: 'Vua Hải Tặc', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=PirateLegend&backgroundColor=d97706,b45309' },
-  { id: 'av_9', name: 'Hồ Ly Chibi', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=KitsuneSpirit&backgroundColor=f97316,ea580c' },
-  { id: 'av_10', name: 'Cyber Valkyrie', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=CyberValkyrie&backgroundColor=6366f1,4f46e5' },
-  { id: 'av_11', name: 'Hiệp Sĩ Khiên', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=AegisKnight&backgroundColor=14b8a6,0f766e' },
-  { id: 'av_12', name: 'Gamer Pro VIP', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=ProChampion&backgroundColor=e11d48,be123c' },
+  { id: 'av_1', nameKey: 'userProfile.avatars.av1', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=DragonWarrior&backgroundColor=f59e0b,ef4444' },
+  { id: 'av_2', nameKey: 'userProfile.avatars.av2', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=ShadowNinja&backgroundColor=0f172a,312e81' },
+  { id: 'av_3', nameKey: 'userProfile.avatars.av3', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=FrostMage&backgroundColor=0284c7,06b6d4' },
+  { id: 'av_4', nameKey: 'userProfile.avatars.av4', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=CyberGunner&backgroundColor=10b981,047857' },
+  { id: 'av_5', nameKey: 'userProfile.avatars.av5', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=SwordMaster&backgroundColor=8b5cf6,6d28d9' },
+  { id: 'av_6', nameKey: 'userProfile.avatars.av6', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=LightGoddess&backgroundColor=ec4899,f43f5e' },
+  { id: 'av_7', nameKey: 'userProfile.avatars.av7', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=MechaTitan&backgroundColor=3b82f6,1d4ed8' },
+  { id: 'av_8', nameKey: 'userProfile.avatars.av8', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=PirateLegend&backgroundColor=d97706,b45309' },
+  { id: 'av_9', nameKey: 'userProfile.avatars.av9', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=KitsuneSpirit&backgroundColor=f97316,ea580c' },
+  { id: 'av_10', nameKey: 'userProfile.avatars.av10', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=CyberValkyrie&backgroundColor=6366f1,4f46e5' },
+  { id: 'av_11', nameKey: 'userProfile.avatars.av11', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=AegisKnight&backgroundColor=14b8a6,0f766e' },
+  { id: 'av_12', nameKey: 'userProfile.avatars.av12', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=ProChampion&backgroundColor=e11d48,be123c' },
 ];
 
 export const UserProfileModal: React.FC<UserProfileModalProps> = ({
@@ -103,7 +103,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   onNavigateToSellerCenter,
 }) => {
   const { language, t } = useLanguage();
-  const isEn = language === 'en';
+  const intlLocale = ({ vi: 'vi-VN', en: 'en-US', zh: 'zh-CN', lo: 'lo-LA', th: 'th-TH', ru: 'ru-RU' } as Record<string, string>)[language] || 'vi-VN';
   const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'telegram' | 'missions' | 'ai_keys'>(initialTab);
 
   // Sync initialTab when modal opens
@@ -200,21 +200,21 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       if (res.success) {
         setShowEmailOtpInput(true);
         onShowToast(
-          isEn ? 'OTP Code Sent' : 'Đã gửi mã OTP',
+          t('userProfile.otpSentTitle'),
           res.message,
           'success'
         );
       } else {
         onShowToast(
-          isEn ? 'Failed to send OTP' : 'Gửi OTP thất bại',
+          t('userProfile.otpSendFailedTitle'),
           res.message,
           'error'
         );
       }
     } catch (e: any) {
       onShowToast(
-        isEn ? 'Error' : 'Lỗi',
-        e?.message || (isEn ? 'Cannot send verification code right now.' : 'Không thể gửi mã xác minh lúc này.'),
+        t('userProfile.errorTitle'),
+        e?.message || t('userProfile.otpSendError'),
         'error'
       );
     } finally {
@@ -229,7 +229,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       const res = await dataService.verifyEmail(emailOtpCode.trim());
       if (res.success && res.email_verified) {
         onShowToast(
-          isEn ? 'Success!' : 'Thành công!',
+          t('userProfile.successTitle'),
           res.message,
           'success'
         );
@@ -247,15 +247,15 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         setEmailOtpCode('');
       } else {
         onShowToast(
-          isEn ? 'Verification Failed' : 'Xác minh thất bại',
+          t('userProfile.verifyFailedTitle'),
           res.message,
           'error'
         );
       }
     } catch (e: any) {
       onShowToast(
-        isEn ? 'Error' : 'Lỗi',
-        e?.message || (isEn ? 'Cannot verify code right now.' : 'Không thể xác minh mã lúc này.'),
+        t('userProfile.errorTitle'),
+        e?.message || t('userProfile.otpVerifyError'),
         'error'
       );
     } finally {
@@ -311,7 +311,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const handleGenerateTelegramLink = async () => {
     const token = authService.getToken();
     if (!token) {
-      onShowToast('Chưa đăng nhập', 'Vui lòng đăng nhập lại để liên kết Telegram.', 'error');
+      onShowToast(t('userProfile.notLoggedInTitle'), t('userProfile.telegramLoginRequired'), 'error');
       return;
     }
     setIsLinkingTelegram(true);
@@ -325,34 +325,34 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
           token: res.token || res.data?.token || '',
           bot_username: res.bot_username || res.data?.bot_username || 'CodeGameAdminbot',
         });
-        onShowToast('Đã tạo liên kết', 'Hãy mở Telegram và ấn BẮT ĐẦU (START) để hoàn tất.', 'success');
+        onShowToast(t('userProfile.linkCreatedTitle'), t('userProfile.linkCreatedDesc'), 'success');
         window.open(linkUrl, '_blank');
       } else {
-        onShowToast('Lỗi tạo liên kết', res.error || 'Không thể tạo mã liên kết.', 'error');
+        onShowToast(t('userProfile.linkCreateErrorTitle'), res.error || t('userProfile.linkCreateErrorDesc'), 'error');
       }
     } catch (err: any) {
-      onShowToast('Lỗi kết nối', err.message || 'Không thể kết nối đến máy chủ.', 'error');
+      onShowToast(t('userProfile.connectionErrorTitle'), err.message || t('userProfile.serverConnectError'), 'error');
     } finally {
       setIsLinkingTelegram(false);
     }
   };
 
   const handleUnlinkTelegram = async () => {
-    if (!window.confirm('Bạn có chắc chắn muốn hủy liên kết Telegram với tài khoản này không? (Toàn bộ đăng ký theo dõi sẽ bị xóa)')) return;
+    if (!window.confirm(t('userProfile.unlinkConfirm'))) return;
     const token = authService.getToken();
     if (!token) return;
     setIsUnlinkingTelegram(true);
     try {
       const res = await telegramService.unlinkTelegram(token);
       if (res.success) {
-        onShowToast('Đã hủy liên kết', 'Tài khoản của bạn đã được gỡ khỏi Telegram Bot.', 'info');
+        onShowToast(t('userProfile.unlinkedTitle'), t('userProfile.unlinkedDesc'), 'info');
         setLinkTokenData(null);
         await loadTelegramStatus();
       } else {
-        onShowToast('Lỗi hủy liên kết', res.error || 'Thao tác không thành công.', 'error');
+        onShowToast(t('userProfile.unlinkErrorTitle'), res.error || t('userProfile.actionFailed'), 'error');
       }
     } catch (err: any) {
-      onShowToast('Lỗi kết nối', err.message, 'error');
+      onShowToast(t('userProfile.connectionErrorTitle'), err.message, 'error');
     } finally {
       setIsUnlinkingTelegram(false);
     }
@@ -369,13 +369,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       if (prefEvent) types.push('event');
       const res = await telegramService.updatePreferences(token, types.join(','));
       if (res.success) {
-        onShowToast('Thành công', 'Đã lưu tùy chọn thông báo Telegram!', 'success');
+        onShowToast(t('userProfile.successTitle'), t('userProfile.telegramPrefsSaved'), 'success');
         await loadTelegramStatus();
       } else {
-        onShowToast('Lỗi', res.error || 'Không thể lưu tùy chọn.', 'error');
+        onShowToast(t('userProfile.errorTitle'), res.error || t('userProfile.prefsSaveError'), 'error');
       }
     } catch (err: any) {
-      onShowToast('Lỗi kết nối', err.message, 'error');
+      onShowToast(t('userProfile.connectionErrorTitle'), err.message, 'error');
     } finally {
       setIsSavingPrefs(false);
     }
@@ -404,13 +404,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     try {
       const res = await telegramService.toggleFollowGame(token, slug, false);
       if (res.success) {
-        onShowToast('Đã hủy theo dõi', 'Bạn sẽ không nhận thông báo mã riêng của game này nữa.', 'info');
+        onShowToast(t('userProfile.unfollowedTitle'), t('userProfile.unfollowedDesc'), 'info');
         await loadTelegramStatus();
       } else {
-        onShowToast('Lỗi', res.error || 'Không thể hủy theo dõi.', 'error');
+        onShowToast(t('userProfile.errorTitle'), res.error || t('userProfile.unfollowError'), 'error');
       }
     } catch (err: any) {
-      onShowToast('Lỗi kết nối', err.message, 'error');
+      onShowToast(t('userProfile.connectionErrorTitle'), err.message, 'error');
     }
   };
 
@@ -449,7 +449,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     if (navigator.clipboard) {
       navigator.clipboard.writeText(userUid);
       setIsCopiedUid(true);
-      onShowToast('Đã sao chép UID!', `Mã nhân vật: ${userUid}`, 'success');
+      onShowToast(t('userProfile.uidCopiedTitle'), t('userProfile.uidCopiedDesc', { uid: userUid }), 'success');
       setTimeout(() => setIsCopiedUid(false), 2000);
     }
   };
@@ -462,17 +462,17 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!displayName.trim()) {
-      onShowToast('Lỗi', 'Tên nhân vật / Tên hiển thị không được để trống.', 'error');
+      onShowToast(t('userProfile.errorTitle'), t('userProfile.displayNameRequired'), 'error');
       return;
     }
 
     if (newPassword) {
       if (newPassword.length < 6) {
-        onShowToast('Lỗi', 'Mật khẩu mới phải có ít nhất 6 ký tự.', 'error');
+        onShowToast(t('userProfile.errorTitle'), t('userProfile.passwordMinLength'), 'error');
         return;
       }
       if (newPassword !== confirmPassword) {
-        onShowToast('Lỗi', 'Xác nhận mật khẩu mới không khớp.', 'error');
+        onShowToast(t('userProfile.errorTitle'), t('userProfile.passwordMismatch'), 'error');
         return;
       }
     }
@@ -495,16 +495,16 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
           origin: { y: 0.6 },
           colors: ['#10B981', '#6366F1', '#F59E0B'],
         });
-        onShowToast('Thành công', res.message || 'Đã lưu thông tin nhân vật và tài khoản!', 'success');
+        onShowToast(t('userProfile.successTitle'), res.message || t('userProfile.profileSaved'), 'success');
         setOldPassword('');
         setNewPassword('');
         setConfirmPassword('');
         onClose();
       } else {
-        onShowToast('Lỗi cập nhật', res.message || 'Không thể lưu thay đổi.', 'error');
+        onShowToast(t('userProfile.updateErrorTitle'), res.message || t('userProfile.saveChangesError'), 'error');
       }
     } catch {
-      onShowToast('Lỗi hệ thống', 'Đã xảy ra sự cố khi kết nối máy chủ.', 'error');
+      onShowToast(t('userProfile.systemErrorTitle'), t('userProfile.systemErrorDesc'), 'error');
     } finally {
       setIsSaving(false);
     }
@@ -512,10 +512,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
   const roleLabel =
     currentUser.role === 'admin' || currentUser.role === 'SUPER_ADMIN'
-      ? 'Quản Trị Viên (Admin)'
+      ? t('userProfile.roleAdmin')
       : currentUser.role === 'VIP'
-      ? 'VIP Gamer'
-      : 'Thành Viên Chính Thức';
+      ? t('userProfile.roleVip')
+      : t('userProfile.roleMember');
 
   const roleColor =
     currentUser.role === 'admin' || currentUser.role === 'SUPER_ADMIN'
@@ -546,18 +546,18 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             </div>
             <div>
               <h3 className="font-heading font-black text-base sm:text-lg text-foreground flex items-center gap-2">
-                <span>Hồ Sơ & Thông Tin Nhân Vật</span>
+                <span>{t('userProfile.headerTitle')}</span>
                 <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
               </h3>
               <p className="text-[11px] sm:text-xs text-muted-foreground">
-                Quản lý danh tính game thủ, đổi avatar, làm nhiệm vụ và nhận thông báo
+                {t('userProfile.headerSubtitle')}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
             className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-all cursor-pointer"
-            aria-label="Đóng"
+            aria-label={t('userProfile.close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -575,7 +575,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             }`}
           >
             <User className="w-4 h-4" />
-            <span>Thông Tin Nhân Vật</span>
+            <span>{t('userProfile.tabProfile')}</span>
           </button>
           <button
             type="button"
@@ -587,7 +587,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             }`}
           >
             <Award className="w-4 h-4 text-amber-400" />
-            <span>Nhiệm Vụ Nhận Quà</span>
+            <span>{t('userProfile.tabMissions')}</span>
           </button>
           <button
             type="button"
@@ -599,7 +599,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             }`}
           >
             <Send className="w-4 h-4 text-[#229ED9]" />
-            <span>Thông Báo Telegram</span>
+            <span>{t('userProfile.tabTelegram')}</span>
           </button>
           <button
             type="button"
@@ -611,7 +611,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             }`}
           >
             <KeyRound className="w-4 h-4" />
-            <span>Bảo Mật</span>
+            <span>{t('userProfile.tabSecurity')}</span>
           </button>
           <button
             type="button"
@@ -623,7 +623,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             }`}
           >
             <Sparkles className="w-4 h-4 text-indigo-400" />
-            <span>{isEn ? 'AI API Keys' : 'Khóa API AI'}</span>
+            <span>{t('userProfile.tabAiKeys')}</span>
           </button>
         </div>
 
@@ -639,7 +639,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     {avatarUrl ? (
                       <img
                         src={avatarUrl}
-                        alt="Avatar nhân vật"
+                        alt={t('userProfile.avatarAlt')}
                         className="w-full h-full object-cover rounded-xl"
                         onError={(e) => {
                           (e.target as HTMLImageElement).src = `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(displayName || 'User')}`;
@@ -665,12 +665,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
                   {/* UID Box with One-Click Copy */}
                   <div className="flex items-center justify-center sm:justify-start gap-2">
-                    <span className="text-[11px] text-muted-foreground">Mã Nhân Vật:</span>
+                    <span className="text-[11px] text-muted-foreground">{t('userProfile.uidLabel')}</span>
                     <button
                       type="button"
                       onClick={handleCopyUid}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-card hover:bg-muted border border-border text-foreground font-mono font-bold text-xs transition-all active:scale-95 cursor-pointer shadow-sm"
-                      title="Sao chép UID"
+                      title={t('userProfile.copyUid')}
                     >
                       <span>{userUid}</span>
                       {isCopiedUid ? (
@@ -685,7 +685,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <div className="flex items-center justify-center sm:justify-start gap-3 pt-1">
                     <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <Coins className="w-4 h-4 text-amber-400" />
-                      <span>Số dư:</span>
+                      <span>{t('userProfile.balanceLabel')}</span>
                       <span className="font-mono font-extrabold text-emerald-400">
                         {formatCore(currentUser.wallet_balance)}
                       </span>
@@ -699,7 +699,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       className="text-[11px] text-primary-light hover:underline font-bold flex items-center gap-1 cursor-pointer"
                     >
                       <Wallet className="w-3 h-3" />
-                      <span>{isEn ? 'Top Up ↗' : 'Nạp Core ↗'}</span>
+                      <span>{t('userProfile.topUp')}</span>
                     </button>
                   </div>
 
@@ -744,10 +744,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-emerald-500/20 hover:from-amber-500/30 hover:to-emerald-500/30 text-foreground border border-amber-500/30 text-xs font-bold transition-all cursor-pointer shadow-sm active:scale-95"
                       >
                         <Package className="w-3.5 h-3.5 text-amber-400" />
-                        <span>Kho Mã Của Tôi</span>
+                        <span>{t('userProfile.myCodes')}</span>
                         <span className="text-[10px] text-emerald-400 bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-500/30 flex items-center gap-1">
                           <Target className="w-2.5 h-2.5" />
-                          Mã Quà ↗
+                          {t('userProfile.giftCodesBadge')}
                         </span>
                       </button>
                     )}
@@ -763,9 +763,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-500/20 to-indigo-500/20 hover:from-purple-500/30 hover:to-indigo-500/30 text-purple-200 border border-purple-500/40 text-xs font-bold transition-all cursor-pointer shadow-sm active:scale-95"
                     >
                       <Store className="w-3.5 h-3.5 text-purple-400" />
-                      <span>Kênh Người Bán</span>
+                      <span>{t('userProfile.sellerChannel')}</span>
                       <span className="text-[10px] text-purple-300 bg-purple-500/30 px-2 py-0.5 rounded-full border border-purple-500/40 font-semibold">
-                        Gian Hàng ↗
+                        {t('userProfile.storeBadge')}
                       </span>
                     </button>
                   </div>
@@ -784,8 +784,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   className="p-2.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-purple-300 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 group shadow-sm col-span-2 sm:col-span-1"
                 >
                   <Store className="w-5 h-5 text-purple-400 group-hover:scale-110 transition-transform" />
-                  <span className="text-center font-bold">Kênh Người Bán</span>
-                  <span className="text-[9px] font-normal text-purple-400/80">Quản lý gian hàng</span>
+                  <span className="text-center font-bold">{t('userProfile.sellerChannel')}</span>
+                  <span className="text-[9px] font-normal text-purple-400/80">{t('userProfile.sellerChannelDesc')}</span>
                 </button>
 
                 <button
@@ -794,8 +794,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   className="p-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 group shadow-sm"
                 >
                   <Award className="w-5 h-5 text-amber-400 group-hover:scale-110 transition-transform" />
-                  <span className="text-center font-bold">Nhiệm Vụ Nhận Quà</span>
-                  <span className="text-[9px] font-normal text-amber-400/80">Làm nhận Core</span>
+                  <span className="text-center font-bold">{t('userProfile.tabMissions')}</span>
+                  <span className="text-[9px] font-normal text-amber-400/80">{t('userProfile.missionsShortcutDesc')}</span>
                 </button>
 
                 <button
@@ -804,8 +804,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   className="p-2.5 rounded-xl bg-[#229ED9]/10 hover:bg-[#229ED9]/20 border border-[#229ED9]/30 text-[#229ED9] font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 group shadow-sm"
                 >
                   <Send className="w-5 h-5 text-[#229ED9] group-hover:scale-110 transition-transform" />
-                  <span className="text-center font-bold">Thông Báo Telegram</span>
-                  <span className="text-[9px] font-normal text-[#229ED9]/80">Nhận code tức thì</span>
+                  <span className="text-center font-bold">{t('userProfile.tabTelegram')}</span>
+                  <span className="text-[9px] font-normal text-[#229ED9]/80">{t('userProfile.telegramShortcutDesc')}</span>
                 </button>
 
                 <button
@@ -814,7 +814,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   className="p-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 group shadow-sm"
                 >
                   <Wallet className="w-5 h-5 text-emerald-400 group-hover:scale-110 transition-transform" />
-                  <span className="text-center font-bold">Ví Số Dư Core</span>
+                  <span className="text-center font-bold">{t('userProfile.walletShortcut')}</span>
                   <span className="text-[9px] font-mono text-emerald-400 font-bold">{formatCore(currentUser.wallet_balance)}</span>
                 </button>
 
@@ -824,8 +824,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   className="p-2.5 rounded-xl bg-card hover:bg-muted border border-border text-foreground font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 group shadow-sm"
                 >
                   <KeyRound className="w-5 h-5 text-primary-light group-hover:scale-110 transition-transform" />
-                  <span className="text-center font-bold">Bảo Mật Mật Khẩu</span>
-                  <span className="text-[9px] font-normal text-muted-foreground">Đổi mật khẩu</span>
+                  <span className="text-center font-bold">{t('userProfile.securityShortcut')}</span>
+                  <span className="text-[9px] font-normal text-muted-foreground">{t('userProfile.securityShortcutDesc')}</span>
                 </button>
 
                 <button
@@ -834,8 +834,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   className="p-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 group shadow-sm"
                 >
                   <Sparkles className="w-5 h-5 text-indigo-400 group-hover:scale-110 transition-transform" />
-                  <span className="text-center font-bold">{isEn ? 'AI API Keys' : 'Khóa API AI'}</span>
-                  <span className="text-[9px] font-normal text-indigo-300/80">{isEn ? 'Personal AI' : 'Kết nối AI của tôi'}</span>
+                  <span className="text-center font-bold">{t('userProfile.tabAiKeys')}</span>
+                  <span className="text-[9px] font-normal text-indigo-300/80">{t('userProfile.aiKeysShortcutDesc')}</span>
                 </button>
               </div>
 
@@ -844,9 +844,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <div className="flex items-center justify-between">
                   <label className="font-bold text-foreground text-xs sm:text-sm flex items-center gap-1.5">
                     <ImageIcon className="w-4 h-4 text-primary-light" />
-                    <span>Bộ Sưu Tập Avatar Nhân Vật Game:</span>
+                    <span>{t('userProfile.avatarGalleryLabel')}</span>
                   </label>
-                  <span className="text-[11px] text-muted-foreground">Nhấp để chọn ngay</span>
+                  <span className="text-[11px] text-muted-foreground">{t('userProfile.avatarGalleryHint')}</span>
                 </div>
 
                 <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 sm:gap-2.5 p-3 rounded-2xl bg-muted/30 border border-border/60">
@@ -862,17 +862,17 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                             ? 'bg-primary/20 border-primary shadow-sm scale-105 ring-2 ring-primary/40'
                             : 'bg-card hover:bg-muted border-border/80 hover:border-primary/40'
                         }`}
-                        title={preset.name}
+                        title={t(preset.nameKey)}
                       >
                         <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-lg overflow-hidden bg-card border border-border/60">
                           <img
                             src={preset.url}
-                            alt={preset.name}
+                            alt={t(preset.nameKey)}
                             className="w-full h-full object-cover group-hover:scale-110 transition-transform"
                           />
                         </div>
                         <span className="text-[9px] font-bold text-slate-300 truncate w-full text-center">
-                          {preset.name}
+                          {t(preset.nameKey)}
                         </span>
                       </button>
                     );
@@ -888,7 +888,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       setCustomAvatarInput(e.target.value);
                       setAvatarUrl(e.target.value);
                     }}
-                    placeholder="Hoặc dán đường dẫn link ảnh Avatar tùy chỉnh (URL)..."
+                    placeholder={t('userProfile.customAvatarPlaceholder')}
                     className="w-full px-3.5 py-2 text-xs rounded-xl bg-muted/60 border border-border text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary"
                   />
                 </div>
@@ -900,7 +900,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <div className="space-y-1.5">
                   <label className="font-bold text-foreground text-xs sm:text-sm flex items-center gap-1.5">
                     <User className="w-4 h-4 text-primary-light" />
-                    <span>Tên Nhân Vật / Tên Hiển Thị:</span>
+                    <span>{t('userProfile.displayNameLabel')}</span>
                     <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -909,11 +909,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     maxLength={50}
-                    placeholder="Nhập tên nhân vật hiển thị (VD: VuaHảiTặc_99)..."
+                    placeholder={t('userProfile.displayNamePlaceholder')}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-card border border-border text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary font-medium"
                   />
                   <p className="text-[11px] text-muted-foreground">
-                    Tên này sẽ hiển thị ở thanh công cụ, bảng xếp hạng và các bình luận giftcode của bạn.
+                    {t('userProfile.displayNameHint')}
                   </p>
                 </div>
 
@@ -922,7 +922,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <div className="space-y-1.5">
                     <label className="font-bold text-muted-foreground text-xs flex items-center gap-1.5">
                       <Shield className="w-3.5 h-3.5 text-muted-foreground" />
-                      <span>Tên Đăng Nhập (Cố định):</span>
+                      <span>{t('userProfile.usernameLabel')}</span>
                     </label>
                     <input
                       type="text"
@@ -936,33 +936,31 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     <div className="flex items-center justify-between">
                       <label className="font-bold text-muted-foreground text-xs flex items-center gap-1.5">
                         <Mail className="w-3.5 h-3.5 text-muted-foreground" />
-                        <span>Email Đăng Ký:</span>
+                        <span>{t('userProfile.emailLabel')}</span>
                       </label>
                       {currentUser.email_verified ? (
                         <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold flex items-center gap-1">
                           <CheckCircle2 className="w-3 h-3" />
-                          <span>Đã xác minh</span>
+                          <span>{t('userProfile.emailVerified')}</span>
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold flex items-center gap-1">
                           <AlertCircle className="w-3 h-3" />
-                          <span>{isEn ? 'Unverified' : 'Chưa xác minh'}</span>
+                          <span>{t('userProfile.emailUnverified')}</span>
                         </span>
                       )}
                     </div>
                     <input
                       type="text"
                       disabled
-                      value={currentUser.email || (isEn ? 'Not updated' : 'Chưa cập nhật')}
+                      value={currentUser.email || t('userProfile.emailNotSet')}
                       className="w-full px-3.5 py-2 rounded-xl bg-muted/50 border border-border text-muted-foreground font-mono text-xs cursor-not-allowed"
                     />
                     {!currentUser.email_verified && (
                       <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 mt-1.5 space-y-2">
                         <div className="flex items-center justify-between gap-2">
                           <div className="text-[11px] text-amber-300 leading-tight">
-                            {isEn
-                              ? <>Verify email to unlock <strong>First Purchase Offer 2,000 Core</strong></>
-                              : <>Xác minh email để hưởng <strong>Ưu Đãi Mua Lần Đầu 2.000 Core</strong></>}
+                            {t('userProfile.verifyEmailPromptPrefix')} <strong>{t('userProfile.verifyEmailPromptOffer')}</strong>
                           </div>
                           {!showEmailOtpInput && (
                             <button
@@ -971,7 +969,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               onClick={handleRequestEmailOtp}
                               className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shrink-0 cursor-pointer transition-all active:scale-95 disabled:opacity-50"
                             >
-                              {isSendingEmailOtp ? (isEn ? 'Sending...' : 'Đang gửi...') : (isEn ? 'Verify Now' : 'Xác minh ngay')}
+                              {isSendingEmailOtp ? t('userProfile.sending') : t('userProfile.verifyNow')}
                             </button>
                           )}
                         </div>
@@ -983,7 +981,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               maxLength={6}
                               value={emailOtpCode}
                               onChange={(e) => setEmailOtpCode(e.target.value)}
-                              placeholder={isEn ? "6-digit OTP..." : "Nhập 6 số OTP..."}
+                              placeholder={t('userProfile.otpPlaceholder')}
                               className="w-32 px-2.5 py-1 text-center font-mono text-xs rounded-lg bg-card border border-primary/50 text-foreground"
                             />
                             <button
@@ -992,7 +990,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               onClick={handleConfirmEmailOtp}
                               className="px-2.5 py-1 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs cursor-pointer transition-all active:scale-95 disabled:opacity-50"
                             >
-                              {isVerifyingEmail ? (isEn ? 'Verifying...' : 'Đang kiểm tra...') : (isEn ? 'Confirm OTP' : 'Xác nhận OTP')}
+                              {isVerifyingEmail ? t('userProfile.verifying') : t('userProfile.confirmOtp')}
                             </button>
                             <button
                               type="button"
@@ -1000,7 +998,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               onClick={handleRequestEmailOtp}
                               className="text-[11px] text-muted-foreground hover:text-foreground underline px-1 cursor-pointer"
                             >
-                              {isSendingEmailOtp ? (isEn ? 'Sending...' : 'Đang gửi...') : (isEn ? 'Resend' : 'Gửi lại')}
+                              {isSendingEmailOtp ? t('userProfile.sending') : t('userProfile.resend')}
                             </button>
                           </div>
                         )}
@@ -1009,7 +1007,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     {currentUser.email_verified && (
                       <p className="text-[10px] text-emerald-400 flex items-center gap-1 mt-1 font-medium">
                         <Check className="w-3 h-3 shrink-0" />
-                        <span>{isEn ? 'Valid Email • First Purchase Offer activated.' : 'Email hợp lệ • Đã kích hoạt quyền nhận Ưu Đãi Mua Lần Đầu.'}</span>
+                        <span>{t('userProfile.emailVerifiedNote')}</span>
                       </p>
                     )}
                   </div>
@@ -1019,13 +1017,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <div className="space-y-1.5">
                   <label className="font-bold text-foreground text-xs sm:text-sm flex items-center gap-1.5">
                     <Phone className="w-4 h-4 text-emerald-400" />
-                    <span>Số Điện Thoại Nhận Quà / Zalo (Tùy chọn):</span>
+                    <span>{t('userProfile.phoneLabel')}</span>
                   </label>
                   <input
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="0987.xxx.xxx (để NPH gửi quà sự kiện hoặc CSKH)..."
+                    placeholder={t('userProfile.phonePlaceholder')}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-card border border-border text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary font-medium"
                   />
                 </div>
@@ -1102,7 +1100,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-bold border border-rose-500/30 flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95 text-xs sm:text-sm"
                 >
                   <LogOut className="w-4 h-4" />
-                  <span>Đăng Xuất</span>
+                  <span>{t('userProfile.logout')}</span>
                 </button>
 
                 <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -1111,7 +1109,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     onClick={onClose}
                     className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-muted hover:bg-muted/80 text-foreground font-bold border border-border transition-all cursor-pointer text-xs sm:text-sm"
                   >
-                    Hủy Bỏ
+                    {t('userProfile.cancel')}
                   </button>
                   <button
                     type="submit"
@@ -1121,12 +1119,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     {isSaving ? (
                       <>
                         <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                        <span>Đang Lưu...</span>
+                        <span>{t('userProfile.saving')}</span>
                       </>
                     ) : (
                       <>
                         <Save className="w-4 h-4" />
-                        <span>Lưu Thay Đổi</span>
+                        <span>{t('userProfile.saveChanges')}</span>
                       </>
                     )}
                   </button>
@@ -1143,11 +1141,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <div className="flex items-center gap-2">
                     <Award className="w-5 h-5 text-amber-400" />
                     <h4 className="font-heading font-black text-sm sm:text-base text-foreground">
-                      Nhiệm Vụ Nhận Thưởng & Core Miễn Phí
+                      {t('userProfile.missionsTitle')}
                     </h4>
                   </div>
                   <p className="text-[11px] sm:text-xs text-muted-foreground leading-relaxed">
-                    Hoàn thành các nhiệm vụ bên dưới để nhận ngay điểm Core vào ví hoặc Giftcode độc quyền miễn phí.
+                    {t('userProfile.missionsDesc')}
                   </p>
                 </div>
                 {onOpenReceivedCodes && (
@@ -1160,7 +1158,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     className="px-3 py-1.5 rounded-xl bg-card hover:bg-muted border border-border text-foreground text-xs font-bold transition-all cursor-pointer shadow-sm flex items-center gap-1.5 shrink-0"
                   >
                     <Package className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Mã Đã Nhận ↗</span>
+                    <span>{t('userProfile.receivedCodes')}</span>
                   </button>
                 )}
               </div>
@@ -1173,7 +1171,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     type="text"
                     value={missionSearch}
                     onChange={(e) => setMissionSearch(e.target.value)}
-                    placeholder="Tìm kiếm nhiệm vụ..."
+                    placeholder={t('userProfile.missionSearchPlaceholder')}
                     className="w-full pl-9 pr-3 py-2 rounded-xl bg-muted/50 border border-border text-foreground text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                   {missionSearch && (
@@ -1197,7 +1195,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         : 'bg-muted/60 text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    Tất cả
+                    {t('userProfile.filterAll')}
                   </button>
                   <button
                     type="button"
@@ -1208,7 +1206,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         : 'bg-muted/60 text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    Đang mở
+                    {t('userProfile.filterActive')}
                   </button>
                   <button
                     type="button"
@@ -1219,7 +1217,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         : 'bg-muted/60 text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    Nhận Core
+                    {t('userProfile.filterWallet')}
                   </button>
                   <button
                     type="button"
@@ -1230,7 +1228,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         : 'bg-muted/60 text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    Nhận Code
+                    {t('userProfile.filterCode')}
                   </button>
                 </div>
               </div>
@@ -1239,14 +1237,14 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               {isLoadingMissions ? (
                 <div className="p-8 text-center text-muted-foreground space-y-2">
                   <RefreshCw className="w-6 h-6 mx-auto animate-spin text-primary" />
-                  <p className="text-xs">Đang tải danh sách nhiệm vụ mới nhất...</p>
+                  <p className="text-xs">{t('userProfile.missionsLoading')}</p>
                 </div>
               ) : filteredMissions.length === 0 ? (
                 <div className="p-8 rounded-2xl bg-muted/20 border border-border/60 text-center space-y-2">
                   <Award className="w-8 h-8 mx-auto text-muted-foreground/60" />
-                  <p className="font-bold text-foreground text-xs sm:text-sm">Chưa có nhiệm vụ nào phù hợp</p>
+                  <p className="font-bold text-foreground text-xs sm:text-sm">{t('userProfile.missionsEmptyTitle')}</p>
                   <p className="text-[11px] text-muted-foreground">
-                    Hãy quay lại sau hoặc thử xóa bộ lọc tìm kiếm.
+                    {t('userProfile.missionsEmptyDesc')}
                   </p>
                 </div>
               ) : (
@@ -1264,16 +1262,16 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               {isWallet ? (
                                 <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                                   <Wallet className="w-3 h-3" />
-                                  +{(Number(m.reward_amount || m.reward_value) || 0).toLocaleString('vi-VN')} Core
+                                  +{(Number(m.reward_amount || m.reward_value) || 0).toLocaleString(intlLocale)} Core
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30">
                                   <Gift className="w-3 h-3" />
-                                  Mã Giftcode VIP
+                                  {t('userProfile.rewardGiftcodeVip')}
                                 </span>
                               )}
                               <span className="text-[10px] text-muted-foreground font-mono">
-                                {m.category || 'Nhiệm vụ'}
+                                {m.category || t('userProfile.missionCategoryDefault')}
                               </span>
                             </div>
                             <h5 className="font-bold text-foreground text-xs sm:text-sm line-clamp-1 group-hover:text-primary-light transition-colors">
@@ -1291,12 +1289,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                           <div className="flex items-center gap-2 text-muted-foreground">
                             <span className="flex items-center gap-1">
                               <Target className="w-3 h-3 text-primary-light" />
-                              <span>{m.participants_count || 0}/{m.max_participants || '∞'} suất</span>
+                              <span>{t('userProfile.missionSlots', { count: m.participants_count || 0, max: m.max_participants || '∞' })}</span>
                             </span>
                             {m.end_time && (
                               <span className="flex items-center gap-1 text-slate-400 hidden xs:inline-flex">
                                 <Clock className="w-3 h-3" />
-                                <span>Hết hạn: {new Date(m.end_time).toLocaleDateString('vi-VN')}</span>
+                                <span>{t('userProfile.missionExpires', { date: new Date(m.end_time).toLocaleDateString(intlLocale) })}</span>
                               </span>
                             )}
                           </div>
@@ -1306,7 +1304,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                             onClick={() => setSelectedMission(m)}
                             className="px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all cursor-pointer shadow-sm flex items-center gap-1 active:scale-95"
                           >
-                            <span>Làm Nhiệm Vụ</span>
+                            <span>{t('userProfile.doMission')}</span>
                             <ArrowRight className="w-3 h-3" />
                           </button>
                         </div>
@@ -1327,13 +1325,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   </div>
                   <div>
                     <h4 className="font-heading font-black text-sm sm:text-base text-foreground flex items-center gap-1.5">
-                      <span>Kênh Thông Báo Telegram Chính Thức</span>
+                      <span>{t('userProfile.telegramChannelTitle')}</span>
                       <span className="px-1.5 py-0.2 rounded-full text-[9px] font-black bg-[#229ED9] text-white">
                         OFFICIAL
                       </span>
                     </h4>
                     <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                      Tham gia kênh để nhận thông báo giftcode mới nhất, sự kiện độc quyền và cảnh báo mã sắp hết hạn 24/7.
+                      {t('userProfile.telegramChannelDesc')}
                     </p>
                   </div>
                 </div>
@@ -1344,7 +1342,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     rel="noreferrer"
                     className="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#229ED9] hover:bg-[#1f8ec4] text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md active:scale-95 shrink-0"
                   >
-                    <span>Tham Gia Kênh</span>
+                    <span>{t('userProfile.joinChannel')}</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 )}
@@ -1355,7 +1353,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               {isLoadingTelegram ? (
                 <div className="p-8 text-center space-y-3">
                   <div className="w-8 h-8 mx-auto border-3 border-[#229ED9]/30 border-t-[#229ED9] rounded-full animate-spin" />
-                  <p className="text-xs text-muted-foreground">Đang tải trạng thái liên kết Telegram...</p>
+                  <p className="text-xs text-muted-foreground">{t('userProfile.telegramLoading')}</p>
                 </div>
               ) : (
                 <>
@@ -1371,14 +1369,14 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                           <div>
                             <div className="flex items-center gap-2">
                               <span className="font-extrabold text-foreground text-sm">
-                                {telegramStatus.telegram_username ? `@${telegramStatus.telegram_username.replace(/^@/, '')}` : 'Đã liên kết Telegram'}
+                                {telegramStatus.telegram_username ? `@${telegramStatus.telegram_username.replace(/^@/, '')}` : t('userProfile.telegramLinkedFallback')}
                               </span>
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                                Đang Hoạt Động
+                                {t('userProfile.statusActive')}
                               </span>
                             </div>
                             <p className="text-[11px] text-muted-foreground mt-0.5">
-                              Liên kết từ: {telegramStatus.telegram_linked_at ? formatFullDateTime(telegramStatus.telegram_linked_at) : 'Gần đây'}
+                              {t('userProfile.linkedSince', { date: telegramStatus.telegram_linked_at ? formatFullDateTime(telegramStatus.telegram_linked_at) : t('userProfile.recently') })}
                             </p>
                           </div>
                         </div>
@@ -1390,7 +1388,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                           className="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-400 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
                         >
                           <Unlink className="w-3.5 h-3.5" />
-                          <span>{isUnlinkingTelegram ? 'Đang hủy...' : 'Hủy liên kết'}</span>
+                          <span>{isUnlinkingTelegram ? t('userProfile.unlinking') : t('userProfile.unlink')}</span>
                         </button>
                       </div>
 
@@ -1399,9 +1397,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <Bell className="w-4 h-4 text-[#229ED9]" />
-                            <h4 className="font-bold text-foreground text-xs sm:text-sm">Tùy Chọn Thông Báo Riêng (DM Bot)</h4>
+                            <h4 className="font-bold text-foreground text-xs sm:text-sm">{t('userProfile.dmPrefsTitle')}</h4>
                           </div>
-                          <span className="text-[10px] text-muted-foreground">Khung giờ 09:00 - 22:00</span>
+                          <span className="text-[10px] text-muted-foreground">{t('userProfile.dmPrefsHours')}</span>
                         </div>
 
                         <div className="space-y-2.5">
@@ -1413,8 +1411,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               className="w-4 h-4 rounded text-[#229ED9] focus:ring-[#229ED9]"
                             />
                             <div className="flex-1 text-xs">
-                              <p className="font-bold text-foreground">Mã Giftcode Mới</p>
-                              <p className="text-[11px] text-muted-foreground">Nhận tin nhắn riêng khi có mã mới cho game bạn theo dõi</p>
+                              <p className="font-bold text-foreground">{t('userProfile.prefNewCodeTitle')}</p>
+                              <p className="text-[11px] text-muted-foreground">{t('userProfile.prefNewCodeDesc')}</p>
                             </div>
                           </label>
 
@@ -1426,8 +1424,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               className="w-4 h-4 rounded text-[#229ED9] focus:ring-[#229ED9]"
                             />
                             <div className="flex-1 text-xs">
-                              <p className="font-bold text-foreground">Mã Sắp Hết Hạn</p>
-                              <p className="text-[11px] text-muted-foreground">Cảnh báo trước 24 giờ để không bỏ lỡ mã quà tặng quý</p>
+                              <p className="font-bold text-foreground">{t('userProfile.prefExpiringTitle')}</p>
+                              <p className="text-[11px] text-muted-foreground">{t('userProfile.prefExpiringDesc')}</p>
                             </div>
                           </label>
 
@@ -1439,8 +1437,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               className="w-4 h-4 rounded text-[#229ED9] focus:ring-[#229ED9]"
                             />
                             <div className="flex-1 text-xs">
-                              <p className="font-bold text-foreground">Sự Kiện & Giveaway Đặc Biệt</p>
-                              <p className="text-[11px] text-muted-foreground">Nhận tin sự kiện lớn, phát mã giới hạn từ NPH</p>
+                              <p className="font-bold text-foreground">{t('userProfile.prefEventTitle')}</p>
+                              <p className="text-[11px] text-muted-foreground">{t('userProfile.prefEventDesc')}</p>
                             </div>
                           </label>
                         </div>
@@ -1452,7 +1450,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                             disabled={isSavingPrefs}
                             className="px-4 py-2 rounded-xl bg-[#229ED9] hover:bg-[#1f8ec4] text-white text-xs font-bold transition-all cursor-pointer shadow-sm disabled:opacity-50"
                           >
-                            {isSavingPrefs ? 'Đang lưu...' : 'Lưu Tùy Chọn'}
+                            {isSavingPrefs ? t('userProfile.saving') : t('userProfile.savePrefs')}
                           </button>
                         </div>
                       </div>
@@ -1466,28 +1464,28 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         </div>
                         <div>
                           <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 mb-1.5">
-                            Trạng thái: Chưa liên kết
+                            {t('userProfile.linkStatusUnlinked')}
                           </div>
                           <h4 className="font-extrabold text-foreground text-sm sm:text-base">
-                            Liên Kết Telegram Nhận Mã Tức Thì
+                            {t('userProfile.linkTelegramTitle')}
                           </h4>
                           <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto leading-relaxed">
-                            Kết nối tài khoản của bạn với Bot Telegram {getActiveBrandIdentity().brandName} để nhận mã giftcode riêng tự động, cảnh báo mã sắp hết hạn và quản lý game yêu thích 24/7.
+                            {t('userProfile.linkTelegramDesc')}
                           </p>
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-left pt-2">
                           <div className="p-2.5 rounded-xl bg-card border border-border text-[11px] space-y-1">
-                            <p className="font-bold text-foreground">⚡ Nhận Mã Tức Thì</p>
-                            <p className="text-muted-foreground">Bot gửi trực tiếp vào Telegram ngay khi có mã mới.</p>
+                            <p className="font-bold text-foreground">⚡ {t('userProfile.featureInstantTitle')}</p>
+                            <p className="text-muted-foreground">{t('userProfile.featureInstantDesc')}</p>
                           </div>
                           <div className="p-2.5 rounded-xl bg-card border border-border text-[11px] space-y-1">
-                            <p className="font-bold text-foreground">⏰ Báo Hạn Chính Xác</p>
-                            <p className="text-muted-foreground">Nhắc nhở trước khi giftcode hết hạn 24 giờ.</p>
+                            <p className="font-bold text-foreground">⏰ {t('userProfile.featureExpiryTitle')}</p>
+                            <p className="text-muted-foreground">{t('userProfile.featureExpiryDesc')}</p>
                           </div>
                           <div className="p-2.5 rounded-xl bg-card border border-border text-[11px] space-y-1">
-                            <p className="font-bold text-foreground">🎯 Tùy Chọn Linh Hoạt</p>
-                            <p className="text-muted-foreground">Chỉ nhận mã của game bạn quan tâm, không spam.</p>
+                            <p className="font-bold text-foreground">🎯 {t('userProfile.featureFlexibleTitle')}</p>
+                            <p className="text-muted-foreground">{t('userProfile.featureFlexibleDesc')}</p>
                           </div>
                         </div>
 
@@ -1499,7 +1497,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                             className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#229ED9] hover:bg-[#1f8ec4] text-white font-extrabold text-xs sm:text-sm shadow-md transition-all cursor-pointer active:scale-95 flex items-center justify-center gap-2 mx-auto disabled:opacity-50"
                           >
                             <Send className="w-4 h-4" />
-                            <span>{isLinkingTelegram ? 'Đang tạo liên kết...' : 'Liên Kết Với Telegram Ngay'}</span>
+                            <span>{isLinkingTelegram ? t('userProfile.creatingLink') : t('userProfile.linkTelegramNow')}</span>
                           </button>
                         </div>
                       </div>
@@ -1507,8 +1505,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       {linkTokenData && (
                         <div className="p-4 rounded-2xl bg-card border border-[#229ED9]/50 space-y-3 animate-fade-in">
                           <div className="flex items-center justify-between">
-                            <span className="font-bold text-foreground text-xs">Mã liên kết 1 lần (15 phút)</span>
-                            <span className="text-[10px] font-mono text-amber-400">Hết hạn sau 15 phút</span>
+                            <span className="font-bold text-foreground text-xs">{t('userProfile.oneTimeLinkCode')}</span>
+                            <span className="text-[10px] font-mono text-amber-400">{t('userProfile.expiresIn15')}</span>
                           </div>
 
                           <div className="flex flex-col sm:flex-row items-center gap-2">
@@ -1519,19 +1517,19 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               className="w-full sm:flex-1 py-2.5 px-4 rounded-xl bg-[#229ED9] hover:bg-[#1f8ec4] text-white font-extrabold text-xs text-center flex items-center justify-center gap-2 shadow-sm transition-all"
                             >
                               <ExternalLink className="w-4 h-4" />
-                              <span>Mở Bot Telegram & Ấn START</span>
+                              <span>{t('userProfile.openBotStart')}</span>
                             </a>
                             <button
                               type="button"
                               onClick={() => loadTelegramStatus()}
                               className="w-full sm:w-auto py-2.5 px-4 rounded-xl bg-muted hover:bg-muted/80 text-foreground font-bold text-xs border border-border cursor-pointer transition-all"
                             >
-                              Tôi Đã Bấm START Xong
+                              {t('userProfile.startDone')}
                             </button>
                           </div>
 
                           <p className="text-[11px] text-muted-foreground text-center">
-                            Hoặc gửi tin nhắn sau cho Bot <strong className="text-foreground">@{linkTokenData.bot_username || 'CodeGameAdminbot'}</strong>:
+                            {t('userProfile.orSendToBot')} <strong className="text-foreground">@{linkTokenData.bot_username || 'CodeGameAdminbot'}</strong>:
                             <code className="block mt-1 font-mono text-xs bg-muted p-1.5 rounded-lg text-[#229ED9] select-all">
                               /start link_{linkTokenData.token}
                             </code>
@@ -1546,10 +1544,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <Bell className="w-4 h-4 text-amber-400" />
-                        <h4 className="font-bold text-foreground text-xs sm:text-sm">Game Bạn Đang Theo Dõi</h4>
+                        <h4 className="font-bold text-foreground text-xs sm:text-sm">{t('userProfile.followedGamesTitle')}</h4>
                       </div>
                       <span className="text-[11px] font-mono font-bold text-muted-foreground px-2 py-0.5 rounded-md bg-muted">
-                        {telegramStatus?.subscriptions?.length || 0} tựa game
+                        {t('userProfile.followedGamesCount', { count: telegramStatus?.subscriptions?.length || 0 })}
                       </span>
                     </div>
 
@@ -1602,45 +1600,45 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleToggleGamePref(sub.game_slug, 'new_code')}
-                                  title={hasNewCode ? 'Mã mới: BẬT' : 'Mã mới: TẮT'}
+                                  title={`${t('userProfile.toggleNewCode')}: ${hasNewCode ? t('userProfile.stateOn') : t('userProfile.stateOff')}`}
                                   className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
                                     hasNewCode
                                       ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
                                       : 'bg-muted/40 border-border text-muted-foreground'
                                   }`}
                                 >
-                                  Mã mới
+                                  {t('userProfile.toggleNewCode')}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleToggleGamePref(sub.game_slug, 'expiring')}
-                                  title={hasExpiring ? 'Hết hạn: BẬT' : 'Hết hạn: TẮT'}
+                                  title={`${t('userProfile.toggleExpiring')}: ${hasExpiring ? t('userProfile.stateOn') : t('userProfile.stateOff')}`}
                                   className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
                                     hasExpiring
                                       ? 'bg-amber-500/15 border-amber-500/40 text-amber-400'
                                       : 'bg-muted/40 border-border text-muted-foreground'
                                   }`}
                                 >
-                                  Hết hạn
+                                  {t('userProfile.toggleExpiring')}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleToggleGamePref(sub.game_slug, 'event')}
-                                  title={hasEvent ? 'Sự kiện: BẬT' : 'Sự kiện: TẮT'}
+                                  title={`${t('userProfile.toggleEvent')}: ${hasEvent ? t('userProfile.stateOn') : t('userProfile.stateOff')}`}
                                   className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
                                     hasEvent
                                       ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-400'
                                       : 'bg-muted/40 border-border text-muted-foreground'
                                   }`}
                                 >
-                                  Sự kiện
+                                  {t('userProfile.toggleEvent')}
                                 </button>
 
                                 <button
                                   type="button"
                                   onClick={() => handleUnfollowTelegramGame(sub.game_slug)}
                                   className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 transition-colors cursor-pointer border border-transparent hover:border-rose-500/30 ml-1"
-                                  title="Bỏ theo dõi game này"
+                                  title={t('userProfile.unfollowGame')}
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -1652,10 +1650,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     ) : (
                       <div className="py-4 text-center space-y-1">
                         <p className="text-xs text-muted-foreground">
-                          Bạn chưa theo dõi tựa game nào.
+                          {t('userProfile.noFollowedGames')}
                         </p>
                         <p className="text-[11px] text-muted-foreground/80">
-                          Hãy mở trang chi tiết game và bấm <strong>&quot;Báo code mới&quot;</strong> hoặc gõ lệnh <code>/theodoi &lt;slug&gt;</code> với Bot.
+                          {t('userProfile.followHintPrefix')} <strong>&quot;{t('userProfile.followHintButton')}&quot;</strong> {t('userProfile.followHintMiddle')} <code>/theodoi &lt;slug&gt;</code> {t('userProfile.followHintSuffix')}
                         </p>
                       </div>
                     )}
@@ -1667,17 +1665,17 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       <div className="flex items-center gap-2">
                         <Gift className="w-4 h-4 text-emerald-400" />
                         <h4 className="font-bold text-foreground text-xs sm:text-sm">
-                          Mã Mới Từ Game Bạn Theo Dõi (7 Ngày Gần Nhất)
+                          {t('userProfile.recentCodesTitle')}
                         </h4>
                       </div>
-                      <span className="text-[10px] text-muted-foreground">Kênh trực tiếp trên Web</span>
+                      <span className="text-[10px] text-muted-foreground">{t('userProfile.recentCodesBadge')}</span>
                     </div>
 
                     {(() => {
                       if (!telegramStatus?.subscriptions || telegramStatus.subscriptions.length === 0) {
                         return (
                           <p className="text-xs text-muted-foreground py-2 text-center">
-                            Hãy theo dõi ít nhất 1 tựa game để cập nhật danh sách giftcode mới nhất tại đây.
+                            {t('userProfile.recentCodesNeedFollow')}
                           </p>
                         );
                       }
@@ -1721,7 +1719,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       if (recentCodes.length === 0) {
                         return (
                           <p className="text-xs text-muted-foreground py-2 text-center">
-                            Chưa có mã mới phát hành trong 7 ngày gần nhất cho các game bạn đang theo dõi.
+                            {t('userProfile.recentCodesEmpty')}
                           </p>
                         );
                       }
@@ -1742,7 +1740,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                   )}
                                 </div>
                                 <p className="text-[11px] text-muted-foreground truncate">
-                                  {item.rewards ? item.rewards : (item.expiry ? `Hạn: ${item.expiry}` : 'Quà tặng tân thủ')}
+                                  {item.rewards ? item.rewards : (item.expiry ? t('userProfile.codeExpiry', { date: item.expiry }) : t('userProfile.newbieGift'))}
                                 </p>
                               </div>
 
@@ -1754,10 +1752,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                   type="button"
                                   onClick={() => {
                                     navigator.clipboard.writeText(item.code);
-                                    onShowToast('Đã chép', `Đã chép mã ${item.code}`, 'success');
+                                    onShowToast(t('userProfile.copiedTitle'), t('userProfile.codeCopiedDesc', { code: item.code }), 'success');
                                   }}
                                   className="p-1.5 rounded-lg bg-muted hover:bg-muted/80 text-foreground transition-all cursor-pointer"
-                                  title="Sao chép mã"
+                                  title={t('userProfile.copyCode')}
                                 >
                                   <Copy className="w-3.5 h-3.5" />
                                 </button>
@@ -1766,7 +1764,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                   target="_blank"
                                   rel="noreferrer"
                                   className="p-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 transition-all"
-                                  title="Xem trang game"
+                                  title={t('userProfile.viewGamePage')}
                                 >
                                   <ExternalLink className="w-3.5 h-3.5" />
                                 </a>
@@ -1794,9 +1792,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs flex items-start gap-3">
                 <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-bold">Bảo Mật Tài Khoản Cấp Cao</p>
+                  <p className="font-bold">{t('userProfile.securityNoticeTitle')}</p>
                   <p className="text-amber-200/80 mt-0.5 leading-relaxed">
-                    Mật khẩu được mã hóa an toàn bằng công nghệ SHA-256 kèm mã muối Salt trên hệ thống Cloudflare Edge. Không chia sẻ mật khẩu của bạn cho bất kỳ ai.
+                    {t('userProfile.securityNoticeDesc')}
                   </p>
                 </div>
               </div>
@@ -1805,14 +1803,14 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               <div className="space-y-1.5">
                 <label className="font-bold text-foreground text-xs sm:text-sm flex items-center gap-1.5">
                   <Lock className="w-4 h-4 text-muted-foreground" />
-                  <span>Mật Khẩu Hiện Tại:</span>
+                  <span>{t('userProfile.currentPasswordLabel')}</span>
                 </label>
                 <div className="relative">
                   <input
                     type={showOldPass ? 'text' : 'password'}
                     value={oldPassword}
                     onChange={(e) => setOldPassword(e.target.value)}
-                    placeholder="Nhập mật khẩu hiện tại của bạn..."
+                    placeholder={t('userProfile.currentPasswordPlaceholder')}
                     autoComplete="current-password"
                     className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-card border border-border text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary font-medium"
                   />
@@ -1830,14 +1828,14 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               <div className="space-y-1.5">
                 <label className="font-bold text-foreground text-xs sm:text-sm flex items-center gap-1.5">
                   <KeyRound className="w-4 h-4 text-primary-light" />
-                  <span>Mật Khẩu Mới (Tối thiểu 6 ký tự):</span>
+                  <span>{t('userProfile.newPasswordLabel')}</span>
                 </label>
                 <div className="relative">
                   <input
                     type={showNewPass ? 'text' : 'password'}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Nhập mật khẩu mới..."
+                    placeholder={t('userProfile.newPasswordPlaceholder')}
                     autoComplete="new-password"
                     className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-card border border-border text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary font-medium"
                   />
@@ -1855,13 +1853,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               <div className="space-y-1.5">
                 <label className="font-bold text-foreground text-xs sm:text-sm flex items-center gap-1.5">
                   <Shield className="w-4 h-4 text-emerald-400" />
-                  <span>Xác Nhận Mật Khẩu Mới:</span>
+                  <span>{t('userProfile.confirmPasswordLabel')}</span>
                 </label>
                 <input
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Nhập lại mật khẩu mới..."
+                  placeholder={t('userProfile.confirmPasswordPlaceholder')}
                   autoComplete="new-password"
                   className="w-full px-3.5 py-2.5 rounded-xl bg-card border border-border text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary font-medium"
                 />
@@ -1874,7 +1872,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   onClick={onClose}
                   className="px-4 py-2.5 rounded-xl bg-muted hover:bg-muted/80 text-foreground font-bold border border-border transition-all cursor-pointer text-xs sm:text-sm"
                 >
-                  Hủy Bỏ
+                  {t('userProfile.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -1884,12 +1882,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   {isSaving ? (
                     <>
                       <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      <span>Đang Đổi Mật Khẩu...</span>
+                      <span>{t('userProfile.changingPassword')}</span>
                     </>
                   ) : (
                     <>
                       <KeyRound className="w-4 h-4" />
-                      <span>Cập Nhật Mật Khẩu</span>
+                      <span>{t('userProfile.updatePassword')}</span>
                     </>
                   )}
                 </button>

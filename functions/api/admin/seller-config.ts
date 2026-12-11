@@ -2,7 +2,7 @@ import { verifyAdminAuth } from '../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../services/d1_service';
 import {
   evaluateAdminHolidayGate,
-  getMarketplaceConfig,
+  getMarketplaceConfigStrict,
   sanitizeSellerPortalThemePreset,
 } from '../../services/marketplace_service';
 import { bumpCatalogEpoch, invalidateCatalogEdgeCache } from '../../services/cache_service';
@@ -50,7 +50,21 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     const isSuperAdminActor = auth.adminRole === 'SUPER_ADMIN' || auth.adminRole === 'OWNER_MASTER';
-    const config = await getMarketplaceConfig(env.DB);
+    const configRead = await getMarketplaceConfigStrict(env.DB);
+    if (!configRead.ok) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: configRead.status === 'CORRUPT_DATA' ? 'CONFIG_CORRUPT_DATA' : 'CONFIG_READ_ERROR',
+          error:
+            configRead.status === 'CORRUPT_DATA'
+              ? 'Cấu hình sàn TMĐT hiện tại bị lỗi định dạng JSON trong D1.'
+              : 'Không thể đọc cấu hình sàn TMĐT từ D1 (Fail-Closed).',
+        }),
+        { status: 503, headers: CORS_HEADERS }
+      );
+    }
+    const config = configRead.config;
     const holidayGate = evaluateAdminHolidayGate(config);
 
     return new Response(
@@ -130,7 +144,21 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       nextAutoApproveTarget = normalizedTarget;
     }
 
-    const currentConfig = await getMarketplaceConfig(env.DB);
+    const currentConfigRead = await getMarketplaceConfigStrict(env.DB);
+    if (!currentConfigRead.ok) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: currentConfigRead.status === 'CORRUPT_DATA' ? 'CONFIG_CORRUPT_DATA' : 'CONFIG_READ_ERROR',
+          error:
+            currentConfigRead.status === 'CORRUPT_DATA'
+              ? 'Cấu hình sàn TMĐT hiện tại bị lỗi định dạng, từ chối ghi đè để bảo vệ cài đặt.'
+              : 'Không thể đọc cấu hình sàn TMĐT từ D1, từ chối ghi đè mặc định (Fail-Closed).',
+        }),
+        { status: 503, headers: CORS_HEADERS }
+      );
+    }
+    const currentConfig = currentConfigRead.config;
     let testIds: string[];
     if (Array.isArray(body.test_seller_ids)) {
       testIds = body.test_seller_ids.map((s: any) => String(s).trim()).filter(Boolean);

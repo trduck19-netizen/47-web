@@ -3,6 +3,8 @@
  * Zero-D1-Read Edge Rate Limiter (IP + API Key 429), and /api/health D1+KV Check & Cron Alerting.
  */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { createProdSchemaD1Harness } from '../lib/d1-schema-test-helper.mjs';
 import {
   D1_GUARD_STATE_KEY,
@@ -10,7 +12,11 @@ import {
   invalidateKillSwitchIsolateCache,
 } from '../../functions/services/d1_billing_guard_service';
 import {
+  EDGE_RATE_LIMIT_STORE_CAPACITY,
   enforceEdgeRateLimit,
+  extractEdgeClientIp,
+  getEdgeRateLimitStoreSizesForTests,
+  matchEdgeRateLimitPolicy,
   resetEdgeRateLimitStoreForTests,
 } from '../../functions/services/edge_rate_limit_service';
 import workerEntry from '../../functions/_worker';
@@ -97,7 +103,9 @@ async function main() {
     assert.equal(pubRes.status, 200);
     const pubCacheCtrl = pubRes.headers.get('Cache-Control') || '';
     assert.ok(pubCacheCtrl.includes('max-age=60') && pubCacheCtrl.includes('stale-while-revalidate=300'), `Unexpected Cache-Control: ${pubCacheCtrl}`);
-    assert.notEqual(pubRes.headers.get('CDN-Cache-Control'), 'no-store');
+    // P2-7 (H4-4): shared CDN must not store; Worker caches by catalog epoch in caches.default instead
+    assert.equal(pubRes.headers.get('CDN-Cache-Control'), 'no-store');
+    assert.ok((pubRes.headers.get('Vary') || '').includes('X-Api-Key'));
     const pubText = await pubRes.text();
     const pubBytes = Buffer.byteLength(pubText, 'utf8');
     assert.ok(pubBytes < 300 * 1024, `Expected public /api/sync < 300 KiB, got ${pubBytes} B`);
@@ -176,7 +184,7 @@ async function main() {
     );
     assert.equal(otherUserOk, null, 'Different client IP must not be blocked');
 
-    // /api/health and /api/admin/* NEVER blocked even from rate-limited IP
+    // /api/health has its OWN bucket (P1-3) and /api/admin/* is never limited, even from a rate-limited IP
     const healthExempt = await enforceEdgeRateLimit(
       new Request('https://universal-mall-shop.pages.dev/api/health', {
         headers: { 'CF-Connecting-IP': '203.0.113.10' },
@@ -369,7 +377,376 @@ async function main() {
     harness.raw.close();
   });
 
-  console.log(`=== Suite #69 COMPLETE: ${passed}/4 passed ===`);
+  // ===================== Remediation wave 11/12 (P1-1, P1-2, P1-3, P2-6, P2-7, P2-8) =====================
+
+  const NOW = 1_800_000_000_000;
+  const syncReq = (headers: Record<string, string> = {}, query = '') =>
+    new Request(`https://universal-mall-shop.pages.dev/api/sync${query}`, { headers });
+
+  function makeSpyDb(db: D1Database) {
+    const sqlLog: string[] = [];
+    const spy: D1Database = new Proxy(db as any, {
+      get(target, prop, receiver) {
+        if (prop === 'prepare') {
+          return (sql: string) => {
+            sqlLog.push(String(sql));
+            return target.prepare(sql);
+          };
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    return { spy, sqlLog };
+  }
+
+  await step('P1-1a (H4-1 / ISSUE-412): only CF-Connecting-IP is trusted; rotating X-Forwarded-For consumes shared noip:pool first', async () => {
+    resetEdgeRateLimitStoreForTests();
+    assert.equal(extractEdgeClientIp(new Request('https://x.dev/', { headers: { 'X-Forwarded-For': '1.2.3.4' } })), 'noip:pool');
+    assert.equal(extractEdgeClientIp(new Request('https://x.dev/', { headers: { 'CF-Connecting-IP': '9.9.9.9', 'X-Forwarded-For': '1.2.3.4' } })), '9.9.9.9');
+
+    let allowed = 0;
+    for (let i = 0; i < 45; i += 1) {
+      const r = await enforceEdgeRateLimit(
+        syncReq({ 'X-Forwarded-For': `100.64.${Math.floor(i / 250)}.${(i % 250) + 1}` }),
+        '/api/sync',
+        'GET',
+        NOW + i
+      );
+      if (r === null) allowed += 1;
+    }
+    assert.equal(allowed, 30, `Rotating XFF must be capped by noip:pool (30), got ${allowed}/45`);
+
+    resetEdgeRateLimitStoreForTests();
+    let allowedTci = 0;
+    for (let i = 0; i < 25; i += 1) {
+      const r = await enforceEdgeRateLimit(
+        new Request('https://universal-mall-shop.pages.dev/api/auth/login', { method: 'POST', headers: { 'True-Client-IP': `198.19.0.${i + 1}` } }),
+        '/api/auth/login',
+        'POST',
+        NOW + i
+      );
+      if (r === null) allowedTci += 1;
+    }
+    assert.equal(allowedTci, 15, 'Rotating True-Client-IP must be capped by the login noip:pool (15)');
+
+    // With a verified CF IP, spoofed XFF variations share ONE bucket
+    resetEdgeRateLimitStoreForTests();
+    let allowedCf = 0;
+    for (let i = 0; i < 20; i += 1) {
+      const r = await enforceEdgeRateLimit(
+        new Request('https://universal-mall-shop.pages.dev/api/auth/login', {
+          method: 'POST',
+          headers: { 'CF-Connecting-IP': '203.0.113.77', 'X-Forwarded-For': `10.0.0.${i + 1}` },
+        }),
+        '/api/auth/login',
+        'POST',
+        NOW + i
+      );
+      if (r === null) allowedCf += 1;
+    }
+    assert.equal(allowedCf, 15);
+  });
+
+  await step('P1-1b (H4-1): 10,000 bogus X-Api-Key buckets can NEVER evict an active POST /api/auth/login 429 block (isolated LRU stores)', async () => {
+    resetEdgeRateLimitStoreForTests();
+    const loginReq = (ip: string) =>
+      new Request('https://universal-mall-shop.pages.dev/api/auth/login', { method: 'POST', headers: { 'CF-Connecting-IP': ip } });
+    for (let i = 0; i < 15; i += 1) {
+      assert.equal(await enforceEdgeRateLimit(loginReq('203.0.113.50'), '/api/auth/login', 'POST', NOW + i), null);
+    }
+    const blocked = await enforceEdgeRateLimit(loginReq('203.0.113.50'), '/api/auth/login', 'POST', NOW + 20);
+    assert.ok(blocked && blocked.status === 429);
+
+    const ipFor = (i: number) => `10.${Math.floor(i / 65536) % 256}.${Math.floor(i / 256) % 256}.${i % 256}`;
+    for (let i = 0; i < 10_000; i += 1) {
+      await enforceEdgeRateLimit(
+        new Request('https://universal-mall-shop.pages.dev/api/games', {
+          headers: { 'CF-Connecting-IP': ipFor(i), 'X-Api-Key': `wcg_bogus_flood_key_${i}` },
+        }),
+        '/api/games',
+        'GET',
+        NOW + 100 + (i % 1000)
+      );
+    }
+    const sizes = getEdgeRateLimitStoreSizesForTests();
+    assert.ok(sizes.apikey <= EDGE_RATE_LIMIT_STORE_CAPACITY.apikey, `apikey store bounded (${sizes.apikey})`);
+    assert.ok(sizes.ip <= EDGE_RATE_LIMIT_STORE_CAPACITY.ip, `ip store bounded (${sizes.ip})`);
+    assert.equal(sizes.auth, 1, 'Auth store untouched by the X-Api-Key flood');
+    const stillBlocked = await enforceEdgeRateLimit(loginReq('203.0.113.50'), '/api/auth/login', 'POST', NOW + 1500);
+    assert.ok(stillBlocked && stillBlocked.status === 429, 'Login 429 must survive the 10,000-key flood');
+
+    // LRU refresh: an actively hit auth bucket survives capacity pressure inside its own store
+    resetEdgeRateLimitStoreForTests();
+    for (let i = 0; i < 16; i += 1) {
+      await enforceEdgeRateLimit(loginReq('203.0.113.51'), '/api/auth/login', 'POST', NOW + i);
+    }
+    for (let i = 0; i < EDGE_RATE_LIMIT_STORE_CAPACITY.auth - 2; i += 1) {
+      await enforceEdgeRateLimit(loginReq(ipFor(i)), '/api/auth/login', 'POST', NOW + 100);
+    }
+    const refresh = await enforceEdgeRateLimit(loginReq('203.0.113.51'), '/api/auth/login', 'POST', NOW + 200);
+    assert.ok(refresh && refresh.status === 429);
+    for (let i = 0; i < 60; i += 1) {
+      await enforceEdgeRateLimit(loginReq(ipFor(200_000 + i)), '/api/auth/login', 'POST', NOW + 300);
+    }
+    assert.ok(getEdgeRateLimitStoreSizesForTests().auth <= EDGE_RATE_LIMIT_STORE_CAPACITY.auth);
+    const afterPressure = await enforceEdgeRateLimit(loginReq('203.0.113.51'), '/api/auth/login', 'POST', NOW + 400);
+    assert.ok(afterPressure && afterPressure.status === 429, 'Recently-used block must not be FIFO-evicted');
+  });
+
+  await step('P1-2 (H4-2): ONE unified per-IP ceiling on GET /api/sync; invalid explicit credentials -> 401/403 BEFORE catalog D1 reads; fresh/no-cache ignored for anonymous', async () => {
+    resetEdgeRateLimitStoreForTests();
+    let allowed = 0;
+    for (let i = 0; i < 120; i += 1) {
+      const headers: Record<string, string> = { 'CF-Connecting-IP': '203.0.113.60' };
+      if (i % 2 === 1) headers.Authorization = 'Bearer fake';
+      const r = await enforceEdgeRateLimit(syncReq(headers, '?fresh=1&include_games=1'), '/api/sync', 'GET', NOW + i);
+      if (r === null) allowed += 1;
+    }
+    assert.ok(allowed <= 60, `Header splitting must not exceed the unified 60/min ceiling (got ${allowed})`);
+    const policyAnon = matchEdgeRateLimitPolicy('/api/sync', 'GET', syncReq());
+    const policyAuth = matchEdgeRateLimitPolicy('/api/sync', 'GET', syncReq({ Authorization: 'Bearer x' }));
+    assert.equal(policyAnon?.bucketName, 'sync');
+    assert.equal(policyAuth?.bucketName, 'sync', 'Same bucket regardless of unverified headers');
+
+    (globalThis as any).__wcg_public_sync_cache = null;
+    const harness = await createProdSchemaD1Harness();
+    const { spy, sqlLog } = makeSpyDb(harness.db);
+    const env = { DB: spy, ADMIN_API_KEY: TEST_MASTER_KEY, JWT_SECRET: TEST_JWT_SECRET };
+    const catalogSql = /system_settings|store_products|utilities|giveaways|seller_products|\borders\b/i;
+    for (const headers of [
+      { Authorization: 'Bearer fake' },
+      { 'X-Api-Key': 'wcg_fake_key_000000000000' },
+      { 'X-Admin-Key': 'fake_admin_key_value' },
+      { 'X-Sync-Key': 'fake_sync_key_value' },
+    ] as Array<Record<string, string>>) {
+      const before = sqlLog.length;
+      const res = await syncApi.onRequestGet({ request: syncReq(headers, '?fresh=1&include_games=1'), env: env as any, waitUntil: () => {} } as any);
+      assert.ok(res.status === 401 || res.status === 403, `Invalid ${Object.keys(headers)[0]} must be rejected (got ${res.status})`);
+      assert.ok((res.headers.get('Cache-Control') || '').includes('no-store'));
+      const issued = sqlLog.slice(before);
+      assert.equal(issued.some((s) => catalogSql.test(s)), false, `No catalog/settings SQL before rejection: ${issued.join(' | ')}`);
+    }
+
+    // Anonymous ?fresh=1 is served from the epoch-keyed isolate cache instead of re-scanning D1
+    const epochHeaders = { 'X-Internal-Catalog-Epoch': 'epoch_p12' };
+    const first = await syncApi.onRequestGet({ request: syncReq(epochHeaders), env: env as any, waitUntil: () => {} } as any);
+    assert.equal(first.status, 200);
+    const beforeFresh = sqlLog.length;
+    const fresh = await syncApi.onRequestGet({
+      request: syncReq({ ...epochHeaders, 'Cache-Control': 'no-cache', Pragma: 'no-cache' }, '?fresh=1&nocache=1'),
+      env: env as any,
+      waitUntil: () => {},
+    } as any);
+    assert.equal(fresh.status, 200);
+    assert.equal(fresh.headers.get('X-Cache-Status'), 'HIT-ISOLATE');
+    assert.equal(sqlLog.length, beforeFresh, 'Anonymous fresh/no-cache must not hit D1');
+
+    // Valid admin credential still bypasses caches
+    const adminRes = await syncApi.onRequestGet({
+      request: syncReq({ ...epochHeaders, Authorization: `Bearer ${TEST_MASTER_KEY}` }, '?fresh=1'),
+      env: env as any,
+      waitUntil: () => {},
+    } as any);
+    assert.equal(adminRes.status, 200);
+    assert.equal(adminRes.headers.get('X-Cache-Status'), 'BYPASS');
+    (globalThis as any).__wcg_public_sync_cache = null;
+    harness.raw.close();
+  });
+
+  await step('P1-3 (H3-8 + H4-3a): /api/health is rate-limited (60/min/IP), uses cached kill-switch read, skips D1 while kill switch active, memoizes healthy probe', async () => {
+    resetEdgeRateLimitStoreForTests();
+    invalidateKillSwitchIsolateCache();
+    const harness = await createProdSchemaD1Harness();
+    const { spy, sqlLog } = makeSpyDb(harness.db);
+    const kv = new MemoryKVNamespace();
+    await kv.put(D1_GUARD_STATE_KEY, JSON.stringify({ active: false, checked_at: '2026-12-11T00:00:00Z' }));
+    const env = { DB: spy, D1_GUARD_KV: kv as any, ADMIN_API_KEY: TEST_MASTER_KEY, JWT_SECRET: TEST_JWT_SECRET };
+    const healthReq = (ip: string) =>
+      new Request('https://universal-mall-shop.pages.dev/api/health', { headers: { 'CF-Connecting-IP': ip } });
+    const probeCount = () => sqlLog.filter((s) => /SELECT 1 as ok/i.test(s)).length;
+
+    // Memoized healthy probe: 2 calls -> 1 D1 probe
+    const p0 = probeCount();
+    const h1: any = await (await workerEntry.fetch(healthReq('198.18.0.1'), env as any, makeCtx())).json();
+    const h2: any = await (await workerEntry.fetch(healthReq('198.18.0.1'), env as any, makeCtx())).json();
+    assert.equal(h1.ok, true);
+    assert.equal(h2.ok, true);
+    assert.equal(h2.d1_cached, true);
+    assert.equal(probeCount() - p0, 1, 'Healthy D1 probe memoized per isolate');
+
+    // Kill switch active -> 200 ok:true, d1_skipped_by_kill_switch, ZERO D1 probes
+    const kvActive = new MemoryKVNamespace();
+    await kvActive.put(D1_GUARD_STATE_KEY, JSON.stringify({ active: true, mode: 'FORCE_ON', reason: 'MANUAL_FORCE_ON', checked_at: '2026-12-11T00:00:00Z' }));
+    const harness2 = await createProdSchemaD1Harness();
+    const spy2 = makeSpyDb(harness2.db);
+    const killRes = await workerEntry.fetch(healthReq('198.18.0.2'), { ...env, DB: spy2.spy, D1_GUARD_KV: kvActive as any } as any, makeCtx());
+    assert.equal(killRes.status, 200);
+    const killJson: any = await killRes.json();
+    assert.equal(killJson.ok, true);
+    assert.equal(killJson.d1_skipped_by_kill_switch, true);
+    assert.equal(killJson.checks?.kv_guard?.kill_switch_active, true);
+    assert.equal(spy2.sqlLog.filter((s) => /SELECT 1 as ok/i.test(s)).length, 0, 'No D1 probe while kill switch active');
+
+    // Dedicated health bucket: 60/min/IP then 429
+    resetEdgeRateLimitStoreForTests();
+    let allowed = 0;
+    let lastStatus = 0;
+    for (let i = 0; i < 61; i += 1) {
+      const r = await workerEntry.fetch(healthReq('198.18.0.61'), env as any, makeCtx());
+      lastStatus = r.status;
+      if (r.status === 200) allowed += 1;
+    }
+    assert.equal(allowed, 60);
+    assert.equal(lastStatus, 429);
+    assert.equal(matchEdgeRateLimitPolicy('/api/health', 'GET', healthReq('1.1.1.1'))?.bucketName, 'health');
+
+    // Source guards: cached reader (no raw KV.get), limiter before handler, timers cleared in finally
+    const workerSrc = fs.readFileSync(path.resolve(process.cwd(), 'functions/_worker.ts'), 'utf8');
+    assert.equal(workerSrc.includes("D1_GUARD_KV.get('d1_kill_switch_v1'"), false);
+    assert.ok(/finally\s*\{\s*if \(timer !== undefined\) clearTimeout\(timer\);/.test(workerSrc));
+    const limiterIdx = workerSrc.indexOf('const edgeRateLimitRes = await enforceEdgeRateLimit(request, pathname, method);');
+    const healthIdx = workerSrc.indexOf('return await handleHealthCheckRequest(env, url, method);');
+    assert.ok(limiterIdx > 0 && healthIdx > limiterIdx, '/api/health must be routed after enforceEdgeRateLimit');
+    harness.raw.close();
+    harness2.raw.close();
+  });
+
+  await step('P2-6 (H4-3b): Edge sliding-window policies cover auth writes, /api/auth/me, POST /api/sync, deal-hunter, orders, giveaways claim, vouchers redeem and /api/ai/* (admin & webhooks exempt)', async () => {
+    const req = (method = 'GET') => new Request('https://universal-mall-shop.pages.dev/x', { method });
+    const expectations: Array<[string, string, string]> = [
+      ['/api/auth/register', 'POST', 'auth_register'],
+      ['/api/auth/reset-password', 'POST', 'auth_reset_password'],
+      ['/api/auth/verify-email', 'POST', 'auth_verify_email'],
+      ['/api/auth/me', 'GET', 'auth_me'],
+      ['/api/sync', 'POST', 'sync_write'],
+      ['/api/deal-hunter/resolve', 'POST', 'deal_hunter_resolve'],
+      ['/api/deal-hunter/my-cashback', 'GET', 'deal_hunter'],
+      ['/api/deal-hunter/config', 'GET', 'deal_hunter'],
+      ['/api/orders/create', 'POST', 'orders_write'],
+      ['/api/orders/create-qr', 'POST', 'orders_write'],
+      ['/api/orders/status', 'GET', 'orders_read'],
+      ['/api/giveaways/claim', 'POST', 'giveaways_claim'],
+      ['/api/vouchers/redeem', 'POST', 'vouchers_redeem'],
+      ['/api/ai/chat', 'POST', 'ai'],
+    ];
+    for (const [p, m, bucket] of expectations) {
+      assert.equal(matchEdgeRateLimitPolicy(p, m, req(m))?.bucketName, bucket, `${m} ${p}`);
+    }
+    // P0-1 double-slash bypass regression: repeated slashes must collapse before matching
+    assert.equal(matchEdgeRateLimitPolicy('//api/auth/login', 'POST', req('POST'))?.bucketName, 'auth_login');
+    assert.equal(matchEdgeRateLimitPolicy('///api//sync', 'GET', req('GET'))?.bucketName, 'sync');
+    assert.equal(matchEdgeRateLimitPolicy('//api/health', 'GET', req('GET'))?.bucketName, 'health');
+    for (const [p, m] of [
+      ['/api/admin/d1-guard', 'PUT'],
+      ['/api/admin/sellers', 'GET'],
+      ['/api/webhooks/sepay', 'POST'],
+      ['/api/webhooks/deal-hunter/accesstrade', 'POST'],
+      ['/api/sync', 'OPTIONS'],
+    ]) {
+      assert.equal(matchEdgeRateLimitPolicy(p, m, req(m === 'OPTIONS' ? 'GET' : m)), null, `${m} ${p} must stay exempt`);
+    }
+
+    resetEdgeRateLimitStoreForTests();
+    for (const [p, limit] of [['/api/auth/register', 10], ['/api/giveaways/claim', 10]] as Array<[string, number]>) {
+      let allowed = 0;
+      for (let i = 0; i <= limit; i += 1) {
+        const r = await enforceEdgeRateLimit(
+          new Request(`https://universal-mall-shop.pages.dev${p}`, { method: 'POST', headers: { 'CF-Connecting-IP': '203.0.113.90' } }),
+          p,
+          'POST',
+          NOW + i
+        );
+        if (r === null) allowed += 1;
+        else assert.equal(r.status, 429);
+      }
+      assert.equal(allowed, limit, `${p} capped at ${limit}/min/IP`);
+    }
+  });
+
+  await step('P2-7 (H4-4): every GET /api/sync carries Vary on credential headers, CDN-Cache-Control: no-store, and the whole non-public branch is private/no-store', async () => {
+    resetEdgeRateLimitStoreForTests();
+    invalidateKillSwitchIsolateCache();
+    (globalThis as any).__wcg_public_sync_cache = null;
+    const harness = await createProdSchemaD1Harness();
+    const env = { DB: harness.db, ADMIN_API_KEY: TEST_MASTER_KEY, JWT_SECRET: TEST_JWT_SECRET };
+    const call = (headers: Record<string, string>, query = '') =>
+      workerEntry.fetch(syncReq({ 'CF-Connecting-IP': `198.51.100.${Math.floor(Math.random() * 200) + 1}`, ...headers }, query), env as any, makeCtx());
+    const assertVary = (res: Response) => {
+      const vary = res.headers.get('Vary') || '';
+      for (const h of ['Authorization', 'X-Sync-Key', 'X-Admin-Key', 'X-Api-Key']) {
+        assert.ok(vary.includes(h), `Vary must include ${h} (got "${vary}")`);
+      }
+      assert.equal(res.headers.get('CDN-Cache-Control'), 'no-store');
+    };
+
+    const pub = await call({});
+    assert.equal(pub.status, 200);
+    assertVary(pub);
+    assert.equal(pub.headers.get('Cache-Control'), 'public, max-age=60, stale-while-revalidate=300');
+
+    const pubFresh = await call({ 'Cache-Control': 'no-cache' }, '?fresh=1');
+    assert.equal(pubFresh.status, 200);
+    assert.equal(pubFresh.headers.get('Cache-Control'), 'public, max-age=60, stale-while-revalidate=300', 'Anonymous fresh stays on the public cached path');
+
+    for (const headers of [{ 'X-Api-Key': 'wcg_fake_scope_key_0000000' }, { Authorization: 'Bearer fake' }]) {
+      const rejected = await call(headers);
+      assert.equal(rejected.status, 401);
+      assertVary(rejected);
+      assert.equal(rejected.headers.get('Cache-Control'), 'private, no-cache, no-store, must-revalidate');
+    }
+
+    const admin = await call({ Authorization: `Bearer ${TEST_MASTER_KEY}` });
+    assert.equal(admin.status, 200);
+    assertVary(admin);
+    assert.equal(admin.headers.get('Cache-Control'), 'private, no-cache, no-store, must-revalidate');
+
+    const keyQuery = await call({}, '?key=wcg_admin_content_v4');
+    assert.equal(keyQuery.status, 200);
+    assertVary(keyQuery);
+    assert.equal(keyQuery.headers.get('Cache-Control'), 'private, no-cache, no-store, must-revalidate');
+
+    const workerSrc = fs.readFileSync(path.resolve(process.cwd(), 'functions/_worker.ts'), 'utf8');
+    assert.ok(workerSrc.includes("edgeHeaders.delete('CDN-Cache-Control');"), 'Cache API copy must never carry CDN-Cache-Control: no-store (KNOWN_ISSUES §1.C.2)');
+    (globalThis as any).__wcg_public_sync_cache = null;
+    harness.raw.close();
+  });
+
+  await step('P2-8 (H4-5): client services recognize admin-universal-mall, hydrate games via /api/games when games_omitted, and handle 401/403 cleanly', async () => {
+    resetEdgeRateLimitStoreForTests();
+    const dataSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/services/dataService.ts'), 'utf8');
+    const adminSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/admin/services/adminDataService.ts'), 'utf8');
+    assert.ok(dataSrc.includes("window.location.hostname.includes('admin-universal-mall')"));
+    assert.ok(/json\.games_omitted === true[\s\S]{0,400}hydrateGamesFromCatalogApi\(\)/.test(dataSrc));
+    assert.ok(dataSrc.includes('/api/games?page=${page}&limit=100'));
+    assert.ok(/res\.status === 401 \|\| res\.status === 403/.test(dataSrc));
+    assert.ok(/json\.games_omitted === true[\s\S]{0,400}hydrateGamesFromCatalogApi\(\)/.test(adminSrc));
+    assert.ok(adminSrc.includes('/api/games?page=${page}&limit=100'));
+    assert.ok(adminSrc.includes("res.status === 401 || res.status === 403"));
+    assert.ok(adminSrc.includes('pine_admin_sync_auth_rejected'));
+
+    // Server contract used by the fallback: anonymous /api/sync flags omission + /api/games pages with hasMore
+    (globalThis as any).__wcg_public_sync_cache = null;
+    const harness = await createProdSchemaD1Harness();
+    const env = { DB: harness.db, ADMIN_API_KEY: TEST_MASTER_KEY, JWT_SECRET: TEST_JWT_SECRET };
+    const syncRes = await syncApi.onRequestGet({ request: syncReq(), env: env as any, waitUntil: () => {} } as any);
+    const syncJson: any = await syncRes.json();
+    assert.equal(syncJson.games_omitted, true);
+    assert.equal(syncJson.games_endpoint, '/api/games');
+    const gamesRes = await workerEntry.fetch(
+      new Request('https://admin-universal-mall.pages.dev/api/games?page=1&limit=100', { headers: { 'CF-Connecting-IP': '203.0.113.120' } }),
+      env as any,
+      makeCtx()
+    );
+    assert.equal(gamesRes.status, 200);
+    const gamesJson: any = await gamesRes.json();
+    assert.equal(gamesJson.success, true);
+    assert.ok(Array.isArray(gamesJson.games) && gamesJson.games.length > 0, 'Fallback catalog page must contain games');
+    assert.equal(typeof gamesJson.hasMore, 'boolean');
+    (globalThis as any).__wcg_public_sync_cache = null;
+    harness.raw.close();
+  });
+
+  console.log(`=== Suite #69 COMPLETE: ${passed}/11 passed ===`);
 }
 
 main().catch((err) => {

@@ -25,7 +25,13 @@ import { wishlistService } from '../services/wishlistService';
 import { getActiveBrandIdentity } from '../utils/brandRuntime';
 import { marketingService } from '../services/marketingService';
 import { smartVietnameseMatch } from '../utils/textUtils';
-import { getProductPackages, getProductMinPrice, groupStoreProductsByGame } from '../utils/productPackageUtils';
+import {
+  getProductPackages,
+  getProductMinPrice,
+  getProductTotalStock,
+  getProductCreatedTimestampMs,
+  groupStoreProductsByGame,
+} from '../utils/productPackageUtils';
 import type { StoreProduct, UserProfile, ProductPackageVariant } from '../types/game';
 import { EventCountdownBadge } from './countdown/EventCountdownBadge';
 import { eventSchedulerService } from '../services/eventSchedulerService';
@@ -37,6 +43,7 @@ import {
   matchesStoreCategoryTab,
 } from '../utils/storeCategoryLocalization';
 import { presentStorefrontProductCard } from '../utils/productCardPresenter';
+import { getLocalizedSellerIndustryLabel } from '../config/sellerIndustries';
 
 interface StoreViewProps {
   onSelectProduct: (product: StoreProduct) => void;
@@ -85,10 +92,8 @@ function isSyntheticDummyStoreProduct(product: StoreProduct): boolean {
 }
 
 function getCreatedTimestampMs(product: StoreProduct): number {
-  const rawCreated = (product as unknown as StoreProductMetaLike).created_at;
-  if (!rawCreated) return 0;
-  const parsed = new Date(rawCreated).getTime();
-  return Number.isFinite(parsed) ? parsed : 0;
+  // P2-12: đọc created_at || createdAt || updated_at (helper dùng chung với groupStoreProductsByGame)
+  return getProductCreatedTimestampMs(product);
 }
 
 export const StoreView: React.FC<StoreViewProps> = ({
@@ -208,7 +213,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
       onSelectProduct(product);
       return;
     }
-    if (product.stock_quantity <= 0) {
+    if (getProductTotalStock(product) <= 0) {
       onShowToast(t('store.outOfStock'), '', 'error');
       return;
     }
@@ -314,7 +319,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
 
   const handleProductAction = (product: StoreProduct, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (product.stock_quantity <= 0) {
+    if (getProductTotalStock(product) <= 0) {
       onShowToast(
         t('store.outOfStock'),
         t('store.outOfStockDesc'),
@@ -382,12 +387,18 @@ export const StoreView: React.FC<StoreViewProps> = ({
     return Array.isArray(pkgs) && pkgs.length > 1 ? getProductMinPrice(p) : Number(eff || 0);
   };
 
+  // P2-12: vị trí gốc trong catalog để giữ nguyên thứ tự khi cả 2 sản phẩm thiếu mốc thời gian
+  const catalogIndex = new Map<StoreProduct, number>();
+  groupedProducts.forEach((p, idx) => catalogIndex.set(p, idx));
+  const compareCatalogOrder = (a: StoreProduct, b: StoreProduct): number =>
+    (catalogIndex.get(a) ?? 0) - (catalogIndex.get(b) ?? 0);
+
   // Filter & sort products (Shopee Sort Bar: popular | newest | bestselling | price_asc | price_desc + inStockOnly)
   const filtered = groupedProducts
     .filter((p) => {
       const rawActive = (p as unknown as StoreProductMetaLike).is_active;
       if (rawActive === false || rawActive === 0 || rawActive === '0') return false;
-      if (inStockOnly && (Number(p.stock_quantity) || 0) <= 0) return false;
+      if (inStockOnly && getProductTotalStock(p) <= 0) return false;
       if (filterType !== 'all') {
         if (!matchesStoreCategoryTab(p, filterType, categoryTabs)) return false;
       }
@@ -417,8 +428,10 @@ export const StoreView: React.FC<StoreViewProps> = ({
       );
     })
     .sort((a, b) => {
-      const inStockA = (Number(a.stock_quantity) || 0) > 0 ? 1 : 0;
-      const inStockB = (Number(b.stock_quantity) || 0) > 0 ? 1 : 0;
+      const stockA = getProductTotalStock(a);
+      const stockB = getProductTotalStock(b);
+      const inStockA = stockA > 0 ? 1 : 0;
+      const inStockB = stockB > 0 ? 1 : 0;
 
       // In default 'popular' sort (when user is not explicitly searching for "test"), push synthetic dummy items below real catalog products
       if (sortBy === 'popular' && !effectiveSearchQuery) {
@@ -443,7 +456,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
         if (inStockA !== inStockB) return inStockB - inStockA;
         const newestDiff = getCreatedTimestampMs(b) - getCreatedTimestampMs(a);
         if (newestDiff !== 0) return newestDiff;
-        return String(b.id).localeCompare(String(a.id));
+        return compareCatalogOrder(a, b);
       }
 
       // Default 'popular' & tie-breakers: in-stock first -> higher stock -> newest created_at
@@ -451,10 +464,12 @@ export const StoreView: React.FC<StoreViewProps> = ({
         return inStockB - inStockA;
       }
       if (inStockA > 0) {
-        const diff = (Number(b.stock_quantity) || 0) - (Number(a.stock_quantity) || 0);
+        const diff = stockB - stockA;
         if (diff !== 0) return diff;
       }
-      return getCreatedTimestampMs(b) - getCreatedTimestampMs(a);
+      const createdDiff = getCreatedTimestampMs(b) - getCreatedTimestampMs(a);
+      if (createdDiff !== 0) return createdDiff;
+      return compareCatalogOrder(a, b);
     });
 
   useEffect(() => {
@@ -896,8 +911,11 @@ export const StoreView: React.FC<StoreViewProps> = ({
                       </span>
                     )}
                     {product.game_name && (
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-xs bg-orange-50 dark:bg-orange-500/15 text-[#ee4d2d] border border-[#ee4d2d]/25 truncate max-w-[140px] sm:max-w-none leading-none">
-                        {product.game_name}
+                      <span
+                        className="text-[10px] font-semibold px-1.5 py-0.5 rounded-xs bg-orange-50 dark:bg-orange-500/15 text-[#ee4d2d] border border-[#ee4d2d]/25 truncate max-w-[140px] sm:max-w-none leading-none"
+                        title={getLocalizedSellerIndustryLabel(product.game_name, language, t)}
+                      >
+                        {getLocalizedSellerIndustryLabel(product.game_name, language, t)}
                       </span>
                     )}
                     {isFlashSaleUpcoming && flashSale && (
@@ -1185,8 +1203,11 @@ export const StoreView: React.FC<StoreViewProps> = ({
                         </span>
                       )}
                       {product.game_name ? (
-                        <span className="text-[9px] leading-tight font-semibold px-1 py-0.5 rounded-xs bg-orange-50 dark:bg-orange-500/15 text-[#ee4d2d] border border-[#ee4d2d]/25 truncate max-w-full">
-                          {product.game_name}
+                        <span
+                          className="text-[9px] leading-tight font-semibold px-1 py-0.5 rounded-xs bg-orange-50 dark:bg-orange-500/15 text-[#ee4d2d] border border-[#ee4d2d]/25 truncate max-w-full"
+                          title={getLocalizedSellerIndustryLabel(product.game_name, language, t)}
+                        >
+                          {getLocalizedSellerIndustryLabel(product.game_name, language, t)}
                         </span>
                       ) : cardPresented.escrowShortBadge ? (
                         <span className="text-[9px] leading-tight font-medium px-1 py-0.5 rounded-xs bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-0.5 max-w-full">

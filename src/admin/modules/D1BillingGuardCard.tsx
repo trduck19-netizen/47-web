@@ -71,6 +71,8 @@ export const D1BillingGuardCard: React.FC<D1BillingGuardCardProps> = ({ onShowTo
 
   const [state, setState] = useState<D1KillSwitchState | null>(null);
   const [logs, setLogs] = useState<D1GuardLogEntry[]>([]);
+  // P2-5 (H3-7): a failed GET must never render a green STANDBY badge or allow saving stale defaults.
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const applyPayload = useCallback((data: any) => {
     setKvBound(Boolean(data?.kv_bound));
@@ -102,14 +104,18 @@ export const D1BillingGuardCard: React.FC<D1BillingGuardCardProps> = ({ onShowTo
       });
       if (res.status === 401 || res.status === 403) {
         setForbidden(true);
+        setLoadError(null);
         return;
       }
       const data: any = await res.json().catch(() => ({}));
       if (res.ok && data?.success) {
         applyPayload(data);
+        setLoadError(null);
+      } else {
+        setLoadError(String(data?.error || data?.code || `HTTP ${res.status}`));
       }
-    } catch {
-      // handled gracefully via status indicator
+    } catch (err: any) {
+      setLoadError(String(err?.message || 'NETWORK_ERROR'));
     } finally {
       setLoading(false);
     }
@@ -120,6 +126,10 @@ export const D1BillingGuardCard: React.FC<D1BillingGuardCardProps> = ({ onShowTo
   }, [loadGuardState]);
 
   const handleSave = async () => {
+    if (loadError) {
+      onShowToast?.(t('d1Guard.saveDisabledOnLoadError'), 'error');
+      return;
+    }
     const warnNum = Number(warnRowsRead);
     const tripNum = Number(tripRowsRead);
     const cycleNum = Number(billingCycleDay);
@@ -127,7 +137,7 @@ export const D1BillingGuardCard: React.FC<D1BillingGuardCardProps> = ({ onShowTo
       onShowToast?.(t('d1Guard.validationThresholdError'), 'error');
       return;
     }
-    if (!Number.isInteger(cycleNum) || cycleNum < 1 || cycleNum > 28) {
+    if (!Number.isInteger(cycleNum) || cycleNum < 1 || cycleNum > 31) {
       onShowToast?.(t('d1Guard.validationCycleError'), 'error');
       return;
     }
@@ -170,6 +180,10 @@ export const D1BillingGuardCard: React.FC<D1BillingGuardCardProps> = ({ onShowTo
       });
       const data: any = await res.json().catch(() => ({}));
       if (!res.ok || !data?.success) {
+        // HTTP 502 still carries the latest config/state so the card shows last_error instead of a stale green badge.
+        if (data?.state || data?.config) {
+          applyPayload(data);
+        }
         onShowToast?.(data?.error || t('d1Guard.runNowError'), 'error');
         return;
       }
@@ -204,19 +218,19 @@ export const D1BillingGuardCard: React.FC<D1BillingGuardCardProps> = ({ onShowTo
         <div className="flex items-start gap-3 min-w-0">
           <div
             className={`p-2.5 rounded-lg border shrink-0 ${
-              state?.active
+              state?.active || loadError
                 ? 'bg-rose-500/10 border-rose-500/30 text-rose-500'
                 : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500'
             }`}
           >
-            {state?.active ? <ShieldAlert className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />}
+            {state?.active || loadError ? <ShieldAlert className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />}
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
                 {t('d1Guard.title')}
               </h3>
-              {!loading && !forbidden && (
+              {!loading && !forbidden && !loadError && (
                 <span
                   data-testid="d1-guard-status-badge"
                   className={`px-2 py-0.5 rounded text-[11px] font-bold border ${
@@ -264,6 +278,37 @@ export const D1BillingGuardCard: React.FC<D1BillingGuardCardProps> = ({ onShowTo
           )}
         </div>
       </div>
+
+      {!forbidden && loadError && (
+        <div
+          data-testid="d1-guard-load-error-banner"
+          role="alert"
+          className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-800 dark:text-rose-300 flex items-start gap-2"
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <div className="font-semibold">{t('d1Guard.loadErrorBanner')}</div>
+            <div className="font-mono text-[11px] truncate" title={loadError}>
+              {loadError}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!forbidden && !loadError && state?.last_error && (
+        <div
+          data-testid="d1-guard-last-error"
+          className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2"
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <span className="font-semibold">{t('d1Guard.lastCheckErrorLabel')}: </span>
+            <span className="font-mono text-[11px] break-words" title={state.last_error}>
+              {state.last_error}
+            </span>
+          </div>
+        </div>
+      )}
 
       {forbidden ? (
         <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2">
@@ -385,7 +430,7 @@ export const D1BillingGuardCard: React.FC<D1BillingGuardCardProps> = ({ onShowTo
                   data-testid="d1-guard-cycle-input"
                   type="number"
                   min={1}
-                  max={28}
+                  max={31}
                   value={billingCycleDay}
                   onChange={(e) => setBillingCycleDay(e.target.value)}
                   className="w-full px-2 py-2 rounded-lg text-xs font-mono bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
@@ -395,8 +440,9 @@ export const D1BillingGuardCard: React.FC<D1BillingGuardCardProps> = ({ onShowTo
                 type="button"
                 data-testid="d1-guard-save-btn"
                 onClick={handleSave}
-                disabled={saving}
-                className="flex-1 bg-purple-600 hover:bg-purple-500 text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                disabled={saving || loading || Boolean(loadError)}
+                title={loadError ? t('d1Guard.saveDisabledOnLoadError') : undefined}
+                className="flex-1 bg-purple-600 hover:bg-purple-500 text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>{saving ? t('d1Guard.savingBtn') : t('d1Guard.saveBtn')}</span>

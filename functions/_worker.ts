@@ -363,6 +363,129 @@ import fallbackCodesData from './data/compact_fallback_codes.json';
 import { applyHtmlSecurityHeaders } from './services/html_security_headers';
 import { isNewsArticlePubliclyVisible } from './services/news_visibility_service';
 
+// P1-3 (H3-8 + H4-3a): /api/health hardening — cached KV kill-switch read, D1 probe skipped while the
+// kill switch is active, healthy D1 probe memoized per isolate for 4s, and both 2000ms timers cleared.
+const HEALTH_D1_PROBE_MEMO_TTL_MS = 4000;
+const HEALTH_PROBE_TIMEOUT_MS = 2000;
+let healthD1ProbeMemo: { dbRef: unknown; at: number } | null = null;
+
+async function raceWithClearedTimeout<T>(task: () => Promise<T>, timeoutMs: number, timeoutValue: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      task(),
+      new Promise<T>((resolve) => {
+        timer = setTimeout(() => resolve(timeoutValue), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+async function handleHealthCheckRequest(env: any, url: URL, method: string): Promise<Response> {
+  const buildId = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : 'live';
+  const isAdminHost = url.hostname.toLowerCase().includes('admin-universal-mall');
+
+  // 1. Kill switch state through the shared isolate-cached reader (no raw KV.get per hit).
+  const kvBound = Boolean(env.D1_GUARD_KV);
+  let kvOk = !kvBound;
+  let kvMs = 0;
+  let killSwitchActive = false;
+  if (kvBound) {
+    const kv0 = performance.now();
+    const killState = await raceWithClearedTimeout(
+      async () => {
+        try {
+          return await readCachedKillSwitchState(env.D1_GUARD_KV);
+        } catch {
+          return null;
+        }
+      },
+      HEALTH_PROBE_TIMEOUT_MS,
+      null
+    );
+    kvMs = Math.round(performance.now() - kv0);
+    if (killState && killState.reason !== 'KV_READ_ERROR') {
+      kvOk = true;
+      killSwitchActive = Boolean(killState.active);
+    } else {
+      kvOk = false;
+    }
+  }
+
+  // 2. D1 liveness probe: skipped entirely while the kill switch is active (0 D1 reads during an
+  //    intentional outage), memoized when healthy to cap probe frequency per isolate.
+  let d1Ok = false;
+  let d1Ms = 0;
+  let d1Skipped = false;
+  let d1Cached = false;
+  if (env.DB) {
+    if (killSwitchActive) {
+      d1Skipped = true;
+    } else if (
+      healthD1ProbeMemo &&
+      healthD1ProbeMemo.dbRef === env.DB &&
+      Date.now() - healthD1ProbeMemo.at < HEALTH_D1_PROBE_MEMO_TTL_MS
+    ) {
+      d1Ok = true;
+      d1Cached = true;
+    } else {
+      const t0 = performance.now();
+      const ping = await raceWithClearedTimeout<{ ok?: number } | null>(
+        async () => {
+          try {
+            return await env.DB.prepare('SELECT 1 as ok').first();
+          } catch {
+            return null;
+          }
+        },
+        HEALTH_PROBE_TIMEOUT_MS,
+        null
+      );
+      d1Ok = Number(ping?.ok) === 1;
+      d1Ms = Math.round(performance.now() - t0);
+      healthD1ProbeMemo = d1Ok ? { dbRef: env.DB, at: Date.now() } : null;
+    }
+  }
+
+  const d1Healthy = env.DB ? d1Skipped || d1Ok : true;
+  const overallOk = d1Healthy && (kvBound ? kvOk : true);
+  const status = overallOk ? 200 : 503;
+  const d1Reported = env.DB ? (d1Skipped ? null : d1Ok) : true;
+  const payload = JSON.stringify({
+    ok: overallOk,
+    status: overallOk ? (d1Skipped ? 'healthy_kill_switch_active' : 'healthy') : 'degraded',
+    service: isAdminHost ? 'admin-universal-mall' : 'universal-mall-shop',
+    build_id: buildId,
+    d1_ok: d1Reported,
+    d1_ms: d1Ms,
+    d1_skipped_by_kill_switch: d1Skipped,
+    d1_cached: d1Cached,
+    kv_ok: kvOk,
+    kv_ms: kvMs,
+    checks: {
+      d1: { ok: d1Reported, latency_ms: d1Ms, skipped_by_kill_switch: d1Skipped, cached: d1Cached },
+      kv_guard: { ok: kvOk, bound: kvBound, kill_switch_active: killSwitchActive, latency_ms: kvMs },
+    },
+    timestamp: new Date().toISOString(),
+  });
+  return new Response(method === 'HEAD' ? null : payload, {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store, no-cache, must-revalidate',
+      'CDN-Cache-Control': 'no-store',
+      'Access-Control-Allow-Origin': '*',
+    },
+  });
+}
+
+// P2-7 (H4-4): every GET /api/sync response varies on credential headers.
+const SYNC_VARY_HEADER = 'Authorization, X-Sync-Key, X-Admin-Key, X-Api-Key';
+const SYNC_PUBLIC_CLIENT_CACHE_CONTROL = 'public, max-age=60, stale-while-revalidate=300';
+const SYNC_PRIVATE_CACHE_CONTROL = 'private, no-cache, no-store, must-revalidate';
+
 async function dispatchDealHunterApiModule(
   mod: Record<string, any>,
   ctx: any,
@@ -519,7 +642,7 @@ function normalizeSyncUpcomingGamesJson(rawBody: string): string {
 
 async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
-    const pathname = url.pathname.replace(/\/$/, '') || '/';
+    const pathname = url.pathname.replace(/\/{2,}/g, '/').replace(/\/+$/, '') || '/';
     const method = request.method.toUpperCase();
 
     // Block sensitive dotfiles and configuration probe attacks (.env, .git, .aws, etc.)
@@ -573,7 +696,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
     }
 
     // D1 Billing Kill Switch Gate (Zero-D1-Read KV check before any DB access)
-    if (env.D1_GUARD_KV && !isKillSwitchExemptRequest(url, method)) {
+    if (env.D1_GUARD_KV && !isKillSwitchExemptRequest(url, method, request.headers)) {
       const killState = await readCachedKillSwitchState(env.D1_GUARD_KV);
       if (killState.active) {
         return buildKillSwitch503Response(request, killState);
@@ -817,79 +940,16 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         );
       }
 
-      // 0a. /api/health (Zero-DDL lightweight liveness, D1 + KV readiness check)
-      if (pathname === '/api/health' && (method === 'GET' || method === 'HEAD')) {
-        const buildId = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : 'live';
-        const isAdminHost = url.hostname.toLowerCase().includes('admin-universal-mall');
-        let d1Ok = false;
-        let d1Ms = 0;
-        if (env.DB) {
-          const t0 = performance.now();
-          try {
-            const ping = await Promise.race([
-              env.DB.prepare('SELECT 1 as ok').first<{ ok?: number }>(),
-              new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000)),
-            ]);
-            d1Ok = Number(ping?.ok) === 1;
-          } catch {
-            d1Ok = false;
-          }
-          d1Ms = Math.round(performance.now() - t0);
-        }
-        const kvBound = Boolean(env.D1_GUARD_KV);
-        let kvOk = !kvBound;
-        let kvMs = 0;
-        let killSwitchActive = false;
-        if (env.D1_GUARD_KV) {
-          const kv0 = performance.now();
-          try {
-            const kvVal: any = await Promise.race([
-              env.D1_GUARD_KV.get('d1_kill_switch_v1', 'json'),
-              new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 2000)),
-            ]);
-            if (kvVal !== undefined) {
-              kvOk = true;
-              killSwitchActive = Boolean(kvVal?.active);
-            } else {
-              kvOk = false;
-            }
-          } catch {
-            kvOk = false;
-          }
-          kvMs = Math.round(performance.now() - kv0);
-        }
-        const overallOk = (env.DB ? d1Ok : true) && (kvBound ? kvOk : true);
-        const status = overallOk ? 200 : 503;
-        const payload = JSON.stringify({
-          ok: overallOk,
-          status: overallOk ? 'healthy' : 'degraded',
-          service: isAdminHost ? 'admin-universal-mall' : 'universal-mall-shop',
-          build_id: buildId,
-          d1_ok: env.DB ? d1Ok : true,
-          d1_ms: d1Ms,
-          kv_ok: kvOk,
-          kv_ms: kvMs,
-          checks: {
-            d1: { ok: env.DB ? d1Ok : true, latency_ms: d1Ms },
-            kv_guard: { ok: kvOk, bound: kvBound, kill_switch_active: killSwitchActive, latency_ms: kvMs },
-          },
-          timestamp: new Date().toISOString(),
-        });
-        return new Response(method === 'HEAD' ? null : payload, {
-          status,
-          headers: {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Cache-Control': 'no-store, no-cache, must-revalidate',
-            'CDN-Cache-Control': 'no-store',
-            'Access-Control-Allow-Origin': '*',
-          },
-        });
-      }
-
-      // 0b. Edge Rate Limiter (Zero-D1-Read in-isolate sliding window guard for heavy routes)
+      // 0a. Edge Rate Limiter (Zero-D1-Read in-isolate sliding window guard for heavy routes).
+      // P1-3: runs BEFORE /api/health so liveness floods are capped at 60/min/IP like any other route.
       const edgeRateLimitRes = await enforceEdgeRateLimit(request, pathname, method);
       if (edgeRateLimitRes) {
         return edgeRateLimitRes;
+      }
+
+      // 0b. /api/health (Zero-DDL lightweight liveness, cached KV kill-switch read + memoized D1 probe)
+      if (pathname === '/api/health' && (method === 'GET' || method === 'HEAD')) {
+        return await handleHealthCheckRequest(env, url, method);
       }
 
       // 0. /api/db-status
@@ -1102,17 +1162,14 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       // 1. /api/sync with Cloudflare Edge Cache API (caches.default)
       if (pathname === '/api/sync') {
         if (method === 'GET') {
-          const authHeader = request.headers.get('Authorization') || '';
-          const syncKeyHeader = request.headers.get('X-Sync-Key') || '';
-          const apiKeyHeader = request.headers.get('X-Api-Key') || request.headers.get('X-Admin-Key') || '';
-          const hasIfNoneMatch = Boolean(request.headers.get('If-None-Match'));
-          const explicitBypass = url.searchParams.has('nocache') || url.searchParams.has('fresh');
-          const isNoCache = explicitBypass ||
-                            (!hasIfNoneMatch && (
-                              request.headers.get('Cache-Control')?.includes('no-cache') ||
-                              request.headers.get('Pragma')?.includes('no-cache')
-                            ));
-          const isPublic = !authHeader && !syncKeyHeader && !apiKeyHeader && !isNoCache && !url.searchParams.has('key');
+          const authHeader = (request.headers.get('Authorization') || '').trim();
+          const syncKeyHeader = (request.headers.get('X-Sync-Key') || '').trim();
+          const apiKeyHeader = (request.headers.get('X-Api-Key') || request.headers.get('X-Admin-Key') || '').trim();
+          const hasCredentialHeaders = Boolean(authHeader || syncKeyHeader || apiKeyHeader);
+          const hasSpecificKey = url.searchParams.has('key');
+          // P1-2 (H4-2): `?fresh=1` / `?nocache=1` / `Cache-Control: no-cache` are IGNORED for unauthenticated
+          // callers — they always go through the epoch-keyed caches.default + isolate cache path.
+          const isPublic = !hasCredentialHeaders && !hasSpecificKey;
           const includeGamesParam = url.searchParams.get('include_games') === '1' || url.searchParams.get('include_games') === 'true';
           const currentEpoch = env.DB ? await getCatalogEpoch(env.DB) : '0';
           const etag = includeGamesParam ? `W/"sync-full-${currentEpoch}"` : `W/"sync-${currentEpoch}"`;
@@ -1122,7 +1179,9 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           reqHeaders.set('X-Internal-Catalog-Epoch', currentEpoch);
           const epochCtx = { ...context, request: new Request(request, { headers: reqHeaders }) };
 
-          // Đồng bộ tức thì qua Catalog Epoch + ETag / 304 + Edge Cache (max-age=60, SWR=300) cho public GET /api/sync
+          // Đồng bộ tức thì qua Catalog Epoch + ETag / 304 + Edge Cache (caches.default keyed by epoch) cho public GET /api/sync.
+          // P2-7 (H4-4): client keeps `Cache-Control: public, max-age=60, stale-while-revalidate=300`, but the shared
+          // CDN layer gets `CDN-Cache-Control: no-store` + `Vary` on credential headers (Worker already caches by epoch).
           if (isPublic) {
             if (matchesIfNoneMatch(request.headers.get('If-None-Match'), etag)) {
               return new Response(null, {
@@ -1130,8 +1189,9 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
                 headers: {
                   'Access-Control-Allow-Origin': '*',
                   'Access-Control-Expose-Headers': 'ETag, X-Catalog-Epoch, X-Cache-Status, X-Sync-Cache, X-Build-Id',
-                  'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
-                  'CDN-Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+                  'Cache-Control': SYNC_PUBLIC_CLIENT_CACHE_CONTROL,
+                  'CDN-Cache-Control': 'no-store',
+                  'Vary': SYNC_VARY_HEADER,
                   'ETag': etag,
                   'X-Catalog-Epoch': currentEpoch,
                   'X-Cache-Status': 'NOT-MODIFIED',
@@ -1152,8 +1212,9 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
               const cached = await cache.match(cacheKey);
               if (cached) {
                 const resHeaders = new Headers(cached.headers);
-                resHeaders.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
-                resHeaders.set('CDN-Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+                resHeaders.set('Cache-Control', SYNC_PUBLIC_CLIENT_CACHE_CONTROL);
+                resHeaders.set('CDN-Cache-Control', 'no-store');
+                resHeaders.set('Vary', SYNC_VARY_HEADER);
                 resHeaders.set('ETag', etag);
                 resHeaders.set('X-Catalog-Epoch', currentEpoch);
                 resHeaders.set('X-Sync-Cache', 'HIT');
@@ -1166,14 +1227,18 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
             if (response.status === 200) {
               const responseText = normalizeSyncUpcomingGamesJson(await response.text());
               const headers = new Headers(response.headers);
-              headers.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
-              headers.set('CDN-Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+              headers.set('Cache-Control', SYNC_PUBLIC_CLIENT_CACHE_CONTROL);
+              headers.set('CDN-Cache-Control', 'no-store');
+              headers.set('Vary', SYNC_VARY_HEADER);
               headers.set('ETag', etag);
               headers.set('X-Catalog-Epoch', currentEpoch);
               headers.set('Access-Control-Expose-Headers', 'ETag, X-Catalog-Epoch, X-Cache-Status, X-Sync-Cache, X-Server-Time, X-Build-Id');
 
               if (cache && cacheKey) {
+                // KNOWN_ISSUES §1.C.2: never hand `CDN-Cache-Control: no-store` to the Cache API copy.
                 const edgeHeaders = new Headers(headers);
+                edgeHeaders.delete('CDN-Cache-Control');
+                edgeHeaders.set('Cache-Control', SYNC_PUBLIC_CLIENT_CACHE_CONTROL);
                 ctx.waitUntil(cache.put(cacheKey, new Response(responseText, { status: response.status, headers: edgeHeaders })));
               }
 
@@ -1185,27 +1250,32 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
               resOut.headers.set('CF-Edge-Cache-Status', 'MISS');
               return resOut;
             }
-            return response;
+            const publicErrHeaders = new Headers(response.headers);
+            publicErrHeaders.set('Cache-Control', SYNC_PRIVATE_CACHE_CONTROL);
+            publicErrHeaders.set('CDN-Cache-Control', 'no-store');
+            publicErrHeaders.set('Vary', SYNC_VARY_HEADER);
+            return new Response(response.body, { status: response.status, headers: publicErrHeaders });
           }
 
+          // P2-7 (H4-4): the ENTIRE non-public branch (Authorization / X-Sync-Key / X-Admin-Key / X-Api-Key / ?key=)
+          // is private + no-store regardless of status or whether the credential was accepted.
           const bypassRes = await syncApi.onRequestGet(epochCtx);
+          const bypassHeaders = new Headers(bypassRes.headers);
+          bypassHeaders.set('Cache-Control', SYNC_PRIVATE_CACHE_CONTROL);
+          bypassHeaders.set('CDN-Cache-Control', 'no-store');
+          bypassHeaders.set('Vary', SYNC_VARY_HEADER);
+          bypassHeaders.set('X-Cache-Status', 'BYPASS');
           if (bypassRes.status === 200) {
             const normalizedBody = normalizeSyncUpcomingGamesJson(await bypassRes.text());
-            const headers = new Headers(bypassRes.headers);
-            if (isNoCache || authHeader || syncKeyHeader) {
-              headers.set('Cache-Control', 'no-cache, no-store, must-revalidate');
-              headers.set('X-Cache-Status', 'BYPASS');
-            }
-            headers.set('CDN-Cache-Control', 'no-store');
-            headers.set('ETag', etag);
-            headers.set('X-Catalog-Epoch', currentEpoch);
-            headers.set('Access-Control-Expose-Headers', 'ETag, X-Catalog-Epoch, X-Cache-Status, X-Server-Time, X-Build-Id');
+            bypassHeaders.set('ETag', etag);
+            bypassHeaders.set('X-Catalog-Epoch', currentEpoch);
+            bypassHeaders.set('Access-Control-Expose-Headers', 'ETag, X-Catalog-Epoch, X-Cache-Status, X-Server-Time, X-Build-Id');
             return new Response(normalizedBody, {
               status: bypassRes.status,
-              headers,
+              headers: bypassHeaders,
             });
           }
-          return bypassRes;
+          return new Response(bypassRes.body, { status: bypassRes.status, headers: bypassHeaders });
         }
 
         if (method === 'POST') {

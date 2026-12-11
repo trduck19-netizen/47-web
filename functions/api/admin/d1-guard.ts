@@ -7,7 +7,7 @@ import {
   evaluateAndApplyD1Guard,
   formatD1GuardAlertHtml,
   getD1GuardConfig,
-  getD1KillSwitchState,
+  getD1KillSwitchStateResult,
   invalidateKillSwitchIsolateCache,
   recordD1GuardAuditLog,
   saveD1GuardConfig,
@@ -42,6 +42,12 @@ const CORS_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
   'Cache-Control': 'no-store',
 };
+
+function isWorkerRunNowConfigured(env: Env): boolean {
+  const workerUrl = String(env.D1_GUARD_WORKER_URL || '').trim();
+  const workerSecret = String(env.D1_GUARD_CRON_SECRET || '').trim();
+  return Boolean(workerUrl && workerSecret.length >= 16);
+}
 
 function canManageD1Guard(auth: any): boolean {
   if (!auth?.authorized) return false;
@@ -132,17 +138,35 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const gate = await authorizeD1GuardRequest(request, env);
     if (!gate.ok) return gate.response;
 
-    const config = await getD1GuardConfig(env.D1_GUARD_KV);
-    const state = await getD1KillSwitchState(env.D1_GUARD_KV, config);
+    const configRead = await getD1GuardConfig(env.D1_GUARD_KV);
+    const stateRead = await getD1KillSwitchStateResult(env.D1_GUARD_KV, configRead.config);
     const recent_logs = await loadRecentD1GuardLogs(env.DB);
+
+    // Fail visibly on KV transport errors so the Admin card never shows a fake green STANDBY.
+    if (configRead.status === 'READ_ERROR' || stateRead.status === 'READ_ERROR') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'D1_GUARD_KV_READ_ERROR',
+          error: 'Không đọc được trạng thái Cầu Dao D1 từ KV (lỗi tạm thời). Vui lòng thử lại.',
+          config_status: configRead.status,
+          state_status: stateRead.status,
+          kv_bound: Boolean(env.D1_GUARD_KV),
+          recent_logs,
+        }),
+        { status: 503, headers: CORS_HEADERS }
+      );
+    }
 
     return new Response(
       JSON.stringify({
         success: true,
-        config,
-        state,
+        config: configRead.config,
+        state: stateRead.state,
+        config_status: configRead.status,
+        state_status: stateRead.status,
         kv_bound: Boolean(env.D1_GUARD_KV),
-        worker_configured: Boolean(env.D1_GUARD_WORKER_URL && env.D1_GUARD_CRON_SECRET),
+        worker_configured: isWorkerRunNowConfigured(env),
         recent_logs,
       }),
       { status: 200, headers: CORS_HEADERS }
@@ -173,8 +197,24 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     }
 
     const body = (await request.json().catch(() => ({}))) as any;
-    const prevConfig = await getD1GuardConfig(env.D1_GUARD_KV);
-    const prevState = await getD1KillSwitchState(env.D1_GUARD_KV, prevConfig);
+    const prevConfigRead = await getD1GuardConfig(env.D1_GUARD_KV);
+    const prevStateRead = await getD1KillSwitchStateResult(env.D1_GUARD_KV, prevConfigRead.config);
+    // P1-4: never overwrite config/state derived from a transient KV READ_ERROR default
+    // (would silently disarm FORCE_ON / reset thresholds). CORRUPT_DATA config is repairable via PUT.
+    if (prevConfigRead.status === 'READ_ERROR' || prevStateRead.status === 'READ_ERROR') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'D1_GUARD_KV_READ_ERROR',
+          error: 'Không đọc được cấu hình/trạng thái hiện tại từ KV nên đã hủy lưu để tránh ghi đè sai. Vui lòng thử lại.',
+          config_status: prevConfigRead.status,
+          state_status: prevStateRead.status,
+        }),
+        { status: 503, headers: CORS_HEADERS }
+      );
+    }
+    const prevConfig = prevConfigRead.config;
+    const prevState = prevStateRead.state;
 
     let nextEnabled = prevConfig.enabled;
     if (Object.prototype.hasOwnProperty.call(body, 'enabled')) {
@@ -249,12 +289,12 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     let nextCycleDay = prevConfig.billing_cycle_day;
     if (Object.prototype.hasOwnProperty.call(body, 'billing_cycle_day')) {
       const d = Number(body.billing_cycle_day);
-      if (!Number.isInteger(d) || d < 1 || d > 28) {
+      if (!Number.isInteger(d) || d < 1 || d > 31) {
         return new Response(
           JSON.stringify({
             success: false,
             code: 'INVALID_BILLING_CYCLE_DAY',
-            error: 'Ngày bắt đầu chu kỳ billing_cycle_day phải là số nguyên từ 1 đến 28.',
+            error: 'Ngày bắt đầu chu kỳ billing_cycle_day phải là số nguyên từ 1 đến 31 (tự kẹp theo số ngày thực của tháng).',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -278,8 +318,15 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     await saveD1GuardConfig(env.D1_GUARD_KV, nextConfig);
 
+    const nextPeriodStart = computeBillingPeriodStart(now, nextConfig.billing_cycle_day);
+    // P1-5: a different billing period restarts the usage baseline at 0 (never carry prior-period rows).
+    const samePeriod = prevState.billing_period_start === nextPeriodStart;
+    const baselineRowsRead = samePeriod ? prevState.rows_read : 0;
+    const baselineRowsWritten = samePeriod ? prevState.rows_written || 0 : 0;
+
     // Sync kill switch state immediately for explicit overrides (FORCE_ON / FORCE_OFF / disabled).
-    // In AUTO mode, preserve active flag while updating thresholds until Cron Worker evaluates usage.
+    // P2-4 (H3-5): in AUTO mode recompute instantly against the new trip threshold using the
+    // last measured rows_read of the SAME billing period (no 15-minute AUTO_PENDING_CRON_RECHECK 503).
     let nextActive = prevState.active;
     let reason = prevState.reason;
     if (!nextConfig.enabled) {
@@ -291,9 +338,16 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     } else if (nextConfig.mode === 'FORCE_ON') {
       nextActive = true;
       reason = 'MANUAL_FORCE_ON';
+    } else if (samePeriod) {
+      nextActive = baselineRowsRead >= nextConfig.trip_rows_read;
+      reason = nextActive
+        ? 'THRESHOLD_EXCEEDED'
+        : baselineRowsRead >= nextConfig.warn_rows_read
+          ? 'WARNING_BELOW_TRIP'
+          : 'AUTO_CONFIGURED';
     } else {
-      nextActive = prevState.active;
-      reason = prevState.active ? 'AUTO_PENDING_CRON_RECHECK' : 'AUTO_CONFIGURED';
+      nextActive = false;
+      reason = 'AUTO_CONFIGURED_NEW_PERIOD';
     }
 
     const transitioned =
@@ -308,9 +362,11 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       active: nextActive,
       mode: nextConfig.mode,
       reason,
+      rows_read: baselineRowsRead,
+      rows_written: baselineRowsWritten,
       warn_rows_read: nextConfig.warn_rows_read,
       trip_rows_read: nextConfig.trip_rows_read,
-      billing_period_start: computeBillingPeriodStart(now, nextConfig.billing_cycle_day),
+      billing_period_start: nextPeriodStart,
       checked_at: prevState.checked_at || nowIso,
       tripped_at:
         transitioned === 'TRIPPED'
@@ -322,8 +378,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         transitioned === 'RECOVERED' ? nowIso : prevState.recovered_at || null,
     };
 
+    // saveD1KillSwitchState() already primes the isolate cache with nextState (no redundant invalidation).
     await saveD1KillSwitchState(env.D1_GUARD_KV, nextState);
-    invalidateKillSwitchIsolateCache();
 
     await recordD1GuardAuditLog(env.DB, {
       action: 'ADMIN_UPDATE_D1_GUARD_CONFIG',
@@ -424,24 +480,43 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     let runResult: any = null;
-    if (env.D1_GUARD_WORKER_URL && env.D1_GUARD_CRON_SECRET) {
-      const targetUrl = `${env.D1_GUARD_WORKER_URL.replace(/\/+$/, '')}/run-now`;
+    const workerUrl = String(env.D1_GUARD_WORKER_URL || '').trim();
+    const workerSecret = String(env.D1_GUARD_CRON_SECRET || '').trim();
+    if (workerUrl && workerSecret && workerSecret.length < 16) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'SERVER_MISCONFIGURED',
+          error: 'D1_GUARD_CRON_SECRET phải có tối thiểu 16 ký tự.',
+        }),
+        { status: 503, headers: CORS_HEADERS }
+      );
+    }
+    if (isWorkerRunNowConfigured(env)) {
+      const targetUrl = `${workerUrl.replace(/\/+$/, '')}/run-now`;
       const workerRes = await fetch(targetUrl, {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${env.D1_GUARD_CRON_SECRET}`,
+          Authorization: `Bearer ${workerSecret}`,
           'Content-Type': 'application/json',
         },
         signal: AbortSignal.timeout(15_000),
       });
       runResult = await workerRes.json().catch(() => ({ ok: false, httpStatus: workerRes.status }));
-      if (!workerRes.ok) {
+      if (!workerRes.ok || runResult?.success === false) {
+        invalidateKillSwitchIsolateCache();
+        const failedConfigRead = await getD1GuardConfig(env.D1_GUARD_KV);
+        const failedStateRead = await getD1KillSwitchStateResult(env.D1_GUARD_KV, failedConfigRead.config);
         return new Response(
           JSON.stringify({
             success: false,
-            code: 'D1_GUARD_WORKER_CALL_FAILED',
-            error: `Worker /run-now trả HTTP ${workerRes.status}.`,
+            code: runResult?.analyticsError ? 'D1_GUARD_ANALYTICS_ERROR' : 'D1_GUARD_WORKER_CALL_FAILED',
+            error: runResult?.analyticsError
+              ? `Kiểm tra D1 thất bại: ${String(runResult.analyticsError).slice(0, 300)}`
+              : `Worker /run-now trả HTTP ${workerRes.status}.`,
             run_result: runResult,
+            config: failedConfigRead.config,
+            state: failedStateRead.state,
           }),
           { status: 502, headers: CORS_HEADERS }
         );
@@ -451,6 +526,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         trigger: 'manual_run_now',
         actorName: gate.auth.adminName || 'SUPER_ADMIN',
       });
+      if (runResult?.analyticsError) {
+        // P2-5 (H3-7): surface analytics / KV failures visibly instead of a green success toast.
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'D1_GUARD_ANALYTICS_ERROR',
+            error: `Kiểm tra D1 thất bại: ${String(runResult.analyticsError).slice(0, 300)}`,
+            run_result: runResult,
+            config: runResult.config,
+            state: runResult.state,
+          }),
+          { status: 502, headers: CORS_HEADERS }
+        );
+      }
     } else {
       return new Response(
         JSON.stringify({
@@ -463,15 +552,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     invalidateKillSwitchIsolateCache();
-    const config = await getD1GuardConfig(env.D1_GUARD_KV);
-    const state = await getD1KillSwitchState(env.D1_GUARD_KV, config);
+    const configRead = await getD1GuardConfig(env.D1_GUARD_KV);
+    const stateRead = await getD1KillSwitchStateResult(env.D1_GUARD_KV, configRead.config);
     const recent_logs = await loadRecentD1GuardLogs(env.DB);
 
     return new Response(
       JSON.stringify({
         success: true,
-        config,
-        state,
+        config: configRead.config,
+        state: stateRead.state,
+        config_status: configRead.status,
+        state_status: stateRead.status,
         run_result: runResult,
         recent_logs,
       }),

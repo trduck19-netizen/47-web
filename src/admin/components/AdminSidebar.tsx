@@ -153,6 +153,12 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 }) => {
   const { language, t } = useLanguage();
   const { brand } = useBrand();
+  // LOW-3: logo rỗng hoặc logo cũ CODE GAME (/logo.webp, /logo.png) -> biểu tượng Sàn đa ngành /mall-logo.svg
+  const rawSidebarLogo = String(brand.logoUrl || '').trim();
+  const sidebarLogoUrl =
+    !rawSidebarLogo || rawSidebarLogo === '/logo.webp' || rawSidebarLogo === '/logo.png'
+      ? '/mall-logo.svg'
+      : rawSidebarLogo;
   const [navSearch, setNavSearch] = useState('');
   const activeNavBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -525,7 +531,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         {!collapsed ? (
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 text-white shadow-md shadow-indigo-500/20 overflow-hidden">
-              <img src={brand.logoUrl || '/logo.webp'} alt={brand.brandName} className="w-full h-full object-cover" />
+              <img src={sidebarLogoUrl} alt={brand.brandName} className="w-full h-full object-cover" />
             </div>
             <div className="min-w-0">
               <p className="text-sm font-bold tracking-tight text-slate-900 dark:text-white break-words leading-snug" title={brand.brandName}>
@@ -538,7 +544,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           </div>
         ) : (
           <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 text-white shadow-md overflow-hidden">
-            <img src={brand.logoUrl || '/logo.webp'} alt={brand.brandName} className="w-full h-full object-cover" />
+            <img src={sidebarLogoUrl} alt={brand.brandName} className="w-full h-full object-cover" />
           </div>
         )}
 

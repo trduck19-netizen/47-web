@@ -58,6 +58,12 @@ interface AutomationCenterModuleProps {
 export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ onShowToast, onOpenAiCenter }) => {
   const { t } = useLanguage();
 
+  const LOCALIZED_SERVICE_IDS = ['sepay', 'telegram', 'resend', 'shipping', 'google', 'd1'];
+  const getServiceDescription = (service: AutomationService): string =>
+    LOCALIZED_SERVICE_IDS.includes(service.id)
+      ? t(`automationCenter.serviceDesc.${service.id}`)
+      : service.description;
+
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [summary, setSummary] = useState<AutomationSummary | null>(null);
@@ -237,17 +243,17 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
   return (
     <div className="w-full space-y-4 max-w-full overflow-hidden">
       {/* 1. TOP METRIC STRIP (Single-Screen First) */}
-      <div className="bg-slate-900/80 backdrop-blur border border-slate-800 rounded-xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+      <div className="bg-white dark:bg-slate-900/80 backdrop-blur border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="p-2.5 rounded-lg bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center justify-center">
             <Cpu className="w-6 h-6 animate-pulse" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-base sm:text-lg font-bold text-white">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
                 {t('automationCenter.title')}
               </h2>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                 {isLoading
                   ? t('automationCenter.checkingStatus')
                   : summary?.overallStatus === 'healthy'
@@ -255,7 +261,7 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
                   : t('automationCenter.statusDegraded')}
               </span>
             </div>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               {t('automationCenter.subtitle')}
             </p>
           </div>
@@ -263,17 +269,17 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
 
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
           {/* Active Services Badge */}
-          <div className="bg-slate-800/80 border border-slate-700/60 rounded-lg px-3 py-1.5 text-center">
-            <div className="text-[10px] uppercase font-bold text-slate-400">{t('automationCenter.activeChannels')}</div>
-            <div className="text-sm font-extrabold text-white">
-              <span className="text-emerald-400">{summary?.activeCount || 0}</span> / {summary?.totalServices || 6}
+          <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 rounded-lg px-3 py-1.5 text-center">
+            <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">{t('automationCenter.activeChannels')}</div>
+            <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+              <span className="text-emerald-600 dark:text-emerald-400">{summary?.activeCount || 0}</span> / {summary?.totalServices || 6}
             </div>
           </div>
 
           {/* Average Latency */}
-          <div className="bg-slate-800/80 border border-slate-700/60 rounded-lg px-3 py-1.5 text-center">
-            <div className="text-[10px] uppercase font-bold text-slate-400">{t('automationCenter.avgLatency')}</div>
-            <div className="text-sm font-extrabold text-cyan-400">
+          <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 rounded-lg px-3 py-1.5 text-center">
+            <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">{t('automationCenter.avgLatency')}</div>
+            <div className="text-sm font-extrabold text-cyan-600 dark:text-cyan-400">
               {summary?.averageLatencyMs ? `${summary.averageLatencyMs}ms` : '--'}
             </div>
           </div>
@@ -282,7 +288,7 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
           <button
             onClick={() => loadStatus(true)}
             disabled={isRefreshing || isLoading}
-            className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-700 transition cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 transition cursor-pointer disabled:opacity-50"
             title={t('automationCenter.refreshTitle')}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-purple-400' : ''}`} />
@@ -345,21 +351,21 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
           return (
             <div
               key={service.id}
-              className={`bg-slate-900/70 border rounded-xl p-3.5 sm:p-4 flex flex-col justify-between transition-all duration-200 shadow-sm ${
+              className={`bg-white dark:bg-slate-900 text-slate-900 dark:text-white border rounded-xl p-3.5 sm:p-4 flex flex-col justify-between transition-all duration-200 shadow-sm ${
                 service.enabled
-                  ? 'border-slate-800 hover:border-slate-700'
-                  : 'border-slate-800/50 opacity-60 bg-slate-950/40'
+                  ? 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                  : 'border-slate-200 dark:border-slate-800 opacity-60'
               }`}
             >
               <div>
                 {/* Card Top: Icon, Name & Status */}
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="p-2 rounded-lg bg-slate-800 border border-slate-700/60 shrink-0">
+                    <div className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 shrink-0">
                       {getServiceIcon(service.id)}
                     </div>
                     <div className="min-w-0">
-                      <h3 className="text-sm font-bold text-white truncate" title={service.name}>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate" title={service.name}>
                         {service.name}
                       </h3>
                       <div className="flex items-center gap-1.5 mt-0.5">
@@ -372,7 +378,7 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
                               : 'bg-rose-400'
                           }`}
                         />
-                        <span className="text-[11px] font-semibold uppercase text-slate-300">
+                        <span className="text-[11px] font-semibold uppercase text-slate-600 dark:text-slate-300">
                           {service.status === 'connected'
                             ? t('automationCenter.connected')
                             : service.status === 'configuring'
@@ -380,7 +386,7 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
                             : t('automationCenter.disconnected')}
                         </span>
                         {service.latencyMs !== undefined && (
-                          <span className="text-[10px] text-cyan-400 font-mono">
+                          <span className="text-[10px] text-cyan-600 dark:text-cyan-400 font-mono">
                             • {service.latencyMs}ms
                           </span>
                         )}
@@ -393,7 +399,7 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
                     onClick={() => handleToggleService(service)}
                     disabled={isToggling}
                     className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                      service.enabled ? 'bg-purple-600' : 'bg-slate-700'
+                      service.enabled ? 'bg-purple-600' : 'bg-slate-300 dark:bg-slate-700'
                     }`}
                     title={service.enabled ? t('automationCenter.disableService') : t('automationCenter.enableService')}
                   >
@@ -406,23 +412,23 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
                 </div>
 
                 {/* Description */}
-                <p className="text-xs text-slate-400 line-clamp-2 mb-3 min-h-[32px]">
-                  {service.description}
+                <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 mb-3 min-h-[32px]">
+                  {getServiceDescription(service)}
                 </p>
 
                 {/* Masked Secret Key / Identity Preview */}
                 {service.maskedKey ? (
-                  <div className="bg-slate-950/60 border border-slate-800 rounded-lg px-2.5 py-1.5 mb-3 flex items-center justify-between text-xs">
-                    <span className="text-slate-400 font-mono text-[11px] flex items-center gap-1.5">
+                  <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 mb-3 flex items-center justify-between text-xs">
+                    <span className="text-slate-600 dark:text-slate-400 font-mono text-[11px] flex items-center gap-1.5">
                       <Lock className="w-3 h-3 text-slate-500" />
                       {service.maskedKey}
                     </span>
-                    <span className="text-[10px] text-slate-400 bg-slate-800 px-1.5 py-0.2 rounded font-semibold">
+                    <span className="text-[10px] text-slate-600 dark:text-slate-400 bg-slate-200 dark:bg-slate-800 px-1.5 py-0.2 rounded font-semibold">
                       {t('automationCenter.secured')}
                     </span>
                   </div>
                 ) : (
-                  <div className="bg-slate-950/40 border border-dashed border-slate-800 rounded-lg px-2.5 py-1.5 mb-3 text-xs text-slate-400 italic">
+                  <div className="bg-slate-50 dark:bg-slate-950/40 border border-dashed border-slate-300 dark:border-slate-800 rounded-lg px-2.5 py-1.5 mb-3 text-xs text-slate-500 dark:text-slate-400 italic">
                     {service.id === 'd1'
                       ? t('automationCenter.d1Binding')
                       : t('automationCenter.noKeyConfigured')}
@@ -434,8 +440,8 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
                   <div
                     className={`mb-3 p-2 rounded-lg text-xs flex items-start gap-2 border ${
                       result.success
-                        ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300'
-                        : 'bg-rose-500/10 border-rose-500/20 text-rose-300'
+                        ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-rose-500/10 border-rose-500/20 text-rose-700 dark:text-rose-300'
                     }`}
                   >
                     {result.success ? (
@@ -456,11 +462,11 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
               </div>
 
               {/* Card Footer: Buttons */}
-              <div className="flex items-center gap-2 pt-2 border-t border-slate-800/80">
+              <div className="flex items-center gap-2 pt-2 border-t border-slate-200 dark:border-slate-800/80">
                 <button
                   onClick={() => handleTestService(service.id)}
                   disabled={isTesting || !service.enabled}
-                  className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 py-1.5 px-2.5 rounded-lg text-xs font-semibold border border-slate-700/80 flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-40"
+                  className="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 py-1.5 px-2.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700/80 flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-40"
                 >
                   <Play className={`w-3 h-3 ${isTesting ? 'animate-spin text-purple-400' : 'text-slate-400'}`} />
                   <span>{isTesting ? t('automationCenter.testing') : t('automationCenter.testConnection')}</span>
@@ -468,7 +474,7 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
 
                 <button
                   onClick={() => setSelectedServiceForConfig(service)}
-                  className="bg-slate-800/70 hover:bg-slate-700 text-slate-300 py-1.5 px-3 rounded-lg text-xs font-semibold border border-slate-700 flex items-center justify-center gap-1 transition cursor-pointer"
+                  className="bg-white dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 py-1.5 px-3 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-1 transition cursor-pointer"
                   title={t('automationCenter.viewParams')}
                 >
                   <SlidersHorizontal className="w-3 h-3 text-slate-400" />
@@ -486,21 +492,21 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
       {/* 3. MODAL SERVICE DETAILS & PARAMETERS */}
       {selectedServiceForConfig && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden divide-y divide-slate-800">
+          <div className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden divide-y divide-slate-200 dark:divide-slate-800">
             {/* Modal Header */}
             <div className="p-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-lg bg-slate-800 border border-slate-700">
+                <div className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                   {getServiceIcon(selectedServiceForConfig.id)}
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-white">{selectedServiceForConfig.name}</h3>
-                  <p className="text-xs text-slate-400">{t('automationCenter.modalSubtitle')}</p>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">{selectedServiceForConfig.name}</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">{t('automationCenter.modalSubtitle')}</p>
                 </div>
               </div>
               <button
                 onClick={() => setSelectedServiceForConfig(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -509,14 +515,14 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
             {/* Modal Body */}
             <div className="p-4 space-y-3 max-h-[70vh] overflow-y-auto">
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-400 uppercase">{t('automationCenter.modalStatus')}</label>
-                <div className="flex items-center gap-2 p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
+                <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">{t('automationCenter.modalStatus')}</label>
+                <div className="flex items-center gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800">
                   <span
                     className={`w-2 h-2 rounded-full ${
                       selectedServiceForConfig.status === 'connected' ? 'bg-emerald-400' : 'bg-rose-400'
                     }`}
                   />
-                  <span className="text-xs font-semibold text-white uppercase">
+                  <span className="text-xs font-semibold text-slate-900 dark:text-white uppercase">
                     {selectedServiceForConfig.status === 'connected'
                       ? t('automationCenter.modalConnectedOp')
                       : t('automationCenter.modalNotConnected')}
@@ -525,16 +531,16 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-400 uppercase">{t('automationCenter.modalActiveKey')}</label>
-                <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 font-mono text-xs text-slate-300">
+                <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">{t('automationCenter.modalActiveKey')}</label>
+                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 font-mono text-xs text-slate-700 dark:text-slate-300">
                   {selectedServiceForConfig.maskedKey || t('automationCenter.modalEnvFallback')}
                 </div>
               </div>
 
               {selectedServiceForConfig.details && Object.keys(selectedServiceForConfig.details).length > 0 && (
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-400 uppercase">{t('automationCenter.modalRuntimeDetails')}</label>
-                  <pre className="p-3 rounded-lg bg-slate-950/90 border border-slate-800 text-[11px] font-mono text-slate-300 overflow-x-auto">
+                  <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">{t('automationCenter.modalRuntimeDetails')}</label>
+                  <pre className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 text-[11px] font-mono text-slate-700 dark:text-slate-300 overflow-x-auto">
                     {JSON.stringify(selectedServiceForConfig.details, null, 2)}
                   </pre>
                 </div>
@@ -542,7 +548,7 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
             </div>
 
             {/* Modal Footer */}
-            <div className="p-3 sm:p-4 bg-slate-950/50 flex items-center justify-between">
+            <div className="p-3 sm:p-4 bg-slate-50 dark:bg-slate-950/50 flex items-center justify-between">
               <button
                 onClick={() => handleTestService(selectedServiceForConfig.id)}
                 disabled={Boolean(testingServiceId)}
@@ -554,7 +560,7 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
 
               <button
                 onClick={() => setSelectedServiceForConfig(null)}
-                className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-lg text-xs font-semibold border border-slate-700 transition cursor-pointer"
+                className="bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 px-4 py-2 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 transition cursor-pointer"
               >
                 {t('automationCenter.close')}
               </button>

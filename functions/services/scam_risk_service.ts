@@ -984,12 +984,13 @@ export async function assessShopRisk(params: {
   const nowMs = Date.parse(nowIso) || Date.now();
   const computedBy = params.computedBy || 'REALTIME';
 
+  // P1-8 (H2-1): Never swallow D1 read errors on sellers / shop_identifier_links into empty results;
+  // fail closed by propagating read errors so auto-approve cannot proceed with incomplete scam data.
   const [sellerRow, prevAssessment, activeLinksRes] = await Promise.all([
     params.db
       .prepare('SELECT id, name, status, fraud_banned, reject_reason FROM sellers WHERE id = ? AND deleted_at IS NULL LIMIT 1')
       .bind(params.sellerId)
-      .first<any>()
-      .catch(() => null),
+      .first<any>(),
     params.db
       .prepare('SELECT risk_score, risk_tier, hard_block_reason FROM shop_risk_assessments WHERE seller_id = ? LIMIT 1')
       .bind(params.sellerId)
@@ -998,8 +999,7 @@ export async function assessShopRisk(params: {
     params.db
       .prepare('SELECT * FROM shop_identifier_links WHERE seller_id = ? AND is_active = 1')
       .bind(params.sellerId)
-      .all<any>()
-      .catch(() => ({ results: [] as any[] })),
+      .all<any>(),
   ]);
 
   const activeLinks = activeLinksRes?.results || [];
@@ -1038,8 +1038,7 @@ export async function assessShopRisk(params: {
           LIMIT 1
         `)
         .bind(idHash, idType, params.sellerId)
-        .first<any>()
-        .catch(() => null);
+        .first<any>();
 
       if (banMatch?.seller_id) {
         internalBanFlag = true;
@@ -1057,12 +1056,12 @@ export async function assessShopRisk(params: {
     }
 
     // Kiểm tra tín hiệu cộng đồng / nguồn chính thống chỉ trên định danh is_active = 1 và chưa bị EXPIRED
+    // P1-8 (H2-1): Never swallow D1 read errors on scam_identifier_reports or risk_admin_overrides!
     const [reportsRes, overridesRes] = await Promise.all([
       params.db
         .prepare("SELECT * FROM scam_identifier_reports WHERE id_hash = ? AND id_type = ? AND COALESCE(status, 'REPORTED') != 'EXPIRED'")
         .bind(idHash, idType)
-        .all<any>()
-        .catch(() => ({ results: [] as any[] })),
+        .all<any>(),
       params.db
         .prepare(`
           SELECT shop_id, source, cleared_report_count
@@ -1070,8 +1069,7 @@ export async function assessShopRisk(params: {
           WHERE (shop_id = ? OR shop_id = '*') AND id_hash = ? AND id_type = ? AND action = 'CLEARED'
         `)
         .bind(params.sellerId, idHash, idType)
-        .all<{ shop_id: string; source: string; cleared_report_count: number }>()
-        .catch(() => ({ results: [] as Array<{ shop_id: string; source: string; cleared_report_count: number }> })),
+        .all<{ shop_id: string; source: string; cleared_report_count: number }>(),
     ]);
 
     const rawReports = reportsRes?.results || [];
@@ -1500,6 +1498,8 @@ export async function syncSellerPaymentIdentifiersAndAssess(params: {
   pepper_salt_configured: boolean;
   assessment?: ShopRiskAssessmentResult;
   skipped_reason?: string;
+  linked_bank_account?: boolean;
+  linked_contact_phone?: boolean;
 }> {
   if (!isPepperSaltConfigured(params.env)) {
     await recordRiskDecisionLog(params.db, {
@@ -1509,14 +1509,22 @@ export async function syncSellerPaymentIdentifiersAndAssess(params: {
       eventType: 'SCORING_SKIPPED_NO_PEPPER',
       details: { link_source: params.linkSource },
     }).catch(() => {});
-    return { ok: false, pepper_salt_configured: false, skipped_reason: 'PEPPER_SALT_NOT_CONFIGURED' };
+    return {
+      ok: false,
+      pepper_salt_configured: false,
+      skipped_reason: 'PEPPER_SALT_NOT_CONFIGURED',
+      linked_bank_account: false,
+      linked_contact_phone: false,
+    };
   }
 
   const pepperSalt = requirePepperSalt(params.env);
   const nowIso = new Date().toISOString();
+  let linkedBankAccount = false;
+  let linkedContactPhone = false;
 
   if (params.bankAccount && params.bankAccount.trim()) {
-    await linkShopIdentifier({
+    const bankLinkRes = await linkShopIdentifier({
       db: params.db,
       pepperSalt,
       sellerId: params.sellerId,
@@ -1526,10 +1534,11 @@ export async function syncSellerPaymentIdentifiersAndAssess(params: {
       linkSource: params.linkSource,
       nowIso,
     });
+    linkedBankAccount = Boolean(bankLinkRes.linked);
   }
 
   if (params.contactPhone && params.contactPhone.trim()) {
-    await linkShopIdentifier({
+    const phoneLinkRes = await linkShopIdentifier({
       db: params.db,
       pepperSalt,
       sellerId: params.sellerId,
@@ -1538,6 +1547,7 @@ export async function syncSellerPaymentIdentifiersAndAssess(params: {
       linkSource: params.linkSource,
       nowIso,
     });
+    linkedContactPhone = Boolean(phoneLinkRes.linked);
   }
 
   let emailToLink = String(params.contactEmail || '').trim();
@@ -1571,7 +1581,13 @@ export async function syncSellerPaymentIdentifiersAndAssess(params: {
     holdShopIfBlocked: true,
   });
 
-  return { ok: true, pepper_salt_configured: true, assessment };
+  return {
+    ok: true,
+    pepper_salt_configured: true,
+    assessment,
+    linked_bank_account: linkedBankAccount,
+    linked_contact_phone: linkedContactPhone,
+  };
 }
 
 // ==================== CSV IMPORT (MAX 5,000 ROWS, BATCH 500) ====================

@@ -3,6 +3,7 @@ import { ensureMarketplaceSchema, logAdminAudit } from '../../services/d1_servic
 import {
   evaluateAdminHolidayGate,
   getMarketplaceConfig,
+  getMarketplaceConfigStrict,
   resolveEffectiveStorefrontPresetId,
 } from '../../services/marketplace_service';
 import { verifyStoreApiAccess } from '../../services/store_api_service';
@@ -296,36 +297,64 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 1. Kiểm tra 1 shop / 1 member
+    const cleanName = name.trim();
+    const cleanPhone = contact_phone ? String(contact_phone).trim() : null;
+    const cleanBankName = bank_name ? String(bank_name).trim() : null;
+    const cleanBankAccount = bank_account ? String(bank_account).trim() : null;
+    const cleanBankAccountName = bank_account_name ? String(bank_account_name).trim() : null;
+    const cleanDesc = description ? String(description).trim() : null;
+    const cleanSupportHours = support_hours ? String(support_hours).trim() : '08:00 - 22:00';
+    const cleanWarranty = warranty_policy ? String(warranty_policy).trim() : null;
+    const cleanRefund = refund_policy ? String(refund_policy).trim() : null;
+
+    // 1. P1-10 (H2-3): Kiểm tra 1 shop / 1 member (gồm cả bản ghi đã xóa mềm / SUSPENDED)
+    // Chỉ cho phép nộp lại khi hồ sơ trước ở trạng thái REJECTED chưa xóa mềm; mọi trạng thái khác trả 403.
     const existingOwnShop = await env.DB
-      .prepare("SELECT id, status, reject_reason FROM sellers WHERE owner_member_id = ? AND deleted_at IS NULL LIMIT 1")
+      .prepare('SELECT id, status, reject_reason, deleted_at FROM sellers WHERE owner_member_id = ? LIMIT 1')
       .bind(member.id)
       .first<any>();
 
     if (existingOwnShop) {
-      if (existingOwnShop.status === 'PENDING') {
+      const ownStatus = String(existingOwnShop.status || '').toUpperCase();
+      if (existingOwnShop.deleted_at || ownStatus !== 'REJECTED') {
+        const reasonMsg =
+          ownStatus === 'PENDING'
+            ? 'Hồ sơ gian hàng của bạn đang chờ quản trị viên duyệt.'
+            : ownStatus === 'TRIAL' || ownStatus === 'ACTIVE'
+              ? 'Mỗi thành viên chỉ được sở hữu 1 gian hàng duy nhất.'
+              : ownStatus === 'SUSPENDED' || ownStatus === 'BANNED'
+                ? 'Gian hàng của bạn đang bị tạm khóa/đình chỉ, không thể tự mở khóa bằng đăng ký lại.'
+                : 'Không thể đăng ký lại gian hàng với trạng thái hiện tại.';
         return new Response(
-          JSON.stringify({ success: false, error: 'Hồ sơ gian hàng của bạn đang chờ quản trị viên duyệt.' }),
-          { status: 409, headers: CORS_HEADERS }
-        );
-      }
-      if (existingOwnShop.status === 'TRIAL' || existingOwnShop.status === 'ACTIVE') {
-        return new Response(
-          JSON.stringify({ success: false, error: 'Mỗi thành viên chỉ được sở hữu 1 gian hàng duy nhất.' }),
-          { status: 409, headers: CORS_HEADERS }
+          JSON.stringify({
+            success: false,
+            code: 'SELLER_REAPPLY_FORBIDDEN',
+            error: reasonMsg,
+          }),
+          { status: 403, headers: CORS_HEADERS }
         );
       }
     }
 
-    // 2. Kiểm tra trùng slug hoặc tên với shop khác
+    // 2. P1-10 (H2-3): Kiểm tra trùng slug trên TOÀN BẢNG (kể cả deleted_at IS NOT NULL do UNIQUE(slug))
+    // và trùng tên trên các gian hàng đang hoạt động
     const conflictCheck = await env.DB
-      .prepare("SELECT id FROM sellers WHERE (slug = ? OR name = ?) AND id != COALESCE(?, '') AND deleted_at IS NULL LIMIT 1")
-      .bind(cleanSlug, name.trim(), existingOwnShop?.id || null)
+      .prepare(
+        `SELECT id FROM sellers
+         WHERE (slug = ? OR (LOWER(TRIM(name)) = LOWER(?) AND deleted_at IS NULL))
+           AND id != COALESCE(?, '')
+         LIMIT 1`
+      )
+      .bind(cleanSlug, cleanName, existingOwnShop?.id || null)
       .first<any>();
 
     if (conflictCheck) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Tên gian hàng hoặc đường dẫn (slug) đã được người khác sử dụng.' }),
+        JSON.stringify({
+          success: false,
+          code: 'SELLER_SLUG_OR_NAME_CONFLICT',
+          error: 'Tên gian hàng hoặc đường dẫn (slug) đã được người khác sử dụng.',
+        }),
         { status: 409, headers: CORS_HEADERS }
       );
     }
@@ -333,9 +362,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // 3. Kiểm tra số tài khoản ngân hàng trùng nếu có nhập
     if (
       auth.authSource === 'USER_API_KEY' &&
-      ((bank_name && String(bank_name).trim()) ||
-        (bank_account && String(bank_account).trim()) ||
-        (bank_account_name && String(bank_account_name).trim()))
+      (cleanBankName || cleanBankAccount || cleanBankAccountName)
     ) {
       return new Response(
         JSON.stringify({
@@ -347,15 +374,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    if (bank_account && bank_account.trim()) {
+    if (cleanBankAccount) {
       const bankConflict = await env.DB
-        .prepare("SELECT id FROM sellers WHERE bank_account = ? AND id != COALESCE(?, '') AND deleted_at IS NULL LIMIT 1")
-        .bind(bank_account.trim(), existingOwnShop?.id || null)
+        .prepare(
+          `SELECT id FROM sellers
+           WHERE TRIM(COALESCE(bank_account, '')) = ?
+             AND id != COALESCE(?, '')
+             AND deleted_at IS NULL
+           LIMIT 1`
+        )
+        .bind(cleanBankAccount, existingOwnShop?.id || null)
         .first<any>();
 
       if (bankConflict) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Số tài khoản ngân hàng này đã được liên kết với một gian hàng khác.' }),
+          JSON.stringify({
+            success: false,
+            code: 'SELLER_BANK_ACCOUNT_CONFLICT',
+            error: 'Số tài khoản ngân hàng này đã được liên kết với một gian hàng khác.',
+          }),
           { status: 409, headers: CORS_HEADERS }
         );
       }
@@ -364,58 +401,161 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const isFirstTimeRegistration = !existingOwnShop;
     const sellerId = existingOwnShop?.id || `sel_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
+    const bankAccountKey = cleanBankAccount || '';
 
-    if (existingOwnShop) {
-      // Cập nhật lại hồ sơ nộp lại
-      await env.DB
-        .prepare(`
-          UPDATE sellers
-          SET name = ?, slug = ?, contact_phone = ?, bank_name = ?, bank_account = ?, bank_account_name = ?,
-              description = ?, support_hours = ?, warranty_policy = ?, refund_policy = ?,
-              status = 'PENDING', reject_reason = NULL, request_info_note = NULL, updated_at = ?
-          WHERE id = ?
-        `)
-        .bind(
-          name.trim(),
-          cleanSlug,
-          contact_phone?.trim() || null,
-          bank_name?.trim() || null,
-          bank_account?.trim() || null,
-          bank_account_name?.trim() || null,
-          description?.trim() || null,
-          support_hours?.trim() || '08:00 - 22:00',
-          warranty_policy?.trim() || null,
-          refund_policy?.trim() || null,
-          nowIso,
-          sellerId
-        )
-        .run();
-    } else {
-      await env.DB
-        .prepare(`
-          INSERT INTO sellers (
-            id, owner_member_id, name, slug, contact_phone, bank_name, bank_account, bank_account_name,
-            description, support_hours, warranty_policy, refund_policy, status, reputation_score, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?)
-        `)
-        .bind(
-          sellerId,
-          member.id,
-          name.trim(),
-          cleanSlug,
-          contact_phone?.trim() || null,
-          bank_name?.trim() || null,
-          bank_account?.trim() || null,
-          bank_account_name?.trim() || null,
-          description?.trim() || null,
-          support_hours?.trim() || '08:00 - 22:00',
-          warranty_policy?.trim() || null,
-          refund_policy?.trim() || null,
-          SELLER_INITIAL_REPUTATION,
-          nowIso,
-          nowIso
-        )
-        .run();
+    // P1-10 (H2-3) & P2-2 (H2-4): Atomic db.batch() with entry/exit bad_invariant guards
+    // (KNOWN_ISSUES §1.A.3) blocking concurrent duplicate owner_member_id, slug, name, or active bank_account,
+    // and clearing stale approval_mode / auto_approved_* metadata on REJECTED resubmission.
+    const registrationBatch: D1PreparedStatement[] = existingOwnShop
+      ? [
+          env.DB
+            .prepare(
+              `SELECT CASE
+                 WHEN EXISTS (
+                   SELECT 1 FROM sellers
+                   WHERE id = ? AND owner_member_id = ? AND status = 'REJECTED' AND deleted_at IS NULL
+                 )
+                 AND NOT EXISTS (SELECT 1 FROM sellers WHERE slug = ? AND id != ?)
+                 AND NOT EXISTS (SELECT 1 FROM sellers WHERE LOWER(TRIM(name)) = LOWER(?) AND deleted_at IS NULL AND id != ?)
+                 AND (? = '' OR NOT EXISTS (
+                   SELECT 1 FROM sellers
+                   WHERE TRIM(COALESCE(bank_account, '')) = ? AND deleted_at IS NULL AND id != ?
+                 ))
+                 THEN 1
+                 ELSE json('{"bad_invariant')
+               END`
+            )
+            .bind(
+              sellerId,
+              member.id,
+              cleanSlug,
+              sellerId,
+              cleanName,
+              sellerId,
+              bankAccountKey,
+              bankAccountKey,
+              sellerId
+            ),
+          env.DB
+            .prepare(
+              `UPDATE sellers
+               SET name = ?, slug = ?, contact_phone = ?, bank_name = ?, bank_account = ?, bank_account_name = ?,
+                   description = ?, support_hours = ?, warranty_policy = ?, refund_policy = ?,
+                   status = 'PENDING',
+                   approval_mode = NULL,
+                   auto_approved_at = NULL,
+                   auto_approved_risk_score = NULL,
+                   reject_reason = NULL,
+                   request_info_note = NULL,
+                   updated_at = ?
+               WHERE id = ? AND owner_member_id = ? AND status = 'REJECTED' AND deleted_at IS NULL`
+            )
+            .bind(
+              cleanName,
+              cleanSlug,
+              cleanPhone,
+              cleanBankName,
+              cleanBankAccount,
+              cleanBankAccountName,
+              cleanDesc,
+              cleanSupportHours,
+              cleanWarranty,
+              cleanRefund,
+              nowIso,
+              sellerId,
+              member.id
+            ),
+          env.DB
+            .prepare(
+              `SELECT CASE
+                 WHEN EXISTS (
+                   SELECT 1 FROM sellers
+                   WHERE id = ? AND owner_member_id = ? AND status = 'PENDING' AND slug = ? AND updated_at = ?
+                     AND approval_mode IS NULL AND auto_approved_at IS NULL AND auto_approved_risk_score IS NULL
+                 )
+                 AND (? = '' OR (
+                   SELECT COUNT(*) FROM sellers
+                   WHERE TRIM(COALESCE(bank_account, '')) = ? AND deleted_at IS NULL
+                 ) = 1)
+                 THEN 1
+                 ELSE json('{"bad_invariant')
+               END`
+            )
+            .bind(sellerId, member.id, cleanSlug, nowIso, bankAccountKey, bankAccountKey),
+        ]
+      : [
+          env.DB
+            .prepare(
+              `SELECT CASE
+                 WHEN NOT EXISTS (SELECT 1 FROM sellers WHERE owner_member_id = ?)
+                 AND NOT EXISTS (SELECT 1 FROM sellers WHERE slug = ?)
+                 AND NOT EXISTS (SELECT 1 FROM sellers WHERE LOWER(TRIM(name)) = LOWER(?) AND deleted_at IS NULL)
+                 AND (? = '' OR NOT EXISTS (
+                   SELECT 1 FROM sellers
+                   WHERE TRIM(COALESCE(bank_account, '')) = ? AND deleted_at IS NULL
+                 ))
+                 THEN 1
+                 ELSE json('{"bad_invariant')
+               END`
+            )
+            .bind(member.id, cleanSlug, cleanName, bankAccountKey, bankAccountKey),
+          env.DB
+            .prepare(
+              `INSERT INTO sellers (
+                 id, owner_member_id, name, slug, contact_phone, bank_name, bank_account, bank_account_name,
+                 description, support_hours, warranty_policy, refund_policy, status, reputation_score, created_at, updated_at
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?)`
+            )
+            .bind(
+              sellerId,
+              member.id,
+              cleanName,
+              cleanSlug,
+              cleanPhone,
+              cleanBankName,
+              cleanBankAccount,
+              cleanBankAccountName,
+              cleanDesc,
+              cleanSupportHours,
+              cleanWarranty,
+              cleanRefund,
+              SELLER_INITIAL_REPUTATION,
+              nowIso,
+              nowIso
+            ),
+          env.DB
+            .prepare(
+              `SELECT CASE
+                 WHEN EXISTS (
+                   SELECT 1 FROM sellers
+                   WHERE id = ? AND owner_member_id = ? AND status = 'PENDING' AND slug = ?
+                 )
+                 AND (? = '' OR (
+                   SELECT COUNT(*) FROM sellers
+                   WHERE TRIM(COALESCE(bank_account, '')) = ? AND deleted_at IS NULL
+                 ) = 1)
+                 THEN 1
+                 ELSE json('{"bad_invariant')
+               END`
+            )
+            .bind(sellerId, member.id, cleanSlug, bankAccountKey, bankAccountKey),
+        ];
+
+    try {
+      await env.DB.batch(registrationBatch);
+    } catch (batchErr: any) {
+      const errMsg = String(batchErr?.message || batchErr || '');
+      if (/malformed JSON|bad_invariant|UNIQUE constraint failed/i.test(errMsg)) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'SELLER_REGISTRATION_CONFLICT',
+            error: 'Thông tin đăng ký gian hàng (đường dẫn slug, tên shop, chủ sở hữu hoặc số tài khoản ngân hàng) bị trùng lặp hoặc thay đổi đồng thời.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      throw batchErr;
     }
 
     // Ghi audit log
@@ -424,16 +564,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       actorEmail: member.email,
       action: 'SELLER_REGISTER',
       targetId: sellerId,
-      details: { name: name.trim(), slug: cleanSlug },
+      details: { name: cleanName, slug: cleanSlug },
     });
 
     const riskSync = await syncSellerPaymentIdentifiersAndAssess({
       db: env.DB,
       env: env as any,
       sellerId,
-      bankName: bank_name?.trim() || null,
-      bankAccount: bank_account?.trim() || null,
-      contactPhone: contact_phone?.trim() || null,
+      bankName: cleanBankName,
+      bankAccount: cleanBankAccount,
+      contactPhone: cleanPhone,
       linkSource: 'SELLER_REGISTER',
       actorId: member.id,
       actorName: member.username || member.email,
@@ -443,8 +583,26 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     let finalApprovalMode: 'AUTO' | null = null;
     let autoApprovedAt: string | null = null;
 
-    if (isFirstTimeRegistration) {
-      const marketplaceCfg = await getMarketplaceConfig(env.DB);
+    // P1-8 (H2-1): Block auto-approve unless:
+    // (1) First-time registration (not REJECTED resubmission)
+    // (2) Authenticated via Web SESSION (NEVER USER_API_KEY)
+    // (3) Non-empty normalized bank_name, bank_account, and contact_phone were provided AND linked
+    // (4) Marketplace config read strictly succeeded with auto_approve_seller_enabled === true
+    // (5) Scam risk engine completed with zero read errors and SAFE risk_score === 0
+    const hasRequiredAutoApproveIdentity = Boolean(
+      auth.authSource !== 'USER_API_KEY' &&
+      cleanBankName &&
+      cleanBankName.length >= 2 &&
+      cleanBankAccount &&
+      cleanPhone &&
+      riskSync?.ok === true &&
+      riskSync?.linked_bank_account === true &&
+      riskSync?.linked_contact_phone === true
+    );
+
+    if (isFirstTimeRegistration && hasRequiredAutoApproveIdentity) {
+      const cfgRead = await getMarketplaceConfigStrict(env.DB);
+      const marketplaceCfg = cfgRead.ok ? cfgRead.config : null;
       const assessment = riskSync?.ok === true ? riskSync.assessment : null;
       const isRiskSafeZero = Boolean(
         assessment &&
@@ -454,7 +612,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         !assessment.held_pending
       );
 
-      if (marketplaceCfg.auto_approve_seller_enabled === true && isRiskSafeZero) {
+      if (marketplaceCfg?.auto_approve_seller_enabled === true && isRiskSafeZero) {
         const targetStatus: 'TRIAL' | 'ACTIVE' =
           marketplaceCfg.auto_approve_seller_target_status === 'ACTIVE' ? 'ACTIVE' : 'TRIAL';
         const approvedNowIso = new Date().toISOString();
@@ -495,7 +653,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             targetId: sellerId,
             details: {
               seller_id: sellerId,
-              seller_name: name.trim(),
+              seller_name: cleanName,
               slug: cleanSlug,
               target_status: targetStatus,
               risk_score: riskScoreVal,
@@ -545,8 +703,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       { status: 201, headers: CORS_HEADERS }
     );
   } catch (err: any) {
+    const rawErrMsg = String(err?.message || '');
+    if (/UNIQUE constraint failed|bad_invariant|malformed JSON/i.test(rawErrMsg)) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'SELLER_REGISTRATION_CONFLICT',
+          error: 'Thông tin đăng ký gian hàng bị trùng lặp. Vui lòng kiểm tra lại đường dẫn (slug), tên shop hoặc số tài khoản.',
+        }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, code: 'SELLER_REGISTER_ERROR', error: 'Lỗi hệ thống khi xử lý đăng ký gian hàng.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

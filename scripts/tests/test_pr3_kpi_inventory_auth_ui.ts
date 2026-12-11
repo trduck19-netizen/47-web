@@ -695,21 +695,30 @@ async function main() {
     assert.equal(dataSuper.capabilities.canCreateAdminFull, true);
   });
 
-  await test('B4.2: Public GET /api/sync with invalid key omits private fields while protected POST /api/sync rejects with 401/403', async () => {
+  await test('B4.2: Public GET /api/sync omits private fields while invalid explicit keys reject with 401/403 on GET & POST', async () => {
     const { db, raw } = createInMemoryD1();
     raw.prepare(`INSERT INTO members (id, username, email, role, status) VALUES (?, ?, ?, ?, 'ACTIVE')`)
       .run('mem_priv_1', 'privuser', 'priv@example.com', 'MEMBER');
     raw.prepare(`INSERT INTO orders (id, status, total_amount) VALUES (?, 'COMPLETED', 50000)`).run('ord_priv_1');
 
     const env = { DB: db, ADMIN_API_KEY: MASTER_KEY, JWT_SECRET };
-    const pubRes = await getSync(makeCtx(new Request('https://universal-mall-shop.pages.dev/api/sync', {
-      headers: { 'X-Sync-Key': 'invalid_bad_key_1234567890' },
-    }), env));
+    // Unauthenticated public GET /api/sync returns 200 without private fields
+    const pubRes = await getSync(makeCtx(new Request('https://universal-mall-shop.pages.dev/api/sync'), env));
     assert.equal(pubRes.status, 200);
     const pubData: any = await pubRes.json();
     assert.equal(pubData.members, undefined);
     assert.equal(pubData.orders, undefined);
     assert.equal(pubData.transactions, undefined);
+
+    // P1-2 (H4-2): explicit invalid X-Sync-Key on GET /api/sync fails closed with 401/403 before catalog D1 reads
+    const badGetRes = await getSync(makeCtx(new Request('https://universal-mall-shop.pages.dev/api/sync', {
+      headers: { 'X-Sync-Key': 'invalid_bad_key_1234567890' },
+    }), env));
+    assert.ok(badGetRes.status === 401 || badGetRes.status === 403, `Expected 401/403 on bad GET /api/sync, got ${badGetRes.status}`);
+    const badGetData: any = await badGetRes.json();
+    assert.equal(badGetData.members, undefined);
+    assert.equal(badGetData.orders, undefined);
+    assert.equal(badGetData.transactions, undefined);
 
     const postRes = await postSync(makeCtx(new Request('https://universal-mall-shop.pages.dev/api/sync', {
       method: 'POST',

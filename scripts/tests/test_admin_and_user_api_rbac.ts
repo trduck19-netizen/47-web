@@ -64,6 +64,7 @@ import * as tempTokenApi from '../../functions/api/admin/temporary-token';
 import * as freeCodesApi from '../../functions/api/admin/free-codes/index';
 import * as utilitiesApi from '../../functions/api/admin/utilities/index';
 import * as platformLeadIdApi from '../../functions/api/platform-leads/[id]';
+import * as sellerConfigApi from '../../functions/api/admin/seller-config';
 
 import * as userAiKeysIndexApi from '../../functions/api/user/ai-keys/index';
 import * as userAiKeysIdApi from '../../functions/api/user/ai-keys/[id]';
@@ -2770,6 +2771,103 @@ async function main() {
     // Cleanup test balance & tx in isolated sqlite harness
     sqlite.prepare("UPDATE members SET balance = ? WHERE id = 'usr_s60_member'").run(balBefore);
     sqlite.prepare('DELETE FROM wallet_transactions WHERE id = ?').run(expectedWalletTxId);
+  });
+
+  await step('P1-9a: Hardcoded key_system_master ID never auto-elevates to OWNER_MASTER when scope is downgraded to MARKETPLACE_MANAGE', async () => {
+    const downgradedRaw = 'wcg_s60_downgraded_master_id_key_0000000001';
+    const downgradedHash = await computeSha256(downgradedRaw);
+    const prevMasterRow: any = sqlite
+      .prepare("SELECT * FROM mission_ai_api_keys WHERE id = 'key_system_master'")
+      .get();
+    sqlite.prepare("DELETE FROM mission_ai_api_keys WHERE id = 'key_system_master'").run();
+    sqlite
+      .prepare(
+        `INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, raw_key, is_active, created_at)
+         VALUES ('key_system_master', 'Downgraded System Master', ?, 'wcg_s60_do••••', 'MARKETPLACE_MANAGE', '', 1, datetime('now'))`
+      )
+      .run(downgradedHash);
+
+    try {
+      // 1. verifyAdminAuth for MARKETPLACE_MANAGE must NOT elevate to OWNER_MASTER / FULL
+      const authMp = await verifyAdminAuth(
+        new Request('https://admin-universal-mall.pages.dev/api/admin/seller-config', {
+          headers: { 'X-Api-Key': downgradedRaw },
+        }),
+        env,
+        'MARKETPLACE_MANAGE'
+      );
+      assert.equal(authMp.authorized, true);
+      assert.equal(authMp.adminRole, 'API_KEY', 'Downgraded key_system_master must NOT get OWNER_MASTER');
+      assert.equal(authMp.isSuperAdminOwner, false, 'Downgraded key_system_master must NOT get isSuperAdminOwner=true');
+      assert.equal(authMp.scope, 'MARKETPLACE_MANAGE');
+
+      // 2. verifyAdminAuth for Tier-0 SYSTEM_SETTINGS_FULL -> 403
+      const authTier0 = await verifyAdminAuth(
+        new Request('https://admin-universal-mall.pages.dev/api/admin/settings', {
+          headers: { 'X-Api-Key': downgradedRaw },
+        }),
+        env,
+        'SYSTEM_SETTINGS_FULL'
+      );
+      assert.equal(authTier0.authorized, false);
+      assert.equal(authTier0.statusCode, 403);
+
+      // 3. PUT /api/admin/seller-config toggling auto_approve_seller_enabled -> 403 SUPER_ADMIN_REQUIRED
+      const putRes = await sellerConfigApi.onRequestPut({
+        request: new Request('https://admin-universal-mall.pages.dev/api/admin/seller-config', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'X-Api-Key': downgradedRaw },
+          body: JSON.stringify({ auto_approve_seller_enabled: true }),
+        }),
+        env,
+      } as any);
+      assert.equal(putRes.status, 403);
+      const putJson: any = await putRes.json();
+      assert.equal(putJson.code, 'SUPER_ADMIN_REQUIRED');
+
+      // 4. Genuine ADMIN_FULL key_system_master STILL retains OWNER_MASTER & 200 OK
+      sqlite.prepare("UPDATE mission_ai_api_keys SET scope = 'ADMIN_FULL' WHERE id = 'key_system_master'").run();
+      const authFull = await verifyAdminAuth(
+        new Request('https://admin-universal-mall.pages.dev/api/admin/settings', {
+          headers: { 'X-Api-Key': downgradedRaw },
+        }),
+        env,
+        'SYSTEM_SETTINGS_FULL'
+      );
+      assert.equal(authFull.authorized, true);
+      assert.equal(authFull.adminRole, 'OWNER_MASTER');
+      assert.equal(authFull.isSuperAdminOwner, true);
+      assert.equal(authFull.scope, 'FULL');
+
+      const putFullOk = await sellerConfigApi.onRequestPut({
+        request: new Request('https://admin-universal-mall.pages.dev/api/admin/seller-config', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'X-Api-Key': downgradedRaw },
+          body: JSON.stringify({ auto_approve_seller_enabled: false }),
+        }),
+        env,
+      } as any);
+      assert.equal(putFullOk.status, 200);
+    } finally {
+      sqlite.prepare("DELETE FROM mission_ai_api_keys WHERE id = 'key_system_master'").run();
+      if (prevMasterRow) {
+        sqlite
+          .prepare(
+            `INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, raw_key, is_active, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .run(
+            prevMasterRow.id,
+            prevMasterRow.key_name,
+            prevMasterRow.api_key_hash,
+            prevMasterRow.key_prefix,
+            prevMasterRow.scope,
+            prevMasterRow.raw_key,
+            prevMasterRow.is_active,
+            prevMasterRow.created_at
+          );
+      }
+    }
   });
 
   console.log(`\n🎉 Suite #60 PASSED (${passed}/${passed} checks)!`);

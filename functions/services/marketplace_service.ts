@@ -402,113 +402,168 @@ export interface ReconciliationExceptionRecord {
   updated_at: string;
 }
 
-// Đọc cấu hình sàn TMĐT từ D1 (system_settings), có fallback mặc định an toàn
-export async function getMarketplaceConfig(db: D1Database): Promise<MarketplaceConfig> {
+export type MarketplaceConfigReadResult =
+  | { ok: true; status: 'OK' | 'UNINITIALIZED'; config: MarketplaceConfig }
+  | { ok: false; status: 'READ_ERROR' | 'CORRUPT_DATA'; error: string };
+
+function normalizeMarketplaceConfigObject(parsed: any): MarketplaceConfig {
+  const testIds = Array.isArray(parsed.test_seller_ids)
+    ? parsed.test_seller_ids.map((s: any) => String(s).trim()).filter(Boolean)
+    : (typeof parsed.test_seller_ids === 'string'
+        ? parsed.test_seller_ids.split(',').map((s: string) => s.trim()).filter(Boolean)
+        : DEFAULT_MARKETPLACE_CONFIG.test_seller_ids);
+
+  return {
+    default_trial_product_limit: Number(parsed.default_trial_product_limit) || DEFAULT_MARKETPLACE_CONFIG.default_trial_product_limit,
+    default_trial_order_max: Number(parsed.default_trial_order_max) || DEFAULT_MARKETPLACE_CONFIG.default_trial_order_max,
+    batch_freeze_error_rate: typeof parsed.batch_freeze_error_rate === 'number'
+      ? parsed.batch_freeze_error_rate
+      : (parseFloat(parsed.batch_freeze_error_rate) || DEFAULT_MARKETPLACE_CONFIG.batch_freeze_error_rate),
+    min_batch_size_for_freeze: Number(parsed.min_batch_size_for_freeze) || DEFAULT_MARKETPLACE_CONFIG.min_batch_size_for_freeze,
+    hold_hours: Number(parsed.hold_hours) >= 0 ? Number(parsed.hold_hours) : DEFAULT_MARKETPLACE_CONFIG.hold_hours,
+    fee_rate: typeof parsed.fee_rate === 'number' ? parsed.fee_rate : (parseFloat(parsed.fee_rate) >= 0 ? parseFloat(parsed.fee_rate) : DEFAULT_MARKETPLACE_CONFIG.fee_rate),
+    withdraw_approval_threshold_core: Number(parsed.withdraw_approval_threshold_core) >= 0 ? Number(parsed.withdraw_approval_threshold_core) : DEFAULT_MARKETPLACE_CONFIG.withdraw_approval_threshold_core,
+    test_seller_ids: testIds,
+    max_rejected_disputes_30d: Number(parsed.max_rejected_disputes_30d) > 0 ? Number(parsed.max_rejected_disputes_30d) : DEFAULT_MARKETPLACE_CONFIG.max_rejected_disputes_30d,
+    affiliate_enabled: typeof parsed.affiliate_enabled === 'boolean'
+      ? parsed.affiliate_enabled
+      : DEFAULT_MARKETPLACE_CONFIG.affiliate_enabled,
+    affiliate_digital_fee_pct: parsed.affiliate_digital_fee_pct !== undefined && Number.isFinite(Number(parsed.affiliate_digital_fee_pct))
+      ? Math.min(50, Math.max(0, Number(parsed.affiliate_digital_fee_pct)))
+      : DEFAULT_MARKETPLACE_CONFIG.affiliate_digital_fee_pct,
+    affiliate_physical_fee_pct: parsed.affiliate_physical_fee_pct !== undefined && Number.isFinite(Number(parsed.affiliate_physical_fee_pct))
+      ? Math.min(50, Math.max(0, Number(parsed.affiliate_physical_fee_pct)))
+      : DEFAULT_MARKETPLACE_CONFIG.affiliate_physical_fee_pct,
+    affiliate_auto_pause_on_loss: typeof parsed.affiliate_auto_pause_on_loss === 'boolean'
+      ? parsed.affiliate_auto_pause_on_loss
+      : DEFAULT_MARKETPLACE_CONFIG.affiliate_auto_pause_on_loss,
+    affiliate_require_admin_approval: typeof parsed.affiliate_require_admin_approval === 'boolean'
+      ? parsed.affiliate_require_admin_approval
+      : DEFAULT_MARKETPLACE_CONFIG.affiliate_require_admin_approval,
+    affiliate_max_markup_pct: parsed.affiliate_max_markup_pct !== undefined && Number.isFinite(Number(parsed.affiliate_max_markup_pct))
+      ? Math.min(2000, Math.max(0, Number(parsed.affiliate_max_markup_pct)))
+      : DEFAULT_MARKETPLACE_CONFIG.affiliate_max_markup_pct,
+    affiliate_rate_limit_rpm: parsed.affiliate_rate_limit_rpm !== undefined && Number.isFinite(Number(parsed.affiliate_rate_limit_rpm))
+      ? Math.min(6000, Math.max(10, Math.round(Number(parsed.affiliate_rate_limit_rpm))))
+      : DEFAULT_MARKETPLACE_CONFIG.affiliate_rate_limit_rpm,
+    direct_sepay_global_enabled: typeof parsed.direct_sepay_global_enabled === 'boolean'
+      ? parsed.direct_sepay_global_enabled
+      : DEFAULT_MARKETPLACE_CONFIG.direct_sepay_global_enabled,
+    direct_sepay_fee_pct: parsed.direct_sepay_fee_pct !== undefined && Number.isFinite(Number(parsed.direct_sepay_fee_pct))
+      ? Math.min(50, Math.max(0, Number(parsed.direct_sepay_fee_pct)))
+      : DEFAULT_MARKETPLACE_CONFIG.direct_sepay_fee_pct,
+    direct_sepay_debt_limit_core: parsed.direct_sepay_debt_limit_core !== undefined && Number.isFinite(Number(parsed.direct_sepay_debt_limit_core))
+      ? Math.max(0, Math.round(Number(parsed.direct_sepay_debt_limit_core)))
+      : DEFAULT_MARKETPLACE_CONFIG.direct_sepay_debt_limit_core,
+    seller_portal_theme_preset: sanitizeSellerPortalThemePreset(parsed.seller_portal_theme_preset),
+    seller_portal_allow_dark_mode: typeof parsed.seller_portal_allow_dark_mode === 'boolean'
+      ? parsed.seller_portal_allow_dark_mode
+      : DEFAULT_MARKETPLACE_CONFIG.seller_portal_allow_dark_mode,
+    seller_portal_banner_vi: typeof parsed.seller_portal_banner_vi === 'string'
+      ? parsed.seller_portal_banner_vi.trim().slice(0, 300)
+      : DEFAULT_MARKETPLACE_CONFIG.seller_portal_banner_vi,
+    seller_portal_banner_en: typeof parsed.seller_portal_banner_en === 'string'
+      ? parsed.seller_portal_banner_en.trim().slice(0, 300)
+      : DEFAULT_MARKETPLACE_CONFIG.seller_portal_banner_en,
+    trust_min_order_core: parsed.trust_min_order_core !== undefined && Number.isFinite(Number(parsed.trust_min_order_core))
+      ? Math.min(10000000, Math.max(0, Math.round(Number(parsed.trust_min_order_core))))
+      : DEFAULT_MARKETPLACE_CONFIG.trust_min_order_core,
+    trust_daily_billing_min_vnd: parsed.trust_daily_billing_min_vnd !== undefined && Number.isFinite(Number(parsed.trust_daily_billing_min_vnd))
+      ? Math.min(10000000, Math.max(0, Math.round(Number(parsed.trust_daily_billing_min_vnd))))
+      : DEFAULT_MARKETPLACE_CONFIG.trust_daily_billing_min_vnd,
+    holiday_themes_enabled: typeof parsed.holiday_themes_enabled === 'boolean'
+      ? parsed.holiday_themes_enabled
+      : DEFAULT_MARKETPLACE_CONFIG.holiday_themes_enabled,
+    holiday_schedule_mode:
+      parsed.holiday_schedule_mode === 'scheduled' || parsed.holiday_schedule_mode === 'off'
+        ? parsed.holiday_schedule_mode
+        : 'always',
+    holiday_active_from: typeof parsed.holiday_active_from === 'string'
+      ? parsed.holiday_active_from.trim().slice(0, 40)
+      : DEFAULT_MARKETPLACE_CONFIG.holiday_active_from,
+    holiday_active_until: typeof parsed.holiday_active_until === 'string'
+      ? parsed.holiday_active_until.trim().slice(0, 40)
+      : DEFAULT_MARKETPLACE_CONFIG.holiday_active_until,
+    holiday_allowed_presets: Array.isArray(parsed.holiday_allowed_presets)
+      ? parsed.holiday_allowed_presets.filter((p: any) => isHolidayPresetId(String(p)))
+      : [...DEFAULT_MARKETPLACE_CONFIG.holiday_allowed_presets],
+    direct_momo_global_enabled: typeof parsed.direct_momo_global_enabled === 'boolean'
+      ? parsed.direct_momo_global_enabled
+      : DEFAULT_MARKETPLACE_CONFIG.direct_momo_global_enabled,
+    momo_estimated_fee_pct: parsed.momo_estimated_fee_pct !== undefined && Number.isFinite(Number(parsed.momo_estimated_fee_pct))
+      ? Math.min(20, Math.max(0, Number(parsed.momo_estimated_fee_pct)))
+      : DEFAULT_MARKETPLACE_CONFIG.momo_estimated_fee_pct,
+    auto_approve_seller_enabled: typeof parsed.auto_approve_seller_enabled === 'boolean'
+      ? parsed.auto_approve_seller_enabled
+      : DEFAULT_MARKETPLACE_CONFIG.auto_approve_seller_enabled,
+    auto_approve_seller_target_status:
+      String(parsed.auto_approve_seller_target_status || '').toUpperCase().trim() === 'ACTIVE'
+        ? 'ACTIVE'
+        : 'TRIAL',
+  };
+}
+
+/**
+ * Fail-closed config reader (P1-9 / KNOWN_ISSUES §1.A.5):
+ * Strictly distinguishes OK, UNINITIALIZED (no row), READ_ERROR (D1 error), and CORRUPT_DATA (invalid JSON).
+ * Must be used by write paths (e.g. PUT /api/admin/seller-config) so transient D1 read failures NEVER overwrite
+ * existing security flags like `auto_approve_seller_enabled` back to defaults.
+ */
+export async function getMarketplaceConfigStrict(db: D1Database): Promise<MarketplaceConfigReadResult> {
+  let row: { value: string } | null = null;
   try {
-    const row = await db
+    row = await db
       .prepare("SELECT value FROM system_settings WHERE key = 'wcg_marketplace_config_v1' LIMIT 1")
       .first<{ value: string }>();
-
-    if (row && row.value) {
-      const parsed = typeof row.value === 'string' ? JSON.parse(row.value) : row.value;
-      const testIds = Array.isArray(parsed.test_seller_ids)
-        ? parsed.test_seller_ids.map((s: any) => String(s).trim()).filter(Boolean)
-        : (typeof parsed.test_seller_ids === 'string'
-            ? parsed.test_seller_ids.split(',').map((s: string) => s.trim()).filter(Boolean)
-            : DEFAULT_MARKETPLACE_CONFIG.test_seller_ids);
-
-      return {
-        default_trial_product_limit: Number(parsed.default_trial_product_limit) || DEFAULT_MARKETPLACE_CONFIG.default_trial_product_limit,
-        default_trial_order_max: Number(parsed.default_trial_order_max) || DEFAULT_MARKETPLACE_CONFIG.default_trial_order_max,
-        batch_freeze_error_rate: typeof parsed.batch_freeze_error_rate === 'number'
-          ? parsed.batch_freeze_error_rate
-          : (parseFloat(parsed.batch_freeze_error_rate) || DEFAULT_MARKETPLACE_CONFIG.batch_freeze_error_rate),
-        min_batch_size_for_freeze: Number(parsed.min_batch_size_for_freeze) || DEFAULT_MARKETPLACE_CONFIG.min_batch_size_for_freeze,
-        hold_hours: Number(parsed.hold_hours) >= 0 ? Number(parsed.hold_hours) : DEFAULT_MARKETPLACE_CONFIG.hold_hours,
-        fee_rate: typeof parsed.fee_rate === 'number' ? parsed.fee_rate : (parseFloat(parsed.fee_rate) >= 0 ? parseFloat(parsed.fee_rate) : DEFAULT_MARKETPLACE_CONFIG.fee_rate),
-        withdraw_approval_threshold_core: Number(parsed.withdraw_approval_threshold_core) >= 0 ? Number(parsed.withdraw_approval_threshold_core) : DEFAULT_MARKETPLACE_CONFIG.withdraw_approval_threshold_core,
-        test_seller_ids: testIds,
-        max_rejected_disputes_30d: Number(parsed.max_rejected_disputes_30d) > 0 ? Number(parsed.max_rejected_disputes_30d) : DEFAULT_MARKETPLACE_CONFIG.max_rejected_disputes_30d,
-        affiliate_enabled: typeof parsed.affiliate_enabled === 'boolean'
-          ? parsed.affiliate_enabled
-          : DEFAULT_MARKETPLACE_CONFIG.affiliate_enabled,
-        affiliate_digital_fee_pct: parsed.affiliate_digital_fee_pct !== undefined && Number.isFinite(Number(parsed.affiliate_digital_fee_pct))
-          ? Math.min(50, Math.max(0, Number(parsed.affiliate_digital_fee_pct)))
-          : DEFAULT_MARKETPLACE_CONFIG.affiliate_digital_fee_pct,
-        affiliate_physical_fee_pct: parsed.affiliate_physical_fee_pct !== undefined && Number.isFinite(Number(parsed.affiliate_physical_fee_pct))
-          ? Math.min(50, Math.max(0, Number(parsed.affiliate_physical_fee_pct)))
-          : DEFAULT_MARKETPLACE_CONFIG.affiliate_physical_fee_pct,
-        affiliate_auto_pause_on_loss: typeof parsed.affiliate_auto_pause_on_loss === 'boolean'
-          ? parsed.affiliate_auto_pause_on_loss
-          : DEFAULT_MARKETPLACE_CONFIG.affiliate_auto_pause_on_loss,
-        affiliate_require_admin_approval: typeof parsed.affiliate_require_admin_approval === 'boolean'
-          ? parsed.affiliate_require_admin_approval
-          : DEFAULT_MARKETPLACE_CONFIG.affiliate_require_admin_approval,
-        affiliate_max_markup_pct: parsed.affiliate_max_markup_pct !== undefined && Number.isFinite(Number(parsed.affiliate_max_markup_pct))
-          ? Math.min(2000, Math.max(0, Number(parsed.affiliate_max_markup_pct)))
-          : DEFAULT_MARKETPLACE_CONFIG.affiliate_max_markup_pct,
-        affiliate_rate_limit_rpm: parsed.affiliate_rate_limit_rpm !== undefined && Number.isFinite(Number(parsed.affiliate_rate_limit_rpm))
-          ? Math.min(6000, Math.max(10, Math.round(Number(parsed.affiliate_rate_limit_rpm))))
-          : DEFAULT_MARKETPLACE_CONFIG.affiliate_rate_limit_rpm,
-        direct_sepay_global_enabled: typeof parsed.direct_sepay_global_enabled === 'boolean'
-          ? parsed.direct_sepay_global_enabled
-          : DEFAULT_MARKETPLACE_CONFIG.direct_sepay_global_enabled,
-        direct_sepay_fee_pct: parsed.direct_sepay_fee_pct !== undefined && Number.isFinite(Number(parsed.direct_sepay_fee_pct))
-          ? Math.min(50, Math.max(0, Number(parsed.direct_sepay_fee_pct)))
-          : DEFAULT_MARKETPLACE_CONFIG.direct_sepay_fee_pct,
-        direct_sepay_debt_limit_core: parsed.direct_sepay_debt_limit_core !== undefined && Number.isFinite(Number(parsed.direct_sepay_debt_limit_core))
-          ? Math.max(0, Math.round(Number(parsed.direct_sepay_debt_limit_core)))
-          : DEFAULT_MARKETPLACE_CONFIG.direct_sepay_debt_limit_core,
-        seller_portal_theme_preset: sanitizeSellerPortalThemePreset(parsed.seller_portal_theme_preset),
-        seller_portal_allow_dark_mode: typeof parsed.seller_portal_allow_dark_mode === 'boolean'
-          ? parsed.seller_portal_allow_dark_mode
-          : DEFAULT_MARKETPLACE_CONFIG.seller_portal_allow_dark_mode,
-        seller_portal_banner_vi: typeof parsed.seller_portal_banner_vi === 'string'
-          ? parsed.seller_portal_banner_vi.trim().slice(0, 300)
-          : DEFAULT_MARKETPLACE_CONFIG.seller_portal_banner_vi,
-        seller_portal_banner_en: typeof parsed.seller_portal_banner_en === 'string'
-          ? parsed.seller_portal_banner_en.trim().slice(0, 300)
-          : DEFAULT_MARKETPLACE_CONFIG.seller_portal_banner_en,
-        trust_min_order_core: parsed.trust_min_order_core !== undefined && Number.isFinite(Number(parsed.trust_min_order_core))
-          ? Math.min(10000000, Math.max(0, Math.round(Number(parsed.trust_min_order_core))))
-          : DEFAULT_MARKETPLACE_CONFIG.trust_min_order_core,
-        trust_daily_billing_min_vnd: parsed.trust_daily_billing_min_vnd !== undefined && Number.isFinite(Number(parsed.trust_daily_billing_min_vnd))
-          ? Math.min(10000000, Math.max(0, Math.round(Number(parsed.trust_daily_billing_min_vnd))))
-          : DEFAULT_MARKETPLACE_CONFIG.trust_daily_billing_min_vnd,
-        holiday_themes_enabled: typeof parsed.holiday_themes_enabled === 'boolean'
-          ? parsed.holiday_themes_enabled
-          : DEFAULT_MARKETPLACE_CONFIG.holiday_themes_enabled,
-        holiday_schedule_mode:
-          parsed.holiday_schedule_mode === 'scheduled' || parsed.holiday_schedule_mode === 'off'
-            ? parsed.holiday_schedule_mode
-            : 'always',
-        holiday_active_from: typeof parsed.holiday_active_from === 'string'
-          ? parsed.holiday_active_from.trim().slice(0, 40)
-          : DEFAULT_MARKETPLACE_CONFIG.holiday_active_from,
-        holiday_active_until: typeof parsed.holiday_active_until === 'string'
-          ? parsed.holiday_active_until.trim().slice(0, 40)
-          : DEFAULT_MARKETPLACE_CONFIG.holiday_active_until,
-        holiday_allowed_presets: Array.isArray(parsed.holiday_allowed_presets)
-          ? parsed.holiday_allowed_presets.filter((p: any) => isHolidayPresetId(String(p)))
-          : [...DEFAULT_MARKETPLACE_CONFIG.holiday_allowed_presets],
-        direct_momo_global_enabled: typeof parsed.direct_momo_global_enabled === 'boolean'
-          ? parsed.direct_momo_global_enabled
-          : DEFAULT_MARKETPLACE_CONFIG.direct_momo_global_enabled,
-        momo_estimated_fee_pct: parsed.momo_estimated_fee_pct !== undefined && Number.isFinite(Number(parsed.momo_estimated_fee_pct))
-          ? Math.min(20, Math.max(0, Number(parsed.momo_estimated_fee_pct)))
-          : DEFAULT_MARKETPLACE_CONFIG.momo_estimated_fee_pct,
-        auto_approve_seller_enabled: typeof parsed.auto_approve_seller_enabled === 'boolean'
-          ? parsed.auto_approve_seller_enabled
-          : DEFAULT_MARKETPLACE_CONFIG.auto_approve_seller_enabled,
-        auto_approve_seller_target_status:
-          String(parsed.auto_approve_seller_target_status || '').toUpperCase().trim() === 'ACTIVE'
-            ? 'ACTIVE'
-            : 'TRIAL',
-      };
-    }
-  } catch (err) {
-    console.warn('[getMarketplaceConfig error]', err);
+  } catch (err: any) {
+    return {
+      ok: false,
+      status: 'READ_ERROR',
+      error: String(err?.message || err || 'D1 read failure'),
+    };
   }
+
+  if (!row || row.value === null || row.value === undefined || String(row.value).trim() === '') {
+    return {
+      ok: true,
+      status: 'UNINITIALIZED',
+      config: { ...DEFAULT_MARKETPLACE_CONFIG },
+    };
+  }
+
+  let parsed: any;
+  try {
+    parsed = typeof row.value === 'string' ? JSON.parse(row.value) : row.value;
+  } catch (err: any) {
+    return {
+      ok: false,
+      status: 'CORRUPT_DATA',
+      error: `Invalid JSON in wcg_marketplace_config_v1: ${String(err?.message || err)}`,
+    };
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return {
+      ok: false,
+      status: 'CORRUPT_DATA',
+      error: 'wcg_marketplace_config_v1 must be a JSON object',
+    };
+  }
+
+  return {
+    ok: true,
+    status: 'OK',
+    config: normalizeMarketplaceConfigObject(parsed),
+  };
+}
+
+// Đọc cấu hình sàn TMĐT từ D1 (system_settings), có fallback mặc định an toàn
+export async function getMarketplaceConfig(db: D1Database): Promise<MarketplaceConfig> {
+  const res = await getMarketplaceConfigStrict(db);
+  if (res.ok) {
+    return res.config;
+  }
+  console.warn('[getMarketplaceConfig error]', res.status, res.error);
   return { ...DEFAULT_MARKETPLACE_CONFIG };
 }
 

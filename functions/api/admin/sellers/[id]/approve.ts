@@ -54,11 +54,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const nowIso = new Date().toISOString();
 
     if (targetStatus === 'ACTIVE') {
+      // P2-2 (H2-4): Preserve approval_mode='AUTO' (and auto_approved_* metadata) ONLY when promoting
+      // a TRIAL shop that was originally AUTO-approved; all other manual approvals (PENDING/SUSPENDED/REJECTED)
+      // must record MANUAL and clear stale auto_approved_* fields.
       await env.DB
         .prepare(`
           UPDATE sellers
           SET status = 'ACTIVE',
-              approval_mode = CASE WHEN status = 'PENDING' OR approval_mode IS NULL THEN 'MANUAL' ELSE approval_mode END,
+              approval_mode = CASE WHEN status = 'TRIAL' AND approval_mode = 'AUTO' THEN 'AUTO' ELSE 'MANUAL' END,
+              auto_approved_at = CASE WHEN status = 'TRIAL' AND approval_mode = 'AUTO' THEN auto_approved_at ELSE NULL END,
+              auto_approved_risk_score = CASE WHEN status = 'TRIAL' AND approval_mode = 'AUTO' THEN auto_approved_risk_score ELSE NULL END,
               reject_reason = NULL,
               request_info_note = NULL,
               updated_at = ?
@@ -88,12 +93,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: 200, headers: CORS_HEADERS }
       );
     } else {
-      // TRIAL (§3.2)
+      // TRIAL (§3.2) — Manual approval always sets MANUAL and clears stale auto_approved_* metadata
       await env.DB
         .prepare(`
           UPDATE sellers
           SET status = 'TRIAL', 
               approval_mode = 'MANUAL',
+              auto_approved_at = NULL,
+              auto_approved_risk_score = NULL,
               trial_product_limit = ?, 
               trial_order_max = ?, 
               reject_reason = NULL, 
