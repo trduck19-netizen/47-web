@@ -1,0 +1,241 @@
+{
+  "sha": "46e370a",
+  "summarySha": "46e370a",
+  "summaryStartedAt": "2026-12-11T13:48:57.530Z",
+  "summaryFinishedAt": "2026-12-11T13:53:52.991Z",
+  "tscPass1Exit": 0,
+  "tscPass2Errors": 1563,
+  "tscPass2Baseline": 1601,
+  "tscPass2BaselinePassed": true,
+  "tscPass2RawExit": 2,
+  "perFileRatchet": {
+    "effectiveMaxTotal": 1563,
+    "totalCeilingPassed": true,
+    "diffBaseMode": "baselineSha",
+    "diffBaseSha": "726d6bc",
+    "scopeLimited": false,
+    "checkedChangedTsFiles": 21,
+    "checkedChangedTsFileList": [
+      "functions/_worker.ts",
+      "functions/api/admin/d1-guard.ts",
+      "functions/api/admin/seller-config.ts",
+      "functions/api/admin/sellers/[id]/approve.ts",
+      "functions/api/admin/sellers/index.ts",
+      "functions/api/seller/index.ts",
+      "functions/services/d1_billing_guard_service.ts",
+      "functions/services/d1_service.ts",
+      "functions/services/marketplace_service.ts",
+      "functions/services/mission_service.ts",
+      "scripts/tests/test_admin_and_user_api_rbac.ts",
+      "scripts/tests/test_d1_billing_kill_switch.ts",
+      "scripts/tests/test_post_55979bb_full_closure.ts",
+      "scripts/tests/test_seller_auto_approve.ts",
+      "src/admin/modules/ApiKeysModule.tsx",
+      "src/admin/modules/AutomationCenterModule.tsx",
+      "src/admin/modules/D1BillingGuardCard.tsx",
+      "src/admin/modules/SellerMarketplaceConfigPanel.tsx",
+      "src/admin/modules/SellerModerationModule.tsx",
+      "src/shared/tier0Scopes.ts",
+      "workers/d1-billing-guard-worker.ts"
+    ],
+    "perFileDiffZeroPassed": true,
+    "perFileRegressions": [],
+    "ratchetGatePassed": true,
+    "canRatchetDown": false
+  },
+  "diffBaseSha": "726d6bc",
+  "localeParity": {
+    "status": "passed",
+    "exitCode": 0,
+    "logFile": "docs/locale_parity_check.log",
+    "dirtyFiles": 0,
+    "finishedAt": "2026-12-11T13:49:53.557Z",
+    "referenceLeafCount": 5607,
+    "checkedLanguages": [
+      "vi",
+      "en",
+      "zh",
+      "lo",
+      "th",
+      "ru"
+    ]
+  },
+  "reportIntegrity": {
+    "status": "passed",
+    "exitCode": 0,
+    "logFile": "docs/report_integrity_check.log",
+    "dirtyFiles": 0,
+    "finishedAt": "2026-12-11T13:53:48.748Z"
+  },
+  "trackedChunks": {
+    "index": {
+      "name": "index-BLuV80hp.js",
+      "bytes": 163267,
+      "kib": 159.44,
+      "sha256": "45aa6f8f9ee59b2445038272165e25903f91cb723d8c6d74497844dd9939ae8b"
+    },
+    "AdminApp": {
+      "name": "AdminApp-Dh65sO7W.js",
+      "bytes": 260113,
+      "kib": 254.02,
+      "sha256": "7e88bd2d4255b055296158638a655659305f42636f6e568b025e32617fe49eb8"
+    },
+    "locale-vi": {
+      "name": "locale-vi-COwHtV9q.js",
+      "bytes": 321793,
+      "kib": 314.25,
+      "sha256": "ec015b4b55792eba84a9749f75e982271eb68e935ffd16d28d241d5d981360ea"
+    },
+    "locale-en": {
+      "name": "locale-en-CjN2uX62.js",
+      "bytes": 269613,
+      "kib": 263.29,
+      "sha256": "cd1b641c659b5ce2bff792a56164817e03aed048de2264d7670450e5b8ca3a66"
+    },
+    "zh": {
+      "name": "zh-C7ECI8bS.js",
+      "bytes": 266153,
+      "kib": 259.92,
+      "sha256": "5d29740998f6812a5f7c617bd94bf5ece3c7a1e1e27fedccd99cc99908673d9e"
+    },
+    "lo": {
+      "name": "lo-DNQOSl5B.js",
+      "bytes": 540906,
+      "kib": 528.23,
+      "sha256": "a33c446d281b4e101280b92d0bc06b2b49615f58c89d5d58df3bfe298c4d487d"
+    },
+    "th": {
+      "name": "th-B_W9p6gN.js",
+      "bytes": 566427,
+      "kib": 553.15,
+      "sha256": "98e206d2e8a69c7dc64f31f42464831231b2010a7ef5de6edd8e30927e84e869"
+    },
+    "ru": {
+      "name": "ru-B0_yO9VQ.js",
+      "bytes": 470684,
+      "kib": 459.65,
+      "sha256": "b564acd2c9df19dd52d27235be4d2ffc8f29d388288096ee85ae153a7333d431"
+    }
+  },
+  "suitesExecuted": 68,
+  "checkmarksPassed": 347,
+  "subCheckmarksPassed": 22,
+  "totalPassMarkers": 369,
+  "checkmarksFailed": 0,
+  "utf8GuardSummary": "0 (checked=11, failed=0)",
+  "utf8GateScratchCheckedFiles": 11,
+  "utf8DeployDocsCheckedFiles": 170,
+  "canonicalLeanFromVerify": {
+    "unit": "KiB/MiB (1024-byte disk fs.statSync)",
+    "adminAppChunk": "AdminApp-Dh65sO7W.js",
+    "adminAppBytes": 260113,
+    "adminAppKiB": 254.02,
+    "adminAppMarginBytes": 354287,
+    "adminAppMarginKiB": 345.98,
+    "adminAppSha256": "7e88bd2d4255b055296158638a655659305f42636f6e568b025e32617fe49eb8",
+    "workerBytes": 8300876,
+    "workerMiB": 7.92,
+    "workerSha256": "2d85e25626b551a8b58aa98f5b98bdcc06ecf10d02d843a41788699b137d2a90",
+    "distFileCount": 2593,
+    "distBytes": 77949814,
+    "distMiB": 74.34,
+    "trackedChunks": {
+      "index": {
+        "name": "index-BLuV80hp.js",
+        "bytes": 163267,
+        "kib": 159.44,
+        "sha256": "45aa6f8f9ee59b2445038272165e25903f91cb723d8c6d74497844dd9939ae8b"
+      },
+      "AdminApp": {
+        "name": "AdminApp-Dh65sO7W.js",
+        "bytes": 260113,
+        "kib": 254.02,
+        "sha256": "7e88bd2d4255b055296158638a655659305f42636f6e568b025e32617fe49eb8"
+      },
+      "locale-vi": {
+        "name": "locale-vi-COwHtV9q.js",
+        "bytes": 321793,
+        "kib": 314.25,
+        "sha256": "ec015b4b55792eba84a9749f75e982271eb68e935ffd16d28d241d5d981360ea"
+      },
+      "locale-en": {
+        "name": "locale-en-CjN2uX62.js",
+        "bytes": 269613,
+        "kib": 263.29,
+        "sha256": "cd1b641c659b5ce2bff792a56164817e03aed048de2264d7670450e5b8ca3a66"
+      },
+      "zh": {
+        "name": "zh-C7ECI8bS.js",
+        "bytes": 266153,
+        "kib": 259.92,
+        "sha256": "5d29740998f6812a5f7c617bd94bf5ece3c7a1e1e27fedccd99cc99908673d9e"
+      },
+      "lo": {
+        "name": "lo-DNQOSl5B.js",
+        "bytes": 540906,
+        "kib": 528.23,
+        "sha256": "a33c446d281b4e101280b92d0bc06b2b49615f58c89d5d58df3bfe298c4d487d"
+      },
+      "th": {
+        "name": "th-B_W9p6gN.js",
+        "bytes": 566427,
+        "kib": 553.15,
+        "sha256": "98e206d2e8a69c7dc64f31f42464831231b2010a7ef5de6edd8e30927e84e869"
+      },
+      "ru": {
+        "name": "ru-B0_yO9VQ.js",
+        "bytes": 470684,
+        "kib": 459.65,
+        "sha256": "b564acd2c9df19dd52d27235be4d2ffc8f29d388288096ee85ae153a7333d431"
+      }
+    }
+  },
+  "canonicalLeanFromDeploy": {
+    "unit": "KiB/MiB (1024-byte disk fs.statSync)",
+    "adminAppChunk": "AdminApp-Dh65sO7W.js",
+    "adminAppBytes": 260113,
+    "adminAppKiB": 254.02,
+    "adminAppSha256": "7e88bd2d4255b055296158638a655659305f42636f6e568b025e32617fe49eb8",
+    "workerBytes": 8300876,
+    "workerMiB": 7.92,
+    "workerSha256": "2d85e25626b551a8b58aa98f5b98bdcc06ecf10d02d843a41788699b137d2a90",
+    "distFileCount": 2593,
+    "distBytes": 77949814,
+    "distMiB": 74.34
+  },
+  "adminAppMarginBytes": 354287,
+  "adminAppMarginKiB": 345.98,
+  "leanMatchesDeployExact": true,
+  "deploySummary": {
+    "dirtyPre": "0",
+    "dirtyWarnings": "0",
+    "manifestVerified": "true",
+    "manifestDigest": "9ee6ac3df59a98c1bd0c8fd434c2635e51fe95e2d74a75e1a4975b823b713c2e",
+    "shopUploaded": "128",
+    "adminUploaded": "128",
+    "dirtyPost": "0",
+    "exitCode": "0"
+  },
+  "verifyPagesMetrics": {
+    "sha": "46e370a",
+    "verifiedAtUtc": "2026-12-11T13:55:28.058Z",
+    "shop_d1_ms_min": 10,
+    "shop_d1_ms_max": 19,
+    "shop_d1_ms_samples": [
+      10,
+      13,
+      11,
+      13,
+      19
+    ],
+    "admin_d1_ms_min": 6,
+    "admin_d1_ms_max": 7,
+    "admin_d1_ms_samples": [
+      6,
+      7,
+      6,
+      6,
+      6
+    ]
+  }
+}

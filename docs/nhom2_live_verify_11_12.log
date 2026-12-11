@@ -1,0 +1,10 @@
+[NHOM2-LIVE-VERIFY] UTC=2026-12-11T13:56:52.239Z SHOP=https://universal-mall-shop.pages.dev ADMIN=https://admin-universal-mall.pages.dev
+INITIAL_USAGE rows_read=238835187 active=false period=2026-12-01
+TRIP_TEST=PASS transitioned=TRIPPED rows_read=238835187 trip_limit=1000
+TRIPPED_503_AND_EXEMPTIONS=PASS sync_http=503 home_http=503 health_http=200 admin_page_http=200 admin_api_http=200
+RECOVERY_TEST=PASS transitioned=RECOVERED sync_http=200 home_http=200
+AUDIT_LOGS=PASS count=4 hasTrip=true hasRecover=true D1_KILL_SWITCH_RECOVERED:tg={"sent":false,"reason":"Missing TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID"} D1_KILL_SWITCH_TRIPPED:tg={"sent":false,"reason":"Missing TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID"}
+UI_CDP_VI=PASS overflowPx=0 badge="AN TOÀN" rows=8 consoleErrors=0
+UI_CDP_EN=PASS overflowPx=0 badge="STANDBY OK" rows=8 consoleErrors=0
+PINE_GAME_STORE_AFTER=ACTIVE
+NHOM2_LIVE_VERIFY_EXIT=0
