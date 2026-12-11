@@ -1474,6 +1474,20 @@ function main() {
     ('dhv_seed_tiktok_shop60', NULL, 'TIKTOK', 'TTSHOP60K', 'TIKTOK SHOPMALL 60K OFF', '', '', 'FIXED', 60000, 60000, 400000, NULL, 1, datetime('now'));`);
   statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0084_deal_hunter_multi_platform_v1');`);
 
+  // Migration 0085: Seller Auto-Approve Metadata
+  if (tableSet.has('sellers')) {
+    if (!sellerCols.has('approval_mode')) {
+      statementsToApply.push('ALTER TABLE sellers ADD COLUMN approval_mode TEXT DEFAULT NULL;');
+    }
+    if (!sellerCols.has('auto_approved_at')) {
+      statementsToApply.push('ALTER TABLE sellers ADD COLUMN auto_approved_at TEXT DEFAULT NULL;');
+    }
+    if (!sellerCols.has('auto_approved_risk_score')) {
+      statementsToApply.push('ALTER TABLE sellers ADD COLUMN auto_approved_risk_score INTEGER DEFAULT NULL;');
+    }
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0085_seller_auto_approve_metadata');`);
+  }
+
   // 2. Apply all missing DDL cleanly via temporary SQL file (skipped in --verify-only mode or when nothing to apply)
   if (!isVerifyOnly && statementsToApply.length > 0) {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcg-mig-apply-'));
@@ -1519,7 +1533,8 @@ function main() {
         MAX(CASE WHEN id = '0081_seller_telegram_bot_wave2' THEN 1 ELSE 0 END) AS has_0081,
         MAX(CASE WHEN id = '0082_ai_observability_and_guardrails_v1' THEN 1 ELSE 0 END) AS has_0082,
         MAX(CASE WHEN id = '0083_ai_rag_tools_cache_routing_v2' THEN 1 ELSE 0 END) AS has_0083,
-        MAX(CASE WHEN id = '0084_deal_hunter_multi_platform_v1' THEN 1 ELSE 0 END) AS has_0084
+        MAX(CASE WHEN id = '0084_deal_hunter_multi_platform_v1' THEN 1 ELSE 0 END) AS has_0084,
+        MAX(CASE WHEN id = '0085_seller_auto_approve_metadata' THEN 1 ELSE 0 END) AS has_0085
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
@@ -1591,6 +1606,7 @@ function main() {
   const has0082 = Number(verifyRes[6]?.results?.[0]?.has_0082 || 0) === 1;
   const has0083 = Number(verifyRes[6]?.results?.[0]?.has_0083 || 0) === 1;
   const has0084 = Number(verifyRes[6]?.results?.[0]?.has_0084 || 0) === 1;
+  const has0085 = Number(verifyRes[6]?.results?.[0]?.has_0085 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
   const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
@@ -1675,6 +1691,12 @@ function main() {
     (sellerTgWave2TablesCount === 2 && hasStcRateCols && has0081);
   const hasSellerSuspensionState =
     !tableSet.has('sellers') || (postSellerCols.has('suspended_from_status') && hasSellerSuspensionTrigger);
+  const has0085State =
+    !tableSet.has('sellers') ||
+    (postSellerCols.has('approval_mode') &&
+      postSellerCols.has('auto_approved_at') &&
+      postSellerCols.has('auto_approved_risk_score') &&
+      has0085);
 
   const hasMemberTrustScore = postMemberCols.has('trust_score');
   const hasMemberTrustUpdatedAt = postMemberCols.has('trust_updated_at');
@@ -1705,7 +1727,7 @@ function main() {
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
   log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} dot2_appeals=${hasDot2AppealsCols} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
   log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols} has_0077=${has0077} sponsored_tables=${sponsoredTablesCount}/6 has_0078=${has0078} sponsored_hardening_tables=${sponsoredHardeningTablesCount}/3 sp_forfeit_col=${hasSpForfeitCol} has_0079=${has0079} digital_tables=${digitalTablesCount}/7 digital_flags=${digitalFlagsCount}/7 attempt_lease_owner=${hasAttemptLeaseOwnerCol} so_bundle_cols=${hasSoBundleCols} has_0080=${has0080} seller_tg_tables=${sellerTgTablesCount}/6 seller_tg_settings=${sellerTgSettingsCount}/2 has_0081=${has0081} seller_tg_wave2_tables=${sellerTgWave2TablesCount}/2 stc_rate_cols=${hasStcRateCols} has_0082=${has0082} ai_0082_cols=${hasAi0082Cols} ai_trace_idx=${hasAiTraceIdIndex} has_0083=${has0083} ai_kb_tbl=${hasAiKbTable} ai_kb_idx=${hasAiKbIndex} ai_0083_cols=${hasAi0083Cols} ai_routing_idx=${hasAiRoutingIdx} has_0084=${has0084} deal_hunter_tables=${dealHunterTablesCount}/6 deal_hunter_settings=${dealHunterSettingsCount}/11`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081} has_0082=${has0082} has_0083=${has0083} has_0084=${has0084}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081} has_0082=${has0082} has_0083=${has0083} has_0084=${has0084} has_0085=${has0085}`);
 
   if (
     !hasMemberTrustScore ||
@@ -1732,9 +1754,10 @@ function main() {
     !has0082State ||
     !has0083State ||
     !has0084State ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081 || !has0082 || !has0083 || !has0084))
+    !has0085State ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081 || !has0082 || !has0083 || !has0084 || !has0085))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0084 columns/table/trigger/index/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0085 columns/table/trigger/index/record missing.');
   }
 
   log(`D1_MIGRATE_VERIFY_EXIT=0`);

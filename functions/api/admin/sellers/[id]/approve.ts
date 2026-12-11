@@ -58,6 +58,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         .prepare(`
           UPDATE sellers
           SET status = 'ACTIVE',
+              approval_mode = CASE WHEN status = 'PENDING' OR approval_mode IS NULL THEN 'MANUAL' ELSE approval_mode END,
               reject_reason = NULL,
               request_info_note = NULL,
               updated_at = ?
@@ -92,6 +93,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         .prepare(`
           UPDATE sellers
           SET status = 'TRIAL', 
+              approval_mode = 'MANUAL',
               trial_product_limit = ?, 
               trial_order_max = ?, 
               reject_reason = NULL, 

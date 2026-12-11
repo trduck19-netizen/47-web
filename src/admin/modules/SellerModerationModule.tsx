@@ -160,6 +160,9 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
   const [holidayActiveFrom, setHolidayActiveFrom] = useState<string>('');
   const [holidayActiveUntil, setHolidayActiveUntil] = useState<string>('');
   const [holidayAllowedPresets, setHolidayAllowedPresets] = useState<HolidayBannerPresetId[]>(defaultHolidayPresets);
+  const [autoApproveSellerEnabled, setAutoApproveSellerEnabled] = useState<boolean>(false);
+  const [autoApproveSellerTargetStatus, setAutoApproveSellerTargetStatus] = useState<'TRIAL' | 'ACTIVE'>('TRIAL');
+  const [canManageAutoApproveSeller, setCanManageAutoApproveSeller] = useState<boolean>(false);
   const [savedConfigSnapshot, setSavedConfigSnapshot] = useState<MarketplaceConfigValues>({
     trialProductLimit: 5,
     trialOrderMax: 200,
@@ -181,6 +184,8 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     holidayActiveFrom: '',
     holidayActiveUntil: '',
     holidayAllowedPresets: defaultHolidayPresets,
+    autoApproveSellerEnabled: false,
+    autoApproveSellerTargetStatus: 'TRIAL',
   });
   const [savingConfig, setSavingConfig] = useState<boolean>(false);
 
@@ -406,7 +411,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             Array.isArray(data.config.holiday_allowed_presets) && data.config.holiday_allowed_presets.length > 0
               ? data.config.holiday_allowed_presets
               : defaultHolidayPresets,
+          autoApproveSellerEnabled: Boolean(data.config.auto_approve_seller_enabled),
+          autoApproveSellerTargetStatus:
+            String(data.config.auto_approve_seller_target_status || '').toUpperCase() === 'ACTIVE'
+              ? 'ACTIVE'
+              : 'TRIAL',
         };
+        setCanManageAutoApproveSeller(Boolean(data.can_manage_auto_approve_seller));
         setTrialProductLimit(nextSnapshot.trialProductLimit);
         setTrialOrderMax(nextSnapshot.trialOrderMax);
         setBatchFreezeErrorRate(nextSnapshot.batchFreezeErrorRate);
@@ -427,6 +438,8 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         setHolidayActiveFrom(nextSnapshot.holidayActiveFrom);
         setHolidayActiveUntil(nextSnapshot.holidayActiveUntil);
         setHolidayAllowedPresets(nextSnapshot.holidayAllowedPresets);
+        setAutoApproveSellerEnabled(nextSnapshot.autoApproveSellerEnabled);
+        setAutoApproveSellerTargetStatus(nextSnapshot.autoApproveSellerTargetStatus);
         setSavedConfigSnapshot(nextSnapshot);
       }
     } catch (err) {
@@ -1028,6 +1041,8 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     holidayActiveFrom,
     holidayActiveUntil,
     holidayAllowedPresets,
+    autoApproveSellerEnabled,
+    autoApproveSellerTargetStatus,
   };
 
   const updateConfigField = <K extends keyof MarketplaceConfigValues>(
@@ -1055,6 +1070,8 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       case 'holidayActiveFrom': setHolidayActiveFrom(value as string); break;
       case 'holidayActiveUntil': setHolidayActiveUntil(value as string); break;
       case 'holidayAllowedPresets': setHolidayAllowedPresets(value as HolidayBannerPresetId[]); break;
+      case 'autoApproveSellerEnabled': setAutoApproveSellerEnabled(value as boolean); break;
+      case 'autoApproveSellerTargetStatus': setAutoApproveSellerTargetStatus(value as 'TRIAL' | 'ACTIVE'); break;
     }
   };
 
@@ -1079,6 +1096,8 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     setHolidayActiveFrom(savedConfigSnapshot.holidayActiveFrom);
     setHolidayActiveUntil(savedConfigSnapshot.holidayActiveUntil);
     setHolidayAllowedPresets(savedConfigSnapshot.holidayAllowedPresets);
+    setAutoApproveSellerEnabled(savedConfigSnapshot.autoApproveSellerEnabled);
+    setAutoApproveSellerTargetStatus(savedConfigSnapshot.autoApproveSellerTargetStatus);
   };
 
   // Save Config
@@ -1112,6 +1131,12 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           holiday_active_from: datetimeLocalToIso(holidayActiveFrom),
           holiday_active_until: datetimeLocalToIso(holidayActiveUntil),
           holiday_allowed_presets: holidayAllowedPresets,
+          ...(canManageAutoApproveSeller
+            ? {
+                auto_approve_seller_enabled: autoApproveSellerEnabled,
+                auto_approve_seller_target_status: autoApproveSellerTargetStatus,
+              }
+            : {}),
         }),
       });
       const data = await res.json();
@@ -1345,11 +1370,34 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                         <div className="text-[10px] text-muted-foreground">{s.trial_product_limit || 5} {isEn ? 'prods' : 'sp'} / {s.trial_order_max || 200} Core</div>
                       </td>
                       <td className="p-3">
-                        {s.status === 'PENDING' && <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 font-bold text-[10px] border border-amber-500/20">{isEn ? 'Pending' : 'Chờ duyệt'}</span>}
-                        {s.status === 'TRIAL' && <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 font-bold text-[10px] border border-blue-500/20">{isEn ? 'Trial' : 'Thử việc'}</span>}
-                        {s.status === 'ACTIVE' && <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 font-bold text-[10px] border border-emerald-500/20">{isEn ? 'Active' : 'Hoạt động'}</span>}
-                        {s.status === 'SUSPENDED' && <span className="px-2 py-0.5 rounded-full bg-destructive/10 text-destructive font-bold text-[10px] border border-destructive/20">{isEn ? 'Suspended' : 'Tạm khóa'}</span>}
-                        {s.status === 'REJECTED' && <span className="px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-bold text-[10px] border border-border">{isEn ? 'Rejected' : 'Từ chối'}</span>}
+                        <div className="flex items-center gap-1 flex-wrap">
+                          {s.status === 'PENDING' && <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 font-bold text-[10px] border border-amber-500/20">{isEn ? 'Pending' : 'Chờ duyệt'}</span>}
+                          {s.status === 'TRIAL' && <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 font-bold text-[10px] border border-blue-500/20">{isEn ? 'Trial' : 'Thử việc'}</span>}
+                          {s.status === 'ACTIVE' && <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 font-bold text-[10px] border border-emerald-500/20">{isEn ? 'Active' : 'Hoạt động'}</span>}
+                          {s.status === 'SUSPENDED' && <span className="px-2 py-0.5 rounded-full bg-destructive/10 text-destructive font-bold text-[10px] border border-destructive/20">{isEn ? 'Suspended' : 'Tạm khóa'}</span>}
+                          {s.status === 'REJECTED' && <span className="px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-bold text-[10px] border border-border">{isEn ? 'Rejected' : 'Từ chối'}</span>}
+                          {(s.status === 'TRIAL' || s.status === 'ACTIVE') && (
+                            s.approval_mode === 'AUTO' ? (
+                              <span
+                                data-testid={`seller-approval-badge-${s.id}`}
+                                title={t('sellerAutoApprove.badgeAutoTooltip', {
+                                  score: String(s.auto_approved_risk_score ?? s.risk_score ?? 0),
+                                  time: String(s.auto_approved_at || s.updated_at || ''),
+                                })}
+                                className="px-1.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-bold text-[10px] border border-indigo-500/30"
+                              >
+                                {t('sellerAutoApprove.badgeAuto')}
+                              </span>
+                            ) : (
+                              <span
+                                data-testid={`seller-approval-badge-${s.id}`}
+                                className="px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-[10px] border border-slate-300 dark:border-slate-700"
+                              >
+                                {t('sellerAutoApprove.badgeManual')}
+                              </span>
+                            )
+                          )}
+                        </div>
                         {s.is_vacation === 1 && <div className="text-[10px] text-amber-500 font-semibold mt-0.5">{isEn ? '🏖️ On Vacation' : '🏖️ Nghỉ bán'}</div>}
                       </td>
                       <td className="p-3 text-right">
@@ -2622,6 +2670,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             values={currentConfigValues}
             savedSnapshot={savedConfigSnapshot}
             savingConfig={savingConfig}
+            canManageAutoApproveSeller={canManageAutoApproveSeller}
             onUpdateField={updateConfigField}
             onResetToSaved={resetConfigToSaved}
             onSubmitConfig={handleSaveConfig}

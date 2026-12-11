@@ -933,6 +933,15 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
         await db.prepare('ALTER TABLE sellers ADD COLUMN holiday_fx_enabled INTEGER NOT NULL DEFAULT 1;').run().catch(() => {});
         await db.prepare("ALTER TABLE sellers ADD COLUMN holiday_preset TEXT NOT NULL DEFAULT '';").run().catch(() => {});
       }
+      const hasAutoApproveCol = await db
+        .prepare("SELECT 1 FROM pragma_table_info('sellers') WHERE name = 'approval_mode' LIMIT 1")
+        .first<any>()
+        .catch(() => null);
+      if (!hasAutoApproveCol) {
+        await db.prepare('ALTER TABLE sellers ADD COLUMN approval_mode TEXT DEFAULT NULL;').run().catch(() => {});
+        await db.prepare('ALTER TABLE sellers ADD COLUMN auto_approved_at TEXT DEFAULT NULL;').run().catch(() => {});
+        await db.prepare('ALTER TABLE sellers ADD COLUMN auto_approved_risk_score INTEGER DEFAULT NULL;').run().catch(() => {});
+      }
       if (!hasBillingModeCol) {
         await db.prepare("ALTER TABLE seller_products ADD COLUMN billing_mode TEXT NOT NULL DEFAULT 'ONE_TIME';").run().catch(() => {});
         await db.prepare('ALTER TABLE seller_products ADD COLUMN billing_interval_hours INTEGER NOT NULL DEFAULT 24;').run().catch(() => {});
@@ -1028,6 +1037,9 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
         holiday_fx_enabled INTEGER NOT NULL DEFAULT 1,
         holiday_preset TEXT NOT NULL DEFAULT '',
         pending_balance_core INTEGER NOT NULL DEFAULT 0,
+        approval_mode TEXT DEFAULT NULL,
+        auto_approved_at TEXT DEFAULT NULL,
+        auto_approved_risk_score INTEGER DEFAULT NULL,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         deleted_at TEXT

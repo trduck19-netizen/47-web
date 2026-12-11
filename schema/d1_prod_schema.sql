@@ -145,6 +145,91 @@ CREATE TABLE codes (
           created_at TEXT DEFAULT (datetime('now')),
           UNIQUE(game_slug, code)
         );
+CREATE TABLE deal_hunter_clicks (
+    click_code TEXT PRIMARY KEY,
+    buyer_member_id TEXT DEFAULT NULL,
+    context_seller_id TEXT DEFAULT NULL,
+    source_surface TEXT NOT NULL CHECK (source_surface IN ('MALL_PAGE', 'SELLER_TAB')),
+    input_platform TEXT NOT NULL CHECK (input_platform IN ('SHOPEE', 'TIKTOK')),
+    input_url TEXT NOT NULL,
+    external_item_id TEXT NOT NULL DEFAULT '',
+    target_platform TEXT NOT NULL,
+    credential_mode TEXT NOT NULL CHECK (credential_mode IN ('PLATFORM_POOL', 'SELLER_CUSTOM')),
+    listed_price_vnd INTEGER NOT NULL DEFAULT 0,
+    estimated_cashback_core INTEGER NOT NULL DEFAULT 0,
+    snapshot_split_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+CREATE TABLE deal_hunter_conversions (
+    id TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    external_order_id TEXT NOT NULL,
+    click_code TEXT DEFAULT NULL,
+    buyer_member_id TEXT DEFAULT NULL,
+    context_seller_id TEXT DEFAULT NULL,
+    credential_mode TEXT NOT NULL DEFAULT 'PLATFORM_POOL' CHECK (credential_mode IN ('PLATFORM_POOL', 'SELLER_CUSTOM')),
+    order_amount_vnd INTEGER NOT NULL DEFAULT 0,
+    gross_commission_vnd INTEGER NOT NULL DEFAULT 0,
+    platform_share_core INTEGER NOT NULL DEFAULT 0,
+    seller_commission_core INTEGER NOT NULL DEFAULT 0,
+    buyer_cashback_core INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
+    reject_reason TEXT DEFAULT NULL,
+    settled_by TEXT DEFAULT NULL,
+    settled_at TEXT DEFAULT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(provider, external_order_id)
+  );
+CREATE TABLE deal_hunter_curated_offers (
+    id TEXT PRIMARY KEY,
+    scope_seller_id TEXT DEFAULT NULL,
+    platform TEXT NOT NULL CHECK (platform IN ('SHOPEE', 'TIKTOK')),
+    external_shop_id TEXT NOT NULL DEFAULT '',
+    external_item_id TEXT NOT NULL DEFAULT '',
+    normalized_keywords TEXT NOT NULL,
+    title TEXT NOT NULL,
+    image_url TEXT NOT NULL DEFAULT '',
+    listed_price_vnd INTEGER NOT NULL,
+    original_price_vnd INTEGER NOT NULL DEFAULT 0,
+    shop_name TEXT NOT NULL DEFAULT '',
+    is_mall INTEGER NOT NULL DEFAULT 0,
+    rating_star REAL NOT NULL DEFAULT 4.9,
+    sold_count INTEGER NOT NULL DEFAULT 0,
+    commission_pct REAL NOT NULL DEFAULT 8.0,
+    target_url TEXT NOT NULL,
+    video_live_deal_url TEXT NOT NULL DEFAULT '',
+    video_live_discount_vnd INTEGER NOT NULL DEFAULT 0,
+    linked_internal_product_id TEXT DEFAULT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+CREATE TABLE deal_hunter_providers (
+    provider_id TEXT PRIMARY KEY CHECK (provider_id IN ('D1_CATALOG', 'ACCESSTRADE', 'SHOPEE_OPENAPI', 'TIKTOK_PARTNER')),
+    enabled INTEGER NOT NULL DEFAULT 0,
+    encrypted_credentials_json TEXT NOT NULL DEFAULT '',
+    commission_default_pct REAL NOT NULL DEFAULT 8.0,
+    auto_settle_postback INTEGER NOT NULL DEFAULT 0,
+    last_health_status TEXT DEFAULT 'NOT_CONFIGURED',
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+CREATE TABLE deal_hunter_vouchers (
+    id TEXT PRIMARY KEY,
+    scope_seller_id TEXT DEFAULT NULL,
+    platform TEXT NOT NULL CHECK (platform IN ('SHOPEE', 'TIKTOK', 'ALL')),
+    code TEXT NOT NULL,
+    title TEXT NOT NULL,
+    category_keyword TEXT NOT NULL DEFAULT '',
+    external_shop_id TEXT NOT NULL DEFAULT '',
+    discount_type TEXT NOT NULL DEFAULT 'PERCENT' CHECK (discount_type IN ('PERCENT', 'FIXED')),
+    discount_value INTEGER NOT NULL,
+    max_discount_vnd INTEGER NOT NULL DEFAULT 50000,
+    min_order_vnd INTEGER NOT NULL DEFAULT 0,
+    valid_until TEXT DEFAULT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 CREATE TABLE deleted_records_history (
         id TEXT PRIMARY KEY,
         record_type TEXT NOT NULL,
@@ -158,91 +243,6 @@ CREATE TABLE deleted_records_history (
         restored_at TEXT,
         restored_by TEXT
       );
-CREATE TABLE deal_hunter_clicks (
-  click_code TEXT PRIMARY KEY,
-  buyer_member_id TEXT DEFAULT NULL,
-  context_seller_id TEXT DEFAULT NULL,
-  source_surface TEXT NOT NULL CHECK (source_surface IN ('MALL_PAGE', 'SELLER_TAB')),
-  input_platform TEXT NOT NULL CHECK (input_platform IN ('SHOPEE', 'TIKTOK')),
-  input_url TEXT NOT NULL,
-  external_item_id TEXT NOT NULL DEFAULT '',
-  target_platform TEXT NOT NULL,
-  credential_mode TEXT NOT NULL CHECK (credential_mode IN ('PLATFORM_POOL', 'SELLER_CUSTOM')),
-  listed_price_vnd INTEGER NOT NULL DEFAULT 0,
-  estimated_cashback_core INTEGER NOT NULL DEFAULT 0,
-  snapshot_split_json TEXT NOT NULL DEFAULT '{}',
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-CREATE TABLE deal_hunter_conversions (
-  id TEXT PRIMARY KEY,
-  provider TEXT NOT NULL,
-  external_order_id TEXT NOT NULL,
-  click_code TEXT DEFAULT NULL,
-  buyer_member_id TEXT DEFAULT NULL,
-  context_seller_id TEXT DEFAULT NULL,
-  credential_mode TEXT NOT NULL DEFAULT 'PLATFORM_POOL' CHECK (credential_mode IN ('PLATFORM_POOL', 'SELLER_CUSTOM')),
-  order_amount_vnd INTEGER NOT NULL DEFAULT 0,
-  gross_commission_vnd INTEGER NOT NULL DEFAULT 0,
-  platform_share_core INTEGER NOT NULL DEFAULT 0,
-  seller_commission_core INTEGER NOT NULL DEFAULT 0,
-  buyer_cashback_core INTEGER NOT NULL DEFAULT 0,
-  status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
-  reject_reason TEXT DEFAULT NULL,
-  settled_by TEXT DEFAULT NULL,
-  settled_at TEXT DEFAULT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-  UNIQUE(provider, external_order_id)
-);
-CREATE TABLE deal_hunter_curated_offers (
-  id TEXT PRIMARY KEY,
-  scope_seller_id TEXT DEFAULT NULL,
-  platform TEXT NOT NULL CHECK (platform IN ('SHOPEE', 'TIKTOK')),
-  external_shop_id TEXT NOT NULL DEFAULT '',
-  external_item_id TEXT NOT NULL DEFAULT '',
-  normalized_keywords TEXT NOT NULL,
-  title TEXT NOT NULL,
-  image_url TEXT NOT NULL DEFAULT '',
-  listed_price_vnd INTEGER NOT NULL,
-  original_price_vnd INTEGER NOT NULL DEFAULT 0,
-  shop_name TEXT NOT NULL DEFAULT '',
-  is_mall INTEGER NOT NULL DEFAULT 0,
-  rating_star REAL NOT NULL DEFAULT 4.9,
-  sold_count INTEGER NOT NULL DEFAULT 0,
-  commission_pct REAL NOT NULL DEFAULT 8.0,
-  target_url TEXT NOT NULL,
-  video_live_deal_url TEXT NOT NULL DEFAULT '',
-  video_live_discount_vnd INTEGER NOT NULL DEFAULT 0,
-  linked_internal_product_id TEXT DEFAULT NULL,
-  is_active INTEGER NOT NULL DEFAULT 1,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-CREATE TABLE deal_hunter_providers (
-  provider_id TEXT PRIMARY KEY CHECK (provider_id IN ('D1_CATALOG', 'ACCESSTRADE', 'SHOPEE_OPENAPI', 'TIKTOK_PARTNER')),
-  enabled INTEGER NOT NULL DEFAULT 0,
-  encrypted_credentials_json TEXT NOT NULL DEFAULT '',
-  commission_default_pct REAL NOT NULL DEFAULT 8.0,
-  auto_settle_postback INTEGER NOT NULL DEFAULT 0,
-  last_health_status TEXT DEFAULT 'NOT_CONFIGURED',
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-CREATE TABLE deal_hunter_vouchers (
-  id TEXT PRIMARY KEY,
-  scope_seller_id TEXT DEFAULT NULL,
-  platform TEXT NOT NULL CHECK (platform IN ('SHOPEE', 'TIKTOK', 'ALL')),
-  code TEXT NOT NULL,
-  title TEXT NOT NULL,
-  category_keyword TEXT NOT NULL DEFAULT '',
-  external_shop_id TEXT NOT NULL DEFAULT '',
-  discount_type TEXT NOT NULL DEFAULT 'PERCENT' CHECK (discount_type IN ('PERCENT', 'FIXED')),
-  discount_value INTEGER NOT NULL,
-  max_discount_vnd INTEGER NOT NULL DEFAULT 50000,
-  min_order_vnd INTEGER NOT NULL DEFAULT 0,
-  valid_until TEXT DEFAULT NULL,
-  is_active INTEGER NOT NULL DEFAULT 1,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
 CREATE TABLE digital_bundle_campaigns (
       id TEXT PRIMARY KEY,
       seller_id TEXT NOT NULL,
@@ -1290,6 +1290,26 @@ CREATE TABLE seller_core_payment_attempts (
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
       , lease_owner_token TEXT DEFAULT NULL, voucher_released_at TEXT DEFAULT NULL);
+CREATE TABLE seller_deal_hunter_configs (
+    seller_id TEXT PRIMARY KEY,
+    enabled INTEGER NOT NULL DEFAULT 0,
+    approval_status TEXT NOT NULL DEFAULT 'PENDING' CHECK (approval_status IN ('PENDING', 'APPROVED', 'REJECTED')),
+    approved_by TEXT DEFAULT NULL,
+    approved_at TEXT DEFAULT NULL,
+    admin_locked INTEGER NOT NULL DEFAULT 0,
+    lock_reason TEXT DEFAULT NULL,
+    credential_mode TEXT NOT NULL DEFAULT 'PLATFORM_POOL' CHECK (credential_mode IN ('PLATFORM_POOL', 'SELLER_CUSTOM')),
+    encrypted_credentials_json TEXT NOT NULL DEFAULT '',
+    mech_internal_shop_match INTEGER NOT NULL DEFAULT 1,
+    mech_cross_platform_compare INTEGER NOT NULL DEFAULT 1,
+    mech_core_cashback INTEGER NOT NULL DEFAULT 1,
+    mech_hidden_vouchers INTEGER NOT NULL DEFAULT 1,
+    mech_video_live_deals INTEGER NOT NULL DEFAULT 1,
+    admin_override_json TEXT NOT NULL DEFAULT '{}',
+    custom_split_json TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 CREATE TABLE "seller_disputes" (
             id TEXT PRIMARY KEY,
             order_id TEXT NOT NULL,
@@ -1308,26 +1328,6 @@ CREATE TABLE "seller_disputes" (
             updated_at TEXT NOT NULL DEFAULT (datetime('now')),
             UNIQUE(order_id, seller_id)
           );
-CREATE TABLE seller_deal_hunter_configs (
-  seller_id TEXT PRIMARY KEY,
-  enabled INTEGER NOT NULL DEFAULT 0,
-  approval_status TEXT NOT NULL DEFAULT 'PENDING' CHECK (approval_status IN ('PENDING', 'APPROVED', 'REJECTED')),
-  approved_by TEXT DEFAULT NULL,
-  approved_at TEXT DEFAULT NULL,
-  admin_locked INTEGER NOT NULL DEFAULT 0,
-  lock_reason TEXT DEFAULT NULL,
-  credential_mode TEXT NOT NULL DEFAULT 'PLATFORM_POOL' CHECK (credential_mode IN ('PLATFORM_POOL', 'SELLER_CUSTOM')),
-  encrypted_credentials_json TEXT NOT NULL DEFAULT '',
-  mech_internal_shop_match INTEGER NOT NULL DEFAULT 1,
-  mech_cross_platform_compare INTEGER NOT NULL DEFAULT 1,
-  mech_core_cashback INTEGER NOT NULL DEFAULT 1,
-  mech_hidden_vouchers INTEGER NOT NULL DEFAULT 1,
-  mech_video_live_deals INTEGER NOT NULL DEFAULT 1,
-  admin_override_json TEXT NOT NULL DEFAULT '{}',
-  custom_split_json TEXT NOT NULL DEFAULT '',
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
 CREATE TABLE seller_disputes_new (
             id TEXT PRIMARY KEY,
             order_id TEXT NOT NULL,
@@ -1757,7 +1757,7 @@ CREATE TABLE sellers (
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         deleted_at TEXT
       , available_balance_core REAL NOT NULL DEFAULT 0, withdrawn_balance_core REAL NOT NULL DEFAULT 0, banner_preset TEXT DEFAULT 'aurora_indigo', pinned_notice TEXT DEFAULT NULL, shop_categories_json TEXT DEFAULT NULL, reputation_updated_at TEXT NOT NULL DEFAULT '', holiday_opt_in INTEGER NOT NULL DEFAULT 0, holiday_fx_enabled INTEGER NOT NULL DEFAULT 1, holiday_preset TEXT NOT NULL DEFAULT '', fraud_banned INTEGER NOT NULL DEFAULT 0, suspended_from_status TEXT DEFAULT NULL
-  CHECK (suspended_from_status IS NULL OR suspended_from_status IN ('ACTIVE', 'TRIAL')));
+  CHECK (suspended_from_status IS NULL OR suspended_from_status IN ('ACTIVE', 'TRIAL')), approval_mode TEXT DEFAULT NULL, auto_approved_at TEXT DEFAULT NULL, auto_approved_risk_score INTEGER DEFAULT NULL);
 CREATE TABLE sepay_transactions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         transaction_id INTEGER NOT NULL UNIQUE,

@@ -5959,5 +5959,20 @@
     "colStatus": "状态",
     "colTime": "时间",
     "twoStepRuleNote": "两步安全结算规则：来自 Shopee/TikTok 的订单将先进入待核销状态，确认收货且无退货取消后自动将 {coreUnit} 充入您的钱包。"
+  },
+  "sellerAutoApprove": {
+    "sectionTitle": "自动审核新店铺（仅限 SUPER_ADMIN）",
+    "sectionDesc": "默认关闭。开启后，仅对首次申请且风险评分 = 0（SAFE）的新店铺自动通过。此前已处于 PENDING 的店铺、高风险店铺或重新提交的申请仍需人工审核。",
+    "toggleLabel": "开启新店铺自动审核",
+    "statusOn": "已开启",
+    "statusOff": "已关闭",
+    "targetStatusLabel": "自动审核后的目标状态",
+    "targetTrialLabel": "TRIAL（试用期 — 推荐）",
+    "targetTrialHint": "对新店铺应用试用期商品数与价格上限",
+    "targetActiveLabel": "ACTIVE（正式营业）",
+    "targetActiveHint": "直接授予正式销售权限，不受试用限制",
+    "badgeAuto": "自动审核",
+    "badgeManual": "人工审核",
+    "badgeAutoTooltip": "自动审核 · 风险评分：{score} · 时间：{time}"
   }
 }

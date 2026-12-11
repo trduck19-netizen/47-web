@@ -361,6 +361,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
+    const isFirstTimeRegistration = !existingOwnShop;
     const sellerId = existingOwnShop?.id || `sel_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
 
@@ -438,6 +439,74 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       actorName: member.username || member.email,
     }).catch(() => null);
 
+    let finalStatus: 'PENDING' | 'TRIAL' | 'ACTIVE' = 'PENDING';
+    let finalApprovalMode: 'AUTO' | null = null;
+    let autoApprovedAt: string | null = null;
+
+    if (isFirstTimeRegistration) {
+      const marketplaceCfg = await getMarketplaceConfig(env.DB);
+      const assessment = riskSync?.ok === true ? riskSync.assessment : null;
+      const isRiskSafeZero = Boolean(
+        assessment &&
+        String(assessment.risk_tier || '').toUpperCase() === 'SAFE' &&
+        Number(assessment.risk_score) === 0 &&
+        !assessment.hard_block_reason &&
+        !assessment.held_pending
+      );
+
+      if (marketplaceCfg.auto_approve_seller_enabled === true && isRiskSafeZero) {
+        const targetStatus: 'TRIAL' | 'ACTIVE' =
+          marketplaceCfg.auto_approve_seller_target_status === 'ACTIVE' ? 'ACTIVE' : 'TRIAL';
+        const approvedNowIso = new Date().toISOString();
+        const riskScoreVal = Number(assessment!.risk_score);
+        const autoRes = await env.DB
+          .prepare(`
+            UPDATE sellers
+            SET status = ?,
+                approval_mode = 'AUTO',
+                auto_approved_at = ?,
+                auto_approved_risk_score = ?,
+                trial_product_limit = CASE WHEN ? = 'TRIAL' THEN ? ELSE trial_product_limit END,
+                trial_order_max = CASE WHEN ? = 'TRIAL' THEN ? ELSE trial_order_max END,
+                updated_at = ?
+            WHERE id = ? AND status = 'PENDING' AND deleted_at IS NULL
+          `)
+          .bind(
+            targetStatus,
+            approvedNowIso,
+            riskScoreVal,
+            targetStatus,
+            marketplaceCfg.default_trial_product_limit,
+            targetStatus,
+            marketplaceCfg.default_trial_order_max,
+            approvedNowIso,
+            sellerId
+          )
+          .run();
+
+        if (Number(autoRes?.meta?.changes || 0) === 1) {
+          finalStatus = targetStatus;
+          finalApprovalMode = 'AUTO';
+          autoApprovedAt = approvedNowIso;
+          await logAdminAudit(env.DB, {
+            actorName: 'SYSTEM_AUTO_APPROVE',
+            actorEmail: member.email,
+            action: 'SELLER_AUTO_APPROVED',
+            targetId: sellerId,
+            details: {
+              seller_id: sellerId,
+              seller_name: name.trim(),
+              slug: cleanSlug,
+              target_status: targetStatus,
+              risk_score: riskScoreVal,
+              risk_tier: String(assessment!.risk_tier || 'SAFE'),
+              approved_at: approvedNowIso,
+            },
+          });
+        }
+      }
+    }
+
     if (typeof context.waitUntil === 'function') {
       context.waitUntil(
         enqueueScamRiskJob(env as any, {
@@ -454,10 +523,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: riskSync?.assessment?.held_pending
-          ? 'Hồ sơ gian hàng đã gửi và được tạm giữ để rà soát an toàn thanh toán.'
-          : 'Hồ sơ mở gian hàng đã được gửi và đang chờ duyệt.',
+        message:
+          finalApprovalMode === 'AUTO'
+            ? `Gian hàng đã được tự động duyệt vào trạng thái ${finalStatus}.`
+            : riskSync?.assessment?.held_pending
+              ? 'Hồ sơ gian hàng đã gửi và được tạm giữ để rà soát an toàn thanh toán.'
+              : 'Hồ sơ mở gian hàng đã được gửi và đang chờ duyệt.',
         seller_id: sellerId,
+        status: finalStatus,
+        approval_mode: finalApprovalMode,
+        auto_approved_at: autoApprovedAt,
         scam_risk: riskSync?.assessment
           ? {
               risk_score: riskSync.assessment.risk_score,

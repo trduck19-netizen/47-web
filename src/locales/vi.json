@@ -5959,5 +5959,20 @@
     "colStatus": "Trạng thái",
     "colTime": "Thời gian",
     "twoStepRuleNote": "Quy tắc an toàn 2 bước: Đơn hàng từ Shopee/TikTok sẽ ở trạng thái Chờ đối soát và tự động cộng {coreUnit} vào ví ngay sau khi xác nhận giao thành công, không hoàn hủy."
+  },
+  "sellerAutoApprove": {
+    "sectionTitle": "Tự động duyệt gian hàng (Chỉ SUPER_ADMIN)",
+    "sectionDesc": "Mặc định TẮT. Khi bật, chỉ tự duyệt gian hàng đăng ký mới lần đầu có điểm rủi ro = 0 (SAFE). Shop đang PENDING trước đó, shop rủi ro hoặc hồ sơ nộp lại vẫn duyệt tay.",
+    "toggleLabel": "Bật chế độ tự động duyệt gian hàng",
+    "statusOn": "Đang BẬT",
+    "statusOff": "Đang TẮT",
+    "targetStatusLabel": "Trạng thái đích sau khi tự duyệt",
+    "targetTrialLabel": "TRIAL (Thử việc — Khuyến nghị)",
+    "targetTrialHint": "Áp dụng giới hạn sản phẩm & giá tối đa cho shop mới",
+    "targetActiveLabel": "ACTIVE (Hoạt động chính thức)",
+    "targetActiveHint": "Mở thẳng quyền bán chính thức không qua giới hạn TRIAL",
+    "badgeAuto": "Tự duyệt",
+    "badgeManual": "Duyệt tay",
+    "badgeAutoTooltip": "Tự động duyệt · Điểm rủi ro: {score} · Lúc: {time}"
   }
 }

@@ -288,6 +288,9 @@ export interface MarketplaceConfig {
   // Cổng MoMo riêng từng Gian hàng (MOMO_DIRECT — mặc định 0% phí Sàn, phí cổng ước tính do Shop chịu)
   direct_momo_global_enabled: boolean;
   momo_estimated_fee_pct: number;
+  // Chế độ Tự động duyệt gian hàng (Chỉ SUPER_ADMIN xem/đổi — mặc định TẮT, đích TRIAL)
+  auto_approve_seller_enabled: boolean;
+  auto_approve_seller_target_status: 'TRIAL' | 'ACTIVE';
 }
 
 export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
@@ -323,6 +326,8 @@ export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
   holiday_allowed_presets: [...HOLIDAY_PRESET_IDS],
   direct_momo_global_enabled: true,
   momo_estimated_fee_pct: 1.5,
+  auto_approve_seller_enabled: false,
+  auto_approve_seller_target_status: 'TRIAL',
 };
 
 // Interface các thực thể Giai đoạn 2
@@ -492,6 +497,13 @@ export async function getMarketplaceConfig(db: D1Database): Promise<MarketplaceC
         momo_estimated_fee_pct: parsed.momo_estimated_fee_pct !== undefined && Number.isFinite(Number(parsed.momo_estimated_fee_pct))
           ? Math.min(20, Math.max(0, Number(parsed.momo_estimated_fee_pct)))
           : DEFAULT_MARKETPLACE_CONFIG.momo_estimated_fee_pct,
+        auto_approve_seller_enabled: typeof parsed.auto_approve_seller_enabled === 'boolean'
+          ? parsed.auto_approve_seller_enabled
+          : DEFAULT_MARKETPLACE_CONFIG.auto_approve_seller_enabled,
+        auto_approve_seller_target_status:
+          String(parsed.auto_approve_seller_target_status || '').toUpperCase().trim() === 'ACTIVE'
+            ? 'ACTIVE'
+            : 'TRIAL',
       };
     }
   } catch (err) {

@@ -40,10 +40,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     let query = `
       SELECT s.*, m.email as owner_email, m.username as owner_username,
+             sra.risk_score as risk_score, sra.risk_tier as risk_tier,
              (SELECT COUNT(*) FROM seller_products sp WHERE sp.seller_id = s.id AND sp.deleted_at IS NULL) as total_products,
              (SELECT COUNT(*) FROM seller_orders so WHERE so.seller_id = s.id) as total_orders
       FROM sellers s
       LEFT JOIN members m ON s.owner_member_id = m.id
+      LEFT JOIN shop_risk_assessments sra ON sra.seller_id = s.id
       WHERE s.deleted_at IS NULL
     `;
     const binds: any[] = [];

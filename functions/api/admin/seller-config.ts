@@ -22,6 +22,16 @@ const CORS_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
 };
 
+function sanitizeSellerConfigForActor<T extends Record<string, any>>(config: T, isSuperAdminActor: boolean): Partial<T> {
+  if (isSuperAdminActor) return config;
+  const {
+    auto_approve_seller_enabled: _omitEnabled,
+    auto_approve_seller_target_status: _omitTarget,
+    ...rest
+  } = config;
+  return rest as Partial<T>;
+}
+
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
@@ -39,11 +49,17 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const isSuperAdminActor = auth.adminRole === 'SUPER_ADMIN' || auth.adminRole === 'OWNER_MASTER';
     const config = await getMarketplaceConfig(env.DB);
     const holidayGate = evaluateAdminHolidayGate(config);
 
     return new Response(
-      JSON.stringify({ success: true, config, holiday_gate: holidayGate }),
+      JSON.stringify({
+        success: true,
+        config: sanitizeSellerConfigForActor(config, isSuperAdminActor),
+        holiday_gate: holidayGate,
+        can_manage_auto_approve_seller: isSuperAdminActor,
+      }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
@@ -67,7 +83,53 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const isSuperAdminActor = auth.adminRole === 'SUPER_ADMIN' || auth.adminRole === 'OWNER_MASTER';
     const body = (await request.json().catch(() => ({}))) as any;
+    const touchesAutoApprove =
+      Object.prototype.hasOwnProperty.call(body, 'auto_approve_seller_enabled') ||
+      Object.prototype.hasOwnProperty.call(body, 'auto_approve_seller_target_status');
+
+    if (touchesAutoApprove && !isSuperAdminActor) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'SUPER_ADMIN_REQUIRED',
+          error: 'Chỉ SUPER_ADMIN mới có quyền xem hoặc thay đổi chế độ tự động duyệt gian hàng.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
+    let nextAutoApproveEnabled: boolean | undefined;
+    let nextAutoApproveTarget: 'TRIAL' | 'ACTIVE' | undefined;
+    if (Object.prototype.hasOwnProperty.call(body, 'auto_approve_seller_enabled')) {
+      if (typeof body.auto_approve_seller_enabled !== 'boolean') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'INVALID_AUTO_APPROVE_ENABLED',
+            error: 'Giá trị auto_approve_seller_enabled phải là boolean.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      nextAutoApproveEnabled = body.auto_approve_seller_enabled;
+    }
+    if (Object.prototype.hasOwnProperty.call(body, 'auto_approve_seller_target_status')) {
+      const normalizedTarget = String(body.auto_approve_seller_target_status || '').toUpperCase().trim();
+      if (normalizedTarget !== 'TRIAL' && normalizedTarget !== 'ACTIVE') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'INVALID_AUTO_APPROVE_TARGET_STATUS',
+            error: 'Trạng thái đích tự duyệt gian hàng chỉ chấp nhận TRIAL hoặc ACTIVE.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      nextAutoApproveTarget = normalizedTarget;
+    }
+
     const currentConfig = await getMarketplaceConfig(env.DB);
     let testIds: string[];
     if (Array.isArray(body.test_seller_ids)) {
@@ -170,6 +232,20 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       holiday_allowed_presets: Array.isArray(body.holiday_allowed_presets)
         ? body.holiday_allowed_presets.filter((p: any) => isHolidayPresetId(String(p)))
         : currentConfig.holiday_allowed_presets,
+      direct_momo_global_enabled: typeof body.direct_momo_global_enabled === 'boolean'
+        ? body.direct_momo_global_enabled
+        : currentConfig.direct_momo_global_enabled,
+      momo_estimated_fee_pct: typeof body.momo_estimated_fee_pct !== 'undefined' && Number.isFinite(Number(body.momo_estimated_fee_pct))
+        ? Math.min(20, Math.max(0, Number(body.momo_estimated_fee_pct)))
+        : currentConfig.momo_estimated_fee_pct,
+      auto_approve_seller_enabled:
+        isSuperAdminActor && typeof nextAutoApproveEnabled === 'boolean'
+          ? nextAutoApproveEnabled
+          : currentConfig.auto_approve_seller_enabled,
+      auto_approve_seller_target_status:
+        isSuperAdminActor && nextAutoApproveTarget
+          ? nextAutoApproveTarget
+          : currentConfig.auto_approve_seller_target_status,
     };
 
     if (newConfig.holiday_schedule_mode === 'scheduled') {
@@ -210,8 +286,26 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       actorName: auth.adminName || 'Admin',
       action: 'ADMIN_UPDATE_MARKETPLACE_CONFIG',
       targetId: 'wcg_marketplace_config_v1',
-      details: newConfig,
+      details: sanitizeSellerConfigForActor(newConfig, isSuperAdminActor),
     });
+
+    if (
+      isSuperAdminActor &&
+      (newConfig.auto_approve_seller_enabled !== currentConfig.auto_approve_seller_enabled ||
+        newConfig.auto_approve_seller_target_status !== currentConfig.auto_approve_seller_target_status)
+    ) {
+      await logAdminAudit(env.DB, {
+        actorName: auth.adminName || 'SUPER_ADMIN',
+        action: 'ADMIN_UPDATE_SELLER_AUTO_APPROVE_CONFIG',
+        targetId: 'wcg_marketplace_config_v1',
+        details: {
+          previous_enabled: currentConfig.auto_approve_seller_enabled,
+          next_enabled: newConfig.auto_approve_seller_enabled,
+          previous_target_status: currentConfig.auto_approve_seller_target_status,
+          next_target_status: newConfig.auto_approve_seller_target_status,
+        },
+      });
+    }
 
     const holidayGate = evaluateAdminHolidayGate(newConfig);
 
@@ -219,8 +313,9 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         message: 'Đã cập nhật cấu hình sàn TMĐT thành công.',
-        config: newConfig,
+        config: sanitizeSellerConfigForActor(newConfig, isSuperAdminActor),
         holiday_gate: holidayGate,
+        can_manage_auto_approve_seller: isSuperAdminActor,
       }),
       { status: 200, headers: CORS_HEADERS }
     );

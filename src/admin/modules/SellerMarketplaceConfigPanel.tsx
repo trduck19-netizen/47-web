@@ -43,12 +43,15 @@ export interface MarketplaceConfigValues {
   holidayActiveFrom: string;
   holidayActiveUntil: string;
   holidayAllowedPresets: HolidayBannerPresetId[];
+  autoApproveSellerEnabled: boolean;
+  autoApproveSellerTargetStatus: 'TRIAL' | 'ACTIVE';
 }
 
 export interface SellerMarketplaceConfigPanelProps {
   values: MarketplaceConfigValues;
   savedSnapshot: MarketplaceConfigValues;
   savingConfig: boolean;
+  canManageAutoApproveSeller?: boolean;
   onUpdateField: <K extends keyof MarketplaceConfigValues>(
     key: K,
     value: MarketplaceConfigValues[K]
@@ -72,6 +75,8 @@ const GROUP_FIELD_MAP: Record<ConfigGroupId, Array<keyof MarketplaceConfigValues
     'withdrawThreshold',
     'testSellerIds',
     'maxRejectedDisputes30d',
+    'autoApproveSellerEnabled',
+    'autoApproveSellerTargetStatus',
   ],
   seller_ui: [
     'sellerPortalThemePreset',
@@ -109,6 +114,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
   values,
   savedSnapshot,
   savingConfig,
+  canManageAutoApproveSeller = false,
   onUpdateField,
   onResetToSaved,
   onSubmitConfig,
@@ -137,12 +143,18 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
       holiday: 0,
     };
     (Object.keys(GROUP_FIELD_MAP) as ConfigGroupId[]).forEach((groupId) => {
-      counts[groupId] = GROUP_FIELD_MAP[groupId].filter((field) =>
-        isFieldDirty(field, values, savedSnapshot)
-      ).length;
+      counts[groupId] = GROUP_FIELD_MAP[groupId].filter((field) => {
+        if (
+          !canManageAutoApproveSeller &&
+          (field === 'autoApproveSellerEnabled' || field === 'autoApproveSellerTargetStatus')
+        ) {
+          return false;
+        }
+        return isFieldDirty(field, values, savedSnapshot);
+      }).length;
     });
     return counts;
-  }, [values, savedSnapshot]);
+  }, [values, savedSnapshot, canManageAutoApproveSeller]);
 
   const totalDirtyCount =
     groupDirtyCounts.finance +
@@ -614,6 +626,87 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                     : 'Chỉ các gian hàng trong danh sách này mới mở thanh toán QR tiền thật; các shop khác bán qua ví Core.'}
                 </span>
               </div>
+
+              {canManageAutoApproveSeller && (
+                <div className="col-span-full rounded-2xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/60 dark:bg-slate-950 p-4 space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <ShieldCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" aria-hidden="true" />
+                        <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                          {t('sellerAutoApprove.sectionTitle')}
+                        </h4>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                            values.autoApproveSellerEnabled
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                              : 'bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                          }`}
+                        >
+                          {values.autoApproveSellerEnabled ? t('sellerAutoApprove.statusOn') : t('sellerAutoApprove.statusOff')}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+                        {t('sellerAutoApprove.sectionDesc')}
+                      </p>
+                    </div>
+                    <button
+                      id="cfg-auto-approve-seller-enabled"
+                      type="button"
+                      role="switch"
+                      aria-checked={values.autoApproveSellerEnabled}
+                      aria-label={t('sellerAutoApprove.toggleLabel')}
+                      onClick={() => onUpdateField('autoApproveSellerEnabled', !values.autoApproveSellerEnabled)}
+                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer shrink-0 ${
+                        values.autoApproveSellerEnabled
+                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'
+                          : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block w-2 h-2 rounded-full ${
+                          values.autoApproveSellerEnabled ? 'bg-white' : 'bg-slate-400'
+                        }`}
+                      />
+                      <span>{t('sellerAutoApprove.toggleLabel')}</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span className="block text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                      {t('sellerAutoApprove.targetStatusLabel')}
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {(['TRIAL', 'ACTIVE'] as const).map((targetOpt) => {
+                        const selected = values.autoApproveSellerTargetStatus === targetOpt;
+                        return (
+                          <button
+                            key={targetOpt}
+                            type="button"
+                            onClick={() => onUpdateField('autoApproveSellerTargetStatus', targetOpt)}
+                            className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                              selected
+                                ? 'border-indigo-500 bg-white dark:bg-slate-900 ring-1 ring-indigo-500 text-slate-900 dark:text-white'
+                                : 'border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900'
+                            }`}
+                          >
+                            <div className="text-xs font-bold">
+                              {targetOpt === 'TRIAL'
+                                ? t('sellerAutoApprove.targetTrialLabel')
+                                : t('sellerAutoApprove.targetActiveLabel')}
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                              {targetOpt === 'TRIAL'
+                                ? t('sellerAutoApprove.targetTrialHint')
+                                : t('sellerAutoApprove.targetActiveHint')}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

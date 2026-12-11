@@ -5959,5 +5959,20 @@
     "colStatus": "Status",
     "colTime": "Timestamp",
     "twoStepRuleNote": "2-Step Safety Rule: Shopee/TikTok orders start as Pending verification and automatically credit {coreUnit} to your wallet once delivery is confirmed without return or cancellation."
+  },
+  "sellerAutoApprove": {
+    "sectionTitle": "Auto-Approve New Stores (SUPER_ADMIN Only)",
+    "sectionDesc": "OFF by default. When enabled, only first-time store registrations with risk_score = 0 (SAFE) are auto-approved. Prior PENDING shops, risky shops, and resubmissions still require manual review.",
+    "toggleLabel": "Enable auto-approve for new stores",
+    "statusOn": "Enabled",
+    "statusOff": "Disabled",
+    "targetStatusLabel": "Target status when auto-approved",
+    "targetTrialLabel": "TRIAL (Probation — Recommended)",
+    "targetTrialHint": "Applies trial product & price caps to new stores",
+    "targetActiveLabel": "ACTIVE (Full Official Store)",
+    "targetActiveHint": "Grants full selling privileges without TRIAL limits",
+    "badgeAuto": "Auto-approved",
+    "badgeManual": "Manual",
+    "badgeAutoTooltip": "Auto-approved · Risk score: {score} · At: {time}"
   }
 }
