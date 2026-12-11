@@ -6,7 +6,6 @@ import {
   ShoppingCart,
   Heart,
   ShieldCheck,
-  Search,
   ChevronRight,
   Share2,
   LayoutGrid,
@@ -15,6 +14,10 @@ import {
   Truck,
   Zap,
   X,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown,
+  Check,
 } from 'lucide-react';
 import { dataService } from '../services/dataService';
 import { cartService } from '../services/cartService';
@@ -46,9 +49,47 @@ interface StoreViewProps {
   initialGameSlug?: string;
   onClearGameFilter?: () => void;
   onFilteredCountChange?: (count: number) => void;
+  externalSearchQuery?: string;
+  onClearExternalSearch?: () => void;
+}
+
+type StoreSortMode = 'popular' | 'newest' | 'bestselling' | 'price_asc' | 'price_desc';
+
+interface StoreProductMetaLike {
+  is_active?: boolean | number | string | null;
+  created_at?: string | null;
+  title_en?: string | null;
 }
 
 const STORE_VIEW_MODE_STORAGE_KEY = 'pine_store_view_mode';
+const SYNTHETIC_DUMMY_TITLE_RE = /^(test|demo|sample)(\s*\d*)?$/i;
+const DIGITAL_PACKAGE_SUB_IDS = new Set(['pack', 'monthly', 'gift', 'account']);
+const PACKAGE_SUB_ROW_PARENT_IDS = new Set([
+  'all',
+  'digital',
+  'entertainment',
+  'gaming',
+  'pack',
+  'monthly',
+  'gift',
+  'account',
+]);
+
+function isSyntheticDummyStoreProduct(product: StoreProduct): boolean {
+  const rawTitle = String(product.title || '').trim();
+  const enTitle = String((product as unknown as StoreProductMetaLike).title_en || '').trim();
+  return (
+    SYNTHETIC_DUMMY_TITLE_RE.test(rawTitle) ||
+    (enTitle.length > 0 && SYNTHETIC_DUMMY_TITLE_RE.test(enTitle))
+  );
+}
+
+function getCreatedTimestampMs(product: StoreProduct): number {
+  const rawCreated = (product as unknown as StoreProductMetaLike).created_at;
+  if (!rawCreated) return 0;
+  const parsed = new Date(rawCreated).getTime();
+  return Number.isFinite(parsed) ? parsed : 0;
+}
 
 export const StoreView: React.FC<StoreViewProps> = ({
   onSelectProduct,
@@ -61,6 +102,8 @@ export const StoreView: React.FC<StoreViewProps> = ({
   initialGameSlug,
   onClearGameFilter,
   onFilteredCountChange,
+  externalSearchQuery,
+  onClearExternalSearch,
 }) => {
   const { t, language, formatCurrency } = useLanguage();
   const formatProductPrice = (amount: number, _prod?: StoreProduct) => formatCurrency(amount);
@@ -70,6 +113,19 @@ export const StoreView: React.FC<StoreViewProps> = ({
   const [filterType, setFilterType] = useState<string>('all');
   const [gameFilter, setGameFilter] = useState<string>(initialGameSlug || 'all');
   const [search, setSearch] = useState<string>('');
+  const [sortBy, setSortBy] = useState<StoreSortMode>('popular');
+  const [inStockOnly, setInStockOnly] = useState<boolean>(false);
+
+  const effectiveSearchQuery = useMemo(() => {
+    const ext = String(externalSearchQuery || '').trim();
+    if (ext) return ext;
+    return search.trim();
+  }, [externalSearchQuery, search]);
+
+  const handleClearActiveKeyword = () => {
+    if (search) setSearch('');
+    onClearExternalSearch?.();
+  };
 
   useEffect(() => {
     setGameFilter(initialGameSlug && initialGameSlug !== 'all' ? initialGameSlug : 'all');
@@ -217,14 +273,17 @@ export const StoreView: React.FC<StoreViewProps> = ({
     const targetCat = String(product.category || '').trim();
     if (targetCat && targetCat !== 'all') {
       setSearch('');
+      onClearExternalSearch?.();
       setGameFilter('all');
       onClearGameFilter?.();
       setFilterType(targetCat);
     } else if (product.game_slug) {
       setSearch('');
+      onClearExternalSearch?.();
       setFilterType('all');
       setGameFilter(product.game_slug);
     } else if (product.game_name) {
+      onClearExternalSearch?.();
       setFilterType('all');
       setGameFilter('all');
       onClearGameFilter?.();
@@ -292,16 +351,43 @@ export const StoreView: React.FC<StoreViewProps> = ({
     [categoriesList, language, t]
   );
 
+  const { primaryIndustryTabs, packageSubTabs } = useMemo(() => {
+    const primary = categoryTabs.filter(
+      (tab) => !DIGITAL_PACKAGE_SUB_IDS.has(tab.id.trim().toLowerCase())
+    );
+    const sub = categoryTabs.filter((tab) =>
+      DIGITAL_PACKAGE_SUB_IDS.has(tab.id.trim().toLowerCase())
+    );
+    return { primaryIndustryTabs: primary, packageSubTabs: sub };
+  }, [categoryTabs]);
+
+  const showPackageSubTabs =
+    packageSubTabs.length > 0 &&
+    PACKAGE_SUB_ROW_PARENT_IDS.has(filterType.trim().toLowerCase());
+
   // Gom nhóm các gói nạp theo từng Tựa Game thành sản phẩm đại diện (truyền tường minh language; phụ thuộc t để cập nhật ngay khi lazy chunk locale tải xong)
   const groupedProducts = useMemo(
     () => groupStoreProductsByGame(products, language),
     [products, language, t]
   );
 
-  // Filter & sort products (Mặc định ưu tiên hàng còn lên trên đầu)
+  const resolveSortUnitPrice = (p: StoreProduct): number => {
+    const flash = eventSchedulerService.getScheduleForProduct(p.id);
+    const isLive = flash?.status === 'LIVE';
+    const isEsc = p.sale_mode === 'escalating';
+    const eff = isEsc
+      ? (p.escalating_current_price ?? p.escalating_base_price ?? p.current_price)
+      : (isLive && flash?.event.sale_price ? flash.event.sale_price : p.current_price);
+    const pkgs = getProductPackages(p, language);
+    return Array.isArray(pkgs) && pkgs.length > 1 ? getProductMinPrice(p) : Number(eff || 0);
+  };
+
+  // Filter & sort products (Shopee Sort Bar: popular | newest | bestselling | price_asc | price_desc + inStockOnly)
   const filtered = groupedProducts
     .filter((p) => {
-      if (p.is_active === false || p.is_active === 0 || (p as any).is_active === '0') return false;
+      const rawActive = (p as unknown as StoreProductMetaLike).is_active;
+      if (rawActive === false || rawActive === 0 || rawActive === '0') return false;
+      if (inStockOnly && (Number(p.stock_quantity) || 0) <= 0) return false;
       if (filterType !== 'all') {
         if (!matchesStoreCategoryTab(p, filterType, categoryTabs)) return false;
       }
@@ -311,7 +397,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
           return false;
         }
       }
-      if (!search.trim()) return true;
+      if (!effectiveSearchQuery) return true;
       const childNames = Array.isArray(p.packages) ? p.packages.map((pkg) => pkg.name) : [];
       const gameSlugWords = p.game_slug ? p.game_slug.replace(/[-_]/g, ' ') : '';
       return smartVietnameseMatch(
@@ -327,28 +413,48 @@ export const StoreView: React.FC<StoreViewProps> = ({
           p.badge,
           ...childNames,
         ],
-        search
+        effectiveSearchQuery
       );
     })
     .sort((a, b) => {
       const inStockA = (Number(a.stock_quantity) || 0) > 0 ? 1 : 0;
       const inStockB = (Number(b.stock_quantity) || 0) > 0 ? 1 : 0;
 
-      // 1. Mặc định ưu tiên hàng còn lên trên đầu
+      // In default 'popular' sort (when user is not explicitly searching for "test"), push synthetic dummy items below real catalog products
+      if (sortBy === 'popular' && !effectiveSearchQuery) {
+        const dummyA = isSyntheticDummyStoreProduct(a) ? 1 : 0;
+        const dummyB = isSyntheticDummyStoreProduct(b) ? 1 : 0;
+        if (dummyA !== dummyB) return dummyA - dummyB;
+      }
+
+      if (sortBy === 'price_asc') {
+        if (inStockA !== inStockB) return inStockB - inStockA;
+        const priceDiff = resolveSortUnitPrice(a) - resolveSortUnitPrice(b);
+        if (priceDiff !== 0) return priceDiff;
+      } else if (sortBy === 'price_desc') {
+        if (inStockA !== inStockB) return inStockB - inStockA;
+        const priceDiff = resolveSortUnitPrice(b) - resolveSortUnitPrice(a);
+        if (priceDiff !== 0) return priceDiff;
+      } else if (sortBy === 'bestselling') {
+        if (inStockA !== inStockB) return inStockB - inStockA;
+        const soldDiff = marketingService.getSoldDisplay(b) - marketingService.getSoldDisplay(a);
+        if (soldDiff !== 0) return soldDiff;
+      } else if (sortBy === 'newest') {
+        if (inStockA !== inStockB) return inStockB - inStockA;
+        const newestDiff = getCreatedTimestampMs(b) - getCreatedTimestampMs(a);
+        if (newestDiff !== 0) return newestDiff;
+        return String(b.id).localeCompare(String(a.id));
+      }
+
+      // Default 'popular' & tie-breakers: in-stock first -> higher stock -> newest created_at
       if (inStockA !== inStockB) {
         return inStockB - inStockA;
       }
-
-      // 2. Nếu cùng còn hàng, ưu tiên tồn kho nhiều hơn
       if (inStockA > 0) {
         const diff = (Number(b.stock_quantity) || 0) - (Number(a.stock_quantity) || 0);
         if (diff !== 0) return diff;
       }
-
-      // 3. Giữ thứ tự tạo mới nhất
-      const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
-      const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
-      return timeB - timeA;
+      return getCreatedTimestampMs(b) - getCreatedTimestampMs(a);
     });
 
   useEffect(() => {
@@ -356,12 +462,12 @@ export const StoreView: React.FC<StoreViewProps> = ({
   }, [filtered.length, onFilteredCountChange]);
 
   return (
-    <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-5 animate-fade-in">
-      {/* Shopee-Style Store Header Banner (High Contrast Light & Dark) */}
-      <div className="relative p-4 sm:p-6 rounded-xl sm:rounded-2xl bg-gradient-to-r from-[#ee4d2d] via-[#f55c38] to-[#ff7337] text-white shadow-md overflow-hidden">
-        <div className="absolute -top-12 -right-12 w-56 h-56 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 sm:gap-4">
-          <div className="space-y-1.5 max-w-2xl">
+    <div className="max-w-7xl mx-auto px-1 sm:px-3 py-2 sm:py-4 space-y-2.5 sm:space-y-3.5 animate-fade-in">
+      {/* Slim Shopee-Style Store Header Banner (Compact single-row title+count on mobile) */}
+      <div className="relative p-3 sm:p-4 rounded-xl bg-gradient-to-r from-[#ee4d2d] via-[#f55c38] to-[#ff7337] text-white shadow-xs overflow-hidden">
+        <div className="absolute -top-12 -right-12 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
+        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-2 sm:gap-3">
+          <div className="space-y-1 max-w-2xl min-w-0 w-full md:w-auto">
             {(() => {
               const legacyDefaultTitles = new Set([
                 'cửa hàng code chiết khấu',
@@ -380,21 +486,22 @@ export const StoreView: React.FC<StoreViewProps> = ({
               const resolvedDesc = language !== 'vi' ? t('store.headerDesc') : (cmsDescRaw && !isLegacyCmsTitle ? cmsDescRaw : t('store.headerDesc'));
               return (
                 <>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[11px] sm:text-xs font-bold border border-white/30">
-                      <ShoppingBag className="w-3 sm:w-3.5 h-3 sm:h-3.5" aria-hidden="true" />
-                      <span>{resolvedBadge}</span>
-                    </div>
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#ffe97a] text-[#d0011b] text-[11px] font-extrabold shadow-xs">
+                  <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[11px] font-bold border border-white/30">
+                    <ShoppingBag className="w-3 h-3" aria-hidden="true" />
+                    <span>{resolvedBadge}</span>
+                  </div>
+                  <div className="flex items-center justify-between sm:justify-start gap-2 flex-wrap">
+                    <h1 className="font-display font-extrabold text-base sm:text-xl md:text-2xl text-white tracking-tight flex items-center gap-1.5 min-w-0">
+                      <ShoppingBag className="w-4 h-4 sm:hidden shrink-0" aria-hidden="true" />
+                      <span className="truncate">{resolvedTitle}</span>
+                    </h1>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#ffe97a] text-[#d0011b] text-[11px] font-extrabold shadow-2xs shrink-0">
                       {filtered.length === 1
                         ? t('mall.search.allProductsCount_singular')
                         : t('mall.search.allProductsCount_plural', { count: filtered.length })}
                     </span>
                   </div>
-                  <h1 className="font-display font-extrabold text-lg sm:text-2xl md:text-3xl text-white tracking-tight">
-                    {resolvedTitle}
-                  </h1>
-                  <p className="text-xs sm:text-sm text-orange-50/95 leading-relaxed line-clamp-2 sm:line-clamp-none">
+                  <p className="hidden sm:block text-xs text-orange-50/95 leading-relaxed line-clamp-1">
                     {resolvedDesc}
                   </p>
                 </>
@@ -402,13 +509,13 @@ export const StoreView: React.FC<StoreViewProps> = ({
             })()}
           </div>
 
-          <div className="flex items-center gap-2.5 bg-white/15 backdrop-blur-xs border border-white/25 px-3 py-2 rounded-xl min-w-0 max-w-full">
-            <ShieldCheck className="w-5 h-5 text-[#ffe97a] shrink-0" aria-hidden="true" />
+          <div className="hidden md:flex items-center gap-2 bg-white/15 backdrop-blur-xs border border-white/25 px-3 py-1.5 rounded-xl min-w-0 shrink-0">
+            <ShieldCheck className="w-4 h-4 text-[#ffe97a] shrink-0" aria-hidden="true" />
             <div className="min-w-0">
-              <span className="font-heading font-bold text-xs text-white block break-words">
+              <span className="font-heading font-bold text-xs text-white block">
                 {language !== 'vi' ? t('store.warrantyTitle') : (cmsIntro?.extraData?.warrantyTitle || t('store.warrantyTitle'))}
               </span>
-              <span className="text-[10px] sm:text-[11px] text-orange-50/90 break-words">
+              <span className="text-[10px] text-orange-50/90 block">
                 {language !== 'vi' ? t('store.warrantyDesc') : (cmsIntro?.extraData?.warrantyDesc || t('store.warrantyDesc'))}
               </span>
             </div>
@@ -416,29 +523,14 @@ export const StoreView: React.FC<StoreViewProps> = ({
         </div>
       </div>
 
-      {/* Shopee-Style Filter, Search & View Switcher Toolbar */}
-      <div className="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 sm:p-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-        {/* Type tabs - Horizontal scrollable on mobile */}
-        <div className="relative flex-1 min-w-0 overflow-hidden w-full max-w-full">
+      {/* 2-Tier Clean Category Navigation (Row 1: Primary Industries; Row 2: Digital Package Sub-Chips) */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-2 sm:p-2.5 space-y-1.5 shadow-2xs">
+        <div className="relative w-full max-w-full overflow-hidden">
           <div
             data-testid="store-category-tabs"
-            className="flex items-center gap-1.5 overflow-x-auto flex-nowrap scrollbar-none sm:flex-wrap pb-1 sm:pb-0 w-full max-w-full"
+            className="flex items-center gap-1.5 overflow-x-auto flex-nowrap scrollbar-none sm:flex-wrap w-full max-w-full"
           >
-            {gameFilter !== 'all' && (
-              <button
-                type="button"
-                onClick={() => {
-                  setGameFilter('all');
-                  onClearGameFilter?.();
-                }}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all shrink-0 cursor-pointer bg-[#d0011b] hover:bg-[#b50017] text-white shadow-xs active:scale-95"
-                title={t('store.allPackages')}
-              >
-                <span>#{gameFilter}</span>
-                <X className="w-3 h-3" aria-hidden="true" />
-              </button>
-            )}
-            {categoryTabs.map((tab) => (
+            {primaryIndustryTabs.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
@@ -446,10 +538,10 @@ export const StoreView: React.FC<StoreViewProps> = ({
                 data-category-id={tab.id}
                 aria-pressed={filterType === tab.id}
                 onClick={() => setFilterType(tab.id)}
-                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all shrink-0 cursor-pointer active:scale-95 ${
+                className={`relative after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-bold transition-all shrink-0 cursor-pointer active:scale-95 ${
                   filterType === tab.id
-                    ? 'bg-[#ee4d2d] text-white shadow-xs border border-[#ee4d2d]'
-                    : 'bg-white dark:bg-slate-800 hover:bg-orange-50/70 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#ee4d2d]/60 hover:text-[#ee4d2d]'
+                    ? 'bg-[#ee4d2d] text-white shadow-2xs border border-[#ee4d2d]'
+                    : 'bg-slate-50 dark:bg-slate-800 hover:bg-orange-50/70 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#ee4d2d]/60 hover:text-[#ee4d2d]'
                 }`}
               >
                 <span aria-hidden="true">{tab.icon}</span>
@@ -457,66 +549,220 @@ export const StoreView: React.FC<StoreViewProps> = ({
               </button>
             ))}
           </div>
-          <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-6 bg-gradient-to-l from-slate-50 dark:from-slate-900 to-transparent sm:hidden z-10" />
         </div>
 
-        {/* Search & View Mode Switcher */}
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="relative min-w-[180px] sm:w-64 md:w-72 flex-1 sm:flex-initial">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" aria-hidden="true" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('store.searchPlaceholder')}
-              aria-label={t('store.searchPlaceholder')}
-              className="w-full pl-8 pr-7 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-[#ee4d2d]/30 focus:border-[#ee4d2d] focus:outline-none"
-            />
-            {search && (
+        {showPackageSubTabs && (
+          <div
+            data-testid="store-package-sub-tabs"
+            className="flex items-center gap-1.5 overflow-x-auto flex-nowrap scrollbar-none sm:flex-wrap pt-1.5 border-t border-slate-100 dark:border-slate-800/80 w-full max-w-full"
+          >
+            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0 mr-0.5">
+              {t('store.packageSubFilterLabel')}:
+            </span>
+            {packageSubTabs.map((tab) => (
               <button
+                key={tab.id}
                 type="button"
-                onClick={() => setSearch('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-                aria-label={t('common.close')}
+                data-testid="store-category-tab"
+                data-category-id={tab.id}
+                aria-pressed={filterType === tab.id}
+                onClick={() => setFilterType(tab.id)}
+                className={`relative after:content-[''] after:absolute after:-inset-y-2 after:inset-x-0 inline-flex items-center gap-1 px-2.5 py-1 min-h-[30px] rounded-full text-[11px] font-semibold transition-all shrink-0 cursor-pointer active:scale-95 ${
+                  filterType === tab.id
+                    ? 'bg-[#ee4d2d]/12 text-[#ee4d2d] border border-[#ee4d2d] font-bold'
+                    : 'bg-slate-50 dark:bg-slate-800/80 hover:bg-orange-50/60 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#ee4d2d]/50 hover:text-[#ee4d2d]'
+                }`}
               >
-                <X className="w-3.5 h-3.5" />
+                <span aria-hidden="true">{tab.icon}</span>
+                <span>{tab.label}</span>
               </button>
-            )}
+            ))}
           </div>
+        )}
+      </div>
 
-          {/* View Mode Toggle (Grid vs List) */}
-          <div className="flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-1 rounded-lg shadow-xs shrink-0">
-            <button
-              type="button"
-              aria-pressed={viewMode === 'grid'}
-              onClick={() => handleSetViewMode('grid')}
-              className={`p-1.5 rounded-md transition-all cursor-pointer ${
-                viewMode === 'grid'
-                  ? 'bg-[#ee4d2d] text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-[#ee4d2d] hover:bg-orange-50 dark:hover:bg-slate-700'
-              }`}
-              title={t('store.gridView')}
-              aria-label={t('store.gridView')}
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              aria-pressed={viewMode === 'list'}
-              onClick={() => handleSetViewMode('list')}
-              className={`p-1.5 rounded-md transition-all cursor-pointer ${
-                viewMode === 'list'
-                  ? 'bg-[#ee4d2d] text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-[#ee4d2d] hover:bg-orange-50 dark:hover:bg-slate-700'
-              }`}
-              title={t('store.listView')}
-              aria-label={t('store.listView')}
-            >
-              <List className="w-3.5 h-3.5" />
-            </button>
-          </div>
+      {/* Shopee Sticky Sort Bar (Phổ biến | Mới nhất | Bán chạy | Giá ↑↓ + Còn hàng + Grid/List) */}
+      <div
+        data-testid="store-shopee-sort-bar"
+        className="sticky top-[104px] sm:top-[86px] z-20 bg-slate-100/95 dark:bg-slate-900/95 backdrop-blur-xs border border-slate-200/90 dark:border-slate-800 rounded-xl px-2 sm:px-3 py-1.5 flex items-center justify-between gap-2 shadow-2xs"
+      >
+        <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto flex-nowrap scrollbar-none flex-1 min-w-0">
+          <span className="hidden lg:inline text-xs font-medium text-slate-600 dark:text-slate-400 shrink-0 mr-1">
+            {t('store.sortLabel')}
+          </span>
+
+          <button
+            type="button"
+            data-testid="store-sort-popular"
+            data-sort-mode="popular"
+            aria-pressed={sortBy === 'popular'}
+            onClick={() => setSortBy('popular')}
+            className={`relative after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0 px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded-md text-xs font-semibold transition-colors shrink-0 cursor-pointer ${
+              sortBy === 'popular'
+                ? 'bg-[#ee4d2d] text-white shadow-2xs'
+                : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-[#ee4d2d] border border-slate-200/80 dark:border-slate-700'
+            }`}
+          >
+            {t('store.sortPopular')}
+          </button>
+
+          <button
+            type="button"
+            data-testid="store-sort-newest"
+            data-sort-mode="newest"
+            aria-pressed={sortBy === 'newest'}
+            onClick={() => setSortBy('newest')}
+            className={`relative after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0 px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded-md text-xs font-semibold transition-colors shrink-0 cursor-pointer ${
+              sortBy === 'newest'
+                ? 'bg-[#ee4d2d] text-white shadow-2xs'
+                : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-[#ee4d2d] border border-slate-200/80 dark:border-slate-700'
+            }`}
+          >
+            {t('store.sortNewest')}
+          </button>
+
+          <button
+            type="button"
+            data-testid="store-sort-bestselling"
+            data-sort-mode="bestselling"
+            aria-pressed={sortBy === 'bestselling'}
+            onClick={() => setSortBy('bestselling')}
+            className={`relative after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0 px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded-md text-xs font-semibold transition-colors shrink-0 cursor-pointer ${
+              sortBy === 'bestselling'
+                ? 'bg-[#ee4d2d] text-white shadow-2xs'
+                : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-[#ee4d2d] border border-slate-200/80 dark:border-slate-700'
+            }`}
+          >
+            {t('store.sortBestSelling')}
+          </button>
+
+          <button
+            type="button"
+            data-testid="store-sort-price"
+            data-sort-mode={sortBy === 'price_desc' ? 'price_desc' : 'price_asc'}
+            aria-pressed={sortBy === 'price_asc' || sortBy === 'price_desc'}
+            onClick={() =>
+              setSortBy((prev) => (prev === 'price_asc' ? 'price_desc' : 'price_asc'))
+            }
+            title={
+              sortBy === 'price_asc'
+                ? t('store.sortPriceAsc')
+                : sortBy === 'price_desc'
+                ? t('store.sortPriceDesc')
+                : t('store.sortPrice')
+            }
+            aria-label={
+              sortBy === 'price_asc'
+                ? t('store.sortPriceAsc')
+                : sortBy === 'price_desc'
+                ? t('store.sortPriceDesc')
+                : t('store.sortPrice')
+            }
+            className={`relative after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0 inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded-md text-xs font-semibold transition-colors shrink-0 cursor-pointer ${
+              sortBy === 'price_asc' || sortBy === 'price_desc'
+                ? 'bg-[#ee4d2d] text-white shadow-2xs'
+                : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-[#ee4d2d] border border-slate-200/80 dark:border-slate-700'
+            }`}
+          >
+            <span className="sm:hidden">{t('store.sortPrice')}</span>
+            <span className="hidden sm:inline">
+              {sortBy === 'price_asc'
+                ? t('store.sortPriceAsc')
+                : sortBy === 'price_desc'
+                ? t('store.sortPriceDesc')
+                : t('store.sortPrice')}
+            </span>
+            {sortBy === 'price_asc' ? (
+              <ArrowUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            ) : sortBy === 'price_desc' ? (
+              <ArrowDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <ArrowUpDown className="w-3.5 h-3.5 shrink-0 opacity-70" aria-hidden="true" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            data-testid="store-filter-instock"
+            aria-pressed={inStockOnly}
+            onClick={() => setInStockOnly((prev) => !prev)}
+            className={`relative after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0 inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-md text-xs font-semibold transition-colors shrink-0 cursor-pointer ${
+              inStockOnly
+                ? 'bg-emerald-600 text-white shadow-2xs'
+                : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-emerald-600 border border-slate-200/80 dark:border-slate-700'
+            }`}
+          >
+            {inStockOnly && <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+            <span>{t('store.inStockOnly')}</span>
+          </button>
+        </div>
+
+        {/* View Mode Toggle (Grid vs List) — gap-2 + min-w/h 36px + after:-inset-1 = 44x44px hit boxes with 0px overlap */}
+        <div className="flex items-center gap-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-1 rounded-lg shadow-2xs shrink-0">
+          <button
+            type="button"
+            aria-pressed={viewMode === 'grid'}
+            onClick={() => handleSetViewMode('grid')}
+            className={`relative after:content-[''] after:absolute after:-inset-1 min-w-[36px] min-h-[36px] p-1.5 rounded-md transition-all cursor-pointer flex items-center justify-center ${
+              viewMode === 'grid'
+                ? 'bg-[#ee4d2d] text-white shadow-2xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-[#ee4d2d] hover:bg-orange-50 dark:hover:bg-slate-700'
+            }`}
+            title={t('store.gridView')}
+            aria-label={t('store.gridView')}
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-pressed={viewMode === 'list'}
+            onClick={() => handleSetViewMode('list')}
+            className={`relative after:content-[''] after:absolute after:-inset-1 min-w-[36px] min-h-[36px] p-1.5 rounded-md transition-all cursor-pointer flex items-center justify-center ${
+              viewMode === 'list'
+                ? 'bg-[#ee4d2d] text-white shadow-2xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-[#ee4d2d] hover:bg-orange-50 dark:hover:bg-slate-700'
+            }`}
+            title={t('store.listView')}
+            aria-label={t('store.listView')}
+          >
+            <List className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
+
+      {/* Active Search Keyword / Game Filter Chips (Dismissible, min-h-[36px]) */}
+      {(effectiveSearchQuery || gameFilter !== 'all') && (
+        <div className="flex items-center gap-2 flex-wrap">
+          {effectiveSearchQuery && (
+            <button
+              type="button"
+              data-testid="store-active-keyword-chip"
+              onClick={handleClearActiveKeyword}
+              aria-label={`${t('store.activeKeywordChip', { keyword: effectiveSearchQuery })} — ${t('common.close')}`}
+              className="relative after:content-[''] after:absolute after:-inset-y-1 after:inset-x-0 inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-full bg-orange-50 dark:bg-orange-500/15 text-[#ee4d2d] border border-[#ee4d2d]/40 hover:bg-[#ee4d2d] hover:text-white text-xs font-bold transition-colors cursor-pointer"
+            >
+              <span className="truncate max-w-[240px]">
+                {t('store.activeKeywordChip', { keyword: effectiveSearchQuery })}
+              </span>
+              <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            </button>
+          )}
+          {gameFilter !== 'all' && (
+            <button
+              type="button"
+              onClick={() => {
+                setGameFilter('all');
+                onClearGameFilter?.();
+              }}
+              className="relative after:content-[''] after:absolute after:-inset-y-1 after:inset-x-0 inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer bg-[#d0011b] hover:bg-[#b50017] text-white shadow-2xs active:scale-95"
+              title={t('store.allPackages')}
+            >
+              <span>#{gameFilter}</span>
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Empty State */}
       {filtered.length === 0 ? (
@@ -632,9 +878,23 @@ export const StoreView: React.FC<StoreViewProps> = ({
                         {listPresented.promoBadge}
                       </span>
                     )}
-                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-xs bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/30 shrink-0 leading-none">
-                      {listPresented.fulfillmentBadge}
-                    </span>
+                    {isPhysical ? (
+                      <span
+                        data-testid="product-fulfillment-tag"
+                        className="text-[10px] font-semibold px-1.5 py-0.5 rounded-xs bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-500/30 inline-flex items-center gap-0.5 max-w-full leading-none"
+                      >
+                        <Truck className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{listPresented.fulfillmentBadge}</span>
+                      </span>
+                    ) : (
+                      <span
+                        data-testid="product-fulfillment-tag"
+                        className="text-[10px] font-semibold px-1.5 py-0.5 rounded-xs bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/30 inline-flex items-center gap-0.5 max-w-full leading-none"
+                      >
+                        <Zap className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{listPresented.fulfillmentBadge}</span>
+                      </span>
+                    )}
                     {product.game_name && (
                       <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-xs bg-orange-50 dark:bg-orange-500/15 text-[#ee4d2d] border border-[#ee4d2d]/25 truncate max-w-[140px] sm:max-w-none leading-none">
                         {product.game_name}
@@ -664,7 +924,12 @@ export const StoreView: React.FC<StoreViewProps> = ({
                   <h3 className="font-heading font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100 group-hover:text-[#ee4d2d] transition-colors truncate">
                     {localizedTitle}
                   </h3>
-                  <div className="flex items-center gap-2 text-[10px] sm:text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                  <div className="flex items-center gap-2 text-[10px] sm:text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 flex-wrap">
+                    <span className="sm:hidden font-display font-extrabold text-xs text-[#ee4d2d] tabular-nums">
+                      {hasMultiplePackages ? `${t('store.fromPrice')} ` : ''}
+                      {formatProductPrice(displayPrice, product)}
+                    </span>
+                    <span className="sm:hidden" aria-hidden="true">•</span>
                     {displayStock <= 0 ? (
                       <span className="font-semibold text-rose-600 dark:text-rose-400">
                         {t('store.outOfStock')}
@@ -686,8 +951,8 @@ export const StoreView: React.FC<StoreViewProps> = ({
                 </div>
 
                 {/* Price & Action */}
-                <div className="flex items-center gap-2 sm:gap-3 shrink-0" onClick={(e) => e.stopPropagation()}>
-                  <div className="text-right">
+                <div className="flex items-center gap-2 sm:gap-2.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                  <div className="hidden sm:block text-right">
                     <div className="font-display font-extrabold text-xs sm:text-sm md:text-base text-[#ee4d2d] flex items-center justify-end gap-1">
                       {hasMultiplePackages && <span className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">{t('store.fromPrice')}</span>}
                       <span>{formatProductPrice(displayPrice, product)}</span>
@@ -707,7 +972,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
                   <button
                     type="button"
                     onClick={(e) => handleQuickToggleWishlist(product, e)}
-                    className={`min-w-[40px] min-h-[40px] p-2 rounded-lg border transition-all cursor-pointer flex items-center justify-center ${
+                    className={`relative after:content-[''] after:absolute after:-inset-1 min-w-[38px] min-h-[38px] sm:min-w-[40px] sm:min-h-[40px] p-2 rounded-lg border transition-all cursor-pointer flex items-center justify-center shrink-0 ${
                       wishlistIds.has(String(product.id))
                         ? 'bg-[#ee4d2d]/10 border-[#ee4d2d] text-[#ee4d2d]'
                         : 'bg-slate-100 dark:bg-slate-800 hover:bg-orange-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#ee4d2d] border-slate-200 dark:border-slate-700'
@@ -720,9 +985,10 @@ export const StoreView: React.FC<StoreViewProps> = ({
 
                   <button
                     type="button"
+                    data-testid="store-card-add-to-cart-btn"
                     disabled={product.stock_quantity <= 0}
                     onClick={(e) => handleQuickAddToCart(product, e)}
-                    className="min-w-[40px] min-h-[40px] px-2.5 py-2 rounded-lg border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] font-bold text-xs transition-all cursor-pointer flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                    className="relative after:content-[''] after:absolute after:-inset-1 min-w-[38px] min-h-[38px] sm:min-w-[40px] sm:min-h-[40px] px-2.5 py-2 rounded-lg border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] font-bold text-xs transition-all cursor-pointer flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
                     title={t('productDetailModal.addToCartTitle')}
                     aria-label={t('productDetailModal.addToCart')}
                   >
@@ -733,7 +999,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
                     type="button"
                     disabled={product.stock_quantity <= 0}
                     onClick={(e) => handleProductAction(product, e)}
-                    className={`min-h-[40px] h-[42px] px-3 sm:px-4 py-2 rounded-lg font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-1 shrink-0 ${
+                    className={`hidden sm:flex min-h-[42px] h-[42px] px-3 sm:px-4 py-2 rounded-lg font-bold text-xs shadow-xs transition-all items-center justify-center gap-1 shrink-0 ${
                       product.stock_quantity <= 0
                         ? 'bg-slate-200 dark:bg-slate-800 text-slate-500 border border-slate-300 dark:border-slate-700 cursor-not-allowed'
                         : isFlashSaleLive
@@ -754,7 +1020,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
                   <button
                     type="button"
                     onClick={(e) => handleShareProduct(product, e)}
-                    className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-orange-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#ee4d2d] border border-slate-200 dark:border-slate-700 transition-all cursor-pointer active:scale-90 hidden sm:flex"
+                    className="min-w-[40px] min-h-[40px] p-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-orange-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#ee4d2d] border border-slate-200 dark:border-slate-700 transition-all cursor-pointer active:scale-90 hidden sm:flex items-center justify-center"
                     title={t('store.shareProduct')}
                     aria-label={t('store.shareProduct')}
                   >
@@ -766,8 +1032,8 @@ export const StoreView: React.FC<StoreViewProps> = ({
           })}
         </div>
       ) : (
-        /* MODE 1: GRID VIEW (Shopee Standard 2 cols mobile -> 5 cols desktop) */
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-3">
+        /* MODE 1: GRID VIEW (Shopee Standard 2 cols mobile ~180px wide -> 5 cols desktop) */
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3">
           {filtered.map((product) => {
             const flashSale = eventSchedulerService.getScheduleForProduct(product.id);
             const isFlashSaleLive = flashSale?.status === 'LIVE';
@@ -808,14 +1074,23 @@ export const StoreView: React.FC<StoreViewProps> = ({
               buttonBehavior: 'buy_now',
               isFlashSaleLive,
             });
+            const isWishlisted = wishlistIds.has(String(product.id));
 
             return (
               <article
                 key={product.id}
+                tabIndex={0}
+                aria-label={localizedTitle}
                 onClick={() => onSelectProduct({ ...product, current_price: effectivePrice, discount_percent: effectiveDiscount })}
-                className="group h-full bg-white dark:bg-slate-900 rounded-sm border border-slate-200/90 dark:border-slate-800 hover:border-[#ee4d2d] shadow-xs hover:shadow-[0_4px_16px_rgba(238,77,45,0.14)] hover:-translate-y-0.5 hover:z-10 transition-all duration-200 flex flex-col overflow-hidden cursor-pointer relative"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectProduct({ ...product, current_price: effectivePrice, discount_percent: effectiveDiscount });
+                  }
+                }}
+                className="group h-full bg-white dark:bg-slate-900 rounded-sm border border-slate-200/90 dark:border-slate-800 hover:border-[#ee4d2d] focus-visible:outline-2 focus-visible:outline-[#ee4d2d] focus-visible:outline-offset-1 shadow-xs hover:shadow-[0_4px_16px_rgba(238,77,45,0.14)] hover:-translate-y-0.5 hover:z-10 transition-all duration-200 flex flex-col overflow-hidden cursor-pointer relative"
               >
-                {/* Square 1:1 Shopee Thumbnail */}
+                {/* Square 1:1 Shopee Thumbnail (Clean overlay: Trust/Promo top-left, Discount top-right, Wishlist Heart bottom-right; zero fulfillment badge overlap) */}
                 <div className="relative aspect-square w-full overflow-hidden bg-slate-50 dark:bg-slate-800 shrink-0">
                   <img
                     src={coverSrc}
@@ -867,55 +1142,58 @@ export const StoreView: React.FC<StoreViewProps> = ({
                     </div>
                   )}
 
-                  {/* Bottom-left Unified Fulfillment Strip + Share button */}
-                  <div className="absolute bottom-0 left-0 right-0 flex items-center justify-between px-1.5 py-1 bg-gradient-to-t from-black/55 via-black/20 to-transparent">
-                    {isPhysical ? (
-                      <span className="bg-[#00bfa5] text-white text-[9px] leading-none font-extrabold px-1.5 py-1 rounded-xs flex items-center gap-1 tracking-tight shadow-xs">
-                        <Truck className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                        <span>{cardPresented.fulfillmentBadge}</span>
-                      </span>
-                    ) : (
-                      <span className="bg-violet-600/95 text-white text-[9px] leading-none font-bold px-1.5 py-1 rounded-xs flex items-center gap-1 shadow-xs">
-                        <Zap className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                        <span>{cardPresented.fulfillmentBadge}</span>
-                      </span>
-                    )}
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={(e) => handleQuickToggleWishlist(product, e)}
-                        className={`p-1 rounded transition-colors cursor-pointer shrink-0 ${
-                          wishlistIds.has(String(product.id))
-                            ? 'bg-[#ee4d2d] text-white'
-                            : 'bg-black/55 hover:bg-[#ee4d2d] text-white'
-                        }`}
-                        title={wishlistIds.has(String(product.id)) ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
-                        aria-label={wishlistIds.has(String(product.id)) ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
-                      >
-                        <Heart className={`w-3 h-3 ${wishlistIds.has(String(product.id)) ? 'fill-white' : ''}`} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => handleShareProduct(product, e)}
-                        className="p-1 rounded bg-black/55 hover:bg-[#ee4d2d] text-white transition-colors cursor-pointer shrink-0"
-                        title={t('store.shareProduct')}
-                        aria-label={t('store.shareProduct')}
-                      >
-                        <Share2 className="w-3 h-3" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
+                  {/* Bottom-right Compact Wishlist Heart Button (>= 44x44px hit area via after:-inset-2) */}
+                  <button
+                    type="button"
+                    onClick={(e) => handleQuickToggleWishlist(product, e)}
+                    className={`absolute bottom-2 right-2 z-10 w-7 h-7 rounded-full after:content-[''] after:absolute after:-inset-2 flex items-center justify-center transition-colors cursor-pointer shadow-xs ${
+                      isWishlisted
+                        ? 'bg-[#ee4d2d] text-white'
+                        : 'bg-black/50 hover:bg-[#ee4d2d] text-white backdrop-blur-2xs'
+                    }`}
+                    title={isWishlisted ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
+                    aria-label={isWishlisted ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
+                  >
+                    <Heart className={`w-3.5 h-3.5 ${isWishlisted ? 'fill-white' : ''}`} aria-hidden="true" />
+                  </button>
                 </div>
 
                 {/* Card Body */}
-                <div className="p-2 sm:p-2.5 flex-1 flex flex-col justify-between gap-2">
+                <div className="p-2 sm:p-2.5 flex-1 flex flex-col justify-between gap-1.5">
                   <div className="space-y-1">
+                    <h3 className="font-medium text-xs text-slate-800 dark:text-slate-100 group-hover:text-[#ee4d2d] transition-colors line-clamp-2 min-h-[2.125rem] leading-snug">
+                      {localizedTitle}
+                    </h3>
+
+                    {/* Clean Micro-Tag Row below 2-line title (Fulfillment + Escrow/Game/Sale tags) */}
                     <div className="flex items-center gap-1 flex-wrap">
-                      {product.game_name && (
-                        <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-xs bg-orange-50 dark:bg-orange-500/15 text-[#ee4d2d] border border-[#ee4d2d]/25 truncate max-w-full leading-none">
-                          {product.game_name}
+                      {isPhysical ? (
+                        <span
+                          data-testid="product-fulfillment-tag"
+                          className="text-[9px] leading-tight font-semibold px-1 py-0.5 rounded-xs bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-500/30 inline-flex items-center gap-0.5 max-w-full"
+                        >
+                          <Truck className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{cardPresented.fulfillmentBadge}</span>
+                        </span>
+                      ) : (
+                        <span
+                          data-testid="product-fulfillment-tag"
+                          className="text-[9px] leading-tight font-semibold px-1 py-0.5 rounded-xs bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-500/30 inline-flex items-center gap-0.5 max-w-full"
+                        >
+                          <Zap className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{cardPresented.fulfillmentBadge}</span>
                         </span>
                       )}
+                      {product.game_name ? (
+                        <span className="text-[9px] leading-tight font-semibold px-1 py-0.5 rounded-xs bg-orange-50 dark:bg-orange-500/15 text-[#ee4d2d] border border-[#ee4d2d]/25 truncate max-w-full">
+                          {product.game_name}
+                        </span>
+                      ) : cardPresented.escrowShortBadge ? (
+                        <span className="text-[9px] leading-tight font-medium px-1 py-0.5 rounded-xs bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-0.5 max-w-full">
+                          <ShieldCheck className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{cardPresented.escrowShortBadge}</span>
+                        </span>
+                      ) : null}
                       {isFlashSaleUpcoming && flashSale && (
                         <EventCountdownBadge
                           targetDate={flashSale.event.start_time}
@@ -935,93 +1213,68 @@ export const StoreView: React.FC<StoreViewProps> = ({
                         />
                       )}
                     </div>
-                    <h3 className="font-medium text-xs text-slate-800 dark:text-slate-100 group-hover:text-[#ee4d2d] transition-colors line-clamp-2 min-h-[2.125rem] leading-snug">
-                      {localizedTitle}
-                    </h3>
                   </div>
 
-                  {/* Price, Stock, Sold & Quick CTA */}
-                  <div className="space-y-1.5" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex items-baseline gap-1 flex-wrap">
-                      {hasMultiplePackages && (
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">{t('store.fromPrice')}</span>
-                      )}
-                      <span className="font-display font-bold text-sm sm:text-[15px] text-[#ee4d2d] leading-none">
-                        {formatProductPrice(displayPrice, product)}
-                      </span>
-                      {!hasMultiplePackages && product.original_price > effectivePrice && (
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 line-through font-mono leading-none">
-                          {formatProductPrice(product.original_price, product)}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between gap-1 text-[10px] text-slate-600 dark:text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">
-                      {displayStock <= 0 ? (
-                        <span className="font-semibold text-rose-600 dark:text-rose-400">
-                          {t('store.outOfStock')}
-                        </span>
-                      ) : hasMultiplePackages ? (
-                        <span className="font-semibold text-[#ee4d2d]">
-                          {packages.length === 1 ? t('store.packageCountSingular', { count: packages.length }) : t('store.packageCountPlural', { count: packages.length })}
-                        </span>
-                      ) : (
-                        <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                          {t('store.inStock')}
-                        </span>
-                      )}
-                      {isGlobalSoldEnabled && product.show_sold_count !== false && (
-                        <span className="truncate">
-                          {t('store.soldCount', { count: displaySold })}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        data-testid="store-card-add-to-cart-btn"
-                        disabled={product.stock_quantity <= 0}
-                        onClick={(e) => handleQuickAddToCart(product, e)}
-                        className="min-w-[36px] min-h-[36px] px-2 py-1.5 rounded-xs border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] font-bold text-xs transition-colors flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                        title={t('productDetailModal.addToCartTitle')}
-                        aria-label={t('productDetailModal.addToCart')}
-                      >
-                        <ShoppingCart className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={product.stock_quantity <= 0}
-                        onClick={(e) => handleProductAction(product, e)}
-                        className={`flex-1 min-h-[36px] py-1.5 px-2 rounded-xs font-bold text-xs transition-colors flex items-center justify-center gap-1 ${
-                          product.stock_quantity <= 0
-                            ? 'bg-slate-200 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
-                            : isFlashSaleLive
-                            ? 'bg-gradient-to-r from-[#d0011b] to-[#ee4d2d] hover:opacity-95 text-white cursor-pointer'
-                            : 'bg-[#ee4d2d] hover:bg-[#d73211] text-white cursor-pointer'
-                        }`}
-                      >
-                        {product.stock_quantity <= 0 ? (
-                          <span>{t('store.outOfStock')}</span>
-                        ) : (
-                          <>
-                            <span className="truncate">{hasMultiplePackages ? t('store.selectPackage') : (isFlashSaleLive ? t('store.huntSale') : t('store.buyNow'))}</span>
-                            <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          </>
+                  {/* Shopee Price + Sold/Stock + Round 34x34px Cart Button Row */}
+                  <div className="pt-1 border-t border-slate-100 dark:border-slate-800 flex items-end justify-between gap-1.5">
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-baseline gap-1 flex-wrap">
+                        {hasMultiplePackages && (
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">{t('store.fromPrice')}</span>
                         )}
-                      </button>
+                        <span className="font-display font-bold text-sm sm:text-[15px] text-[#ee4d2d] leading-none tabular-nums">
+                          {formatProductPrice(displayPrice, product)}
+                        </span>
+                        {!hasMultiplePackages && product.original_price > effectivePrice && (
+                          <span className="text-[10px] text-slate-400 dark:text-slate-500 line-through font-mono leading-none tabular-nums">
+                            {formatProductPrice(product.original_price, product)}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                        {displayStock <= 0 ? (
+                          <span className="font-semibold text-rose-600 dark:text-rose-400 truncate">
+                            {t('store.outOfStock')}
+                          </span>
+                        ) : isGlobalSoldEnabled && product.show_sold_count !== false ? (
+                          <span className="truncate">
+                            {t('store.soldCount', { count: displaySold })}
+                          </span>
+                        ) : hasMultiplePackages ? (
+                          <span className="font-semibold text-[#ee4d2d] truncate">
+                            {packages.length === 1 ? t('store.packageCountSingular', { count: packages.length }) : t('store.packageCountPlural', { count: packages.length })}
+                          </span>
+                        ) : (
+                          <span className="font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+                            {t('store.inStock')}
+                          </span>
+                        )}
+                      </div>
                     </div>
+
+                    <button
+                      type="button"
+                      data-testid="store-card-add-to-cart-btn"
+                      disabled={product.stock_quantity <= 0}
+                      onClick={(e) => handleQuickAddToCart(product, e)}
+                      className="w-[34px] h-[34px] rounded-full relative after:content-[''] after:absolute after:-inset-1.5 border border-[#ee4d2d]/35 bg-[#ee4d2d]/10 hover:bg-[#ee4d2d] text-[#ee4d2d] hover:text-white transition-colors flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      title={t('productDetailModal.addToCartTitle')}
+                      aria-label={t('productDetailModal.addToCart')}
+                    >
+                      <ShoppingCart className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
                   </div>
                 </div>
 
-                {/* Shopee Signature Action Bar ("Tìm sản phẩm tương tự" / "Find Similar") — accessible on hover, keyboard & touch */}
+                {/* Slim Always-Rendered Shopee Footer Bar ("Tìm sản phẩm tương tự" / "Find Similar") — mouse-clickable in CDP */}
                 <button
                   type="button"
                   data-testid="store-card-find-similar-btn"
                   onClick={(e) => handleFindSimilar(product, e)}
-                  className="flex items-center justify-center w-full bg-orange-50/80 dark:bg-slate-800/80 text-[#ee4d2d] dark:text-orange-400 group-hover:bg-[#ee4d2d] group-hover:text-white focus-visible:bg-[#ee4d2d] focus-visible:text-white border-t border-orange-100/80 dark:border-slate-700/80 text-[11px] font-semibold py-1.5 px-2 text-center transition-colors duration-150 cursor-pointer"
+                  className="flex items-center justify-center w-full bg-slate-50/90 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:bg-[#ee4d2d] hover:text-white group-hover:bg-[#ee4d2d] group-hover:text-white focus-visible:bg-[#ee4d2d] focus-visible:text-white border-t border-slate-100 dark:border-slate-800 text-[10px] leading-4 font-medium py-1 px-2 text-center transition-colors duration-150 cursor-pointer shrink-0"
                 >
-                  {t('mall.products.findSimilar')}
+                  <span className="truncate">{t('mall.products.findSimilar')}</span>
                 </button>
               </article>
             );

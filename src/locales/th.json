@@ -229,7 +229,17 @@
     "catDigital": "สินค้าดิจิทัล",
     "sale": "ขาย:",
     "packageCountSingular": "{count} แพ็คเกจ",
-    "packageCountPlural": "{count} แพ็กเกจ"
+    "packageCountPlural": "{count} แพ็กเกจ",
+    "sortLabel": "เรียงโดย",
+    "sortPopular": "ยอดนิยม",
+    "sortNewest": "ล่าสุด",
+    "sortBestSelling": "ขายดี",
+    "sortPrice": "ราคา",
+    "sortPriceAsc": "ราคา: ต่ำไปสูง",
+    "sortPriceDesc": "ราคา: สูงไปต่ำ",
+    "inStockOnly": "มีสินค้า",
+    "packageSubFilterLabel": "ประเภทแพ็กเกจ",
+    "activeKeywordChip": "คำค้นหา: {keyword}"
   },
   "cart": {
     "title": "ตะกร้าสินค้าของคุณ",
@@ -1578,7 +1588,8 @@
     "trustFastPhysical": "จัดส่งทั่วประเทศ",
     "trustFastPhysicalDesc": "จัดส่งทางไปรษณีย์ภายใน 1-3 วันทำการ",
     "trustAuthenticPhysicalDesc": "ของแท้ 100% ตรวจสอบได้เมื่อจัดส่ง",
-    "zeroShipping": "จัดส่งฟรี"
+    "zeroShipping": "จัดส่งฟรี",
+    "chatWithShopShort": "แชท"
   },
   "packageShareModal": {
     "shareTitle": "แบ่งปันแพ็คเกจผลิตภัณฑ์",

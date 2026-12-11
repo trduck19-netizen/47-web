@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Universal Mall">
+  <defs>
+    <linearGradient id="um-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ee4d2d"/>
+      <stop offset="55%" stop-color="#f53d2d"/>
+      <stop offset="100%" stop-color="#ff7337"/>
+    </linearGradient>
+    <linearGradient id="um-bag" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#fff4f0"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#um-bg)"/>
+  <path d="M23 24v-3a9 9 0 0 1 18 0v3" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+  <path d="M16.5 23h31a2.5 2.5 0 0 1 2.48 2.81l-2.6 22A4.5 4.5 0 0 1 42.91 52H21.09a4.5 4.5 0 0 1-4.47-4.19l-2.6-22A2.5 2.5 0 0 1 16.5 23Z" fill="url(#um-bag)"/>
+  <path d="M24.5 33.5c0 4.14 3.36 7.5 7.5 7.5s7.5-3.36 7.5-7.5" fill="none" stroke="#ee4d2d" stroke-width="3.4" stroke-linecap="round"/>
+  <circle cx="24.5" cy="28.5" r="2" fill="#ee4d2d"/>
+  <circle cx="39.5" cy="28.5" r="2" fill="#ee4d2d"/>
+</svg>

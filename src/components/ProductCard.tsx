@@ -1,5 +1,5 @@
 import React from 'react';
-import { MapPin, ShieldCheck, Star, Truck, Zap } from 'lucide-react';
+import { MapPin, ShieldCheck, ShoppingCart, Star, Truck, Zap } from 'lucide-react';
 import type { UniversalProduct } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage } from '../utils/safeImageUrl';
@@ -48,7 +48,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       aria-label={product.title}
       className="group h-full bg-white dark:bg-slate-900 rounded-sm border border-slate-200/90 dark:border-slate-800 hover:border-[#ee4d2d] focus-visible:outline-2 focus-visible:outline-[#ee4d2d] focus-visible:outline-offset-1 shadow-xs hover:shadow-[0_4px_16px_rgba(238,77,45,0.14)] hover:-translate-y-0.5 hover:z-10 transition-all duration-200 flex flex-col overflow-hidden cursor-pointer relative"
     >
-      {/* Square 1:1 Product Image (Shopee Standard) */}
+      {/* Square 1:1 Product Image (Shopee Standard — clean overlay, zero bottom fulfillment strip collision) */}
       <div className="relative aspect-square w-full overflow-hidden bg-slate-50 dark:bg-slate-800 shrink-0">
         <img
           src={coverSrc}
@@ -101,101 +101,113 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             -{presented.discountPercent}%
           </div>
         )}
-
-        {/* Bottom-left Unified Fulfillment Strip */}
-        <div className="absolute bottom-0 left-0 right-0 flex items-center justify-between px-1.5 py-1 bg-gradient-to-t from-black/55 via-black/20 to-transparent">
-          {isPhysical ? (
-            <span className="bg-[#00bfa5] text-white text-[9px] leading-none font-extrabold px-1.5 py-1 rounded-xs flex items-center gap-1 tracking-tight shadow-xs">
-              <Truck className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-              <span>{presented.fulfillmentBadge}</span>
-            </span>
-          ) : (
-            <span className="bg-violet-600/95 text-white text-[9px] leading-none font-bold px-1.5 py-1 rounded-xs flex items-center gap-1 shadow-xs">
-              <Zap className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-              <span>{presented.fulfillmentBadge}</span>
-            </span>
-          )}
-        </div>
       </div>
 
       {/* Info Body */}
-      <div className="p-2 sm:p-2.5 flex-1 flex flex-col justify-between gap-2">
-        <div className="space-y-1.5">
+      <div className="p-2 sm:p-2.5 flex-1 flex flex-col justify-between gap-1.5">
+        <div className="space-y-1">
           <h3 className="font-medium text-slate-800 dark:text-slate-100 text-xs leading-snug line-clamp-2 min-h-[2.125rem] group-hover:text-[#ee4d2d] transition-colors">
             {product.title}
           </h3>
-          {isPhysical && (
-            <div className="flex items-center gap-1 flex-wrap">
-              <span className="text-[9px] leading-tight font-semibold border border-[#ee4d2d] text-[#ee4d2d] px-1 py-0.5 rounded-xs">
-                {t('shopeePhysical.cheapGuarantee')}
-              </span>
-              <span className="text-[9px] leading-tight font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-1 py-0.5 rounded-xs inline-flex items-center gap-0.5">
-                <ShieldCheck className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                <span>{t('shopeePhysical.return15Days')}</span>
-              </span>
-            </div>
-          )}
-        </div>
 
-        <div className="space-y-1.5">
-          {/* Price Row */}
-          <div className="flex items-baseline gap-1.5 flex-wrap">
-            <span className="text-[#ee4d2d] font-bold text-sm sm:text-[15px] leading-none tabular-nums">
-              {presented.formattedCurrentPrice}
-            </span>
-            {presented.formattedOriginalPrice && (
-              <span className="text-slate-500 dark:text-slate-400 text-[11px] line-through leading-none tabular-nums">
-                {presented.formattedOriginalPrice}
+          {/* Clean Micro-Tag Row below 2-line title (Fulfillment + Escrow/Guarantee) */}
+          <div className="flex items-center gap-1 flex-wrap">
+            {isPhysical ? (
+              <span
+                data-testid="product-fulfillment-tag"
+                className="text-[9px] leading-tight font-semibold bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-500/30 px-1 py-0.5 rounded-xs inline-flex items-center gap-0.5 max-w-full"
+              >
+                <Truck className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{presented.fulfillmentBadge}</span>
+              </span>
+            ) : (
+              <span
+                data-testid="product-fulfillment-tag"
+                className="text-[9px] leading-tight font-semibold bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-500/30 px-1 py-0.5 rounded-xs inline-flex items-center gap-0.5 max-w-full"
+              >
+                <Zap className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{presented.fulfillmentBadge}</span>
+              </span>
+            )}
+            {presented.escrowShortBadge && (
+              <span className="text-[9px] leading-tight font-medium bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-1 py-0.5 rounded-xs inline-flex items-center gap-0.5 max-w-full">
+                <ShieldCheck className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{presented.escrowShortBadge}</span>
               </span>
             )}
           </div>
+        </div>
 
-          {/* Rating & Sold Row */}
-          <div className="flex items-center justify-between text-[10px] text-slate-600 dark:text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">
-            <div className="flex items-center gap-0.5 text-amber-500 font-semibold">
-              <Star className="w-3 h-3 fill-current" aria-hidden="true" />
-              <span className="text-slate-700 dark:text-slate-300">{product.rating_avg.toFixed(1)}</span>
+        {/* Price + Sold/Rating + Round Shopee Cart Action Row */}
+        <div className="pt-1 border-t border-slate-100 dark:border-slate-800 space-y-1">
+          <div className="flex items-end justify-between gap-1.5">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="flex items-baseline gap-1 flex-wrap">
+                <span className="text-[#ee4d2d] font-bold text-sm sm:text-[15px] leading-none tabular-nums">
+                  {presented.formattedCurrentPrice}
+                </span>
+                {presented.formattedOriginalPrice && (
+                  <span className="text-slate-400 dark:text-slate-500 text-[10px] line-through leading-none tabular-nums">
+                    {presented.formattedOriginalPrice}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+                <span className="inline-flex items-center gap-0.5 text-amber-500 font-semibold shrink-0">
+                  <Star className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
+                  <span className="text-slate-700 dark:text-slate-300">{product.rating_avg.toFixed(1)}</span>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="truncate">
+                  {isOutOfStock
+                    ? t('shopeePhysical.outOfStock')
+                    : `${t('shopeePhysical.soldPrefix')} ${product.sold_count}`}
+                </span>
+              </div>
             </div>
-            <span className="truncate">{t('shopeePhysical.soldPrefix')} {product.sold_count}</span>
+
+            <button
+              type="button"
+              data-testid="store-card-add-to-cart-btn"
+              disabled={isOutOfStock}
+              onClick={(e) => {
+                e.stopPropagation();
+                onQuickBuy(product);
+              }}
+              title={isOutOfStock ? t('shopeePhysical.outOfStock') : t('productDetailModal.addToCartTitle')}
+              aria-label={isOutOfStock ? t('shopeePhysical.outOfStock') : t('productDetailModal.addToCart')}
+              className={`w-[34px] h-[34px] rounded-full relative after:content-[''] after:absolute after:-inset-1.5 flex items-center justify-center shrink-0 transition-colors ${
+                isOutOfStock
+                  ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                  : 'bg-[#ee4d2d]/10 hover:bg-[#ee4d2d] text-[#ee4d2d] hover:text-white border border-[#ee4d2d]/35 cursor-pointer'
+              }`}
+            >
+              <ShoppingCart className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
           </div>
 
           {isPhysical && (
             <div className="flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400 truncate">
-              <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <MapPin className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
               <span className="truncate">{shipOrigin}</span>
             </div>
           )}
-
-          {/* Quick Action Button */}
-          <button
-            type="button"
-            disabled={isOutOfStock}
-            onClick={(e) => {
-              e.stopPropagation();
-              onQuickBuy(product);
-            }}
-            className={`w-full mt-1 py-1.5 px-2 rounded-xs text-xs font-bold transition-colors flex items-center justify-center gap-1 ${
-              isOutOfStock
-                ? 'bg-slate-200 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
-                : 'bg-[#ee4d2d] hover:bg-[#d73211] text-white cursor-pointer'
-            }`}
-          >
-            <span>{isOutOfStock ? t('shopeePhysical.outOfStock') : t('shopeePhysical.buyNow')}</span>
-          </button>
         </div>
       </div>
 
-      {/* Shopee Signature Hover Bar ("Tìm sản phẩm tương tự" / "Find Similar") */}
+      {/* Slim Always-Rendered Shopee Footer Bar ("Tìm sản phẩm tương tự" / "Find Similar") */}
       <button
         type="button"
+        data-testid="store-card-find-similar-btn"
         onClick={(e) => {
           e.stopPropagation();
           if (onFindSimilar) onFindSimilar(product);
           else onSelect(product);
         }}
-        className="hidden sm:flex items-center justify-center w-full bg-[#ee4d2d] hover:bg-[#d73211] text-white text-[11px] font-semibold py-1.5 px-2 text-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-150 cursor-pointer"
+        className="flex items-center justify-center w-full bg-slate-50/90 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:bg-[#ee4d2d] hover:text-white group-hover:bg-[#ee4d2d] group-hover:text-white focus-visible:bg-[#ee4d2d] focus-visible:text-white border-t border-slate-100 dark:border-slate-800 text-[10px] leading-4 font-medium py-1 px-2 text-center transition-colors duration-150 cursor-pointer shrink-0"
       >
-        {t('mall.products.findSimilar')}
+        <span className="truncate">{t('mall.products.findSimilar')}</span>
       </button>
     </article>
   );

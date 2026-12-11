@@ -812,7 +812,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       setQuantity(0);
       return;
     }
-    const val = parseInt(e.target.value, 10);
+    const digits = e.target.value.replace(/\D/g, '');
+    const val = parseInt(digits, 10);
     if (isNaN(val) || val < 1) {
       setQuantity(1);
     } else {
@@ -936,6 +937,27 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const escrowDetailText = pickPolicyText(productPolicy.escrow.detail, language);
   const escrowShortBadgeText = pickPolicyText(productPolicy.escrow.shortBadge, language);
   const warrantyPolicyText = pickPolicyText(productPolicy.warranty.label, language);
+
+  const hasSellerChatTarget = Boolean(
+    ((product as any).seller_id && String((product as any).seller_id).trim() !== 'admin_store') ||
+      (product as any).seller_slug
+  );
+
+  const handleOpenProductChat = () => {
+    onClose();
+    if (hasSellerChatTarget) {
+      dispatchOpenChatIntent({
+        sellerId: (product as any).seller_id || undefined,
+        sellerSlug: (product as any).seller_slug || undefined,
+        productId: product.id,
+      });
+    } else {
+      dispatchOpenChatIntent({
+        supportAdmin: true,
+        productId: product.id,
+      });
+    }
+  };
 
   const requestAuthForSlot = (triggerSlot: ProductAuthTriggerSlot) => {
     if (!onOpenAuth) return;
@@ -1128,15 +1150,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               {((product as any).seller_id || (product as any).seller_slug) && (
                 <button
                   type="button"
-                  onClick={() => {
-                    onClose();
-                    dispatchOpenChatIntent({
-                      sellerId: (product as any).seller_id || undefined,
-                      sellerSlug: (product as any).seller_slug || undefined,
-                      productId: product.id,
-                    });
-                  }}
-                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 dark:bg-orange-500/15 dark:hover:bg-orange-500/25 text-[#ee4d2d] dark:text-orange-400 border border-orange-200 dark:border-orange-500/30 text-xs font-bold cursor-pointer transition-all active:scale-95"
+                  onClick={handleOpenProductChat}
+                  className="relative min-w-[40px] min-h-[40px] after:content-[''] after:absolute after:-inset-1 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 dark:bg-orange-500/15 dark:hover:bg-orange-500/25 text-[#ee4d2d] dark:text-orange-400 border border-orange-200 dark:border-orange-500/30 text-xs font-bold cursor-pointer transition-all active:scale-95"
                   title={t('messaging.chatWithShopBtn')}
                   aria-label={t('messaging.chatWithShopBtn')}
                 >
@@ -1153,7 +1168,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     handleShare();
                   }
                 }}
-                className="p-2 sm:p-2.5 rounded-xl bg-slate-100 hover:bg-orange-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-[#ee4d2d] border border-slate-200 dark:border-slate-700 cursor-pointer transition-all active:scale-95"
+                className="relative min-w-[40px] min-h-[40px] after:content-[''] after:absolute after:-inset-1 p-2 sm:p-2.5 rounded-xl bg-slate-100 hover:bg-orange-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-[#ee4d2d] border border-slate-200 dark:border-slate-700 cursor-pointer transition-all active:scale-95 flex items-center justify-center"
                 title={t('productDetailModal.shareSelectedPackage')}
                 aria-label={t('productDetailModal.shareSelectedPackage')}
               >
@@ -1172,138 +1187,973 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           </div>
         </div>
 
-        {/* Modal Body - Mobile-First Buy Summary (order-1) + Desktop 2-Column Layout */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3.5 sm:p-6 scrollbar-thin modal-scroll-with-bottom-cta">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
-            {/* CỘT TRÁI TRÊN DESKTOP / XẾP SAU GIÁ & MUA TRÊN MOBILE (order-2 lg:order-1) */}
-            <div className="lg:col-span-7 order-2 lg:order-1 space-y-4 sm:space-y-5">
-              {/* Main Image Gallery */}
-              <div className="space-y-2.5">
-                <div className="relative rounded-xl bg-slate-50 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-800 group select-none shadow-xs aspect-square max-w-[360px] max-h-[360px] sm:max-w-[420px] sm:max-h-[420px] mx-auto w-full">
-                  <img
-                    key={images[activeImageIdx]}
-                    src={images[activeImageIdx]}
-                    alt={product.title}
-                    fetchPriority="high"
-                    className={`w-full h-full transition-transform duration-300 ${
-                      isActiveImgPlaceholder
-                        ? 'object-contain p-8 bg-slate-50 dark:bg-slate-800'
-                        : 'object-cover group-hover:scale-105'
-                    }`}
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      const target = e.target as HTMLImageElement;
-                      console.warn('[ProductImageError]', {
-                        location: 'modal_gallery',
-                        failedSrc: target.currentSrc || target.src,
-                        productId: product.id,
-                        cover_image_url: product.cover_image_url,
-                      });
-                      if (isPhysicalProduct && !target.src.includes(PHYSICAL_DEFAULT_IMAGE_URL)) {
-                        target.src = PHYSICAL_DEFAULT_IMAGE_URL;
-                        return;
-                      }
-                      target.onerror = null;
-                      target.className = 'w-full h-full object-contain p-8 bg-slate-50 dark:bg-slate-800';
-                      target.src = '/package-placeholder.svg';
-                    }}
-                  />
-                  {isPhysicalProduct ? (
-                    <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5 z-10">
-                      <span className="px-2 py-0.5 rounded-xs bg-[#00bfa5] text-white text-[10px] font-extrabold shadow flex items-center gap-1">
-                        <Truck className="w-3 h-3" aria-hidden="true" />
-                        <span>{t('shopeePhysical.nationwideShip')}</span>
+        {/* Modal Body — Shopee 3-Block CSS Grid (Block 1: Top Gallery, Block 2: Purchase Panel, Block 3: Details & Reviews) */}
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3 sm:p-5 lg:p-6 scrollbar-thin modal-scroll-with-bottom-cta">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
+            {/* BLOCK 1: Main 1:1 Image Gallery + Thumbnails (Top on Mobile 390x844, Left Top on Desktop) */}
+            <div data-testid="product-detail-gallery-block" className="order-1 lg:col-span-7 space-y-2.5">
+              <div className="relative rounded-xl bg-slate-50 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-800 group select-none shadow-xs aspect-square max-w-[260px] max-h-[260px] sm:max-w-[400px] sm:max-h-[400px] lg:max-w-[420px] lg:max-h-[420px] mx-auto w-full">
+                <img
+                  key={images[activeImageIdx]}
+                  src={images[activeImageIdx]}
+                  alt={product.title}
+                  fetchPriority="high"
+                  className={`w-full h-full transition-transform duration-300 ${
+                    isActiveImgPlaceholder
+                      ? 'object-contain p-8 bg-slate-50 dark:bg-slate-800'
+                      : 'object-cover group-hover:scale-105'
+                  }`}
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    const target = e.target as HTMLImageElement;
+                    console.warn('[ProductImageError]', {
+                      location: 'modal_gallery',
+                      failedSrc: target.currentSrc || target.src,
+                      productId: product.id,
+                      cover_image_url: product.cover_image_url,
+                    });
+                    if (isPhysicalProduct && !target.src.includes(PHYSICAL_DEFAULT_IMAGE_URL)) {
+                      target.src = PHYSICAL_DEFAULT_IMAGE_URL;
+                      return;
+                    }
+                    target.onerror = null;
+                    target.className = 'w-full h-full object-contain p-8 bg-slate-50 dark:bg-slate-800';
+                    target.src = '/package-placeholder.svg';
+                  }}
+                />
+                {isPhysicalProduct ? (
+                  <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5 z-10">
+                    <span className="px-2 py-0.5 rounded-xs bg-[#00bfa5] text-white text-[10px] font-extrabold shadow flex items-center gap-1">
+                      <Truck className="w-3 h-3" aria-hidden="true" />
+                      <span>{t('shopeePhysical.nationwideShip')}</span>
+                    </span>
+                    <span className="px-2 py-0.5 rounded-xs bg-[#ee4d2d] text-white text-[10px] font-bold shadow">
+                      {t('shopeePhysical.return15Days')}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5 z-10">
+                    <span className="px-2 py-0.5 rounded-xs bg-violet-600/95 text-white text-[10px] font-bold shadow flex items-center gap-1">
+                      <Zap className="w-3 h-3" aria-hidden="true" />
+                      <span>{fulfillmentBadgeText}</span>
+                    </span>
+                  </div>
+                )}
+
+                {images.length > 1 && (
+                  <div className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-sm text-white text-[11px] font-mono font-medium shadow-md border border-white/10 z-10">
+                    {activeImageIdx + 1} / {images.length}
+                  </div>
+                )}
+
+                {images.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveImageIdx((prev) => (prev > 0 ? prev - 1 : images.length - 1));
+                      }}
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] after:content-[''] after:absolute after:-inset-1.5 p-2 rounded-xl bg-black/60 hover:bg-black/80 text-white backdrop-blur-sm transition-all cursor-pointer opacity-90 sm:opacity-0 sm:group-hover:opacity-100 z-10 active:scale-95 flex items-center justify-center"
+                      title={t('productDetailModal.prevImage')}
+                      aria-label={t('productDetailModal.prevImage')}
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveImageIdx((prev) => (prev < images.length - 1 ? prev + 1 : 0));
+                      }}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] after:content-[''] after:absolute after:-inset-1.5 p-2 rounded-xl bg-black/60 hover:bg-black/80 text-white backdrop-blur-sm transition-all cursor-pointer opacity-90 sm:opacity-0 sm:group-hover:opacity-100 z-10 active:scale-95 flex items-center justify-center"
+                      title={t('productDetailModal.nextImage')}
+                      aria-label={t('productDetailModal.nextImage')}
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setIsZoomed(true)}
+                  className="absolute bottom-2.5 right-2.5 min-w-[36px] min-h-[36px] after:content-[''] after:absolute after:-inset-1.5 p-2 rounded-xl bg-black/60 hover:bg-black/80 text-white backdrop-blur-sm transition-all cursor-pointer z-10 flex items-center justify-center"
+                  title={t('productDetailModal.zoomImage')}
+                  aria-label={t('productDetailModal.zoomImage')}
+                >
+                  <ZoomIn className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Thumbnails */}
+              {images.length > 1 && (
+                <div className="flex items-center justify-center sm:justify-start gap-2 overflow-x-auto pb-1 scrollbar-thin">
+                  {images.map((img, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setActiveImageIdx(idx)}
+                      className={`relative w-14 h-14 sm:w-16 sm:h-16 lg:w-20 lg:h-20 rounded-lg overflow-hidden border-2 transition-all cursor-pointer shrink-0 ${
+                        activeImageIdx === idx
+                          ? 'border-[#ee4d2d] ring-2 ring-[#ee4d2d]/25 shadow-sm opacity-100'
+                          : 'border-slate-200 dark:border-slate-700 opacity-70 hover:opacity-100 hover:border-[#ee4d2d]/50'
+                      }`}
+                    >
+                      <img
+                        src={img}
+                        alt={`thumb-${idx + 1}`}
+                        className="w-full h-full object-cover"
+                        referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          target.onerror = null;
+                          target.src = isPhysicalProduct ? PHYSICAL_DEFAULT_IMAGE_URL : '/package-placeholder.svg';
+                        }}
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* BLOCK 2: Shopee Purchase Panel (Price -> 1-Line Guarantee -> Package Selector -> Quantity -> Risk & CTA) */}
+            <div data-testid="product-detail-purchase-panel" className="order-2 lg:col-span-5 lg:row-span-2 space-y-4">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-3.5 sm:p-5 shadow-sm space-y-3.5 sm:space-y-4 lg:sticky lg:top-4">
+                {/* 1. Selected Package Header + Price / Discount / Flash Sale / Escalating Ladder + Rating/Sold */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                        {t('productDetailModal.selectedPackageLabel')}
                       </span>
-                      <span className="px-2 py-0.5 rounded-xs bg-[#ee4d2d] text-white text-[10px] font-bold shadow">
-                        {t('shopeePhysical.return15Days')}
+                      <span className="text-xs font-bold text-[#ee4d2d] truncate max-w-[210px] sm:max-w-[260px]">
+                        {selectedPackage.name}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-baseline justify-between gap-2 p-2.5 sm:p-3 rounded-lg bg-[#fafafa] dark:bg-slate-800/80 border border-orange-200/70 dark:border-slate-700">
+                    <div className="flex items-baseline gap-2 flex-wrap">
+                      <span className="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-[#ee4d2d]">
+                        {formatPriceVal(displayCurrentPrice)}
+                      </span>
+                      {!isSelectedEscalating && isSelectedOfferEligible && displayCurrentPrice !== currentPrice && (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/40 flex items-center gap-1 shadow-xs">
+                          <Sparkles className="w-3 h-3 text-rose-500" aria-hidden="true" />
+                          <span>{t('productDetailModal.firstPurchaseOffer')}</span>
+                        </span>
+                      )}
+                      {!isSelectedEscalating && displayOriginalPrice > displayCurrentPrice && (
+                        <span className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 line-through font-mono">
+                          {formatPriceVal(displayOriginalPrice)}
+                        </span>
+                      )}
+                      {!isSelectedEscalating && discountPercent > 0 && (
+                        <span className="text-[11px] font-mono font-extrabold px-1.5 py-0.5 rounded-xs bg-[#ffe97a] text-[#ee4d2d] shadow-xs">
+                          -{discountPercent}%
+                        </span>
+                      )}
+                      {isSelectedEscalating && (
+                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 flex items-center gap-1">
+                          <Zap className="w-3 h-3 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                          <span>{t('productDetailModal.escalatingPrice', { step: formatPriceVal(selectedEscData.step) })}</span>
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="shrink-0">
+                      {isOutOfStock ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-400 text-xs font-bold whitespace-nowrap shrink-0">
+                          <span>{t('productDetailModal.outOfStockShort')}</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-xs font-bold whitespace-nowrap shrink-0">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>{t('productDetailModal.inStockShort')}</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {isSelectedEscalating && (
+                    <div className="p-3 rounded-xl bg-amber-50 dark:bg-slate-900/90 border border-amber-300/70 dark:border-amber-500/30 space-y-2 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300">
+                          <Zap className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                          <span>{t('productDetailModal.purchaseLadderTurn', { count: Number(selectedEscData.completed_count) + 1 })}</span>
+                        </span>
+                        <span className="text-[11px] font-mono text-amber-800 dark:text-amber-300 font-bold">
+                          +{formatPriceVal(selectedEscData.step)}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-1.5 text-center pt-1.5 border-t border-amber-200 dark:border-slate-800">
+                        <div className="p-1.5 rounded-lg bg-amber-100/80 dark:bg-amber-500/20 border border-amber-400/70 dark:border-amber-500/50">
+                          <span className="text-[9px] text-amber-900 dark:text-amber-300 font-bold uppercase block">
+                            {t('productDetailModal.escalatingTurn', { turn: Number(selectedEscData.completed_count) + 1 })}
+                          </span>
+                          <span className="font-mono font-black text-xs text-[#ee4d2d] dark:text-amber-400 block mt-0.5">{formatPriceVal(displayCurrentPrice)}</span>
+                          <span className="text-[8px] text-emerald-700 dark:text-emerald-400 font-semibold block">{t('productDetailModal.escalatingCurrentTurn')}</span>
+                        </div>
+                        <div className="p-1.5 rounded-lg bg-white dark:bg-muted/40 border border-slate-200 dark:border-border">
+                          <span className="text-[9px] text-slate-600 dark:text-muted-foreground font-bold uppercase block">
+                            {t('productDetailModal.escalatingTurn', { turn: Number(selectedEscData.completed_count) + 2 })}
+                          </span>
+                          <span className="font-mono font-bold text-xs text-slate-900 dark:text-foreground block mt-0.5">
+                            {formatPriceVal(
+                              selectedEscData.max_price && (displayCurrentPrice + selectedEscData.step) > selectedEscData.max_price
+                                ? selectedEscData.max_price
+                                : displayCurrentPrice + selectedEscData.step
+                            )}
+                          </span>
+                          <span className="text-[8px] text-slate-500 dark:text-muted-foreground block">{t('productDetailModal.escalatingNextTurn')}</span>
+                        </div>
+                        <div className="p-1.5 rounded-lg bg-white/70 dark:bg-muted/20 border border-slate-200/80 dark:border-border/60">
+                          <span className="text-[9px] text-slate-600 dark:text-muted-foreground font-bold uppercase block">
+                            {t('productDetailModal.escalatingTurn', { turn: Number(selectedEscData.completed_count) + 3 })}
+                          </span>
+                          <span className="font-mono font-bold text-xs text-slate-900 dark:text-foreground block mt-0.5">
+                            {formatPriceVal(
+                              selectedEscData.max_price && (displayCurrentPrice + (selectedEscData.step * 2)) > selectedEscData.max_price
+                                ? selectedEscData.max_price
+                                : displayCurrentPrice + (selectedEscData.step * 2)
+                            )}
+                          </span>
+                          <span className="text-[8px] text-slate-500 dark:text-muted-foreground block">{t('productDetailModal.escalatingLaterTurn')}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between text-[10px] text-slate-600 dark:text-muted-foreground pt-1 border-t border-amber-200/70 dark:border-slate-800/60">
+                        <span>{t('productDetailModal.escalatingBoughtCount', { count: selectedEscData.completed_count })}</span>
+                        {selectedEscData.max_price ? (
+                          <span>{t('productDetailModal.escalatingPriceCap', { cap: formatPriceVal(selectedEscData.max_price) })}</span>
+                        ) : (
+                          <span>{t('productDetailModal.escalatingNoCap')}</span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {!isSelectedEscalating && isSelectedOfferEligible && (
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-500/20 w-fit">
+                      <Sparkles className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400 animate-pulse" aria-hidden="true" />
+                      <span>{t('productDetailModal.firstPurchaseOfferOnly')}</span>
+                    </div>
+                  )}
+
+                  {!currentUser && offerData.campaign?.enabled && Number(offerData.campaign?.offer_price) > 0 && (
+                    <button
+                      type="button"
+                      data-auth-trigger="offer-banner"
+                      onClick={() => {
+                        if (onOpenAuth) requestAuthForSlot('offer-banner');
+                      }}
+                      className="w-full text-left p-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 hover:border-[#ee4d2d]/60 transition-all cursor-pointer flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-300 font-bold">
+                        <Sparkles className="w-3.5 h-3.5 text-[#ee4d2d] animate-pulse shrink-0" aria-hidden="true" />
+                        <span>{t('productDetailModal.loginPromptOffer', { price: formatPriceVal(Number(offerData.campaign.offer_price)) })}</span>
+                      </div>
+                      <span className="text-[10px] text-[#ee4d2d] dark:text-amber-400 font-bold underline shrink-0">{t('productDetailModal.loginNow')}</span>
+                    </button>
+                  )}
+
+                  {currentUser && offerData.campaign?.enabled && Number(offerData.campaign?.offer_price) > 0 && offerData.campaign?.require_verified_email && !currentUser.email_verified && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (typeof window !== 'undefined') {
+                          window.location.hash = '#/account';
+                        }
+                      }}
+                      className="w-full text-left p-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/35 hover:border-amber-400 transition-all cursor-pointer flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="flex items-center gap-1.5 text-amber-800 dark:text-amber-300 font-medium">
+                        <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                        <span>{t('productDetailModal.verifyEmailNotice', { price: formatPriceVal(Number(offerData.campaign.offer_price)) })}</span>
+                      </div>
+                      <span className="text-[10px] text-amber-800 dark:text-amber-400 font-bold underline shrink-0">{t('productDetailModal.verifyNow')}</span>
+                    </button>
+                  )}
+
+                  <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+                    {(() => {
+                      const hasLoadedForProduct =
+                        reviewsLoadInfo.productId === product.id && reviewsLoadInfo.state === 'ready';
+                      const productReviewCount = hasLoadedForProduct
+                        ? Number(reviewsLoadInfo.totalReviews || 0)
+                        : Number((product as any).review_count ?? (product as any).reviews_count ?? 0);
+                      const productRatingVal = hasLoadedForProduct
+                        ? Number(reviewsLoadInfo.averageRating ?? 0)
+                        : Number((product as any).rating ?? 0);
+                      if (productReviewCount > 0 && productRatingVal > 0) {
+                        return (
+                          <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
+                            <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500 dark:text-amber-400" aria-hidden="true" />
+                            <span>{`${productRatingVal.toFixed(1)} (${productReviewCount})`}</span>
+                          </span>
+                        );
+                      }
+                      return (
+                        <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400 font-medium">
+                          <Star className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                          <span>{t('productDetailModal.noReviews')}</span>
+                        </span>
+                      );
+                    })()}
+                    {isSoldVisible && (
+                      <span className="text-slate-600 dark:text-slate-400">
+                        {t('productDetailModal.soldPackages', { count: displaySold })}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* 2. Compact 1-Line Shopee Guarantee Strip (Fulfillment · Escrow · Warranty) */}
+                <div
+                  data-testid="product-detail-guarantee-strip"
+                  className="px-2.5 py-2 rounded-lg bg-orange-50/70 dark:bg-slate-800/70 border border-orange-200/70 dark:border-slate-700 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] leading-tight"
+                >
+                  <span className="inline-flex items-center gap-1 font-semibold text-violet-700 dark:text-violet-300">
+                    {isPhysicalProduct ? (
+                      <Truck className="w-3.5 h-3.5 text-[#00bfa5] shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Zap className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{fulfillmentEtaText}</span>
+                  </span>
+                  <span className="text-slate-400" aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                    <span>{escrowShortBadgeText}</span>
+                  </span>
+                  <span className="text-slate-400" aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
+                    <Clock className="w-3 h-3 text-[#ee4d2d] shrink-0" aria-hidden="true" />
+                    <span>{warrantyPolicyText}</span>
+                  </span>
+                </div>
+
+                {/* 3. Variant / Package Selector (MOVED ABOVE Buy Buttons & Mobile Description) */}
+                <div
+                  ref={variantSectionRef}
+                  data-testid="product-detail-package-selector"
+                  className="space-y-2 pt-2.5 border-t border-slate-200 dark:border-slate-800"
+                >
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                      <Package className="w-4 h-4 text-[#ee4d2d]" />
+                      <span>{t('productDetailModal.selectProductPackage')}</span>
+                    </label>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                      {(() => {
+                        const displayAvailableCount =
+                          packages.length === 1 ? Math.max(0, realStock) : packages.length;
+                        return displayAvailableCount === 1
+                          ? t('productDetailModal.availablePackages_one')
+                          : t('productDetailModal.availablePackages', { count: displayAvailableCount });
+                      })()}
+                    </span>
+                  </div>
+
+                  {/* Multi-Industry Attribute Selector (Color, Size, Capacity...) */}
+                  {(product as any).attributes && (product as any).attributes.length > 0 && (
+                    <div className="space-y-2.5 pt-1 pb-2 border-b border-slate-200 dark:border-slate-800">
+                      <div className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                        <Tag className="w-3.5 h-3.5 text-[#ee4d2d]" />
+                        <span>{t('productDetailModal.selectAttributes')}</span>
+                      </div>
+                      {(product as any).attributes.map((attr: any) => {
+                        const currentSelectedVal = (selectedPackage as any)?.attributes?.[attr.name] ||
+                          (selectedPackage?.name && attr.values.find((v: string) => selectedPackage.name.includes(v)));
+
+                        return (
+                          <div key={attr.id || attr.name} className="space-y-1.5">
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold flex items-center justify-between">
+                              <span>{attr.name}:</span>
+                              {currentSelectedVal && <span className="text-[#ee4d2d] font-bold">{currentSelectedVal}</span>}
+                            </div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              {attr.values.map((val: string) => {
+                                const isValSelected = currentSelectedVal === val;
+                                return (
+                                  <button
+                                    key={val}
+                                    type="button"
+                                    onClick={() => {
+                                      const matchedPkg = packages.find((p) => {
+                                        if ((p as any).attributes && (p as any).attributes[attr.name] === val) return true;
+                                        return p.name.includes(val);
+                                      });
+                                      if (matchedPkg) {
+                                        hasUserPickedPackageRef.current = true;
+                                        setSelectedPackageId(matchedPkg.id);
+                                      }
+                                    }}
+                                    className={`relative min-w-[36px] min-h-[36px] after:content-[''] after:absolute after:-inset-1 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                                      isValSelected
+                                        ? 'bg-[#ee4d2d]/10 text-[#ee4d2d] border-[#ee4d2d] shadow-xs'
+                                        : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-[#ee4d2d]/60'
+                                    }`}
+                                  >
+                                    <span>{val}</span>
+                                    {isValSelected && (
+                                      <span className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-[#ee4d2d] text-white flex items-center justify-center rounded-tl rounded-br-[7px]">
+                                        <Check className="w-2.5 h-2.5 stroke-[3]" aria-hidden="true" />
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <div className="space-y-2 max-h-[240px] sm:max-h-[280px] overflow-y-auto pr-1 scrollbar-thin">
+                    {packages.map((pkg) => {
+                      const isSelected = pkg.id === selectedPackage.id;
+                      const pkgStock = typeof pkg.stock_quantity === 'number' ? pkg.stock_quantity : product.stock_quantity;
+                      const isPkgOut = pkgStock <= 0;
+
+                      const pkgOffer = offerData.offers[pkg.id];
+                      const isPkgEscalating = pkg.sale_mode === 'escalating' || Boolean(pkgOffer?.escalating?.is_escalating);
+                      const rawPkgEsc = pkgOffer?.escalating;
+                      const pkgEscBase = Number(rawPkgEsc?.base_price ?? rawPkgEsc?.escalating_base_price ?? pkg.escalating_base_price ?? pkg.price) || pkg.price;
+                      const pkgEscStep = Number(rawPkgEsc?.step ?? rawPkgEsc?.escalating_step ?? pkg.escalating_step ?? 0) || 0;
+                      const pkgEscCompleted = Number(rawPkgEsc?.completed_count ?? pkg.escalating_completed_count ?? 0) || 0;
+                      const pkgEscMax = (rawPkgEsc?.max_price !== undefined && rawPkgEsc?.max_price !== null)
+                        ? Number(rawPkgEsc.max_price)
+                        : (pkg.escalating_max_price !== undefined && pkg.escalating_max_price !== null ? Number(pkg.escalating_max_price) : null);
+                      const rawPkgCurrent = Number(rawPkgEsc?.current_price ?? rawPkgEsc?.current_calculated_price ?? pkg.escalating_current_price);
+                      const pkgEscCurrent = (rawPkgCurrent > 0)
+                        ? rawPkgCurrent
+                        : (pkgEscMax !== null && pkgEscMax > 0 ? Math.min(pkgEscBase + (pkgEscCompleted * pkgEscStep), pkgEscMax) : (pkgEscBase + (pkgEscCompleted * pkgEscStep)));
+
+                      const pkgEscData = {
+                        is_escalating: isPkgEscalating,
+                        base_price: pkgEscBase,
+                        step: pkgEscStep,
+                        max_price: pkgEscMax,
+                        completed_count: pkgEscCompleted,
+                        current_price: pkgEscCurrent,
+                      };
+
+                      const isPkgFpFlag = pkg.first_purchase_enabled === true ||
+                        pkg.first_purchase_enabled === 1 ||
+                        String(pkg.first_purchase_enabled) === '1' ||
+                        String(pkg.first_purchase_enabled) === 'true';
+
+                      const pkgMaxPrice = pkg.first_purchase_max_price
+                        ? Number(pkg.first_purchase_max_price)
+                        : (offerData?.campaign?.max_original_price ?? 30000);
+
+                      const pkgCampaignOfferPrice = offerData?.campaign?.enabled
+                        ? Number(offerData.campaign.offer_price || 0)
+                        : 0;
+                      const pkgCustomOfferPrice = pkg.first_purchase_price
+                        ? Number(pkg.first_purchase_price)
+                        : 0;
+                      const pkgCandidateOfferPrice =
+                        pkgOffer?.offer_price !== undefined && pkgOffer?.offer_price !== null
+                          ? Number(pkgOffer.offer_price)
+                          : (pkgCustomOfferPrice > 0 ? pkgCustomOfferPrice : pkgCampaignOfferPrice);
+
+                      const defaultPkgEligible =
+                        isPkgFpFlag &&
+                        !isPkgEscalating &&
+                        (pkgCustomOfferPrice > 0 || Boolean(offerData?.campaign?.enabled)) &&
+                        pkg.price <= pkgMaxPrice;
+
+                      const isPkgOfferEligible =
+                        !isPkgEscalating &&
+                        isPkgFpFlag &&
+                        pkgCandidateOfferPrice > 0 &&
+                        pkgCandidateOfferPrice < pkg.price &&
+                        (pkgOffer !== undefined ? Boolean(pkgOffer.eligible) : defaultPkgEligible);
+                      const isPkgOfferUnverified = !isPkgEscalating && isPkgFpFlag && !isPkgOfferEligible && pkgOffer?.reason === 'email_unverified';
+                      const isPkgOfferLoginReq = !isPkgEscalating && isPkgFpFlag && !isPkgOfferEligible && pkgOffer?.reason === 'login_required';
+
+                      const pkgRawOfferPrice = isPkgOfferEligible ? pkgCandidateOfferPrice : pkg.price;
+
+                      const pkgDisplayPrice = isPkgEscalating
+                        ? pkgEscData.current_price
+                        : (isPkgOfferEligible ? pkgRawOfferPrice : pkg.price);
+                      const pkgOriginalPrice = isPkgEscalating
+                        ? pkgDisplayPrice
+                        : (pkg.original_price || pkg.price);
+
+                      return (
+                        <div
+                          key={pkg.id}
+                          role="button"
+                          tabIndex={isPkgOut ? -1 : 0}
+                          aria-disabled={isPkgOut}
+                          onClick={() => {
+                            if (isPkgOut) return;
+                            hasUserPickedPackageRef.current = true;
+                            setSelectedPackageId(pkg.id);
+                            setQuantity(1);
+                            setIsDescExpanded(false);
+                          }}
+                          onKeyDown={(e) => {
+                            if (isPkgOut) return;
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              hasUserPickedPackageRef.current = true;
+                              setSelectedPackageId(pkg.id);
+                              setQuantity(1);
+                              setIsDescExpanded(false);
+                            }
+                          }}
+                          className={`w-full text-left p-2.5 sm:p-3 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 relative overflow-hidden ${
+                            isPkgOut
+                              ? 'opacity-55 cursor-not-allowed border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40'
+                              : isSelected
+                              ? 'border-[#ee4d2d] bg-[#ee4d2d]/8 dark:bg-[#ee4d2d]/15 shadow-sm ring-1 ring-[#ee4d2d]/50 cursor-pointer'
+                              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:bg-orange-50/40 dark:hover:bg-slate-800 hover:border-[#ee4d2d]/60 cursor-pointer'
+                          }`}
+                        >
+                          {isSelected && !isPkgOut && (
+                            <span className="absolute bottom-0 right-0 w-4 h-4 bg-[#ee4d2d] text-white flex items-center justify-center rounded-tl-md" aria-hidden="true">
+                              <Check className="w-2.5 h-2.5 stroke-[3]" />
+                            </span>
+                          )}
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className={`text-xs font-bold truncate ${isSelected ? 'text-[#ee4d2d] dark:text-white' : 'text-slate-900 dark:text-slate-100'}`}>
+                                {pkg.name}
+                              </span>
+                              {isPkgEscalating && (
+                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 shrink-0 flex items-center gap-1">
+                                  <Zap className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                                  {t('productDetailModal.escalatingPrice', { step: formatPriceVal(pkgEscData.step) })}
+                                </span>
+                              )}
+                              {!isPkgEscalating && isPkgOfferEligible && (
+                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 shrink-0 flex items-center gap-1">
+                                  <Sparkles className="w-2.5 h-2.5 text-rose-500" aria-hidden="true" />
+                                  {t('productDetailModal.firstPurchaseOfferPrice', { price: formatPriceVal(pkgRawOfferPrice) })}
+                                </span>
+                              )}
+                              {!isPkgEscalating && isPkgOfferUnverified && (
+                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 shrink-0 flex items-center gap-1" title={t('productDetailModal.needEmailVerification')}>
+                                  <Sparkles className="w-2.5 h-2.5 text-amber-500" aria-hidden="true" />
+                                  {t('productDetailModal.firstPurchaseOfferPriceEmail', { price: formatPriceVal(pkgRawOfferPrice) })}
+                                </span>
+                              )}
+                              {!isPkgEscalating && isPkgOfferLoginReq && (
+                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 shrink-0 flex items-center gap-1">
+                                  <Sparkles className="w-2.5 h-2.5 text-rose-500" aria-hidden="true" />
+                                  {t('productDetailModal.firstPurchaseOfferPrice', { price: formatPriceVal(pkgRawOfferPrice) })}
+                                </span>
+                              )}
+                              {pkg.badge && (
+                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-500/30 shrink-0 leading-none">
+                                  {pkg.badge === 'Hàng Số' ? t('productDetailModal.digitalBadge') : pkg.badge === 'Hàng Vật Lý' ? t('productDetailModal.physicalBadge') : pkg.badge}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 mt-0.5">
+                              <span className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                                {isPkgEscalating
+                                  ? t('productDetailModal.purchaseLadderTurn', { count: Number(pkgEscData.completed_count) + 1 })
+                                  : (!pkg.note ||
+                                      /^(standard processing|xử lý tiêu chuẩn)$/i.test(pkg.note.trim()) ||
+                                      pkg.note.trim() === t('productPackage.standardProcessing').trim()
+                                      ? pickPolicyText(productPolicy.fulfillment.badge, language)
+                                      : pkg.note)}
+                              </span>
+                              {isSoldVisible && (pkg as any).show_sold_count !== false && (
+                                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono shrink-0">
+                                  • {t('productDetailModal.soldPrefix')}: <strong className="text-slate-800 dark:text-slate-100">{isPkgEscalating ? pkgEscData.completed_count : marketingService.getSoldDisplay({ ...pkg, created_at: product.created_at } as any)}</strong>
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pt-1.5 sm:pt-0 border-t sm:border-t-0 border-slate-200 dark:border-slate-800/60 w-full sm:w-auto">
+                            <div className="flex items-baseline gap-2 sm:block sm:text-right">
+                              <span className={`font-mono font-bold text-xs sm:text-sm block ${isPkgEscalating ? 'text-amber-700 dark:text-amber-400' : 'text-[#ee4d2d]'}`}>
+                                {formatPriceVal(pkgDisplayPrice)}
+                              </span>
+                              {!isPkgEscalating && isPkgOfferEligible && pkgOriginalPrice > pkgDisplayPrice ? (
+                                <span className="text-[10px] text-slate-500 dark:text-slate-400 line-through font-mono block">
+                                  {formatPriceVal(pkgOriginalPrice)}
+                                </span>
+                              ) : isPkgOut ? (
+                                <span className="text-[10px] text-rose-600 dark:text-rose-400 font-semibold block">{t('productDetailModal.outOfStockShort')}</span>
+                              ) : (
+                                <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold block">{t('productDetailModal.inStockShort')}</span>
+                              )}
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPackageToShare(pkg);
+                              }}
+                              className="relative min-w-[36px] min-h-[36px] after:content-[''] after:absolute after:-inset-1 p-1.5 sm:p-2 rounded-lg bg-slate-100 dark:bg-slate-800/80 hover:bg-orange-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#ee4d2d] border border-slate-200 dark:border-slate-700 hover:border-[#ee4d2d]/40 transition-all cursor-pointer active:scale-90 shrink-0 ml-auto sm:ml-0 flex items-center justify-center"
+                              title={t('productDetailModal.sharePackage', { name: pkg.name })}
+                              aria-label={t('productDetailModal.sharePackage', { name: pkg.name })}
+                            >
+                              <Share2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 4. Unified Quantity Selector (Right Below Package Selector, >=44x44px Touch Targets, Zero Duplication) */}
+                <div
+                  data-testid="product-detail-quantity-selector"
+                  className="pt-2.5 border-t border-slate-200 dark:border-slate-800"
+                >
+                  {isSelectedEscalating ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-xs font-bold text-slate-900 dark:text-slate-100 block">{t('productDetailModal.purchaseQuantity')}</span>
+                        <span className="text-[10px] text-amber-700 dark:text-amber-300 font-medium">{t('productDetailModal.fixedOnePerOrderNotice')}</span>
+                      </div>
+                      <span className="font-mono font-bold text-xs text-slate-800 dark:text-slate-100 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
+                        {t('productDetailModal.onePackage')}
                       </span>
                     </div>
                   ) : (
-                    <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5 z-10">
-                      <span className="px-2 py-0.5 rounded-xs bg-violet-600/95 text-white text-[10px] font-bold shadow flex items-center gap-1">
-                        <Zap className="w-3 h-3" aria-hidden="true" />
-                        <span>{fulfillmentBadgeText}</span>
-                      </span>
+                    <div className="flex items-center justify-between gap-3 flex-wrap">
+                      <div>
+                        <span className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
+                          {isPhysicalProduct ? t('shopeePhysical.quantityLabel') : t('productDetailModal.purchaseQuantity')}
+                        </span>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {isOutOfStock
+                            ? (isPhysicalProduct ? t('shopeePhysical.outOfStock') : t('productDetailModal.outOfStockShort'))
+                            : (isPhysicalProduct ? t('shopeePhysical.inStockAvailable') : t('productDetailModal.inStockShort'))}
+                        </span>
+                      </div>
+                      <div className="inline-flex items-center border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900">
+                        <button
+                          type="button"
+                          onClick={handleDecreaseQty}
+                          disabled={quantity <= 1 || isOutOfStock}
+                          className="relative min-w-[40px] min-h-[40px] after:content-[''] after:absolute after:-inset-1 rounded-l-lg bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 flex items-center justify-center disabled:opacity-40 cursor-pointer active:scale-95 transition-all"
+                          aria-label={t('productDetailModal.decrease')}
+                        >
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={isOutOfStock ? 0 : Math.min(Math.max(1, quantity), Math.max(1, realStock))}
+                          disabled={isOutOfStock}
+                          onChange={handleQtyInputChange}
+                          aria-label={isPhysicalProduct ? t('shopeePhysical.quantityLabel') : t('productDetailModal.purchaseQuantity')}
+                          className="w-12 min-h-[40px] text-center font-mono font-bold text-xs sm:text-sm bg-transparent border-x border-slate-200 dark:border-slate-700 focus:outline-none text-slate-900 dark:text-slate-100 disabled:opacity-50"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleIncreaseQty}
+                          disabled={isOutOfStock || quantity >= realStock}
+                          className="relative min-w-[40px] min-h-[40px] after:content-[''] after:absolute after:-inset-1 rounded-r-lg bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 flex items-center justify-center disabled:opacity-40 cursor-pointer active:scale-95 transition-all"
+                          aria-label={t('productDetailModal.increase')}
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   )}
-
-                  {images.length > 1 && (
-                    <div className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-sm text-white text-[11px] font-mono font-medium shadow-md border border-white/10 z-10">
-                      {activeImageIdx + 1} / {images.length}
-                    </div>
-                  )}
-
-                  {images.length > 1 && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveImageIdx((prev) => (prev > 0 ? prev - 1 : images.length - 1));
-                        }}
-                        className="absolute left-2.5 top-1/2 -translate-y-1/2 p-2 rounded-xl bg-black/60 hover:bg-black/80 text-white backdrop-blur-sm transition-all cursor-pointer opacity-90 sm:opacity-0 sm:group-hover:opacity-100 z-10 active:scale-95"
-                        title={t('productDetailModal.prevImage')}
-                        aria-label={t('productDetailModal.prevImage')}
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveImageIdx((prev) => (prev < images.length - 1 ? prev + 1 : 0));
-                        }}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-2 rounded-xl bg-black/60 hover:bg-black/80 text-white backdrop-blur-sm transition-all cursor-pointer opacity-90 sm:opacity-0 sm:group-hover:opacity-100 z-10 active:scale-95"
-                        title={t('productDetailModal.nextImage')}
-                        aria-label={t('productDetailModal.nextImage')}
-                      >
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => setIsZoomed(true)}
-                    className="absolute bottom-2.5 right-2.5 p-2 rounded-xl bg-black/60 hover:bg-black/80 text-white backdrop-blur-sm transition-all cursor-pointer z-10"
-                    title={t('productDetailModal.zoomImage')}
-                    aria-label={t('productDetailModal.zoomImage')}
-                  >
-                    <ZoomIn className="w-4 h-4" />
-                  </button>
                 </div>
 
-                {/* Thumbnails */}
-                {images.length > 1 && (
-                  <div className="flex items-center gap-2 overflow-x-auto pb-1.5 scrollbar-thin">
-                    {images.map((img, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => setActiveImageIdx(idx)}
-                        className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-lg overflow-hidden border-2 transition-all cursor-pointer shrink-0 ${
-                          activeImageIdx === idx
-                            ? 'border-[#ee4d2d] ring-2 ring-[#ee4d2d]/25 shadow-sm opacity-100'
-                            : 'border-slate-200 dark:border-slate-700 opacity-70 hover:opacity-100 hover:border-[#ee4d2d]/50'
-                        }`}
-                      >
-                        <img
-                          src={img}
-                          alt={`thumb-${idx + 1}`}
-                          className="w-full h-full object-cover"
-                          referrerPolicy="no-referrer"
-                          onError={(e) => {
-                            const target = e.currentTarget;
-                            target.onerror = null;
-                            target.src = isPhysicalProduct ? PHYSICAL_DEFAULT_IMAGE_URL : '/package-placeholder.svg';
-                          }}
-                        />
-                      </button>
-                    ))}
+                {/* 5. Compact Physical Shipping/Voucher Summary + ShopRiskBanner + Desktop Inline CTA Row + Mobile Collapsible Note */}
+                {isPhysicalProduct && (
+                  <div className="pt-2.5 border-t border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                        {t('shopeePhysical.shopVoucherLabel')}
+                      </span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#ee4d2d]/10 border border-dashed border-[#ee4d2d]/50 text-[#ee4d2d] text-[10px] font-bold">
+                          <Ticket className="w-3 h-3" />
+                          <span>{t('shopeePhysical.voucherOff15k')}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#00bfa5]/10 border border-dashed border-[#00bfa5]/50 text-[#00897b] dark:text-[#00bfa5] text-[10px] font-bold">
+                          <Ticket className="w-3 h-3" />
+                          <span>{t('shopeePhysical.voucherPlatformDeal')}</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-1 text-[11px]">
+                      <div className="flex items-center gap-1.5 text-slate-900 dark:text-slate-100 font-semibold">
+                        <Truck className="w-3.5 h-3.5 text-[#00bfa5] shrink-0" />
+                        <span>{t('shopeePhysical.shippingEta')}</span>
+                      </div>
+                      <div className="flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
+                        <MapPin className="w-3 h-3 shrink-0" />
+                        <span>
+                          {t('shopeePhysical.shippingFrom')}: <strong className="text-slate-800 dark:text-slate-200">{physicalShipFrom}</strong> • {t('shopeePhysical.shippingCarrierList')}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+                        {t('shopeePhysical.shippingFreeNote')}
+                      </p>
+                      <div className="flex items-start gap-1 text-[10px] text-slate-600 dark:text-slate-300 pt-0.5">
+                        <ShieldCheck className="w-3 h-3 text-[#ee4d2d] shrink-0 mt-0.5" />
+                        <span>{t('shopeePhysical.guaranteeSummary')}</span>
+                      </div>
+                    </div>
                   </div>
                 )}
-              </div>
 
+                <div className="pt-2.5 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+                  {/* Shop Risk Warning / Blocking Banner */}
+                  <div ref={riskBannerRef}>
+                    {riskCheckFailed && <ShopRiskRetry onRetry={retryRiskCheck} />}
+                    {isSellerStoreProduct && shopRisk && shopRisk.risk_tier !== 'SAFE' && (
+                      <ShopRiskBanner
+                        risk={shopRisk}
+                        shopName={(product as any).store_name || (product as any).seller_name || (product as any).brand}
+                        checked={riskAckChecked}
+                        onToggleChecked={setRiskAckChecked}
+                        compact
+                      />
+                    )}
+                  </div>
+
+                  {/* Desktop Inline CTA Row (Hidden on mobile because mobile uses pinned bottom action bar) */}
+                  <div className="hidden lg:block pt-0.5 space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        data-testid="product-detail-add-to-cart-btn"
+                        aria-busy={isRiskChecking}
+                        disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
+                        onClick={handleAddToCart}
+                        className="flex-1 px-3 min-h-[44px] h-[46px] rounded-lg font-bold text-xs sm:text-sm border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        title={isRiskChecking ? t('shopRisk.checkingRiskHint') : t('productDetailModal.addToCartTitle')}
+                      >
+                        <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate">
+                          {isRiskChecking
+                            ? t('shopRisk.checkingRiskHint')
+                            : isPhysicalProduct
+                              ? t('shopeePhysical.addToCart')
+                              : t('productDetailModal.addToCart')}
+                        </span>
+                      </button>
+                      {!currentUser ? (
+                        <button
+                          type="button"
+                          data-auth-trigger="desktop-buy"
+                          aria-busy={isRiskChecking}
+                          disabled={isRiskChecking || isRiskBlocked}
+                          onClick={() => handleTriggerBuyNow('desktop-buy')}
+                          className="flex-1 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+                        >
+                          <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span className="truncate">
+                            {isRiskChecking
+                              ? t('shopRisk.checkingRiskHint')
+                              : offerData.campaign?.enabled
+                                ? t('productDetailModal.loginForOffer', { price: formatPriceVal(totalPrice) })
+                                : t('productDetailModal.loginToBuy', { price: formatPriceVal(totalPrice) })}
+                          </span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          data-auth-trigger="desktop-buy"
+                          aria-busy={isRiskChecking}
+                          disabled={isOutOfStock || isRiskChecking || isRiskBlocked || isRiskHighUnacked}
+                          onClick={() => handleTriggerBuyNow('desktop-buy')}
+                          className={`flex-1 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                            !isOutOfStock && !isRiskBlocked && !isRiskHighUnacked
+                              ? isSelectedEscalating
+                                ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-slate-950 font-black'
+                                : 'bg-[#ee4d2d] hover:bg-[#d73211] text-white'
+                              : 'bg-slate-200 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
+                          }`}
+                        >
+                          {isRiskChecking ? (
+                            <span className="truncate">{t('shopRisk.checkingRiskHint')}</span>
+                          ) : (
+                            <>
+                              {isPhysicalProduct ? <Truck className="w-4 h-4 shrink-0" aria-hidden="true" /> : <Zap className={`w-4 h-4 shrink-0 ${isSelectedEscalating ? 'fill-slate-950 text-slate-950' : ''}`} aria-hidden="true" />}
+                              <span className="truncate">
+                                {!isOutOfStock
+                                  ? (isSelectedEscalating || isSelectedOfferEligible
+                                      ? t('productDetailModal.buyNowOffer', { price: formatPriceVal(totalPrice) })
+                                      : t('productDetailModal.buyNow', { price: formatPriceVal(totalPrice) }))
+                                  : (t('productDetailModal.outOfStock'))}
+                              </span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        data-testid="product-detail-wishlist-btn"
+                        onClick={handleToggleWishlist}
+                        className={`px-3 min-h-[44px] h-[46px] rounded-lg font-bold border transition-all flex items-center justify-center cursor-pointer shrink-0 ${
+                          isWishlisted
+                            ? 'border-[#ee4d2d] bg-[#ee4d2d]/10 text-[#ee4d2d]'
+                            : 'border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-[#ee4d2d] hover:text-[#ee4d2d]'
+                        }`}
+                        title={isWishlisted ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
+                        aria-label={isWishlisted ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
+                      >
+                        <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-[#ee4d2d] text-[#ee4d2d]' : ''}`} aria-hidden="true" />
+                      </button>
+                    </div>
+                    {(product as any).product_type !== 'physical' &&
+                      (digitalFlags.features.digital_watch || digitalFlags.features.pick_bundle) && (
+                        <div className="flex flex-wrap items-center gap-2 pt-2">
+                          {digitalFlags.features.digital_watch && (
+                            <button
+                              type="button"
+                              data-auth-trigger="watch"
+                              onClick={() => {
+                                if (!currentUser && onOpenAuth) {
+                                  requestAuthForSlot('watch');
+                                  return;
+                                }
+                                setShowWatchModal(true);
+                              }}
+                              className="flex-1 min-w-[130px] min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-violet-500/40 bg-violet-500/10 hover:bg-violet-500/20 text-violet-700 dark:text-violet-300 text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                              <BellRing className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">{t('digitalFeatures.watch.triggerBtn')}</span>
+                            </button>
+                          )}
+                          {digitalFlags.features.pick_bundle && (
+                            <button
+                              type="button"
+                              onClick={() => setShowBundleModal(true)}
+                              className="flex-1 min-w-[130px] min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                              <Package className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">{t('digitalFeatures.bundle.openBtn')}</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+                  </div>
+
+                  {onFindSimilar && (
+                    <button
+                      type="button"
+                      data-testid="product-detail-find-similar-btn"
+                      onClick={() => onFindSimilar(product as any)}
+                      className="w-full min-h-[44px] sm:min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-orange-200 dark:border-orange-500/30 bg-orange-50/70 dark:bg-orange-500/10 hover:bg-orange-100 dark:hover:bg-orange-500/20 text-[#ee4d2d] dark:text-orange-300 text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{t('mall.products.findSimilar')}</span>
+                    </button>
+                  )}
+
+                  {/* Compact Mobile Collapsible Package Note (Hidden on desktop to avoid duplicating Block 3 Full Description) */}
+                  <div className="lg:hidden space-y-2 pt-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="font-heading font-bold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <BookOpen className="w-3.5 h-3.5 text-[#ee4d2d]" aria-hidden="true" />
+                        <span>{t('productDetailModal.packageDetails')}</span>
+                      </h4>
+                      {currentDescription && currentDescription.length > 80 && (
+                        <button
+                          type="button"
+                          data-testid="product-desc-toggle-package"
+                          aria-expanded={isDescExpanded}
+                          onClick={() => setIsDescExpanded(!isDescExpanded)}
+                          className="relative min-h-[38px] after:content-[''] after:absolute after:-inset-1 px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 dark:bg-orange-500/15 dark:hover:bg-orange-500/25 text-[#ee4d2d] border border-[#ee4d2d]/30 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-all active:scale-95 shrink-0"
+                          aria-label={isDescExpanded ? t('productDetailModal.collapseDesc') : t('productDetailModal.expandDesc')}
+                        >
+                          <span>{isDescExpanded ? (t('productDetailModal.collapseDesc')) : (t('common.viewMore'))}</span>
+                          {isDescExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                        </button>
+                      )}
+                    </div>
+
+                    {currentDescription && (
+                      <div
+                        className={`text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line transition-all ${
+                          isDescExpanded
+                            ? 'max-h-[22vh] sm:max-h-[160px] overflow-y-auto pr-1 scrollbar-thin bg-slate-50 dark:bg-slate-950 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800'
+                            : 'line-clamp-2'
+                        }`}
+                      >
+                        {currentDescription}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {(product as any).product_type !== 'physical' && digitalFlags.features.offer_compare && product?.id && (
+                  <React.Suspense fallback={null}>
+                    <OfferComparePanel
+                      productId={String(product.id)}
+                      currentSellerId={(product as any).seller_id}
+                      onSelectOffer={(offer) => {
+                        onBuyNow(
+                          {
+                            ...product,
+                            id: offer.product_id,
+                            seller_id: offer.seller_id,
+                            seller_name: offer.seller_name,
+                            name: offer.product_title,
+                            title: offer.product_title,
+                            price_core: offer.price_core,
+                            current_price: offer.price_core,
+                            stock_quantity: offer.available_stock,
+                          },
+                          undefined,
+                          1
+                        );
+                      }}
+                    />
+                  </React.Suspense>
+                )}
+
+                {showWatchModal && product?.id && (
+                  <React.Suspense fallback={null}>
+                    <DigitalWatchModal
+                      isOpen={showWatchModal}
+                      onClose={() => setShowWatchModal(false)}
+                      productId={String(product.id)}
+                      sellerId={(product as any).seller_id}
+                      productTitle={String((product as any).name || (product as any).title || '')}
+                      currentPriceCore={Number((product as any).price_core ?? (product as any).current_price ?? 0)}
+                      currentStock={Number((product as any).stock_quantity ?? 0)}
+                    />
+                  </React.Suspense>
+                )}
+
+                {showBundleModal && (
+                  <React.Suspense fallback={null}>
+                    <PickBundleModal
+                      isOpen={showBundleModal}
+                      onClose={() => setShowBundleModal(false)}
+                      sellerId={(product as any).seller_id}
+                      onOrderCreated={() => {
+                        onShowToast?.(
+                          t('digitalFeatures.bundle.modalTitle'),
+                          t('digitalFeatures.bundle.orderCreatedSuccess'),
+                          'success'
+                        );
+                      }}
+                    />
+                  </React.Suspense>
+                )}
+              </div>
+            </div>
+
+            {/* BLOCK 3: Detailed Policy/Trust Cards, Guide Links, Product Specifications, Desktop Full Description & Reviews */}
+            <div data-testid="product-detail-info-block" className="order-3 lg:col-span-7 space-y-4 sm:space-y-5">
               {/* 3 Khối Cam Kết Uy Tín Đồng Bộ SSOT (Escrow · Fulfillment · Warranty) */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/20 flex items-center sm:flex-col sm:text-center sm:justify-center gap-2.5">
@@ -1341,48 +2191,6 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 </div>
               </div>
 
-              {/* Description (Hiển thị ở cột trái trên Desktop) */}
-              {currentDescription && (
-                <div className="space-y-2 hidden lg:block">
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-heading font-bold text-sm text-foreground flex items-center gap-1.5">
-                      <BookOpen className="w-4 h-4 text-primary" />
-                      <span>{t('productDetailModal.productDetails')}</span>
-                    </h4>
-                    {currentDescription.length > 200 && (
-                      <button
-                        type="button"
-                        data-testid="product-desc-toggle-full"
-                        aria-expanded={isDescExpanded}
-                        onClick={() => setIsDescExpanded(!isDescExpanded)}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-secondary hover:opacity-90 py-1 px-2.5 rounded-lg bg-secondary/10 hover:bg-secondary/20 border border-secondary/20 cursor-pointer transition-all active:scale-95 shrink-0"
-                      >
-                        <span>{isDescExpanded ? (t('productDetailModal.collapseDesc')) : (t('productDetailModal.readAllDesc'))}</span>
-                        {isDescExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                      </button>
-                    )}
-                  </div>
-                  <div
-                    className={`relative bg-card p-3.5 sm:p-4 rounded-2xl border border-border transition-all duration-300 ${
-                      !isDescExpanded && currentDescription.length > 200
-                        ? 'max-h-[140px] overflow-hidden'
-                        : 'sm:max-h-[500px] sm:overflow-y-auto scrollbar-thin'
-                    }`}
-                  >
-                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
-                      {currentDescription}
-                    </p>
-                    {!isDescExpanded && currentDescription.length > 200 && (
-                      <div className="pointer-events-none absolute bottom-0 inset-x-0 h-14 bg-gradient-to-t from-card via-card/80 to-transparent flex items-end justify-center pb-1">
-                        <span className="text-[10px] text-secondary font-semibold bg-card/90 px-2 py-0.5 rounded-full border border-secondary/20 shadow-sm">
-                          {t('productDetailModal.viewAllDescTip')}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
               {/* Guide Links Banner */}
               <GuideLinksBanner
                 guideLinks={(product as any).guide_links}
@@ -1392,7 +2200,6 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 theme="indigo"
               />
 
-              
               {/* Thông Số & Cam Kết Bán Hàng Đa Ngành */}
               {(isPhysicalProduct ||
                 (product as any).brand ||
@@ -1513,924 +2320,75 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   <span>{(product as any).warranty_text || (t('productDetailModal.warrantyDefault'))}</span>
                 </div>
               )}
-            </div>
 
-            {/* CỘT PHẢI TRÊN DESKTOP / HIỂN THỊ ĐẦU TIÊN TRÊN MOBILE (order-1 lg:order-2) */}
-            <div className="lg:col-span-5 order-1 lg:order-2 space-y-4">
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-3.5 sm:p-5 shadow-sm space-y-3.5 sm:space-y-4 lg:sticky lg:top-4">
-                {/* Header Gói Đã Chọn */}
-                <div className="pb-3 border-b border-slate-200 dark:border-slate-800">
-                  <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0">
-                        {t('productDetailModal.selectedPackageLabel')}
-                      </span>
-                      <span className="text-xs font-bold text-[#ee4d2d] truncate max-w-[210px] sm:max-w-[260px]">
-                        {selectedPackage.name}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2 p-3 rounded-lg bg-[#fafafa] dark:bg-slate-800/80 border border-orange-200/70 dark:border-slate-700">
-                    <div className="flex items-baseline gap-2 flex-wrap">
-                      <span className="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-[#ee4d2d]">
-                        {formatPriceVal(displayCurrentPrice)}
-                      </span>
-                      {!isSelectedEscalating && isSelectedOfferEligible && displayCurrentPrice !== currentPrice && (
-                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/40 flex items-center gap-1 shadow-xs">
-                          <Sparkles className="w-3 h-3 text-rose-500" aria-hidden="true" />
-                          <span>{t('productDetailModal.firstPurchaseOffer')}</span>
-                        </span>
-                      )}
-                      {!isSelectedEscalating && displayOriginalPrice > displayCurrentPrice && (
-                        <span className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 line-through font-mono">
-                          {formatPriceVal(displayOriginalPrice)}
-                        </span>
-                      )}
-                      {!isSelectedEscalating && discountPercent > 0 && (
-                        <span className="text-[11px] font-mono font-extrabold px-1.5 py-0.5 rounded-xs bg-[#ffe97a] text-[#ee4d2d] shadow-xs">
-                          -{discountPercent}%
-                        </span>
-                      )}
-                      {isSelectedEscalating && (
-                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 flex items-center gap-1">
-                          <Zap className="w-3 h-3 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                          <span>{t('productDetailModal.escalatingPrice', { step: formatPriceVal(selectedEscData.step) })}</span>
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Trạng thái kho: Ghi rõ còn hàng hay hết hàng */}
-                    <div className="shrink-0">
-                      {isOutOfStock ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-400 text-xs font-bold whitespace-nowrap shrink-0">
-                          <span>{t('productDetailModal.outOfStockShort')}</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-xs font-bold whitespace-nowrap shrink-0">
-                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>{t('productDetailModal.inStockShort')}</span>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Tóm tắt cách nhận + bảo chứng + thời hạn ngay dưới giá (SSOT) */}
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-500/30 font-semibold">
-                      {isPhysicalProduct ? (
-                        <Truck className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      ) : (
-                        <Zap className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      )}
-                      <span>{fulfillmentEtaText}</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/30 font-semibold">
-                      <ShieldCheck className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      <span>{escrowShortBadgeText}</span>
-                    </span>
-                    {productPolicy.warranty.hasExplicitWarranty && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium">
-                        <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
-                        <span>{warrantyPolicyText}</span>
-                      </span>
-                    )}
-                  </div>
-
-                  {isSelectedEscalating && (
-                    <div className="mt-2.5 p-3 rounded-xl bg-amber-50 dark:bg-slate-900/90 border border-amber-300/70 dark:border-amber-500/30 space-y-2 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300">
-                          <Zap className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                          <span>{t('productDetailModal.purchaseLadderTurn', { count: Number(selectedEscData.completed_count) + 1 })}</span>
-                        </span>
-                        <span className="text-[11px] font-mono text-amber-800 dark:text-amber-300 font-bold">
-                          +{formatPriceVal(selectedEscData.step)}
-                        </span>
-                      </div>
-
-                      {/* Thang đo giá trực quan 3 lượt */}
-                      <div className="grid grid-cols-3 gap-1.5 text-center pt-1.5 border-t border-amber-200 dark:border-slate-800">
-                        <div className="p-1.5 rounded-lg bg-amber-100/80 dark:bg-amber-500/20 border border-amber-400/70 dark:border-amber-500/50">
-                          <span className="text-[9px] text-amber-900 dark:text-amber-300 font-bold uppercase block">
-                            {t('productDetailModal.escalatingTurn', { turn: Number(selectedEscData.completed_count) + 1 })}
-                          </span>
-                          <span className="font-mono font-black text-xs text-[#ee4d2d] dark:text-amber-400 block mt-0.5">{formatPriceVal(displayCurrentPrice)}</span>
-                          <span className="text-[8px] text-emerald-700 dark:text-emerald-400 font-semibold block">{t('productDetailModal.escalatingCurrentTurn')}</span>
-                        </div>
-                        <div className="p-1.5 rounded-lg bg-white dark:bg-muted/40 border border-slate-200 dark:border-border">
-                          <span className="text-[9px] text-slate-600 dark:text-muted-foreground font-bold uppercase block">
-                            {t('productDetailModal.escalatingTurn', { turn: Number(selectedEscData.completed_count) + 2 })}
-                          </span>
-                          <span className="font-mono font-bold text-xs text-slate-900 dark:text-foreground block mt-0.5">
-                            {formatPriceVal(
-                              selectedEscData.max_price && (displayCurrentPrice + selectedEscData.step) > selectedEscData.max_price
-                                ? selectedEscData.max_price
-                                : displayCurrentPrice + selectedEscData.step
-                            )}
-                          </span>
-                          <span className="text-[8px] text-slate-500 dark:text-muted-foreground block">{t('productDetailModal.escalatingNextTurn')}</span>
-                        </div>
-                        <div className="p-1.5 rounded-lg bg-white/70 dark:bg-muted/20 border border-slate-200/80 dark:border-border/60">
-                          <span className="text-[9px] text-slate-600 dark:text-muted-foreground font-bold uppercase block">
-                            {t('productDetailModal.escalatingTurn', { turn: Number(selectedEscData.completed_count) + 3 })}
-                          </span>
-                          <span className="font-mono font-bold text-xs text-slate-900 dark:text-foreground block mt-0.5">
-                            {formatPriceVal(
-                              selectedEscData.max_price && (displayCurrentPrice + (selectedEscData.step * 2)) > selectedEscData.max_price
-                                ? selectedEscData.max_price
-                                : displayCurrentPrice + (selectedEscData.step * 2)
-                            )}
-                          </span>
-                          <span className="text-[8px] text-slate-500 dark:text-muted-foreground block">{t('productDetailModal.escalatingLaterTurn')}</span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between text-[10px] text-slate-600 dark:text-muted-foreground pt-1 border-t border-amber-200/70 dark:border-slate-800/60">
-                        <span>{t('productDetailModal.escalatingBoughtCount', { count: selectedEscData.completed_count })}</span>
-                        {selectedEscData.max_price ? (
-                          <span>{t('productDetailModal.escalatingPriceCap', { cap: formatPriceVal(selectedEscData.max_price) })}</span>
-                        ) : (
-                          <span>{t('productDetailModal.escalatingNoCap')}</span>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {!isSelectedEscalating && isSelectedOfferEligible && (
-                    <div className="mt-2 flex items-center gap-1.5 text-[11px] font-bold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-500/20 w-fit">
-                      <Sparkles className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400 animate-pulse" aria-hidden="true" />
-                      <span>{t('productDetailModal.firstPurchaseOfferOnly')}</span>
-                    </div>
-                  )}
-
-                  <div className="mt-2 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
-                    {(() => {
-                      const hasLoadedForProduct =
-                        reviewsLoadInfo.productId === product.id && reviewsLoadInfo.state === 'ready';
-                      const productReviewCount = hasLoadedForProduct
-                        ? Number(reviewsLoadInfo.totalReviews || 0)
-                        : Number((product as any).review_count ?? (product as any).reviews_count ?? 0);
-                      const productRatingVal = hasLoadedForProduct
-                        ? Number(reviewsLoadInfo.averageRating ?? 0)
-                        : Number((product as any).rating ?? 0);
-                      if (productReviewCount > 0 && productRatingVal > 0) {
-                        return (
-                          <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
-                            <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500 dark:text-amber-400" aria-hidden="true" />
-                            <span>{`${productRatingVal.toFixed(1)} (${productReviewCount})`}</span>
-                          </span>
-                        );
-                      }
-                      return (
-                        <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400 font-medium">
-                          <Star className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-                          <span>{t('productDetailModal.noReviews')}</span>
-                        </span>
-                      );
-                    })()}
-                    {isSoldVisible && (
-                      <span className="text-slate-600 dark:text-slate-400">
-                        {t('productDetailModal.soldPackages', { count: displaySold })}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* KHỐI THÔNG TIN ĐẶC THÙ HÀNG VẬT LÝ CHUẨN SHOPEE (Voucher, Vận chuyển, An tâm mua sắm, Số lượng) */}
-                  {isPhysicalProduct && (
-                    <div className="mt-3 pt-3 border-t border-border/70 space-y-2.5 text-xs">
-                      {/* Mã Giảm Giá Của Shop */}
-                      <div className="grid grid-cols-12 gap-2 items-center">
-                        <span className="col-span-4 text-[11px] text-muted-foreground font-medium">
-                          {t('shopeePhysical.shopVoucherLabel')}
-                        </span>
-                        <div className="col-span-8 flex items-center gap-1.5 flex-wrap">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#ee4d2d]/10 border border-dashed border-[#ee4d2d]/50 text-[#ee4d2d] text-[10px] font-bold">
-                            <Ticket className="w-3 h-3" />
-                            <span>{t('shopeePhysical.voucherOff15k')}</span>
-                          </span>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#00bfa5]/10 border border-dashed border-[#00bfa5]/50 text-[#00897b] dark:text-[#00bfa5] text-[10px] font-bold">
-                            <Ticket className="w-3 h-3" />
-                            <span>{t('shopeePhysical.voucherPlatformDeal')}</span>
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Vận Chuyển */}
-                      <div className="grid grid-cols-12 gap-2 items-start">
-                        <span className="col-span-4 text-[11px] text-muted-foreground font-medium pt-0.5">
-                          {t('shopeePhysical.shippingLabel')}
-                        </span>
-                        <div className="col-span-8 space-y-1 text-[11px]">
-                          <div className="flex items-center gap-1.5 text-foreground font-semibold">
-                            <Truck className="w-3.5 h-3.5 text-[#00bfa5] shrink-0" />
-                            <span>{t('shopeePhysical.shippingEta')}</span>
-                          </div>
-                          <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                            <MapPin className="w-3 h-3 shrink-0 text-slate-500 dark:text-slate-400" />
-                            <span>{t('shopeePhysical.shippingFrom')}: <strong className="text-foreground">{physicalShipFrom}</strong> • {t('shopeePhysical.shippingCarrierList')}</span>
-                          </div>
-                          <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
-                            {t('shopeePhysical.shippingFreeNote')}
-                          </p>
-                          <p className="text-[10px] text-muted-foreground">
-                            {t('shopeePhysical.shippingDelayVoucher')}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* An Tâm Mua Sắm */}
-                      <div className="grid grid-cols-12 gap-2 items-start">
-                        <span className="col-span-4 text-[11px] text-muted-foreground font-medium pt-0.5">
-                          {t('shopeePhysical.guaranteeLabel')}
-                        </span>
-                        <div className="col-span-8 flex items-start gap-1.5 text-[11px] text-foreground">
-                          <ShieldCheck className="w-3.5 h-3.5 text-[#ee4d2d] shrink-0 mt-0.5" />
-                          <span>{t('shopeePhysical.guaranteeSummary')}</span>
-                        </div>
-                      </div>
-
-                      {/* Bộ Chọn Số Lượng Chuẩn Shopee */}
-                      {!isSelectedEscalating && (
-                        <div className="grid grid-cols-12 gap-2 items-center pt-1">
-                          <span className="col-span-4 text-[11px] text-muted-foreground font-medium">
-                            {t('shopeePhysical.quantityLabel')}
-                          </span>
-                          <div className="col-span-8 flex items-center gap-2.5 flex-wrap">
-                            <div className="inline-flex items-center border border-border rounded-lg overflow-hidden bg-card">
-                              <button
-                                type="button"
-                                disabled={quantity <= 1 || isOutOfStock}
-                                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                                className="w-8 h-8 flex items-center justify-center text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer transition"
-                                aria-label="-"
-                              >
-                                <Minus className="w-3.5 h-3.5" />
-                              </button>
-                              <input
-                                type="text"
-                                inputMode="numeric"
-                                value={quantity}
-                                disabled={isOutOfStock}
-                                onChange={(e) => {
-                                  const parsed = parseInt(e.target.value.replace(/\D/g, ''), 10);
-                                  if (!isNaN(parsed)) {
-                                    setQuantity(Math.min(Math.max(1, parsed), Math.max(1, realStock)));
-                                  }
-                                }}
-                                aria-label={t('shopeePhysical.quantityLabel')}
-                                className="w-11 h-8 text-center text-xs font-bold font-mono bg-transparent text-foreground border-x border-border focus:outline-none"
-                              />
-                              <button
-                                type="button"
-                                disabled={isOutOfStock || quantity >= realStock}
-                                onClick={() => setQuantity((q) => Math.min(Math.max(1, realStock), q + 1))}
-                                className="w-8 h-8 flex items-center justify-center text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer transition"
-                                aria-label="+"
-                              >
-                                <Plus className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                            <span className="text-[11px] text-muted-foreground">
-                              {isOutOfStock ? t('shopeePhysical.outOfStock') : t('shopeePhysical.inStockAvailable')}
-                            </span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* Khối Thông Tin Chi Tiết Gói Đang Chọn & Nút Mua Ngay Chuẩn Shopee (Sticky) */}
-                <div className="sticky top-0 z-20 bg-white dark:bg-slate-900 -mx-4 px-4 py-3 sm:-mx-5 sm:px-5 border-y border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5 transition-all">
-                  {/* Mô tả gói chỉ hiện trên Mobile/Tablet (Desktop đã hiện 1 lần duy nhất ở cột trái tránh lặp đôi) */}
-                  <div className="lg:hidden space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <h4 className="font-heading font-bold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                        <BookOpen className="w-3.5 h-3.5 text-[#ee4d2d]" aria-hidden="true" />
-                        <span>{t('productDetailModal.packageDetails')}</span>
-                      </h4>
-                      {currentDescription && currentDescription.length > 80 && (
-                        <button
-                          type="button"
-                          data-testid="product-desc-toggle-package"
-                          aria-expanded={isDescExpanded}
-                          onClick={() => setIsDescExpanded(!isDescExpanded)}
-                          className="min-h-[36px] px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 dark:bg-orange-500/15 dark:hover:bg-orange-500/25 text-[#ee4d2d] border border-[#ee4d2d]/30 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-all active:scale-95 shrink-0"
-                          aria-label={isDescExpanded ? t('productDetailModal.collapseDesc') : t('productDetailModal.expandDesc')}
-                        >
-                          <span>{isDescExpanded ? (t('productDetailModal.collapseDesc')) : (t('common.viewMore'))}</span>
-                          {isDescExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                        </button>
-                      )}
-                    </div>
-
-                    {currentDescription && (
-                      <div
-                        className={`text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line transition-all ${
-                          isDescExpanded
-                            ? 'max-h-[22vh] sm:max-h-[160px] overflow-y-auto pr-1 scrollbar-thin bg-slate-50 dark:bg-slate-950 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800'
-                            : 'line-clamp-2'
-                        }`}
-                      >
-                        {currentDescription}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Shop Risk Warning / Blocking Banner */}
-                  <div ref={riskBannerRef}>
-                    {riskCheckFailed && <ShopRiskRetry onRetry={retryRiskCheck} />}
-                    {isSellerStoreProduct && shopRisk && shopRisk.risk_tier !== 'SAFE' && (
-                      <ShopRiskBanner
-                        risk={shopRisk}
-                        shopName={(product as any).store_name || (product as any).seller_name || (product as any).brand}
-                        checked={riskAckChecked}
-                        onToggleChecked={setRiskAckChecked}
-                        compact
-                      />
-                    )}
-                  </div>
-
-                  {/* Desktop Inline CTA Row (Hidden on mobile because mobile uses pinned bottom action bar) */}
-                  <div className="hidden lg:block pt-0.5 space-y-1.5">
-                    <div className="flex items-center gap-2">
+              {/* Desktop Full Description */}
+              {currentDescription && (
+                <div className="space-y-2 hidden lg:block">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-heading font-bold text-sm text-foreground flex items-center gap-1.5">
+                      <BookOpen className="w-4 h-4 text-primary" />
+                      <span>{t('productDetailModal.productDetails')}</span>
+                    </h4>
+                    {currentDescription.length > 200 && (
                       <button
                         type="button"
-                        data-testid="product-detail-add-to-cart-btn"
-                        aria-busy={isRiskChecking}
-                        disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
-                        onClick={handleAddToCart}
-                        className="flex-1 px-3 min-h-[44px] h-[46px] rounded-lg font-bold text-xs sm:text-sm border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                        title={isRiskChecking ? t('shopRisk.checkingRiskHint') : t('productDetailModal.addToCartTitle')}
+                        data-testid="product-desc-toggle-full"
+                        aria-expanded={isDescExpanded}
+                        onClick={() => setIsDescExpanded(!isDescExpanded)}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-secondary hover:opacity-90 py-1 px-2.5 rounded-lg bg-secondary/10 hover:bg-secondary/20 border border-secondary/20 cursor-pointer transition-all active:scale-95 shrink-0"
                       >
-                        <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span className="truncate">
-                          {isRiskChecking
-                            ? t('shopRisk.checkingRiskHint')
-                            : isPhysicalProduct
-                              ? t('shopeePhysical.addToCart')
-                              : t('productDetailModal.addToCart')}
-                        </span>
+                        <span>{isDescExpanded ? (t('productDetailModal.collapseDesc')) : (t('productDetailModal.readAllDesc'))}</span>
+                        {isDescExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                       </button>
-                      {!currentUser ? (
-                        <button
-                          type="button"
-                          data-auth-trigger="desktop-buy"
-                          aria-busy={isRiskChecking}
-                          disabled={isRiskChecking || isRiskBlocked}
-                          onClick={() => handleTriggerBuyNow('desktop-buy')}
-                          className="flex-1 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
-                        >
-                          <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
-                          <span className="truncate">
-                            {isRiskChecking
-                              ? t('shopRisk.checkingRiskHint')
-                              : offerData.campaign?.enabled
-                                ? t('productDetailModal.loginForOffer', { price: formatPriceVal(totalPrice) })
-                                : t('productDetailModal.loginToBuy', { price: formatPriceVal(totalPrice) })}
-                          </span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          data-auth-trigger="desktop-buy"
-                          aria-busy={isRiskChecking}
-                          disabled={isOutOfStock || isRiskChecking || isRiskBlocked || isRiskHighUnacked}
-                          onClick={() => handleTriggerBuyNow('desktop-buy')}
-                          className={`flex-1 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-                            !isOutOfStock && !isRiskBlocked && !isRiskHighUnacked
-                              ? isSelectedEscalating
-                                ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-slate-950 font-black'
-                                : 'bg-[#ee4d2d] hover:bg-[#d73211] text-white'
-                              : 'bg-slate-200 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
-                          }`}
-                        >
-                          {isRiskChecking ? (
-                            <span className="truncate">{t('shopRisk.checkingRiskHint')}</span>
-                          ) : (
-                            <>
-                              {isPhysicalProduct ? <Truck className="w-4 h-4 shrink-0" aria-hidden="true" /> : <Zap className={`w-4 h-4 shrink-0 ${isSelectedEscalating ? 'fill-slate-950 text-slate-950' : ''}`} aria-hidden="true" />}
-                              <span className="truncate">
-                                {!isOutOfStock
-                                  ? (isSelectedEscalating || isSelectedOfferEligible
-                                      ? t('productDetailModal.buyNowOffer', { price: formatPriceVal(totalPrice) })
-                                      : t('productDetailModal.buyNow', { price: formatPriceVal(totalPrice) }))
-                                  : (t('productDetailModal.outOfStock'))}
-                              </span>
-                            </>
-                          )}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        data-testid="product-detail-wishlist-btn"
-                        onClick={handleToggleWishlist}
-                        className={`px-3 min-h-[44px] h-[46px] rounded-lg font-bold border transition-all flex items-center justify-center cursor-pointer shrink-0 ${
-                          isWishlisted
-                            ? 'border-[#ee4d2d] bg-[#ee4d2d]/10 text-[#ee4d2d]'
-                            : 'border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-[#ee4d2d] hover:text-[#ee4d2d]'
-                        }`}
-                        title={isWishlisted ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
-                        aria-label={isWishlisted ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
-                      >
-                        <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-[#ee4d2d] text-[#ee4d2d]' : ''}`} aria-hidden="true" />
-                      </button>
-                    </div>
-                    <p className="text-[10px] text-center text-slate-500 dark:text-slate-400 pt-0.5">
-                      {fulfillmentEtaText} · {escrowShortBadgeText}
+                    )}
+                  </div>
+                  <div
+                    className={`relative bg-card p-3.5 sm:p-4 rounded-2xl border border-border transition-all duration-300 ${
+                      !isDescExpanded && currentDescription.length > 200
+                        ? 'max-h-[140px] overflow-hidden'
+                        : 'sm:max-h-[500px] sm:overflow-y-auto scrollbar-thin'
+                    }`}
+                  >
+                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
+                      {currentDescription}
                     </p>
-                    {(product as any).product_type !== 'physical' &&
-                      (digitalFlags.features.digital_watch || digitalFlags.features.pick_bundle) && (
-                        <div className="flex flex-wrap items-center gap-2 pt-2">
-                          {digitalFlags.features.digital_watch && (
-                            <button
-                              type="button"
-                              data-auth-trigger="watch"
-                              onClick={() => {
-                                if (!currentUser && onOpenAuth) {
-                                  requestAuthForSlot('watch');
-                                  return;
-                                }
-                                setShowWatchModal(true);
-                              }}
-                              className="flex-1 min-w-[130px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-violet-500/40 bg-violet-500/10 hover:bg-violet-500/20 text-violet-700 dark:text-violet-300 text-xs font-semibold transition-colors cursor-pointer"
-                            >
-                              <BellRing className="w-3.5 h-3.5 shrink-0" />
-                              <span className="truncate">{t('digitalFeatures.watch.triggerBtn')}</span>
-                            </button>
-                          )}
-                          {digitalFlags.features.pick_bundle && (
-                            <button
-                              type="button"
-                              onClick={() => setShowBundleModal(true)}
-                              className="flex-1 min-w-[130px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-semibold transition-colors cursor-pointer"
-                            >
-                              <Package className="w-3.5 h-3.5 shrink-0" />
-                              <span className="truncate">{t('digitalFeatures.bundle.openBtn')}</span>
-                            </button>
-                          )}
-                        </div>
-                      )}
-                  </div>
-                  {onFindSimilar && (
-                    <button
-                      type="button"
-                      data-testid="product-detail-find-similar-btn"
-                      onClick={() => onFindSimilar(product as any)}
-                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-orange-200 dark:border-orange-500/30 bg-orange-50/70 dark:bg-orange-500/10 hover:bg-orange-100 dark:hover:bg-orange-500/20 text-[#ee4d2d] dark:text-orange-300 text-xs font-bold transition-colors cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>{t('mall.products.findSimilar')}</span>
-                    </button>
-                  )}
-                </div>
-
-                {(product as any).product_type !== 'physical' && digitalFlags.features.offer_compare && product?.id && (
-                  <React.Suspense fallback={null}>
-                    <OfferComparePanel
-                      productId={String(product.id)}
-                      currentSellerId={(product as any).seller_id}
-                      onSelectOffer={(offer) => {
-                        onBuyNow(
-                          {
-                            ...product,
-                            id: offer.product_id,
-                            seller_id: offer.seller_id,
-                            seller_name: offer.seller_name,
-                            name: offer.product_title,
-                            title: offer.product_title,
-                            price_core: offer.price_core,
-                            current_price: offer.price_core,
-                            stock_quantity: offer.available_stock,
-                          },
-                          undefined,
-                          1
-                        );
-                      }}
-                    />
-                  </React.Suspense>
-                )}
-
-                {showWatchModal && product?.id && (
-                  <React.Suspense fallback={null}>
-                    <DigitalWatchModal
-                      isOpen={showWatchModal}
-                      onClose={() => setShowWatchModal(false)}
-                      productId={String(product.id)}
-                      sellerId={(product as any).seller_id}
-                      productTitle={String((product as any).name || (product as any).title || '')}
-                      currentPriceCore={Number((product as any).price_core ?? (product as any).current_price ?? 0)}
-                      currentStock={Number((product as any).stock_quantity ?? 0)}
-                    />
-                  </React.Suspense>
-                )}
-
-                {showBundleModal && (
-                  <React.Suspense fallback={null}>
-                    <PickBundleModal
-                      isOpen={showBundleModal}
-                      onClose={() => setShowBundleModal(false)}
-                      sellerId={(product as any).seller_id}
-                      onOrderCreated={() => {
-                        onShowToast?.(
-                          t('digitalFeatures.bundle.modalTitle'),
-                          t('digitalFeatures.bundle.orderCreatedSuccess'),
-                          'success'
-                        );
-                      }}
-                    />
-                  </React.Suspense>
-                )}
-
-                {/* Banner Gợi Ý Cho Khách Chưa Đăng Nhập */}
-                {!currentUser && offerData.campaign?.enabled && Number(offerData.campaign?.offer_price) > 0 && (
-                  <button
-                    type="button"
-                    data-auth-trigger="offer-banner"
-                    onClick={() => {
-                      if (onOpenAuth) requestAuthForSlot('offer-banner');
-                    }}
-                    className="w-full text-left p-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 hover:border-[#ee4d2d]/60 transition-all cursor-pointer flex items-center justify-between gap-2 text-xs"
-                  >
-                    <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-300 font-bold">
-                      <Sparkles className="w-3.5 h-3.5 text-[#ee4d2d] animate-pulse shrink-0" aria-hidden="true" />
-                      <span>{t('productDetailModal.loginPromptOffer', { price: formatPriceVal(Number(offerData.campaign.offer_price)) })}</span>
-                    </div>
-                    <span className="text-[10px] text-[#ee4d2d] dark:text-amber-400 font-bold underline shrink-0">{t('productDetailModal.loginNow')}</span>
-                  </button>
-                )}
-
-                {/* Banner Hướng Dẫn Xác Minh Email Cho Tài Khoản Đã Đăng Nhập */}
-                {currentUser && offerData.campaign?.enabled && Number(offerData.campaign?.offer_price) > 0 && offerData.campaign?.require_verified_email && !currentUser.email_verified && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (typeof window !== 'undefined') {
-                        window.location.hash = '#/account';
-                      }
-                    }}
-                    className="w-full text-left p-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/35 hover:border-amber-400 transition-all cursor-pointer flex items-center justify-between gap-2 text-xs"
-                  >
-                    <div className="flex items-center gap-1.5 text-amber-800 dark:text-amber-300 font-medium">
-                      <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
-                      <span>{t('productDetailModal.verifyEmailNotice', { price: formatPriceVal(Number(offerData.campaign.offer_price)) })}</span>
-                    </div>
-                    <span className="text-[10px] text-amber-800 dark:text-amber-400 font-bold underline shrink-0">{t('productDetailModal.verifyNow')}</span>
-                  </button>
-                )}
-
-                {/* Danh Sách Chọn Gói (Chọn Gói) */}
-                <div ref={variantSectionRef} className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <Package className="w-4 h-4 text-secondary" />
-                      <span>{t('productDetailModal.selectProductPackage')}</span>
-                    </label>
-                    <span className="text-[11px] text-muted-foreground font-mono">
-                      {(() => {
-                        const displayAvailableCount =
-                          packages.length === 1 ? Math.max(0, realStock) : packages.length;
-                        return displayAvailableCount === 1
-                          ? t('productDetailModal.availablePackages_one')
-                          : t('productDetailModal.availablePackages', { count: displayAvailableCount });
-                      })()}
-                    </span>
-                  </div>
-
-                  
-                {/* KHỐI CHỌN THUỘC TÍNH ĐA NGÀNH (MÀU SẮC, KÍCH CỠ, DUNG TÍCH...) */}
-                {(product as any).attributes && (product as any).attributes.length > 0 && (
-                  <div className="space-y-3 pt-2 pb-2 border-b border-border/70">
-                    <div className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <Tag className="w-3.5 h-3.5 text-secondary" />
-                      <span>{t('productDetailModal.selectAttributes')}</span>
-                    </div>
-                    {(product as any).attributes.map((attr: any) => {
-                      const currentSelectedVal = (selectedPackage as any)?.attributes?.[attr.name] ||
-                        (selectedPackage?.name && attr.values.find((v: string) => selectedPackage.name.includes(v)));
-
-                      return (
-                        <div key={attr.id || attr.name} className="space-y-1.5">
-                          <div className="text-[11px] text-muted-foreground font-semibold flex items-center justify-between">
-                            <span>{attr.name}:</span>
-                            {currentSelectedVal && <span className="text-secondary font-bold">{currentSelectedVal}</span>}
-                          </div>
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            {attr.values.map((val: string) => {
-                              const isValSelected = currentSelectedVal === val;
-                              return (
-                                <button
-                                  key={val}
-                                  type="button"
-                                  onClick={() => {
-                                    const matchedPkg = packages.find((p) => {
-                                      if ((p as any).attributes && (p as any).attributes[attr.name] === val) return true;
-                                      return p.name.includes(val);
-                                    });
-                                    if (matchedPkg) {
-                                      hasUserPickedPackageRef.current = true;
-                                      setSelectedPackageId(matchedPkg.id);
-                                    }
-                                  }}
-                                  className={`relative px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer overflow-hidden ${
-                                    isValSelected
-                                      ? 'bg-[#ee4d2d]/10 text-[#ee4d2d] border-[#ee4d2d] shadow-xs'
-                                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-[#ee4d2d]/60'
-                                  }`}
-                                >
-                                  <span>{val}</span>
-                                  {isValSelected && (
-                                    <span className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-[#ee4d2d] text-white flex items-center justify-center rounded-tl">
-                                      <Check className="w-2.5 h-2.5 stroke-[3]" aria-hidden="true" />
-                                    </span>
-                                  )}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                  <div className="space-y-2 sm:max-h-[300px] sm:overflow-y-auto pr-1 scrollbar-thin">
-                    {packages.map((pkg) => {
-                      const isSelected = pkg.id === selectedPackage.id;
-                      const pkgStock = typeof pkg.stock_quantity === 'number' ? pkg.stock_quantity : product.stock_quantity;
-                      const isPkgOut = pkgStock <= 0;
-
-                      const pkgOffer = offerData.offers[pkg.id];
-                      const isPkgEscalating = pkg.sale_mode === 'escalating' || Boolean(pkgOffer?.escalating?.is_escalating);
-                      const rawPkgEsc = pkgOffer?.escalating;
-                      const pkgEscBase = Number(rawPkgEsc?.base_price ?? rawPkgEsc?.escalating_base_price ?? pkg.escalating_base_price ?? pkg.price) || pkg.price;
-                      const pkgEscStep = Number(rawPkgEsc?.step ?? rawPkgEsc?.escalating_step ?? pkg.escalating_step ?? 0) || 0;
-                      const pkgEscCompleted = Number(rawPkgEsc?.completed_count ?? pkg.escalating_completed_count ?? 0) || 0;
-                      const pkgEscMax = (rawPkgEsc?.max_price !== undefined && rawPkgEsc?.max_price !== null)
-                        ? Number(rawPkgEsc.max_price)
-                        : (pkg.escalating_max_price !== undefined && pkg.escalating_max_price !== null ? Number(pkg.escalating_max_price) : null);
-                      const rawPkgCurrent = Number(rawPkgEsc?.current_price ?? rawPkgEsc?.current_calculated_price ?? pkg.escalating_current_price);
-                      const pkgEscCurrent = (rawPkgCurrent > 0)
-                        ? rawPkgCurrent
-                        : (pkgEscMax !== null && pkgEscMax > 0 ? Math.min(pkgEscBase + (pkgEscCompleted * pkgEscStep), pkgEscMax) : (pkgEscBase + (pkgEscCompleted * pkgEscStep)));
-
-                      const pkgEscData = {
-                        is_escalating: isPkgEscalating,
-                        base_price: pkgEscBase,
-                        step: pkgEscStep,
-                        max_price: pkgEscMax,
-                        completed_count: pkgEscCompleted,
-                        current_price: pkgEscCurrent,
-                      };
-
-                      const isPkgFpFlag = pkg.first_purchase_enabled === true ||
-                        pkg.first_purchase_enabled === 1 ||
-                        String(pkg.first_purchase_enabled) === '1' ||
-                        String(pkg.first_purchase_enabled) === 'true';
-
-                      const pkgMaxPrice = pkg.first_purchase_max_price
-                        ? Number(pkg.first_purchase_max_price)
-                        : (offerData?.campaign?.max_original_price ?? 30000);
-
-                      const pkgCampaignOfferPrice = offerData?.campaign?.enabled
-                        ? Number(offerData.campaign.offer_price || 0)
-                        : 0;
-                      const pkgCustomOfferPrice = pkg.first_purchase_price
-                        ? Number(pkg.first_purchase_price)
-                        : 0;
-                      const pkgCandidateOfferPrice =
-                        pkgOffer?.offer_price !== undefined && pkgOffer?.offer_price !== null
-                          ? Number(pkgOffer.offer_price)
-                          : (pkgCustomOfferPrice > 0 ? pkgCustomOfferPrice : pkgCampaignOfferPrice);
-
-                      const defaultPkgEligible =
-                        isPkgFpFlag &&
-                        !isPkgEscalating &&
-                        (pkgCustomOfferPrice > 0 || Boolean(offerData?.campaign?.enabled)) &&
-                        pkg.price <= pkgMaxPrice;
-
-                      const isPkgOfferEligible =
-                        !isPkgEscalating &&
-                        isPkgFpFlag &&
-                        pkgCandidateOfferPrice > 0 &&
-                        pkgCandidateOfferPrice < pkg.price &&
-                        (pkgOffer !== undefined ? Boolean(pkgOffer.eligible) : defaultPkgEligible);
-                      const isPkgOfferUnverified = !isPkgEscalating && isPkgFpFlag && !isPkgOfferEligible && pkgOffer?.reason === 'email_unverified';
-                      const isPkgOfferLoginReq = !isPkgEscalating && isPkgFpFlag && !isPkgOfferEligible && pkgOffer?.reason === 'login_required';
-
-                      const pkgRawOfferPrice = isPkgOfferEligible ? pkgCandidateOfferPrice : pkg.price;
-
-                      const pkgDisplayPrice = isPkgEscalating
-                        ? pkgEscData.current_price
-                        : (isPkgOfferEligible ? pkgRawOfferPrice : pkg.price);
-                      const pkgOriginalPrice = isPkgEscalating
-                        ? pkgDisplayPrice
-                        : (pkg.original_price || pkg.price);
-
-                      return (
-                        <div
-                          key={pkg.id}
-                          role="button"
-                          tabIndex={isPkgOut ? -1 : 0}
-                          aria-disabled={isPkgOut}
-                          onClick={() => {
-                            if (isPkgOut) return;
-                            hasUserPickedPackageRef.current = true;
-                            setSelectedPackageId(pkg.id);
-                            setQuantity(1);
-                            setIsDescExpanded(false);
-                          }}
-                          onKeyDown={(e) => {
-                            if (isPkgOut) return;
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              hasUserPickedPackageRef.current = true;
-                              setSelectedPackageId(pkg.id);
-                              setQuantity(1);
-                              setIsDescExpanded(false);
-                            }
-                          }}
-                          className={`w-full text-left p-3 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 relative overflow-hidden ${
-                            isPkgOut
-                              ? 'opacity-55 cursor-not-allowed border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40'
-                              : isSelected
-                              ? 'border-[#ee4d2d] bg-[#ee4d2d]/8 dark:bg-[#ee4d2d]/15 shadow-sm ring-1 ring-[#ee4d2d]/50 cursor-pointer'
-                              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:bg-orange-50/40 dark:hover:bg-slate-800 hover:border-[#ee4d2d]/60 cursor-pointer'
-                          }`}
-                        >
-                          {isSelected && !isPkgOut && (
-                            <span className="absolute bottom-0 right-0 w-4 h-4 bg-[#ee4d2d] text-white flex items-center justify-center rounded-tl-md" aria-hidden="true">
-                              <Check className="w-2.5 h-2.5 stroke-[3]" />
-                            </span>
-                          )}
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className={`text-xs font-bold truncate ${isSelected ? 'text-[#ee4d2d] dark:text-white' : 'text-slate-900 dark:text-slate-100'}`}>
-                                {pkg.name}
-                              </span>
-                              {isPkgEscalating && (
-                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 shrink-0 flex items-center gap-1">
-                                  <Zap className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                                  {t('productDetailModal.escalatingPrice', { step: formatPriceVal(pkgEscData.step) })}
-                                </span>
-                              )}
-                              {!isPkgEscalating && isPkgOfferEligible && (
-                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 shrink-0 flex items-center gap-1">
-                                  <Sparkles className="w-2.5 h-2.5 text-rose-500" aria-hidden="true" />
-                                  {t('productDetailModal.firstPurchaseOfferPrice', { price: formatPriceVal(pkgRawOfferPrice) })}
-                                </span>
-                              )}
-                              {!isPkgEscalating && isPkgOfferUnverified && (
-                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 shrink-0 flex items-center gap-1" title={t('productDetailModal.needEmailVerification')}>
-                                  <Sparkles className="w-2.5 h-2.5 text-amber-500" aria-hidden="true" />
-                                  {t('productDetailModal.firstPurchaseOfferPriceEmail', { price: formatPriceVal(pkgRawOfferPrice) })}
-                                </span>
-                              )}
-                              {!isPkgEscalating && isPkgOfferLoginReq && (
-                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 shrink-0 flex items-center gap-1">
-                                  <Sparkles className="w-2.5 h-2.5 text-rose-500" aria-hidden="true" />
-                                  {t('productDetailModal.firstPurchaseOfferPrice', { price: formatPriceVal(pkgRawOfferPrice) })}
-                                </span>
-                              )}
-                              {pkg.badge && (
-                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-500/30 shrink-0 leading-none">
-                                  {pkg.badge === 'Hàng Số' ? t('productDetailModal.digitalBadge') : pkg.badge === 'Hàng Vật Lý' ? t('productDetailModal.physicalBadge') : pkg.badge}
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-2 mt-0.5">
-                              <span className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
-                                {isPkgEscalating
-                                  ? t('productDetailModal.purchaseLadderTurn', { count: Number(pkgEscData.completed_count) + 1 })
-                                  : (!pkg.note ||
-                                      /^(standard processing|xử lý tiêu chuẩn)$/i.test(pkg.note.trim()) ||
-                                      pkg.note.trim() === t('productPackage.standardProcessing').trim()
-                                      ? pickPolicyText(productPolicy.fulfillment.badge, language)
-                                      : pkg.note)}
-                              </span>
-                              {isSoldVisible && (pkg as any).show_sold_count !== false && (
-                                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono shrink-0">
-                                  • {t('productDetailModal.soldPrefix')}: <strong className="text-slate-800 dark:text-slate-100">{isPkgEscalating ? pkgEscData.completed_count : marketingService.getSoldDisplay({ ...pkg, created_at: product.created_at } as any)}</strong>
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pt-1.5 sm:pt-0 border-t sm:border-t-0 border-slate-200 dark:border-slate-800/60 w-full sm:w-auto">
-                            <div className="flex items-baseline gap-2 sm:block sm:text-right">
-                              <span className={`font-mono font-bold text-xs sm:text-sm block ${isPkgEscalating ? 'text-amber-700 dark:text-amber-400' : 'text-[#ee4d2d]'}`}>
-                                {formatPriceVal(pkgDisplayPrice)}
-                              </span>
-                              {!isPkgEscalating && isPkgOfferEligible && pkgOriginalPrice > pkgDisplayPrice ? (
-                                <span className="text-[10px] text-slate-500 dark:text-slate-400 line-through font-mono block">
-                                  {formatPriceVal(pkgOriginalPrice)}
-                                </span>
-                              ) : isPkgOut ? (
-                                <span className="text-[10px] text-rose-600 dark:text-rose-400 font-semibold block">{t('productDetailModal.outOfStockShort')}</span>
-                              ) : (
-                                <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold block">{t('productDetailModal.inStockShort')}</span>
-                              )}
-                            </div>
-
-                            {/* Nút chia sẻ riêng từng gói (icon dễ nhận, đặt cạnh giá) */}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setPackageToShare(pkg);
-                              }}
-                              className="p-1.5 sm:p-2 rounded-lg bg-slate-100 dark:bg-slate-800/80 hover:bg-orange-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#ee4d2d] border border-slate-200 dark:border-slate-700 hover:border-[#ee4d2d]/40 transition-all cursor-pointer active:scale-90 shrink-0 ml-auto sm:ml-0"
-                              title={t('productDetailModal.sharePackage', { name: pkg.name })}
-                              aria-label={t('productDetailModal.sharePackage', { name: pkg.name })}
-                            >
-                              <Share2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
+                    {!isDescExpanded && currentDescription.length > 200 && (
+                      <div className="pointer-events-none absolute bottom-0 inset-x-0 h-14 bg-gradient-to-t from-card via-card/80 to-transparent flex items-end justify-center pb-1">
+                        <span className="text-[10px] text-secondary font-semibold bg-card/90 px-2 py-0.5 rounded-full border border-secondary/20 shadow-sm">
+                          {t('productDetailModal.viewAllDescTip')}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
+              )}
 
-                {/* Số lượng mua (chỉ hiển thị cho sản phẩm số để tránh trùng lặp với bộ chọn số lượng Shopee của hàng vật lý ở trên) */}
-                {!isPhysicalProduct && !isOutOfStock && (
-                  isSelectedEscalating ? (
-                    <div className="pt-2 border-t border-border/70 flex items-center justify-between">
-                      <div>
-                        <span className="text-xs font-bold text-foreground block">{t('productDetailModal.purchaseQuantity')}</span>
-                        <span className="text-[10px] text-amber-700 dark:text-amber-300 font-medium">{t('productDetailModal.fixedOnePerOrderNotice')}</span>
-                      </div>
-                      <span className="font-mono font-bold text-xs text-foreground px-3 py-1 bg-muted rounded-lg border border-border">
-                        {t('productDetailModal.onePackage')}
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="pt-2 border-t border-border/70 flex items-center justify-between">
-                      <div>
-                        <span className="text-xs font-bold text-foreground block">{t('productDetailModal.purchaseQuantity')}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={handleDecreaseQty}
-                          disabled={quantity <= 1 || realStock <= 0}
-                          className="w-8 h-8 rounded-lg bg-muted hover:bg-muted/80 text-foreground flex items-center justify-center disabled:opacity-40 cursor-pointer active:scale-95 transition-all"
-                          aria-label={t('productDetailModal.decrease')}
-                        >
-                          <Minus className="w-3.5 h-3.5" />
-                        </button>
-                        <input
-                          type="number"
-                          min={realStock <= 0 ? 0 : 1}
-                          max={realStock}
-                          value={realStock <= 0 ? 0 : Math.min(Math.max(1, quantity), realStock)}
-                          disabled={realStock <= 0}
-                          onChange={handleQtyInputChange}
-                          className="w-14 h-8 text-center font-mono font-bold text-sm bg-muted/60 border border-border/80 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary text-foreground disabled:opacity-50"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleIncreaseQty}
-                          disabled={realStock <= 0 || quantity >= realStock}
-                          className="w-8 h-8 rounded-lg bg-muted hover:bg-muted/80 text-foreground flex items-center justify-center disabled:opacity-40 cursor-pointer active:scale-95 transition-all"
-                          aria-label={t('productDetailModal.increase')}
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  )
-                )}
-
-                {/* Đánh Giá & Nhận Xét Sản Phẩm Thực Tế */}
-                {product?.id && (
-                  <ProductReviewsSection
-                    productId={product.id}
-                    currentUser={currentUser}
-                    onOpenAuth={onOpenAuth ? () => requestAuthForSlot('reviews') : undefined}
-                    onShowToast={onShowToast}
-                    onLoadStateChange={handleReviewsLoadStateChange}
-                  />
-                )}
-
-                {/* Nút Mua Ngay desktop ở cột phải; mobile có thanh hành động ghim cố định ở đáy */}
-              </div>
+              {/* Đánh Giá & Nhận Xét Sản Phẩm Thực Tế */}
+              {product?.id && (
+                <ProductReviewsSection
+                  productId={product.id}
+                  currentUser={currentUser}
+                  onOpenAuth={onOpenAuth ? () => requestAuthForSlot('reviews') : undefined}
+                  onShowToast={onShowToast}
+                  onLoadStateChange={handleReviewsLoadStateChange}
+                />
+              )}
             </div>
           </div>
         </div>
 
-        {/* Pinned Mobile Bottom CTA Bar (Always visible on 390×844 with safe-area-inset, never covers content) */}
+        {/* Pinned Mobile Bottom CTA Bar (`Chat | Wishlist | Thêm Giỏ | Mua Ngay` at 390×844 with 0px overflow) */}
         <div
           data-testid="mobile-sticky-cta-bar"
-          className="lg:hidden shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md pt-2.5 mobile-sticky-cta-bar shadow-[0_-4px_16px_rgba(15,23,42,0.08)]"
+          className="lg:hidden shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md pt-2 mobile-sticky-cta-bar shadow-[0_-4px_16px_rgba(15,23,42,0.08)]"
         >
-          <div className="flex items-center justify-between gap-2 mb-1.5 text-[11px]">
+          <div className="flex items-center justify-between gap-2 mb-1.5 text-[11px] min-w-0">
             <div className="flex items-baseline gap-1.5 min-w-0">
-              <span className="font-display font-extrabold text-base text-[#ee4d2d] tabular-nums">
+              <span className="font-display font-extrabold text-base text-[#ee4d2d] tabular-nums truncate">
                 {formatPriceVal(totalPrice)}
               </span>
               {!isSelectedEscalating && displayOriginalPrice > displayCurrentPrice && (
-                <span className="text-[11px] text-slate-400 line-through font-mono">
+                <span className="text-[11px] text-slate-400 line-through font-mono truncate">
                   {formatPriceVal(displayOriginalPrice)}
                 </span>
               )}
@@ -2440,18 +2398,31 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <button
+              type="button"
+              data-testid="product-detail-mobile-chat-btn"
+              onClick={handleOpenProductChat}
+              className="min-w-[48px] max-w-[58px] min-h-[44px] px-1.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/90 hover:bg-orange-50 dark:bg-slate-800/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-[#ee4d2d] hover:text-[#ee4d2d] transition-all flex flex-col items-center justify-center gap-0.5 cursor-pointer shrink-0 active:scale-95"
+              title={hasSellerChatTarget ? t('messaging.chatWithShopBtn') : t('productDetailModal.chatWithShopShort')}
+              aria-label={hasSellerChatTarget ? t('messaging.chatWithShopBtn') : t('productDetailModal.chatWithShopShort')}
+            >
+              <MessageSquare className="w-4 h-4 text-[#ee4d2d] shrink-0" aria-hidden="true" />
+              <span className="text-[10px] font-bold leading-none truncate max-w-full">
+                {t('productDetailModal.chatWithShopShort')}
+              </span>
+            </button>
             <button
               type="button"
               onClick={handleToggleWishlist}
-              className={`min-w-[44px] min-h-[44px] rounded-xl font-bold border transition-all flex items-center justify-center cursor-pointer shrink-0 ${
+              className={`min-w-[44px] w-[44px] min-h-[44px] rounded-xl font-bold border transition-all flex items-center justify-center cursor-pointer shrink-0 ${
                 isWishlisted
                   ? 'border-[#ee4d2d] bg-[#ee4d2d]/10 text-[#ee4d2d]'
                   : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
               }`}
               aria-label={isWishlisted ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
             >
-              <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-[#ee4d2d] text-[#ee4d2d]' : ''}`} aria-hidden="true" />
+              <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#ee4d2d] text-[#ee4d2d]' : ''}`} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -2459,11 +2430,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               aria-busy={isRiskChecking}
               disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
               onClick={handleAddToCart}
-              className="min-h-[44px] px-3 rounded-xl font-bold text-xs border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="min-h-[44px] px-2.5 max-w-[112px] sm:max-w-none rounded-xl font-bold text-xs border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1 cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
               aria-label={t('productDetailModal.addToCart')}
             >
               <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{isRiskChecking ? t('shopRisk.checkingRiskHint') : t('productDetailModal.addToCart')}</span>
+              <span className="truncate">{isRiskChecking ? t('shopRisk.checkingRiskHint') : t('productDetailModal.addToCart')}</span>
             </button>
             {!currentUser ? (
               <button
@@ -2472,7 +2443,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 aria-busy={isRiskChecking}
                 disabled={isRiskChecking || isRiskBlocked}
                 onClick={() => handleTriggerBuyNow('mobile-buy')}
-                className="flex-1 min-h-[44px] py-2.5 px-3 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+                className="flex-1 min-w-0 min-h-[44px] py-2.5 px-2.5 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span className="truncate">
@@ -2490,7 +2461,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 aria-busy={isRiskChecking}
                 disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
                 onClick={() => handleTriggerBuyNow('mobile-buy')}
-                className={`flex-1 min-h-[44px] py-2.5 px-3 rounded-xl font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                className={`flex-1 min-w-0 min-h-[44px] py-2.5 px-2.5 rounded-xl font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                   !isOutOfStock && !isRiskBlocked
                     ? isRiskHighUnacked
                       ? 'bg-amber-600 hover:bg-amber-700 text-white'

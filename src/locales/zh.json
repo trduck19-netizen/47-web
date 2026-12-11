@@ -229,7 +229,17 @@
     "catDigital": "数码产品",
     "sale": "销售：",
     "packageCountSingular": "{count} 包",
-    "packageCountPlural": "{count} 套餐"
+    "packageCountPlural": "{count} 套餐",
+    "sortLabel": "排序方式",
+    "sortPopular": "综合推荐",
+    "sortNewest": "最新上架",
+    "sortBestSelling": "最热销",
+    "sortPrice": "价格",
+    "sortPriceAsc": "价格：从低到高",
+    "sortPriceDesc": "价格：从高到低",
+    "inStockOnly": "仅看有货",
+    "packageSubFilterLabel": "套餐类型",
+    "activeKeywordChip": "关键词：{keyword}"
   },
   "cart": {
     "title": "您的购物车",
@@ -1578,7 +1588,8 @@
     "trustFastPhysical": "全国运送",
     "trustFastPhysicalDesc": "快递在 1-3 个工作日内送达",
     "trustAuthenticPhysicalDesc": "100%正品，货到检验",
-    "zeroShipping": "免费送货"
+    "zeroShipping": "免费送货",
+    "chatWithShopShort": "客服"
   },
   "packageShareModal": {
     "shareTitle": "分享产品包",

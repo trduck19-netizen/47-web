@@ -161,7 +161,7 @@ async function main(): Promise<void> {
   // 2. Full 6-locale dictionary parity via scripts/check-locale-parity.mjs
   // ---------------------------------------------------------------------------
   await runCase(
-    'All 6 locale JSON files are clean UTF-8 without BOM, pass check-locale-parity.mjs (5,361 leaves, 0 empty, 0 placeholder mismatches), and contain native scripts',
+    'All 6 locale JSON files are clean UTF-8 without BOM, pass check-locale-parity.mjs (>= 5,618 leaves, 0 empty, 0 placeholder mismatches), and contain native scripts',
     () => {
       const scriptMatchers: Partial<Record<StorefrontActiveLang, RegExp>> = {
         zh: /\p{Script=Han}/u,
@@ -213,8 +213,8 @@ async function main(): Promise<void> {
       assert.equal(report.ok, true);
       assert.equal(report.reference, 'vi');
       assert.ok(
-        report.referenceLeafCount >= 5551,
-        `Expected >= 5,551 leaf keys (non-regression floor), got ${report.referenceLeafCount}`
+        report.referenceLeafCount >= 5618,
+        `Expected >= 5,618 leaf keys (non-regression floor), got ${report.referenceLeafCount}`
       );
       assert.deepEqual(report.checkedLanguages, [...EXPECTED_ACTIVE_CODES]);
 

@@ -229,7 +229,17 @@
     "catDigital": "Цифровые товары",
     "sale": "Продажа:",
     "packageCountSingular": "{count} пакет",
-    "packageCountPlural": "{count} пакеты"
+    "packageCountPlural": "{count} пакеты",
+    "sortLabel": "Сортировка",
+    "sortPopular": "Популярные",
+    "sortNewest": "Новинки",
+    "sortBestSelling": "Хиты продаж",
+    "sortPrice": "Цена",
+    "sortPriceAsc": "Цена: по возрастанию",
+    "sortPriceDesc": "Цена: по убыванию",
+    "inStockOnly": "В наличии",
+    "packageSubFilterLabel": "Тип пакета",
+    "activeKeywordChip": "Запрос: {keyword}"
   },
   "cart": {
     "title": "Ваша корзина покупок",
@@ -1578,7 +1588,8 @@
     "trustFastPhysical": "ДОСТАВКА ПО ВСЕХ СРЕДСТВАХ",
     "trustFastPhysicalDesc": "Курьерская доставка в течение 1–3 рабочих дней.",
     "trustAuthenticPhysicalDesc": "100% подлинность, проверяйте при доставке",
-    "zeroShipping": "Бесплатная доставка"
+    "zeroShipping": "Бесплатная доставка",
+    "chatWithShopShort": "Чат"
   },
   "packageShareModal": {
     "shareTitle": "Поделиться пакетом продуктов",

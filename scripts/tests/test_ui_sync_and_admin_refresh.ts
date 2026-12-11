@@ -67,13 +67,19 @@ test('A1: AccessibleModalShell uses native <dialog> showModal(), Safari rect fal
 });
 
 // ---------------------------------------------------------------------------
-// A2: Mobile Product Detail Summary First + Pinned Bottom CTA Bar
+// A2: Shopee 3-Block ProductDetailModal (Gallery order-1 -> Purchase Panel order-2 -> Details order-3) + Pinned Bottom CTA Bar
 // ---------------------------------------------------------------------------
-test('A2: ProductDetailModal places purchase summary first on mobile and pins bottom CTA bar with safe-area padding', () => {
+test('A2: ProductDetailModal renders Shopee 3-block grid (top gallery on mobile, variant selector before CTA) and pins bottom CTA bar with safe-area padding', () => {
   const detailSrc = readRepo('src/components/ProductDetailModal.tsx');
   assert.ok(detailSrc.includes('AccessibleModalShell'), 'ProductDetailModal must use AccessibleModalShell');
-  assert.ok(detailSrc.includes('order-1 lg:order-2') && detailSrc.includes('order-2 lg:order-1'), 'Must reorder mobile purchase summary before gallery');
+  assert.ok(
+    detailSrc.includes('order-1 lg:col-span-7') &&
+      detailSrc.includes('order-2 lg:col-span-5 lg:row-span-2') &&
+      detailSrc.includes('order-3 lg:col-span-7'),
+    'Must render Shopee 3-block grid (Gallery order-1 -> Purchase Panel order-2 -> Details order-3)'
+  );
   assert.ok(detailSrc.includes('data-testid="mobile-sticky-cta-bar"'), 'Must render pinned mobile bottom CTA bar');
+  assert.ok(detailSrc.includes('data-testid="product-detail-mobile-chat-btn"'), 'Must render mobile sticky Chat button');
   const css = readRepo('src/index.css');
   assert.ok(css.includes('safe-area-inset-bottom') && css.includes('scroll-padding-bottom'), 'Must handle mobile safe-area inset and scroll-padding-bottom');
 });

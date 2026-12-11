@@ -346,11 +346,19 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
         return <Shield className={`${className} text-emerald-400`} />;
       case 'gift':
       default:
-        return <Gift className={`${className} text-purple-400`} />;
+        return (
+          <Gift
+            className={`${className} ${
+              config.theme === 'cyber' || !config.theme
+                ? 'text-[#ee4d2d] dark:text-purple-400'
+                : 'text-purple-400'
+            }`}
+          />
+        );
     }
   };
 
-  // Theme styling
+  // Theme styling (default 'cyber' adapts cleanly to Storefront Light Mode with #ee4d2d coral accents)
   const getThemeClasses = (theme: FloatingNotificationTheme) => {
     switch (theme) {
       case 'gold':
@@ -360,6 +368,12 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
           cta: 'bg-gradient-to-r from-amber-400 to-yellow-500 text-black font-bold hover:brightness-110 shadow-lg shadow-amber-500/30',
           badge: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
           bar: 'bg-gradient-to-r from-amber-950 via-zinc-950 to-yellow-950 border-amber-500/40 text-amber-100',
+          iconBox: 'bg-black/40 border-white/10',
+          bodyText: 'text-zinc-300',
+          closeBtn: 'text-zinc-300 hover:text-white bg-white/5 hover:bg-white/15',
+          secondaryBtn: 'text-zinc-300 hover:text-white bg-zinc-900 border-zinc-800',
+          divider: 'border-white/10',
+          dismissText: 'text-zinc-400 hover:text-zinc-200',
         };
       case 'emerald':
         return {
@@ -368,6 +382,12 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
           cta: 'bg-gradient-to-r from-emerald-400 to-teal-500 text-black font-bold hover:brightness-110 shadow-lg shadow-emerald-500/30',
           badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
           bar: 'bg-gradient-to-r from-emerald-950 via-zinc-950 to-teal-950 border-emerald-500/40 text-emerald-100',
+          iconBox: 'bg-black/40 border-white/10',
+          bodyText: 'text-zinc-300',
+          closeBtn: 'text-zinc-300 hover:text-white bg-white/5 hover:bg-white/15',
+          secondaryBtn: 'text-zinc-300 hover:text-white bg-zinc-900 border-zinc-800',
+          divider: 'border-white/10',
+          dismissText: 'text-zinc-400 hover:text-zinc-200',
         };
       case 'crimson':
         return {
@@ -376,15 +396,27 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
           cta: 'bg-gradient-to-r from-rose-600 to-red-500 text-white font-bold hover:brightness-110 shadow-lg shadow-rose-500/30',
           badge: 'bg-rose-500/20 text-rose-300 border-rose-500/30',
           bar: 'bg-gradient-to-r from-rose-950 via-zinc-950 to-red-950 border-rose-500/40 text-rose-100',
+          iconBox: 'bg-black/40 border-white/10',
+          bodyText: 'text-zinc-300',
+          closeBtn: 'text-zinc-300 hover:text-white bg-white/5 hover:bg-white/15',
+          secondaryBtn: 'text-zinc-300 hover:text-white bg-zinc-900 border-zinc-800',
+          divider: 'border-white/10',
+          dismissText: 'text-zinc-400 hover:text-zinc-200',
         };
       case 'cyber':
       default:
         return {
-          card: 'bg-gradient-to-br from-purple-950/95 via-zinc-950/95 to-cyan-950/90 border-purple-500/50 shadow-2xl shadow-purple-500/25 text-white',
-          title: 'text-cyan-300',
-          cta: 'bg-gradient-to-r from-cyan-500 to-purple-600 text-white font-bold hover:brightness-110 shadow-lg shadow-cyan-500/30',
-          badge: 'bg-purple-500/20 text-purple-300 border-purple-500/30',
-          bar: 'bg-gradient-to-r from-purple-950 via-zinc-950 to-cyan-950 border-purple-500/40 text-cyan-100',
+          card: 'bg-white/95 dark:bg-gradient-to-br dark:from-purple-950/95 dark:via-zinc-950/95 dark:to-cyan-950/90 text-slate-900 dark:text-white border-orange-200 dark:border-purple-500/50 shadow-xl dark:shadow-2xl dark:shadow-purple-500/25',
+          title: 'text-slate-900 dark:text-cyan-300',
+          cta: 'bg-[#ee4d2d] hover:bg-[#d73211] dark:bg-gradient-to-r dark:from-cyan-500 dark:to-purple-600 text-white font-bold dark:hover:brightness-110 shadow-md shadow-[#ee4d2d]/20 dark:shadow-lg dark:shadow-cyan-500/30',
+          badge: 'bg-[#ee4d2d]/10 text-[#ee4d2d] border-[#ee4d2d]/25 dark:bg-purple-500/20 dark:text-purple-300 dark:border-purple-500/30',
+          bar: 'bg-white/95 dark:bg-gradient-to-r dark:from-purple-950 dark:via-zinc-950 dark:to-cyan-950 border-orange-200 dark:border-purple-500/40 text-slate-900 dark:text-cyan-100',
+          iconBox: 'bg-orange-50 border-orange-200/80 dark:bg-black/40 dark:border-white/10',
+          bodyText: 'text-slate-600 dark:text-zinc-300',
+          closeBtn: 'text-slate-500 hover:text-slate-900 bg-slate-100/90 hover:bg-slate-200/90 dark:text-zinc-300 dark:hover:text-white dark:bg-white/5 dark:hover:bg-white/15',
+          secondaryBtn: 'text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border-slate-200 dark:text-zinc-300 dark:hover:text-white dark:bg-zinc-900 dark:border-zinc-800',
+          divider: 'border-slate-200/80 dark:border-white/10',
+          dismissText: 'text-slate-500 hover:text-[#ee4d2d] dark:text-zinc-400 dark:hover:text-zinc-200',
         };
     }
   };
@@ -450,12 +482,20 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
               )}
             </div>
 
-            <h5 className="text-xs sm:text-sm font-bold text-white group-hover:text-amber-300 transition-colors truncate leading-snug">
+            <h5
+              className={`text-xs sm:text-sm font-bold group-hover:text-[#ee4d2d] dark:group-hover:text-amber-300 transition-colors truncate leading-snug ${
+                config.theme === 'cyber' || !config.theme ? 'text-slate-900 dark:text-white' : 'text-white'
+              }`}
+            >
               {spotlight.title}
             </h5>
 
             {spotlight.subtitle && (
-              <p className="text-[11px] text-zinc-300 line-clamp-1 mt-0.5 font-medium">
+              <p
+                className={`text-[11px] line-clamp-1 mt-0.5 font-medium ${
+                  config.theme === 'cyber' || !config.theme ? 'text-slate-600 dark:text-zinc-300' : 'text-zinc-300'
+                }`}
+              >
                 {spotlight.subtitle}
               </p>
             )}
@@ -489,14 +529,14 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
       >
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0 w-full sm:w-auto">
-            <div className="shrink-0 p-1.5 rounded-lg bg-black/40 border border-white/10">
+            <div className={`shrink-0 p-1.5 rounded-lg border ${themeStyles.iconBox}`}>
               {renderIcon(config.iconType, config.customIconUrl, 'w-4 h-4 sm:w-5 sm:h-5')}
             </div>
             <div className="truncate text-left" lang={localized.isSourceFallbackVi ? 'vi' : undefined}>
               <span className={`text-xs sm:text-sm font-bold mr-2 ${themeStyles.title}`}>
                 {localized.title}
               </span>
-              <span className="text-xs text-zinc-300 truncate hidden md:inline">
+              <span className={`text-xs truncate hidden md:inline ${themeStyles.bodyText}`}>
                 <RichTextRenderer content={localized.message} />
               </span>
             </div>
@@ -528,7 +568,7 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
             <button
               type="button"
               onClick={() => handleDismiss()}
-              className="p-1.5 rounded-md text-zinc-400 hover:text-white"
+              className={`min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] flex items-center justify-center p-1.5 rounded-md cursor-pointer ${themeStyles.closeBtn}`}
               title={t('floatingAnnouncement.closeBtn')}
               aria-label={t('floatingAnnouncement.closeBtn')}
             >
@@ -549,16 +589,16 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
       onPointerEnter={() => setUserInteracted(true)}
       onTouchStart={() => setUserInteracted(true)}
       onFocusCapture={() => setUserInteracted(true)}
-      className={`fixed z-[90] transition-all duration-300 max-w-[320px] sm:max-w-sm w-[calc(100vw-1.5rem)] sm:w-[calc(100vw-2rem)] ${
+      className={`fixed z-[90] transition-all duration-300 max-w-[292px] sm:max-w-xs w-[calc(100vw-1.5rem)] sm:w-[calc(100vw-2rem)] ${
         isLeft ? 'left-3 sm:left-4' : 'right-3 sm:right-4'
       } bottom-[calc(132px+env(safe-area-inset-bottom,0px))] sm:bottom-[72px] animate-in slide-in-from-bottom-5 fade-in duration-300`}
     >
-      <div className={`relative rounded-2xl p-3 sm:p-5 border backdrop-blur-xl ${themeStyles.card}`}>
-        {/* Close button */}
+      <div className={`relative rounded-2xl p-3 sm:p-4 border backdrop-blur-xl ${themeStyles.card}`}>
+        {/* Close button (>= 44x44px hit area on mobile & touch devices; absolute anchors after:absolute) */}
         <button
           type="button"
           onClick={() => handleDismiss()}
-          className="absolute top-2 right-2 sm:top-2.5 sm:right-2.5 min-w-[32px] min-h-[32px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center p-1.5 rounded-lg text-zinc-300 hover:text-white bg-white/5 hover:bg-white/15 transition-colors z-10 cursor-pointer"
+          className={`absolute top-1.5 right-1.5 sm:top-2 sm:right-2 min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] after:content-[''] after:absolute after:-inset-1 flex items-center justify-center p-1.5 rounded-lg transition-colors z-10 cursor-pointer ${themeStyles.closeBtn}`}
           title={t('floatingAnnouncement.closeTitle')}
           aria-label={t('floatingAnnouncement.closeTitle')}
         >
@@ -567,7 +607,7 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
 
         {/* Banner tùy chỉnh từ cấu hình mục floating_notification */}
         {sectionImageUrl && (
-          <div className="hidden sm:block w-full h-24 rounded-xl overflow-hidden mb-3 border border-white/10 shadow-inner">
+          <div className={`hidden sm:block w-full h-24 rounded-xl overflow-hidden mb-3 border shadow-inner ${themeStyles.divider}`}>
             <img
               src={sectionImageUrl}
               alt={localized.title}
@@ -577,10 +617,10 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
         )}
 
         <div className="flex items-start gap-2.5 sm:gap-3 mb-2 sm:mb-2.5">
-          <div className="p-2 sm:p-2.5 rounded-xl bg-black/40 border border-white/10 shrink-0">
+          <div className={`p-2 sm:p-2.5 rounded-xl border shrink-0 ${themeStyles.iconBox}`}>
             {renderIcon(config.iconType, config.customIconUrl, 'w-5 h-5 sm:w-6 sm:h-6')}
           </div>
-          <div className="pr-7" lang={localized.isSourceFallbackVi ? 'vi' : undefined}>
+          <div className="pr-9" lang={localized.isSourceFallbackVi ? 'vi' : undefined}>
             <span className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border mb-0.5 sm:mb-1 ${themeStyles.badge}`}>
               {t('floatingAnnouncement.newNoticeBadge')}
             </span>
@@ -591,7 +631,7 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
         </div>
 
         <div
-          className="text-[11px] sm:text-xs text-zinc-300 leading-snug sm:leading-relaxed mb-2 sm:mb-3 line-clamp-2 sm:line-clamp-3"
+          className={`text-[11px] sm:text-xs leading-snug sm:leading-relaxed mb-2 sm:mb-3 line-clamp-2 sm:line-clamp-3 ${themeStyles.bodyText}`}
           lang={localized.isSourceFallbackVi ? 'vi' : undefined}
         >
           <RichTextRenderer content={localized.message} />
@@ -608,7 +648,7 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
               target={config.ctaTargetBlank ? '_blank' : '_self'}
               rel="noreferrer"
               onClick={handleCtaClick}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 sm:py-2 px-2.5 sm:px-3 rounded-xl text-xs text-center transition-transform active:scale-95 ${themeStyles.cta}`}
+              className={`flex-1 min-h-[44px] sm:min-h-[38px] flex items-center justify-center gap-1.5 py-1.5 sm:py-2 px-2.5 sm:px-3 rounded-xl text-xs text-center transition-transform active:scale-95 ${themeStyles.cta}`}
             >
               <span>{localized.ctaText || t('floatingAnnouncement.viewNow')}</span>
               <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -618,7 +658,7 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
             <button
               type="button"
               onClick={() => handleDismiss()}
-              className="py-1.5 sm:py-2 px-2.5 sm:px-3 rounded-xl text-xs text-zinc-300 hover:text-white bg-zinc-900 border border-zinc-800 transition-colors cursor-pointer"
+              className={`min-h-[44px] sm:min-h-[38px] py-1.5 sm:py-2 px-2.5 sm:px-3 rounded-xl text-xs border transition-colors cursor-pointer ${themeStyles.secondaryBtn}`}
             >
               {localized.secondaryButtonText || t('floatingAnnouncement.closeBtn')}
             </button>
@@ -626,11 +666,11 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
         </div>
 
         {config.showDoNotShowAgain && (
-          <div className="mt-2 pt-2 sm:mt-3 sm:pt-2.5 border-t border-white/10 flex items-center justify-center gap-1.5">
+          <div className={`mt-2 pt-2 sm:mt-3 sm:pt-2.5 border-t flex items-center justify-center gap-1.5 ${themeStyles.divider}`}>
             <button
               type="button"
               onClick={() => handleDismiss(true)}
-              className="text-[10px] text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
+              className={`text-[10px] transition-colors cursor-pointer ${themeStyles.dismissText}`}
             >
               {t('floatingAnnouncement.dismissTodayCompact')}
             </button>

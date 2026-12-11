@@ -229,7 +229,17 @@
     "catDigital": "Hàng Số",
     "sale": "Giảm giá:",
     "packageCountSingular": "{count} gói",
-    "packageCountPlural": "{count} gói"
+    "packageCountPlural": "{count} gói",
+    "sortLabel": "Sắp xếp theo",
+    "sortPopular": "Phổ biến",
+    "sortNewest": "Mới nhất",
+    "sortBestSelling": "Bán chạy",
+    "sortPrice": "Giá",
+    "sortPriceAsc": "Giá: Thấp đến Cao",
+    "sortPriceDesc": "Giá: Cao đến Thấp",
+    "inStockOnly": "Còn hàng",
+    "packageSubFilterLabel": "Loại gói",
+    "activeKeywordChip": "Từ khóa: {keyword}"
   },
   "cart": {
     "title": "Giỏ Hàng Của Bạn",
@@ -1578,7 +1588,8 @@
     "trustFastPhysical": "GIAO HÀNG TOÀN QUỐC",
     "trustFastPhysicalDesc": "Giao bưu cục 1–3 ngày làm việc",
     "trustAuthenticPhysicalDesc": "Cam kết hàng chính hãng, đồng kiểm",
-    "zeroShipping": "Miễn phí giao hàng"
+    "zeroShipping": "Miễn phí giao hàng",
+    "chatWithShopShort": "Chat"
   },
   "packageShareModal": {
     "shareTitle": "Chia Sẻ Gói Sản Phẩm",

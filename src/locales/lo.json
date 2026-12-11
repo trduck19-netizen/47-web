@@ -229,7 +229,17 @@
     "catDigital": "ສິນຄ້າດິຈິຕອລ",
     "sale": "ຂາຍ:",
     "packageCountSingular": "{count} ແພັກເກັດ",
-    "packageCountPlural": "{count} ແພັກເກັດ"
+    "packageCountPlural": "{count} ແພັກເກັດ",
+    "sortLabel": "ຈັດລຽງຕາມ",
+    "sortPopular": "ຍອດນິຍົມ",
+    "sortNewest": "ໃໝ່ລ່າສຸດ",
+    "sortBestSelling": "ຂາຍດີ",
+    "sortPrice": "ລາຄາ",
+    "sortPriceAsc": "ລາຄາ: ຕ່ຳຫາສູງ",
+    "sortPriceDesc": "ລາຄາ: ສູງຫາຕ່ຳ",
+    "inStockOnly": "ມີສິນຄ້າ",
+    "packageSubFilterLabel": "ປະເພດແພັກເກັດ",
+    "activeKeywordChip": "ຄຳຄົ້ນຫາ: {keyword}"
   },
   "cart": {
     "title": "ກະຕ່າຊື້ເຄື່ອງຂອງທ່ານ",
@@ -1578,7 +1588,8 @@
     "trustFastPhysical": "ຈັດສົ່ງທົ່ວປະເທດ",
     "trustFastPhysicalDesc": "ການຈັດສົ່ງເຄື່ອງໃນ 1-3 ມື້ເຮັດວຽກ",
     "trustAuthenticPhysicalDesc": "100% ຂອງແທ້, ກວດສອບການຈັດສົ່ງ",
-    "zeroShipping": "ສົ່ງຟຣີ"
+    "zeroShipping": "ສົ່ງຟຣີ",
+    "chatWithShopShort": "ແຊັດ"
   },
   "packageShareModal": {
     "shareTitle": "ແບ່ງປັນຊຸດຜະລິດຕະພັນ",
