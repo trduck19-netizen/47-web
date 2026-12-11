@@ -1,0 +1,23 @@
+# Live Post-Deploy Browser & Deal Hunter CDP QA (1366x768 & 375x812) — SHA 07713b0
+TIMESTAMP_UTC=2026-12-11T12:26:49.532Z
+SHOP_ORIGIN=https://universal-mall-shop.pages.dev
+ADMIN_ORIGIN=https://admin-universal-mall.pages.dev
+[PASS] LOCALE_THEME_VI | url=https://universal-mall-shop.pages.dev/ | htmlLang=vi | light=true | dark=false | metaColorScheme=light | overflowPx=0 | brokenImgs=0
+[PASS] LOCALE_THEME_EN | url=https://universal-mall-shop.pages.dev/en/ | htmlLang=en | light=true | dark=false | metaColorScheme=light | overflowPx=0 | brokenImgs=0
+[PASS] LOCALE_THEME_ZH | url=https://universal-mall-shop.pages.dev/zh/ | htmlLang=zh | light=true | dark=false | metaColorScheme=light | overflowPx=0 | brokenImgs=0
+[PASS] LOCALE_THEME_LO | url=https://universal-mall-shop.pages.dev/lo/ | htmlLang=lo | light=true | dark=false | metaColorScheme=light | overflowPx=0 | brokenImgs=0
+[PASS] LOCALE_THEME_TH | url=https://universal-mall-shop.pages.dev/th/ | htmlLang=th | light=true | dark=false | metaColorScheme=light | overflowPx=0 | brokenImgs=0
+[PASS] LOCALE_THEME_RU | url=https://universal-mall-shop.pages.dev/ru/ | htmlLang=ru | light=true | dark=false | metaColorScheme=light | overflowPx=0 | brokenImgs=0
+[PASS] TOPBAR_THEME_LABELS_VI | lightTitle="Chuyển sang chế độ Tối" | darkTitle="Chuyển sang chế độ Sáng" | ariaMatch=true
+[PASS] TOPBAR_THEME_LABELS_EN | lightTitle="Switch to Dark Mode" | darkTitle="Switch to Light Mode" | ariaMatch=true
+[PASS] DEAL_HUNTER_VI_DESKTOP | path=/san-gia | htmlLang=vi | overflowPx=0 | brokenImgs=0 | bodyLen=2276
+[PASS] DEAL_HUNTER_VI_MOBILE | path=/san-gia | htmlLang=vi | overflowPx=0 | brokenImgs=0 | bodyLen=2060
+[PASS] DEAL_HUNTER_EN_DESKTOP | path=/en/san-gia | htmlLang=en | overflowPx=0 | brokenImgs=0 | bodyLen=2338
+[PASS] DEAL_HUNTER_ZH_DESKTOP | path=/zh/san-gia | htmlLang=zh | overflowPx=0 | brokenImgs=0 | bodyLen=1202
+[PASS] DH_PUBLIC_CONFIG | http=200 (expected=200) | build=07713b0
+[PASS] DH_MY_CASHBACK_UNAUTH | http=401 (expected=401) | build=07713b0
+[PASS] DH_SELLER_UNAUTH | http=401 (expected=401) | build=07713b0
+[PASS] DH_ADMIN_SETTINGS_UNAUTH | http=401 (expected=401) | build=07713b0
+CONSOLE_ERRORS=0
+VISUAL_EVIDENCE_WEBP=docs/visual_evidence/post_eff5f21_deal_hunter_11_12/live_07713b0_shop_theme_light_1366x768.webp (58756 bytes), docs/visual_evidence/post_eff5f21_deal_hunter_11_12/live_07713b0_deal_hunter_sangia_1366x768.webp (60616 bytes)
+BROWSER_QA_EXIT=0

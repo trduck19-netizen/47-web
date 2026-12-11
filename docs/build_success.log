@@ -4,8 +4,8 @@
 
 🛡️ 0. Scanning UI code for hardcoded Vietnamese strings (i18n Guard)...
 🛡️  [I18N GUARD SCANNER] Khởi chạy máy kiểm tự động chuỗi tiếng Việt ghi cứng...
-   Timestamp: 2026-12-09T11:39:29.301Z
-   [LOCALE_KEY_PARITY] vi=5440 en=5440 matched=5440/5440 missingInEn=0 missingInVi=0
+   Timestamp: 2026-12-09T13:44:42.419Z
+   [LOCALE_KEY_PARITY] vi=5551 en=5551 matched=5551/5551 missingInEn=0 missingInVi=0
    [PHẠM VI ĐA NGÔN NGỮ CHUẨN] Đang quét 80 file giao diện cốt lõi (Web Khách & Bảng Quản Trị)...
    [DANH SÁCH FILE QUÉT]: src/App.tsx, src/components/FloatingAnnouncement.tsx, src/components/MarketingNotificationToast.tsx, src/components/mall/UniversalMallView.tsx, src/components/seller/SellerCenterView.tsx, src/admin/AdminApp.tsx, src/admin/components/AdminSidebar.tsx, src/admin/components/AdminTopbar.tsx, src/admin/components/MultiLineAnalyticsChart.tsx, src/admin/components/RecentBalanceChangesWidget.tsx, src/admin/components/ui/DataTable.tsx, src/admin/modules/DashboardModule.tsx, src/admin/modules/OrdersModule.tsx, src/admin/modules/MembersModule.tsx, src/admin/modules/HomepageSectionsModule.tsx, src/components/ProductDetailModal.tsx, src/components/ProductCheckoutModal.tsx, src/components/shipping/ShippingTrackingModal.tsx, src/components/voucher/ShopeeCouponModal.tsx, src/components/PackageShareModal.tsx, src/components/ProductReviewsSection.tsx, src/components/AuthModal.tsx, src/admin/modules/SupplierConnectorsModule.tsx, src/admin/modules/InterShopAffiliateModule.tsx, src/admin/modules/SellerSepayGatewayModule.tsx, src/admin/modules/BrandIdentityModule.tsx, src/components/seller/SellerAffiliateManager.tsx, src/components/seller/SellerSepayManager.tsx, src/components/seller/SellerPortalApp.tsx, src/components/seller/SellerPortalSidebar.tsx, src/components/seller/SellerPortalTopbar.tsx, src/components/seller/SellerOnboardingLanding.tsx, src/components/seller/PublicStoreView.tsx, src/components/seller/SellerStorefrontStudio.tsx, src/components/seller/SellerProductGalleryUploader.tsx, src/components/seller/SellerProductEditorModal.tsx, src/components/seller/SellerVouchersManager.tsx, src/components/cart/CartDrawerModal.tsx, src/components/chat/ChatThreadPane.tsx, src/components/chat/ChatSettingsPopover.tsx, src/components/chat/ConversationContextPanel.tsx, src/components/chat/MessagesCenterView.tsx, src/components/chat/QuickChatWidget.tsx, src/components/seller/SellerMessagesTab.tsx, src/components/seller/SellerDailyBillingManager.tsx, src/admin/modules/MessagesModule.tsx, src/admin/modules/AdminDailyBillingSubPanel.tsx, src/admin/modules/ScamRiskModule.tsx, src/admin/modules/AdminMomoGatewayPanel.tsx, src/components/seller/SellerMomoPanel.tsx, src/admin/components/AdminTrustDrawer.tsx, src/components/ShopRiskBanner.tsx, src/components/peer-market/PeerMarketView.tsx, src/components/peer-market/PeerOfferChatCard.tsx, src/admin/modules/PeerMarketModule.tsx, src/components/legal/TermsOfServiceView.tsx, src/components/legal/LegalDocumentShell.tsx, src/components/legal/SellerRulesView.tsx, src/components/legal/PrivacyPolicyView.tsx, src/components/legal/SupportCenterView.tsx, src/components/legal/LegalEntityIdentityBlock.tsx, src/components/legal/CommercePolicyView.tsx, src/components/sponsored/ExternalSponsoredLeaveDialog.tsx, src/components/sponsored/FeaturedStoresStrip.tsx, src/components/sponsored/SponsoredSlotCard.tsx, src/components/sponsored/SponsoredAdsPortalView.tsx, src/admin/modules/SponsoredSlotsModule.tsx, src/components/seller/SellerSponsoredManager.tsx, src/components/mall/MallFooter.tsx, src/components/mall/SafeShoppingStepsStrip.tsx, src/admin/modules/DigitalFeaturesModule.tsx, src/components/digital/OfferComparePanel.tsx, src/components/digital/DigitalWatchModal.tsx, src/components/digital/PickBundleModal.tsx, src/components/seller/SellerDigitalBundlesPanel.tsx, src/components/seller/SellerTelegramBotManager.tsx, src/admin/modules/AdminSellerTelegramBotsModule.tsx, src/admin/components/AiTraceLogsModal.tsx, src/admin/modules/AiControlCenterModule.tsx, src/admin/modules/AutomationCenterModule.tsx
 ✅ [I18N SCANNER PASSED] Đã quét sạch 80 file giao diện.
@@ -37,167 +37,171 @@
 📦 1. Building Vite Frontend (clean verified dist/)...
 vite v5.4.21 building for production...
 transforming...
-✓ 2478 modules transformed.
+✓ 2482 modules transformed.
 rendering chunks...
 computing gzip size...
 dist/index.html                                         16.05 kB │ gzip:   4.47 kB
-dist/assets/index-B_q2mUq3.css                         321.35 kB │ gzip:  45.64 kB
+dist/assets/index-BSJalA7O.css                         322.70 kB │ gzip:  45.77 kB
 dist/assets/useLockBodyScroll-ays1OL4u.js                0.40 kB │ gzip:   0.24 kB
 dist/assets/trustTier-BpgTKuO2.js                        0.76 kB │ gzip:   0.34 kB
-dist/assets/RichTextRenderer-CLZBlXIL.js                 1.24 kB │ gzip:   0.75 kB
+dist/assets/RichTextRenderer-ByOPdYBp.js                 1.24 kB │ gzip:   0.74 kB
 dist/assets/addressService-D4XZ0oiL.js                   1.56 kB │ gzip:   0.61 kB
 dist/assets/imageCompressor-CmxTX8mk.js                  1.67 kB │ gzip:   0.99 kB
-dist/assets/AiControlCenterModule-Ct0fqBHo.js            1.92 kB │ gzip:   0.99 kB
-dist/assets/FormModal-Uv6JuX_L.js                        2.14 kB │ gzip:   1.01 kB
+dist/assets/AiControlCenterModule-C-FFWOoY.js            1.92 kB │ gzip:   0.99 kB
+dist/assets/FormModal-EscdyT8v.js                        2.14 kB │ gzip:   1.01 kB
+dist/assets/DealHunterPageView-8DFcUANh.js               2.77 kB │ gzip:   1.12 kB
 dist/assets/glossary-B6oHQhbk.js                         3.28 kB │ gzip:   1.56 kB
-dist/assets/ConfirmModal-CacZADdM.js                     3.63 kB │ gzip:   1.40 kB
+dist/assets/ConfirmModal-JVRl3Zht.js                     3.63 kB │ gzip:   1.40 kB
 dist/assets/legalTypes-DjAKMCOi.js                       4.00 kB │ gzip:   1.87 kB
 dist/assets/wishlistService-me8hUXrR.js                  4.04 kB │ gzip:   1.43 kB
-dist/assets/StatCard-Cs_-nEsd.js                         4.10 kB │ gzip:   1.48 kB
-dist/assets/GuideLinksBanner-K20R4cG1.js                 4.28 kB │ gzip:   1.81 kB
-dist/assets/AccessibleModalShell-CYaUFbnp.js             4.48 kB │ gzip:   1.88 kB
+dist/assets/StatCard-CdwcrKE8.js                         4.10 kB │ gzip:   1.48 kB
+dist/assets/GuideLinksBanner-D3wufttL.js                 4.28 kB │ gzip:   1.81 kB
+dist/assets/AccessibleModalShell-gERqFkuh.js             4.48 kB │ gzip:   1.88 kB
 dist/assets/sponsoredService-DU8Ji_1a.js                 4.55 kB │ gzip:   1.81 kB
 dist/assets/vietQrUtils-CdQwUN5B.js                      4.56 kB │ gzip:   1.87 kB
-dist/assets/ShopRiskBanner-CWEPVwvc.js                   4.88 kB │ gzip:   1.50 kB
-dist/assets/OfferComparePanel-BdOWOy9K.js                4.93 kB │ gzip:   1.66 kB
-dist/assets/BookmarkDrawer-G_q4OMT7.js                   5.11 kB │ gzip:   2.03 kB
-dist/assets/DigitalWatchModal-CZUBtyY-.js                5.30 kB │ gzip:   1.96 kB
-dist/assets/CodePlaygroundModal-DH0-JXwr.js              5.49 kB │ gzip:   2.24 kB
+dist/assets/ShopRiskBanner-BKzEhFPm.js                   4.88 kB │ gzip:   1.50 kB
+dist/assets/OfferComparePanel-B_i7t9IV.js                4.93 kB │ gzip:   1.66 kB
+dist/assets/BookmarkDrawer-DlOkCl4t.js                   5.11 kB │ gzip:   2.03 kB
+dist/assets/DigitalWatchModal-BjtI389l.js                5.30 kB │ gzip:   1.96 kB
+dist/assets/CodePlaygroundModal-scPGkpxU.js              5.49 kB │ gzip:   2.24 kB
 dist/assets/StorefrontHolidayFx-8G3lWiie.js              5.58 kB │ gzip:   1.76 kB
-dist/assets/ImageUploadInput-w4K72uxL.js                 5.81 kB │ gzip:   2.36 kB
-dist/assets/SecurityLogsModule-B4ldj2E8.js               6.27 kB │ gzip:   2.68 kB
-dist/assets/SubmitCodeModal-Dlazb4Hb.js                  6.28 kB │ gzip:   2.37 kB
-dist/assets/AdminTrustDrawer-BMLhhCUr.js                 7.42 kB │ gzip:   2.63 kB
+dist/assets/ImageUploadInput-BuPsTCGL.js                 5.81 kB │ gzip:   2.35 kB
+dist/assets/SecurityLogsModule-CiQY9xlf.js               6.27 kB │ gzip:   2.68 kB
+dist/assets/SubmitCodeModal-DMI6hAqJ.js                  6.28 kB │ gzip:   2.37 kB
+dist/assets/AdminTrustDrawer-Dgyeh6qc.js                 7.42 kB │ gzip:   2.63 kB
 dist/assets/digitalFeaturesService-9k-SNbNO.js           7.63 kB │ gzip:   1.62 kB
-dist/assets/PeerOfferChatCard-BMora6Pa.js                7.78 kB │ gzip:   2.56 kB
-dist/assets/Step2VerificationModal-DflalKgF.js           8.00 kB │ gzip:   3.64 kB
+dist/assets/PeerOfferChatCard-JlApNsnv.js                7.78 kB │ gzip:   2.56 kB
+dist/assets/Step2VerificationModal-B52mscTW.js           8.00 kB │ gzip:   3.64 kB
 dist/assets/contentTranslationService-CCJIHYHq.js        8.11 kB │ gzip:   2.24 kB
-dist/assets/StatusBadge-VSwJmBSA.js                      8.49 kB │ gzip:   1.99 kB
-dist/assets/SellerDigitalBundlesPanel-Bl0cS6JE.js        8.56 kB │ gzip:   2.40 kB
-dist/assets/productCardPresenter-DlhOM9Xr.js             9.35 kB │ gzip:   3.62 kB
-dist/assets/eventSchedulerService-Bigkro2C.js            9.37 kB │ gzip:   3.22 kB
+dist/assets/StatusBadge-Boy-tSpi.js                      8.49 kB │ gzip:   1.99 kB
+dist/assets/SellerDigitalBundlesPanel-D8jWd2J6.js        8.56 kB │ gzip:   2.40 kB
+dist/assets/productCardPresenter-CFdK_hdo.js             9.35 kB │ gzip:   3.62 kB
+dist/assets/eventSchedulerService-BVSOnulU.js            9.37 kB │ gzip:   3.22 kB
 dist/assets/voucherService-BUjrvLgm.js                   9.40 kB │ gzip:   3.41 kB
-dist/assets/ShareModal-DWZD1Cv9.js                       9.64 kB │ gzip:   3.07 kB
-dist/assets/LanguageSelector-D-Bqp3wT.js                10.01 kB │ gzip:   3.34 kB
-dist/assets/PickBundleModal-wvAyIsPz.js                 10.06 kB │ gzip:   2.99 kB
-dist/assets/QuickChatWidget-BfVtLhNr.js                 10.27 kB │ gzip:   3.32 kB
-dist/assets/missionService-BT8_A9dr.js                  10.30 kB │ gzip:   1.91 kB
+dist/assets/ShareModal-BgFxntym.js                       9.64 kB │ gzip:   3.07 kB
+dist/assets/LanguageSelector-Blpg4LNp.js                10.01 kB │ gzip:   3.34 kB
+dist/assets/PickBundleModal-BS3g6wOu.js                 10.06 kB │ gzip:   2.99 kB
+dist/assets/QuickChatWidget-DOHgR88z.js                 10.27 kB │ gzip:   3.32 kB
+dist/assets/missionService-DCQ90WBw.js                  10.30 kB │ gzip:   1.90 kB
 dist/assets/confetti-vendor-B5JVzsfH.js                 10.66 kB │ gzip:   4.28 kB
-dist/assets/SearchableGameSelect-Ps3fU-Ho.js            11.16 kB │ gzip:   3.57 kB
-dist/assets/SellerMessagesTab-DhHxCIaJ.js               11.58 kB │ gzip:   3.97 kB
-dist/assets/WishlistDrawerModal-BHQeaa22.js             11.81 kB │ gzip:   3.48 kB
-dist/assets/ProfileModule-DgpkXsq6.js                   12.64 kB │ gzip:   3.67 kB
-dist/assets/SimilarProductsModal-UCav4nUS.js            12.69 kB │ gzip:   4.12 kB
-dist/assets/TemporaryAuditTokenManager-DAIALvpS.js      12.73 kB │ gzip:   4.33 kB
-dist/assets/ConversationContextPanel-B2DaP26S.js        12.94 kB │ gzip:   3.04 kB
-dist/assets/ShopeeCouponModal-BUU87KSI.js               13.41 kB │ gzip:   3.74 kB
-dist/assets/RecentBalanceChangesWidget-B8nnpzQs.js      13.56 kB │ gzip:   4.43 kB
-dist/assets/auth-service-DMcvj5n7.js                    13.74 kB │ gzip:   4.77 kB
-dist/assets/MessagesCenterView-COyEnlh4.js              13.93 kB │ gzip:   4.56 kB
-dist/assets/TranslationsModule-2lgQoYcS.js              13.95 kB │ gzip:   3.94 kB
-dist/assets/AutomationCenterModule-siLI3BeX.js          15.10 kB │ gzip:   4.05 kB
+dist/assets/SearchableGameSelect-BN6ZSnHv.js            11.16 kB │ gzip:   3.57 kB
+dist/assets/SellerMessagesTab-CY9EmB4y.js               11.58 kB │ gzip:   3.97 kB
+dist/assets/WishlistDrawerModal-OslK6akt.js             11.81 kB │ gzip:   3.48 kB
+dist/assets/ProfileModule-DjhconO8.js                   12.64 kB │ gzip:   3.67 kB
+dist/assets/SimilarProductsModal-CJNLEvuS.js            12.69 kB │ gzip:   4.12 kB
+dist/assets/TemporaryAuditTokenManager-CJ-78Ozr.js      12.73 kB │ gzip:   4.33 kB
+dist/assets/ConversationContextPanel-BtSeTC_a.js        12.94 kB │ gzip:   3.04 kB
+dist/assets/ShopeeCouponModal-B9HVvXTy.js               13.41 kB │ gzip:   3.74 kB
+dist/assets/RecentBalanceChangesWidget-UmmyJbHs.js      13.56 kB │ gzip:   4.43 kB
+dist/assets/auth-service-ftbsNuXC.js                    13.74 kB │ gzip:   4.77 kB
+dist/assets/MessagesCenterView-DC_RjWbw.js              13.93 kB │ gzip:   4.56 kB
+dist/assets/TranslationsModule-BYvoPrum.js              13.95 kB │ gzip:   3.94 kB
+dist/assets/AutomationCenterModule-C604vgp1.js          15.10 kB │ gzip:   4.05 kB
 dist/assets/templateService-kbyvXi2a.js                 15.85 kB │ gzip:   4.66 kB
-dist/assets/DataTable-CuTeoP_P.js                       15.85 kB │ gzip:   4.57 kB
-dist/assets/LuckyWheelAdminManager-jeVraKKl.js          15.88 kB │ gzip:   4.67 kB
-dist/assets/ProductGalleryUpload-CYxF59SO.js            16.15 kB │ gzip:   4.86 kB
-dist/assets/AllUpcomingGamesModal--1Twx5Re.js           16.17 kB │ gzip:   4.71 kB
-dist/assets/DownloadAppModal-BEkplVzc.js                16.39 kB │ gzip:   4.63 kB
-dist/assets/FloatingAnnouncement-DpQh3NM9.js            16.98 kB │ gzip:   5.05 kB
+dist/assets/DataTable-BHjpGTjs.js                       15.85 kB │ gzip:   4.57 kB
+dist/assets/LuckyWheelAdminManager-sk_pTa0r.js          15.88 kB │ gzip:   4.67 kB
+dist/assets/ProductGalleryUpload-D1CChdLq.js            16.15 kB │ gzip:   4.86 kB
+dist/assets/AllUpcomingGamesModal-hNaZAO0N.js           16.17 kB │ gzip:   4.71 kB
+dist/assets/DownloadAppModal-AVf4RhU_.js                16.39 kB │ gzip:   4.63 kB
+dist/assets/FloatingAnnouncement-DvfF3aBS.js            16.98 kB │ gzip:   5.05 kB
 dist/assets/storefrontThemes-BRSPTby9.js                17.02 kB │ gzip:   5.74 kB
-dist/assets/AdminDailyBillingSubPanel-Dwurq1K-.js       17.10 kB │ gzip:   4.12 kB
-dist/assets/SellerSponsoredManager-B-gadPZ0.js          18.15 kB │ gzip:   4.73 kB
-dist/assets/QuickFomoAdjustModal-CZQtdoZt.js            18.27 kB │ gzip:   4.37 kB
-dist/assets/AdminMomoGatewayPanel-CoCRzoQI.js           18.57 kB │ gzip:   4.10 kB
-dist/assets/SponsoredAdsPortalView-SgM9eoVr.js          20.80 kB │ gzip:   5.63 kB
-dist/assets/telegramService-dcLhFeji.js                 21.02 kB │ gzip:   6.28 kB
-dist/assets/FreeCodesModule-BOFG17Ir.js                 21.35 kB │ gzip:   6.64 kB
-dist/assets/AdminSellerTelegramBotsModule-DqA_46pI.js   21.56 kB │ gzip:   4.64 kB
-dist/assets/SellerSepayGatewayModule-DzO36dXQ.js        21.83 kB │ gzip:   4.90 kB
-dist/assets/MessagesModule-BRCPUn_J.js                  22.75 kB │ gzip:   6.42 kB
-dist/assets/FirstPurchaseModule-CdcSbyZY.js             23.12 kB │ gzip:   6.20 kB
+dist/assets/AdminDailyBillingSubPanel-BFWCjr9F.js       17.10 kB │ gzip:   4.11 kB
+dist/assets/SellerSponsoredManager-C-_oxGHu.js          18.15 kB │ gzip:   4.72 kB
+dist/assets/QuickFomoAdjustModal-1Tv4udVM.js            18.27 kB │ gzip:   4.37 kB
+dist/assets/AdminMomoGatewayPanel-CyiYiYWN.js           18.57 kB │ gzip:   4.10 kB
+dist/assets/SponsoredAdsPortalView-F3LIFZIY.js          20.80 kB │ gzip:   5.63 kB
+dist/assets/telegramService-uToaBFqY.js                 21.02 kB │ gzip:   6.28 kB
+dist/assets/FreeCodesModule-BKnvoVo9.js                 21.35 kB │ gzip:   6.64 kB
+dist/assets/AdminSellerTelegramBotsModule-DjiYi608.js   21.56 kB │ gzip:   4.64 kB
+dist/assets/SellerSepayGatewayModule-CQEK4H9H.js        21.83 kB │ gzip:   4.89 kB
+dist/assets/MessagesModule-DtduCoxz.js                  22.75 kB │ gzip:   6.42 kB
+dist/assets/FirstPurchaseModule-BQNUVs1b.js             23.12 kB │ gzip:   6.20 kB
 dist/assets/giveaways-data-fallback-Dgamwphl.js         23.62 kB │ gzip:   2.63 kB
-dist/assets/GiftcodesModerationModule-BHrJwdP-.js       23.95 kB │ gzip:   5.18 kB
-dist/assets/MarketingNotificationToast-CxhR8nIa.js      24.01 kB │ gzip:   7.38 kB
+dist/assets/GiftcodesModerationModule-BUwD9HIP.js       23.95 kB │ gzip:   5.18 kB
+dist/assets/MarketingNotificationToast-C6580olr.js      24.01 kB │ gzip:   7.38 kB
 dist/assets/qrcode-vendor-CjSdxGTc.js                   24.08 kB │ gzip:   9.47 kB
-dist/assets/SellerDailyBillingManager-UEjXkoYt.js       24.74 kB │ gzip:   5.62 kB
-dist/assets/AuthModal-DIndY5LK.js                       24.86 kB │ gzip:   5.33 kB
-dist/assets/EmailSubscriptionModal-BBOjIOYL.js          26.69 kB │ gzip:   7.75 kB
-dist/assets/MembersModule-DBs_WaGr.js                   26.77 kB │ gzip:   8.64 kB
-dist/assets/PrivacyPolicyView-mzXCMrg3.js               27.15 kB │ gzip:  11.50 kB
-dist/assets/WalletModule-BRpXf9KF.js                    27.35 kB │ gzip:   8.84 kB
-dist/assets/GrowthModule-CtCwy1CR.js                    27.41 kB │ gzip:   5.00 kB
-dist/assets/UserWalletModal-C4HuyJ84.js                 27.79 kB │ gzip:   6.97 kB
-dist/assets/ShippingTrackingModal-B0dl8bZ7.js           28.69 kB │ gzip:   8.46 kB
+dist/assets/SellerDailyBillingManager-Dzi1SRGg.js       24.74 kB │ gzip:   5.62 kB
+dist/assets/AuthModal-B_ySSAAh.js                       24.86 kB │ gzip:   5.33 kB
+dist/assets/EmailSubscriptionModal-CNU3CwZN.js          26.69 kB │ gzip:   7.75 kB
+dist/assets/MembersModule-DWJFWUll.js                   26.77 kB │ gzip:   8.64 kB
+dist/assets/PrivacyPolicyView-BiQoyirV.js               27.15 kB │ gzip:  11.50 kB
+dist/assets/WalletModule-BryiIYmq.js                    27.35 kB │ gzip:   8.84 kB
+dist/assets/GrowthModule-fgLQQqDq.js                    27.41 kB │ gzip:   5.00 kB
+dist/assets/UserWalletModal-6CofNUwn.js                 27.79 kB │ gzip:   6.97 kB
+dist/assets/ShippingTrackingModal-DaywWdVz.js           28.69 kB │ gzip:   8.46 kB
 dist/assets/upcoming-games-fallback-Ba4XTYeE.js         29.28 kB │ gzip:   5.52 kB
-dist/assets/GrowthCenterModal-3LPFOPgI.js               29.88 kB │ gzip:   7.83 kB
-dist/assets/PlatformLeadsModule-Cw2Mwq-U.js             30.81 kB │ gzip:   7.56 kB
-dist/assets/ChatThreadPane-C0ibfkU_.js                  31.64 kB │ gzip:   7.64 kB
-dist/assets/SellerRulesView-CS4wBEtc.js                 31.88 kB │ gzip:  13.67 kB
-dist/assets/SellerMarketplaceConfigPanel-DQZWksyH.js    32.10 kB │ gzip:   7.54 kB
-dist/assets/TelegramModule-CVP_DSNe.js                  32.60 kB │ gzip:   7.43 kB
-dist/assets/DashboardModule-P81yEOu3.js                 32.76 kB │ gzip:  10.77 kB
-dist/assets/SponsoredSlotsModule-4k_BnIci.js            33.37 kB │ gzip:   6.08 kB
-dist/assets/DigitalFeaturesModule-C-VmyYOd.js           33.45 kB │ gzip:   5.87 kB
-dist/assets/PeerMarketModule-o5qMgfWk.js                34.26 kB │ gzip:   7.92 kB
-dist/assets/SupportCenterView-DUC0RWKp.js               34.39 kB │ gzip:  12.08 kB
-dist/assets/EmailNotificationModule-BtYWFm3p.js         35.42 kB │ gzip:   8.97 kB
-dist/assets/LegalDocumentShell-B74r6TO-.js              36.00 kB │ gzip:   8.23 kB
-dist/assets/SellerTelegramBotManager-Bbf7BP6q.js        36.26 kB │ gzip:   6.96 kB
-dist/assets/SePayModule-DDuWJ_YT.js                     37.69 kB │ gzip:   9.49 kB
-dist/assets/VouchersModule-C8ZXszGp.js                  38.60 kB │ gzip:   6.98 kB
-dist/assets/NewsDetailModal-De9QQSGb.js                 39.45 kB │ gzip:   9.99 kB
-dist/assets/BrandIdentityModule-D7b4k1wg.js             41.73 kB │ gzip:   7.29 kB
-dist/assets/AiTraceLogsModal-lHarbFvD.js                44.16 kB │ gzip:   8.10 kB
-dist/assets/UserAiKeysManager-Bd4iHZDi.js               44.20 kB │ gzip:   8.29 kB
-dist/assets/MyReceivedCodesModal-Ci8RJmHk.js            44.68 kB │ gzip:  10.01 kB
-dist/assets/SupplierConnectorsModule-CKotbtrn.js        46.52 kB │ gzip:   7.91 kB
+dist/assets/GrowthCenterModal-Buxzl5Pd.js               29.88 kB │ gzip:   7.83 kB
+dist/assets/PlatformLeadsModule-OOM9GhKP.js             30.81 kB │ gzip:   7.56 kB
+dist/assets/ChatThreadPane-Jb9SSjP4.js                  31.64 kB │ gzip:   7.64 kB
+dist/assets/SellerRulesView-D_CnmFDG.js                 31.88 kB │ gzip:  13.66 kB
+dist/assets/SellerMarketplaceConfigPanel-8jvWwGdG.js    32.10 kB │ gzip:   7.54 kB
+dist/assets/TelegramModule-BWDZOVZ3.js                  32.60 kB │ gzip:   7.43 kB
+dist/assets/DashboardModule-DXSLL3NI.js                 32.76 kB │ gzip:  10.76 kB
+dist/assets/SponsoredSlotsModule-C25RTh-1.js            33.37 kB │ gzip:   6.07 kB
+dist/assets/DigitalFeaturesModule-DTYzw0gU.js           33.45 kB │ gzip:   5.87 kB
+dist/assets/PeerMarketModule-2ytkdboB.js                34.26 kB │ gzip:   7.92 kB
+dist/assets/SupportCenterView-DOPTLx-a.js               34.39 kB │ gzip:  12.08 kB
+dist/assets/EmailNotificationModule-CE_FkZjf.js         35.42 kB │ gzip:   8.97 kB
+dist/assets/LegalDocumentShell-9IxIrEDe.js              36.00 kB │ gzip:   8.23 kB
+dist/assets/SellerTelegramBotManager-CaLy6-qL.js        36.26 kB │ gzip:   6.95 kB
+dist/assets/SePayModule-SVawr5Oi.js                     37.69 kB │ gzip:   9.49 kB
+dist/assets/VouchersModule-CTV5RBFC.js                  38.60 kB │ gzip:   6.98 kB
+dist/assets/NewsDetailModal-CKYB8rJ-.js                 39.45 kB │ gzip:   9.99 kB
+dist/assets/BrandIdentityModule-B3-HBxf3.js             41.73 kB │ gzip:   7.29 kB
+dist/assets/AiTraceLogsModal-C7pQ9yV2.js                44.16 kB │ gzip:   8.10 kB
+dist/assets/UserAiKeysManager-BUP4bRny.js               44.20 kB │ gzip:   8.29 kB
+dist/assets/MyReceivedCodesModal-BK00wDSJ.js            44.68 kB │ gzip:  10.01 kB
+dist/assets/SupplierConnectorsModule-C7TkvdSO.js        46.52 kB │ gzip:   7.91 kB
 dist/assets/utilities-data-fallback-BMJSuZrY.js         46.76 kB │ gzip:   3.07 kB
+dist/assets/DealHunterWorkspace-BIgL5S42.js             48.21 kB │ gzip:  10.13 kB
 dist/assets/news-service-CsuHsMMV.js                    50.96 kB │ gzip:  17.99 kB
-dist/assets/FloatingNotificationModule-DSDqWxBd.js      52.27 kB │ gzip:  12.46 kB
-dist/assets/ScamRiskModule-qAOt7_Xy.js                  52.95 kB │ gzip:  10.59 kB
-dist/assets/MissionsModule-57FE9C-G.js                  54.03 kB │ gzip:  12.36 kB
-dist/assets/PeerMarketView-BZX23jSf.js                  54.09 kB │ gzip:   9.89 kB
-dist/assets/InterShopAffiliateModule-IqUtz6Dh.js        54.44 kB │ gzip:   8.80 kB
-dist/assets/EventSchedulerModule-B7QUhIjw.js            59.74 kB │ gzip:  13.18 kB
-dist/assets/CommercePolicyView-CbhAORoa.js              60.01 kB │ gzip:  22.53 kB
-dist/assets/UserProfileModal-niGrIKfp.js                60.22 kB │ gzip:  14.18 kB
-dist/assets/OrdersModule-D4rzBCJC.js                    60.94 kB │ gzip:  16.16 kB
-dist/assets/UtilitiesModule-Dmv143Xw.js                 69.21 kB │ gzip:  15.76 kB
-dist/assets/cart-service-CbGaFSI1.js                    74.32 kB │ gzip:  17.95 kB
-dist/assets/TermsOfServiceView-DvNURlDU.js              76.89 kB │ gzip:  30.36 kB
-dist/assets/CartDrawerModal-C5qSb6Qf.js                 85.04 kB │ gzip:  18.40 kB
-dist/assets/HomepageSectionsModule-D8W1L5Bt.js          87.25 kB │ gzip:  15.83 kB
-dist/assets/CodeInventoryModule-Caw2kF4L.js             95.05 kB │ gzip:  20.68 kB
-dist/assets/ProductDetailModal-BM2vcnoi.js             100.15 kB │ gzip:  23.07 kB
-dist/assets/lucide-icons-DN8fWynm.js                   100.34 kB │ gzip:  20.01 kB
+dist/assets/FloatingNotificationModule-DzYvm5B8.js      52.27 kB │ gzip:  12.46 kB
+dist/assets/ScamRiskModule-DkXMcD01.js                  52.95 kB │ gzip:  10.59 kB
+dist/assets/MissionsModule-BZ8Torka.js                  54.03 kB │ gzip:  12.36 kB
+dist/assets/PeerMarketView-BKN1oZLv.js                  54.09 kB │ gzip:   9.89 kB
+dist/assets/InterShopAffiliateModule-DvCHjJ09.js        54.44 kB │ gzip:   8.81 kB
+dist/assets/SellerDealHunterManager-e8yZ3L7R.js         54.86 kB │ gzip:  12.64 kB
+dist/assets/EventSchedulerModule-Y0fkRCm_.js            59.74 kB │ gzip:  13.18 kB
+dist/assets/CommercePolicyView-pyxiKqJe.js              60.01 kB │ gzip:  22.52 kB
+dist/assets/UserProfileModal-BX02bGaa.js                60.58 kB │ gzip:  14.20 kB
+dist/assets/OrdersModule-DSWM4hG3.js                    60.94 kB │ gzip:  16.16 kB
+dist/assets/UtilitiesModule-6LHxWdRQ.js                 69.21 kB │ gzip:  15.76 kB
+dist/assets/cart-service-CoFfBLGV.js                    74.32 kB │ gzip:  17.95 kB
+dist/assets/TermsOfServiceView-COTZNwJp.js              76.89 kB │ gzip:  30.35 kB
+dist/assets/CartDrawerModal-D-ky5f7W.js                 85.04 kB │ gzip:  18.40 kB
+dist/assets/HomepageSectionsModule-BJbkarJw.js          87.25 kB │ gzip:  15.83 kB
+dist/assets/AdminDealHunterModule-CkzHPcgV.js           87.97 kB │ gzip:  17.09 kB
+dist/assets/CodeInventoryModule-Df-FM3o2.js             95.05 kB │ gzip:  20.68 kB
+dist/assets/ProductDetailModal-Cz6tFueM.js             100.15 kB │ gzip:  23.07 kB
+dist/assets/lucide-icons-SfpBfqFe.js                   101.33 kB │ gzip:  20.24 kB
 dist/assets/marketing-service-Xc070Lom.js              103.12 kB │ gzip:  23.87 kB
-dist/assets/SellerModerationModule-BpSx0vQ6.js         105.19 kB │ gzip:  20.98 kB
-dist/assets/ProductCheckoutModal-Ccm6oFO7.js           110.23 kB │ gzip:  23.51 kB
-dist/assets/ContentCMSModule-CXFIdkZa.js               117.50 kB │ gzip:  21.70 kB
-dist/assets/MarketingModule-Di48ulpC.js                124.15 kB │ gzip:  26.40 kB
+dist/assets/SellerModerationModule-2Xw1jJRV.js         105.19 kB │ gzip:  20.98 kB
+dist/assets/ProductCheckoutModal-LXOjTkng.js           110.23 kB │ gzip:  23.51 kB
+dist/assets/ContentCMSModule-BJAKAldA.js               117.50 kB │ gzip:  21.70 kB
+dist/assets/MarketingModule-C8R_DvEE.js                124.15 kB │ gzip:  26.40 kB
 dist/assets/react-vendor-ebxS2RN4.js                   141.83 kB │ gzip:  45.44 kB
-dist/assets/GamesModule-CQbEnzra.js                    142.06 kB │ gzip:  33.12 kB
-dist/assets/NewsModule-Dmb0UpAe.js                     149.96 kB │ gzip:  34.94 kB
-dist/assets/index-DnQ5zTtt.js                          150.10 kB │ gzip:  48.90 kB
-dist/assets/zh-DKoZrgbD.js                             165.29 kB │ gzip:  99.25 kB
-dist/assets/growth-service-fZ0kuYgD.js                 175.91 kB │ gzip:  51.73 kB
-dist/assets/ApiKeysModule-Mrj10oKK.js                  180.47 kB │ gzip:  39.63 kB
-dist/assets/PrivateCodesModule-CsltwAD6.js             184.15 kB │ gzip:  36.99 kB
-dist/assets/AdminApp-Bw0Ovp1R.js                       254.52 kB │ gzip:  67.81 kB
-dist/assets/locale-en-CSq1O-hR.js                      259.71 kB │ gzip:  90.58 kB
-dist/assets/lo-DuZIPDgX.js                             263.78 kB │ gzip: 118.90 kB
-dist/assets/locale-vi-CJMVyPAc.js                      264.15 kB │ gzip: 101.86 kB
-dist/assets/th-rVR2utRq.js                             266.84 kB │ gzip: 116.74 kB
-dist/assets/ru-DMHjMviK.js                             298.06 kB │ gzip: 125.23 kB
+dist/assets/GamesModule-_fUdiXS8.js                    142.06 kB │ gzip:  33.11 kB
+dist/assets/NewsModule-BZEl8T8j.js                     149.96 kB │ gzip:  34.94 kB
+dist/assets/index-Do-WGwjV.js                          150.58 kB │ gzip:  48.99 kB
+dist/assets/zh-BHuOm7qH.js                             169.48 kB │ gzip: 101.81 kB
+dist/assets/growth-service-DWZPJtxr.js                 176.12 kB │ gzip:  51.78 kB
+dist/assets/ApiKeysModule-B4FqjTGc.js                  183.06 kB │ gzip:  40.26 kB
+dist/assets/PrivateCodesModule-BZOvu4iq.js             184.15 kB │ gzip:  36.99 kB
+dist/assets/AdminApp-DyVHZrrV.js                       255.56 kB │ gzip:  68.20 kB
+dist/assets/locale-en-CVR6y31M.js                      266.45 kB │ gzip:  92.94 kB
+dist/assets/lo-DOjVgnFH.js                             270.20 kB │ gzip: 121.74 kB
+dist/assets/locale-vi-BqCR3ZzG.js                      270.63 kB │ gzip: 104.36 kB
+dist/assets/th-0S7T7goJ.js                             273.24 kB │ gzip: 119.46 kB
+dist/assets/ru-D1WChgME.js                             305.09 kB │ gzip: 128.28 kB
 dist/assets/crawler_sources-DVsZx3_H.js                346.45 kB │ gzip:  48.38 kB
-dist/assets/SellerPortalApp-CAv2cyeJ.js                366.22 kB │ gzip:  70.46 kB
-dist/assets/UniversalMallView-DFPDaJZ9.js              532.47 kB │ gzip: 120.76 kB
+dist/assets/SellerPortalApp-DQrhbAiD.js                367.33 kB │ gzip:  70.67 kB
+dist/assets/UniversalMallView-Bzm3AetU.js              534.99 kB │ gzip: 121.47 kB
 dist/assets/games-catalog-fallback-DcEoXQue.js         790.41 kB │ gzip: 123.00 kB
 dist/assets/seed-news-fallback-CyezkEkv.js             884.33 kB │ gzip: 185.96 kB
-dist/assets/CrawlerModule-DgSlmimS.js                  972.56 kB │ gzip: 180.18 kB
-✓ built in 10.71s
+dist/assets/CrawlerModule-QAts7bxk.js                  972.56 kB │ gzip: 180.18 kB
+✓ built in 32.60s
 ⚡ 2. Compiling Cloudflare Pages Edge Worker bundle...
-   🏷️ Injected Build ID: eff5f21 (2026-12-09T11:39:26.722Z)
+   🏷️ Injected Build ID: 07713b0 (2026-12-09T13:44:34.596Z)
 📄 3. Ensuring _routes.json in dist/ ...
    _routes.json copied to dist/_routes.json
 🛡️ 4. Running Post-build Chunk & Worker Budget Check (Lean Guard)...
@@ -207,22 +211,22 @@ dist/assets/CrawlerModule-DgSlmimS.js                  972.56 kB │ gzip: 180.1
 ================================================================================
 
 🔍 [STAGE: POST-BUILD] Đang quét đầu ra Vite & Cloudflare Edge Worker bundle...
-   ✅ [Check 6.1 PASS] Chunk AdminApp (252.97 KB | AdminApp-Bw0Ovp1R.js | 259040 B | margin=347.03 KiB / 355360 B) duy trì mức tối ưu (< 600 KB).
+   ✅ [Check 6.1 PASS] Chunk AdminApp (254.02 KB | AdminApp-DyVHZrrV.js | 260113 B | margin=345.98 KiB / 354287 B) duy trì mức tối ưu (< 600 KB).
    ✅ [Check 6.2 PASS] Tất cả các component chunks khác đều nằm trong ngân sách (< 650 KB).
    📦 [Check 6.3 INFO] Core & Locale Chunk Inventory (name | bytes | KiB | sha256):
-      - index: index-DnQ5zTtt.js | 162788 B | 158.97 KiB | sha256=e65fe5742a9270735026f14ca92b715ad3ac42efd9eefc93db792866c40ca3d4
-      - AdminApp: AdminApp-Bw0Ovp1R.js | 259040 B | 252.97 KiB | sha256=0e188f1924f9410e68d9895c2d48ce763c51d5c6dccf77df3ee1337ac9037dea
-      - locale-vi: locale-vi-CJMVyPAc.js | 311164 B | 303.87 KiB | sha256=8a218358b462e891122a2f5982f72beca90bbc8e19594abccc5440be31822e1c
-      - locale-en: locale-en-CSq1O-hR.js | 260264 B | 254.16 KiB | sha256=88e2744f12d710a89ecfcdb087496af3cbc7d21f0eb609b8b6f86d61153019f9
-      - zh: zh-DKoZrgbD.js | 256995 B | 250.97 KiB | sha256=539302de83b11338ed19e220f6c6640e633a00bed4f33f281bac84c615d5a820
-      - lo: lo-DuZIPDgX.js | 523430 B | 511.16 KiB | sha256=a5324c055b5371838fc2ec7e77944e20d44992d455e260dd270acf5f28937352
-      - th: th-rVR2utRq.js | 548746 B | 535.88 KiB | sha256=1512c3b2c9c7ca35d68066284739a6cccf05176efd4f7ca96f9c649a61750ccc
-      - ru: ru-DMHjMviK.js | 456494 B | 445.79 KiB | sha256=01c1c16590b283a2326a2580c499877cd18aa992de7274888714baef213cd1e9
-   ⚡ Edge Worker Bundle (dist/_worker.js): 7.69 MB
-   ✅ [Check 7 PASS] Edge Worker Bundle (7.69 MB) đạt chuẩn tinh gọn tối ưu (<= 10.00 MB).
-   📦 Tổng dung lượng thư mục phân phối dist/: 73.81 MB
-   ✅ [Check 8 PASS] Thư mục dist/ (73.81 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
-CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-Bw0Ovp1R.js","adminAppBytes":259040,"adminAppKiB":252.97,"adminAppMarginBytes":355360,"adminAppMarginKiB":347.03,"adminAppSha256":"0e188f1924f9410e68d9895c2d48ce763c51d5c6dccf77df3ee1337ac9037dea","workerBytes":8058921,"workerMiB":7.69,"workerSha256":"7492ccae04d6212156758af6c48cbacb0b8ee0046b9d9dbe58d7ef99e2eabd64","distFileCount":2589,"distBytes":77398707,"distMiB":73.81,"trackedChunks":{"index":{"name":"index-DnQ5zTtt.js","bytes":162788,"kib":158.97,"sha256":"e65fe5742a9270735026f14ca92b715ad3ac42efd9eefc93db792866c40ca3d4"},"AdminApp":{"name":"AdminApp-Bw0Ovp1R.js","bytes":259040,"kib":252.97,"sha256":"0e188f1924f9410e68d9895c2d48ce763c51d5c6dccf77df3ee1337ac9037dea"},"locale-vi":{"name":"locale-vi-CJMVyPAc.js","bytes":311164,"kib":303.87,"sha256":"8a218358b462e891122a2f5982f72beca90bbc8e19594abccc5440be31822e1c"},"locale-en":{"name":"locale-en-CSq1O-hR.js","bytes":260264,"kib":254.16,"sha256":"88e2744f12d710a89ecfcdb087496af3cbc7d21f0eb609b8b6f86d61153019f9"},"zh":{"name":"zh-DKoZrgbD.js","bytes":256995,"kib":250.97,"sha256":"539302de83b11338ed19e220f6c6640e633a00bed4f33f281bac84c615d5a820"},"lo":{"name":"lo-DuZIPDgX.js","bytes":523430,"kib":511.16,"sha256":"a5324c055b5371838fc2ec7e77944e20d44992d455e260dd270acf5f28937352"},"th":{"name":"th-rVR2utRq.js","bytes":548746,"kib":535.88,"sha256":"1512c3b2c9c7ca35d68066284739a6cccf05176efd4f7ca96f9c649a61750ccc"},"ru":{"name":"ru-DMHjMviK.js","bytes":456494,"kib":445.79,"sha256":"01c1c16590b283a2326a2580c499877cd18aa992de7274888714baef213cd1e9"}}}
+      - index: index-Do-WGwjV.js | 163267 B | 159.44 KiB | sha256=82697b959a49513b6518feb6ea387e369240717e3d3a5ac47ab3a3770e527ca4
+      - AdminApp: AdminApp-DyVHZrrV.js | 260113 B | 254.02 KiB | sha256=d4690348b0763327bae75d4f984aee6fe337b4acf49fe3fc1fb73e9f5b8a7b12
+      - locale-vi: locale-vi-BqCR3ZzG.js | 318796 B | 311.32 KiB | sha256=9f8165e3d66dd603f46cde7b41f6b02ab6ee616dec0a245192597b79dab47b48
+      - locale-en: locale-en-CVR6y31M.js | 267031 B | 260.77 KiB | sha256=f360f59df9db29abf4339c3ad4744bf7f3e82043d8fcc23fe4eebeabaac796a7
+      - zh: zh-BHuOm7qH.js | 263550 B | 257.37 KiB | sha256=54648fd380cb71d0cb6d2582a9f48bd4368d4fb9a6e4b020d89ab57d13c9c89f
+      - lo: lo-DOjVgnFH.js | 536442 B | 523.87 KiB | sha256=a2ca3006472870d0acee7df453e248a5d6f9b83de89d8841c4d0377c9349d693
+      - th: th-0S7T7goJ.js | 561821 B | 548.65 KiB | sha256=5debbbe41b20e86c22f4cac8390aa88cae979c2036af6141860592f5fdcfb8f5
+      - ru: ru-D1WChgME.js | 467054 B | 456.11 KiB | sha256=0c33e6e9a8c0272039b26e785bb86046ec8a295a6767e28fde1a31690dca65a7
+   ⚡ Edge Worker Bundle (dist/_worker.js): 7.87 MB
+   ✅ [Check 7 PASS] Edge Worker Bundle (7.87 MB) đạt chuẩn tinh gọn tối ưu (<= 10.00 MB).
+   📦 Tổng dung lượng thư mục phân phối dist/: 74.25 MB
+   ✅ [Check 8 PASS] Thư mục dist/ (74.25 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-DyVHZrrV.js","adminAppBytes":260113,"adminAppKiB":254.02,"adminAppMarginBytes":354287,"adminAppMarginKiB":345.98,"adminAppSha256":"d4690348b0763327bae75d4f984aee6fe337b4acf49fe3fc1fb73e9f5b8a7b12","workerBytes":8252790,"workerMiB":7.87,"workerSha256":"57759d1662886032a379d991c10a3906da43eb1dfade42b093df39c3c92dfd1f","distFileCount":2593,"distBytes":77857424,"distMiB":74.25,"trackedChunks":{"index":{"name":"index-Do-WGwjV.js","bytes":163267,"kib":159.44,"sha256":"82697b959a49513b6518feb6ea387e369240717e3d3a5ac47ab3a3770e527ca4"},"AdminApp":{"name":"AdminApp-DyVHZrrV.js","bytes":260113,"kib":254.02,"sha256":"d4690348b0763327bae75d4f984aee6fe337b4acf49fe3fc1fb73e9f5b8a7b12"},"locale-vi":{"name":"locale-vi-BqCR3ZzG.js","bytes":318796,"kib":311.32,"sha256":"9f8165e3d66dd603f46cde7b41f6b02ab6ee616dec0a245192597b79dab47b48"},"locale-en":{"name":"locale-en-CVR6y31M.js","bytes":267031,"kib":260.77,"sha256":"f360f59df9db29abf4339c3ad4744bf7f3e82043d8fcc23fe4eebeabaac796a7"},"zh":{"name":"zh-BHuOm7qH.js","bytes":263550,"kib":257.37,"sha256":"54648fd380cb71d0cb6d2582a9f48bd4368d4fb9a6e4b020d89ab57d13c9c89f"},"lo":{"name":"lo-DOjVgnFH.js","bytes":536442,"kib":523.87,"sha256":"a2ca3006472870d0acee7df453e248a5d6f9b83de89d8841c4d0377c9349d693"},"th":{"name":"th-0S7T7goJ.js","bytes":561821,"kib":548.65,"sha256":"5debbbe41b20e86c22f4cac8390aa88cae979c2036af6141860592f5fdcfb8f5"},"ru":{"name":"ru-D1WChgME.js","bytes":467054,"kib":456.11,"sha256":"0c33e6e9a8c0272039b26e785bb86046ec8a295a6767e28fde1a31690dca65a7"}}}
 
 --------------------------------------------------------------------------------
 📊 BÁO CÁO KẾT QUẢ KIỂM TRA LEAN GUARD:
@@ -237,9 +241,9 @@ CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppC
 (!) <CLEAN_WORKTREE>/src/services/growthService.ts is dynamically imported by <CLEAN_WORKTREE>/src/services/dataService.ts but also statically imported by <CLEAN_WORKTREE>/src/admin/components/LuckyWheelAdminManager.tsx, <CLEAN_WORKTREE>/src/admin/modules/GrowthModule.tsx, <CLEAN_WORKTREE>/src/components/GrowthCenterModal.tsx, <CLEAN_WORKTREE>/src/components/LuckyWheelSection.tsx, <CLEAN_WORKTREE>/src/components/UserWalletModal.tsx, <CLEAN_WORKTREE>/src/services/authService.ts, dynamic import will not move module into another chunk.
 
 
-  dist\_worker.js  7.7mb
+  dist\_worker.js  7.9mb
 
-Done in 1205ms
+Done in 1973ms
 
 ---
-VERIFIED_SHA=eff5f21 DIRTY_FILES=0 PUBLIC_ENV_KEYS=VITE_TURNSTILE_SITE_KEY BUILD_TIME=2026-12-09T11:39:26.722Z BUILD_EXIT=0
+VERIFIED_SHA=07713b0 DIRTY_FILES=0 PUBLIC_ENV_KEYS=VITE_TURNSTILE_SITE_KEY BUILD_TIME=2026-12-09T13:44:34.596Z BUILD_EXIT=0

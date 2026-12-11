@@ -1,4 +1,10 @@
-# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-393)
+# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-394)
+
+### ISSUE-394: Kiến Trúc Phòng Thủ 5 Lớp (`Swiss-Cheese Guardrails`, Mục 556) — Chống Cắt Cụt Token `GEMINI.md`/`AGENTS.md`, Bản Chụp `schema/d1_prod_schema.sql` Bắt Lỗi Tên Cột Tức Thì, Chốt Chặn Sớm `PreToolUse`/`pre-commit` & Cổng TypeScript Bánh Cóc Theo File (`Per-File Diff-Zero`) (06/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Tràn trần `24 KB`/file của Antigravity Rules & nạp đúp `AGENTS.md` + `GEMINI.md`*: Antigravity nạp đồng thời cả `GEMINI.md` và `AGENTS.md` (khử trùng theo đường dẫn file, không khử trùng theo nội dung). Giữ `AGENTS.md` (`< 12 KB`) làm SSOT lõi duy nhất, `GEMINI.md` (`< 4 KB`) chỉ chứa phần bổ sung đặc thù Antigravity, và tách quy chuẩn chi tiết vào `.agents/rules/*.md` (`trigger: model_decision`); khóa cứng tổng dung lượng `< 22 KB` trong `scripts/pre-commit-guard.mjs`.
+  2. *Lặp lại lỗi đoán tên cột D1 do mock SQLite viết tay*: Mọi bài kiểm thử mới trên `node:sqlite` PHẢI nạp `createProdSchemaD1Harness()` (`scripts/lib/d1-schema-test-helper.mjs` đọc từ `schema/d1_prod_schema.sql`). Ngay ở lần chạy đầu tiên, bản chụp thật đã chứng minh bắt tức thì `sellers.shop_name` (cột thật là `sellers.name`) và `wallet_transactions.wallet_id` (cột thật là `wallet_transactions.member_id`). Khi có migration D1 mới, chạy `npm run schema:export-d1` để cập nhật bản chụp DDL.
+  3. *Lỗ hổng bù trừ lỗi trên trần tổng `tscPass2 <= 1601`*: Cổng `evaluateTscPerFileDiffAndRatchet` đối chiếu từng file `.ts`/`.tsx` trong `git diff` với `scripts/tsc-baseline.json` — cấm tuyệt đối `> 0` lỗi trên file mới và cấm tăng lỗi trên file sửa đổi kể cả khi tổng lỗi toàn repo giảm; dùng `npm run tsc:ratchet` để hạ trần một chiều khi dọn nợ kỹ thuật cũ.
 
 ### ISSUE-393: Hậu Kiểm `a199188` (`387393f`, Mục 555) — Giữ Chờ Khôi Phục Focus Bất Đồng Bộ Ở `ProductReviewsSection`, Rào Vào/Ra `json('...')` Độc Lập Schema Trong `voucher_helper.ts`, Truyền Lỗi Con Trỏ Cron Săn Mã, Kiểm Định Đủ 6 Trường Cấu Hình P2P 3 Tầng, Khóa `wcg_catalog_epoch_v1` + Rào Snapshot Qua Wrangler `--file` & Tên Cột D1 Thật Của Bảng Khuyến Mãi (06/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
