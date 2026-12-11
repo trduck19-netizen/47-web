@@ -360,7 +360,7 @@ async function main() {
     assert.equal(sentTg.length, 2);
 
     const logRows = await harness.db
-      .prepare("SELECT action FROM security_logs WHERE action LIKE 'HEALTH_CHECK_%' ORDER BY created_at ASC")
+      .prepare("SELECT action FROM security_logs WHERE action LIKE 'HEALTH_CHECK_%' ORDER BY created_at ASC, rowid ASC")
       .all<any>();
     assert.deepEqual(
       (logRows.results || []).map((r: any) => r.action),

@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Authoritative Cloudflare D1 Production Schema Snapshot (DDL ONLY — ZERO DATA)
--- Database: 47webdanganh | Tables: 157 | Indexes: 264
+-- Database: 47webdanganh | Tables: 157 | Indexes: 292
 -- Generated via: node scripts/export-d1-schema.mjs
 -- ============================================================================
 PRAGMA foreign_keys = OFF;
@@ -2294,7 +2294,7 @@ CREATE TABLE wcg_virtual_events (
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
 
--- [2] INDEXES (264)
+-- [2] INDEXES (292)
 CREATE INDEX idx_ai_kb_active_doc ON ai_knowledge_chunks(is_active, source_doc, priority DESC);
 CREATE INDEX idx_ai_keys_hash ON mission_ai_api_keys(api_key_hash);
 CREATE INDEX idx_ai_logs_module_created ON ai_automation_logs(module, created_at DESC);
@@ -2305,11 +2305,14 @@ CREATE INDEX idx_bam_bin ON bank_alias_map(bank_bin);
 CREATE INDEX idx_cart_items_seller ON cart_items(seller_id);
 CREATE INDEX idx_cart_items_user ON cart_items(user_id, updated_at);
 CREATE INDEX idx_categories_industry ON categories(industry_id);
+CREATE INDEX idx_chat_conv_buyer_channel_time ON chat_conversations(buyer_member_id, channel_type, last_message_at DESC);
 CREATE INDEX idx_chat_conv_buyer_time ON chat_conversations(buyer_member_id, last_message_at DESC);
 CREATE INDEX idx_chat_conv_channel_time ON chat_conversations(channel_type, last_message_at DESC);
+CREATE INDEX idx_chat_conv_seller_channel_time ON chat_conversations(seller_id, channel_type, last_message_at DESC);
 CREATE INDEX idx_chat_conv_seller_time ON chat_conversations(seller_id, last_message_at DESC);
 CREATE INDEX idx_chat_msg_conv_id ON chat_messages(conversation_id, id ASC);
 CREATE UNIQUE INDEX idx_chat_msg_idemp ON chat_messages(conversation_id, client_msg_id) WHERE client_msg_id IS NOT NULL;
+CREATE INDEX idx_chat_msg_sender_created ON chat_messages(sender_member_id, created_at, message_type);
 CREATE INDEX idx_code_reports_game_code ON code_reports(game_slug, code);
 CREATE INDEX idx_code_reports_status ON code_reports(status, created_at);
 CREATE INDEX idx_code_reports_user ON code_reports(user_id, created_at);
@@ -2353,7 +2356,11 @@ CREATE INDEX idx_ext_suppliers_mode_active ON external_suppliers(mode, is_active
 CREATE INDEX idx_fp_resets_member_prod ON first_purchase_resets(member_id, product_id);
 CREATE INDEX idx_game_comments_game_status ON game_comments(game_slug, status, created_at);
 CREATE INDEX idx_game_comments_user_game ON game_comments(user_id, game_slug);
+CREATE INDEX idx_games_active_category_status ON games(is_active, category, status);
 CREATE INDEX idx_games_active_codes ON games(active_codes_count DESC);
+CREATE INDEX idx_games_active_last_code_release ON games(is_active, last_code_at DESC, release_date DESC);
+CREATE INDEX idx_games_active_rating_codes ON games(is_active, rating DESC, active_codes_count DESC);
+CREATE INDEX idx_games_active_release_last_code ON games(is_active, release_date DESC, last_code_at DESC);
 CREATE INDEX idx_games_is_active ON games(is_active);
 CREATE INDEX idx_games_last_code_at ON games(last_code_at DESC);
 CREATE INDEX idx_games_rating ON games(rating DESC);
@@ -2365,6 +2372,7 @@ CREATE INDEX idx_gw_claims_ip ON giveaway_claims(giveaway_id, client_ip);
 CREATE INDEX idx_gw_codes_status ON giveaway_codes(giveaway_id, status);
 CREATE INDEX idx_inv_order_id ON inventory_codes(order_id);
 CREATE INDEX idx_inv_product_status ON inventory_codes(product_id, status);
+CREATE INDEX idx_inventory_codes_created_at ON inventory_codes(created_at DESC);
 CREATE INDEX idx_leads_code ON platform_leads(lead_code);
 CREATE INDEX idx_members_email ON members(email);
 CREATE INDEX idx_members_email_nocase ON members(email COLLATE NOCASE);
@@ -2378,8 +2386,10 @@ CREATE INDEX idx_mr_pool_avail ON mission_reward_pools(mission_id, status);
 CREATE INDEX idx_ora_buyer_seller ON order_risk_acknowledgements(buyer_member_id, seller_id, acknowledged_at DESC);
 CREATE INDEX idx_orders_buyer_email_prod ON orders(buyer_email, product_id);
 CREATE INDEX idx_orders_code ON orders(order_code);
+CREATE INDEX idx_orders_created_at ON orders(created_at DESC);
 CREATE INDEX idx_orders_discount_type ON orders(discount_type);
 CREATE INDEX idx_orders_escrow ON orders(escrow_status, hold_until);
+CREATE INDEX idx_orders_member_created ON orders(member_id, created_at DESC);
 CREATE UNIQUE INDEX idx_orders_member_idempotency ON orders(member_id, idempotency_key);
 CREATE INDEX idx_orders_member_prod ON orders(member_id, product_id);
 CREATE INDEX idx_orders_payment_method ON orders(payment_method);
@@ -2404,6 +2414,8 @@ CREATE UNIQUE INDEX idx_peer_trades_single_active_hold ON peer_trades(listing_id
 CREATE INDEX idx_peer_trades_status_hold ON peer_trades(status, hold_expires_at);
 CREATE INDEX idx_product_reviews_prod_status ON product_reviews(product_id, status, created_at);
 CREATE INDEX idx_product_reviews_user ON product_reviews(user_id);
+CREATE INDEX idx_products_active_category_created ON products(is_active, category_id, created_at DESC);
+CREATE INDEX idx_products_active_industry_created ON products(is_active, industry_id, created_at DESC);
 CREATE INDEX idx_products_industry ON products(industry_id);
 CREATE INDEX idx_products_slug ON products(slug);
 CREATE UNIQUE INDEX idx_pvl_order_voucher ON platform_voucher_ledger(order_id, voucher_code);
@@ -2434,6 +2446,9 @@ CREATE INDEX idx_sbal_seller_read ON seller_billing_alert_logs(seller_id, is_rea
 CREATE INDEX idx_sbc_sub_cycle ON seller_billing_cycles(subscription_id, cycle_no DESC);
 CREATE INDEX idx_sbs_buyer_status ON seller_billing_subscriptions(buyer_member_id, status, updated_at DESC);
 CREATE INDEX idx_sbs_seller_status_due ON seller_billing_subscriptions(seller_id, status, next_due_at ASC);
+CREATE INDEX idx_security_logs_action_created ON security_logs(action, created_at DESC);
+CREATE INDEX idx_security_logs_created_at ON security_logs(created_at DESC);
+CREATE INDEX idx_security_logs_target_created ON security_logs(target_id, created_at DESC);
 CREATE INDEX idx_seller_code_views_code ON seller_code_views(code_id);
 CREATE INDEX idx_seller_code_views_seller ON seller_code_views(seller_id, viewed_at);
 CREATE INDEX idx_seller_codes_batch ON seller_codes(batch_id);
@@ -2450,29 +2465,36 @@ CREATE INDEX idx_seller_ledger_type ON seller_ledger(type, created_at);
 CREATE INDEX idx_seller_media_seller_hash ON seller_media_assets(seller_id, sha256_hash);
 CREATE INDEX idx_seller_orders_buyer ON seller_orders(buyer_member_id, created_at);
 CREATE INDEX idx_seller_orders_code ON seller_orders(order_code);
+CREATE INDEX idx_seller_orders_deleted_created ON seller_orders(deleted_at, created_at DESC);
 CREATE INDEX idx_seller_orders_hold ON seller_orders(status, hold_until);
 CREATE INDEX idx_seller_orders_parent ON seller_orders(parent_order_id);
 CREATE INDEX idx_seller_orders_seller ON seller_orders(seller_id, created_at);
+CREATE INDEX idx_seller_orders_supplier_created ON seller_orders(supplier_seller_id, created_at DESC);
 CREATE INDEX idx_seller_parent_orders_buyer ON seller_parent_orders(buyer_member_id, created_at);
 CREATE INDEX idx_seller_parent_orders_status ON seller_parent_orders(status, expires_at);
 CREATE INDEX idx_seller_products_game ON seller_products(game_slug, status);
 CREATE INDEX idx_seller_products_seller ON seller_products(seller_id, deleted_at);
+CREATE INDEX idx_seller_products_seller_status_del_created ON seller_products(seller_id, status, deleted_at, created_at DESC);
 CREATE INDEX idx_seller_products_status ON seller_products(status, deleted_at);
+CREATE INDEX idx_seller_products_status_del_created ON seller_products(status, deleted_at, created_at DESC);
 CREATE INDEX idx_seller_ratings_buyer ON seller_ratings(buyer_member_id);
 CREATE INDEX idx_seller_ratings_order ON seller_ratings(order_id);
 CREATE INDEX idx_seller_ratings_seller_status ON seller_ratings(seller_id, status);
 CREATE UNIQUE INDEX idx_seller_sepay_bank_acc
           ON seller_sepay_configs(bank_name, account_number)
           WHERE account_number != '';
+CREATE INDEX idx_seller_sepay_enabled_seller ON seller_sepay_configs(is_enabled, seller_id);
 CREATE INDEX idx_seller_sepay_tx_seller_status
           ON seller_sepay_transactions(seller_id, status, created_at DESC);
 CREATE INDEX idx_seller_subaccounts_member ON seller_subaccounts(member_id);
 CREATE INDEX idx_seller_subaccounts_seller ON seller_subaccounts(seller_id);
 CREATE INDEX idx_seller_withdrawals_seller ON seller_withdrawals(seller_id, created_at);
 CREATE INDEX idx_seller_withdrawals_status ON seller_withdrawals(status, created_at);
+CREATE INDEX idx_sellers_deleted_created ON sellers(deleted_at, created_at DESC);
 CREATE INDEX idx_sellers_owner ON sellers(owner_member_id);
 CREATE INDEX idx_sellers_slug ON sellers(slug);
 CREATE INDEX idx_sellers_status ON sellers(status, deleted_at);
+CREATE INDEX idx_sellers_status_deleted_created ON sellers(status, deleted_at, created_at DESC);
 CREATE INDEX idx_sepay_order_id ON sepay_transactions(order_id);
 CREATE INDEX idx_sepay_status ON sepay_transactions(status);
 CREATE INDEX idx_sepay_tx_id ON sepay_transactions(transaction_id);
@@ -2515,6 +2537,8 @@ CREATE INDEX idx_stbo_seller_user ON seller_telegram_bot_orders(seller_id, teleg
 CREATE INDEX idx_stc_seller_member ON seller_telegram_customers(seller_id, linked_member_id);
 CREATE INDEX idx_stlt_seller_member ON seller_telegram_link_tokens(seller_id, member_id, expires_at DESC);
 CREATE INDEX idx_store_products_active ON store_products(is_active);
+CREATE INDEX idx_store_products_active_created ON store_products(is_active, created_at DESC);
+CREATE INDEX idx_store_products_active_sold_created ON store_products(is_active, sold_count DESC, created_at DESC);
 CREATE INDEX idx_store_products_search_v2 ON store_products(is_active, current_price, created_at);
 CREATE INDEX idx_store_products_seller_v2 ON store_products(seller_id, is_active);
 CREATE INDEX idx_stos_expires ON seller_telegram_owner_sessions(expires_at);
@@ -2562,7 +2586,11 @@ CREATE INDEX idx_voucher_redemptions_code ON voucher_redemptions(code);
 CREATE INDEX idx_voucher_redemptions_order ON voucher_redemptions(order_id);
 CREATE INDEX idx_vouchers_code ON vouchers(code);
 CREATE UNIQUE INDEX idx_vr_voucher_member_slot ON voucher_redemptions(voucher_id, member_id, slot_no) WHERE voucher_id IS NOT NULL AND member_id IS NOT NULL;
+CREATE INDEX idx_wallet_tx_created_at ON wallet_transactions(created_at DESC);
+CREATE INDEX idx_wallet_tx_email_created ON wallet_transactions(member_email, created_at DESC);
+CREATE INDEX idx_wallet_tx_member_created ON wallet_transactions(member_id, created_at DESC);
 CREATE INDEX idx_wallet_tx_order_id ON wallet_transactions(order_id);
+CREATE INDEX idx_wallet_tx_type_status_created ON wallet_transactions(type, status, created_at DESC);
 CREATE INDEX idx_wcg_virtual_events_created ON wcg_virtual_events(created_at DESC);
 CREATE INDEX idx_wishlist_item ON user_wishlist(item_type, item_id);
 CREATE INDEX idx_wishlist_user ON user_wishlist(user_id, created_at);

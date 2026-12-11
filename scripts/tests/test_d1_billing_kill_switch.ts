@@ -187,7 +187,7 @@ async function main() {
     assert.ok(telegramMessages[2].includes('RECOVERED'));
 
     const logs = await harness.db
-      .prepare(`SELECT action, details FROM security_logs WHERE action LIKE 'D1_KILL_SWITCH_%' ORDER BY created_at ASC`)
+      .prepare(`SELECT action, details FROM security_logs WHERE action LIKE 'D1_KILL_SWITCH_%' ORDER BY created_at ASC, rowid ASC`)
       .all<any>();
     const actions = (logs.results || []).map((r: any) => r.action);
     assert.deepEqual(actions, ['D1_KILL_SWITCH_WARN', 'D1_KILL_SWITCH_TRIPPED', 'D1_KILL_SWITCH_RECOVERED']);
