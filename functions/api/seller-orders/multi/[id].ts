@@ -11,6 +11,7 @@ import {
   ensureSellerCryptoSchema,
   evaluateSellerCryptoEligibility,
   getCryptoMinOrderUsd,
+  parseAcceptedCurrencies,
   SellerCryptoConfigRow,
 } from '../../../services/seller_crypto_service';
 import {
@@ -195,6 +196,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           alipay_min_cny: alipayMinCny,
           crypto_min_vnd: cryptoMinVnd,
           alipay_min_vnd: alipayMinVnd,
+          crypto_accepted_currencies: cCfg ? parseAcceptedCurrencies(cCfg.accepted_currencies) : [],
+          alipay_settlement_currency: alipayCurrency,
           fx_rates: fxRates,
           available_gateways: {
             core: walletEnabled,

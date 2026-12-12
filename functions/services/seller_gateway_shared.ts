@@ -656,3 +656,423 @@ export async function readRawTextBodyWithLimit(
 
   return { ok: true, rawText, bytes: totalBytes };
 }
+
+export interface DirectGatewayExceptionResolveInput {
+  db: D1Database;
+  env: { MARKETPLACE_CODE_KEY?: string };
+  txTable: 'seller_crypto_transactions' | 'seller_alipay_transactions';
+  paymentMethod: 'CRYPTO_DIRECT' | 'ALIPAY_DIRECT';
+  paymentChannel: 'DIRECT_CRYPTO' | 'DIRECT_ALIPAY';
+  gatewayLabel: 'Crypto' | 'Alipay';
+  sellerId: string;
+  txId: string;
+  action: 'DELIVER_ORDER' | 'MARK_REFUNDED';
+  orderId?: string;
+  manualCode?: string;
+  note?: string;
+}
+
+/**
+ * Resolve a direct-gateway exception transaction (`DELIVER_ORDER` or `MARK_REFUNDED`)
+ * inside an atomic `db.batch()` guarded by start/end SQLite invariant fences and
+ * `seller_parent_orders` status synchronization.
+ */
+export async function resolveDirectGatewayExceptionTransaction(
+  params: DirectGatewayExceptionResolveInput
+): Promise<{
+  success: boolean;
+  status: string;
+  orderId?: string;
+  message: string;
+}> {
+  const {
+    db,
+    env,
+    txTable,
+    paymentMethod,
+    paymentChannel,
+    gatewayLabel,
+    sellerId,
+    txId,
+    action,
+    manualCode,
+    note,
+  } = params;
+
+  const tx = await db
+    .prepare(`SELECT * FROM ${txTable} WHERE id = ? AND shop_id = ? LIMIT 1`)
+    .bind(txId, sellerId)
+    .first<any>();
+
+  if (!tx) {
+    throw new SellerGatewayConfigError(
+      'TX_NOT_FOUND',
+      `Không tìm thấy giao dịch ${gatewayLabel} thuộc gian hàng của bạn.`,
+      404
+    );
+  }
+  if (tx.status === 'RESOLVED_DELIVERED' || tx.status === 'RESOLVED_REFUNDED') {
+    throw new SellerGatewayConfigError(
+      'TX_ALREADY_RESOLVED',
+      `Giao dịch ngoại lệ ${gatewayLabel} này đã được xử lý trước đó.`,
+      400
+    );
+  }
+
+  const runGuardedBatch = async (stmts: D1PreparedStatement[]): Promise<void> => {
+    try {
+      await db.batch(stmts);
+    } catch (err: any) {
+      const msg = String(err?.message || '').toLowerCase();
+      if (msg.includes('malformed json') || msg.includes('bad_invariant')) {
+        throw new SellerGatewayConfigError(
+          'CONCURRENT_RESOLUTION_CONFLICT',
+          `Giao dịch ${gatewayLabel}, đơn hàng hoặc mã kho vừa thay đổi đồng thời. Vui lòng tải lại.`,
+          409
+        );
+      }
+      throw err;
+    }
+  };
+
+  const buildParentSyncStmt = (parentOrderId: string, nowIso: string): D1PreparedStatement =>
+    db
+      .prepare(`
+        UPDATE seller_parent_orders
+        SET status = CASE
+              WHEN NOT EXISTS (
+                SELECT 1 FROM seller_orders so
+                WHERE so.parent_order_id = ? AND so.deleted_at IS NULL
+                  AND so.status NOT IN ('PAID', 'COMPLETED', 'DELIVERED', 'PROCESSING', 'SHIPPING')
+              ) THEN 'PAID'
+              ELSE 'PARTIALLY_PAID'
+            END,
+            updated_at = ?
+        WHERE id = ?
+      `)
+      .bind(parentOrderId, nowIso, parentOrderId);
+
+  const nowIso = new Date().toISOString();
+  if (action === 'MARK_REFUNDED') {
+    const defaultNote =
+      gatewayLabel === 'Crypto'
+        ? 'Chủ gian hàng xác nhận đã hoàn tiền Crypto thủ công cho khách.'
+        : 'Chủ gian hàng xác nhận đã hoàn tiền Alipay cho khách.';
+    await runGuardedBatch([
+      db
+        .prepare(`
+          SELECT CASE WHEN EXISTS (
+            SELECT 1 FROM ${txTable}
+            WHERE id = ? AND shop_id = ? AND status NOT IN ('RESOLVED_DELIVERED', 'RESOLVED_REFUNDED')
+          ) THEN 1 ELSE json('{"bad_invariant') END AS ok
+        `)
+        .bind(tx.id, sellerId),
+      db
+        .prepare(`
+          UPDATE ${txTable}
+          SET status = 'RESOLVED_REFUNDED',
+              seller_resolution_note = ?,
+              resolved_at = ?
+          WHERE id = ? AND shop_id = ? AND status NOT IN ('RESOLVED_DELIVERED', 'RESOLVED_REFUNDED')
+        `)
+        .bind(note?.trim() || defaultNote, nowIso, tx.id, sellerId),
+      db
+        .prepare(`
+          SELECT CASE WHEN EXISTS (
+            SELECT 1 FROM ${txTable}
+            WHERE id = ? AND shop_id = ? AND status = 'RESOLVED_REFUNDED'
+          ) THEN 1 ELSE json('{"bad_invariant') END AS ok
+        `)
+        .bind(tx.id, sellerId),
+    ]);
+    return {
+      success: true,
+      status: 'RESOLVED_REFUNDED',
+      message: `Đã đánh dấu hoàn tiền giao dịch ngoại lệ ${gatewayLabel}.`,
+    };
+  }
+
+  // DELIVER_ORDER
+  const targetOrderId = String(params.orderId || tx.order_id || '').trim();
+  if (!targetOrderId) {
+    throw new SellerGatewayConfigError('ORDER_ID_REQUIRED', 'Thiếu mã đơn hàng cần giao mã bù.', 400);
+  }
+  const order = await db
+    .prepare('SELECT * FROM seller_orders WHERE id = ? AND seller_id = ? AND deleted_at IS NULL LIMIT 1')
+    .bind(targetOrderId, sellerId)
+    .first<any>();
+  if (!order) {
+    throw new SellerGatewayConfigError('ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng tương ứng của gian hàng.', 404);
+  }
+  const isPendingManualCode =
+    tx.status === 'PENDING_MANUAL_CODE' &&
+    Number(order.pending_manual_code) === 1 &&
+    order.gateway_trans_id === tx.gateway_trans_id;
+  if (!isPendingManualCode && ['PAID', 'COMPLETED', 'DELIVERED'].includes(String(order.status || ''))) {
+    throw new SellerGatewayConfigError('ORDER_ALREADY_DELIVERED', 'Đơn hàng này đã giao mã trước đó.', 400);
+  }
+
+  const isPhysical = String(order.product_type || '').toLowerCase() === 'physical';
+  if (isPhysical) {
+    const physicalStmts: D1PreparedStatement[] = [
+      db
+        .prepare(`
+          SELECT CASE WHEN (
+            EXISTS (
+              SELECT 1 FROM ${txTable}
+              WHERE id = ? AND shop_id = ? AND status NOT IN ('RESOLVED_DELIVERED', 'RESOLVED_REFUNDED')
+            )
+            AND EXISTS (
+              SELECT 1 FROM seller_orders
+              WHERE id = ? AND seller_id = ? AND deleted_at IS NULL
+                AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID')))
+            )
+          ) THEN 1 ELSE json('{"bad_invariant') END AS ok
+        `)
+        .bind(tx.id, sellerId, order.id, sellerId),
+      db
+        .prepare(`
+          UPDATE seller_orders
+          SET status = 'PROCESSING',
+              payment_method = ?,
+              payment_channel = ?,
+              gateway_trans_id = ?,
+              pending_manual_code = 0,
+              updated_at = ?
+          WHERE id = ? AND seller_id = ? AND deleted_at IS NULL
+            AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID')))
+        `)
+        .bind(paymentMethod, paymentChannel, tx.gateway_trans_id, nowIso, order.id, sellerId),
+      db
+        .prepare(`
+          UPDATE ${txTable}
+          SET status = 'RESOLVED_DELIVERED',
+              order_id = ?,
+              seller_resolution_note = ?,
+              resolved_at = ?
+          WHERE id = ? AND shop_id = ? AND status NOT IN ('RESOLVED_DELIVERED', 'RESOLVED_REFUNDED')
+        `)
+        .bind(order.id, note?.trim() || 'Chủ shop đã xác nhận giao đơn vật lý bù.', nowIso, tx.id, sellerId),
+    ];
+    if (order.parent_order_id) {
+      physicalStmts.push(buildParentSyncStmt(String(order.parent_order_id), nowIso));
+    }
+    physicalStmts.push(
+      db
+        .prepare(`
+          SELECT CASE WHEN (
+            EXISTS (
+              SELECT 1 FROM ${txTable}
+              WHERE id = ? AND shop_id = ? AND status = 'RESOLVED_DELIVERED' AND order_id = ?
+            )
+            AND EXISTS (
+              SELECT 1 FROM seller_orders
+              WHERE id = ? AND seller_id = ? AND status = 'PROCESSING' AND COALESCE(pending_manual_code, 0) = 0
+            )
+          ) THEN 1 ELSE json('{"bad_invariant') END AS ok
+        `)
+        .bind(tx.id, sellerId, order.id, order.id, sellerId)
+    );
+    await runGuardedBatch(physicalStmts);
+    return {
+      success: true,
+      status: 'RESOLVED_DELIVERED',
+      orderId: order.id,
+      message: 'Đã xác nhận giao đơn hàng vật lý cho khách.',
+    };
+  }
+
+  let plainCode = typeof manualCode === 'string' ? manualCode.trim() : '';
+  const reservedCode = isPendingManualCode
+    ? await db
+        .prepare(
+          "SELECT id, code_encrypted FROM seller_codes WHERE order_id = ? AND status = 'RESERVED' AND deleted_at IS NULL LIMIT 1"
+        )
+        .bind(order.id)
+        .first<{ id: string; code_encrypted: string }>()
+    : null;
+  let pickedCodeId = reservedCode?.id ?? null;
+
+  if (!plainCode) {
+    if (!reservedCode && Number(order.is_affiliate_order || 0) === 1) {
+      throw new SellerGatewayConfigError(
+        'AFFILIATE_EXPIRED_CANNOT_AUTO_PICK',
+        'Đơn Liên Shop quá hạn cần tạo đơn mới hoặc hoàn tiền.',
+        400
+      );
+    }
+    const stockCode =
+      reservedCode ??
+      (await db
+        .prepare(
+          "SELECT id, code_encrypted FROM seller_codes WHERE product_id = ? AND seller_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1"
+        )
+        .bind(order.product_id, sellerId)
+        .first<{ id: string; code_encrypted: string }>());
+    if (!stockCode) {
+      throw new SellerGatewayConfigError(
+        'OUT_OF_STOCK',
+        'Kho mã sản phẩm đã hết. Vui lòng nhập mã bù thủ công hoặc đánh dấu hoàn tiền.',
+        400
+      );
+    }
+    const { decryptCode } = await import('./marketplace_service');
+    if (!env.MARKETPLACE_CODE_KEY || env.MARKETPLACE_CODE_KEY.trim().length < 16) {
+      throw new SellerGatewayConfigError(
+        'SERVER_MISCONFIGURED',
+        'Thiếu khóa MARKETPLACE_CODE_KEY để giải mã tự động.',
+        500
+      );
+    }
+    plainCode = await decryptCode(stockCode.code_encrypted, env.MARKETPLACE_CODE_KEY);
+    pickedCodeId = stockCode.id;
+  }
+
+  const holdUntil = new Date(Date.now() + (Number(order.warranty_hours) || 48) * 3600 * 1000).toISOString();
+  const digitalStmts: D1PreparedStatement[] = [
+    db
+      .prepare(
+        pickedCodeId
+          ? `
+          SELECT CASE WHEN (
+            EXISTS (
+              SELECT 1 FROM ${txTable}
+              WHERE id = ? AND shop_id = ? AND status NOT IN ('RESOLVED_DELIVERED', 'RESOLVED_REFUNDED')
+            )
+            AND EXISTS (
+              SELECT 1 FROM seller_orders
+              WHERE id = ? AND seller_id = ? AND deleted_at IS NULL
+                AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID') AND (delivered_code IS NULL OR TRIM(delivered_code) = '')))
+            )
+            AND EXISTS (
+              SELECT 1 FROM seller_codes
+              WHERE id = ? AND seller_id = ? AND product_id = ? AND deleted_at IS NULL
+                AND (status = 'IN_STOCK' OR (status = 'RESERVED' AND order_id = ?))
+            )
+          ) THEN 1 ELSE json('{"bad_invariant') END AS ok
+        `
+          : `
+          SELECT CASE WHEN (
+            EXISTS (
+              SELECT 1 FROM ${txTable}
+              WHERE id = ? AND shop_id = ? AND status NOT IN ('RESOLVED_DELIVERED', 'RESOLVED_REFUNDED')
+            )
+            AND EXISTS (
+              SELECT 1 FROM seller_orders
+              WHERE id = ? AND seller_id = ? AND deleted_at IS NULL
+                AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID') AND (delivered_code IS NULL OR TRIM(delivered_code) = '')))
+            )
+          ) THEN 1 ELSE json('{"bad_invariant') END AS ok
+        `
+      )
+      .bind(
+        ...(pickedCodeId
+          ? [tx.id, sellerId, order.id, sellerId, pickedCodeId, sellerId, order.product_id, order.id]
+          : [tx.id, sellerId, order.id, sellerId])
+      ),
+    db
+      .prepare(`
+        UPDATE seller_orders
+        SET status = 'PAID',
+            code_id = COALESCE(?, code_id),
+            delivered_code = ?,
+            payment_method = ?,
+            payment_channel = ?,
+            gateway_trans_id = ?,
+            pending_manual_code = 0,
+            hold_until = COALESCE(?, hold_until),
+            updated_at = ?
+        WHERE id = ? AND seller_id = ? AND deleted_at IS NULL
+          AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID') AND (delivered_code IS NULL OR TRIM(delivered_code) = '')))
+      `)
+      .bind(
+        pickedCodeId,
+        plainCode,
+        paymentMethod,
+        paymentChannel,
+        tx.gateway_trans_id,
+        holdUntil,
+        nowIso,
+        order.id,
+        sellerId
+      ),
+    db
+      .prepare(`
+        UPDATE ${txTable}
+        SET status = 'RESOLVED_DELIVERED',
+            order_id = ?,
+            seller_resolution_note = ?,
+            resolved_at = ?
+        WHERE id = ? AND shop_id = ? AND status NOT IN ('RESOLVED_DELIVERED', 'RESOLVED_REFUNDED')
+      `)
+      .bind(
+        order.id,
+        note?.trim() || `Chủ shop đã giao mã bù thành công cho giao dịch ${gatewayLabel}.`,
+        nowIso,
+        tx.id,
+        sellerId
+      ),
+  ];
+
+  if (pickedCodeId) {
+    digitalStmts.push(
+      db
+        .prepare(`
+          UPDATE seller_codes SET status = 'SOLD', order_id = ?, sold_at = ?, updated_at = ?
+          WHERE id = ? AND seller_id = ? AND product_id = ? AND deleted_at IS NULL
+            AND (status = 'IN_STOCK' OR (status = 'RESERVED' AND order_id = ?))
+        `)
+        .bind(order.id, nowIso, nowIso, pickedCodeId, sellerId, order.product_id, order.id)
+    );
+  }
+  if (order.parent_order_id) {
+    digitalStmts.push(buildParentSyncStmt(String(order.parent_order_id), nowIso));
+  }
+  digitalStmts.push(
+    db
+      .prepare(
+        pickedCodeId
+          ? `
+          SELECT CASE WHEN (
+            EXISTS (
+              SELECT 1 FROM ${txTable}
+              WHERE id = ? AND shop_id = ? AND status = 'RESOLVED_DELIVERED' AND order_id = ?
+            )
+            AND EXISTS (
+              SELECT 1 FROM seller_orders
+              WHERE id = ? AND seller_id = ? AND status = 'PAID' AND COALESCE(pending_manual_code, 0) = 0
+            )
+            AND EXISTS (
+              SELECT 1 FROM seller_codes
+              WHERE id = ? AND seller_id = ? AND order_id = ? AND status = 'SOLD'
+            )
+          ) THEN 1 ELSE json('{"bad_invariant') END AS ok
+        `
+          : `
+          SELECT CASE WHEN (
+            EXISTS (
+              SELECT 1 FROM ${txTable}
+              WHERE id = ? AND shop_id = ? AND status = 'RESOLVED_DELIVERED' AND order_id = ?
+            )
+            AND EXISTS (
+              SELECT 1 FROM seller_orders
+              WHERE id = ? AND seller_id = ? AND status = 'PAID' AND COALESCE(pending_manual_code, 0) = 0
+            )
+          ) THEN 1 ELSE json('{"bad_invariant') END AS ok
+        `
+      )
+      .bind(
+        ...(pickedCodeId
+          ? [tx.id, sellerId, order.id, order.id, sellerId, pickedCodeId, sellerId, order.id]
+          : [tx.id, sellerId, order.id, order.id, sellerId])
+      )
+  );
+
+  await runGuardedBatch(digitalStmts);
+  return {
+    success: true,
+    status: 'RESOLVED_DELIVERED',
+    orderId: order.id,
+    message: `Đã giao mã bù cho khách hàng và đóng giao dịch ngoại lệ ${gatewayLabel}.`,
+  };
+}

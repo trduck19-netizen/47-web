@@ -641,7 +641,7 @@ export const SellerAlipayPanel: React.FC<SellerAlipayPanelProps> = ({ getHeaders
                           +{Number(tx.amount_vnd || 0).toLocaleString()}đ
                         </div>
                         <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                          {tx.paid_minor ? `${sym}${(Number(tx.paid_minor) / 100).toFixed(2)} ${curr}` : '—'}
+                          {(tx.paid_minor_units ?? tx.paid_minor) ? `${sym}${(Number(tx.paid_minor_units ?? tx.paid_minor) / 100).toFixed(2)} ${curr}` : '—'}
                         </div>
                       </td>
                       <td className="py-2.5 px-2 align-top">

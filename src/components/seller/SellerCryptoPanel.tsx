@@ -22,12 +22,12 @@ interface SellerCryptoPanelProps {
 
 type CryptoProvider = 'NOWPAYMENTS' | 'OXAPAY' | 'BINANCE_PAY';
 
-const COIN_OPTIONS = ['USDT', 'USDC', 'BTC', 'ETH', 'TRX', 'TON', 'BNB', 'SOL'] as const;
+const COIN_OPTIONS = ['USDTTRC20', 'USDTBEP20', 'USDTSOL', 'USDC', 'BTC', 'ETH', 'TRX', 'TON', 'BNB', 'SOL', 'USDT'] as const;
 
 const parseCurrenciesList = (raw: unknown): string[] => {
   if (Array.isArray(raw)) {
     const clean = raw.map((x) => String(x || '').trim().toUpperCase()).filter(Boolean);
-    return clean.length > 0 ? clean : ['USDT', 'USDC', 'BTC'];
+    return clean.length > 0 ? clean : ['USDTTRC20', 'USDTBEP20', 'USDTSOL', 'USDC', 'BTC'];
   }
   if (typeof raw === 'string') {
     const trimmed = raw.trim();
@@ -43,7 +43,7 @@ const parseCurrenciesList = (raw: unknown): string[] => {
     const split = trimmed.split(/[\s,]+/).map((s) => s.trim().toUpperCase()).filter(Boolean);
     if (split.length > 0) return split;
   }
-  return ['USDT', 'USDC', 'BTC'];
+  return ['USDTTRC20', 'USDTBEP20', 'USDTSOL', 'USDC', 'BTC'];
 };
 
 export const SellerCryptoPanel: React.FC<SellerCryptoPanelProps> = ({ getHeaders, onRefreshSeller }) => {
@@ -70,7 +70,7 @@ export const SellerCryptoPanel: React.FC<SellerCryptoPanelProps> = ({ getHeaders
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [ipnSecretInput, setIpnSecretInput] = useState('');
   const [publicKeyInput, setPublicKeyInput] = useState('');
-  const [acceptedCurrencies, setAcceptedCurrencies] = useState<string[]>(['USDT', 'USDC', 'BTC']);
+  const [acceptedCurrencies, setAcceptedCurrencies] = useState<string[]>(['USDTTRC20', 'USDTBEP20', 'USDTSOL', 'USDC', 'BTC']);
   const [settlementCurrency, setSettlementCurrency] = useState('USDT');
   const [minOrderUsd, setMinOrderUsd] = useState<number>(2);
   const [tolerancePct, setTolerancePct] = useState<number>(0);

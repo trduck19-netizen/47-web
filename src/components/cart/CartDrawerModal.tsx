@@ -290,6 +290,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
         crypto_min_usd?: number;
         crypto_min_vnd?: number;
         alipay_min_vnd?: number;
+        alipay_settlement_currency?: 'CNY' | 'USD';
         crypto_accepted_currencies?: string[];
       }
     >
@@ -463,6 +464,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
             crypto_min_usd: Number(d.store.crypto_min_usd || 2),
             crypto_min_vnd: Number(d.store.crypto_min_vnd || 0),
             alipay_min_vnd: Number(d.store.alipay_min_vnd || 0),
+            alipay_settlement_currency: d.store.alipay_settlement_currency === 'USD' ? 'USD' : 'CNY',
             crypto_accepted_currencies: Array.isArray(d.store.crypto_accepted_currencies)
               ? d.store.crypto_accepted_currencies
               : undefined,
@@ -1550,7 +1552,8 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     setCorePayError('');
     try {
       const returnParam = gateway === 'CRYPTO' ? 'crypto' : 'alipay';
-      const coin = selectedCryptoCoinBySeller[sellerId] || 'USDT';
+      const fallbackCoins = storeGatewayMeta[sellerId]?.crypto_accepted_currencies;
+      const coin = selectedCryptoCoinBySeller[sellerId] || (fallbackCoins && fallbackCoins[0]) || 'USDTTRC20';
       const res = await fetch(`/api/seller-orders/multi/${encodeURIComponent(activeParentOrder.id)}/gateway-init`, {
         method: 'POST',
         headers: getHeaders(),
@@ -2198,23 +2201,35 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                         vnd_per_cny: 3550,
                                         fx_spread_pct: 0.5,
                                       };
-                                      const grpUsdRate = Math.max(1, Math.round(Number(grpFx.vnd_per_usd || 25500) * (1 + Math.max(0, Number(grpFx.fx_spread_pct || 0)) / 100)));
-                                      const grpCnyRate = Math.max(1, Math.round(Number(grpFx.vnd_per_cny || 3550) * (1 + Math.max(0, Number(grpFx.fx_spread_pct || 0)) / 100)));
+                                      const grpSpreadBps = Math.round(Math.max(0, Number(grpFx.fx_spread_pct || 0)) * 100);
+                                      const grpUsdBase = Math.max(1, Math.round(Number(grpFx.vnd_per_usd || 25500)));
+                                      const grpCnyBase = Math.max(1, Math.round(Number(grpFx.vnd_per_cny || 3550)));
+                                      const grpUsdRate = Math.max(1, Math.round(grpUsdBase / (1 + grpSpreadBps / 10000)));
+                                      const grpCnyRate = Math.max(1, Math.round(grpCnyBase / (1 + grpSpreadBps / 10000)));
+                                      const grpAlipayCurr: 'CNY' | 'USD' =
+                                        (grp.alipay_settlement_currency || storeGatewayMeta[grp.seller_id]?.alipay_settlement_currency) === 'USD'
+                                          ? 'USD'
+                                          : 'CNY';
+                                      const grpAlipayBase = grpAlipayCurr === 'USD' ? grpUsdBase : grpCnyBase;
+                                      const grpAlipayRate = grpAlipayCurr === 'USD' ? grpUsdRate : grpCnyRate;
+                                      const grpAlipaySym = grpAlipayCurr === 'USD' ? '$' : '¥';
+                                      const calcGrpFx = (vndAmt: number, baseRate: number) =>
+                                        (Math.ceil((Math.max(0, Math.round(vndAmt)) * 100 * (10000 + grpSpreadBps)) / (baseRate * 10000)) / 100).toFixed(2);
                                       const grpCryptoMinUsd = Number(grp.crypto_min_usd || storeGatewayMeta[grp.seller_id]?.crypto_min_usd || 2);
-                                      const grpCryptoMinVnd = Number(grp.crypto_min_vnd || activeParentOrder?.crypto_min_vnd || Math.ceil(grpCryptoMinUsd * Number(grpFx.vnd_per_usd || 25500)));
-                                      const grpAlipayMinVnd = Number(grp.alipay_min_vnd || activeParentOrder?.alipay_min_vnd || Math.ceil(1 * Number(grpFx.vnd_per_cny || 3550)));
+                                      const grpCryptoMinVnd = Number(grp.crypto_min_vnd || activeParentOrder?.crypto_min_vnd || Math.ceil(grpCryptoMinUsd * grpUsdBase));
+                                      const grpAlipayMinVnd = Number(grp.alipay_min_vnd || activeParentOrder?.alipay_min_vnd || Math.ceil(1 * grpAlipayBase));
                                       const isBelowCryptoMin = groupAmountVnd < grpCryptoMinVnd;
                                       const isBelowAlipayMin = groupAmountVnd < grpAlipayMinVnd;
-                                      const estCryptoUsd = `$${(Math.ceil((groupAmountVnd * 100) / grpUsdRate) / 100).toFixed(2)}`;
-                                      const estAlipayCny = `¥${(Math.ceil((groupAmountVnd * 100) / grpCnyRate) / 100).toFixed(2)}`;
+                                      const estCryptoUsd = `$${calcGrpFx(groupAmountVnd, grpUsdBase)}`;
+                                      const estAlipayCny = `${grpAlipaySym}${calcGrpFx(groupAmountVnd, grpAlipayBase)}`;
                                       const momoSession = momoSessions[grp.seller_id];
                                       const cryptoSession = cryptoSessions[grp.seller_id];
                                       const alipaySession = alipaySessions[grp.seller_id];
                                       const coinList: string[] =
                                         Array.isArray(grp.crypto_accepted_currencies) && grp.crypto_accepted_currencies.length > 0
                                           ? grp.crypto_accepted_currencies
-                                          : storeGatewayMeta[grp.seller_id]?.crypto_accepted_currencies || ['USDT', 'USDC', 'BTC'];
-                                      const selectedCoin = selectedCryptoCoinBySeller[grp.seller_id] || coinList[0] || 'USDT';
+                                          : storeGatewayMeta[grp.seller_id]?.crypto_accepted_currencies || ['USDTTRC20', 'USDTBEP20', 'USDTSOL', 'USDC', 'BTC'];
+                                      const selectedCoin = selectedCryptoCoinBySeller[grp.seller_id] || coinList[0] || 'USDTTRC20';
 
                                       if (!hasSepayQr && !canUseMomo && !canUseCrypto && !canUseAlipay) {
                                         if (isSubmitting || grp.momo_allowed === undefined) {
@@ -2587,7 +2602,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                                   <div className="text-[11px] text-muted-foreground">
                                                     {t('sellerAlipay.fxEstimate', {
                                                       foreign: estAlipayCny,
-                                                      rate: grpCnyRate.toLocaleString(),
+                                                      rate: grpAlipayRate.toLocaleString(),
                                                     })}
                                                   </div>
                                                   <button
@@ -3529,10 +3544,17 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                 vnd_per_cny: 3550,
                 fx_spread_pct: 0.5,
               };
-              const usdRate = Math.max(1, Math.round(Number(firstFx.vnd_per_usd || 25500) * (1 + Math.max(0, Number(firstFx.fx_spread_pct || 0)) / 100)));
-              const cnyRate = Math.max(1, Math.round(Number(firstFx.vnd_per_cny || 3550) * (1 + Math.max(0, Number(firstFx.fx_spread_pct || 0)) / 100)));
-              const estCartUsd = `$${(Math.ceil((voucherSummary.netTotal * 100) / usdRate) / 100).toFixed(2)}`;
-              const estCartCny = `¥${(Math.ceil((voucherSummary.netTotal * 100) / cnyRate) / 100).toFixed(2)}`;
+              const cartSpreadBps = Math.round(Math.max(0, Number(firstFx.fx_spread_pct || 0)) * 100);
+              const cartUsdBase = Math.max(1, Math.round(Number(firstFx.vnd_per_usd || 25500)));
+              const cartCnyBase = Math.max(1, Math.round(Number(firstFx.vnd_per_cny || 3550)));
+              const firstAlipayCurr =
+                eligibleStores.map((s) => storeGatewayMeta[s.sellerId]?.alipay_settlement_currency).find((c) => c === 'USD' || c === 'CNY') ||
+                'CNY';
+              const cartAlipayBase = firstAlipayCurr === 'USD' ? cartUsdBase : cartCnyBase;
+              const cartAlipaySym = firstAlipayCurr === 'USD' ? '$' : '¥';
+              const cleanCartVnd = Math.max(0, Math.round(voucherSummary.netTotal));
+              const estCartUsd = `$${(Math.ceil((cleanCartVnd * 100 * (10000 + cartSpreadBps)) / (cartUsdBase * 10000)) / 100).toFixed(2)}`;
+              const estCartCny = `${cartAlipaySym}${(Math.ceil((cleanCartVnd * 100 * (10000 + cartSpreadBps)) / (cartAlipayBase * 10000)) / 100).toFixed(2)}`;
 
               if (!platformWalletEnabled && !anyStoreCrypto && !anyStoreAlipay) {
                 return (

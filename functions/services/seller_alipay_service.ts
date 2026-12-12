@@ -14,6 +14,7 @@ import {
   decryptGatewaySecret,
   expireMatchedPendingOrders,
   hashSecretSha256,
+  resolveDirectGatewayExceptionTransaction,
   settleDirectGatewayOrders,
   timingSafeEqualStr,
 } from './seller_gateway_shared';
@@ -1534,171 +1535,11 @@ export async function resolveAlipayExceptionTransaction(params: {
   orderId?: string;
   message: string;
 }> {
-  const { db, env, sellerId, txId, action, manualCode, note } = params;
-  const tx = await db
-    .prepare('SELECT * FROM seller_alipay_transactions WHERE id = ? AND shop_id = ? LIMIT 1')
-    .bind(txId, sellerId)
-    .first<any>();
-
-  if (!tx) {
-    throw new SellerGatewayConfigError('TX_NOT_FOUND', 'Không tìm thấy giao dịch Alipay thuộc gian hàng của bạn.', 404);
-  }
-  if (tx.status === 'RESOLVED_DELIVERED' || tx.status === 'RESOLVED_REFUNDED') {
-    throw new SellerGatewayConfigError('TX_ALREADY_RESOLVED', 'Giao dịch ngoại lệ Alipay này đã được xử lý trước đó.', 400);
-  }
-
-  const nowIso = new Date().toISOString();
-  if (action === 'MARK_REFUNDED') {
-    await db
-      .prepare(`
-        UPDATE seller_alipay_transactions
-        SET status = 'RESOLVED_REFUNDED',
-            seller_resolution_note = ?,
-            resolved_at = ?
-        WHERE id = ? AND shop_id = ?
-      `)
-      .bind(note?.trim() || 'Chủ gian hàng xác nhận đã hoàn tiền Alipay cho khách.', nowIso, tx.id, sellerId)
-      .run();
-    return {
-      success: true,
-      status: 'RESOLVED_REFUNDED',
-      message: 'Đã đánh dấu hoàn tiền giao dịch ngoại lệ Alipay.',
-    };
-  }
-
-  const targetOrderId = String(params.orderId || tx.order_id || '').trim();
-  if (!targetOrderId) {
-    throw new SellerGatewayConfigError('ORDER_ID_REQUIRED', 'Thiếu mã đơn hàng cần giao mã bù.', 400);
-  }
-  const order = await db
-    .prepare('SELECT * FROM seller_orders WHERE id = ? AND seller_id = ? AND deleted_at IS NULL LIMIT 1')
-    .bind(targetOrderId, sellerId)
-    .first<any>();
-  if (!order) {
-    throw new SellerGatewayConfigError('ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng tương ứng của gian hàng.', 404);
-  }
-  const isPendingManualCode =
-    tx.status === 'PENDING_MANUAL_CODE' &&
-    Number(order.pending_manual_code) === 1 &&
-    order.gateway_trans_id === tx.gateway_trans_id;
-  if (!isPendingManualCode && ['PAID', 'COMPLETED', 'DELIVERED'].includes(String(order.status || ''))) {
-    throw new SellerGatewayConfigError('ORDER_ALREADY_DELIVERED', 'Đơn hàng này đã giao mã trước đó.', 400);
-  }
-
-  const isPhysical = String(order.product_type || '').toLowerCase() === 'physical';
-  if (isPhysical) {
-    await db.batch([
-      db
-        .prepare(`
-          UPDATE seller_orders
-          SET status = 'PROCESSING', payment_method = 'ALIPAY_DIRECT', payment_channel = 'DIRECT_ALIPAY',
-              gateway_trans_id = ?, updated_at = ?
-          WHERE id = ?
-        `)
-        .bind(tx.gateway_trans_id, nowIso, order.id),
-      db
-        .prepare(`
-          UPDATE seller_alipay_transactions
-          SET status = 'RESOLVED_DELIVERED', order_id = ?, seller_resolution_note = ?, resolved_at = ?
-          WHERE id = ? AND shop_id = ?
-        `)
-        .bind(order.id, note?.trim() || 'Chủ shop đã xác nhận giao đơn vật lý bù.', nowIso, tx.id, sellerId),
-    ]);
-    return {
-      success: true,
-      status: 'RESOLVED_DELIVERED',
-      orderId: order.id,
-      message: 'Đã xác nhận giao đơn hàng vật lý cho khách.',
-    };
-  }
-
-  let plainCode = typeof manualCode === 'string' ? manualCode.trim() : '';
-  const reservedCode = isPendingManualCode
-    ? await db
-        .prepare("SELECT id, code_encrypted FROM seller_codes WHERE order_id = ? AND status = 'RESERVED' AND deleted_at IS NULL LIMIT 1")
-        .bind(order.id)
-        .first<{ id: string; code_encrypted: string }>()
-    : null;
-  let pickedCodeId = reservedCode?.id ?? null;
-
-  if (!plainCode) {
-    if (!reservedCode && Number(order.is_affiliate_order || 0) === 1) {
-      throw new SellerGatewayConfigError(
-        'AFFILIATE_EXPIRED_CANNOT_AUTO_PICK',
-        'Đơn Liên Shop quá hạn cần tạo đơn mới hoặc hoàn tiền.',
-        400
-      );
-    }
-    const stockCode =
-      reservedCode ??
-      (await db
-        .prepare(
-          "SELECT id, code_encrypted FROM seller_codes WHERE product_id = ? AND seller_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1"
-        )
-        .bind(order.product_id, sellerId)
-        .first<{ id: string; code_encrypted: string }>());
-    if (!stockCode) {
-      throw new SellerGatewayConfigError(
-        'OUT_OF_STOCK',
-        'Kho mã sản phẩm đã hết. Vui lòng nhập mã bù thủ công hoặc đánh dấu hoàn tiền.',
-        400
-      );
-    }
-    const { decryptCode } = await import('./marketplace_service');
-    if (!env.MARKETPLACE_CODE_KEY || env.MARKETPLACE_CODE_KEY.trim().length < 16) {
-      throw new SellerGatewayConfigError(
-        'SERVER_MISCONFIGURED',
-        'Thiếu khóa MARKETPLACE_CODE_KEY để giải mã tự động.',
-        500
-      );
-    }
-    plainCode = await decryptCode(stockCode.code_encrypted, env.MARKETPLACE_CODE_KEY);
-    pickedCodeId = stockCode.id;
-  }
-
-  const holdUntil = new Date(Date.now() + (Number(order.warranty_hours) || 48) * 3600 * 1000).toISOString();
-  const stmts: D1PreparedStatement[] = [
-    db
-      .prepare(`
-        UPDATE seller_orders
-        SET status = 'PAID',
-            code_id = COALESCE(?, code_id),
-            delivered_code = ?,
-            payment_method = 'ALIPAY_DIRECT',
-            payment_channel = 'DIRECT_ALIPAY',
-            gateway_trans_id = ?,
-            pending_manual_code = 0,
-            hold_until = COALESCE(?, hold_until),
-            updated_at = ?
-        WHERE id = ?
-      `)
-      .bind(pickedCodeId, plainCode, tx.gateway_trans_id, holdUntil, nowIso, order.id),
-    db
-      .prepare(`
-        UPDATE seller_alipay_transactions
-        SET status = 'RESOLVED_DELIVERED',
-            order_id = ?,
-            seller_resolution_note = ?,
-            resolved_at = ?
-        WHERE id = ? AND shop_id = ?
-      `)
-      .bind(order.id, note?.trim() || 'Chủ shop đã giao mã bù thành công cho giao dịch Alipay.', nowIso, tx.id, sellerId),
-  ];
-  if (pickedCodeId) {
-    stmts.push(
-      db
-        .prepare(`
-          UPDATE seller_codes SET status = 'SOLD', order_id = ?, sold_at = ?, updated_at = ?
-          WHERE (status = 'IN_STOCK' OR (status = 'RESERVED' AND order_id = ?)) AND id = ?
-        `)
-        .bind(order.id, nowIso, nowIso, order.id, pickedCodeId)
-    );
-  }
-  await db.batch(stmts);
-  return {
-    success: true,
-    status: 'RESOLVED_DELIVERED',
-    orderId: order.id,
-    message: 'Đã giao mã bù cho khách hàng và đóng giao dịch ngoại lệ Alipay.',
-  };
+  return resolveDirectGatewayExceptionTransaction({
+    ...params,
+    txTable: 'seller_alipay_transactions',
+    paymentMethod: 'ALIPAY_DIRECT',
+    paymentChannel: 'DIRECT_ALIPAY',
+    gatewayLabel: 'Alipay',
+  });
 }

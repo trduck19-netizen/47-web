@@ -18,18 +18,20 @@ import { createProdSchemaD1Harness } from '../lib/d1-schema-test-helper.mjs';
 import { createSignedToken, hashPasswordPBKDF2 } from '../../functions/services/auth_service';
 import { encryptCode } from '../../functions/services/marketplace_service';
 import { computeSha256 } from '../../functions/services/mission_service';
-import { FX_RATE_BOUNDS, saveFxRates } from '../../functions/services/fx_rate_service';
+import { FX_RATE_BOUNDS, convertVndToMinorUnits, saveFxRates } from '../../functions/services/fx_rate_service';
 import { SellerGatewayConfigError } from '../../functions/services/seller_gateway_shared';
 import {
   assertOfficialCryptoUrl,
   canonicalSortJsonString,
   hmacSha512Hex,
+  resolveCryptoExceptionTransaction,
   verifyBinancePayRsaSha512,
 } from '../../functions/services/seller_crypto_service';
 import {
   assertOfficialAlipayUrl,
   buildAlipayCnSignContent,
   hmacSha256Hex,
+  resolveAlipayExceptionTransaction,
   signRsaSha256Base64,
 } from '../../functions/services/seller_alipay_service';
 import {
@@ -1785,6 +1787,230 @@ async function main() {
         const txt = fs.readFileSync(path.join(root, rel), 'utf8');
         assert.equal(/sk_live_|pk_live_|whsec_[A-Za-z0-9]{16,}|AIzaSy[A-Za-z0-9_-]{20,}/.test(txt), false, `Potential leaked secret in ${rel}`);
       }
+    });
+
+    await step('Verifier fixes: db.batch() invariant fence rollback, parent sync, paid_minor_units, FX spread parity, USD settlement & coin options', async () => {
+      const root = process.cwd();
+
+      // 1) Fix 1: paid_minor_units in Alipay UI + backend transaction listing
+      const adminAlipayUi = fs.readFileSync(path.join(root, 'src', 'admin', 'modules', 'AdminAlipayGatewayPanel.tsx'), 'utf8');
+      const sellerAlipayUi = fs.readFileSync(path.join(root, 'src', 'components', 'seller', 'SellerAlipayPanel.tsx'), 'utf8');
+      assert.ok(adminAlipayUi.includes('tx.paid_minor_units ?? tx.paid_minor'));
+      assert.ok(sellerAlipayUi.includes('tx.paid_minor_units ?? tx.paid_minor'));
+
+      const txListRes = await sellerAlipayTxApi.onRequestGet(
+        makeCtx(makeJsonReq(`${origin}/api/seller/alipay/transactions`, 'GET', undefined, seller1Token), env)
+      );
+      assert.equal(txListRes.status, 200);
+      const txListJson = await txListRes.json<any>();
+      assert.ok((txListJson.transactions || []).some((t: any) => Number(t.paid_minor_units) > 0), 'API returns paid_minor_units > 0');
+
+      // 2) Fix 2 & 4: FX spread parity + Alipay USD settlement + USDTTRC20/BEP20/SOL alignment
+      const backendFx = convertVndToMinorUnits(120000, 'USD', { vnd_per_usd: 25500, vnd_per_cny: 3550, fx_spread_pct: 0.5 });
+      assert.equal(backendFx.amountFormatted, '4.73', '120,000 VND @ 25,500 + 0.5% spread must equal $4.73');
+      const uiCalcMinor = Math.ceil((120000 * 100 * (10000 + Math.round(0.5 * 100))) / (25500 * 10000));
+      assert.equal((uiCalcMinor / 100).toFixed(2), backendFx.amountFormatted, 'UI FX ceiling math must match backend exactly');
+
+      const sellerCryptoUi = fs.readFileSync(path.join(root, 'src', 'components', 'seller', 'SellerCryptoPanel.tsx'), 'utf8');
+      assert.ok(sellerCryptoUi.includes('USDTTRC20') && sellerCryptoUi.includes('USDTBEP20') && sellerCryptoUi.includes('USDTSOL'));
+      const prodCheckoutUi = fs.readFileSync(path.join(root, 'src', 'components', 'ProductCheckoutModal.tsx'), 'utf8');
+      assert.ok(prodCheckoutUi.includes('alipay_settlement_currency') && prodCheckoutUi.includes('10000 + fxSpreadBps'));
+      assert.ok(prodCheckoutUi.includes('USDTTRC20'));
+      const cartUi = fs.readFileSync(path.join(root, 'src', 'components', 'cart', 'CartDrawerModal.tsx'), 'utf8');
+      assert.ok(cartUi.includes('alipay_settlement_currency') && cartUi.includes('10000 + grpSpreadBps'));
+      assert.ok(cartUi.includes('USDTTRC20'));
+
+      // Unlock Alipay & configure settlement_currency='USD', verify /api/stores & /api/seller-orders/multi propagate 'USD'
+      await handleAdminSellerAlipayRequest(
+        makeCtx(makeJsonReq(`${origin}/api/admin/seller-alipay/seller_79_main/lock`, 'POST', { locked: false }, adminToken), env),
+        ['seller_79_main', 'lock']
+      );
+      await handleAdminSellerCryptoRequest(
+        makeCtx(makeJsonReq(`${origin}/api/admin/seller-crypto/seller_79_main/lock`, 'POST', { locked: false }, adminToken), env),
+        ['seller_79_main', 'lock']
+      );
+      await sellerAlipayIndexApi.onRequestPut(
+        makeCtx(
+          makeJsonReq(
+            `${origin}/api/seller/alipay`,
+            'PUT',
+            {
+              provider_mode: 'STRIPE_ALIPAY',
+              settlement_currency: 'USD',
+              is_active: true,
+            },
+            seller1Token
+          ),
+          env
+        )
+      );
+      const storeUsd = await (
+        await storesSlugApi.onRequestGet(
+          makeCtx(makeJsonReq(`${origin}/api/stores/shop-79-global`, 'GET'), env, { slug: 'shop-79-global' })
+        )
+      ).json<any>();
+      assert.equal(storeUsd.store?.alipay_settlement_currency, 'USD');
+
+      const usdOrderRes = await multiApi.onRequestPost(
+        makeCtx(
+          makeJsonReq(
+            `${origin}/api/seller-orders/multi`,
+            'POST',
+            { items: [{ product_id: 'prod_79_digital', quantity: 1 }], payment_preference: 'ALIPAY' },
+            buyerToken
+          ),
+          env
+        )
+      );
+      assert.equal(usdOrderRes.status, 200);
+      const usdOrderJson = await usdOrderRes.json<any>();
+      assert.equal(usdOrderJson.shop_groups?.[0]?.alipay_settlement_currency, 'USD');
+      assert.ok(Array.isArray(usdOrderJson.shop_groups?.[0]?.crypto_accepted_currencies));
+
+      // 3) Fix 3: db.batch() invariant fence rollback + parent sync + physical pending_manual_code=0
+      const raceParentId = 'spo_79_race';
+      const raceChild1 = 'ord_79_race_1';
+      const raceChild2 = 'ord_79_race_2';
+      const raceTxId = 'sctx_79_race_1';
+      await db
+        .prepare(`
+          INSERT INTO seller_parent_orders (
+            id, parent_order_code, buyer_member_id, total_amount, status,
+            payment_method, payment_channel, expires_at, created_at, updated_at
+          ) VALUES (?, 'PAR-RACE-79', 'usr_79_buyer', 240000, 'PENDING_PAYMENT', 'CRYPTO_DIRECT', 'DIRECT_CRYPTO', datetime('now', '+30 minutes'), datetime('now'), datetime('now'))
+        `)
+        .bind(raceParentId)
+        .run();
+      await db
+        .prepare(`
+          INSERT INTO seller_orders (
+            id, order_code, parent_order_id, seller_id, buyer_member_id, product_id, product_name,
+            price_core, status, payment_channel, payment_method, pending_manual_code,
+            gateway_trans_id, expires_at, created_at, updated_at
+          ) VALUES
+            (?, 'ORD-RACE-79-1', ?, 'seller_79_main', 'usr_79_buyer', 'prod_79_digital', 'Digital Race 1', 120000, 'PENDING_PAYMENT', 'DIRECT_CRYPTO', 'CRYPTO_DIRECT', 1, 'gw_race_79_1', datetime('now', '+30 minutes'), datetime('now'), datetime('now')),
+            (?, 'ORD-RACE-79-2', ?, 'seller_79_main', 'usr_79_buyer', 'prod_79_digital', 'Physical Sibling 2', 120000, 'PENDING_PAYMENT', 'DIRECT_CRYPTO', 'CRYPTO_DIRECT', 1, 'gw_race_79_2', datetime('now', '+30 minutes'), datetime('now'), datetime('now'))
+        `)
+        .bind(raceChild1, raceParentId, raceChild2, raceParentId)
+        .run();
+      await db
+        .prepare(`
+          INSERT INTO seller_crypto_transactions (
+            id, order_id, parent_order_id, shop_id, buyer_member_id, provider,
+            amount_vnd, expected_usd_cents, paid_usd_cents, gateway_trans_id, status, created_at
+          ) VALUES (?, ?, ?, 'seller_79_main', 'usr_79_buyer', 'NOWPAYMENTS', 120000, 473, 400, 'gw_race_79_1', 'UNDERPAID', datetime('now'))
+        `)
+        .bind(raceTxId, raceChild1, raceParentId)
+        .run();
+
+      // Inject concurrent code-theft right before db.batch() inside resolveCryptoExceptionTransaction
+      const racerDb: D1Database = {
+        prepare: (q: string) => db.prepare(q),
+        dump: () => (db as any).dump(),
+        exec: (s: string) => db.exec(s),
+        withSession: (c?: string) => (db as any).withSession?.(c) ?? db,
+        async batch(stmts: any[]) {
+          await db
+            .prepare(
+              "UPDATE seller_codes SET status = 'SOLD', order_id = 'other_order_hijack' WHERE id = (SELECT id FROM seller_codes WHERE product_id = 'prod_79_digital' AND status = 'IN_STOCK' AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1)"
+            )
+            .run();
+          return db.batch(stmts);
+        },
+      } as unknown as D1Database;
+
+      await assert.rejects(
+        () =>
+          resolveCryptoExceptionTransaction({
+            db: racerDb,
+            env,
+            sellerId: 'seller_79_main',
+            txId: raceTxId,
+            action: 'DELIVER_ORDER',
+            orderId: raceChild1,
+          }),
+        (err: any) =>
+          err instanceof SellerGatewayConfigError &&
+          err.httpStatus === 409 &&
+          err.code === 'CONCURRENT_RESOLUTION_CONFLICT'
+      );
+
+      // Verify full atomic rollback: order stayed PENDING_PAYMENT, tx stayed UNDERPAID, parent stayed PENDING_PAYMENT
+      const rolledOrder = await db
+        .prepare('SELECT status, delivered_code, pending_manual_code FROM seller_orders WHERE id = ?')
+        .bind(raceChild1)
+        .first<any>();
+      assert.equal(rolledOrder?.status, 'PENDING_PAYMENT', 'Rollback must preserve PENDING_PAYMENT');
+      assert.equal(rolledOrder?.delivered_code, null, 'Rollback must NOT leave delivered_code');
+      const rolledTx = await db
+        .prepare('SELECT status FROM seller_crypto_transactions WHERE id = ?')
+        .bind(raceTxId)
+        .first<any>();
+      assert.equal(rolledTx?.status, 'UNDERPAID', 'Rollback must preserve UNDERPAID');
+
+      // Now resolve raceChild1 cleanly -> sibling raceChild2 still PENDING_PAYMENT so parent syncs to PARTIALLY_PAID!
+      const okChild1 = await resolveCryptoExceptionTransaction({
+        db,
+        env,
+        sellerId: 'seller_79_main',
+        txId: raceTxId,
+        action: 'DELIVER_ORDER',
+        orderId: raceChild1,
+      });
+      assert.equal(okChild1.status, 'RESOLVED_DELIVERED');
+      const parPartial = await db
+        .prepare('SELECT status FROM seller_parent_orders WHERE id = ?')
+        .bind(raceParentId)
+        .first<{ status: string }>();
+      assert.equal(parPartial?.status, 'PARTIALLY_PAID', 'Parent must sync to PARTIALLY_PAID when sibling still pending');
+
+      // Resolving duplicate returns 400 TX_ALREADY_RESOLVED
+      await assert.rejects(
+        () =>
+          resolveCryptoExceptionTransaction({
+            db,
+            env,
+            sellerId: 'seller_79_main',
+            txId: raceTxId,
+            action: 'DELIVER_ORDER',
+            orderId: raceChild1,
+          }),
+        (err: any) => err instanceof SellerGatewayConfigError && err.code === 'TX_ALREADY_RESOLVED'
+      );
+
+      // Physical exception on raceChild2 clears pending_manual_code=0 & flips parent to PAID!
+      await db.prepare("UPDATE seller_orders SET product_type = 'physical' WHERE id = ?").bind(raceChild2).run();
+      await db
+        .prepare(`
+          INSERT INTO seller_alipay_transactions (
+            id, order_id, parent_order_id, shop_id, buyer_member_id, provider_mode,
+            amount_vnd, currency_foreign, expected_minor_units, paid_minor_units,
+            gateway_trans_id, status, created_at
+          ) VALUES ('satx_79_phys_2', ?, ?, 'seller_79_main', 'usr_79_buyer', 'STRIPE_ALIPAY', 120000, 'USD', 473, 470, 'gw_race_79_2', 'AMOUNT_MISMATCH', datetime('now'))
+        `)
+        .bind(raceChild2, raceParentId)
+        .run();
+
+      const okPhys2 = await resolveAlipayExceptionTransaction({
+        db,
+        env,
+        sellerId: 'seller_79_main',
+        txId: 'satx_79_phys_2',
+        action: 'DELIVER_ORDER',
+        orderId: raceChild2,
+      });
+      assert.equal(okPhys2.status, 'RESOLVED_DELIVERED');
+      const physRow = await db
+        .prepare('SELECT status, pending_manual_code FROM seller_orders WHERE id = ?')
+        .bind(raceChild2)
+        .first<any>();
+      assert.equal(physRow?.status, 'PROCESSING');
+      assert.equal(Number(physRow?.pending_manual_code), 0, 'Physical resolution must clear pending_manual_code = 0');
+      const parPaid = await db
+        .prepare('SELECT status FROM seller_parent_orders WHERE id = ?')
+        .bind(raceParentId)
+        .first<{ status: string }>();
+      assert.equal(parPaid?.status, 'PAID', 'Parent must sync to PAID once all siblings are fulfilled');
     });
   } finally {
     globalThis.fetch = originalFetch;

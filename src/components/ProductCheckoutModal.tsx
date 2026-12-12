@@ -159,8 +159,15 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   const [storeCryptoMinUsd, setStoreCryptoMinUsd] = useState<number>(2);
   const [storeCryptoMinVnd, setStoreCryptoMinVnd] = useState<number>(0);
   const [storeAlipayMinVnd, setStoreAlipayMinVnd] = useState<number>(0);
-  const [storeCryptoCurrencies, setStoreCryptoCurrencies] = useState<string[]>(['USDT', 'USDC', 'BTC']);
-  const [selectedCryptoCurrency, setSelectedCryptoCurrency] = useState<string>('USDT');
+  const [storeAlipayCurrency, setStoreAlipayCurrency] = useState<'CNY' | 'USD'>('CNY');
+  const [storeCryptoCurrencies, setStoreCryptoCurrencies] = useState<string[]>([
+    'USDTTRC20',
+    'USDTBEP20',
+    'USDTSOL',
+    'USDC',
+    'BTC',
+  ]);
+  const [selectedCryptoCurrency, setSelectedCryptoCurrency] = useState<string>('USDTTRC20');
   const [creatingMomo, setCreatingMomo] = useState<boolean>(false);
   const [momoSession, setMomoSession] = useState<{
     parentId: string;
@@ -841,14 +848,24 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   const isQrAvailable = isPriceValid && (totalPrice >= minQrAmount) && sellerQrEligible;
   const momoPayableAmount = isPhysical ? finalGrandTotal : Math.max(0, totalPrice - voucherStacking.productDiscount);
   const isMomoBelowMin = !isPriceValid || momoPayableAmount < 1000;
-  const effectiveUsdRate = Math.max(1, Math.round(storeFxRates.vnd_per_usd * (1 + Math.max(0, storeFxRates.fx_spread_pct) / 100)));
-  const effectiveCnyRate = Math.max(1, Math.round(storeFxRates.vnd_per_cny * (1 + Math.max(0, storeFxRates.fx_spread_pct) / 100)));
+  const fxSpreadBps = Math.round(Math.max(0, Number(storeFxRates.fx_spread_pct || 0)) * 100);
+  const calcFxEstimate = (vnd: number, baseRate: number): string => {
+    const cleanVnd = Math.max(0, Math.round(vnd));
+    const safeRate = Math.max(1, Math.round(baseRate));
+    const minor = Math.ceil((cleanVnd * 100 * (10000 + fxSpreadBps)) / (safeRate * 10000));
+    return (minor / 100).toFixed(2);
+  };
+  const effectiveUsdRate = Math.max(1, Math.round(storeFxRates.vnd_per_usd / (1 + fxSpreadBps / 10000)));
+  const effectiveCnyRate = Math.max(1, Math.round(storeFxRates.vnd_per_cny / (1 + fxSpreadBps / 10000)));
+  const alipayBaseRate = storeAlipayCurrency === 'USD' ? storeFxRates.vnd_per_usd : storeFxRates.vnd_per_cny;
+  const effectiveAlipayRate = storeAlipayCurrency === 'USD' ? effectiveUsdRate : effectiveCnyRate;
+  const alipaySym = storeAlipayCurrency === 'USD' ? '$' : '¥';
   const cryptoMinVnd = storeCryptoMinVnd > 0 ? storeCryptoMinVnd : Math.ceil(storeCryptoMinUsd * storeFxRates.vnd_per_usd);
-  const alipayMinVnd = storeAlipayMinVnd > 0 ? storeAlipayMinVnd : Math.ceil(1 * storeFxRates.vnd_per_cny);
+  const alipayMinVnd = storeAlipayMinVnd > 0 ? storeAlipayMinVnd : Math.ceil(1 * alipayBaseRate);
   const isCryptoBelowMin = !isPriceValid || momoPayableAmount < cryptoMinVnd;
   const isAlipayBelowMin = !isPriceValid || momoPayableAmount < alipayMinVnd;
-  const estCryptoUsdText = `$${(Math.ceil((momoPayableAmount * 100) / effectiveUsdRate) / 100).toFixed(2)}`;
-  const estAlipayCnyText = `¥${(Math.ceil((momoPayableAmount * 100) / effectiveCnyRate) / 100).toFixed(2)}`;
+  const estCryptoUsdText = `$${calcFxEstimate(momoPayableAmount, storeFxRates.vnd_per_usd)}`;
+  const estAlipayCnyText = `${alipaySym}${calcFxEstimate(momoPayableAmount, alipayBaseRate)}`;
   const [verifyingSellerQr, setVerifyingSellerQr] = useState<boolean>(false);
   const { risks, checking, failed: riskCheckFailed, retry: retryRiskCheck } = useShopRiskCheck(
     isSellerProduct ? sellerIdForLookup : ''
@@ -895,6 +912,9 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
         if (Number(d.store.crypto_min_usd) > 0) setStoreCryptoMinUsd(Number(d.store.crypto_min_usd));
         if (Number(d.store.crypto_min_vnd) > 0) setStoreCryptoMinVnd(Number(d.store.crypto_min_vnd));
         if (Number(d.store.alipay_min_vnd) > 0) setStoreAlipayMinVnd(Number(d.store.alipay_min_vnd));
+        if (d.store.alipay_settlement_currency === 'USD' || d.store.alipay_settlement_currency === 'CNY') {
+          setStoreAlipayCurrency(d.store.alipay_settlement_currency);
+        }
         if (Array.isArray(d.store.crypto_accepted_currencies) && d.store.crypto_accepted_currencies.length > 0) {
           const list = d.store.crypto_accepted_currencies.map((c: any) => String(c || '').toUpperCase()).filter(Boolean);
           if (list.length > 0) {
@@ -3709,7 +3729,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                           <span className="text-[11px] text-muted-foreground">
                             {paymentMethod === 'crypto'
                               ? t('sellerCrypto.fxEstimate', { foreign: estCryptoUsdText, rate: effectiveUsdRate.toLocaleString() })
-                              : t('sellerAlipay.fxEstimate', { foreign: estAlipayCnyText, rate: effectiveCnyRate.toLocaleString() })}
+                              : t('sellerAlipay.fxEstimate', { foreign: estAlipayCnyText, rate: effectiveAlipayRate.toLocaleString() })}
                           </span>
                         </div>
                       </div>
