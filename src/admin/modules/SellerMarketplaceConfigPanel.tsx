@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Sliders,
   ShieldCheck,
@@ -8,8 +8,13 @@ import {
   Save,
   AlertCircle,
   CalendarClock,
+  Wallet,
+  Lock,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
+import { mapPlatformWalletErrorCode } from '../../utils/brandRuntime';
+import { AccessibleModalShell } from '../../components/ui/AccessibleModalShell';
 import { resolveBcp47Locale } from '../../utils/formatUtils';
 import {
   HOLIDAY_BANNER_PRESETS,
@@ -174,7 +179,89 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
   datetimeLocalToIso,
 }) => {
   const { language, t } = useLanguage();
+  const { platformWalletEnabled, setPlatformWalletEnabledLocal, refreshBrandFromServer } = useBrand();
   const numLocale = resolveBcp47Locale(language);
+  const [walletEnabledState, setWalletEnabledState] = useState<boolean>(platformWalletEnabled);
+  const [canManageWalletSwitch, setCanManageWalletSwitch] = useState<boolean>(false);
+  const [loadingWalletSwitch, setLoadingWalletSwitch] = useState<boolean>(true);
+  const [savingWalletSwitch, setSavingWalletSwitch] = useState<boolean>(false);
+  const [walletSwitchError, setWalletSwitchError] = useState<string>('');
+  const [walletSwitchSuccess, setWalletSwitchSuccess] = useState<string>('');
+  const [pendingWalletTarget, setPendingWalletTarget] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const token =
+      localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
+    const syncKey =
+      localStorage.getItem('pine_admin_sync_key') || sessionStorage.getItem('pine_admin_sync_key') || '';
+    fetch('/api/admin/seller-config', {
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(syncKey ? { 'X-Sync-Key': syncKey, 'x-admin-sync-key': syncKey } : {}),
+      },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(10000),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: any) => {
+        if (!active || !d) return;
+        const serverEnabled = Boolean(d?.config?.platform_wallet_enabled);
+        setWalletEnabledState(serverEnabled);
+        setPlatformWalletEnabledLocal(serverEnabled, false);
+        setCanManageWalletSwitch(Boolean(d?.can_manage_platform_wallet));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingWalletSwitch(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [setPlatformWalletEnabledLocal]);
+
+  const handleConfirmWalletSwitch = async () => {
+    if (pendingWalletTarget === null || savingWalletSwitch) return;
+    setSavingWalletSwitch(true);
+    setWalletSwitchError('');
+    setWalletSwitchSuccess('');
+    try {
+      const token =
+        localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
+      const syncKey =
+        localStorage.getItem('pine_admin_sync_key') || sessionStorage.getItem('pine_admin_sync_key') || '';
+      const res = await fetch('/api/admin/seller-config', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(syncKey ? { 'X-Sync-Key': syncKey, 'x-admin-sync-key': syncKey } : {}),
+        },
+        body: JSON.stringify({ platform_wallet_enabled: pendingWalletTarget }),
+        signal: AbortSignal.timeout(12000),
+      });
+      const data: any = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        setWalletSwitchError(
+          mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || `HTTP ${res.status}`)
+        );
+        setPendingWalletTarget(null);
+        return;
+      }
+      const nextEnabled = Boolean(data?.config?.platform_wallet_enabled ?? pendingWalletTarget);
+      setWalletEnabledState(nextEnabled);
+      setPlatformWalletEnabledLocal(nextEnabled, true);
+      void refreshBrandFromServer(true);
+      setWalletSwitchSuccess(nextEnabled ? t('pw.statusOn') : t('pw.statusOff'));
+      setPendingWalletTarget(null);
+    } catch {
+      setWalletSwitchError(t('pw.errPlatformWalletDisabled'));
+      setPendingWalletTarget(null);
+    } finally {
+      setSavingWalletSwitch(false);
+    }
+  };
   const [activeGroup, setActiveGroup] = useState<ConfigGroupId>('finance');
   const [validationError, setValidationError] = useState<{
     fieldId: string;
@@ -448,6 +535,77 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
           >
             <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" aria-hidden="true" />
             <span>{validationError.message}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Platform Wallet Global Kill-Switch Card (SUPER_ADMIN controlled) */}
+      <div
+        data-testid="admin-platform-wallet-killswitch-card"
+        className="mx-4 sm:mx-5 mt-4 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white space-y-2.5"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0">
+              <Wallet className="w-4 h-4" aria-hidden="true" />
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h4 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+                  {t('pw.adminToggleTitle')}
+                </h4>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                    walletEnabledState
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
+                      : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30'
+                  }`}
+                >
+                  {loadingWalletSwitch ? '...' : walletEnabledState ? t('pw.statusOn') : t('pw.statusOff')}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                {t('pw.adminToggleDesc')}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {canManageWalletSwitch ? (
+              <button
+                type="button"
+                data-testid="platform-wallet-killswitch-btn"
+                disabled={loadingWalletSwitch || savingWalletSwitch}
+                onClick={() => {
+                  setWalletSwitchError('');
+                  setWalletSwitchSuccess('');
+                  setPendingWalletTarget(!walletEnabledState);
+                }}
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer disabled:opacity-50 transition-colors ${
+                  walletEnabledState
+                    ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                    : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                }`}
+              >
+                {walletEnabledState ? t('pw.turnOffBtn') : t('pw.turnOnBtn')}
+              </button>
+            ) : !loadingWalletSwitch ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>{t('pw.superAdminOnly')}</span>
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        {walletSwitchError && (
+          <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-500/35 text-xs font-medium text-rose-700 dark:text-rose-300">
+            {walletSwitchError}
+          </div>
+        )}
+        {walletSwitchSuccess && (
+          <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-500/35 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+            {walletSwitchSuccess}
           </div>
         )}
       </div>
@@ -1375,6 +1533,62 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
           </div>
         </div>
       </form>
+
+      <AccessibleModalShell
+        isOpen={pendingWalletTarget !== null}
+        onClose={() => {
+          if (!savingWalletSwitch) setPendingWalletTarget(null);
+        }}
+        labelledBy="platform-wallet-killswitch-dialog-title"
+        disableDismiss={savingWalletSwitch}
+        backdropTone="dark"
+        containerClassName="items-center justify-center p-4"
+        panelClassName="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 text-slate-900 dark:text-white shadow-2xl space-y-4 text-xs"
+      >
+        <div className="flex items-start gap-2.5">
+          <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0">
+            <Wallet className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <h3
+              id="platform-wallet-killswitch-dialog-title"
+              className="text-sm font-extrabold text-slate-900 dark:text-white"
+            >
+              {pendingWalletTarget ? t('pw.dialogEnableTitle') : t('pw.dialogDisableTitle')}
+            </h3>
+            <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+              {pendingWalletTarget ? t('pw.dialogEnableCloses') : t('pw.dialogDisableCloses')}
+            </p>
+            <p className="text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold leading-relaxed">
+              {t('pw.dialogStaysOpen')}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <button
+            type="button"
+            disabled={savingWalletSwitch}
+            onClick={() => setPendingWalletTarget(null)}
+            className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold cursor-pointer disabled:opacity-50"
+          >
+            {t('pw.cancelBtn')}
+          </button>
+          <button
+            type="button"
+            data-testid="platform-wallet-killswitch-confirm-btn"
+            disabled={savingWalletSwitch}
+            onClick={handleConfirmWalletSwitch}
+            className={`px-4 py-2 rounded-xl text-white font-extrabold cursor-pointer disabled:opacity-50 ${
+              pendingWalletTarget
+                ? 'bg-emerald-600 hover:bg-emerald-700'
+                : 'bg-rose-600 hover:bg-rose-700'
+            }`}
+          >
+            {t('pw.confirmBtn')}
+          </button>
+        </div>
+      </AccessibleModalShell>
     </div>
   );
 };

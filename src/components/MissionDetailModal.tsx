@@ -20,6 +20,8 @@ import { missionService } from '../services/missionService';
 import { dataService } from '../services/dataService';
 import { marketingService } from '../services/marketingService';
 import { useModalEscape } from '../hooks/useModalEscape';
+import { useBrand } from '../context/BrandContext';
+import { useLanguage } from '../context/LanguageContext';
 
 interface MissionDetailModalProps {
   mission: Mission;
@@ -38,6 +40,8 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
   onOpenWallet,
   onSuccessSubmit,
 }) => {
+  const { platformWalletEnabled } = useBrand();
+  const { t } = useLanguage();
   const [proofLink, setProofLink] = useState('');
   const [proofNote, setProofNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -363,7 +367,7 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
                 </div>
               )}
 
-              {mission.reward_type === 'WALLET_BALANCE' && (
+              {platformWalletEnabled && mission.reward_type === 'WALLET_BALANCE' && (
                 <div className="mt-3 p-3.5 rounded-xl bg-card border border-emerald-500/40 text-center max-w-md mx-auto space-y-2">
                   <span className="text-xs text-muted-foreground block">Số dư đã được cộng vào tài khoản:</span>
                   <span className="text-lg sm:text-xl font-mono font-bold text-emerald-400 block">
@@ -376,6 +380,11 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
                   >
                     Xem lịch sử ví & số dư $\to$
                   </button>
+                </div>
+              )}
+              {!platformWalletEnabled && mission.reward_type === 'WALLET_BALANCE' && (
+                <div className="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-center max-w-md mx-auto text-xs font-semibold text-amber-400">
+                  {t('pw.pausedTitle')}
                 </div>
               )}
             </div>

@@ -23,6 +23,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
 
 interface InterShopAffiliateModuleProps {
   onShowToast?: (
@@ -175,6 +176,7 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
   onShowToast,
 }) => {
   const { t, language } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
   const locale = language === 'en' ? 'en-US' : 'vi-VN';
 
   const [activeTab, setActiveTab] = useState<SubTab>('partnerships');
@@ -640,6 +642,12 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
 
   return (
     <div className="space-y-4 w-full max-w-full overflow-x-hidden">
+      {!platformWalletEnabled && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-950/35 px-4 py-3 text-xs font-medium text-amber-900 dark:text-amber-200">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" aria-hidden="true" />
+          <span>{t('pw.adminBannerOff')}</span>
+        </div>
+      )}
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">

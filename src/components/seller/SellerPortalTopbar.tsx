@@ -15,6 +15,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
 import { formatCore } from '../../utils/textUtils';
 import {
   type SellerSubRole,
@@ -35,6 +36,8 @@ interface SellerPortalTopbarProps {
   currentUser: any;
   subRole: SellerSubRole;
   sepaySummary: SellerSepayTopbarSummary | null;
+  momoActive?: boolean;
+  platformWalletEnabled?: boolean;
   palette: ThemePresetPalette;
   isDarkMode: boolean;
   allowDarkMode: boolean;
@@ -52,6 +55,8 @@ export const SellerPortalTopbar: React.FC<SellerPortalTopbarProps> = ({
   currentUser,
   subRole,
   sepaySummary,
+  momoActive = false,
+  platformWalletEnabled: platformWalletProp,
   palette,
   isDarkMode,
   allowDarkMode,
@@ -64,6 +69,8 @@ export const SellerPortalTopbar: React.FC<SellerPortalTopbarProps> = ({
   onLogout,
 }) => {
   const { t, language } = useLanguage();
+  const { platformWalletEnabled: brandWalletEnabled } = useBrand();
+  const isPlatformWalletOn = platformWalletProp ?? brandWalletEnabled;
   const isEn = language === 'en';
 
   const statusTone =
@@ -97,6 +104,18 @@ export const SellerPortalTopbar: React.FC<SellerPortalTopbarProps> = ({
         label: t('sellerPortal.topbar.sepayOnline'),
         cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30',
         dot: 'bg-emerald-500',
+      }
+    : !isPlatformWalletOn && momoActive
+    ? {
+        label: t('sellerMomo.tabLabel'),
+        cls: 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200 dark:bg-fuchsia-500/15 dark:text-fuchsia-300 dark:border-fuchsia-500/30',
+        dot: 'bg-fuchsia-500',
+      }
+    : !isPlatformWalletOn
+    ? {
+        label: t('pw.topChipNoGateway'),
+        cls: 'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/35',
+        dot: 'bg-rose-500',
       }
     : {
         label: t('sellerPortal.topbar.sepayCoreOnly'),
@@ -163,21 +182,23 @@ export const SellerPortalTopbar: React.FC<SellerPortalTopbarProps> = ({
         )}
 
         {/* Core Wallet Balance + Quick Topup */}
-        <div className="inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-          <Wallet className={`w-3.5 h-3.5 shrink-0 ${palette.accentTextClass}`} aria-hidden="true" />
-          <span className="text-xs font-bold text-slate-900 dark:text-white whitespace-nowrap">
-            {formatCore(Number(currentUser?.balance || 0))}
-          </span>
-          <button
-            type="button"
-            onClick={onOpenWallet}
-            title={t('sellerPortal.topbar.topupWallet')}
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-white cursor-pointer ${palette.accentBgClass} ${palette.accentBgHoverClass}`}
-          >
-            <PlusCircle className="w-3 h-3" aria-hidden="true" />
-            <span className="hidden sm:inline">{t('sellerPortal.topbar.topupBtn')}</span>
-          </button>
-        </div>
+        {isPlatformWalletOn && (
+          <div className="inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <Wallet className={`w-3.5 h-3.5 shrink-0 ${palette.accentTextClass}`} aria-hidden="true" />
+            <span className="text-xs font-bold text-slate-900 dark:text-white whitespace-nowrap">
+              {formatCore(Number(currentUser?.balance || 0))}
+            </span>
+            <button
+              type="button"
+              onClick={onOpenWallet}
+              title={t('sellerPortal.topbar.topupWallet')}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-white cursor-pointer ${palette.accentBgClass} ${palette.accentBgHoverClass}`}
+            >
+              <PlusCircle className="w-3 h-3" aria-hidden="true" />
+              <span className="hidden sm:inline">{t('sellerPortal.topbar.topupBtn')}</span>
+            </button>
+          </div>
+        )}
 
         {/* Public Storefront link */}
         {publicStoreHref && (

@@ -21,6 +21,7 @@ import {
   Save,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
 import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 
 export interface SellerDealHunterManagerProps {
@@ -111,7 +112,8 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
   sellerSlug,
   onShowToast,
 }) => {
-  const { language } = useLanguage();
+  const { t, language } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
   const isEn = language === 'en';
   const tr = useCallback((vi: string, en: string) => (isEn ? en : vi), [isEn]);
   const formatVnd = useCallback(
@@ -460,7 +462,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
         mech_internal_shop_match: mechanisms.mech_internal_shop_match,
         mech_cross_platform_compare: mechanisms.mech_cross_platform_compare,
         mech_core_cashback:
-          effectiveCredentialMode === 'SELLER_CUSTOM' ? false : mechanisms.mech_core_cashback,
+          !platformWalletEnabled || effectiveCredentialMode === 'SELLER_CUSTOM' ? false : mechanisms.mech_core_cashback,
         mech_hidden_vouchers: mechanisms.mech_hidden_vouchers,
         mech_video_live_deals: mechanisms.mech_video_live_deals,
       };
@@ -979,7 +981,14 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
           </div>
 
           <div className="space-y-2.5">
-            {mechanismList.map((m) => {
+            {!platformWalletEnabled && (
+              <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-500/30 text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                {t('pw.dealHunterCashbackPaused')}
+              </div>
+            )}
+            {mechanismList
+              .filter((m) => platformWalletEnabled || m.key !== 'mech_core_cashback')
+              .map((m) => {
               const lockedByAdmin = isMechanismLockedByAdmin(m.key);
               const lockedByCustomKey =
                 m.key === 'mech_core_cashback' && effectiveCredentialMode === 'SELLER_CUSTOM';
@@ -1079,10 +1088,12 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
-                  {tr(
-                    `Không cần tài khoản Affiliate riêng. Hoa hồng tự chia: Chủ Shop nhận ${effectiveSplit.seller}% (cộng Ví Seller Core), Khách mua nhận ${effectiveSplit.buyer_cashback}% Hoàn Ví Core, Sàn vận hành ${effectiveSplit.platform}%.`,
-                    `Zero API keys required. Revenue split: ${effectiveSplit.seller}% credited to your Seller Core Wallet, ${effectiveSplit.buyer_cashback}% Buyer Core Cashback, ${effectiveSplit.platform}% Platform.`
-                  )}
+                  {platformWalletEnabled
+                    ? tr(
+                        `Không cần tài khoản Affiliate riêng. Hoa hồng tự chia: Chủ Shop nhận ${effectiveSplit.seller}% (cộng Ví Seller Core), Khách mua nhận ${effectiveSplit.buyer_cashback}% Hoàn Ví Core, Sàn vận hành ${effectiveSplit.platform}%.`,
+                        `Zero API keys required. Revenue split: ${effectiveSplit.seller}% credited to your Seller Core Wallet, ${effectiveSplit.buyer_cashback}% Buyer Core Cashback, ${effectiveSplit.platform}% Platform.`
+                      )
+                    : t('pw.dealHunterCashbackPaused')}
                 </p>
               </button>
 

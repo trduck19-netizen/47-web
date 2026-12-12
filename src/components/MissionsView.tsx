@@ -17,6 +17,7 @@ import type { Mission, MissionSubmission } from '../types/mission';
 import type { UserProfile } from '../types/game';
 import { missionService } from '../services/missionService';
 import { MissionDetailModal } from './MissionDetailModal';
+import { useBrand } from '../context/BrandContext';
 
 interface MissionsViewProps {
   currentUser: UserProfile | null;
@@ -31,6 +32,7 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
   onOpenWallet,
   initialMissionId,
 }) => {
+  const { platformWalletEnabled } = useBrand();
   const [missions, setMissions] = useState<Mission[]>(() => {
     if (typeof window === 'undefined') return [];
     try {
@@ -136,6 +138,12 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
   // Filtered Missions
   const filteredMissions = useMemo(() => {
     return missions.filter((m) => {
+      if (!platformWalletEnabled) {
+        const rewardType = String(m.reward_type || '').toUpperCase();
+        if (rewardType === 'WALLET_BALANCE' || rewardType === 'WALLET' || rewardType === 'WALLET_CORE') {
+          return false;
+        }
+      }
       // Search
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -159,7 +167,7 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
 
       return true;
     });
-  }, [missions, searchQuery, activeFilter]);
+  }, [missions, searchQuery, activeFilter, platformWalletEnabled]);
 
   // Calculate statistics
   const totalActiveMissions = missions.filter(

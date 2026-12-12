@@ -35,8 +35,12 @@ import type {
 } from '../../types/mission';
 import { missionService } from '../../services/missionService';
 import { useModalEscape } from '../../hooks/useModalEscape';
+import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
 
 export const MissionsModule: React.FC = () => {
+  const { t } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
   const [activeTab, setActiveTab] = useState<'missions' | 'submissions' | 'pools' | 'ai_keys'>('missions');
   const [isLoading, setIsLoading] = useState(false);
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -557,6 +561,12 @@ export const MissionsModule: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {!platformWalletEnabled && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-950/35 px-4 py-3 text-xs font-medium text-amber-900 dark:text-amber-200">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" aria-hidden="true" />
+          <span>{t('pw.adminMissionWarn')}</span>
+        </div>
+      )}
       {/* Notifications Toast */}
       {notification && (
         <div
@@ -1612,8 +1622,15 @@ export const MissionsModule: React.FC = () => {
                     className="w-full px-3 py-2 rounded-xl bg-card border border-border/80 text-foreground focus:outline-none font-semibold"
                   >
                     <option value="CODE">Mã Giftcode (Kho mã riêng)</option>
-                    <option value="WALLET_BALANCE">Cộng số dư Ví thành viên</option>
+                    <option value="WALLET_BALANCE" disabled={!platformWalletEnabled}>
+                      Cộng số dư Ví thành viên{!platformWalletEnabled ? ` (${t('pw.statusOff')})` : ''}
+                    </option>
                   </select>
+                  {!platformWalletEnabled && (
+                    <p className="mt-1 text-[10px] font-medium text-amber-600 dark:text-amber-300">
+                      {t('pw.adminMissionWarn')}
+                    </p>
+                  )}
                 </div>
 
                 {editingMission.reward_type === 'WALLET_BALANCE' ? (

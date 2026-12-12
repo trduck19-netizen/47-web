@@ -21,6 +21,7 @@ import {
   Search,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
 import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 
 interface SellerTelegramBotManagerProps {
@@ -49,6 +50,7 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
   onShowToast,
 }) => {
   const { t } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
 
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
@@ -68,7 +70,7 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
     sepay_ready: boolean;
     momo_ready: boolean;
     core_wallet_supported: boolean;
-  }>({ sepay_ready: false, momo_ready: false, core_wallet_supported: true });
+  }>({ sepay_ready: false, momo_ready: false, core_wallet_supported: platformWalletEnabled });
 
   const [bot, setBot] = useState<any>(null);
   const [products, setProducts] = useState<BotProductRow[]>([]);
@@ -464,10 +466,20 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
           </div>
         )}
 
-        {!paymentReadiness.sepay_ready && !paymentReadiness.momo_ready && (
+        {(!paymentReadiness.sepay_ready && !paymentReadiness.momo_ready) && (
           <div className="mt-3 p-3 rounded-xl text-xs bg-amber-50 border border-amber-200 text-amber-800 dark:bg-amber-500/10 dark:border-amber-500/30 dark:text-amber-300 flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{t('sellerTelegramBot.noDirectPaymentWarning')}</span>
+            <span>
+              {!platformWalletEnabled || !paymentReadiness.core_wallet_supported
+                ? `${t('sellerTelegramBot.noDirectPaymentWarning')} ${t('pw.botDirectNote')}`
+                : t('sellerTelegramBot.noDirectPaymentWarning')}
+            </span>
+          </div>
+        )}
+        {(!platformWalletEnabled || !paymentReadiness.core_wallet_supported) && (paymentReadiness.sepay_ready || paymentReadiness.momo_ready) && (
+          <div className="mt-3 p-3 rounded-xl text-xs bg-sky-50 border border-sky-200 text-sky-800 dark:bg-sky-500/10 dark:border-sky-500/30 dark:text-sky-300 flex items-start gap-2">
+            <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{t('pw.botDirectNote')}</span>
           </div>
         )}
       </div>

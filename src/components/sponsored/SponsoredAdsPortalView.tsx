@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
+import { mapPlatformWalletErrorCode } from '../../utils/brandRuntime';
 import type { UserProfile } from '../../types/game';
 import {
   compressAdImageToWebp,
@@ -46,7 +47,7 @@ const SponsoredAdsPortalView: React.FC<SponsoredAdsPortalViewProps> = ({
 }) => {
   const { t, language } = useLanguage();
   const numLocale = language === 'en' ? 'en-US' : 'vi-VN';
-  const { brand } = useBrand();
+  const { brand, platformWalletEnabled } = useBrand();
   const unit = brand.coreUnitName || 'Core';
 
   const [publicZones, setPublicZones] = useState<any[]>([]);
@@ -158,6 +159,10 @@ const SponsoredAdsPortalView: React.FC<SponsoredAdsPortalViewProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!platformWalletEnabled) {
+      setErrorMsg(t('pw.errPlatformWalletDisabled'));
+      return;
+    }
     if (!currentUser?.id) {
       onOpenAuth();
       return;
@@ -201,7 +206,7 @@ const SponsoredAdsPortalView: React.FC<SponsoredAdsPortalViewProps> = ({
       });
       const json: any = await res.json().catch(() => ({}));
       if (!res.ok || !json?.success) {
-        setErrorMsg(json?.error || `HTTP ${res.status}`);
+        setErrorMsg(mapPlatformWalletErrorCode(json?.code || json?.error, t, json?.error || `HTTP ${res.status}`));
         return;
       }
       onShowToast(
@@ -264,30 +269,32 @@ const SponsoredAdsPortalView: React.FC<SponsoredAdsPortalViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {currentUser ? (
-            <button
-              type="button"
-              onClick={onOpenWallet}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-[#ee4d2d] font-extrabold text-xs shadow-sm hover:bg-orange-50 cursor-pointer"
-            >
-              <Wallet className="w-4 h-4" aria-hidden="true" />
-              <span>
-                {t('sponsored.portal.topupCoreBtn', {
-                  balance: Number(mySnapshot?.member?.balance_core ?? currentUser.wallet_balance ?? 0).toLocaleString(numLocale),
-                  unit,
-                })}
-              </span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onOpenAuth}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-[#ee4d2d] font-extrabold text-xs shadow-sm hover:bg-orange-50 cursor-pointer"
-            >
-              <LogIn className="w-4 h-4" aria-hidden="true" />
-              <span>{t('sponsored.portal.loginToBookBtn')}</span>
-            </button>
-          )}
+          {platformWalletEnabled ? (
+            currentUser ? (
+              <button
+                type="button"
+                onClick={onOpenWallet}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-[#ee4d2d] font-extrabold text-xs shadow-sm hover:bg-orange-50 cursor-pointer"
+              >
+                <Wallet className="w-4 h-4" aria-hidden="true" />
+                <span>
+                  {t('sponsored.portal.topupCoreBtn', {
+                    balance: Number(mySnapshot?.member?.balance_core ?? currentUser.wallet_balance ?? 0).toLocaleString(numLocale),
+                    unit,
+                  })}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-[#ee4d2d] font-extrabold text-xs shadow-sm hover:bg-orange-50 cursor-pointer"
+              >
+                <LogIn className="w-4 h-4" aria-hidden="true" />
+                <span>{t('sponsored.portal.loginToBookBtn')}</span>
+              </button>
+            )
+          ) : null}
           <button
             type="button"
             onClick={onOpenSellerSponsored}
@@ -298,6 +305,16 @@ const SponsoredAdsPortalView: React.FC<SponsoredAdsPortalViewProps> = ({
           </button>
         </div>
       </div>
+
+      {!platformWalletEnabled && (
+        <div className="rounded-2xl border border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-950/30 p-4 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+          <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="space-y-0.5">
+            <div className="font-extrabold">{t('pw.pausedTitle')}</div>
+            <p className="m-0 text-[11px] opacity-90">{t('pw.pausedDesc')}</p>
+          </div>
+        </div>
+      )}
 
       {/* 3 Zones Public Pricing & Availability Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -541,7 +558,7 @@ const SponsoredAdsPortalView: React.FC<SponsoredAdsPortalViewProps> = ({
             </div>
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || !platformWalletEnabled}
               className="px-5 py-2.5 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-extrabold text-xs shadow-sm cursor-pointer disabled:opacity-50"
             >
               {currentUser

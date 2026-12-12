@@ -21,6 +21,8 @@ import { growthService, DEFAULT_WHEEL_SLICES } from '../services/growthService';
 import type { WheelSlice, GrowthConfig, UserGrowthData } from '../types/growth';
 import type { UserProfile } from '../types/game';
 import { formatCore } from '../utils/textUtils';
+import { useBrand } from '../context/BrandContext';
+import { useLanguage } from '../context/LanguageContext';
 
 interface LuckyWheelSectionProps {
   onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -43,6 +45,8 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
   subtitle,
   themeContext = 'giveaway',
 }) => {
+  const { platformWalletEnabled } = useBrand();
+  const { t } = useLanguage();
   const [config, setConfig] = useState<GrowthConfig>(() => growthService.getConfig());
   const [growthData, setGrowthData] = useState<UserGrowthData>(() =>
     growthService.getUserGrowthData(currentUser?.id || 'guest_user')
@@ -140,6 +144,10 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
   }, [config.slices]);
 
   const handleSpinClick = (useCore: boolean = false) => {
+    if (useCore && !platformWalletEnabled) {
+      onShowToast(t('pw.pausedTitle'), t('pw.pausedDesc'), 'info');
+      return;
+    }
     if (!currentUser) {
       onOpenAuth();
       return;
@@ -231,20 +239,24 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
               </div>
             </div>
 
-            <div className="p-3 rounded-2xl bg-[#0c182c] border border-blue-500/30 text-center shadow-md">
-              <span className="text-[10px] text-blue-300 uppercase font-bold block mb-0.5">Số Dư Ví</span>
-              <div className="flex items-center justify-center gap-1">
-                <Coins className="w-4 h-4 text-emerald-400" />
-                <span className="text-sm font-extrabold font-mono text-emerald-300">{formatCore(userBalance)}</span>
-              </div>
-            </div>
+            {platformWalletEnabled && (
+              <>
+                <div className="p-3 rounded-2xl bg-[#0c182c] border border-blue-500/30 text-center shadow-md">
+                  <span className="text-[10px] text-blue-300 uppercase font-bold block mb-0.5">Số Dư Ví</span>
+                  <div className="flex items-center justify-center gap-1">
+                    <Coins className="w-4 h-4 text-emerald-400" />
+                    <span className="text-sm font-extrabold font-mono text-emerald-300">{formatCore(userBalance)}</span>
+                  </div>
+                </div>
 
-            <div className="col-span-2 sm:col-span-1 p-3 rounded-2xl bg-[#0c182c] border border-blue-500/30 text-center shadow-md">
-              <span className="text-[10px] text-blue-300 uppercase font-bold block mb-0.5">Giá Quay Core</span>
-              <span className="text-sm font-extrabold font-mono text-purple-300">
-                {spinCost > 0 ? `${spinCost.toLocaleString('vi-VN')}đ` : 'Miễn phí'}
-              </span>
-            </div>
+                <div className="col-span-2 sm:col-span-1 p-3 rounded-2xl bg-[#0c182c] border border-blue-500/30 text-center shadow-md">
+                  <span className="text-[10px] text-blue-300 uppercase font-bold block mb-0.5">Giá Quay Core</span>
+                  <span className="text-sm font-extrabold font-mono text-purple-300">
+                    {spinCost > 0 ? `${spinCost.toLocaleString('vi-VN')}đ` : 'Miễn phí'}
+                  </span>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -274,7 +286,7 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
             <button
               type="button"
               disabled={isSpinning}
-              onClick={() => handleSpinClick(freeSpins <= 0 && spinCost > 0)}
+              onClick={() => handleSpinClick(platformWalletEnabled && freeSpins <= 0 && spinCost > 0)}
               className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 border-amber-300 shadow-2xl flex flex-col items-center justify-center font-display font-extrabold text-xs sm:text-sm text-white uppercase transition-transform active:scale-90 cursor-pointer ${
                 isSpinning
                   ? 'bg-slate-700 opacity-80 cursor-not-allowed'
@@ -298,7 +310,7 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
                 <Dices className="w-5 h-5" />
                 <span>QUAY MIỄN PHÍ ({freeSpins} LƯỢT CÒN)</span>
               </button>
-            ) : spinCost > 0 ? (
+            ) : platformWalletEnabled && spinCost > 0 ? (
               <button
                 type="button"
                 disabled={isSpinning}
@@ -308,6 +320,10 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
                 <Coins className="w-5 h-5 text-amber-300" />
                 <span>QUAY BẰNG CORE ({spinCost.toLocaleString('vi-VN')}đ / LƯỢT)</span>
               </button>
+            ) : !platformWalletEnabled && spinCost > 0 ? (
+              <div className="w-full py-2.5 px-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 font-semibold text-xs text-center">
+                {t('pw.pausedTitle')}
+              </div>
             ) : (
               <button
                 type="button"
@@ -322,7 +338,7 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
 
             {/* Sub Action Links */}
             <div className="flex items-center justify-between text-xs pt-1 px-1 text-slate-400">
-              {onOpenWallet ? (
+              {platformWalletEnabled && onOpenWallet ? (
                 <button
                   type="button"
                   onClick={onOpenWallet}

@@ -3,15 +3,20 @@ import {
   BRAND_STORAGE_CACHE_KEY,
   BRAND_UPDATED_EVENT,
   DEFAULT_BRAND_IDENTITY,
+  PLATFORM_WALLET_UPDATED_EVENT,
   type BrandIdentityConfig,
   getActiveBrandIdentity,
+  getActivePlatformWalletEnabled,
   reloadBrandFromStorage,
   setActiveBrandIdentity,
+  setActivePlatformWalletEnabled,
 } from '../utils/brandRuntime';
 import { broadcastCrossTabEvent, subscribeCrossTabEvents } from '../utils/crossTabSync';
 
 interface BrandContextValue {
   brand: BrandIdentityConfig;
+  platformWalletEnabled: boolean;
+  setPlatformWalletEnabledLocal: (enabled: boolean, broadcast?: boolean) => boolean;
   updateBrandLocal: (next: Partial<BrandIdentityConfig>, broadcast?: boolean) => BrandIdentityConfig;
   refreshBrandFromServer: (forceFresh?: boolean) => Promise<BrandIdentityConfig>;
   isRefreshing: boolean;
@@ -46,7 +51,25 @@ function applyBrandDocumentAssets(brand: BrandIdentityConfig) {
 
 export const BrandProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [brand, setBrandState] = useState<BrandIdentityConfig>(() => getActiveBrandIdentity());
+  const [platformWalletEnabled, setPlatformWalletEnabledState] = useState<boolean>(() =>
+    getActivePlatformWalletEnabled()
+  );
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const setPlatformWalletEnabledLocal = useCallback(
+    (enabled: boolean, broadcast = false): boolean => {
+      const normalized = setActivePlatformWalletEnabled(enabled, { emitEvent: true });
+      setPlatformWalletEnabledState(normalized);
+      if (broadcast) {
+        const currentBrand = getActiveBrandIdentity();
+        broadcastCrossTabEvent('BRAND_UPDATED', {
+          brand: { ...currentBrand, __platformWalletEnabled: normalized } as any,
+        });
+      }
+      return normalized;
+    },
+    []
+  );
 
   const updateBrandLocal = useCallback(
     (next: Partial<BrandIdentityConfig>, broadcast = false): BrandIdentityConfig => {
@@ -54,7 +77,9 @@ export const BrandProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       setBrandState(updated);
       applyBrandDocumentAssets(updated);
       if (broadcast) {
-        broadcastCrossTabEvent('BRAND_UPDATED', { brand: updated });
+        broadcastCrossTabEvent('BRAND_UPDATED', {
+          brand: { ...updated, __platformWalletEnabled: getActivePlatformWalletEnabled() } as any,
+        });
       }
       return updated;
     },
@@ -68,6 +93,12 @@ export const BrandProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const res = await fetch(url, { cache: forceFresh ? 'no-store' : 'default' });
       if (res.ok) {
         const data: any = await res.json();
+        if (data?.features && typeof data.features.platform_wallet_enabled === 'boolean') {
+          const nextWalletFlag = setActivePlatformWalletEnabled(data.features.platform_wallet_enabled, {
+            emitEvent: true,
+          });
+          setPlatformWalletEnabledState(nextWalletFlag);
+        }
         if (data?.success && data?.brand) {
           const updated = setActiveBrandIdentity(data.brand, { persist: true, emitEvent: true });
           setBrandState(updated);
@@ -101,6 +132,15 @@ export const BrandProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     };
 
+    const onPlatformWalletUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail;
+      if (detail && typeof detail.platformWalletEnabled === 'boolean') {
+        setPlatformWalletEnabledState(detail.platformWalletEnabled === true);
+      } else {
+        setPlatformWalletEnabledState(getActivePlatformWalletEnabled());
+      }
+    };
+
     const onLegacyContentUpdated = () => {
       const reloaded = reloadBrandFromStorage();
       setBrandState(reloaded);
@@ -120,18 +160,26 @@ export const BrandProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
     const unsubCrossTab = subscribeCrossTabEvents((ev) => {
       if (ev.type === 'BRAND_UPDATED' && ev.brand) {
+        if (typeof (ev.brand as any).__platformWalletEnabled === 'boolean') {
+          const nextFlag = setActivePlatformWalletEnabled((ev.brand as any).__platformWalletEnabled, {
+            emitEvent: true,
+          });
+          setPlatformWalletEnabledState(nextFlag);
+        }
         const updated = setActiveBrandIdentity(ev.brand, { persist: true, emitEvent: true });
         setBrandState(updated);
       }
     });
 
     window.addEventListener(BRAND_UPDATED_EVENT, onBrandUpdated);
+    window.addEventListener(PLATFORM_WALLET_UPDATED_EVENT, onPlatformWalletUpdated);
     window.addEventListener('pine_admin_content_updated', onLegacyContentUpdated);
     window.addEventListener('storage', onStorage);
 
     return () => {
       unsubCrossTab();
       window.removeEventListener(BRAND_UPDATED_EVENT, onBrandUpdated);
+      window.removeEventListener(PLATFORM_WALLET_UPDATED_EVENT, onPlatformWalletUpdated);
       window.removeEventListener('pine_admin_content_updated', onLegacyContentUpdated);
       window.removeEventListener('storage', onStorage);
     };
@@ -140,11 +188,13 @@ export const BrandProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const value = useMemo(
     () => ({
       brand,
+      platformWalletEnabled,
+      setPlatformWalletEnabledLocal,
       updateBrandLocal,
       refreshBrandFromServer,
       isRefreshing,
     }),
-    [brand, updateBrandLocal, refreshBrandFromServer, isRefreshing]
+    [brand, platformWalletEnabled, setPlatformWalletEnabledLocal, updateBrandLocal, refreshBrandFromServer, isRefreshing]
   );
 
   return <BrandContext.Provider value={value}>{children}</BrandContext.Provider>;
@@ -155,6 +205,8 @@ export function useBrand(): BrandContextValue {
   if (!ctx) {
     return {
       brand: getActiveBrandIdentity() || DEFAULT_BRAND_IDENTITY,
+      platformWalletEnabled: getActivePlatformWalletEnabled(),
+      setPlatformWalletEnabledLocal: (enabled) => setActivePlatformWalletEnabled(enabled),
       updateBrandLocal: (next) => setActiveBrandIdentity(next),
       refreshBrandFromServer: async () => getActiveBrandIdentity(),
       isRefreshing: false,

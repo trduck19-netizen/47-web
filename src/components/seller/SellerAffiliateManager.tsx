@@ -22,6 +22,8 @@ import {
   RotateCcw,
   Power,
 } from 'lucide-react';
+import { useBrand } from '../../context/BrandContext';
+import { mapPlatformWalletErrorCode } from '../../utils/brandRuntime';
 
 interface SellerAffiliateManagerProps {
   getHeaders: () => Record<string, string>;
@@ -92,6 +94,7 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
   t,
   fetchProducts,
 }) => {
+  const { platformWalletEnabled } = useBrand();
   const locale = isEn ? 'en-US' : 'vi-VN';
   const getHeadersRef = useRef(getHeaders);
   getHeadersRef.current = getHeaders;
@@ -276,7 +279,9 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
       if (data?.success) {
         setSupplierCatalog(Array.isArray(data.products) ? data.products : []);
       } else {
-        setErrorMsg(data?.error || t('sellerAffiliate.actionFailed'));
+        setErrorMsg(
+          mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || t('sellerAffiliate.actionFailed'))
+        );
       }
     } catch {
       setErrorMsg(t('sellerAffiliate.networkError'));
@@ -351,7 +356,9 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
         await fetchRequestsAll();
         await fetchPartners();
       } else {
-        setErrorMsg(data?.error || t('sellerAffiliate.actionFailed'));
+        setErrorMsg(
+          mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || t('sellerAffiliate.actionFailed'))
+        );
       }
     } catch {
       setErrorMsg(t('sellerAffiliate.networkError'));
@@ -374,7 +381,9 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
         setSuccessMsg(data.message || t('sellerAffiliate.statusRejected'));
         await fetchRequestsAll();
       } else {
-        setErrorMsg(data?.error || t('sellerAffiliate.actionFailed'));
+        setErrorMsg(
+          mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || t('sellerAffiliate.actionFailed'))
+        );
       }
     } catch {
       setErrorMsg(t('sellerAffiliate.networkError'));
@@ -399,7 +408,9 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
         await fetchPartners();
         await fetchRequestsAll();
       } else {
-        setErrorMsg(data?.error || t('sellerAffiliate.actionFailed'));
+        setErrorMsg(
+          mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || t('sellerAffiliate.actionFailed'))
+        );
       }
     } catch {
       setErrorMsg(t('sellerAffiliate.networkError'));
@@ -430,7 +441,9 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
         setRequestNoteInput('');
         await fetchRequestsAll();
       } else {
-        setErrorMsg(data?.error || t('sellerAffiliate.actionFailed'));
+        setErrorMsg(
+          mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || t('sellerAffiliate.actionFailed'))
+        );
       }
     } catch {
       setErrorMsg(t('sellerAffiliate.networkError'));
@@ -552,7 +565,9 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
         await fetchListings();
         fetchProducts();
       } else {
-        setErrorMsg(data?.error || t('sellerAffiliate.actionFailed'));
+        setErrorMsg(
+          mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || t('sellerAffiliate.actionFailed'))
+        );
       }
     } catch {
       setErrorMsg(t('sellerAffiliate.networkError'));
@@ -657,7 +672,9 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
         }
         await fetchWebhooks();
       } else {
-        setErrorMsg(data?.error || t('sellerAffiliate.actionFailed'));
+        setErrorMsg(
+          mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || t('sellerAffiliate.actionFailed'))
+        );
       }
     } catch {
       setErrorMsg(t('sellerAffiliate.networkError'));
@@ -863,6 +880,16 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
               {t('sellerAffiliate.resellerTab')}
             </button>
           )}
+        </div>
+      )}
+
+      {!platformWalletEnabled && (
+        <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-500/35 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
+          <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <div className="space-y-0.5">
+            <div className="font-extrabold">{t('pw.pausedTitle')}</div>
+            <p className="text-[11px] leading-relaxed">{t('pw.sellerPausedTab')}</p>
+          </div>
         </div>
       )}
 
@@ -2455,7 +2482,9 @@ export const ResellSettingsModal: React.FC<{
         onSuccess();
         onClose();
       } else {
-        setErrorMsg(data?.error || t('sellerAffiliate.actionFailed'));
+        setErrorMsg(
+          mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || t('sellerAffiliate.actionFailed'))
+        );
       }
     } catch {
       setErrorMsg(t('sellerAffiliate.networkError'));

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Package, Check, AlertCircle, X, Plus, Minus } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
+import { mapPlatformWalletErrorCode } from '../../utils/brandRuntime';
 import { getStorefrontLocaleTag, pickBilingualRecordField } from '../../i18n/storefrontMultilangText';
 import { useModalEscape } from '../../hooks/useModalEscape';
 import {
@@ -23,6 +25,7 @@ export const PickBundleModal: React.FC<PickBundleModalProps> = ({
   onOrderCreated,
 }) => {
   const { t, language } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
   const isNonVi = language !== 'vi';
   const localeTag = getStorefrontLocaleTag(language);
 
@@ -95,7 +98,13 @@ export const PickBundleModal: React.FC<PickBundleModalProps> = ({
     } else if (res.code === 'FEATURE_DISABLED') {
       setErrorMsg(t('digitalFeatures.bundle.featureDisabledError'));
     } else {
-      setErrorMsg((isNonVi && res.error_en) || res.error || t('digitalFeatures.bundle.stalePriceError'));
+      setErrorMsg(
+        mapPlatformWalletErrorCode(
+          res.code || res.error,
+          t,
+          (isNonVi && res.error_en) || res.error || t('digitalFeatures.bundle.stalePriceError')
+        )
+      );
     }
     setQuoting(false);
   };
@@ -104,7 +113,12 @@ export const PickBundleModal: React.FC<PickBundleModalProps> = ({
     if (!quote?.quote_id) return;
     setCheckingOut(true);
     setErrorMsg('');
-    const res = await createOrderFromBundleQuote(quote.quote_id, 'CORE');
+    const preferredPayment = platformWalletEnabled
+      ? 'CORE'
+      : activeBundle?.momo_allowed && !activeBundle?.qr_allowed
+        ? 'MOMO'
+        : 'QR';
+    const res = await createOrderFromBundleQuote(quote.quote_id, preferredPayment as any);
     if (res.ok) {
       setSuccessMsg(t('digitalFeatures.bundle.orderCreatedSuccess'));
       onOrderCreated?.(res.data);
@@ -121,7 +135,13 @@ export const PickBundleModal: React.FC<PickBundleModalProps> = ({
       setErrorMsg((isNonVi && res.error_en) || res.error || t('digitalFeatures.bundle.stalePriceError'));
       setQuote(null);
     } else {
-      setErrorMsg((isNonVi && res.error_en) || res.error || t('digitalFeatures.bundle.stalePriceError'));
+      setErrorMsg(
+        mapPlatformWalletErrorCode(
+          res.code || res.error,
+          t,
+          (isNonVi && res.error_en) || res.error || t('digitalFeatures.bundle.stalePriceError')
+        )
+      );
     }
     setCheckingOut(false);
   };

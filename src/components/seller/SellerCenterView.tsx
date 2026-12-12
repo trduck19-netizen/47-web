@@ -47,7 +47,8 @@ import {
   Link2,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
-import { getActiveBrandIdentity } from '../../utils/brandRuntime';
+import { useBrand } from '../../context/BrandContext';
+import { getActiveBrandIdentity, mapPlatformWalletErrorCode } from '../../utils/brandRuntime';
 import { formatCore } from '../../utils/textUtils';
 import { resolveProductCoverImage, PHYSICAL_DEFAULT_IMAGE_URL } from '../../utils/safeImageUrl';
 import { Game } from '../../types/game';
@@ -112,8 +113,11 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   onUnreadMessagesChanged,
 }) => {
   const { t, language } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
   const isEn = language === 'en';
   const currentUserId = currentUser?.id ? String(currentUser.id) : '';
+  const [momoActive, setMomoActive] = useState<boolean>(false);
+  const [momoStatusChecked, setMomoStatusChecked] = useState<boolean>(false);
   const hasBootstrap = Boolean(initialBootstrap && !initialBootstrap.loading);
   const [loading, setLoading] = useState<boolean>(() => (hasBootstrap ? false : true));
   const [sellerData, setSellerData] = useState<any>(() => (hasBootstrap ? initialBootstrap?.seller || null : null));
@@ -450,6 +454,34 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     setLifecycle(null);
     fetchSellerInfo(false);
   }, [currentUserId]);
+
+  useEffect(() => {
+    if (!currentUserId || !sellerData?.id) {
+      setMomoActive(false);
+      setMomoStatusChecked(false);
+      return;
+    }
+    let active = true;
+    fetch('/api/seller/momo', {
+      headers: getHeaders(),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: any) => {
+        if (!active) return;
+        if (d?.success) {
+          setMomoActive(Boolean(d?.config?.is_active));
+        }
+        setMomoStatusChecked(true);
+      })
+      .catch(() => {
+        if (active) setMomoStatusChecked(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentUserId, sellerData?.id, activeTab]);
 
   // Đồng bộ snapshot trạng thái gian hàng lên SellerPortalApp (CHỈ phát khi đã xong loading để tuyệt đối không gây vòng lặp remount!)
   useEffect(() => {
@@ -1048,7 +1080,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         fetchOrders();
         fetchSellerInfo();
       } else {
-        setErrorMsg(data.error || (isEn ? 'Action failed.' : 'Xử lý thất bại.'));
+        setErrorMsg(mapPlatformWalletErrorCode(data.code || data.error, t, data.error || (isEn ? 'Action failed.' : 'Xử lý thất bại.')));
       }
     } catch {
       setErrorMsg(isEn ? 'Cannot connect to server.' : 'Lỗi kết nối máy chủ.');
@@ -1747,6 +1779,36 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       {/* Tab 1: Dashboard (§4) — Executive Merchant Overview */}
       {activeTab === 'dashboard' && stats && (
         <div className="space-y-5">
+          {!platformWalletEnabled &&
+            sepaySummary &&
+            !sepaySummary.is_enabled &&
+            momoStatusChecked &&
+            !momoActive && (
+              <div
+                data-testid="seller-no-gateway-blocker"
+                className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/35 border-2 border-rose-300 dark:border-rose-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="text-xs sm:text-sm font-extrabold text-rose-900 dark:text-rose-200">
+                      {t('pw.dashBlockerTitle')}
+                    </div>
+                    <p className="text-[11px] text-rose-800 dark:text-rose-300 leading-relaxed">
+                      {t('pw.dashBlockerDesc')}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('sepay')}
+                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shrink-0 cursor-pointer shadow-sm"
+                >
+                  {t('pw.dashBlockerBtn')}
+                </button>
+              </div>
+            )}
+
           {/* Lifecycle & Quota Status Banner */}
           <div
             data-testid="seller-dashboard-lifecycle-banner"
@@ -3048,6 +3110,22 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       {/* Tab 5: Tài Chính & Rút Tiền (Giai đoạn 2) */}
       {activeTab === 'finance' && (
         <div className="space-y-6">
+          {!platformWalletEnabled && (
+            <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-500/35 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <div className="font-extrabold">{t('pw.pausedTitle')}</div>
+                <p className="text-[11px] leading-relaxed">
+                  {Number(financeData?.balances?.held_core ?? sellerData?.pending_balance_core ?? 0) +
+                    Number(financeData?.balances?.available_core ?? sellerData?.available_balance_core ?? 0) >
+                  0
+                    ? t('pw.financeWindDownNote')
+                    : t('pw.sellerPausedTab')}
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* 3 Ngăn số dư */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-5 rounded-2xl bg-card border border-border">
@@ -3979,33 +4057,53 @@ const data = await res.json();`}
             </div>
 
             <form onSubmit={handleResolveOrder} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-semibold mb-1.5">{isEn ? 'Select Resolution Option:' : 'Chọn Phương Án Xử Lý:'}</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setResolveType('REPLACE_CODE')}
-                    className={`p-3 rounded-xl border text-center font-bold ${
-                      resolveType === 'REPLACE_CODE'
-                        ? 'bg-primary/10 border-primary text-primary'
-                        : 'border-border bg-background'
-                    }`}
-                  >
-                    {isEn ? 'Auto Replace With New Code' : 'Đổi Mã Mới Tự Động'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setResolveType('REFUND_CORE')}
-                    className={`p-3 rounded-xl border text-center font-bold ${
-                      resolveType === 'REFUND_CORE'
-                        ? 'bg-destructive/10 border-destructive text-destructive'
-                        : 'border-border bg-background'
-                    }`}
-                  >
-                    {isEn ? `Refund Core (${resolvingOrder.price_core} Core)` : `Hoàn Trả Core (${resolvingOrder.price_core} Core)`}
-                  </button>
-                </div>
-              </div>
+              {(() => {
+                const payChannelUpper = String(
+                  resolvingOrder.payment_channel || resolvingOrder.payment_method || ''
+                ).toUpperCase();
+                const isDirectGatewayOrder =
+                  payChannelUpper.includes('DIRECT_SEPAY') ||
+                  payChannelUpper.includes('DIRECT_MOMO') ||
+                  payChannelUpper.includes('QR_SEPAY') ||
+                  payChannelUpper.includes('MOMO');
+                const hideRefundCore = !platformWalletEnabled && isDirectGatewayOrder;
+                return (
+                  <div className="space-y-1.5">
+                    <label className="block font-semibold">{isEn ? 'Select Resolution Option:' : 'Chọn Phương Án Xử Lý:'}</label>
+                    <div className={`grid ${hideRefundCore ? 'grid-cols-1' : 'grid-cols-2'} gap-2`}>
+                      <button
+                        type="button"
+                        onClick={() => setResolveType('REPLACE_CODE')}
+                        className={`p-3 rounded-xl border text-center font-bold ${
+                          resolveType === 'REPLACE_CODE'
+                            ? 'bg-primary/10 border-primary text-primary'
+                            : 'border-border bg-background'
+                        }`}
+                      >
+                        {isEn ? 'Auto Replace With New Code' : 'Đổi Mã Mới Tự Động'}
+                      </button>
+                      {!hideRefundCore && (
+                        <button
+                          type="button"
+                          onClick={() => setResolveType('REFUND_CORE')}
+                          className={`p-3 rounded-xl border text-center font-bold ${
+                            resolveType === 'REFUND_CORE'
+                              ? 'bg-destructive/10 border-destructive text-destructive'
+                              : 'border-border bg-background'
+                          }`}
+                        >
+                          {isEn ? `Refund Core (${resolvingOrder.price_core} Core)` : `Hoàn Trả Core (${resolvingOrder.price_core} Core)`}
+                        </button>
+                      )}
+                    </div>
+                    {hideRefundCore && (
+                      <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
+                        {t('pw.disputeNoRefundCore')}
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
 
               <div>
                 <label className="block font-semibold mb-1">{isEn ? 'Response Note to Buyer' : 'Ghi Chú Phản Hồi Cho Khách'}</label>

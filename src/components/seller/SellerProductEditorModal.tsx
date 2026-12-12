@@ -73,7 +73,6 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
   const [widthCm, setWidthCm] = useState<string>('15');
   const [heightCm, setHeightCm] = useState<string>('10');
   const [warehouseAddress, setWarehouseAddress] = useState<string>('');
-  const [codAllowed, setCodAllowed] = useState<boolean>(true);
   const [warrantyHours, setWarrantyHours] = useState<number>(24);
   const [lowStockThreshold, setLowStockThreshold] = useState<number>(2);
   const [webhookUrl, setWebhookUrl] = useState<string>('');
@@ -143,7 +142,6 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       setWarehouseAddress(
         p.warehouse_address || t('sellerProductEditor.defaultWarehouse')
       );
-      setCodAllowed(Boolean(p.cod_allowed ?? true));
       setWarrantyHours(Number(p.warranty_hours || 24));
       setLowStockThreshold(Number(p.low_stock_threshold || 2));
       setWebhookUrl(p.webhook_url || '');
@@ -184,7 +182,6 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       setWidthCm('15');
       setHeightCm('10');
       setWarehouseAddress(t('sellerProductEditor.defaultWarehouse'));
-      setCodAllowed(true);
       setWarrantyHours(24);
       setLowStockThreshold(2);
       setWebhookUrl('');
@@ -315,7 +312,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
         payload.width_cm = Math.max(1, parseInt(widthCm, 10) || 10);
         payload.height_cm = Math.max(1, parseInt(heightCm, 10) || 10);
         payload.warehouse_address = warehouseAddress.trim();
-        payload.cod_allowed = codAllowed;
+        payload.cod_allowed = false;
       } else if (fulfillmentMode === 'MANUAL_SERVICE') {
         payload.stock_quantity = Math.max(0, parseInt(stockQuantity, 10) || 0);
         payload.delivery_type = 'MANUAL';
@@ -799,16 +796,21 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                         className="w-full px-3 py-2 rounded-xl border border-border bg-background"
                       />
                     </div>
-                    <div className="pt-4">
-                      <label className="inline-flex items-center gap-2 cursor-pointer font-semibold">
+                    <div className="pt-4 space-y-1">
+                      <label className="inline-flex items-center gap-2 cursor-not-allowed font-semibold text-muted-foreground opacity-80">
                         <input
                           type="checkbox"
-                          checked={codAllowed}
-                          onChange={(e) => setCodAllowed(e.target.checked)}
-                          className="w-4 h-4 rounded text-primary"
+                          checked={false}
+                          disabled
+                          readOnly
+                          className="w-4 h-4 rounded text-primary cursor-not-allowed"
                         />
                         <span>{t('sellerProductEditor.codAllowedLabel')}</span>
+                        <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
+                          {t('pw.comingSoon')}
+                        </span>
                       </label>
+                      <p className="text-[10px] text-muted-foreground leading-snug">{t('pw.codDisabledHint')}</p>
                     </div>
                   </div>
                 </div>

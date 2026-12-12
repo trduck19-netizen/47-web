@@ -15,6 +15,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
 import { useModalEscape } from '../../hooks/useModalEscape';
 
 const AdminDailyBillingSubPanel = React.lazy(() => import('./AdminDailyBillingSubPanel'));
@@ -28,6 +29,7 @@ interface SellerSepayGatewayModuleProps {
 
 export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> = ({ onShowToast }) => {
   const { t } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
   const [loading, setLoading] = useState<boolean>(true);
   const [savingPolicy, setSavingPolicy] = useState<boolean>(false);
   const [lockingId, setLockingId] = useState<string | null>(null);
@@ -215,6 +217,18 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
   return (
     <div className="space-y-5">
       {adminGatewaySwitcher}
+      {!platformWalletEnabled && (
+        <div
+          className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs font-medium ${
+            feePct > 0
+              ? 'border-rose-300 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-950/35 text-rose-900 dark:text-rose-200'
+              : 'border-amber-300 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200'
+          }`}
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{t('pw.adminSepayFeeWarn')}</span>
+        </div>
+      )}
       {/* Header + 4 KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="p-4 rounded-2xl bg-card border border-border">

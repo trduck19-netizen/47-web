@@ -578,7 +578,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   };
 
   // White-Label Customizable Shop Brand from BrandContext SSOT
-  const { brand: activeBrand } = useBrand();
+  const { brand: activeBrand, platformWalletEnabled } = useBrand();
   const shopBrand = useMemo(() => {
     const rawLogo = String(activeBrand.logoUrl || '').trim();
     const resolvedLogoUrl =
@@ -1393,6 +1393,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         );
       }
       case 'shortcut_vietqr_topup':
+        if (!platformWalletEnabled) return null;
         return (
           <button key={shortcutId} onClick={() => handleShortcutClick(onOpenWallet)} className={shortcutBtnCls}>
             {renderIconBox('💳', 'bg-blue-500/10 border border-blue-500/30 text-blue-500')}
@@ -1873,7 +1874,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </div>
 
               {/* 2 Banner Phụ Cột Phải (Compact horizontal banners on Mobile, stacked cards on md+) */}
-              <div className="grid grid-cols-2 md:grid-cols-1 md:grid-rows-2 gap-2 h-full">
+              <div className={`grid ${platformWalletEnabled ? 'grid-cols-2 md:grid-cols-1 md:grid-rows-2' : 'grid-cols-1'} gap-2 h-full`}>
                 <div 
                   onClick={() => setIsGuaranteeOpen(true)}
                   className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-2.5 sm:p-3 flex flex-col justify-between cursor-pointer hover:opacity-95 transition shadow-sm min-h-[48px]"
@@ -1894,6 +1895,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   </div>
                 </div>
 
+                {platformWalletEnabled && (
                 <div 
                   onClick={onOpenWallet}
                   className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 text-white p-2.5 sm:p-3 flex flex-col justify-between cursor-pointer hover:opacity-95 transition shadow-sm min-h-[48px]"
@@ -1913,6 +1915,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     </div>
                   </div>
                 </div>
+                )}
               </div>
             </div>
           </>
@@ -3219,6 +3222,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 >
                   {currentUser.displayName || currentUser.name || currentUser.username}
                 </button>
+                {platformWalletEnabled && (
                 <button
                   type="button"
                   data-testid="topbar-wallet-btn"
@@ -3230,9 +3234,11 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   <span className="hidden sm:inline">{t('nav.wallet')}: </span>
                   <span className="truncate">{walletBalanceDisplay}</span>
                 </button>
+                )}
               </div>
             ) : (
               <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-white/20 shrink-0">
+                {platformWalletEnabled && (
                 <button
                   type="button"
                   data-testid="guest-wallet-btn"
@@ -3242,6 +3248,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   <Wallet className="w-3 h-3 shrink-0" aria-hidden="true" />
                   <span>{t('nav.wallet')}</span>
                 </button>
+                )}
                 <button
                   type="button"
                   data-testid="topbar-login-btn"
@@ -4131,6 +4138,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             {/* Lưới 4 Thẻ Chức Năng Quản Lý */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Thẻ 1: Ví Core & Nạp Tiền */}
+              {platformWalletEnabled && (
               <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
@@ -4169,6 +4177,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   </button>
                 </div>
               </div>
+              )}
 
               {/* Thẻ 2: Kho Mã & Đơn Hàng */}
               <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 space-y-3">

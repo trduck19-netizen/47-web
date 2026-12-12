@@ -49,6 +49,8 @@ import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { EventCountdownBadge } from './countdown/EventCountdownBadge';
 import { eventSchedulerService } from '../services/eventSchedulerService';
 import { templateService } from '../services/templateService';
+import { useBrand } from '../context/BrandContext';
+import { useLanguage } from '../context/LanguageContext';
 
 interface UtilitiesViewProps {
   onShowToast: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
@@ -83,6 +85,8 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
   selectedUtilityId,
   onClearSelectedUtility,
 }) => {
+  const { platformWalletEnabled } = useBrand();
+  const { t } = useLanguage();
   const [utilities, setUtilities] = useState<UtilityProduct[]>(() => dataService.getUtilityProducts().map((u) => templateService.resolveUtility(u)));
   const [activeMainTab, setActiveMainTab] = useState<'catalog' | 'wheel'>('catalog');
   const [selectedPackage, setSelectedPackage] = useState<ProductPackageVariant | null>(null);
@@ -321,6 +325,10 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
   };
 
   const handleExecutePayment = async () => {
+    if (!platformWalletEnabled) {
+      onShowToast(t('pw.pausedTitle'), t('pw.pausedDesc'), 'error');
+      return;
+    }
     if (!checkoutUtility) return;
     if (!currentUser) {
       if (onOpenAuth) onOpenAuth();
@@ -1205,93 +1213,107 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                   </div>
 
                   {/* Wallet Method Box */}
-                  <div className="p-4 rounded-2xl bg-card border border-border space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="p-2 rounded-xl bg-teal-500/15 text-teal-400">
-                          <Wallet className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <span className="text-xs font-bold text-foreground block">Thanh Toán Bằng Ví Core</span>
-                          <span className="text-[11px] text-muted-foreground">Khấu trừ số dư Core trực tiếp</span>
-                        </div>
+                  {!platformWalletEnabled ? (
+                    <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 space-y-1.5 text-xs">
+                      <div className="font-bold text-amber-900 dark:text-amber-300 flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        <span>{t('pw.pausedTitle')}</span>
                       </div>
-                      <div className="text-right">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">Số dư hiện tại</span>
-                        <span className="text-sm font-black font-display text-teal-400">{formatCore(userBalance)}</span>
-                      </div>
+                      <p className="text-[11px] text-slate-600 dark:text-muted-foreground leading-relaxed">
+                        {t('pw.pausedDesc')}
+                      </p>
                     </div>
-
-                    {/* Total Calculation Row */}
-                    <div className="p-2.5 rounded-xl bg-muted/40 border border-border flex items-center justify-between text-xs">
-                      <span className="text-muted-foreground">
-                        Tổng tiền ({safeQty} gói x {formatCore(effectivePrice)}):
-                      </span>
-                      <span className="font-display font-black text-sm text-emerald-400">
-                        {formatCore(totalPrice)}
-                      </span>
-                    </div>
-
-                    {!isBalanceEnough ? (
-                      <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-500 space-y-2.5">
-                        <div className="flex items-start gap-2">
-                          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                          <div>
-                            <p className="font-bold">Số Dư Core Không Đủ</p>
-                            <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
-                              Cần <strong className="text-foreground font-bold">{formatCore(totalPrice)}</strong>, ví hiện có <strong className="text-foreground font-bold">{formatCore(userBalance)}</strong>. Còn thiếu <strong className="text-amber-400 font-bold">{formatCore(totalPrice - userBalance)}</strong>.
-                            </p>
+                  ) : (
+                    <>
+                      <div className="p-4 rounded-2xl bg-card border border-border space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <div className="p-2 rounded-xl bg-teal-500/15 text-teal-400">
+                              <Wallet className="w-5 h-5" />
+                            </div>
+                            <div>
+                              <span className="text-xs font-bold text-foreground block">Thanh Toán Bằng Ví Core</span>
+                              <span className="text-[11px] text-muted-foreground">Khấu trừ số dư Core trực tiếp</span>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">Số dư hiện tại</span>
+                            <span className="text-sm font-black font-display text-teal-400">{formatCore(userBalance)}</span>
                           </div>
                         </div>
-                        <button
-                          onClick={handleOpenTopup}
-                          className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:opacity-95 text-slate-950 font-bold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
-                        >
-                          <PlusCircle className="w-4 h-4" />
-                          <span>Nạp Thêm Core Ngay</span>
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <CheckCircle2 className="w-4 h-4 shrink-0" />
-                          <span>Số dư ví đủ để thanh toán</span>
+
+                        {/* Total Calculation Row */}
+                        <div className="p-2.5 rounded-xl bg-muted/40 border border-border flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground">
+                            Tổng tiền ({safeQty} gói x {formatCore(effectivePrice)}):
+                          </span>
+                          <span className="font-display font-black text-sm text-emerald-400">
+                            {formatCore(totalPrice)}
+                          </span>
                         </div>
-                        <span className="text-[11px] text-muted-foreground font-mono">
-                          Sau mua còn: {formatCore(userBalance - totalPrice)}
-                        </span>
+
+                        {!isBalanceEnough ? (
+                          <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-500 space-y-2.5">
+                            <div className="flex items-start gap-2">
+                              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                              <div>
+                                <p className="font-bold">Số Dư Core Không Đủ</p>
+                                <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                                  Cần <strong className="text-foreground font-bold">{formatCore(totalPrice)}</strong>, ví hiện có <strong className="text-foreground font-bold">{formatCore(userBalance)}</strong>. Còn thiếu <strong className="text-amber-400 font-bold">{formatCore(totalPrice - userBalance)}</strong>.
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              onClick={handleOpenTopup}
+                              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:opacity-95 text-slate-950 font-bold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+                            >
+                              <PlusCircle className="w-4 h-4" />
+                              <span>Nạp Thêm Core Ngay</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400 flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <CheckCircle2 className="w-4 h-4 shrink-0" />
+                              <span>Số dư ví đủ để thanh toán</span>
+                            </div>
+                            <span className="text-[11px] text-muted-foreground font-mono">
+                              Sau mua còn: {formatCore(userBalance - totalPrice)}
+                            </span>
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
 
-                  {/* Guarantees */}
-                  <div className="grid grid-cols-2 gap-2.5 text-[11px] text-muted-foreground">
-                    <div className="p-2.5 rounded-xl bg-muted/30 border border-border flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                      <span>Bảo hành hoàn tiền 100%</span>
-                    </div>
-                    <div className="p-2.5 rounded-xl bg-muted/30 border border-border flex items-center gap-1.5">
-                      <Zap className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-                      <span>Giao thông tin tức thì</span>
-                    </div>
-                  </div>
+                      {/* Guarantees */}
+                      <div className="grid grid-cols-2 gap-2.5 text-[11px] text-muted-foreground">
+                        <div className="p-2.5 rounded-xl bg-muted/30 border border-border flex items-center gap-1.5">
+                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          <span>Bảo hành hoàn tiền 100%</span>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-muted/30 border border-border flex items-center gap-1.5">
+                          <Zap className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+                          <span>Giao thông tin tức thì</span>
+                        </div>
+                      </div>
 
-                  <button
-                    onClick={handleExecutePayment}
-                    disabled={isProcessing || maxStock <= 0}
-                    className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-teal-500 to-indigo-600 hover:opacity-95 text-white font-display font-bold text-sm shadow-glow-primary transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
-                  >
-                    <Sparkles className="w-4 h-4 text-amber-300" />
-                    <span>
-                      {isProcessing
-                        ? 'Đang xử lý thanh toán...'
-                        : maxStock <= 0
-                        ? 'Tiện ích tạm hết hàng'
-                        : !isBalanceEnough
-                        ? `Thiếu ${formatCore(totalPrice - userBalance)} • Nạp Core Ngay`
-                        : `Xác Nhận Mua ${safeQty > 1 ? `(${safeQty} Gói)` : ''} • ${formatCore(totalPrice)}`}
-                    </span>
-                  </button>
+                      <button
+                        onClick={handleExecutePayment}
+                        disabled={isProcessing || maxStock <= 0}
+                        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-teal-500 to-indigo-600 hover:opacity-95 text-white font-display font-bold text-sm shadow-glow-primary transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+                      >
+                        <Sparkles className="w-4 h-4 text-amber-300" />
+                        <span>
+                          {isProcessing
+                            ? 'Đang xử lý thanh toán...'
+                            : maxStock <= 0
+                            ? 'Tiện ích tạm hết hàng'
+                            : !isBalanceEnough
+                            ? `Thiếu ${formatCore(totalPrice - userBalance)} • Nạp Core Ngay`
+                            : `Xác Nhận Mua ${safeQty > 1 ? `(${safeQty} Gói)` : ''} • ${formatCore(totalPrice)}`}
+                        </span>
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
             </div>

@@ -32,6 +32,7 @@ import type { UserProfile } from '../types/game';
 import { formatCore, formatFullDateTime } from '../utils/textUtils';
 import { buildVietQrUrl, generateVietQrDataUrl } from '../utils/vietQrUtils';
 import { useLanguage } from '../context/LanguageContext';
+import { useBrand } from '../context/BrandContext';
 import { getStorefrontLocaleTag, st } from '../i18n/storefrontMultilangText';
 
 interface UserWalletModalProps {
@@ -54,6 +55,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
   onOpenAuth,
 }) => {
   const { t, language } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
   const localeTag = getStorefrontLocaleTag(language);
   const [activeTab, setActiveTab] = useState<'TOPUP' | 'HISTORY'>('TOPUP');
   const [customInput, setCustomInput] = useState<string>('');
@@ -90,29 +92,30 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
 
   // Initialize modal state ONLY when freshly opened (prevent re-running when user.wallet_balance updates)
   useEffect(() => {
-    if (isOpen && !prevIsOpenRef.current) {
+    const activeOpen = isOpen && platformWalletEnabled;
+    if (activeOpen && !prevIsOpenRef.current) {
       setCustomInput('');
       setSepayConfig(dataService.getSePayConfig());
       lastKnownBalanceRef.current = user?.wallet_balance || 0;
       setSuccessInfo(null);
       loadHistory();
     }
-    prevIsOpenRef.current = isOpen;
-  }, [isOpen, loadHistory]);
+    prevIsOpenRef.current = activeOpen;
+  }, [isOpen, platformWalletEnabled, loadHistory]);
 
   // Subscribe to config and deposit history updates
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !platformWalletEnabled) return;
     const unsub = dataService.subscribe(() => {
       setSepayConfig(dataService.getSePayConfig());
       loadHistory();
     });
     return () => unsub();
-  }, [isOpen, loadHistory]);
+  }, [isOpen, platformWalletEnabled, loadHistory]);
 
   // Real-time background listener for SePay Webhook incoming payment & balance sync
   useEffect(() => {
-    if (!isOpen || !user?.id) return;
+    if (!isOpen || !platformWalletEnabled || !user?.id) return;
 
     let isMounted = true;
 
@@ -150,7 +153,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
       isMounted = false;
       clearInterval(interval);
     };
-  }, [isOpen, user?.id, loadHistory]);
+  }, [isOpen, platformWalletEnabled, user?.id, loadHistory]);
 
   const triggerSuccessModal = (amount: number, newBalance: number) => {
     marketingService.recordRealDeposit(amount, user?.full_name || user?.username || st(language, 'walletMemberDefault'));
@@ -228,7 +231,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
   // Generate local Base64 VietQR data URL immediately for 0ms render & 100% adblocker immunity
   useEffect(() => {
     let isMounted = true;
-    if (isOpen && isValidAmount && !isBelowMin && isPlatformSepayConfigured) {
+    if (isOpen && platformWalletEnabled && isValidAmount && !isBelowMin && isPlatformSepayConfigured) {
       generateVietQrDataUrl({
         accountNumber,
         bankName: rawBankName,
@@ -248,9 +251,9 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [isOpen, isValidAmount, isBelowMin, accountNumber, rawBankName, topupAmount, transferContent, qrData.primaryUrl]);
+  }, [isOpen, platformWalletEnabled, isValidAmount, isBelowMin, accountNumber, rawBankName, topupAmount, transferContent, qrData.primaryUrl]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !platformWalletEnabled) return null;
 
   const quickAmounts = [
     { core: 2000 },

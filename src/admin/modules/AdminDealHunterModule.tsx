@@ -27,6 +27,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
 import { AccessibleModalShell } from '../../components/ui/AccessibleModalShell';
 import { useModalEscape } from '../../hooks/useModalEscape';
 
@@ -142,7 +143,8 @@ const EMPTY_VOUCHER_FORM = {
 };
 
 export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ onShowToast }) => {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
   const isEn = language === 'en';
   const tr = useCallback((vi: string, en: string) => (isEn ? en : vi), [isEn]);
   const formatVnd = useCallback(
@@ -1013,6 +1015,12 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
 
   return (
     <div className="space-y-4 text-slate-900 dark:text-white" data-testid="admin-deal-hunter-module">
+      {!platformWalletEnabled && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-950/35 px-4 py-3 text-xs font-medium text-amber-900 dark:text-amber-200">
+          <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" aria-hidden="true" />
+          <span>{t('pw.dealHunterCashbackPaused')}</span>
+        </div>
+      )}
       {/* Top Hero & 4 Sub-Tab Switcher */}
       <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">

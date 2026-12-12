@@ -52,6 +52,8 @@ interface SellerPortalSidebarProps {
   palette: ThemePresetPalette;
   badges: SellerPortalSidebarBadges;
   storeName?: string;
+  platformWalletEnabled?: boolean;
+  hasLegacyBalance?: boolean;
 }
 
 interface NavGroupDef {
@@ -79,9 +81,12 @@ export const SellerPortalSidebar: React.FC<SellerPortalSidebarProps> = ({
   palette,
   badges,
   storeName,
+  platformWalletEnabled: platformWalletProp,
+  hasLegacyBalance = false,
 }) => {
   const { t, language } = useLanguage();
-  const { brand } = useBrand();
+  const { brand, platformWalletEnabled: brandWalletEnabled } = useBrand();
+  const isPlatformWalletOn = platformWalletProp ?? brandWalletEnabled;
 
   const groups: NavGroupDef[] = [
     {
@@ -207,11 +212,18 @@ export const SellerPortalSidebar: React.FC<SellerPortalSidebarProps> = ({
     },
   ];
 
-  // Lọc các nhóm và mục theo RBAC thực tế của sub_role
+  // Lọc các nhóm và mục theo RBAC thực tế của sub_role và trạng thái Ví Sàn
   const visibleGroups = groups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => isSellerTabAllowedForRole(item.id, subRole)),
+      items: group.items.filter((item) => {
+        if (!isSellerTabAllowedForRole(item.id, subRole)) return false;
+        if (!isPlatformWalletOn) {
+          if (item.id === 'sponsored' || item.id === 'affiliate') return false;
+          if (item.id === 'finance' && !hasLegacyBalance) return false;
+        }
+        return true;
+      }),
     }))
     .filter((group) => group.items.length > 0);
 

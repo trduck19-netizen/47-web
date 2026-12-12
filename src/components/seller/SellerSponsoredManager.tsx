@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
+import { mapPlatformWalletErrorCode } from '../../utils/brandRuntime';
 import {
   getMemberAuthHeaders,
   type SponsoredZoneId,
@@ -23,7 +24,7 @@ interface SellerSponsoredManagerProps {
 
 export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ onNotify }) => {
   const { t, language } = useLanguage();
-  const { brand } = useBrand();
+  const { brand, platformWalletEnabled } = useBrand();
   const unit = brand.coreUnitName || 'Core';
 
   const [loading, setLoading] = useState(true);
@@ -53,7 +54,7 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
       });
       const json: any = await res.json().catch(() => ({}));
       if (!res.ok || !json?.success) {
-        setErrorMsg(json?.error || `HTTP ${res.status}`);
+        setErrorMsg(mapPlatformWalletErrorCode(json?.code || json?.error, t, json?.error || `HTTP ${res.status}`));
         return;
       }
       setSnapshot(json);
@@ -146,7 +147,7 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
       });
       const json: any = await res.json().catch(() => ({}));
       if (!res.ok || !json?.success) {
-        setErrorMsg(json?.error || `HTTP ${res.status}`);
+        setErrorMsg(mapPlatformWalletErrorCode(json?.code || json?.error, t, json?.error || `HTTP ${res.status}`));
         return;
       }
       setVoucherPreview(null);
@@ -171,6 +172,10 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
   };
 
   const handleRaiseBid = async (bid: any) => {
+    if (!platformWalletEnabled) {
+      setErrorMsg(t('pw.errPlatformWalletDisabled'));
+      return;
+    }
     const step = Number(selectedZone?.min_bid_step_core || 5000);
     const nextBid = Number(bid.bid_amount_core || 0) + step;
     setSubmitting(true);
@@ -189,7 +194,7 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
       });
       const json: any = await res.json().catch(() => ({}));
       if (!res.ok || !json?.success) {
-        setErrorMsg(json?.error || `HTTP ${res.status}`);
+        setErrorMsg(mapPlatformWalletErrorCode(json?.code || json?.error, t, json?.error || `HTTP ${res.status}`));
       } else {
         onNotify?.(t('sponsored.seller.bidRaised', { amount: nextBid.toLocaleString('vi-VN'), unit }));
         await loadSnapshot();
@@ -226,14 +231,18 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <div className="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 font-bold text-amber-800 dark:text-amber-300 tabular-nums">
-            <Coins className="w-3.5 h-3.5 inline mr-1" aria-hidden="true" />
-            {t('sponsored.seller.memberWalletLabel')}: {Number(member?.balance_core || 0).toLocaleString('vi-VN')} {unit}
-          </div>
-          {config?.allow_seller_revenue_wallet && (
-            <div className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 font-bold text-emerald-800 dark:text-emerald-300 tabular-nums">
-              {t('sponsored.seller.revenueWalletLabel')}: {Number(seller?.available_balance_core || 0).toLocaleString('vi-VN')} {unit}
-            </div>
+          {platformWalletEnabled && (
+            <>
+              <div className="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 font-bold text-amber-800 dark:text-amber-300 tabular-nums">
+                <Coins className="w-3.5 h-3.5 inline mr-1" aria-hidden="true" />
+                {t('sponsored.seller.memberWalletLabel')}: {Number(member?.balance_core || 0).toLocaleString('vi-VN')} {unit}
+              </div>
+              {config?.allow_seller_revenue_wallet && (
+                <div className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 font-bold text-emerald-800 dark:text-emerald-300 tabular-nums">
+                  {t('sponsored.seller.revenueWalletLabel')}: {Number(seller?.available_balance_core || 0).toLocaleString('vi-VN')} {unit}
+                </div>
+              )}
+            </>
           )}
           <button
             type="button"
@@ -254,7 +263,18 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
         </div>
       )}
 
+      {!platformWalletEnabled && (
+        <div className="rounded-xl border border-amber-300 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-950/35 px-4 py-3 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+          <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="space-y-0.5">
+            <div className="font-extrabold">{t('pw.pausedTitle')}</div>
+            <p className="m-0 text-[11px] opacity-90">{t('pw.sellerPausedTab')}</p>
+          </div>
+        </div>
+      )}
+
       {/* 3-Step Single-Screen Booking Builder */}
+      {platformWalletEnabled && (
       <form
         onSubmit={handleSubmit}
         className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-4"
@@ -468,6 +488,7 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
           </div>
         </div>
       </form>
+      )}
 
       {/* Active Campaigns & ROAS Analytics Table (Rule 9: table-fixed w-full) */}
       <div

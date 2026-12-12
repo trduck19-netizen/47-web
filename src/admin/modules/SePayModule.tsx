@@ -27,6 +27,8 @@ import { SePayConfig, SePayWebhookLog, MemberRecord } from '../types/adminTypes'
 import { formatFullDateTime } from '../../utils/textUtils';
 import { formatCore, formatCurrencyVND } from '../../utils/textUtils';
 import { buildVietQrUrl, normalizeBank } from '../../utils/vietQrUtils';
+import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
 
 interface SePayModuleProps {
   onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -46,6 +48,8 @@ const SUPPORTED_BANKS = [
 ];
 
 export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
+  const { t } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
   const [config, setConfig] = useState<SePayConfig | null>(null);
   const [logs, setLogs] = useState<SePayWebhookLog[]>([]);
   const [members, setMembers] = useState<MemberRecord[]>([]);
@@ -505,6 +509,12 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
+      {!platformWalletEnabled && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-950/35 px-4 py-3 text-xs font-medium text-amber-900 dark:text-amber-200">
+          <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" aria-hidden="true" />
+          <span>{t('pw.adminBannerOff')}</span>
+        </div>
+      )}
       {/* Top Banner & Quick Actions */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 shadow-sm">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-slate-100 pb-5 dark:border-slate-800">

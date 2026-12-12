@@ -33,7 +33,7 @@ type AdminSubTab = 'overview' | 'campaigns' | 'auctions' | 'growth';
 
 export const SponsoredSlotsModule: React.FC<SponsoredSlotsModuleProps> = ({ onShowToast }) => {
   const { t } = useLanguage();
-  const { brand } = useBrand();
+  const { brand, platformWalletEnabled } = useBrand();
   const unit = brand.coreUnitName || 'Core';
 
   const [subTab, setSubTab] = useState<AdminSubTab>('overview');
@@ -315,6 +315,12 @@ export const SponsoredSlotsModule: React.FC<SponsoredSlotsModuleProps> = ({ onSh
 
   return (
     <div className="space-y-4 max-w-full overflow-x-clip">
+      {!platformWalletEnabled && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-950/35 px-4 py-3 text-xs font-medium text-amber-900 dark:text-amber-200">
+          <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" aria-hidden="true" />
+          <span>{t('pw.adminBannerOff')}</span>
+        </div>
+      )}
       {/* Header + Sub-Tab Navigation */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">

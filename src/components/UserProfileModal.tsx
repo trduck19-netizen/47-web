@@ -51,6 +51,7 @@ import { UserAiKeysManager } from './UserAiKeysManager';
 import { formatCore, formatFullDateTime } from '../utils/textUtils';
 import { LanguageSelector } from './LanguageSelector';
 import { useLanguage } from '../context/LanguageContext';
+import { useBrand } from '../context/BrandContext';
 import { getActiveBrandIdentity } from '../utils/brandRuntime';
 import { getClientTrustTier } from '../utils/trustTier';
 import { useModalEscape } from '../hooks/useModalEscape';
@@ -103,6 +104,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   onNavigateToSellerCenter,
 }) => {
   const { language, t } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
   const intlLocale = ({ vi: 'vi-VN', en: 'en-US', zh: 'zh-CN', lo: 'lo-LA', th: 'th-TH', ru: 'ru-RU' } as Record<string, string>)[language] || 'vi-VN';
   const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'telegram' | 'missions' | 'ai_keys'>(initialTab);
 
@@ -150,6 +152,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   }, [isOpen, activeTab]);
 
   const filteredMissions = (missions || []).filter((m) => {
+    const rewardTypeUpper = String(m.reward_type || '').toUpperCase();
+    const isWalletMission =
+      rewardTypeUpper === 'WALLET' || rewardTypeUpper === 'WALLET_CORE' || rewardTypeUpper === 'WALLET_BALANCE';
+    if (!platformWalletEnabled && isWalletMission) return false;
     if (missionSearch.trim()) {
       const q = missionSearch.toLowerCase().trim();
       const matchTitle = (m.title || '').toLowerCase().includes(q);
@@ -689,6 +695,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   </div>
 
                   {/* Core Balance Box */}
+                  {platformWalletEnabled && (
                   <div className="flex items-center justify-center sm:justify-start gap-3 pt-1">
                     <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <Coins className="w-4 h-4 text-amber-400" />
@@ -709,6 +716,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       <span>{t('userProfile.topUp')}</span>
                     </button>
                   </div>
+                  )}
 
                   {/* Buyer Trust Score & Postpaid Eligibility Pill */}
                   {(() => {
@@ -815,6 +823,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <span className="text-[9px] font-normal text-[#229ED9]/80">{t('userProfile.telegramShortcutDesc')}</span>
                 </button>
 
+                {platformWalletEnabled && (
                 <button
                   type="button"
                   onClick={onOpenWallet}
@@ -824,6 +833,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <span className="text-center font-bold">{t('userProfile.walletShortcut')}</span>
                   <span className="text-[9px] font-mono text-emerald-400 font-bold">{formatCore(currentUser.wallet_balance)}</span>
                 </button>
+                )}
 
                 <button
                   type="button"
@@ -1215,6 +1225,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   >
                     {t('userProfile.filterActive')}
                   </button>
+                  {platformWalletEnabled && (
                   <button
                     type="button"
                     onClick={() => setMissionFilter('reward_wallet')}
@@ -1226,6 +1237,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   >
                     {t('userProfile.filterWallet')}
                   </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setMissionFilter('reward_code')}

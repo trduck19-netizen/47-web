@@ -364,7 +364,7 @@ export const DealHunterWorkspace: React.FC<DealHunterWorkspaceProps> = ({
   embeddedInShop = false,
 }) => {
   const { t, language } = useLanguage();
-  const { brand } = useBrand();
+  const { brand, platformWalletEnabled } = useBrand();
   const coreUnit = brand?.coreUnitName || 'Core';
   const brandName = brand?.brandName || 'Universal Mall';
   const langPrefix = getStorefrontLangPrefix(language);
@@ -395,6 +395,12 @@ export const DealHunterWorkspace: React.FC<DealHunterWorkspaceProps> = ({
   const pasteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Clean up timers & in-flight requests on unmount
+  useEffect(() => {
+    if (!platformWalletEnabled && activePanel === 'cashback') {
+      setActivePanel('hunt');
+    }
+  }, [platformWalletEnabled, activePanel]);
+
   useEffect(() => {
     return () => {
       if (resolveAbortRef.current) resolveAbortRef.current.abort();
@@ -430,7 +436,7 @@ export const DealHunterWorkspace: React.FC<DealHunterWorkspaceProps> = ({
             ? 'SELLER_CUSTOM'
             : 'PLATFORM_POOL';
         const mechs = normalizeMechanisms(payload.effective_mechanisms);
-        if (credMode === 'SELLER_CUSTOM') {
+        if (credMode === 'SELLER_CUSTOM' || !platformWalletEnabled) {
           mechs.core_cashback = false;
         }
         setConfigState({
@@ -569,7 +575,7 @@ export const DealHunterWorkspace: React.FC<DealHunterWorkspaceProps> = ({
         const effMechs = normalizeMechanisms(
           payload.effective_mechanisms || configState?.effective_mechanisms
         );
-        if (credMode === 'SELLER_CUSTOM') {
+        if (credMode === 'SELLER_CUSTOM' || !platformWalletEnabled) {
           effMechs.core_cashback = false;
         }
 
@@ -713,7 +719,7 @@ export const DealHunterWorkspace: React.FC<DealHunterWorkspaceProps> = ({
         toneClass: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/25',
       });
     }
-    if (mechs.core_cashback) {
+    if (platformWalletEnabled && mechs.core_cashback) {
       pills.push({
         id: 'cashback',
         label: t('dealHunter.mechCoreCashback', { coreUnit }),
@@ -735,7 +741,7 @@ export const DealHunterWorkspace: React.FC<DealHunterWorkspaceProps> = ({
       });
     }
     return pills;
-  }, [resolveResult, configState, coreUnit, t]);
+  }, [resolveResult, configState, coreUnit, platformWalletEnabled, t]);
 
   const sampleChipViewModels = useMemo(() => {
     const list = configState?.sample_links || [];
@@ -908,7 +914,7 @@ export const DealHunterWorkspace: React.FC<DealHunterWorkspaceProps> = ({
             <span>{t('dealHunter.tabHuntDeal')}</span>
           </button>
 
-          {configState.credential_mode !== 'SELLER_CUSTOM' && (
+          {platformWalletEnabled && configState.credential_mode !== 'SELLER_CUSTOM' && (
             <button
               type="button"
               data-testid="deal-hunter-tab-cashback"
@@ -1185,7 +1191,7 @@ export const DealHunterWorkspace: React.FC<DealHunterWorkspaceProps> = ({
                               </div>
                             )}
 
-                          {resolveResult.effectiveMechanisms.core_cashback &&
+                          {platformWalletEnabled && resolveResult.effectiveMechanisms.core_cashback &&
                             resolveResult.sourceOffer.estimatedCashbackCore > 0 && (
                               <div className="p-2.5 rounded-xl bg-emerald-500/5 border border-emerald-500/20">
                                 <div className="text-[11px] text-emerald-700 dark:text-emerald-300">
@@ -1590,7 +1596,7 @@ export const DealHunterWorkspace: React.FC<DealHunterWorkspaceProps> = ({
                                       {formatCurrency(offer.voucherDiscountVnd, language)}
                                     </span>
                                   )}
-                                {resolveResult.effectiveMechanisms.core_cashback &&
+                                {platformWalletEnabled && resolveResult.effectiveMechanisms.core_cashback &&
                                   offer.estimatedCashbackCore > 0 && (
                                     <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
                                       {t('dealHunter.estCashbackValue', {

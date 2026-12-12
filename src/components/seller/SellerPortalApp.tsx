@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { RefreshCw, AlertCircle, Store } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
 import type { GameItem } from '../../types/game';
 import {
   applyStorefrontThemeToDocument,
@@ -70,8 +71,10 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
   onShowToast,
 }) => {
   const { t, language, setLanguage } = useLanguage();
+  const { platformWalletEnabled, setPlatformWalletEnabledLocal } = useBrand();
   const isEn = language === 'en';
   const currentUserId = currentUser?.id ? String(currentUser.id) : '';
+  const [momoActive, setMomoActive] = useState<boolean>(false);
 
   const [activeTab, setActiveTab] = useState<SellerPortalTabId>(() => {
     if (typeof window !== 'undefined') {
@@ -166,6 +169,9 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
             banner_vi: data.portal_config.banner_vi || '',
             banner_en: data.portal_config.banner_en || '',
           });
+          if (typeof data.portal_config.platform_wallet_enabled === 'boolean') {
+            setPlatformWalletEnabledLocal(data.portal_config.platform_wallet_enabled);
+          }
         }
         if (data.highlights) {
           setHighlights((prev) => ({ ...prev, ...data.highlights }));
@@ -267,6 +273,9 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
           : undefined;
         if (nextPortalCfg) {
           setPortalConfig(nextPortalCfg);
+        }
+        if (typeof data.portal_config?.platform_wallet_enabled === 'boolean') {
+          setPlatformWalletEnabledLocal(data.portal_config.platform_wallet_enabled);
         }
 
         if (data.has_seller && data.seller) {
@@ -628,6 +637,35 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
   // 4. Đã có gian hàng ACTIVE / TRIAL -> Bàn Làm Việc Toàn Màn Hình (Mount 1 lần duy nhất, 0 remount)
   const subRole = normalizeSellerSubRole(sellerSnapshot.subRole);
   const sepaySummary: SellerSepayTopbarSummary | null = sellerSnapshot.sepaySummary || null;
+  const hasLegacyBalance =
+    Number(sellerSnapshot.seller?.pending_balance_core || 0) +
+      Number(sellerSnapshot.seller?.available_balance_core || 0) >
+    0;
+
+  useEffect(() => {
+    if (!currentUserId || !sellerSnapshot.hasSeller) {
+      setMomoActive(false);
+      return;
+    }
+    let active = true;
+    const tok = getAuthTokenSafe(currentUser?.session_token);
+    if (!tok) return;
+    fetch('/api/seller/momo', {
+      headers: { Authorization: `Bearer ${tok}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: any) => {
+        if (active && d?.success) {
+          setMomoActive(Boolean(d?.config?.is_active));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [currentUserId, sellerSnapshot.hasSeller, activeTab, currentUser?.session_token]);
 
   const isMessagesShell = activeTab === 'messages';
 
@@ -648,6 +686,8 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
         onCloseMobile={() => setMobileSidebarOpen(false)}
         palette={palette}
         storeName={sellerSnapshot.seller?.name}
+        platformWalletEnabled={platformWalletEnabled}
+        hasLegacyBalance={hasLegacyBalance}
         badges={{
           lowStockCount: Number(sellerSnapshot.stats?.low_stock_products_count || 0),
           reportedOrdersCount: Number(sellerSnapshot.stats?.reported_orders_count || 0),
@@ -665,6 +705,8 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
           currentUser={currentUser}
           subRole={subRole}
           sepaySummary={sepaySummary}
+          momoActive={momoActive}
+          platformWalletEnabled={platformWalletEnabled}
           palette={palette}
           isDarkMode={effectiveDarkMode}
           allowDarkMode={portalConfig.allow_dark_mode}

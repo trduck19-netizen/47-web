@@ -19,6 +19,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { useBrand } from '../context/BrandContext';
 import type { UserProfile } from '../types/game';
 import { AccessibleModalShell } from './ui/AccessibleModalShell';
 
@@ -142,6 +143,7 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
   onShowToast,
 }) => {
   const { t, language } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
   const locale = language === 'en' ? 'en-US' : 'vi-VN';
 
   const [keys, setKeys] = useState<UserAiKey[]>([]);
@@ -317,6 +319,10 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
   })();
 
   const handleQuickTogglePayment = async (key: UserAiKey) => {
+    if (!platformWalletEnabled) {
+      onShowToast(t('pw.pausedTitle'), t('pw.errPlatformWalletDisabled'), 'error');
+      return;
+    }
     const currentlyOn = Boolean(key.wallet_permissions?.payment_enabled);
     if (!currentlyOn) {
       // Enabling payment ALWAYS requires opening modal with Step-Up Verification
@@ -419,9 +425,9 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
         expires_at: formExpiresAt ? new Date(formExpiresAt).toISOString() : null,
         max_devices: formMaxDevices,
         scopes: formScopes,
-        wallet_permissions: normalizeWalletPerms(formWalletPerms),
-        daily_spend_limit: formWalletPerms.payment_enabled ? formDailySpendLimit : 0,
-        daily_withdraw_limit: formWalletPerms.payment_enabled ? formDailyWithdrawLimit : 0,
+        wallet_permissions: platformWalletEnabled ? normalizeWalletPerms(formWalletPerms) : { ...DEFAULT_WALLET_PERMS },
+        daily_spend_limit: platformWalletEnabled && formWalletPerms.payment_enabled ? formDailySpendLimit : 0,
+        daily_withdraw_limit: platformWalletEnabled && formWalletPerms.payment_enabled ? formDailyWithdrawLimit : 0,
       };
       if (editRequiresStepUp) {
         if (accountSecurity.auth_mode === 'password') {
@@ -789,17 +795,19 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
                         </span>
                       )}
 
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                          paymentOn
-                            ? 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/30'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                        }`}
-                      >
-                        {paymentOn ? t('aiApiKeys.paymentManualBadgeOn') : t('aiApiKeys.paymentManualBadgeOff')}
-                      </span>
+                      {platformWalletEnabled && (
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                            paymentOn
+                              ? 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/30'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          {paymentOn ? t('aiApiKeys.paymentManualBadgeOn') : t('aiApiKeys.paymentManualBadgeOff')}
+                        </span>
+                      )}
 
-                      {key.is_active && (
+                      {platformWalletEnabled && key.is_active && (
                         <span
                           className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
                             autoApproveOn
@@ -830,7 +838,7 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
 
                   {/* Manual Payment Master Switch + Actions */}
                   <div className="flex items-center gap-2 flex-wrap">
-                    {key.is_active && !isExpired && (
+                    {platformWalletEnabled && key.is_active && !isExpired && (
                       <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-500/30">
                         <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
                           {t('aiApiKeys.openPaymentSettingsBtn')}
@@ -920,7 +928,12 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
                     </span>
                   )}
 
-                  {paymentOn && key.wallet_permissions.wallet_pay ? (
+                  {!platformWalletEnabled ? (
+                    <span className="flex items-center gap-1 bg-slate-100 dark:bg-slate-950/60 text-slate-500 dark:text-slate-400 px-2 py-0.5 rounded">
+                      <Wallet className="w-3 h-3" />
+                      <span>{t('pw.pausedTitle')}</span>
+                    </span>
+                  ) : paymentOn && key.wallet_permissions.wallet_pay ? (
                     <span className="flex items-center gap-1 bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-300/60 dark:border-amber-500/20 px-2 py-0.5 rounded">
                       <Wallet className="w-3 h-3" />
                       <span>
@@ -1061,7 +1074,17 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
           </div>
 
           {/* Payment Control Section */}
-          {showCreateModal ? (
+          {!platformWalletEnabled ? (
+            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/25 border border-amber-300 dark:border-amber-500/30 flex items-start gap-2.5">
+              <Shield className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <div className="text-[11px] font-bold text-amber-900 dark:text-amber-200">{t('pw.pausedTitle')}</div>
+                <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
+                  {t('pw.pausedDesc')}
+                </p>
+              </div>
+            </div>
+          ) : showCreateModal ? (
             <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/25 border border-amber-300 dark:border-amber-500/30 flex items-start gap-2.5">
               <Shield className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <p className="text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed font-medium">

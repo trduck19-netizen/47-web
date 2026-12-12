@@ -18,6 +18,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
 import { SellerMomoPanel } from './SellerMomoPanel';
 
 interface SellerSepayManagerProps {
@@ -48,6 +49,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
   onRefreshSeller,
 }) => {
   const { t } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
   const getHeadersRef = useRef(getHeaders);
   getHeadersRef.current = getHeaders;
 
@@ -477,6 +479,13 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
     <div className="space-y-5">
       {gatewayTabsBar}
       {/* Top Status Banner & Alerts */}
+      {!platformWalletEnabled && (
+        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs flex items-start gap-2">
+          <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{t('pw.sepayZeroFeeNote')}</span>
+        </div>
+      )}
+
       {config?.admin_locked && (
         <div className="p-4 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive text-xs flex items-start gap-2.5">
           <Lock className="w-4 h-4 shrink-0 mt-0.5" />
@@ -620,11 +629,15 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
               </span>
             )}
           </div>
-          {debtLimit > 0 && feePct > 0 && (
+          {!platformWalletEnabled && feeDebt === 0 ? (
+            <div className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold">
+              {t('pw.sepayZeroFeeNote')}
+            </div>
+          ) : debtLimit > 0 && feePct > 0 ? (
             <div className="text-[10px] text-muted-foreground">
               {t('sellerSepay.debtLimitNote', { limit: debtLimit.toLocaleString() })}
             </div>
-          )}
+          ) : null}
         </div>
       </div>
 

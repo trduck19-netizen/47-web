@@ -58,6 +58,7 @@ import { offerService } from '../services/offerService';
 import { getProductPackages } from '../utils/productPackageUtils';
 import { GuideLinksBanner } from './GuideLinksBanner';
 import { useLanguage } from '../context/LanguageContext';
+import { useBrand } from '../context/BrandContext';
 import { getStorefrontLangPrefix } from '../i18n/storefrontMultilangText';
 import { PackageShareModal } from './PackageShareModal';
 import { ProductReviewsSection, type ProductReviewsLoadState } from './ProductReviewsSection';
@@ -109,6 +110,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   onShowToast,
 }) => {
   const { t, language, formatCurrency } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
   const riskBannerRef = useRef<HTMLDivElement | null>(null);
   const variantSectionRef = useRef<HTMLDivElement | null>(null);
   const [storeSyncVersion, setStoreSyncVersion] = useState(0);
@@ -260,8 +262,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   });
   const [, setTick] = useState(0);
   const productPolicy = useMemo(
-    () => resolveProductFulfillmentAndEscrow(product as any, 'CORE_WALLET'),
-    [product]
+    () => resolveProductFulfillmentAndEscrow(product as any, platformWalletEnabled ? 'CORE_WALLET' : 'DIRECT_SEPAY'),
+    [product, platformWalletEnabled]
   );
 
   // Danh sách các gói tùy chọn (truyền language tường minh + phụ thuộc t để cập nhật ngay khi lazy chunk locale tải xong)
@@ -410,11 +412,17 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         price: product.current_price,
         original_price: product.original_price,
         stock_quantity: product.stock_quantity,
-        note: pickPolicyText(resolveProductFulfillmentAndEscrow(product as any, 'CORE_WALLET').fulfillment.badge, language),
+        note: pickPolicyText(
+          resolveProductFulfillmentAndEscrow(
+            product as any,
+            platformWalletEnabled ? 'CORE_WALLET' : 'DIRECT_SEPAY'
+          ).fulfillment.badge,
+          language
+        ),
         description: product.description,
       }
     );
-  }, [packages, selectedPackageId, product, language, t]);
+  }, [packages, selectedPackageId, product, language, t, platformWalletEnabled]);
 
   // Lấy mô tả tương ứng theo gói đang chọn (ưu tiên gói con, fallback sản phẩm gốc)
   const currentDescription = useMemo(() => {
@@ -1526,11 +1534,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     )}
                     <span>{fulfillmentEtaText}</span>
                   </span>
-                  <span className="text-slate-400" aria-hidden="true">·</span>
-                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-                    <span>{escrowShortBadgeText}</span>
-                  </span>
+                  {platformWalletEnabled && (
+                    <>
+                      <span className="text-slate-400" aria-hidden="true">·</span>
+                      <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300">
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                        <span>{escrowShortBadgeText}</span>
+                      </span>
+                    </>
+                  )}
                   <span className="text-slate-400" aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
                     <Clock className="w-3 h-3 text-[#ee4d2d] shrink-0" aria-hidden="true" />
@@ -2158,14 +2170,16 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             {/* BLOCK 3: Detailed Policy/Trust Cards, Guide Links, Product Specifications, Desktop Full Description & Reviews */}
             <div data-testid="product-detail-info-block" className="order-3 lg:col-span-7 space-y-4 sm:space-y-5">
               {/* 3 Khối Cam Kết Uy Tín Đồng Bộ SSOT (Escrow · Fulfillment · Warranty) */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/20 flex items-center sm:flex-col sm:text-center sm:justify-center gap-2.5">
-                  <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-                  <div>
-                    <h4 className="font-bold text-xs text-emerald-800 dark:text-emerald-300">{escrowHeadlineText}</h4>
-                    <p className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">{escrowDetailText}</p>
+              <div className={`grid grid-cols-1 ${platformWalletEnabled ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-2.5`}>
+                {platformWalletEnabled && (
+                  <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/20 flex items-center sm:flex-col sm:text-center sm:justify-center gap-2.5">
+                    <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                    <div>
+                      <h4 className="font-bold text-xs text-emerald-800 dark:text-emerald-300">{escrowHeadlineText}</h4>
+                      <p className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">{escrowDetailText}</p>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/20 flex items-center sm:flex-col sm:text-center sm:justify-center gap-2.5">
                   {isPhysicalProduct ? (
@@ -2397,7 +2411,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               )}
             </div>
             <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 truncate">
-              {isOutOfStock ? t('productDetailModal.outOfStockShort') : `${fulfillmentBadgeText} · ${escrowShortBadgeText}`}
+              {isOutOfStock
+                ? t('productDetailModal.outOfStockShort')
+                : platformWalletEnabled
+                  ? `${fulfillmentBadgeText} · ${escrowShortBadgeText}`
+                  : fulfillmentBadgeText}
             </span>
           </div>
 

@@ -25,7 +25,11 @@ import {
   User,
   Phone,
   BookOpen,
+  MessageCircle,
 } from 'lucide-react';
+import { useBrand } from '../../context/BrandContext';
+import { mapPlatformWalletErrorCode } from '../../utils/brandRuntime';
+import { dispatchOpenChatIntent } from '../../hooks/useAdaptiveMessaging';
 import {
   cartService,
   type CartItem,
@@ -71,6 +75,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   onNavigateStore,
 }) => {
   const { t, language, formatCurrency } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
   const [renderedCart, setRenderedCart] = useState<CartSnapshotWithVersion>(() =>
     cartService.getCartSnapshot(currentUser?.id, currentUser?.session_token)
   );
@@ -225,7 +230,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   const [activeParentOrder, setActiveParentOrder] = useState<any | null>(null);
   const [activeChildOrders, setActiveChildOrders] = useState<any[]>([]);
   const [activeShopGroups, setActiveShopGroups] = useState<any[]>([]);
-  const [paymentMode, setPaymentMode] = useState<'CORE' | 'QR'>('CORE');
+  const [paymentMode, setPaymentMode] = useState<'CORE' | 'QR'>(() => (platformWalletEnabled ? 'CORE' : 'QR'));
   const [isPayingCore, setIsPayingCore] = useState(false);
   const [corePayError, setCorePayError] = useState<string>('');
   const [isVerifyingSepay, setIsVerifyingSepay] = useState(false);
@@ -237,7 +242,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   const [secondsLeft, setSecondsLeft] = useState<number>(900);
 
   // Two-Tier Cart Voucher & Channel State
-  const [checkoutChannel, setCheckoutChannel] = useState<'CORE' | 'QR'>('CORE');
+  const [checkoutChannel, setCheckoutChannel] = useState<'CORE' | 'QR'>(() => (platformWalletEnabled ? 'CORE' : 'QR'));
   const [selectedShopVouchers, setSelectedShopVouchers] = useState<Record<string, string>>({});
   const [selectedPlatformCode, setSelectedPlatformCode] = useState<string>('');
   const [platformVouchersList, setPlatformVouchersList] = useState<VoucherItem[]>([]);
@@ -248,6 +253,14 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
   const tRef = useRef(t);
   tRef.current = t;
+
+  useEffect(() => {
+    if (!platformWalletEnabled) {
+      if (checkoutChannel !== 'QR') setCheckoutChannel('QR');
+      if (paymentMode !== 'QR') setPaymentMode('QR');
+      if (selectedPlatformCode) setSelectedPlatformCode('');
+    }
+  }, [platformWalletEnabled, checkoutChannel, paymentMode, selectedPlatformCode]);
 
   // Sync atomic cart snapshot from service & events (items, version, digest, ownerId never diverge)
   const syncCartState = useCallback(() => {
@@ -1073,7 +1086,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     let platformDiscount = 0;
     const platUpper = selectedPlatformCode.trim().toUpperCase();
     const hasAnyShopCode = eligibleStores.some((st) => String(selectedShopVouchers[st.sellerId] || '').trim().length > 0);
-    if (checkoutChannel === 'CORE' && platUpper && (!hasAnyShopCode || allowPlatformShopStacking)) {
+    if (platformWalletEnabled && checkoutChannel === 'CORE' && platUpper && (!hasAnyShopCode || allowPlatformShopStacking)) {
       const matchedPlat = platformVouchersList.find((v) => v.code.toUpperCase() === platUpper);
       if (matchedPlat && eligibleTotalCore >= Number(matchedPlat.minOrderValue || 0)) {
         let pd = 0;
@@ -1096,6 +1109,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     selectedShopVouchers,
     shopVouchersBySeller,
     checkoutChannel,
+    platformWalletEnabled,
     selectedPlatformCode,
     allowPlatformShopStacking,
     platformVouchersList,
@@ -1199,10 +1213,10 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
           items: itemsPayload,
           shop_vouchers: Object.keys(shopVouchersPayload).length > 0 ? shopVouchersPayload : undefined,
           platform_voucher_code:
-            checkoutChannel === 'CORE' && selectedPlatformCode.trim()
+            platformWalletEnabled && checkoutChannel === 'CORE' && selectedPlatformCode.trim()
               ? selectedPlatformCode.trim().toUpperCase()
               : undefined,
-          payment_preference: checkoutChannel,
+          payment_preference: platformWalletEnabled ? checkoutChannel : 'QR',
           sponsored_attributions: getActiveSponsoredAttributions(),
           risk_acknowledged_seller_ids: Object.keys(riskAckBySeller).filter(
             (sid) => riskAckBySeller[sid] && !blockedSellerIdSet.has(sid)
@@ -1233,7 +1247,13 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       if (!res.ok || !data.success) {
         // A seller can be blocked after the drawer's last check; refresh the split without resubmitting.
         if (res.status === 400 || res.status === 403) retryRiskCheck();
-        setCheckoutError(data.error || t('cart.errors.createMultiOrderFailed'));
+        setCheckoutError(
+          mapPlatformWalletErrorCode(
+            data.code || data.error,
+            t,
+            data.error || t('cart.errors.createMultiOrderFailed')
+          )
+        );
         return;
       }
 
@@ -1246,7 +1266,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
         ? data.shop_groups.some((g: any) => g.qr_allowed || g.momo_allowed)
         : (data.child_orders || []).some((c: any) => c.qr_allowed || c.momo_allowed);
       setMomoSessions({});
-      setPaymentMode(checkoutChannel === 'QR' && hasAnyQrGroup ? 'QR' : 'CORE');
+      setPaymentMode(!platformWalletEnabled ? 'QR' : (checkoutChannel === 'QR' && hasAnyQrGroup ? 'QR' : 'CORE'));
       setSecondsLeft(data.parent_order.seconds_left || 900);
       // Remove only checked-out eligible items (keeping any excluded blocked items unless user deletes them)
       for (const item of eligibleItems) {
@@ -1296,7 +1316,9 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       }
 
       if (!res.ok || !data.success) {
-        setCorePayError(data.error || t('cart.errors.corePayFailed'));
+        setCorePayError(
+          mapPlatformWalletErrorCode(data.code || data.error, t, data.error || t('cart.errors.corePayFailed'))
+        );
         return;
       }
 
@@ -1398,7 +1420,9 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success || !data.pay_url) {
-        setCorePayError(data.error || t('sellerMomo.momoFallbackHint'));
+        setCorePayError(
+          mapPlatformWalletErrorCode(data.code || data.error, t, data.error || t('sellerMomo.momoFallbackHint'))
+        );
         return;
       }
       setMomoSessions((prev) => ({
@@ -1408,7 +1432,9 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
           qrCodeUrl: data.qr_code_url || null,
           orderRef: data.order_ref,
           amount: Number(data.amount_vnd || 0),
-          fallbackMethods: Array.isArray(data.fallback_methods) ? data.fallback_methods : ['CORE'],
+          fallbackMethods: Array.isArray(data.fallback_methods)
+            ? data.fallback_methods
+            : (platformWalletEnabled ? ['CORE'] : []),
         },
       }));
     } catch {
@@ -1826,32 +1852,34 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
               {!isPaid && (
                 <div className="space-y-3">
                   {/* Mode Selector Tabs */}
-                  <div className="grid grid-cols-2 gap-2 p-1 bg-slate-200/70 dark:bg-muted/60 rounded-xl border border-slate-200 dark:border-border">
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMode('CORE')}
-                      className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                        paymentMode === 'CORE'
-                          ? 'bg-white dark:bg-card text-[#ee4d2d] shadow-xs border border-[#ee4d2d]/40'
-                          : 'text-slate-600 dark:text-muted-foreground hover:text-slate-900 dark:hover:text-foreground'
-                      }`}
-                    >
-                      <Wallet className="w-4 h-4 text-[#ee4d2d] shrink-0" aria-hidden="true" />
-                      <span className="truncate">{t('cart.coreWalletTab', { balance: userBalance.toLocaleString() })}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMode('QR')}
-                      className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                        paymentMode === 'QR'
-                          ? 'bg-white dark:bg-card text-[#ee4d2d] shadow-xs border border-[#ee4d2d]/40'
-                          : 'text-slate-600 dark:text-muted-foreground hover:text-slate-900 dark:hover:text-foreground'
-                      }`}
-                    >
-                      <QrCode className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{t('cart.vietqrTab')}</span>
-                    </button>
-                  </div>
+                  {platformWalletEnabled && (
+                    <div className="grid grid-cols-2 gap-2 p-1 bg-slate-200/70 dark:bg-muted/60 rounded-xl border border-slate-200 dark:border-border">
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMode('CORE')}
+                        className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                          paymentMode === 'CORE'
+                            ? 'bg-white dark:bg-card text-[#ee4d2d] shadow-xs border border-[#ee4d2d]/40'
+                            : 'text-slate-600 dark:text-muted-foreground hover:text-slate-900 dark:hover:text-foreground'
+                        }`}
+                      >
+                        <Wallet className="w-4 h-4 text-[#ee4d2d] shrink-0" aria-hidden="true" />
+                        <span className="truncate">{t('cart.coreWalletTab', { balance: userBalance.toLocaleString() })}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMode('QR')}
+                        className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                          paymentMode === 'QR'
+                            ? 'bg-white dark:bg-card text-[#ee4d2d] shadow-xs border border-[#ee4d2d]/40'
+                            : 'text-slate-600 dark:text-muted-foreground hover:text-slate-900 dark:hover:text-foreground'
+                        }`}
+                      >
+                        <QrCode className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{t('cart.vietqrTab')}</span>
+                      </button>
+                    </div>
+                  )}
 
                   {corePayError && (
                     <div className="p-3 rounded-xl bg-rose-50 dark:bg-destructive/10 border border-rose-200 dark:border-destructive/20 text-rose-700 dark:text-destructive text-xs flex items-center gap-2">
@@ -1861,7 +1889,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                   )}
 
                   {/* Mode 1: Core Wallet Payment */}
-                  {paymentMode === 'CORE' && (
+                  {platformWalletEnabled && paymentMode === 'CORE' && (
                     <div className="p-4 rounded-xl bg-white dark:bg-card border border-slate-200 dark:border-border space-y-3">
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-slate-600 dark:text-muted-foreground">{t('cart.orderTotalLabel')}</span>
@@ -1917,7 +1945,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                   )}
 
                   {/* Mode 2: VietQR Direct Seller Banking Payment (Grouped per Shop) */}
-                  {paymentMode === 'QR' && (
+                  {(paymentMode === 'QR' || !platformWalletEnabled) && (
                     <div className="space-y-3">
                       <div className="p-3 rounded-xl bg-white dark:bg-muted/60 border border-slate-200 dark:border-border text-[11px] text-slate-600 dark:text-muted-foreground leading-relaxed">
                         {t('cart.qrTransferHint')}
@@ -1976,14 +2004,29 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                           return null;
                                         }
                                         return (
-                                          <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-xs space-y-1.5">
+                                          <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-xs space-y-2">
                                             <div className="font-bold text-amber-800 dark:text-amber-400 flex items-center gap-1.5">
                                               <AlertCircle className="w-4 h-4 shrink-0" />
-                                              {t('cart.onlyCoreSupportedTitle')}
+                                              {platformWalletEnabled ? t('cart.onlyCoreSupportedTitle') : t('pw.noGatewayTitle')}
                                             </div>
                                             <p className="text-[11px] text-slate-600 dark:text-muted-foreground leading-relaxed">
-                                              {t('cart.onlyCoreSupportedDesc', { shop: grp.seller_name })}
+                                              {platformWalletEnabled
+                                                ? t('cart.onlyCoreSupportedDesc', { shop: grp.seller_name })
+                                                : t('pw.noGatewayDesc')}
                                             </p>
+                                            {!platformWalletEnabled && grp.seller_id && (
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  dispatchOpenChatIntent({ sellerId: String(grp.seller_id), openFullPage: true });
+                                                  onClose();
+                                                }}
+                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[11px] font-bold cursor-pointer"
+                                              >
+                                                <MessageCircle className="w-3.5 h-3.5" />
+                                                <span>{t('pw.chatShopBtn')}</span>
+                                              </button>
+                                            )}
                                           </div>
                                         );
                                       }
@@ -2082,13 +2125,15 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                                                     <span>{t('sellerMomo.momoWaitIpnHint')}</span>
                                                   </div>
-                                                  <button
-                                                    type="button"
-                                                    onClick={() => setPaymentMode('CORE')}
-                                                    className="px-2.5 py-1 rounded-lg border border-border bg-background text-[11px] font-bold cursor-pointer"
-                                                  >
-                                                    {t('sellerMomo.fallbackCoreBtn')}
-                                                  </button>
+                                                  {platformWalletEnabled && (
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => setPaymentMode('CORE')}
+                                                      className="px-2.5 py-1 rounded-lg border border-border bg-background text-[11px] font-bold cursor-pointer"
+                                                    >
+                                                      {t('sellerMomo.fallbackCoreBtn')}
+                                                    </button>
+                                                  )}
                                                 </div>
                                               ) : isBelowMomoMin ? (
                                                 <div className="space-y-1.5">
@@ -2217,14 +2262,33 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
                             {!isChildOrderPaid(co.status) ? (
                               co.qr_allowed === false || (!co.qr_payload && !co.qr_content) ? (
-                                <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-xs space-y-1.5">
+                                <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-xs space-y-2">
                                   <div className="font-bold text-amber-800 dark:text-amber-400 flex items-center gap-1.5">
                                     <AlertCircle className="w-4 h-4 shrink-0" />
-                                    {t('cart.onlyCoreSupportedTitle')}
+                                    {platformWalletEnabled ? t('cart.onlyCoreSupportedTitle') : t('pw.noGatewayTitle')}
                                   </div>
                                   <p className="text-[11px] text-slate-600 dark:text-muted-foreground leading-relaxed">
-                                    {t('cart.onlyCoreSupportedDesc', { shop: co.seller_name })}
+                                    {platformWalletEnabled
+                                      ? t('cart.onlyCoreSupportedDesc', { shop: co.seller_name })
+                                      : t('pw.noGatewayDesc')}
                                   </p>
+                                  {!platformWalletEnabled && co.seller_id && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        dispatchOpenChatIntent({
+                                          sellerId: String(co.seller_id),
+                                          orderId: getChildOrderId(co) || undefined,
+                                          openFullPage: true,
+                                        });
+                                        onClose();
+                                      }}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[11px] font-bold cursor-pointer"
+                                    >
+                                      <MessageCircle className="w-3.5 h-3.5" />
+                                      <span>{t('pw.chatShopBtn')}</span>
+                                    </button>
+                                  )}
                                 </div>
                               ) : (
                               <div className="flex flex-col sm:flex-row items-center gap-4">
@@ -3016,85 +3080,92 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
             )}
 
             {/* Kênh thanh toán & Mã Sàn (Core: Gộp Sàn + Shop | QR SePay: Chỉ Mã Shop) */}
-            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2 text-[11px]">
-              <div className="font-bold text-slate-700 dark:text-slate-200">{t('cart.checkoutChannelLabel')}</div>
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setCheckoutChannel('CORE')}
-                  className={`py-1.5 px-2.5 rounded-lg border text-left font-bold transition cursor-pointer ${
-                    checkoutChannel === 'CORE'
-                      ? 'bg-orange-500/10 border-[#ee4d2d] text-[#ee4d2d]'
-                      : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  <div className="flex items-center gap-1">
-                    <Wallet className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{t('cart.channelCoreBtn')}</span>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCheckoutChannel('QR')}
-                  className={`py-1.5 px-2.5 rounded-lg border text-left font-bold transition cursor-pointer ${
-                    checkoutChannel === 'QR'
-                      ? 'bg-emerald-500/10 border-emerald-500 text-emerald-600 dark:text-emerald-400'
-                      : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  <div className="flex items-center gap-1">
-                    <QrCode className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{t('cart.channelQrBtn')}</span>
-                  </div>
-                </button>
-              </div>
+            {platformWalletEnabled ? (
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2 text-[11px]">
+                <div className="font-bold text-slate-700 dark:text-slate-200">{t('cart.checkoutChannelLabel')}</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutChannel('CORE')}
+                    className={`py-1.5 px-2.5 rounded-lg border text-left font-bold transition cursor-pointer ${
+                      checkoutChannel === 'CORE'
+                        ? 'bg-orange-500/10 border-[#ee4d2d] text-[#ee4d2d]'
+                        : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1">
+                      <Wallet className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{t('cart.channelCoreBtn')}</span>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutChannel('QR')}
+                    className={`py-1.5 px-2.5 rounded-lg border text-left font-bold transition cursor-pointer ${
+                      checkoutChannel === 'QR'
+                        ? 'bg-emerald-500/10 border-emerald-500 text-emerald-600 dark:text-emerald-400'
+                        : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1">
+                      <QrCode className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{t('cart.channelQrBtn')}</span>
+                    </div>
+                  </button>
+                </div>
 
-              {checkoutChannel === 'CORE' ? (
-                <div className="space-y-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-700">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1">
-                      <Zap className="w-3.5 h-3.5 text-[#ee4d2d]" />
-                      <span>{t('cart.platformVoucherLabel')}</span>
-                    </span>
-                    {voucherSummary.platformDiscount > 0 && (
-                      <span className="font-extrabold text-[#ee4d2d]">
-                        {t('cart.platformVoucherApplied', {
-                          code: selectedPlatformCode,
-                          amount: `${voucherSummary.platformDiscount.toLocaleString()} Core`,
-                        })}
+                {checkoutChannel === 'CORE' ? (
+                  <div className="space-y-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-700">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1">
+                        <Zap className="w-3.5 h-3.5 text-[#ee4d2d]" />
+                        <span>{t('cart.platformVoucherLabel')}</span>
                       </span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
-                    {platformVouchersList.length > 0 && (
-                      <select
+                      {voucherSummary.platformDiscount > 0 && (
+                        <span className="font-extrabold text-[#ee4d2d]">
+                          {t('cart.platformVoucherApplied', {
+                            code: selectedPlatformCode,
+                            amount: `${voucherSummary.platformDiscount.toLocaleString()} Core`,
+                          })}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
+                      {platformVouchersList.length > 0 && (
+                        <select
+                          value={selectedPlatformCode}
+                          onChange={(e) => setSelectedPlatformCode(e.target.value)}
+                          className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px]"
+                        >
+                          <option value="">{t('cart.platformVoucherSelectPlaceholder')}</option>
+                          {platformVouchersList.map((pv) => (
+                            <option key={pv.id} value={pv.code}>
+                              {pv.code} — {pv.title}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <input
+                        type="text"
                         value={selectedPlatformCode}
-                        onChange={(e) => setSelectedPlatformCode(e.target.value)}
-                        className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px]"
-                      >
-                        <option value="">{t('cart.platformVoucherSelectPlaceholder')}</option>
-                        {platformVouchersList.map((pv) => (
-                          <option key={pv.id} value={pv.code}>
-                            {pv.code} — {pv.title}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    <input
-                      type="text"
-                      value={selectedPlatformCode}
-                      onChange={(e) => setSelectedPlatformCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))}
-                      placeholder={t('cart.platformVoucherCodePlaceholder')}
-                      className="flex-1 min-w-[175px] px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono uppercase text-[11px]"
-                    />
+                        onChange={(e) => setSelectedPlatformCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))}
+                        placeholder={t('cart.platformVoucherCodePlaceholder')}
+                        className="flex-1 min-w-[175px] px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono uppercase text-[11px]"
+                      />
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <div className="text-[10px] text-amber-700 dark:text-amber-300 font-medium pt-0.5">
-                  {t('cart.platformVoucherDisabledOnQr')}
-                </div>
-              )}
-            </div>
+                ) : (
+                  <div className="text-[10px] text-amber-700 dark:text-amber-300 font-medium pt-0.5">
+                    {t('cart.platformVoucherDisabledOnQr')}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 flex items-center gap-2 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                <QrCode className="w-3.5 h-3.5 shrink-0" />
+                <span>{t('pw.directOnlyNote')}</span>
+              </div>
+            )}
 
             <div className="space-y-1 text-xs">
               <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
@@ -3140,7 +3211,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
               </div>
             </div>
 
-            {currentUser && (
+            {platformWalletEnabled && currentUser && (
               <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
                 <span>{t('cart.walletBalanceFooter')}</span>
                 <span className="font-bold text-slate-900 dark:text-slate-100">{userBalance.toLocaleString()} Core</span>

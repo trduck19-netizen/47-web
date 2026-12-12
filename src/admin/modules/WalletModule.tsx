@@ -26,13 +26,15 @@ import { adminDataService } from '../services/adminDataService';
 import { WalletTransaction, MemberRecord } from '../types/adminTypes';
 import { formatCore, formatFullDateTime, formatTimeAgo, smartVietnameseMatch, normalizeVietnamese } from '../../utils/textUtils';
 import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
 
 interface WalletModuleProps {
   onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
 }
 
 export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
   const isEn = language === 'en';
   const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
   const [d1Summary, setD1Summary] = useState<{
@@ -526,6 +528,13 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
+      {!platformWalletEnabled && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-950/35 px-4 py-3 text-xs font-medium text-amber-900 dark:text-amber-200">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" aria-hidden="true" />
+          <span>{t('pw.adminBannerOff')}</span>
+        </div>
+      )}
+
       {d1Error && (
         <div
           role="alert"

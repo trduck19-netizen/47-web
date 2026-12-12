@@ -67,6 +67,7 @@ import { ShopRiskBanner } from '../ShopRiskBanner';
 import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 import type { StoreProduct } from '../../types/game';
 import { extractTelegramMiniAppInitData } from '../../utils/telegramMiniApp';
+import { mapPlatformWalletErrorCode } from '../../utils/brandRuntime';
 
 const DealHunterWorkspace = React.lazy(() => import('../deal-hunter/DealHunterWorkspace'));
 
@@ -107,7 +108,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   onFindSimilar,
 }) => {
   const { t, language, formatCurrency } = useLanguage();
-  const { brand } = useBrand();
+  const { brand, platformWalletEnabled } = useBrand();
   const localeTag = getStorefrontLocaleTag(language);
 
   const [loading, setLoading] = useState<boolean>(true);
@@ -646,6 +647,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   }, [voucherInput, activeUnitPrice, storeVouchers]);
 
   const appliedPlatformPreview = useMemo(() => {
+    if (!platformWalletEnabled) return { discount: 0, voucher: null as VoucherItem | null, invalidMin: false };
     const cleanCode = platformVoucherInput.trim().toUpperCase();
     if (!cleanCode || activeUnitPrice <= 0) return { discount: 0, voucher: null as VoucherItem | null, invalidMin: false };
     const matched = platformVouchersList.find((v) => v.code.toUpperCase() === cleanCode);
@@ -669,7 +671,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     const remainingAfterShop = Math.max(1, activeUnitPrice - appliedVoucherPreview.discount);
     discount = Math.max(0, Math.min(discount, Math.max(0, remainingAfterShop - 1)));
     return { discount, voucher: matched, invalidMin: false };
-  }, [platformVoucherInput, activeUnitPrice, platformVouchersList, appliedVoucherPreview.voucher, appliedVoucherPreview.discount, store?.voucher_policy?.allow_platform_shop_stacking]);
+  }, [platformWalletEnabled, platformVoucherInput, activeUnitPrice, platformVouchersList, appliedVoucherPreview.voucher, appliedVoucherPreview.discount, store?.voucher_policy?.allow_platform_shop_stacking]);
 
   const isSelectedProductPhysical = selectedProduct?.product_type === 'physical';
   const storePhysicalShippingFee = isSelectedProductPhysical
@@ -972,6 +974,18 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       return;
     }
     if (!selectedProduct) return;
+    if (!platformWalletEnabled) {
+      if (store?.sepay_qr_available) {
+        await handleCreateDirectQr();
+        return;
+      }
+      if (store?.momo_available || store?.available_gateways?.momo) {
+        await handleCreateDirectMomo();
+        return;
+      }
+      setPurchaseError(t('pw.noGatewayTitle'));
+      return;
+    }
     if (isStoreRiskBlocked) {
       setPurchaseError(t('shopRisk.blockedGenericDesc'));
       return;
@@ -1012,7 +1026,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
           dataService.saveCurrentUser(currentUser);
         }
       } else {
-        setPurchaseError(data.error || t('publicStore.paymentFailed'));
+        setPurchaseError(mapPlatformWalletErrorCode(data.code || data.error, t, data.error || t('publicStore.paymentFailed')));
       }
     } catch {
       setPurchaseError(t('publicStore.connectionError'));
@@ -1225,7 +1239,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                 <Share2 className="w-3.5 h-3.5" />
                 <span>{t('publicStore.shareQrBtn')}</span>
               </button>
-              {store?.telegram_bot?.active && store?.telegram_bot?.bot_username && (
+              {platformWalletEnabled && store?.telegram_bot?.active && store?.telegram_bot?.bot_username && (
                 <button
                   type="button"
                   disabled={linkingTgBot}
@@ -1291,13 +1305,13 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                   bot: tgMiniAppSession.bot_username,
                 })}
               </span>
-              {tgMiniAppSession.wallet_linked && (
+              {platformWalletEnabled && tgMiniAppSession.wallet_linked && (
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold shrink-0">
                   {t('publicStore.tgMiniAppWalletLinkedBadge')}
                 </span>
               )}
             </div>
-            {currentUser && !tgMiniAppSession.wallet_linked && (
+            {platformWalletEnabled && currentUser && !tgMiniAppSession.wallet_linked && (
               <button
                 type="button"
                 data-testid="tg-miniapp-autolink-btn"
@@ -2455,60 +2469,62 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                     </div>
 
                     {/* Platform Voucher Selector (Core Wallet Stacking) */}
-                    <div className="p-3 rounded-2xl bg-orange-500/5 border border-orange-500/20 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-foreground inline-flex items-center gap-1.5">
-                          <Zap className="w-3.5 h-3.5 text-[#ee4d2d]" />
-                          <span>{t('publicStore.applyPlatformVoucherLabel')}</span>
-                        </span>
-                        {appliedPlatformPreview.discount > 0 && (
-                          <span className="text-[11px] font-extrabold text-[#ee4d2d]">
-                            -{formatCore(appliedPlatformPreview.discount, language)}
+                    {platformWalletEnabled && (
+                      <div className="p-3 rounded-2xl bg-orange-500/5 border border-orange-500/20 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-foreground inline-flex items-center gap-1.5">
+                            <Zap className="w-3.5 h-3.5 text-[#ee4d2d]" />
+                            <span>{t('publicStore.applyPlatformVoucherLabel')}</span>
                           </span>
+                          {appliedPlatformPreview.discount > 0 && (
+                            <span className="text-[11px] font-extrabold text-[#ee4d2d]">
+                              -{formatCore(appliedPlatformPreview.discount, language)}
+                            </span>
+                          )}
+                        </div>
+
+                        <input
+                          type="text"
+                          value={platformVoucherInput}
+                          onChange={(e) => setPlatformVoucherInput(e.target.value.toUpperCase())}
+                          placeholder={t('publicStore.platformVoucherPlaceholder')}
+                          className="w-full px-3 py-2 rounded-xl border border-border bg-background font-mono text-xs uppercase focus:outline-none focus:border-[#ee4d2d]"
+                        />
+
+                        {platformVouchersList.length > 0 && (
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {platformVouchersList.slice(0, 6).map((pv) => (
+                              <button
+                                key={pv.id}
+                                type="button"
+                                onClick={() =>
+                                  setPlatformVoucherInput((prev) => (prev === pv.code ? '' : pv.code))
+                                }
+                                className={`px-2 py-0.5 rounded-lg border text-[10px] font-mono font-bold cursor-pointer ${
+                                  platformVoucherInput.trim().toUpperCase() === pv.code
+                                    ? 'bg-[#ee4d2d] text-white border-[#ee4d2d]'
+                                    : 'bg-background border-border text-foreground hover:border-[#ee4d2d]/50'
+                                }`}
+                              >
+                                {pv.code}
+                              </button>
+                            ))}
+                          </div>
                         )}
+
+                        {appliedPlatformPreview.invalidMin && appliedPlatformPreview.voucher && (
+                          <div className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">
+                            {t('publicStore.voucherMinSpend', {
+                              amount: formatCore(Number(appliedPlatformPreview.voucher.minOrderValue), language),
+                            })}
+                          </div>
+                        )}
+
+                        <p className="text-[10px] text-muted-foreground leading-relaxed">
+                          {t('publicStore.platformVoucherCoreOnlyNote')}
+                        </p>
                       </div>
-
-                      <input
-                        type="text"
-                        value={platformVoucherInput}
-                        onChange={(e) => setPlatformVoucherInput(e.target.value.toUpperCase())}
-                        placeholder={t('publicStore.platformVoucherPlaceholder')}
-                        className="w-full px-3 py-2 rounded-xl border border-border bg-background font-mono text-xs uppercase focus:outline-none focus:border-[#ee4d2d]"
-                      />
-
-                      {platformVouchersList.length > 0 && (
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {platformVouchersList.slice(0, 6).map((pv) => (
-                            <button
-                              key={pv.id}
-                              type="button"
-                              onClick={() =>
-                                setPlatformVoucherInput((prev) => (prev === pv.code ? '' : pv.code))
-                              }
-                              className={`px-2 py-0.5 rounded-lg border text-[10px] font-mono font-bold cursor-pointer ${
-                                platformVoucherInput.trim().toUpperCase() === pv.code
-                                  ? 'bg-[#ee4d2d] text-white border-[#ee4d2d]'
-                                  : 'bg-background border-border text-foreground hover:border-[#ee4d2d]/50'
-                              }`}
-                            >
-                              {pv.code}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-
-                      {appliedPlatformPreview.invalidMin && appliedPlatformPreview.voucher && (
-                        <div className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">
-                          {t('publicStore.voucherMinSpend', {
-                            amount: formatCore(Number(appliedPlatformPreview.voucher.minOrderValue), language),
-                          })}
-                        </div>
-                      )}
-
-                      <p className="text-[10px] text-muted-foreground leading-relaxed">
-                        {t('publicStore.platformVoucherCoreOnlyNote')}
-                      </p>
-                    </div>
+                    )}
 
                     {/* Recipient Shipping Form for Physical Storefront Products */}
                     {isSelectedProductPhysical && (
@@ -2568,22 +2584,24 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
 
                     {/* Wallet & Fulfillment Summary */}
                     <div className="p-3 rounded-xl bg-background border border-border space-y-1.5">
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">{t('publicStore.checkoutWalletBalance')}:</span>
-                        <strong className="text-amber-500">
-                          {currentUser
-                            ? formatCore(
-                                Number(
-                                  currentUser.wallet_balance ??
-                                    (currentUser as any).balance ??
-                                    (currentUser as any).core_balance
-                                ) || 0,
-                                language
-                              )
-                            : t('publicStore.notLoggedIn')}
-                        </strong>
-                      </div>
-                      <div className="flex justify-between pt-1 border-t border-border/60">
+                      {platformWalletEnabled && (
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">{t('publicStore.checkoutWalletBalance')}:</span>
+                          <strong className="text-amber-500">
+                            {currentUser
+                              ? formatCore(
+                                  Number(
+                                    currentUser.wallet_balance ??
+                                      (currentUser as any).balance ??
+                                      (currentUser as any).core_balance
+                                  ) || 0,
+                                  language
+                                )
+                              : t('publicStore.notLoggedIn')}
+                          </strong>
+                        </div>
+                      )}
+                      <div className={`flex justify-between ${platformWalletEnabled ? 'pt-1 border-t border-border/60' : ''}`}>
                         <span className="text-muted-foreground">{t('publicStore.checkoutDeliveryLabel')}:</span>
                         <strong className="text-emerald-500">
                           {selectedProduct.product_type === 'physical'
@@ -2704,13 +2722,15 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                             <span>{t('sellerMomo.momoWaitIpnHint')}</span>
                           </div>
                           <div className="flex flex-wrap items-center justify-center gap-2 pt-1 border-t border-fuchsia-200/70 dark:border-fuchsia-500/20">
-                            <button
-                              type="button"
-                              onClick={() => setDirectMomoSession(null)}
-                              className="px-2.5 py-1 rounded-lg border border-border bg-background hover:bg-muted text-[11px] font-bold cursor-pointer"
-                            >
-                              {t('sellerMomo.fallbackCoreBtn')}
-                            </button>
+                            {platformWalletEnabled && (
+                              <button
+                                type="button"
+                                onClick={() => setDirectMomoSession(null)}
+                                className="px-2.5 py-1 rounded-lg border border-border bg-background hover:bg-muted text-[11px] font-bold cursor-pointer"
+                              >
+                                {t('sellerMomo.fallbackCoreBtn')}
+                              </button>
+                            )}
                             {store?.sepay_qr_available && (
                               <button
                                 type="button"
@@ -2763,18 +2783,47 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                         </div>
                       ) : (
                         <>
-                          <button
-                            type="button"
-                            disabled={purchasing || !selectedProduct.has_stock || isVacation || isStoreRiskGateClosed}
-                            onClick={handlePurchase}
-                            className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-extrabold shadow-md shadow-primary/20 disabled:opacity-50 cursor-pointer"
-                          >
-                            {purchasing
-                              ? t('publicStore.purchasingBtn')
-                              : t('publicStore.confirmPayBtn', {
-                                  amount: formatCore(finalPayableCore, language),
-                                })}
-                          </button>
+                          {platformWalletEnabled && (
+                            <button
+                              type="button"
+                              disabled={purchasing || !selectedProduct.has_stock || isVacation || isStoreRiskGateClosed}
+                              onClick={handlePurchase}
+                              className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-extrabold shadow-md shadow-primary/20 disabled:opacity-50 cursor-pointer"
+                            >
+                              {purchasing
+                                ? t('publicStore.purchasingBtn')
+                                : t('publicStore.confirmPayBtn', {
+                                    amount: formatCore(finalPayableCore, language),
+                                  })}
+                            </button>
+                          )}
+                          {!platformWalletEnabled && !store?.sepay_qr_available && !(store?.momo_available || store?.available_gateways?.momo) && (
+                            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 space-y-2 text-xs">
+                              <div className="font-bold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
+                                <AlertCircle className="w-4 h-4 shrink-0" />
+                                <span>{t('pw.noGatewayTitle')}</span>
+                              </div>
+                              <p className="text-[11px] text-slate-700 dark:text-slate-300">{t('pw.noGatewayDesc')}</p>
+                              {store?.id && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    closeProductModal();
+                                    dispatchOpenChatIntent({
+                                      sellerId: String(store.id),
+                                      sellerSlug: String(store.slug || slug || ''),
+                                      productId: String(selectedProduct.id || ''),
+                                      openFullPage: true,
+                                    });
+                                  }}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-[11px] cursor-pointer"
+                                >
+                                  <MessageSquare className="w-3.5 h-3.5" />
+                                  <span>{t('pw.chatShopBtn')}</span>
+                                </button>
+                              )}
+                            </div>
+                          )}
                           {store?.sepay_qr_available && selectedProduct.has_stock && (
                             <button
                               type="button"

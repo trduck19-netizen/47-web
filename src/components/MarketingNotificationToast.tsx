@@ -17,6 +17,7 @@ import { marketingService } from '../services/marketingService';
 import { dataService } from '../services/dataService';
 import { contentTranslationService } from '../services/contentTranslationService';
 import { useLanguage } from '../context/LanguageContext';
+import { getActivePlatformWalletEnabled } from '../utils/brandRuntime';
 
 const MARKETING_SNOOZE_KEY = 'pine_marketing_toast_snooze_until';
 
@@ -150,6 +151,7 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
   // Display a notification
   const displayNotification = useCallback((notif: MarketingNotification, customDurationMs?: number) => {
     if (isSnoozed()) return;
+    if (!getActivePlatformWalletEnabled() && notif.type === 'DEPOSIT_WALLET') return;
     const isTest = Boolean(notif.id && notif.id.startsWith('test_'));
     if (!isTest && !marketingService.isTypeEnabled(notif.type, notif.itemType)) return;
 
@@ -691,7 +693,9 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
       }
       dismissNotification();
     } else if (notification.type === 'DEPOSIT_WALLET') {
-      onOpenWallet?.();
+      if (getActivePlatformWalletEnabled()) {
+        onOpenWallet?.();
+      }
       dismissNotification();
     } else if (notification.type === 'RESTOCK_PRODUCT' && notification.productId) {
       if (notification.itemType === 'utility') {

@@ -31,7 +31,11 @@ import {
   Ticket,
   ChevronRight,
   Smartphone,
+  MessageCircle,
 } from 'lucide-react';
+import { useBrand } from '../context/BrandContext';
+import { mapPlatformWalletErrorCode } from '../utils/brandRuntime';
+import { dispatchOpenChatIntent } from '../hooks/useAdaptiveMessaging';
 import { addressService, type UserAddress } from '../services/addressService';
 import confetti from 'canvas-confetti';
 import QRCode from 'qrcode';
@@ -99,6 +103,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   onOpenWallet,
 }) => {
   const { t, formatCurrency } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
 
   const liveProduct = product ? (dataService.getStoreProducts().find((p) => p.id === product.id) || product) : null;
   const [quantity, setQuantity] = useState<number>(initialQuantity || 1);
@@ -138,7 +143,9 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
 
   const [sepayConfig] = useState(() => dataService.getSePayConfig());
   const minQrAmount = Number(sepayConfig?.minQrAmount || 2000);
-  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'vietqr' | 'momo'>('wallet');
+  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'vietqr' | 'momo'>(() =>
+    platformWalletEnabled ? 'wallet' : 'vietqr'
+  );
   const [momoFallbackEnabled, setMomoFallbackEnabled] = useState<boolean>(false);
   const [creatingMomo, setCreatingMomo] = useState<boolean>(false);
   const [momoSession, setMomoSession] = useState<{
@@ -821,6 +828,31 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   }, [isSellerProduct, explicitMomoAvail, sellerSlugForLookup]);
 
   useEffect(() => {
+    if (!platformWalletEnabled) {
+      if (paymentMethod === 'wallet') {
+        if (isQrAvailable) {
+          setPaymentMethod('vietqr');
+        } else if (sellerMomoEligible && !isMomoBelowMin) {
+          setPaymentMethod('momo');
+        }
+      } else if (!isQrAvailable && paymentMethod === 'vietqr') {
+        if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+        if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
+        setQrStatus('idle');
+        if (sellerMomoEligible && !isMomoBelowMin) {
+          setPaymentMethod('momo');
+        }
+      } else if ((!sellerMomoEligible || isMomoBelowMin) && paymentMethod === 'momo') {
+        setMomoSession(null);
+        setMomoErrorMsg('');
+        if (isQrAvailable) {
+          setPaymentMethod('vietqr');
+        }
+      } else if (paymentMethod === 'vietqr' && qrStatus === 'error') {
+        setQrStatus('idle');
+      }
+      return;
+    }
     if (!isQrAvailable && paymentMethod === 'vietqr') {
       setPaymentMethod('wallet');
       if (pollTimerRef.current) clearInterval(pollTimerRef.current);
@@ -833,7 +865,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     } else if (paymentMethod === 'vietqr' && qrStatus === 'error') {
       setQrStatus('idle');
     }
-  }, [isQrAvailable, sellerMomoEligible, isMomoBelowMin, paymentMethod]);
+  }, [platformWalletEnabled, isQrAvailable, sellerMomoEligible, isMomoBelowMin, paymentMethod]);
 
   if (!product || !liveProduct) return null;
 
@@ -1097,7 +1129,13 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       });
       const orderData = await orderRes.json().catch(() => ({}));
       if (!orderRes.ok || !orderData.success || !orderData?.parent_order?.id) {
-        setMomoErrorMsg(orderData.error || t('sellerMomo.connectionError'));
+        setMomoErrorMsg(
+          mapPlatformWalletErrorCode(
+            orderData.code || orderData.error,
+            t,
+            orderData.error || t('sellerMomo.connectionError')
+          )
+        );
         return;
       }
       const targetSellerId =
@@ -1756,6 +1794,10 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   };
 
   const handleOpenTopup = () => {
+    if (!platformWalletEnabled) {
+      onShowToast(t('pw.pausedTitle'), t('pw.errPlatformWalletDisabled'), 'error');
+      return;
+    }
     onClose();
     if (onOpenWallet) {
       onOpenWallet();
@@ -2725,31 +2767,61 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
               {/* Hide the payment selector and all payment details when checkout is blocked. */}
               {!isRiskBlocked && !isRiskChecking && (<>
               {isSellerProduct && !sellerQrEligible && !sellerMomoEligible && (
-                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{t('checkoutModal.sellerCoreOnlyNote')}</span>
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-[11px] text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{platformWalletEnabled ? t('checkoutModal.sellerCoreOnlyNote') : t('pw.noGatewayTitle')}</span>
+                  </div>
+                  {!platformWalletEnabled && sellerIdForLookup && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        dispatchOpenChatIntent({
+                          sellerId: sellerIdForLookup,
+                          sellerSlug: sellerSlugForLookup || undefined,
+                          productId: String((liveProduct as any)?.id || ''),
+                          openFullPage: true,
+                        });
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-[11px] cursor-pointer shrink-0"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>{t('pw.chatShopBtn')}</span>
+                    </button>
+                  )}
                 </div>
               )}
 
-              {(isQrAvailable || sellerMomoEligible) && (
+              {(isQrAvailable || sellerMomoEligible) && (() => {
+                const methodCount = (platformWalletEnabled ? 1 : 0) + (isQrAvailable ? 1 : 0) + (sellerMomoEligible ? 1 : 0);
+                const gridColsClass =
+                  methodCount >= 3
+                    ? 'grid-cols-1 sm:grid-cols-3'
+                    : methodCount === 2
+                      ? 'grid-cols-2'
+                      : 'grid-cols-1';
+                return (
                 <fieldset className="space-y-1.5">
                   <legend className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">
                     {t('shopeePhysical.paymentMethodLegend')}
                   </legend>
-                  <div className={`grid ${isQrAvailable && sellerMomoEligible ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2'} gap-2 p-1 bg-muted/50 border border-border/80 rounded-2xl`}>
-                    <button
-                      type="button"
-                      aria-pressed={paymentMethod === 'wallet'}
-                      onClick={() => setPaymentMethod('wallet')}
-                      className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 font-bold text-xs transition-all cursor-pointer ${
-                        paymentMethod === 'wallet'
-                          ? 'bg-card text-foreground shadow-sm border border-[#ee4d2d]/60 font-black'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      <Wallet className="w-4 h-4 text-[#ee4d2d] shrink-0" />
-                      <span className="truncate">{t('shopeePhysical.paymentWalletLabel')} ({formatOrderMoney(userBalance)})</span>
-                    </button>
+                  <div className={`grid ${gridColsClass} gap-2 p-1 bg-muted/50 border border-border/80 rounded-2xl`}>
+                    {platformWalletEnabled && (
+                      <button
+                        type="button"
+                        aria-pressed={paymentMethod === 'wallet'}
+                        onClick={() => setPaymentMethod('wallet')}
+                        className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 font-bold text-xs transition-all cursor-pointer ${
+                          paymentMethod === 'wallet'
+                            ? 'bg-card text-foreground shadow-sm border border-[#ee4d2d]/60 font-black'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        <Wallet className="w-4 h-4 text-[#ee4d2d] shrink-0" />
+                        <span className="truncate">{t('shopeePhysical.paymentWalletLabel')} ({formatOrderMoney(userBalance)})</span>
+                      </button>
+                    )}
                     {isQrAvailable && (
                       <button
                         type="button"
@@ -2791,9 +2863,38 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                     </p>
                   )}
                 </fieldset>
-              )}
+                );
+              })()}
 
-              {paymentMethod === 'vietqr' ? (
+              {!platformWalletEnabled && !isQrAvailable && (!sellerMomoEligible || isMomoBelowMin) ? (
+                <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 space-y-2.5 text-xs">
+                  <div className="font-bold text-amber-900 dark:text-amber-300 flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{t('pw.noGatewayTitle')}</span>
+                  </div>
+                  <p className="text-[11px] text-slate-700 dark:text-slate-300 leading-relaxed">
+                    {sellerMomoEligible && isMomoBelowMin ? t('sellerMomo.momoMinAmountHint') : t('pw.noGatewayDesc')}
+                  </p>
+                  {sellerIdForLookup && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        dispatchOpenChatIntent({
+                          sellerId: sellerIdForLookup,
+                          sellerSlug: sellerSlugForLookup || undefined,
+                          productId: String((liveProduct as any)?.id || ''),
+                          openFullPage: true,
+                        });
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-xs cursor-pointer"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      <span>{t('pw.chatShopBtn')}</span>
+                    </button>
+                  )}
+                </div>
+              ) : paymentMethod === 'vietqr' ? (
                 <div className="space-y-3.5">
                   {/* Summary Box */}
                   <div className="p-4 rounded-2xl bg-card border border-border space-y-3">
@@ -3267,16 +3368,18 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                           <span>{t('sellerMomo.momoWaitIpnHint')}</span>
                         </div>
                         <div className="flex flex-wrap items-center justify-center gap-2 pt-1 border-t border-fuchsia-200/70 dark:border-fuchsia-500/20">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMomoSession(null);
-                              setPaymentMethod('wallet');
-                            }}
-                            className="px-2.5 py-1 rounded-lg border border-border bg-background hover:bg-muted text-[11px] font-bold cursor-pointer"
-                          >
-                            {t('sellerMomo.fallbackCoreBtn')}
-                          </button>
+                          {platformWalletEnabled && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMomoSession(null);
+                                setPaymentMethod('wallet');
+                              }}
+                              className="px-2.5 py-1 rounded-lg border border-border bg-background hover:bg-muted text-[11px] font-bold cursor-pointer"
+                            >
+                              {t('sellerMomo.fallbackCoreBtn')}
+                            </button>
+                          )}
                           {isQrAvailable && (
                             <button
                               type="button"
@@ -3304,7 +3407,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                     )}
                   </div>
                 </div>
-              ) : (
+              ) : platformWalletEnabled ? (
                 <>
 {/* Wallet Method & Balance Box */}
               <div className="p-4 rounded-xl bg-white dark:bg-card border border-slate-200 dark:border-border space-y-3">
@@ -3527,6 +3630,16 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                 </p>
               )}
                 </>
+              ) : (
+                <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 space-y-2 text-xs">
+                  <div className="font-bold text-amber-900 dark:text-amber-300 flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{t('pw.noGatewayTitle')}</span>
+                  </div>
+                  <p className="text-[11px] text-slate-700 dark:text-slate-300 leading-relaxed">
+                    {t('pw.noGatewayDesc')}
+                  </p>
+                </div>
               )}
               </>)}
             </div>

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { getActiveBrandIdentity } from '../utils/brandRuntime';
+import { useBrand } from '../context/BrandContext';
+import { useLanguage } from '../context/LanguageContext';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -50,6 +52,8 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
   onShowToast,
   initialTab = 'wheel',
 }) => {
+  const { platformWalletEnabled } = useBrand();
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'wheel' | 'welcome' | 'referral' | 'checkin' | 'leaderboard'>(initialTab);
   const [config, setConfig] = useState(() => growthService.getConfig());
   const [growthData, setGrowthData] = useState(() =>
@@ -184,6 +188,10 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
 
   // --- ACTIONS ---
   const handleSpinClick = (useCore: boolean = false) => {
+    if (useCore && !platformWalletEnabled) {
+      onShowToast(t('pw.pausedTitle'), t('pw.pausedDesc'), 'info');
+      return;
+    }
     if (!currentUser) {
       onOpenAuth();
       return;
@@ -478,7 +486,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                   <span>Lượt quay miễn phí còn: {growthData.freeSpinsAvailable}</span>
                 </div>
 
-                {config.costPerSpinCore > 0 && (
+                {platformWalletEnabled && config.costPerSpinCore > 0 && (
                   <button
                     type="button"
                     disabled={isSpinning}
@@ -581,7 +589,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
             </div>
 
             {/* First Deposit Bonus Card */}
-            {config.firstDepositBonusEnabled && (
+            {platformWalletEnabled && config.firstDepositBonusEnabled && (
               <div className="relative p-5 rounded-2xl bg-gradient-to-br from-indigo-500/10 via-card to-card border border-indigo-500/30 overflow-hidden shadow-lg">
                 <div className="absolute top-0 right-0 w-36 h-36 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
                 <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">

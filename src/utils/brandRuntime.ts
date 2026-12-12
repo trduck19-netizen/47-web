@@ -454,6 +454,61 @@ export function getActiveCoreUnitName(): string {
   return getActiveBrandIdentity().coreUnitName || 'Core';
 }
 
+export const PLATFORM_WALLET_UPDATED_EVENT = 'wcg_platform_wallet_updated';
+
+let cachedPlatformWalletEnabled: boolean | null = null;
+
+export function getActivePlatformWalletEnabled(): boolean {
+  if (typeof window !== 'undefined') {
+    const winFeatures = (window as any).__WCG_FEATURES__;
+    if (winFeatures && typeof winFeatures.platformWalletEnabled === 'boolean') {
+      return winFeatures.platformWalletEnabled === true;
+    }
+  }
+  return cachedPlatformWalletEnabled === true;
+}
+
+export function setActivePlatformWalletEnabled(
+  enabled: boolean,
+  options?: { emitEvent?: boolean }
+): boolean {
+  const normalized = enabled === true;
+  const prev = getActivePlatformWalletEnabled();
+  cachedPlatformWalletEnabled = normalized;
+  if (typeof window !== 'undefined') {
+    const prevFeatures =
+      (window as any).__WCG_FEATURES__ && typeof (window as any).__WCG_FEATURES__ === 'object'
+        ? (window as any).__WCG_FEATURES__
+        : {};
+    (window as any).__WCG_FEATURES__ = {
+      ...prevFeatures,
+      platformWalletEnabled: normalized,
+    };
+    if (options?.emitEvent !== false && prev !== normalized) {
+      try {
+        window.dispatchEvent(
+          new CustomEvent(PLATFORM_WALLET_UPDATED_EVENT, { detail: { platformWalletEnabled: normalized } })
+        );
+      } catch {}
+    }
+  }
+  return normalized;
+}
+
+export function mapPlatformWalletErrorCode(
+  codeOrError: string | undefined | null,
+  t: (key: string) => string,
+  fallback?: string
+): string {
+  const code = String(codeOrError || '').trim().toUpperCase();
+  if (code === 'PLATFORM_WALLET_DISABLED') return t('pw.errPlatformWalletDisabled');
+  if (code === 'SELLER_DIRECT_GATEWAY_REQUIRED') return t('pw.errDirectGatewayRequired');
+  if (code === 'PLATFORM_VOUCHER_REQUIRES_WALLET') return t('pw.errPlatformVoucherRequiresWallet');
+  if (code === 'AFFILIATE_REQUIRES_PLATFORM_WALLET') return t('pw.errAffiliateRequiresWallet');
+  if (code === 'SUPER_ADMIN_REQUIRED') return t('pw.errSuperAdminRequired');
+  return fallback || String(codeOrError || '');
+}
+
 export function getBrandInterpolationParams(brand?: BrandIdentityConfig): Record<string, string> {
   const b = brand || getActiveBrandIdentity();
   return {

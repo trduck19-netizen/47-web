@@ -16,6 +16,7 @@ import {
 } from '../../services/voucherService';
 import { formatCurrency, resolveBcp47Locale } from '../../utils/formatUtils';
 import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
 import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 
 interface ShopeeCouponModalProps {
@@ -44,7 +45,10 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
   onVisitShop,
 }) => {
   const { t, language } = useLanguage();
-  const [activeTab, setActiveTab] = useState<'platform' | 'shop'>('platform');
+  const { platformWalletEnabled } = useBrand();
+  const [activeTab, setActiveTab] = useState<'platform' | 'shop'>(() =>
+    platformWalletEnabled ? 'platform' : 'shop'
+  );
   const [selectedPlatform, setSelectedPlatform] = useState<VoucherItem | null>(initialPlatformVoucher);
   const [selectedShop, setSelectedShop] = useState<VoucherItem | null>(initialShopVoucher);
   const [manualCode, setManualCode] = useState('');
@@ -54,17 +58,17 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      setSelectedPlatform(initialPlatformVoucher || null);
+      setSelectedPlatform(platformWalletEnabled ? (initialPlatformVoucher || null) : null);
       setSelectedShop(initialShopVoucher || null);
       setManualCode('');
       setInputError(null);
-      setActiveTab('platform');
+      setActiveTab(platformWalletEnabled ? 'platform' : 'shop');
       voucherService
         .fetchVouchersFromApi({ activeOnly: true, includeShop: true })
         .then(() => setSyncTick((x) => x + 1))
         .catch(() => {});
     }
-  }, [isOpen, initialPlatformVoucher, initialShopVoucher]);
+  }, [isOpen, initialPlatformVoucher, initialShopVoucher, platformWalletEnabled]);
 
   if (!isOpen) return null;
 
@@ -91,6 +95,10 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
     const found = voucherService.getByCode(manualCode);
     if (!found) {
       setInputError(t('voucherHub.errNotFound'));
+      return;
+    }
+    if (!platformWalletEnabled && (found as any).tier === 'platform') {
+      setInputError(t('pw.errPlatformVoucherRequiresWallet'));
       return;
     }
 
@@ -381,7 +389,8 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
         </div>
 
         {/* Two-Tier Tabs: Tab 1 (Default) Platform & Digital Deals -> Tab 2 Shop Vouchers */}
-        <div className="grid grid-cols-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <div className={`grid ${platformWalletEnabled ? 'grid-cols-2' : 'grid-cols-1'} border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900`}>
+          {platformWalletEnabled && (
           <button
             type="button"
             onClick={() => setActiveTab('platform')}
@@ -395,6 +404,7 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
             <span className="truncate">{t('voucherHub.tabPlatform')}</span>
             {selectedPlatform && <Check className="w-3.5 h-3.5 shrink-0" />}
           </button>
+          )}
 
           <button
             type="button"
@@ -413,7 +423,7 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
 
         {/* Voucher List */}
         <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-100/60 dark:bg-slate-950 min-h-[220px]">
-          {activeTab === 'platform' ? (
+          {platformWalletEnabled && activeTab === 'platform' ? (
             platformVouchers.length === 0 ? (
               <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-xl border border-dashed border-slate-300 dark:border-slate-800">
                 <Ticket className="w-9 h-9 text-slate-300 dark:text-slate-700 mx-auto mb-2" />

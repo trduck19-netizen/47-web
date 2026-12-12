@@ -10,7 +10,8 @@ import { CyberLoader } from './components/CyberLoader';
 import { ToastContainer, type ToastMessage } from './components/Toast';
 import { LanguageSeoHead } from './components/seo/LanguageSeoHead';
 import { detectExplicitLanguageFromUrl, useLanguage } from './context/LanguageContext';
-import { BRAND_UPDATED_EVENT } from './utils/brandRuntime';
+import { useBrand } from './context/BrandContext';
+import { BRAND_UPDATED_EVENT, getActivePlatformWalletEnabled } from './utils/brandRuntime';
 import { homepageSectionsService } from './services/homepageSectionsService';
 import type { MallSubView } from './components/mall/UniversalMallView';
 import { canonicalizeExtraLangPortalUrl, isExtraLangAdminPathname, isSellerPortalPathname } from './components/seller/sellerPortalTheme';
@@ -236,6 +237,7 @@ async function fetchPublicProductById(productId: string): Promise<StoreProduct |
 
 export const App: React.FC = () => {
   const { language, syncLanguageFromUrl, localeRenderNonce, isLocaleReady, t } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
   const syncLanguageFromUrlRef = useRef(syncLanguageFromUrl);
   syncLanguageFromUrlRef.current = syncLanguageFromUrl;
   const popStateSeqRef = useRef(0);
@@ -258,7 +260,12 @@ export const App: React.FC = () => {
         return 'seller';
       }
       const isAdminHash = ADMIN_HASH_PREFIXES.some((p) => hash.startsWith(p));
-      if (isAdminDomain || isAdminPath || isAdminHash) {
+      const isBlockedWalletHash =
+        !isAdminDomain &&
+        !isAdminPath &&
+        !getActivePlatformWalletEnabled() &&
+        (hash === '#/wallet' || hash.startsWith('#/wallet/') || hash.startsWith('#/wallet?'));
+      if ((isAdminDomain || isAdminPath || isAdminHash) && !isBlockedWalletHash) {
         return 'admin';
       }
       return 'mall';
@@ -434,8 +441,14 @@ export const App: React.FC = () => {
   // Centralized LIFO Escape fallbacks ONLY for modals/drawers that do NOT register their own useModalEscape.
   // All other storefront modals/drawers register useModalEscape internally (avoiding double-pop on nested Escape).
   useModalEscape(isPlaygroundModalOpen, () => setIsPlaygroundModalOpen(false));
-  useModalEscape(isWalletModalOpen, () => setIsWalletModalOpen(false));
+  useModalEscape(isWalletModalOpen && platformWalletEnabled, () => setIsWalletModalOpen(false));
   useModalEscape(isQuickChatOpen, () => setIsQuickChatOpen(false));
+
+  useEffect(() => {
+    if (!platformWalletEnabled && isWalletModalOpen) {
+      setIsWalletModalOpen(false);
+    }
+  }, [platformWalletEnabled, isWalletModalOpen]);
 
   // Auto-dismiss open storefront modals when user clicks or focuses the header Search bar
   useEffect(() => {
@@ -1400,11 +1413,23 @@ export const App: React.FC = () => {
         return;
       }
       const isAdminHash = ADMIN_HASH_PREFIXES.some((p) => hash.startsWith(p));
-      if (isAdminDomain || isAdminPath || isAdminHash) {
+      const isBlockedWalletHash =
+        !isAdminDomain &&
+        !isAdminPath &&
+        !getActivePlatformWalletEnabled() &&
+        (hash === '#/wallet' || hash.startsWith('#/wallet/') || hash.startsWith('#/wallet?'));
+      if ((isAdminDomain || isAdminPath || isAdminHash) && !isBlockedWalletHash) {
         setSelectedProduct(null);
         setSelectedProductDescExpanded(false);
         setSelectedPackageIdParam(null);
         setCurrentTab('admin');
+        return;
+      }
+      if (isBlockedWalletHash || (!getActivePlatformWalletEnabled() && (hash === '#wallet' || cleanPathLower === '/wallet'))) {
+        window.history.replaceState(null, '', withLangPrefix('/', popLang));
+        setIsWalletModalOpen(false);
+        setCurrentTab('mall');
+        setMallSubView('home');
         return;
       }
 
@@ -1845,6 +1870,14 @@ export const App: React.FC = () => {
     showToast(t('sellerPortal.toast.loggedOut'), undefined, 'info');
   };
 
+  const openWalletSafe = useCallback(() => {
+    if (!platformWalletEnabled) {
+      showToast(t('pw.pausedTitle'), t('pw.pausedDesc'), 'info');
+      return;
+    }
+    setIsWalletModalOpen(true);
+  }, [platformWalletEnabled, showToast, t]);
+
   if (currentTab === 'seller') {
     return (
       <>
@@ -1860,7 +1893,7 @@ export const App: React.FC = () => {
             currentUser={currentUser}
             games={allGamesList}
             onOpenLogin={() => setIsAuthModalOpen(true)}
-            onOpenWallet={() => setIsWalletModalOpen(true)}
+            onOpenWallet={openWalletSafe}
             onLogout={handleLogout}
             onShowToast={showToast}
           />
@@ -1875,7 +1908,7 @@ export const App: React.FC = () => {
           />
 
           <UserWalletModal
-            isOpen={isWalletModalOpen}
+            isOpen={isWalletModalOpen && platformWalletEnabled}
             onClose={() => setIsWalletModalOpen(false)}
             user={currentUser}
             onUpdateUser={(u: UserProfile) => handleUpdateUser(u, { broadcast: true })}
@@ -2103,7 +2136,7 @@ export const App: React.FC = () => {
                 setSelectedProduct(null);
                 clearProductModalUrlParam();
                 setIsCartOpen(false);
-                setIsWalletModalOpen(true);
+                openWalletSafe();
               }}
               onOpenCart={() => {
                 setSelectedProduct(null);
@@ -2242,7 +2275,7 @@ export const App: React.FC = () => {
             currentUser={currentUser}
             onUpdateUser={handleUpdateUser}
             onOpenAuth={openAuthModalStandalone}
-            onOpenWallet={() => setIsWalletModalOpen(true)}
+            onOpenWallet={openWalletSafe}
             onClose={() => {
               setCheckoutProduct(null);
               setCheckoutPackage(null);
@@ -2314,7 +2347,7 @@ export const App: React.FC = () => {
           onClose={() => setIsGrowthCenterOpen(false)}
           currentUser={currentUser}
           onOpenAuth={openAuthModalStandalone}
-          onOpenWallet={() => setIsWalletModalOpen(true)}
+          onOpenWallet={openWalletSafe}
           onShowToast={showToast}
           initialTab={growthInitialTab}
         />
@@ -2331,7 +2364,7 @@ export const App: React.FC = () => {
 
       <Suspense fallback={null}>
         <UserWalletModal
-          isOpen={isWalletModalOpen}
+          isOpen={isWalletModalOpen && platformWalletEnabled}
           onClose={() => setIsWalletModalOpen(false)}
           user={currentUser}
           onUpdateUser={handleUpdateUser}
@@ -2368,7 +2401,7 @@ export const App: React.FC = () => {
           }}
           currentUser={currentUser}
           onUpdateUser={handleUpdateUser}
-          onOpenWallet={() => setIsWalletModalOpen(true)}
+          onOpenWallet={openWalletSafe}
           onOpenReceivedCodes={handleOpenReceivedCodes}
           onNavigateToSellerCenter={() => {
             setIsProfileModalOpen(false);
@@ -2399,7 +2432,7 @@ export const App: React.FC = () => {
             }}
             onOpenWallet={() => {
               setIsCartOpen(false);
-              setIsWalletModalOpen(true);
+              openWalletSafe();
             }}
             onOpenReceivedCodes={(initialTab) => {
               setIsCartOpen(false);
@@ -2481,7 +2514,7 @@ export const App: React.FC = () => {
               handleSelectMallView('giveaways', { giveawayId });
               window.location.hash = `#gw=${giveawayId}`;
             }}
-            onOpenWallet={() => setIsWalletModalOpen(true)}
+            onOpenWallet={openWalletSafe}
             onExploreClick={handleExploreOrSubmitSearch}
           />
 
