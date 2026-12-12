@@ -1,0 +1,11 @@
+# Wave 1 Live Probes & Remote D1 EXPLAIN QUERY PLAN (SHA=8277ded)
+TIMESTAMP_UTC=2026-12-12T04:24:28.843Z
+[PASS] HEALTH_SHOP | GET https://universal-mall-shop.pages.dev/api/health | status=200 | build=8277ded | snippet={"ok":true,"status":"healthy","service":"universal-mall-shop","build_id":"8277ded","d1_ok":true,"d1_ms":11,"d1_skipped_by_kill_switch":false,"d1_cached":false,"kv_ok":true,"kv_ms":2,"checks":{"d1":{"o
+[PASS] SELLER_APPS_UNAUTH | POST https://universal-mall-shop.pages.dev/api/seller/apps | status=401 | build=8277ded | snippet={"success":false,"error":"Vui lòng đăng nhập tài khoản để thực hiện chức năng này."}
+[PASS] AFFILIATE_PUSH_UNAUTH | POST https://universal-mall-shop.pages.dev/api/seller/affiliate/inventory-push | status=401 | build=8277ded | snippet={"success":false,"error":"Vui lòng đăng nhập tài khoản để thực hiện chức năng này."}
+[PASS] AUTH_ME_UNAUTH | GET https://universal-mall-shop.pages.dev/api/auth/me | status=401 | build=8277ded | snippet={"success":false,"message":"Yêu cầu phiên đăng nhập hợp lệ (Bearer token)."}
+[PASS] PINE_GAME_STORE={"id":"sel_1796908804351_w5l85","name":"Pine Game Store","status":"ACTIVE"}
+[PASS] EQP_idx_members_username_lower_unique | detail=SEARCH members USING INDEX idx_members_username_lower_unique (<expr>=?)
+[PASS] EQP_idx_giveaway_codes_unique_content | detail=SEARCH giveaway_codes USING INDEX idx_giveaway_codes_unique_content (giveaway_id=? AND code_content=?)
+[PASS] EQP_idx_mission_sub_user_mission_created | detail=SEARCH mission_submissions USING INDEX idx_mission_sub_user_mission_created (mission_id=? AND user_id=?)
+WAVE1_LIVE_PROBES_AND_EQP_EXIT=0

@@ -1,5 +1,5 @@
-[UTF-8 Log Guard] Dir=<SCRATCH_VERIFY>/verify_google_oauth
-[UTF-8 Log Guard] Scanned 11 monitored release log file(s) (excluding self log while writing, hygiene=strict).
+[UTF-8 Log Guard] Dir=docs
+[UTF-8 Log Guard] Scanned 201 monitored release log file(s) (excluding self log while writing, hygiene=strict).
 ---
-VERIFIED_SHA=34d0b7c DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T02:20:47.358Z FINISHED_AT=2026-12-12T02:20:47.371Z
-UTF8_LOG_GUARD_EXIT=0 (checked=11, failed=0)
+VERIFIED_SHA=8277ded DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T04:20:07.571Z FINISHED_AT=2026-12-12T04:20:07.662Z
+UTF8_LOG_GUARD_EXIT=0 (checked=201, failed=0)

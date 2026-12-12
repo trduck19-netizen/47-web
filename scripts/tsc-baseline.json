@@ -1,7 +1,7 @@
 {
-  "maxTotalErrors": 1557,
-  "baselineSha": "34d0b7c",
-  "updatedAt": "2026-12-12T02:17:24.333Z",
+  "maxTotalErrors": 1552,
+  "baselineSha": "8277ded",
+  "updatedAt": "2026-12-12T04:16:34.963Z",
   "filesWithDebtCount": 166,
   "byFile": {
     "functions/_worker.ts": 128,
@@ -52,7 +52,7 @@
     "functions/api/seller/finance/index.ts": 2,
     "functions/api/seller/finance/withdraw.ts": 2,
     "functions/api/seller/finance/withdrawals.ts": 2,
-    "functions/api/seller/orders/[id]/resolve-report.ts": 3,
+    "functions/api/seller/orders/[id]/resolve-report.ts": 2,
     "functions/api/seller/orders/index.ts": 1,
     "functions/api/seller/products/[id]/codes.ts": 1,
     "functions/api/seller/subaccounts/[id].ts": 2,
@@ -71,7 +71,7 @@
     "functions/services/giveaway_simulation_service.ts": 2,
     "functions/services/image_converter_service.ts": 1,
     "functions/services/marketingAuditService.ts": 1,
-    "functions/services/marketplace_service.ts": 5,
+    "functions/services/marketplace_service.ts": 1,
     "functions/services/realEventsHub.ts": 8,
     "functions/services/snapshotService.ts": 33,
     "functions/services/store_api_service.ts": 1,

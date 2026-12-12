@@ -157,10 +157,10 @@ functions/api/admin/security-logs/index.ts(189,62): error TS2339: Property 'keyR
 functions/api/admin/seller-disputes/[id]/resolve.ts(1,31): error TS2307: Cannot find module '@cloudflare/workers-types' or its corresponding type declarations.
 functions/api/admin/seller-disputes/[id]/resolve.ts(27,57): error TS7006: Parameter 'context' implicitly has an 'any' type.
 functions/api/admin/seller-disputes/[id]/resolve.ts(63,27): error TS2347: Untyped function calls may not accept type arguments.
-functions/api/admin/seller-disputes/[id]/resolve.ts(112,17): error TS2347: Untyped function calls may not accept type arguments.
-functions/api/admin/seller-disputes/[id]/resolve.ts(254,9): error TS2353: Object literal may only specify known properties, and 'adminEmail' does not exist in type '{ actorName?: string | undefined; actorEmail?: string | undefined; action: string; targetId?: string | undefined; targetUser?: string | undefined; severity?: "INFO" | "CRITICAL" | "WARN" | undefined; ipAddress?: string | undefined; details?: any; }'.
-functions/api/admin/seller-disputes/[id]/resolve.ts(354,9): error TS2353: Object literal may only specify known properties, and 'adminEmail' does not exist in type '{ actorName?: string | undefined; actorEmail?: string | undefined; action: string; targetId?: string | undefined; targetUser?: string | undefined; severity?: "INFO" | "CRITICAL" | "WARN" | undefined; ipAddress?: string | undefined; details?: any; }'.
-functions/api/admin/seller-disputes/[id]/resolve.ts(424,9): error TS2353: Object literal may only specify known properties, and 'adminEmail' does not exist in type '{ actorName?: string | undefined; actorEmail?: string | undefined; action: string; targetId?: string | undefined; targetUser?: string | undefined; severity?: "INFO" | "CRITICAL" | "WARN" | undefined; ipAddress?: string | undefined; details?: any; }'.
+functions/api/admin/seller-disputes/[id]/resolve.ts(114,17): error TS2347: Untyped function calls may not accept type arguments.
+functions/api/admin/seller-disputes/[id]/resolve.ts(188,9): error TS2353: Object literal may only specify known properties, and 'adminEmail' does not exist in type '{ actorName?: string | undefined; actorEmail?: string | undefined; action: string; targetId?: string | undefined; targetUser?: string | undefined; severity?: "INFO" | "CRITICAL" | "WARN" | undefined; ipAddress?: string | undefined; details?: any; }'.
+functions/api/admin/seller-disputes/[id]/resolve.ts(305,9): error TS2353: Object literal may only specify known properties, and 'adminEmail' does not exist in type '{ actorName?: string | undefined; actorEmail?: string | undefined; action: string; targetId?: string | undefined; targetUser?: string | undefined; severity?: "INFO" | "CRITICAL" | "WARN" | undefined; ipAddress?: string | undefined; details?: any; }'.
+functions/api/admin/seller-disputes/[id]/resolve.ts(391,9): error TS2353: Object literal may only specify known properties, and 'adminEmail' does not exist in type '{ actorName?: string | undefined; actorEmail?: string | undefined; action: string; targetId?: string | undefined; targetUser?: string | undefined; severity?: "INFO" | "CRITICAL" | "WARN" | undefined; ipAddress?: string | undefined; details?: any; }'.
 functions/api/admin/seller-disputes/index.ts(1,31): error TS2307: Cannot find module '@cloudflare/workers-types' or its corresponding type declarations.
 functions/api/admin/seller-disputes/index.ts(24,56): error TS7006: Parameter 'context' implicitly has an 'any' type.
 functions/api/admin/seller-disputes/index.ts(44,28): error TS2347: Untyped function calls may not accept type arguments.
@@ -190,19 +190,19 @@ functions/api/admin/utilities/[id]/stock.ts(142,7): error TS2353: Object literal
 functions/api/admin/utilities/[id]/stock.ts(142,37): error TS2339: Property 'keyName' does not exist on type '{ authorized: boolean; statusCode?: 401 | 403 | undefined; adminId?: string | undefined; adminName?: string | undefined; adminRole?: "ADMIN" | "SUPER_ADMIN" | "OWNER_MASTER" | "API_KEY" | undefined; isSuperAdminOwner?: boolean | undefined; error?: string | undefined; scope?: string | undefined; }'.
 functions/api/admin/utilities/first-purchase/[id].ts(1,48): error TS2307: Cannot find module './first-purchase' or its corresponding type declarations.
 functions/api/admin/withdrawals/[id]/mark-paid.ts(3,1): error TS6133: 'recordLedgerTransaction' is declared but its value is never read.
-functions/api/auth/me.ts(140,9): error TS2345: Argument of type 'Promise<D1Result<any> | { results: any[]; }>' is not assignable to parameter of type 'Promise<{ results: any[]; }>'.
+functions/api/auth/me.ts(145,9): error TS2345: Argument of type 'Promise<D1Result<any> | { results: any[]; }>' is not assignable to parameter of type 'Promise<{ results: any[]; }>'.
   Type 'D1Result<any> | { results: any[]; }' is not assignable to type '{ results: any[]; }'.
     Type 'D1Result<any>' is not assignable to type '{ results: any[]; }'.
       Types of property 'results' are incompatible.
         Type 'any[] | undefined' is not assignable to type 'any[]'.
           Type 'undefined' is not assignable to type 'any[]'.
-functions/api/auth/me.ts(151,13): error TS2345: Argument of type 'Promise<D1Result<any> | { results: any[]; }>' is not assignable to parameter of type 'Promise<{ results: any[]; }>'.
+functions/api/auth/me.ts(156,13): error TS2345: Argument of type 'Promise<D1Result<any> | { results: any[]; }>' is not assignable to parameter of type 'Promise<{ results: any[]; }>'.
   Type 'D1Result<any> | { results: any[]; }' is not assignable to type '{ results: any[]; }'.
     Type 'D1Result<any>' is not assignable to type '{ results: any[]; }'.
       Types of property 'results' are incompatible.
         Type 'any[] | undefined' is not assignable to type 'any[]'.
           Type 'undefined' is not assignable to type 'any[]'.
-functions/api/auth/me.ts(162,9): error TS2345: Argument of type 'Promise<D1Result<any> | { results: any[]; }>' is not assignable to parameter of type 'Promise<{ results: any[]; }>'.
+functions/api/auth/me.ts(167,9): error TS2345: Argument of type 'Promise<D1Result<any> | { results: any[]; }>' is not assignable to parameter of type 'Promise<{ results: any[]; }>'.
   Type 'D1Result<any> | { results: any[]; }' is not assignable to type '{ results: any[]; }'.
     Type 'D1Result<any>' is not assignable to type '{ results: any[]; }'.
       Types of property 'results' are incompatible.
@@ -241,7 +241,7 @@ functions/api/notifications/subscribe.ts(42,7): error TS2322: Type 'unknown[]' i
   Type 'unknown' is not assignable to type 'string'.
 functions/api/notifications/subscribe.ts(42,82): error TS7006: Parameter 's' implicitly has an 'any' type.
 functions/api/orders/create.ts(5,3): error TS6133: 'isProductExcludedFromFirstPurchase' is declared but its value is never read.
-functions/api/orders/create.ts(66,7): error TS6133: 'memberEmail' is declared but its value is never read.
+functions/api/orders/create.ts(67,7): error TS6133: 'memberEmail' is declared but its value is never read.
 functions/api/products/index.ts(1,63): error TS6133: 'hasScope' is declared but its value is never read.
 functions/api/seller-orders/[id]/dispute.ts(1,31): error TS2307: Cannot find module '@cloudflare/workers-types' or its corresponding type declarations.
 functions/api/seller-orders/[id]/dispute.ts(26,57): error TS7006: Parameter 'context' implicitly has an 'any' type.
@@ -271,12 +271,11 @@ functions/api/seller/disputes/index.ts(90,27): error TS2347: Untyped function ca
 functions/api/seller/finance/index.ts(1,1): error TS6133: 'verifyMemberAuth' is declared but its value is never read.
 functions/api/seller/finance/index.ts(3,32): error TS6133: 'SellerRecord' is declared but its value is never read.
 functions/api/seller/finance/withdraw.ts(1,1): error TS6133: 'verifyMemberAuth' is declared but its value is never read.
-functions/api/seller/finance/withdraw.ts(153,44): error TS2339: Property 'available_balance_core' does not exist on type 'SellerRecord'.
+functions/api/seller/finance/withdraw.ts(173,44): error TS2339: Property 'available_balance_core' does not exist on type 'SellerRecord'.
 functions/api/seller/finance/withdrawals.ts(1,1): error TS6133: 'verifyMemberAuth' is declared but its value is never read.
 functions/api/seller/finance/withdrawals.ts(3,1): error TS6133: 'SellerRecord' is declared but its value is never read.
 functions/api/seller/orders/[id]/resolve-report.ts(1,1): error TS6133: 'verifyMemberAuth' is declared but its value is never read.
 functions/api/seller/orders/[id]/resolve-report.ts(2,35): error TS6133: 'logAdminAudit' is declared but its value is never read.
-functions/api/seller/orders/[id]/resolve-report.ts(42,11): error TS6133: 'memberId' is declared but its value is never read.
 functions/api/seller/orders/index.ts(1,1): error TS6133: 'verifyMemberAuth' is declared but its value is never read.
 functions/api/seller/products/[id]/codes.ts(1,1): error TS6133: 'verifyMemberAuth' is declared but its value is never read.
 functions/api/seller/subaccounts/[id].ts(1,1): error TS6133: 'verifyMemberAuth' is declared but its value is never read.
@@ -301,71 +300,71 @@ functions/api/stores/[slug]/ratings.ts(57,25): error TS2347: Untyped function ca
 functions/api/stores/[slug]/ratings.ts(72,24): error TS2347: Untyped function calls may not accept type arguments.
 functions/api/stores/[slug]/ratings.ts(86,48): error TS7006: Parameter 'r' implicitly has an 'any' type.
 functions/api/sync.ts(21,3): error TS6133: 'syncProductStockCounter' is declared but its value is never read.
-functions/api/sync.ts(2212,32): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2219,34): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2219,103): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2220,34): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2220,120): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2221,34): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2221,120): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2222,34): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2222,120): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2223,34): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2223,125): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2224,20): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2224,106): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2232,29): error TS2339: Property 'gamesCount' does not exist on type 'never'.
-functions/api/sync.ts(2233,36): error TS2339: Property 'pendingGamesCount' does not exist on type 'never'.
-functions/api/sync.ts(2234,36): error TS2339: Property 'pendingCodesCount' does not exist on type 'never'.
-functions/api/sync.ts(2235,37): error TS2339: Property 'upcomingGamesCount' does not exist on type 'never'.
-functions/api/sync.ts(2422,15): error TS6133: 'mRes' is declared but its value is never read.
-functions/api/sync.ts(2465,22): error TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.
+functions/api/sync.ts(2223,32): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2230,34): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2230,103): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2231,34): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2231,120): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2232,34): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2232,120): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2233,34): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2233,120): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2234,34): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2234,125): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2235,20): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2235,106): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2243,29): error TS2339: Property 'gamesCount' does not exist on type 'never'.
+functions/api/sync.ts(2244,36): error TS2339: Property 'pendingGamesCount' does not exist on type 'never'.
+functions/api/sync.ts(2245,36): error TS2339: Property 'pendingCodesCount' does not exist on type 'never'.
+functions/api/sync.ts(2246,37): error TS2339: Property 'upcomingGamesCount' does not exist on type 'never'.
+functions/api/sync.ts(2433,15): error TS6133: 'mRes' is declared but its value is never read.
+functions/api/sync.ts(2476,22): error TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.
   No index signature with a parameter of type 'string' was found on type '{}'.
-functions/api/sync.ts(2643,46): error TS2339: Property 'publisher' does not exist on type 'never'.
-functions/api/sync.ts(2670,13): error TS2322: Type 'any' is not assignable to type 'never'.
-functions/api/sync.ts(2670,37): error TS2698: Spread types may only be created from object types.
-functions/api/sync.ts(2672,34): error TS2345: Argument of type '{ id: string; slug: string; name: string; publisher: string; category: string; rating: number; icon_url: string; cover_image_url: string; banner_url: string; description: string; instructions: string; ... 9 more ...; source: string; }' is not assignable to parameter of type 'never'.
-functions/api/sync.ts(2677,28): error TS2339: Property 'codes_count' does not exist on type 'never'.
-functions/api/sync.ts(2678,28): error TS2339: Property 'free_codes_count' does not exist on type 'never'.
-functions/api/sync.ts(2698,24): error TS2339: Property 'url' does not exist on type 'never'.
-functions/api/sync.ts(2698,33): error TS2339: Property 'url' does not exist on type 'never'.
-functions/api/sync.ts(2699,17): error TS2339: Property 'id' does not exist on type 'never'.
-functions/api/sync.ts(2700,17): error TS2339: Property 'name' does not exist on type 'never'.
-functions/api/sync.ts(2701,17): error TS2339: Property 'targetGameSlug' does not exist on type 'never'.
-functions/api/sync.ts(2702,17): error TS2339: Property 'description' does not exist on type 'never'.
-functions/api/sync.ts(3163,31): error TS2345: Argument of type '{ id: string; gameSlug: string; slug: string; gameId: string; code: string; codeValue: string; rewards: string; status: string; is_active: boolean; is_verified: boolean; expiresAt: string; expires_at: string; source: string; added_at: string; }' is not assignable to parameter of type 'never'.
-functions/api/sync.ts(3250,35): error TS2339: Property 'gameSlug' does not exist on type 'never'.
-functions/api/sync.ts(3250,49): error TS2339: Property 'slug' does not exist on type 'never'.
-functions/api/sync.ts(3250,59): error TS2339: Property 'gameId' does not exist on type 'never'.
-functions/api/sync.ts(3251,38): error TS2339: Property 'code' does not exist on type 'never'.
-functions/api/sync.ts(3251,48): error TS2339: Property 'codeValue' does not exist on type 'never'.
-functions/api/sync.ts(3253,26): error TS2339: Property 'id' does not exist on type 'never'.
-functions/api/sync.ts(3254,50): error TS2339: Property 'rewards' does not exist on type 'never'.
-functions/api/sync.ts(3254,63): error TS2339: Property 'description' does not exist on type 'never'.
-functions/api/sync.ts(3256,30): error TS2339: Property 'status' does not exist on type 'never'.
-functions/api/sync.ts(3256,56): error TS2339: Property 'status' does not exist on type 'never'.
-functions/api/sync.ts(3257,33): error TS2339: Property 'expires_at' does not exist on type 'never'.
-functions/api/sync.ts(3257,49): error TS2339: Property 'expiresAt' does not exist on type 'never'.
-functions/api/sync.ts(3257,64): error TS2339: Property 'expiry' does not exist on type 'never'.
-functions/api/sync.ts(3258,30): error TS2339: Property 'source' does not exist on type 'never'.
-functions/api/sync.ts(3259,31): error TS2339: Property 'added_at' does not exist on type 'never'.
-functions/api/sync.ts(3259,45): error TS2339: Property 'updated_at' does not exist on type 'never'.
-functions/api/sync.ts(3259,61): error TS2339: Property 'created_at' does not exist on type 'never'.
-functions/api/sync.ts(4234,17): error TS6133: 'isWhitelisted' is declared but its value is never read.
-functions/api/sync.ts(4236,17): error TS6133: 'autoPublishWhenHasCodes' is declared but its value is never read.
-functions/api/sync.ts(4480,17): error TS6133: 'isWhitelisted' is declared but its value is never read.
-functions/api/sync.ts(4483,17): error TS6133: 'autoPublishWhenHasCodes' is declared but its value is never read.
-functions/api/sync.ts(5158,50): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
+functions/api/sync.ts(2654,46): error TS2339: Property 'publisher' does not exist on type 'never'.
+functions/api/sync.ts(2681,13): error TS2322: Type 'any' is not assignable to type 'never'.
+functions/api/sync.ts(2681,37): error TS2698: Spread types may only be created from object types.
+functions/api/sync.ts(2683,34): error TS2345: Argument of type '{ id: string; slug: string; name: string; publisher: string; category: string; rating: number; icon_url: string; cover_image_url: string; banner_url: string; description: string; instructions: string; ... 9 more ...; source: string; }' is not assignable to parameter of type 'never'.
+functions/api/sync.ts(2688,28): error TS2339: Property 'codes_count' does not exist on type 'never'.
+functions/api/sync.ts(2689,28): error TS2339: Property 'free_codes_count' does not exist on type 'never'.
+functions/api/sync.ts(2709,24): error TS2339: Property 'url' does not exist on type 'never'.
+functions/api/sync.ts(2709,33): error TS2339: Property 'url' does not exist on type 'never'.
+functions/api/sync.ts(2710,17): error TS2339: Property 'id' does not exist on type 'never'.
+functions/api/sync.ts(2711,17): error TS2339: Property 'name' does not exist on type 'never'.
+functions/api/sync.ts(2712,17): error TS2339: Property 'targetGameSlug' does not exist on type 'never'.
+functions/api/sync.ts(2713,17): error TS2339: Property 'description' does not exist on type 'never'.
+functions/api/sync.ts(3174,31): error TS2345: Argument of type '{ id: string; gameSlug: string; slug: string; gameId: string; code: string; codeValue: string; rewards: string; status: string; is_active: boolean; is_verified: boolean; expiresAt: string; expires_at: string; source: string; added_at: string; }' is not assignable to parameter of type 'never'.
+functions/api/sync.ts(3261,35): error TS2339: Property 'gameSlug' does not exist on type 'never'.
+functions/api/sync.ts(3261,49): error TS2339: Property 'slug' does not exist on type 'never'.
+functions/api/sync.ts(3261,59): error TS2339: Property 'gameId' does not exist on type 'never'.
+functions/api/sync.ts(3262,38): error TS2339: Property 'code' does not exist on type 'never'.
+functions/api/sync.ts(3262,48): error TS2339: Property 'codeValue' does not exist on type 'never'.
+functions/api/sync.ts(3264,26): error TS2339: Property 'id' does not exist on type 'never'.
+functions/api/sync.ts(3265,50): error TS2339: Property 'rewards' does not exist on type 'never'.
+functions/api/sync.ts(3265,63): error TS2339: Property 'description' does not exist on type 'never'.
+functions/api/sync.ts(3267,30): error TS2339: Property 'status' does not exist on type 'never'.
+functions/api/sync.ts(3267,56): error TS2339: Property 'status' does not exist on type 'never'.
+functions/api/sync.ts(3268,33): error TS2339: Property 'expires_at' does not exist on type 'never'.
+functions/api/sync.ts(3268,49): error TS2339: Property 'expiresAt' does not exist on type 'never'.
+functions/api/sync.ts(3268,64): error TS2339: Property 'expiry' does not exist on type 'never'.
+functions/api/sync.ts(3269,30): error TS2339: Property 'source' does not exist on type 'never'.
+functions/api/sync.ts(3270,31): error TS2339: Property 'added_at' does not exist on type 'never'.
+functions/api/sync.ts(3270,45): error TS2339: Property 'updated_at' does not exist on type 'never'.
+functions/api/sync.ts(3270,61): error TS2339: Property 'created_at' does not exist on type 'never'.
+functions/api/sync.ts(4245,17): error TS6133: 'isWhitelisted' is declared but its value is never read.
+functions/api/sync.ts(4247,17): error TS6133: 'autoPublishWhenHasCodes' is declared but its value is never read.
+functions/api/sync.ts(4491,17): error TS6133: 'isWhitelisted' is declared but its value is never read.
+functions/api/sync.ts(4494,17): error TS6133: 'autoPublishWhenHasCodes' is declared but its value is never read.
+functions/api/sync.ts(5169,50): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
   Property 'giveaways' does not exist on type '{}'.
-functions/api/sync.ts(5159,21): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
+functions/api/sync.ts(5170,21): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
   Property 'giveaways' does not exist on type '{}'.
-functions/api/sync.ts(5159,43): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
+functions/api/sync.ts(5170,43): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
   Property 'giveaways' does not exist on type '{}'.
-functions/api/sync.ts(5291,50): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
+functions/api/sync.ts(5302,50): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
   Property 'giveaways' does not exist on type '{}'.
-functions/api/sync.ts(5292,21): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
+functions/api/sync.ts(5303,21): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
   Property 'giveaways' does not exist on type '{}'.
-functions/api/sync.ts(5292,43): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
+functions/api/sync.ts(5303,43): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
   Property 'giveaways' does not exist on type '{}'.
 functions/api/telegram/notify-followers.ts(265,21): error TS2339: Property 'expiry' does not exist on type 'NotifyCodeItem'.
 functions/api/telegram/user.ts(11,10): error TS6133: 'verifyToken' is declared but its value is never read.
@@ -380,30 +379,26 @@ functions/data/compact_seed_news.ts(219,5): error TS2353: Object literal may onl
 functions/data/compact_seed_news.ts(253,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
 functions/data/compact_seed_news.ts(286,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
 functions/data/compact_seed_news.ts(319,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
-functions/services/d1_service.ts(7029,7): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any>'.
+functions/services/d1_service.ts(7034,7): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any>'.
   Property 'success' is missing in type '{ results: any[]; }' but required in type 'D1Result<any>'.
-functions/services/d1_service.ts(8390,19): error TS2339: Property 'forEach' does not exist on type 'never'.
-functions/services/d1_service.ts(8468,23): error TS2488: Type 'never' must have a '[Symbol.iterator]()' method that returns an iterator.
-functions/services/d1_service.ts(8543,24): error TS2304: Cannot find name 'clm'.
-functions/services/d1_service.ts(8544,22): error TS2304: Cannot find name 'tot'.
-functions/services/d1_service.ts(8545,26): error TS2304: Cannot find name 'coverUrl'.
-functions/services/d1_service.ts(8546,24): error TS2304: Cannot find name 'iconUrl'.
-functions/services/d1_service.ts(8547,22): error TS2304: Cannot find name 'desc'.
-functions/services/d1_service.ts(8548,18): error TS2304: Cannot find name 'rew'.
-functions/services/d1_service.ts(8549,21): error TS2304: Cannot find name 'startTime'.
-functions/services/d1_service.ts(8550,19): error TS2304: Cannot find name 'endTime'.
-functions/services/d1_service.ts(9054,3): error TS6133: 'db' is declared but its value is never read.
-functions/services/d1_service.ts(9055,3): error TS6133: 'aggregates' is declared but its value is never read.
-functions/services/d1_service.ts(9056,3): error TS6133: 'events' is declared but its value is never read.
+functions/services/d1_service.ts(8403,19): error TS2339: Property 'forEach' does not exist on type 'never'.
+functions/services/d1_service.ts(8481,23): error TS2488: Type 'never' must have a '[Symbol.iterator]()' method that returns an iterator.
+functions/services/d1_service.ts(8556,24): error TS2304: Cannot find name 'clm'.
+functions/services/d1_service.ts(8557,22): error TS2304: Cannot find name 'tot'.
+functions/services/d1_service.ts(8558,26): error TS2304: Cannot find name 'coverUrl'.
+functions/services/d1_service.ts(8559,24): error TS2304: Cannot find name 'iconUrl'.
+functions/services/d1_service.ts(8560,22): error TS2304: Cannot find name 'desc'.
+functions/services/d1_service.ts(8561,18): error TS2304: Cannot find name 'rew'.
+functions/services/d1_service.ts(8562,21): error TS2304: Cannot find name 'startTime'.
+functions/services/d1_service.ts(8563,19): error TS2304: Cannot find name 'endTime'.
+functions/services/d1_service.ts(9067,3): error TS6133: 'db' is declared but its value is never read.
+functions/services/d1_service.ts(9068,3): error TS6133: 'aggregates' is declared but its value is never read.
+functions/services/d1_service.ts(9069,3): error TS6133: 'events' is declared but its value is never read.
 functions/services/giveaway_simulation_service.ts(1,28): error TS2307: Cannot find module '@cloudflare/workers-types' or its corresponding type declarations.
 functions/services/giveaway_simulation_service.ts(265,112): error TS7006: Parameter 'e' implicitly has an 'any' type.
 functions/services/image_converter_service.ts(1,18): error TS6133: 'Image' is declared but its value is never read.
 functions/services/marketingAuditService.ts(12,1): error TS6133: 'getOrRefreshSnapshot' is declared but its value is never read.
-functions/services/marketplace_service.ts(1052,17): error TS2339: Property 'is_affiliate_order' does not exist on type 'SellerOrderRecord'.
-functions/services/marketplace_service.ts(1052,51): error TS2339: Property 'affiliate_breakdown' does not exist on type 'SellerOrderRecord'.
-functions/services/marketplace_service.ts(1055,40): error TS2339: Property 'affiliate_breakdown' does not exist on type 'SellerOrderRecord'.
-functions/services/marketplace_service.ts(1058,34): error TS2339: Property 'supplier_seller_id' does not exist on type 'SellerOrderRecord'.
-functions/services/marketplace_service.ts(1212,3): error TS6133: 'actor' is declared but its value is never read.
+functions/services/marketplace_service.ts(1589,3): error TS6133: 'actor' is declared but its value is never read.
 functions/services/realEventsHub.ts(229,21): error TS18048: 'hub.lowestProductStock' is possibly 'undefined'.
 functions/services/realEventsHub.ts(230,19): error TS18048: 'hub.lowestProductStock' is possibly 'undefined'.
 functions/services/realEventsHub.ts(236,21): error TS18048: 'hub.lowestGiveawayRemaining' is possibly 'undefined'.
@@ -1720,6 +1715,6 @@ src/utils/productPackageUtils.ts(571,113): error TS2339: Property 'status' does 
 src/utils/productPackageUtils.ts(580,9): error TS2353: Object literal may only specify known properties, and 'status' does not exist in type 'GiveawayCampaign'.
 
 ---
-VERIFIED_SHA=34d0b7c DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T02:16:57.222Z FINISHED_AT=2026-12-12T02:17:24.138Z
+VERIFIED_SHA=8277ded DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T04:16:09.154Z FINISHED_AT=2026-12-12T04:16:34.784Z
 PASS2_EXIT=2
-TSC_FULL_SUMMARY={"tscFullExitCode":2,"totalErrors":1557,"baselineCurrent":1601,"baselineCurrentSha":"4b4e86c","deltaVsCurrentBaseline":-44,"baselineGatePassed":true,"baselineA3f59aa":1612,"deltaVsA3f59aa":-55,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/data/seedNews.ts",291],["functions/_worker.ts",128],["src/components/seller/SellerCenterView.tsx",85],["functions/api/sync.ts",60],["src/services/marketingService.ts",51],["src/admin/modules/NewsModule.tsx",39],["src/services/dataService.ts",37],["src/admin/services/adminDataService.ts",36],["src/components/GiveawaysView.tsx",36],["src/data/defaultUpcomingGames.ts",35]],"topCodes":[["TS6133",396],["TS2353",285],["TS2339",279],["TS2554",127],["TS2322",120],["TS2345",99],["TS2367",46],["TS7006",40],["TS2304",30],["TS2551",29]],"perFileRatchet":{"effectiveMaxTotal":1558,"totalCeilingPassed":true,"diffBaseMode":"baselineSha","diffBaseSha":"00a5647","scopeLimited":false,"checkedChangedTsFiles":46,"checkedChangedTsFileList":["functions/_worker.ts","functions/api/admin/d1-guard.ts","functions/api/admin/seller-config.ts","functions/api/admin/sellers/[id]/approve.ts","functions/api/auth/oauth/google.ts","functions/api/deal-hunter/my-cashback.ts","functions/api/seller/index.ts","functions/api/sync.ts","functions/api/webhooks/deal-hunter/[provider].ts","functions/services/d1_billing_guard_service.ts","functions/services/deal_hunter_service.ts","functions/services/edge_rate_limit_service.ts","functions/services/google_auth_service.ts","functions/services/marketplace_service.ts","functions/services/mission_service.ts","functions/services/scam_risk_service.ts","scripts/tests/test_admin_and_user_api_rbac.ts","scripts/tests/test_catalog_epoch_sync.ts","scripts/tests/test_d1_billing_kill_switch.ts","scripts/tests/test_deal_hunter_multi_platform.ts","scripts/tests/test_google_oauth_fail_closed.ts","scripts/tests/test_hau_kiem_66dfb63.ts","scripts/tests/test_hau_kiem_a3f59aa.ts","scripts/tests/test_post_55979bb_full_closure.ts","scripts/tests/test_post_65e387c_refund_shipping_fixes.ts","scripts/tests/test_post_audit_73afb96_2981b5b.ts","scripts/tests/test_pr3_kpi_inventory_auth_ui.ts","scripts/tests/test_seller_auto_approve.ts","scripts/tests/test_shopee_ui_facelift.ts","scripts/tests/test_storefront_6_languages.ts","scripts/tests/test_sync_ratelimit_health.ts","src/admin/components/AdminSidebar.tsx","src/admin/modules/AutomationCenterModule.tsx","src/admin/modules/D1BillingGuardCard.tsx","src/admin/modules/SellerMarketplaceConfigPanel.tsx","src/admin/modules/SellerModerationModule.tsx","src/admin/services/adminDataService.ts","src/components/AuthModal.tsx","src/components/ProductDetailModal.tsx","src/components/StoreView.tsx","src/components/UserProfileModal.tsx","src/components/mall/UniversalMallView.tsx","src/config/sellerIndustries.ts","src/services/dataService.ts","src/utils/productPackageUtils.ts","workers/d1-billing-guard-worker.ts"],"perFileDiffZeroPassed":true,"perFileRegressions":[],"ratchetGatePassed":true,"canRatchetDown":true,"ratchetedTo":1557}}
+TSC_FULL_SUMMARY={"tscFullExitCode":2,"totalErrors":1552,"baselineCurrent":1601,"baselineCurrentSha":"4b4e86c","deltaVsCurrentBaseline":-49,"baselineGatePassed":true,"baselineA3f59aa":1612,"deltaVsA3f59aa":-60,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/data/seedNews.ts",291],["functions/_worker.ts",128],["src/components/seller/SellerCenterView.tsx",85],["functions/api/sync.ts",60],["src/services/marketingService.ts",51],["src/admin/modules/NewsModule.tsx",39],["src/services/dataService.ts",37],["src/admin/services/adminDataService.ts",36],["src/components/GiveawaysView.tsx",36],["src/data/defaultUpcomingGames.ts",35]],"topCodes":[["TS6133",395],["TS2353",285],["TS2339",275],["TS2554",127],["TS2322",120],["TS2345",99],["TS2367",46],["TS7006",40],["TS2304",30],["TS2551",29]],"perFileRatchet":{"effectiveMaxTotal":1557,"totalCeilingPassed":true,"diffBaseMode":"baselineSha","diffBaseSha":"34d0b7c","scopeLimited":false,"checkedChangedTsFiles":49,"checkedChangedTsFileList":["functions/api/admin/members/[id]/ban.ts","functions/api/admin/members/[id]/reset-password.ts","functions/api/admin/seller-disputes/[id]/resolve.ts","functions/api/admin/withdrawals/[id]/approve.ts","functions/api/admin/withdrawals/[id]/mark-paid.ts","functions/api/admin/withdrawals/[id]/reject.ts","functions/api/auth/me.ts","functions/api/auth/reset-password.ts","functions/api/auth/verify-email.ts","functions/api/giveaways/claim.ts","functions/api/missions/ai/review.ts","functions/api/missions/submit.ts","functions/api/orders/create-qr.ts","functions/api/orders/create.ts","functions/api/seller-orders/index.ts","functions/api/seller-orders/multi.ts","functions/api/seller-orders/multi/[id]/gateway-init.ts","functions/api/seller/affiliate/inventory-push.ts","functions/api/seller/affiliate/listings/[id].ts","functions/api/seller/affiliate/listings/index.ts","functions/api/seller/apps/index.ts","functions/api/seller/finance/withdraw.ts","functions/api/seller/orders/[id].ts","functions/api/seller/orders/[id]/resolve-report.ts","functions/api/seller/products/[id].ts","functions/api/sponsored/_router.ts","functions/api/store/my-offer.ts","functions/api/sync.ts","functions/api/webhooks/deal-hunter/[provider].ts","functions/api/webhooks/sepay.ts","functions/api/webhooks/shipping/[carrier].ts","functions/services/auth_service.ts","functions/services/d1_service.ts","functions/services/deal_hunter_service.ts","functions/services/escrow_service.ts","functions/services/marketplace_service.ts","functions/services/order_shipping_service.ts","functions/services/pay_core_reaper_service.ts","functions/services/seller_telegram_bot_service.ts","functions/services/sponsored_slots_service.ts","functions/services/store_api_service.ts","functions/services/voucher_helper.ts","scripts/tests/test_admin_and_user_api_rbac.ts","scripts/tests/test_business_logic_wave1_p0.ts","scripts/tests/test_intershop_affiliate.ts","scripts/tests/test_post_55979bb_full_closure.ts","scripts/tests/test_seller_direct_sepay.ts","src/shared/apiScopeTiers.ts","src/shared/tier0Scopes.ts"],"perFileDiffZeroPassed":true,"perFileRegressions":[],"ratchetGatePassed":true,"canRatchetDown":true,"ratchetedTo":1552}}
