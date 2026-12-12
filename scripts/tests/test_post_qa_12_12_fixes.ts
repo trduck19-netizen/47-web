@@ -193,6 +193,23 @@ runCheck('T5: UI components wire platformWalletEnabled, mobile overlap spacing &
     galleryUploader.includes("raw.startsWith('/') && !raw.startsWith('//')"),
     'SellerProductGalleryUploader must accept same-origin relative / image paths directly before calling remote upload'
   );
+
+  const mallFooter = readRepo('src/components/mall/MallFooter.tsx');
+  assert.ok(mallFooter.includes('effectiveWalletEnabled'), 'MallFooter must compute effectiveWalletEnabled');
+  assert.ok(
+    mallFooter.includes("label: 'Crypto (USDT)'") && mallFooter.includes("label: 'Alipay'"),
+    'MallFooter must display Crypto (USDT) & Alipay payment badges'
+  );
+  assert.ok(
+    mallFooter.includes('...(effectiveWalletEnabled') &&
+      /\{effectiveWalletEnabled && \(\s*<li>[\s\S]*topupWalletLink/.test(mallFooter),
+    'MallFooter must gate walletCore badge and topupWalletLink behind effectiveWalletEnabled'
+  );
+  assert.ok(
+    umv.includes('platformWalletEnabled={platformWalletEnabled}') &&
+      /<MallFooter[\s\S]*platformWalletEnabled=\{platformWalletEnabled\}/.test(umv),
+    'UniversalMallView must pass platformWalletEnabled to MallFooter'
+  );
 });
 
 console.log(`\nSUMMARY: passed=${passed}, failed=${failed}`);

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Send, Smartphone, Store } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
 import { LanguageSelector } from '../LanguageSelector';
 import { getSellerPortalHref, getStorefrontLangPrefix } from '../../i18n/storefrontMultilangText';
 import type { CommercePolicyType } from '../../data/commercePoliciesData';
@@ -30,6 +31,7 @@ export interface MallFooterProps {
   showPeerMarketNav: boolean;
   showPlatformSolutions?: boolean;
   showDealHunter?: boolean;
+  platformWalletEnabled?: boolean;
   onBannerClick?: () => void;
   onNavigateHome: () => void;
   onNavigateStore: () => void;
@@ -60,6 +62,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
   showPeerMarketNav,
   showPlatformSolutions = true,
   showDealHunter = false,
+  platformWalletEnabled,
   onBannerClick,
   onNavigateHome,
   onNavigateStore,
@@ -83,6 +86,8 @@ export const MallFooter: React.FC<MallFooterProps> = ({
   onOpenDownloadApp,
 }) => {
   const { t, language } = useLanguage();
+  const { platformWalletEnabled: ctxWalletEnabled } = useBrand();
+  const effectiveWalletEnabled = platformWalletEnabled ?? ctxWalletEnabled;
   const langPrefix = getStorefrontLangPrefix(language);
 
   const handleSpaLink =
@@ -100,10 +105,16 @@ export const MallFooter: React.FC<MallFooterProps> = ({
     { label: 'VietQR', cls: 'text-blue-700 dark:text-blue-300' },
     { label: 'SePay', cls: 'text-emerald-700 dark:text-emerald-300' },
     { label: 'MoMo', cls: 'text-pink-700 dark:text-pink-300' },
-    {
-      label: t('mall.footer.walletCore', { coreUnit: shopBrand.coreUnitName || 'Core' }),
-      cls: 'text-[#ee4d2d]',
-    },
+    { label: 'Crypto (USDT)', cls: 'text-amber-600 dark:text-amber-300' },
+    { label: 'Alipay', cls: 'text-sky-600 dark:text-sky-300' },
+    ...(effectiveWalletEnabled
+      ? [
+          {
+            label: t('mall.footer.walletCore', { coreUnit: shopBrand.coreUnitName || 'Core' }),
+            cls: 'text-[#ee4d2d]',
+          },
+        ]
+      : []),
   ];
 
   const shippingBadges = [
@@ -223,17 +234,19 @@ export const MallFooter: React.FC<MallFooterProps> = ({
                   {t('mall.footer.productsLink')}
                 </a>
               </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={onOpenWallet}
-                  className={linkClass}
-                >
-                  {t('mall.footer.topupWalletLink', {
-                    coreUnit: shopBrand.coreUnitName || 'Core',
-                  })}
-                </button>
-              </li>
+              {effectiveWalletEnabled && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={onOpenWallet}
+                    className={linkClass}
+                  >
+                    {t('mall.footer.topupWalletLink', {
+                      coreUnit: shopBrand.coreUnitName || 'Core',
+                    })}
+                  </button>
+                </li>
+              )}
               <li>
                 <a
                   href={`${langPrefix}/nhiem-vu`}

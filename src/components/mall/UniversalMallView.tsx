@@ -4899,6 +4899,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             showPeerMarketNav={showPeerMarketNav}
             showPlatformSolutions={platformSolutionsVis === 'on'}
             showDealHunter={dealHunterVis === 'on'}
+            platformWalletEnabled={platformWalletEnabled}
             onBannerClick={() =>
               footerLinkUrl && handleNavigation(footerLinkUrl, footerLinkTarget, footerLinkType)
             }
