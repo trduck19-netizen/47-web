@@ -290,7 +290,14 @@ async function upsertSellerEntity(env: Env, sellerId: string, body: any, isUpdat
     );
   }
 
-  const targetUrl = validateSafeOutboundDealUrl(String(body?.target_url || ''));
+  const sellerCfg = await env.DB.prepare('SELECT credential_mode FROM seller_deal_hunter_configs WHERE seller_id = ? LIMIT 1')
+    .bind(sellerId)
+    .first<{ credential_mode?: string }>();
+  const requireCanonicalProductHost = String(sellerCfg?.credential_mode || 'PLATFORM_POOL').toUpperCase() !== 'SELLER_CUSTOM';
+
+  const targetUrl = validateSafeOutboundDealUrl(String(body?.target_url || ''), {
+    requireCanonicalProductHost,
+  });
   if (!targetUrl) {
     return new Response(
       JSON.stringify({ success: false, code: 'MISSING_TARGET_URL', error: 'Vui lòng nhập liên kết Shopee/TikTok đích hợp lệ.' }),
@@ -298,7 +305,12 @@ async function upsertSellerEntity(env: Env, sellerId: string, body: any, isUpdat
     );
   }
   const rawVideoUrl = String(body?.video_live_deal_url || '').trim();
-  const videoLiveDealUrl = rawVideoUrl ? validateSafeOutboundDealUrl(rawVideoUrl) : '';
+  const videoLiveDealUrl = rawVideoUrl
+    ? validateSafeOutboundDealUrl(rawVideoUrl, {
+        requireCanonicalProductHost,
+        allowShopeeVideo: true,
+      })
+    : '';
   const videoLiveDiscountVnd = parseFiniteIntField(body?.video_live_discount_vnd, 0, 0);
   const parsedOrigPrice = parseFiniteIntField(body?.original_price_vnd, listedPriceVnd, 0);
   const ratingStar = parseFiniteFloatField(body?.rating_star, 4.9, 1, 5);

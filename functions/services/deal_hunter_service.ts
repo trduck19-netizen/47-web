@@ -238,6 +238,14 @@ export const ALLOWED_SHORTENER_HOSTS = new Set<string>([
   'vm.tiktok.com',
 ]);
 
+export const ALLOWED_PLATFORM_POOL_PRODUCT_HOSTS = new Set<string>([
+  'shopee.vn',
+  'www.shopee.vn',
+  'tiktok.com',
+  'www.tiktok.com',
+  'shop.tiktok.com',
+]);
+
 export const ALLOWED_OUTBOUND_AFFILIATE_HOSTS = new Set<string>([
   ...ALLOWED_SHOPEE_HOSTS,
   ...ALLOWED_TIKTOK_HOSTS,
@@ -674,7 +682,10 @@ function toSafeNonNegInt(raw: unknown, fallback = 0): number {
   return Number.isFinite(n) && n >= 0 ? Math.round(n) : fallback;
 }
 
-export function validateSafeOutboundDealUrl(rawUrlStr: string): string {
+export function validateSafeOutboundDealUrl(
+  rawUrlStr: string,
+  opts?: { requireCanonicalProductHost?: boolean; allowShopeeVideo?: boolean }
+): string {
   const clean = String(rawUrlStr || '').trim();
   if (!clean) return '';
   let parsed: URL;
@@ -693,6 +704,18 @@ export function validateSafeOutboundDealUrl(rawUrlStr: string): string {
       `Tên miền đích "${host}" không thuộc hệ sinh thái Shopee / TikTok / AccessTrade chính thức.`,
       400
     );
+  }
+  if (opts?.requireCanonicalProductHost) {
+    const allowedCanonical =
+      ALLOWED_PLATFORM_POOL_PRODUCT_HOSTS.has(host) ||
+      (Boolean(opts?.allowShopeeVideo) && host === 'sv.shopee.vn');
+    if (!allowedCanonical) {
+      throw new DealHunterError(
+        'SHORTLINK_FORBIDDEN_IN_PLATFORM_POOL',
+        'Chế độ Kho Sàn (PLATFORM_POOL) chỉ chấp nhận liên kết sản phẩm gốc shopee.vn / tiktok.com (không dùng link rút gọn hoặc link affiliate bên thứ ba).',
+        400
+      );
+    }
   }
   return parsed.toString();
 }
@@ -1230,7 +1253,9 @@ export function buildOutboundAffiliateLink(params: {
   credentialMode: DealCredentialMode;
   activeCredentials: Record<string, string>;
 }): string {
-  const validatedBase = validateSafeOutboundDealUrl(params.baseTargetUrl);
+  const validatedBase = validateSafeOutboundDealUrl(params.baseTargetUrl, {
+    requireCanonicalProductHost: params.credentialMode === 'PLATFORM_POOL',
+  });
   const { clickCode, platform, activeCredentials } = params;
 
   // AccessTrade deep-link wrapping when AccessTrade utm_source or campaign_id is configured
@@ -1903,13 +1928,23 @@ export async function resolveDealHunterLink(params: {
 
     const netPrice = Math.max(0, raw.listed_price_vnd - voucherHit.discountVnd - cashbackCore);
     const baseline = refPrice > 0 ? refPrice : raw.listed_price_vnd;
-    const outboundUrl = buildOutboundAffiliateLink({
-      baseTargetUrl: raw.target_url,
-      clickCode,
-      platform: raw.platform,
-      credentialMode: surfaceState.credential_mode,
-      activeCredentials: activeOutboundCredentials,
-    });
+    let outboundUrl: string;
+    try {
+      outboundUrl = buildOutboundAffiliateLink({
+        baseTargetUrl: raw.target_url,
+        clickCode,
+        platform: raw.platform,
+        credentialMode: surfaceState.credential_mode,
+        activeCredentials: activeOutboundCredentials,
+      });
+    } catch (linkErr: any) {
+      // Ephemeral un-matched source fallback URL may remain on a shortener after upstream timeout; preserve safely.
+      if (raw.id.startsWith('src_') && linkErr?.code === 'SHORTLINK_FORBIDDEN_IN_PLATFORM_POOL') {
+        outboundUrl = validateSafeOutboundDealUrl(raw.target_url);
+      } else {
+        throw linkErr;
+      }
+    }
 
     return {
       id: raw.id,
@@ -2257,52 +2292,88 @@ export async function createPendingDealHunterConversion(params: {
 
   const buyerMemberId = String(params.buyerMemberId || clickRow?.buyer_member_id || '').trim() || null;
   const contextSellerId = String(params.contextSellerId || clickRow?.context_seller_id || '').trim() || null;
-  let credentialMode: DealCredentialMode =
-    params.credentialMode === 'SELLER_CUSTOM' || clickRow?.credential_mode === 'SELLER_CUSTOM'
+  const clickLockedMode: DealCredentialMode | null = clickRow
+    ? clickRow.credential_mode === 'SELLER_CUSTOM'
       ? 'SELLER_CUSTOM'
-      : 'PLATFORM_POOL';
+      : 'PLATFORM_POOL'
+    : null;
+  let credentialMode: DealCredentialMode =
+    clickLockedMode || (params.credentialMode === 'SELLER_CUSTOM' ? 'SELLER_CUSTOM' : 'PLATFORM_POOL');
 
-  let coreCashbackEnabled = Boolean(buyerMemberId && credentialMode !== 'SELLER_CUSTOM' && policy.mechanisms.core_cashback);
+  let coreCashbackEnabled = Boolean(
+    buyerMemberId &&
+    credentialMode !== 'SELLER_CUSTOM' &&
+    (Number(clickRow?.estimated_cashback_core || 0) > 0 || policy.mechanisms.core_cashback)
+  );
   let fallbackSplitPct = policy.split_pct;
+  let isSellerCommissionEligible = Boolean(contextSellerId);
 
-  // P1-7 (H1-2): Whenever contextSellerId is present, derive effective credential_mode and core_cashback
-  // strictly from sellers + seller_deal_hunter_configs via computeEffectiveSurfaceState (even on clickless conversions).
+  // P1-7 (H1-2) & BL-29: Derive credential_mode & split strictly from live seller state on clickless conversions,
+  // honor clickRow.credential_mode when clicked, and zero seller_commission_core on self-purchase / banned / non-ACTIVE / locked sellers.
   if (contextSellerId) {
     const [sellerRow, sellerConfigRow] = await Promise.all([
       db
         .prepare(
-          `SELECT id, name, slug, status
+          `SELECT id, owner_member_id, name, slug, status, COALESCE(fraud_banned, 0) AS fraud_banned
            FROM sellers
-           WHERE id = ? AND deleted_at IS NULL AND COALESCE(fraud_banned, 0) = 0
+           WHERE id = ? AND deleted_at IS NULL
            LIMIT 1`
         )
         .bind(contextSellerId)
-        .first<{ id: string; name: string; slug: string; status: string }>(),
+        .first<{ id: string; owner_member_id?: string | null; name: string; slug: string; status: string; fraud_banned?: number }>(),
       db
         .prepare('SELECT * FROM seller_deal_hunter_configs WHERE seller_id = ? LIMIT 1')
         .bind(contextSellerId)
         .first<SellerDealHunterConfigRow>(),
     ]);
 
+    const isSellerSelfPurchase = Boolean(
+      buyerMemberId &&
+      sellerRow?.owner_member_id &&
+      String(sellerRow.owner_member_id) === String(buyerMemberId)
+    );
+    const sellerNotBanned = Boolean(sellerRow && Number(sellerRow.fraud_banned || 0) === 0);
+    isSellerCommissionEligible = Boolean(
+      !isSellerSelfPurchase &&
+      sellerRow &&
+      sellerNotBanned &&
+      String(sellerRow.status || '').toUpperCase() === 'ACTIVE' &&
+      Number(sellerConfigRow?.admin_locked || 0) === 0
+    );
+
+    const eligibleSellerForSurface = sellerRow && sellerNotBanned ? sellerRow : null;
+    const effectiveConfigForSurface =
+      clickLockedMode && sellerConfigRow
+        ? { ...sellerConfigRow, credential_mode: clickLockedMode }
+        : sellerConfigRow || null;
+
     const surfaceState = computeEffectiveSurfaceState({
       policy,
-      seller: sellerRow || null,
-      sellerConfig: sellerConfigRow || null,
+      seller: eligibleSellerForSurface,
+      sellerConfig: effectiveConfigForSurface,
       isSubShopSurface: true,
     });
 
-    if (
-      surfaceState.credential_mode === 'SELLER_CUSTOM' ||
-      sellerConfigRow?.credential_mode === 'SELLER_CUSTOM'
-    ) {
-      credentialMode = 'SELLER_CUSTOM';
+    if (!clickLockedMode) {
+      if (
+        surfaceState.credential_mode === 'SELLER_CUSTOM' ||
+        sellerConfigRow?.credential_mode === 'SELLER_CUSTOM'
+      ) {
+        credentialMode = 'SELLER_CUSTOM';
+      }
+      coreCashbackEnabled = Boolean(
+        buyerMemberId &&
+        credentialMode !== 'SELLER_CUSTOM' &&
+        surfaceState.effective_mechanisms.core_cashback
+      );
+    } else {
+      credentialMode = clickLockedMode;
+      const lockedPlatformCashback = Boolean(
+        credentialMode === 'PLATFORM_POOL' &&
+        (Number(clickRow?.estimated_cashback_core || 0) > 0 || surfaceState.effective_mechanisms.core_cashback)
+      );
+      coreCashbackEnabled = Boolean(buyerMemberId && lockedPlatformCashback);
     }
-
-    coreCashbackEnabled = Boolean(
-      buyerMemberId &&
-      credentialMode !== 'SELLER_CUSTOM' &&
-      surfaceState.effective_mechanisms.core_cashback
-    );
     fallbackSplitPct = surfaceState.effective_split_pct;
   }
 
@@ -2317,7 +2388,7 @@ export async function createPendingDealHunterConversion(params: {
     grossCommissionVnd,
     splitPct,
     credentialMode,
-    hasContextSeller: Boolean(contextSellerId),
+    hasContextSeller: isSellerCommissionEligible,
     coreCashbackEnabled,
   });
 
@@ -2401,30 +2472,71 @@ export async function refreshPendingDealHunterConversionAmounts(
     : null;
   const buyerMemberId = String(existing.buyer_member_id || clickRow?.buyer_member_id || '').trim() || null;
   const contextSellerId = String(existing.context_seller_id || clickRow?.context_seller_id || '').trim() || null;
-  let credentialMode: DealCredentialMode = existing.credential_mode === 'SELLER_CUSTOM' ? 'SELLER_CUSTOM' : 'PLATFORM_POOL';
-  let coreCashbackEnabled = Boolean(buyerMemberId && credentialMode !== 'SELLER_CUSTOM' && policy.mechanisms.core_cashback);
+  const clickLockedMode: DealCredentialMode | null = clickRow
+    ? clickRow.credential_mode === 'SELLER_CUSTOM'
+      ? 'SELLER_CUSTOM'
+      : 'PLATFORM_POOL'
+    : null;
+  let credentialMode: DealCredentialMode =
+    clickLockedMode || (existing.credential_mode === 'SELLER_CUSTOM' ? 'SELLER_CUSTOM' : 'PLATFORM_POOL');
+  let coreCashbackEnabled = Boolean(
+    buyerMemberId &&
+    credentialMode !== 'SELLER_CUSTOM' &&
+    (Number(clickRow?.estimated_cashback_core || 0) > 0 || policy.mechanisms.core_cashback)
+  );
   let fallbackSplitPct = policy.split_pct;
+  let isSellerCommissionEligible = Boolean(contextSellerId);
 
   if (contextSellerId) {
     const [sellerRow, sellerConfigRow] = await Promise.all([
       db
-        .prepare('SELECT id, name, slug, status FROM sellers WHERE id = ? AND deleted_at IS NULL AND COALESCE(fraud_banned, 0) = 0 LIMIT 1')
+        .prepare(
+          'SELECT id, owner_member_id, name, slug, status, COALESCE(fraud_banned, 0) AS fraud_banned FROM sellers WHERE id = ? AND deleted_at IS NULL LIMIT 1'
+        )
         .bind(contextSellerId)
-        .first<{ id: string; name: string; slug: string; status: string }>(),
+        .first<{ id: string; owner_member_id?: string | null; name: string; slug: string; status: string; fraud_banned?: number }>(),
       db.prepare('SELECT * FROM seller_deal_hunter_configs WHERE seller_id = ? LIMIT 1').bind(contextSellerId).first<SellerDealHunterConfigRow>(),
     ]);
+    const isSellerSelfPurchase = Boolean(
+      buyerMemberId &&
+      sellerRow?.owner_member_id &&
+      String(sellerRow.owner_member_id) === String(buyerMemberId)
+    );
+    const sellerNotBanned = Boolean(sellerRow && Number(sellerRow.fraud_banned || 0) === 0);
+    isSellerCommissionEligible = Boolean(
+      !isSellerSelfPurchase &&
+      sellerRow &&
+      sellerNotBanned &&
+      String(sellerRow.status || '').toUpperCase() === 'ACTIVE' &&
+      Number(sellerConfigRow?.admin_locked || 0) === 0
+    );
+    const eligibleSellerForSurface = sellerRow && sellerNotBanned ? sellerRow : null;
+    const effectiveConfigForSurface =
+      clickLockedMode && sellerConfigRow
+        ? { ...sellerConfigRow, credential_mode: clickLockedMode }
+        : sellerConfigRow || null;
+
     const surfaceState = computeEffectiveSurfaceState({
       policy,
-      seller: sellerRow || null,
-      sellerConfig: sellerConfigRow || null,
+      seller: eligibleSellerForSurface,
+      sellerConfig: effectiveConfigForSurface,
       isSubShopSurface: true,
     });
-    if (surfaceState.credential_mode === 'SELLER_CUSTOM' || sellerConfigRow?.credential_mode === 'SELLER_CUSTOM') {
-      credentialMode = 'SELLER_CUSTOM';
+    if (!clickLockedMode) {
+      if (surfaceState.credential_mode === 'SELLER_CUSTOM' || sellerConfigRow?.credential_mode === 'SELLER_CUSTOM') {
+        credentialMode = 'SELLER_CUSTOM';
+      }
+      coreCashbackEnabled = Boolean(
+        buyerMemberId && credentialMode !== 'SELLER_CUSTOM' && surfaceState.effective_mechanisms.core_cashback
+      );
+    } else {
+      credentialMode = clickLockedMode;
+      coreCashbackEnabled = Boolean(
+        buyerMemberId &&
+        credentialMode === 'PLATFORM_POOL' &&
+        (Number(clickRow?.estimated_cashback_core || 0) > 0 || surfaceState.effective_mechanisms.core_cashback)
+      );
     }
-    coreCashbackEnabled = Boolean(
-      buyerMemberId && credentialMode !== 'SELLER_CUSTOM' && surfaceState.effective_mechanisms.core_cashback
-    );
     fallbackSplitPct = surfaceState.effective_split_pct;
   }
 
@@ -2435,7 +2547,7 @@ export async function refreshPendingDealHunterConversionAmounts(
     grossCommissionVnd: finalGrossCommissionVnd,
     splitPct,
     credentialMode,
-    hasContextSeller: Boolean(contextSellerId),
+    hasContextSeller: isSellerCommissionEligible,
     coreCashbackEnabled,
   });
 
@@ -2615,6 +2727,13 @@ export async function settleDealHunterConversionAtomic(
     }
   }
 
+  const pinnedBuyerMemberId = String(conv.buyer_member_id || '').trim();
+  const pinnedContextSellerId = String(conv.context_seller_id || '').trim();
+
+  let effectiveSellerCommissionCore = sellerCommissionCore;
+  let forfeitedSellerCommissionCore = 0;
+  let effectivePlatformShareCore = Math.max(0, Math.round(Number(conv.platform_share_core || 0)));
+
   const contextSellerId = sellerCommissionCore > 0 ? String(conv.context_seller_id || '').trim() : '';
   if (sellerCommissionCore > 0) {
     if (!contextSellerId) {
@@ -2625,10 +2744,16 @@ export async function settleDealHunterConversionAtomic(
         error: 'Không thể cộng hoa hồng Shop Con khi đơn không gắn context_seller_id.',
       };
     }
-    const sExists = await db
-      .prepare('SELECT id FROM sellers WHERE id = ? AND deleted_at IS NULL LIMIT 1')
-      .bind(contextSellerId)
-      .first();
+    const [sExists, sCfg] = await Promise.all([
+      db
+        .prepare('SELECT id, owner_member_id, status, COALESCE(fraud_banned, 0) AS fraud_banned FROM sellers WHERE id = ? AND deleted_at IS NULL LIMIT 1')
+        .bind(contextSellerId)
+        .first<{ id: string; owner_member_id?: string | null; status: string; fraud_banned?: number }>(),
+      db
+        .prepare('SELECT admin_locked FROM seller_deal_hunter_configs WHERE seller_id = ? LIMIT 1')
+        .bind(contextSellerId)
+        .first<{ admin_locked?: number }>(),
+    ]);
     if (!sExists) {
       return {
         ok: false,
@@ -2637,12 +2762,20 @@ export async function settleDealHunterConversionAtomic(
         error: `Không tìm thấy gian hàng (${contextSellerId}) để cộng hoa hồng.`,
       };
     }
+    const isSellerPayoutEligible =
+      String(sExists.status || '').toUpperCase() === 'ACTIVE' &&
+      Number(sExists.fraud_banned || 0) === 0 &&
+      Number(sCfg?.admin_locked || 0) === 0 &&
+      (!pinnedBuyerMemberId || String(sExists.owner_member_id || '') !== pinnedBuyerMemberId);
+    if (!isSellerPayoutEligible) {
+      effectiveSellerCommissionCore = 0;
+      forfeitedSellerCommissionCore = sellerCommissionCore;
+      effectivePlatformShareCore += sellerCommissionCore;
+    }
   }
 
-  const pinnedBuyerMemberId = String(conv.buyer_member_id || '').trim();
-  const pinnedContextSellerId = String(conv.context_seller_id || '').trim();
   const walletTxId = buyerCashbackCore > 0 ? `tx_dh_${crypto.randomUUID()}` : `noop_wtx_${cleanId}`;
-  const sellerLedgerId = sellerCommissionCore > 0 ? `sled_dh_${crypto.randomUUID()}` : `noop_sled_${cleanId}`;
+  const sellerLedgerId = effectiveSellerCommissionCore > 0 ? `sled_dh_${crypto.randomUUID()}` : `noop_sled_${cleanId}`;
 
   const batchStmts: D1PreparedStatement[] = [
     db
@@ -2658,7 +2791,18 @@ export async function settleDealHunterConversionAtomic(
                AND NOT (credential_mode = 'SELLER_CUSTOM' AND (buyer_cashback_core > 0 OR seller_commission_core > 0))
            )
            AND (? <= 0 OR EXISTS (SELECT 1 FROM members WHERE id = ?))
-           AND (? <= 0 OR EXISTS (SELECT 1 FROM sellers WHERE id = ? AND deleted_at IS NULL))
+           AND (? <= 0 OR (
+             EXISTS (
+               SELECT 1 FROM sellers
+               WHERE id = ? AND deleted_at IS NULL
+                 AND UPPER(COALESCE(status, '')) = 'ACTIVE'
+                 AND COALESCE(fraud_banned, 0) = 0
+             )
+             AND NOT EXISTS (
+               SELECT 1 FROM seller_deal_hunter_configs
+               WHERE seller_id = ? AND COALESCE(admin_locked, 0) = 1
+             )
+           ))
            AND NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE id = ?)
            AND NOT EXISTS (SELECT 1 FROM seller_ledger WHERE id = ?)
            THEN 1
@@ -2673,7 +2817,8 @@ export async function settleDealHunterConversionAtomic(
         pinnedContextSellerId,
         buyerCashbackCore,
         buyerMemberId,
-        sellerCommissionCore,
+        effectiveSellerCommissionCore,
+        contextSellerId,
         contextSellerId,
         walletTxId,
         sellerLedgerId
@@ -2682,6 +2827,8 @@ export async function settleDealHunterConversionAtomic(
       .prepare(
         `UPDATE deal_hunter_conversions
          SET status = 'APPROVED',
+             seller_commission_core = ?,
+             platform_share_core = ?,
              settled_by = ?,
              settled_at = ?,
              updated_at = ?
@@ -2692,6 +2839,8 @@ export async function settleDealHunterConversionAtomic(
            AND COALESCE(context_seller_id, '') = ?`
       )
       .bind(
+        effectiveSellerCommissionCore,
+        effectivePlatformShareCore,
         cleanActor,
         nowIso,
         nowIso,
@@ -2739,16 +2888,18 @@ export async function settleDealHunterConversionAtomic(
     );
   }
 
-  if (sellerCommissionCore > 0) {
+  if (effectiveSellerCommissionCore > 0) {
     batchStmts.push(
       db
         .prepare(
           `UPDATE sellers
            SET available_balance_core = COALESCE(available_balance_core, 0) + ?,
                updated_at = ?
-           WHERE id = ? AND deleted_at IS NULL`
+           WHERE id = ? AND deleted_at IS NULL
+             AND UPPER(COALESCE(status, '')) = 'ACTIVE'
+             AND COALESCE(fraud_banned, 0) = 0`
         )
-        .bind(sellerCommissionCore, nowIso, contextSellerId)
+        .bind(effectiveSellerCommissionCore, nowIso, contextSellerId)
     );
     batchStmts.push(
       db
@@ -2769,7 +2920,7 @@ export async function settleDealHunterConversionAtomic(
         .bind(
           sellerLedgerId,
           cleanId,
-          sellerCommissionCore,
+          effectiveSellerCommissionCore,
           cleanActor,
           `Deal Hunter Sub-Shop Commission (${conv.provider} #${conv.external_order_id})`,
           nowIso,
@@ -2795,10 +2946,11 @@ export async function settleDealHunterConversionAtomic(
           external_order_id: conv.external_order_id,
           credential_mode: conv.credential_mode,
           buyer_cashback_core: buyerCashbackCore,
-          seller_commission_core: sellerCommissionCore,
-          platform_share_core: Number(conv.platform_share_core || 0),
+          seller_commission_core: effectiveSellerCommissionCore,
+          seller_commission_forfeited_core: forfeitedSellerCommissionCore,
+          platform_share_core: effectivePlatformShareCore,
           wallet_tx_id: buyerCashbackCore > 0 ? walletTxId : null,
-          seller_ledger_id: sellerCommissionCore > 0 ? sellerLedgerId : null,
+          seller_ledger_id: effectiveSellerCommissionCore > 0 ? sellerLedgerId : null,
         }),
         nowIso
       )
@@ -2821,9 +2973,9 @@ export async function settleDealHunterConversionAtomic(
         buyerCashbackCore,
         walletTxId,
         buyerCashbackCore,
-        sellerCommissionCore,
+        effectiveSellerCommissionCore,
         sellerLedgerId,
-        sellerCommissionCore
+        effectiveSellerCommissionCore
       )
   );
 
@@ -2852,6 +3004,6 @@ export async function settleDealHunterConversionAtomic(
     statusCode: 200,
     conversion: settled,
     wallet_tx_id: buyerCashbackCore > 0 ? walletTxId : null,
-    seller_ledger_id: sellerCommissionCore > 0 ? sellerLedgerId : null,
+    seller_ledger_id: effectiveSellerCommissionCore > 0 ? sellerLedgerId : null,
   };
 }

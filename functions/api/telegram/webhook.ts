@@ -196,29 +196,46 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         return new Response(JSON.stringify({ ok: true }), { status: 200, headers: CORS_HEADERS });
       }
 
-      // Đánh dấu mã đã dùng
-      await env.DB.prepare(`
-        UPDATE telegram_link_tokens 
-        SET used_at = datetime('now') 
-        WHERE token = ?
-      `).bind(token).run();
+      // Chiếm mã nguyên tử (chống TOCTOU khi bắn 2 webhook đồng thời)
+      const claimTokenRes: any = await env.DB.prepare(`
+        UPDATE telegram_link_tokens
+        SET used_at = ?
+        WHERE token = ? AND used_at IS NULL AND expires_at >= ?
+      `).bind(now, token, now).run();
+      if (Number(claimTokenRes?.meta?.changes ?? claimTokenRes?.changes ?? 0) !== 1) {
+        await sendTelegramApiMessage(
+          botToken,
+          chatId,
+          '⚠️ <b>Mã liên kết vừa được sử dụng hoặc đã hết hạn.</b>\nVui lòng vào lại trang Tài khoản trên website để lấy mã liên kết mới.',
+          { parse_mode: 'HTML' }
+        );
+        return new Response(JSON.stringify({ ok: true }), { status: 200, headers: CORS_HEADERS });
+      }
 
-      // Cập nhật chat_id cho user trong bảng members
+      // Gỡ chat_id khỏi tài khoản cũ (nếu có) + gắn chat_id mới + đồng bộ subscription trong 1 db.batch()
       const userId = tokenRecord.user_id;
-      await env.DB.prepare(`
-        UPDATE members 
-        SET telegram_chat_id = ?, 
-            telegram_username = ?, 
-            telegram_linked_at = datetime('now') 
-        WHERE id = ?
-      `).bind(String(chatId), username, userId).run();
-
-      // Đồng thời cập nhật chat_id cho các subscription đã tạo trước đó trên web
-      await env.DB.prepare(`
-        UPDATE telegram_subscriptions 
-        SET chat_id = ? 
-        WHERE user_id = ? AND (chat_id LIKE 'web:%' OR chat_id = '')
-      `).bind(String(chatId), userId).run().catch(() => {});
+      const cleanChatIdStr = String(chatId);
+      await env.DB.batch([
+        env.DB.prepare(`
+          UPDATE members
+          SET telegram_chat_id = NULL,
+              telegram_username = NULL,
+              telegram_linked_at = NULL
+          WHERE telegram_chat_id = ? AND id != ?
+        `).bind(cleanChatIdStr, userId),
+        env.DB.prepare(`
+          UPDATE members
+          SET telegram_chat_id = ?,
+              telegram_username = ?,
+              telegram_linked_at = ?
+          WHERE id = ?
+        `).bind(cleanChatIdStr, username, now, userId),
+        env.DB.prepare(`
+          UPDATE telegram_subscriptions
+          SET chat_id = ?
+          WHERE user_id = ? AND (chat_id LIKE 'web:%' OR chat_id = '')
+        `).bind(cleanChatIdStr, userId),
+      ]);
 
       // Gửi tin nhắn xác nhận kèm hướng dẫn lệnh
       const replyMsg = [

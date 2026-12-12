@@ -775,6 +775,21 @@ export async function openOrCreateConversation(
       if (!targetBuyerId) {
         return { ok: false, status: 400, error_code: 'MISSING_BUYER', error: 'Thiếu mã khách hàng.' };
       }
+      const sellerOwnerRow = await db
+        .prepare('SELECT owner_member_id FROM sellers WHERE id = ? LIMIT 1')
+        .bind(sellerId)
+        .first<{ owner_member_id?: string | null }>();
+      if (
+        targetBuyerId === actor.memberId ||
+        (sellerOwnerRow?.owner_member_id && targetBuyerId === String(sellerOwnerRow.owner_member_id))
+      ) {
+        return {
+          ok: false,
+          status: 400,
+          error_code: 'SELF_CHAT_NOT_ALLOWED',
+          error: 'Bạn không thể tự nhắn tin với chính mình.',
+        };
+      }
       const buyer = await db
         .prepare('SELECT id, display_name, username FROM members WHERE id = ? LIMIT 1')
         .bind(targetBuyerId)
@@ -1488,29 +1503,44 @@ export async function blockConversation(
 
   let chatBlockPenaltySkipped = false;
   if (actor.role === 'SELLER' && conv.buyer_member_id) {
-    const windowBucket = new Date().toISOString().slice(0, 7);
-    const trustRes = await applyTrustScoreChange(db, {
-      entityType: 'MEMBER',
-      entityId: String(conv.buyer_member_id),
-      delta: -3,
-      reasonCode: 'CHAT_BLOCKED_BY_SELLER',
-      reasonText: cleanReason ? `Bị gian hàng chặn hội thoại (${cleanReason})` : 'Bị gian hàng chặn hội thoại do quấy rối/vi phạm',
-      counterpartyId: String(conv.seller_id || ''),
-      refType: 'CHAT_CONVERSATION',
-      refId: conversationId,
-      actorId: actor.memberId,
-      idempotencyKey: `chat_block:${conv.seller_id || 'seller'}:${conv.buyer_member_id}:${windowBucket}`,
-      pairWindowLimit: {
-        maxCount: 1,
-        days: CHAT_BLOCK_COOLDOWN_DAYS,
-        direction: 'NEGATIVE',
-      },
-    }).catch((err) => {
-      logTrustHookFailure('blockConversation', err, { conversationId, buyerId: conv.buyer_member_id });
-      return null;
-    });
-    if (trustRes && !trustRes.applied) {
+    const buyerMsgRow = await db
+      .prepare(
+        `SELECT COUNT(*) AS cnt
+         FROM chat_messages
+         WHERE conversation_id = ?
+           AND sender_role = 'BUYER'
+           AND sender_member_id = ?
+           AND message_type != 'SYSTEM'`
+      )
+      .bind(conversationId, String(conv.buyer_member_id))
+      .first<{ cnt?: number }>();
+    if (Number(buyerMsgRow?.cnt || 0) < 1) {
       chatBlockPenaltySkipped = true;
+    } else {
+      const windowBucket = new Date().toISOString().slice(0, 7);
+      const trustRes = await applyTrustScoreChange(db, {
+        entityType: 'MEMBER',
+        entityId: String(conv.buyer_member_id),
+        delta: -3,
+        reasonCode: 'CHAT_BLOCKED_BY_SELLER',
+        reasonText: cleanReason ? `Bị gian hàng chặn hội thoại (${cleanReason})` : 'Bị gian hàng chặn hội thoại do quấy rối/vi phạm',
+        counterpartyId: String(conv.seller_id || ''),
+        refType: 'CHAT_CONVERSATION',
+        refId: conversationId,
+        actorId: actor.memberId,
+        idempotencyKey: `chat_block:${conv.seller_id || 'seller'}:${conv.buyer_member_id}:${windowBucket}`,
+        pairWindowLimit: {
+          maxCount: 1,
+          days: CHAT_BLOCK_COOLDOWN_DAYS,
+          direction: 'NEGATIVE',
+        },
+      }).catch((err) => {
+        logTrustHookFailure('blockConversation', err, { conversationId, buyerId: conv.buyer_member_id });
+        return null;
+      });
+      if (trustRes && !trustRes.applied) {
+        chatBlockPenaltySkipped = true;
+      }
     }
   }
 
@@ -1548,17 +1578,6 @@ export async function unblockConversation(
   let conv: ChatConversationRow | null = null;
 
   if (actor.role === 'ADMIN') {
-    const cfg = await getMessagingOversightConfig(db);
-    const caps = resolveAdminCapabilities(actor, cfg);
-    if (!caps.canBlockUnblock) {
-      return {
-        ok: false,
-        status: 403,
-        error_code: 'OVERSIGHT_ACTION_FORBIDDEN',
-        error: 'Bạn chưa có quyền mở khóa phòng chat.',
-      };
-    }
-
     conv = await getConversationWithParties(db, conversationId);
     if (!conv) {
       return {
@@ -1567,6 +1586,21 @@ export async function unblockConversation(
         error_code: 'CONVERSATION_NOT_FOUND',
         error: 'Không tìm thấy cuộc hội thoại.',
       };
+    }
+    if (conv.channel_type === 'BUYER_SELLER') {
+      const auditOk = await isBuyerSellerAuditEligible(db, conv);
+      if (!auditOk) {
+        const cfg = await getMessagingOversightConfig(db);
+        const caps = resolveAdminCapabilities(actor, cfg);
+        if (!caps.canBlockUnblock) {
+          return {
+            ok: false,
+            status: 403,
+            error_code: 'OVERSIGHT_ACTION_FORBIDDEN',
+            error: 'Bạn chưa có quyền mở khóa phòng Khách ↔ Gian hàng ngoài luồng khiếu nại.',
+          };
+        }
+      }
     }
   } else {
     const access = await assertConversationAccess(db, conversationId, actor, { write: false });

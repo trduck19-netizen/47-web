@@ -467,9 +467,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    const isPhysicalOrder =
-      String(body?.orderType || '').toLowerCase() === 'physical' ||
-      String(product.product_type || '').toLowerCase() === 'physical';
+    const isPhysicalOrder = String(product.product_type || '').toLowerCase() === 'physical';
     const reqShipName = String(body?.shippingName ?? body?.shipping_name ?? body?.shippingInfo?.name ?? '').trim();
     const reqShipPhone = String(body?.shippingPhone ?? body?.shipping_phone ?? body?.shippingInfo?.phone ?? '')
       .trim()

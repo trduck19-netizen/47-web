@@ -426,8 +426,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 5. Atomic D1 Giveaway Claim via Guards
+    // 5. Atomic D1 Giveaway Claim via Guards (incl. user & global cooldown invariants inside db.batch)
     const claimId = `clm_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const nowIso = new Date().toISOString();
+    const claimerDisplayName = member.display_name || member.username || (member.email ? member.email.split('@')[0] : 'Đạo hữu');
     const d1ClaimRes = await claimGiveawayD1(env.DB, {
       claimId,
       giveawayId: campaign.id,
@@ -435,10 +437,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       clientIp,
       maxPerUser: effectiveMaxPerUser,
       maxPerIp: effectiveMaxPerIp,
+      cooldownMinutes: isAdmin ? 0 : cooldownMinutes,
+      globalCooldownSeconds,
+      claimerDisplayName,
+      nowIso,
     });
 
     if (!d1ClaimRes.success) {
-      if (!isAdmin && !isUnlimitedUser && userClaimsCount >= effectiveMaxPerUser) {
+      if (!isAdmin && !isUnlimitedUser && userClaimsCount >= effectiveMaxPerUser && !d1ClaimRes.errorCode) {
         const prevCodesRes = await env.DB.prepare(`
           SELECT gc.code_content, cl.claimed_at
           FROM giveaway_claims cl
@@ -478,6 +484,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
+          ...(d1ClaimRes.errorCode ? { errorCode: d1ClaimRes.errorCode } : {}),
           code: null,
           claimedCodes: [],
           message: d1ClaimRes.error || 'Không thể nhận quà tặng lúc này.',
@@ -487,13 +494,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const codeValue = d1ClaimRes.codeContent!;
-    const nowIso = new Date().toISOString();
-    const claimerDisplayName = member.display_name || member.username || (member.email ? member.email.split('@')[0] : 'Đạo hữu');
-
-    // Immediate authoritative update of last_global_claim_at and last_claimer_name to lock subsequent concurrent claims immediately
-    await env.DB.prepare(
-      'UPDATE giveaways SET last_global_claim_at = ?, last_claimer_name = ?, last_real_claim_at = ?, is_last_claim_simulated = 0 WHERE id = ?'
-    ).bind(nowIso, claimerDisplayName, nowIso, campaign.id).run().catch(() => {});
 
     // 6 & 7. Asynchronously update counters, settings pool & real events hub in background
     const backgroundSync = async () => {

@@ -230,6 +230,10 @@ export interface D1ClaimGiveawayParams {
   clientIp: string;
   maxPerUser?: number;
   maxPerIp?: number;
+  cooldownMinutes?: number;
+  globalCooldownSeconds?: number;
+  claimerDisplayName?: string;
+  nowIso?: string;
 }
 
 export const INITIAL_SCHEMA_SQL = `
@@ -6768,10 +6772,65 @@ export async function depositSepayD1(db: D1Database, params: D1SepayDepositParam
 /**
  * Execute atomic Giveaway Claim in Cloudflare D1
  */
-export async function claimGiveawayD1(db: D1Database, params: D1ClaimGiveawayParams): Promise<{ success: boolean; codeContent?: string; error?: string }> {
-  const { claimId, giveawayId, memberId, clientIp, maxPerUser = 1, maxPerIp = 1 } = params;
+export async function claimGiveawayD1(
+  db: D1Database,
+  params: D1ClaimGiveawayParams
+): Promise<{ success: boolean; codeContent?: string; error?: string; errorCode?: string }> {
+  const {
+    claimId,
+    giveawayId,
+    memberId,
+    clientIp,
+    maxPerUser = 1,
+    maxPerIp = 1,
+    cooldownMinutes = 0,
+    globalCooldownSeconds = 0,
+    claimerDisplayName,
+  } = params;
+  const nowIso = params.nowIso || new Date().toISOString();
+  const userCooldownSec = Math.max(0, Number(cooldownMinutes || 0) * 60);
+  const globalCooldownSec = Math.max(0, Number(globalCooldownSeconds || 0));
 
   try {
+    const batchStmts: D1PreparedStatement[] = [];
+    if (userCooldownSec > 0) {
+      batchStmts.push(
+        db
+          .prepare(`
+            SELECT CASE
+              WHEN NOT EXISTS (
+                SELECT 1 FROM giveaway_claims
+                WHERE giveaway_id = ? AND member_id = ?
+                  AND (julianday(?) - julianday(claimed_at)) * 86400.0 < ?
+              )
+              THEN 1
+              ELSE json('{"bad_user_cooldown_invariant')
+            END
+          `)
+          .bind(giveawayId, memberId, nowIso, userCooldownSec)
+      );
+    }
+    if (globalCooldownSec > 0) {
+      batchStmts.push(
+        db
+          .prepare(`
+            SELECT CASE
+              WHEN EXISTS (
+                SELECT 1 FROM giveaways
+                WHERE id = ?
+                  AND (
+                    COALESCE(NULLIF(TRIM(last_global_claim_at), ''), '') = ''
+                    OR (julianday(?) - julianday(last_global_claim_at)) * 86400.0 >= ?
+                  )
+              )
+              THEN 1
+              ELSE json('{"bad_global_cooldown_invariant')
+            END
+          `)
+          .bind(giveawayId, nowIso, globalCooldownSec)
+      );
+    }
+
     const stmt1 = db.prepare(`
       INSERT INTO giveaway_claim_guards (claim_id, user_ok, ip_ok, stock_ok)
       VALUES (
@@ -6786,14 +6845,14 @@ export async function claimGiveawayD1(db: D1Database, params: D1ClaimGiveawayPar
       UPDATE giveaway_codes
       SET status = 'CLAIMED',
           claim_id = ?,
-          claimed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+          claimed_at = ?
       WHERE id = (
         SELECT id FROM giveaway_codes
         WHERE giveaway_id = ? AND status = 'AVAILABLE'
         ORDER BY rowid ASC
         LIMIT 1
       )
-    `).bind(claimId, giveawayId);
+    `).bind(claimId, nowIso, giveawayId);
 
     const stmt3 = db.prepare(`
       INSERT INTO giveaway_claims (id, giveaway_id, member_id, client_ip, code_id, claimed_at)
@@ -6803,12 +6862,48 @@ export async function claimGiveawayD1(db: D1Database, params: D1ClaimGiveawayPar
         ?,
         ?,
         gc.id,
-        strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        ?
       FROM giveaway_codes gc
       WHERE gc.claim_id = ?
-    `).bind(claimId, giveawayId, memberId, clientIp, claimId);
+    `).bind(claimId, giveawayId, memberId, clientIp, nowIso, claimId);
 
-    await db.batch([stmt1, stmt2, stmt3]);
+    batchStmts.push(stmt1, stmt2, stmt3);
+
+    if (globalCooldownSec > 0 || claimerDisplayName !== undefined) {
+      const displayLabel = String(claimerDisplayName || '').trim() || 'Đạo hữu';
+      batchStmts.push(
+        db
+          .prepare(`
+            UPDATE giveaways
+            SET last_global_claim_at = ?,
+                last_claimer_name = ?,
+                last_real_claim_at = ?,
+                is_last_claim_simulated = 0
+            WHERE id = ?
+              AND (
+                ? <= 0
+                OR COALESCE(NULLIF(TRIM(last_global_claim_at), ''), '') = ''
+                OR (julianday(?) - julianday(last_global_claim_at)) * 86400.0 >= ?
+              )
+          `)
+          .bind(nowIso, displayLabel, nowIso, giveawayId, globalCooldownSec, nowIso, globalCooldownSec)
+      );
+      if (globalCooldownSec > 0) {
+        batchStmts.push(
+          db
+            .prepare(`
+              SELECT CASE
+                WHEN EXISTS (SELECT 1 FROM giveaways WHERE id = ? AND last_global_claim_at = ?)
+                THEN 1
+                ELSE json('{"bad_global_cooldown_post_invariant')
+              END
+            `)
+            .bind(giveawayId, nowIso)
+        );
+      }
+    }
+
+    await db.batch(batchStmts);
 
     const codeRow: any = await db.prepare('SELECT code_content FROM giveaway_codes WHERE claim_id = ?').bind(claimId).first();
     if (!codeRow || !codeRow.code_content) {
@@ -6823,6 +6918,31 @@ export async function claimGiveawayD1(db: D1Database, params: D1ClaimGiveawayPar
     };
   } catch (err: any) {
     const msg = err?.message || String(err);
+    if (/malformed JSON|bad_user_cooldown_invariant|bad_global_cooldown/i.test(msg)) {
+      if (userCooldownSec > 0) {
+        const lastClaim = await db
+          .prepare('SELECT MAX(claimed_at) AS last_at FROM giveaway_claims WHERE giveaway_id = ? AND member_id = ?')
+          .bind(giveawayId, memberId)
+          .first<{ last_at?: string | null }>()
+          .catch(() => null);
+        if (lastClaim?.last_at) {
+          const lastMs = Date.parse(String(lastClaim.last_at));
+          const nowMs = Date.parse(nowIso);
+          if (Number.isFinite(lastMs) && Number.isFinite(nowMs) && (nowMs - lastMs) / 1000 < userCooldownSec) {
+            return {
+              success: false,
+              errorCode: 'COOLDOWN_ACTIVE',
+              error: `Bạn đang trong thời gian hồi chiêu (${cooldownMinutes} phút). Vui lòng quay lại sau để giật mã tiếp theo.`,
+            };
+          }
+        }
+      }
+      return {
+        success: false,
+        errorCode: 'GLOBAL_COOLDOWN_ACTIVE',
+        error: 'Sự kiện đang trong thời gian giãn cách toàn web giữa 2 lần giật mã. Vui lòng thử lại sau ít giây.',
+      };
+    }
     if (msg.includes('giveaway_claim_guards.user_ok')) {
       return { success: false, error: `Bạn đã nhận đủ giới hạn (${maxPerUser} mã) cho sự kiện này.` };
     }

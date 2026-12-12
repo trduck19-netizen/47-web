@@ -152,7 +152,12 @@ export async function confirmReceivedAndRelease(
   orderId: string,
   userId?: string,
   actor = 'customer_confirm',
-  isAdmin = false
+  isAdmin = false,
+  options?: {
+    allowDisputedAdminOverride?: boolean;
+    resolveDisputeAdminId?: string;
+    resolveDisputeNote?: string;
+  }
 ): Promise<{ success: boolean; message: string; releasedAmount?: number }> {
   try {
     let order = await db
@@ -187,19 +192,27 @@ export async function confirmReceivedAndRelease(
 
     const upperStatus = String(order.status || '').toUpperCase().trim();
     const upperEscrowStatus = String(order.escrow_status || '').toUpperCase().trim();
+    const allowDisputed = Boolean(options?.allowDisputedAdminOverride && isAdmin);
 
     if (!isSellerOrderTable) {
+      const allowedOrderEscrow = allowDisputed ? ['HOLDING', 'HELD', 'DISPUTED'] : ['HOLDING', 'HELD'];
+      const blockedOrderStatuses = allowDisputed
+        ? ['PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'REFUNDED_SUPPLIER_ERROR', 'RETURNED', 'COMPLETED']
+        : ['PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'REFUNDED_SUPPLIER_ERROR', 'RETURNED', 'COMPLETED', 'REPORTED', 'DISPUTED'];
       if (
-        !['HOLDING', 'HELD'].includes(upperEscrowStatus) ||
+        !allowedOrderEscrow.includes(upperEscrowStatus) ||
         String(order.shipping_status || '').toUpperCase().trim() === 'RETURNED' ||
-        ['PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'REFUNDED_SUPPLIER_ERROR', 'RETURNED', 'COMPLETED'].includes(upperStatus)
+        blockedOrderStatuses.includes(upperStatus)
       ) {
         return { success: false, message: `Đơn hàng ở trạng thái (${order.status || 'UNKNOWN'} / ${order.escrow_status || 'NONE'}) không hợp lệ để giải ngân.` };
       }
-    } else if (
-      ['COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'REPORTED', 'DISPUTED', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED'].includes(upperStatus)
-    ) {
-      return { success: false, message: `Đơn hàng ở trạng thái ${order.status || 'UNKNOWN'} không hợp lệ để giải ngân.` };
+    } else {
+      const blockedSellerStatuses = allowDisputed
+        ? ['COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED']
+        : ['COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'REPORTED', 'DISPUTED', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED'];
+      if (blockedSellerStatuses.includes(upperStatus)) {
+        return { success: false, message: `Đơn hàng ở trạng thái ${order.status || 'UNKNOWN'} không hợp lệ để giải ngân.` };
+      }
     }
 
     const paymentChannelUpper = String(order.payment_channel || '').toUpperCase();
@@ -209,7 +222,10 @@ export async function confirmReceivedAndRelease(
       return { success: false, message: 'Đơn hàng đã thanh toán và đang chờ giao mã.' };
     }
 
-    if (order.escrow_status === 'DISPUTED' || order.status === 'REPORTED' || order.status === 'DISPUTED' || (isSellerOrderTable && String(order.report_reason || '').trim() !== '')) {
+    if (
+      !allowDisputed &&
+      (order.escrow_status === 'DISPUTED' || order.status === 'REPORTED' || order.status === 'DISPUTED' || (isSellerOrderTable && String(order.report_reason || '').trim() !== ''))
+    ) {
       return { success: false, message: 'Đơn hàng đang có khiếu nại chưa giải quyết. Vui lòng chờ Quản trị viên xử lý.' };
     }
 
@@ -230,6 +246,9 @@ export async function confirmReceivedAndRelease(
         paymentChannelUpper,
         requirePaidStatusOnly: false,
         reasonPrefix: 'Giải ngân vốn sỉ đơn Liên Shop',
+        allowDisputedAdminOverride: allowDisputed,
+        resolveDisputeAdminId: options?.resolveDisputeAdminId,
+        resolveDisputeNote: options?.resolveDisputeNote,
       });
       if (!atomicRes.success) {
         return {
@@ -266,6 +285,9 @@ export async function confirmReceivedAndRelease(
       isPhysical,
       feeRatePct,
       requirePaidOrDeliveredOnly: false,
+      allowDisputedAdminOverride: allowDisputed,
+      resolveDisputeAdminId: options?.resolveDisputeAdminId,
+      resolveDisputeNote: options?.resolveDisputeNote,
     });
 
     if (!atomicRelease.success) {
@@ -659,22 +681,21 @@ export async function resolveAdminDispute(
     const nowIso = new Date().toISOString();
 
     if (resolution === 'RELEASE') {
-      // Quản trị viên phán quyết giải ngân cho người bán
-      const relRes = await confirmReceivedAndRelease(db, order.id, undefined, `admin_resolve_${adminId}`);
+      // Quản trị viên phán quyết giải ngân cho người bán (cờ nội bộ allowDisputedAdminOverride + đóng seller_disputes nguyên tử)
+      const resolveNote = note || 'Quản trị viên giải quyết giải ngân cho người bán';
+      const relRes = await confirmReceivedAndRelease(
+        db,
+        order.id,
+        undefined,
+        `admin_resolve_${adminId}`,
+        true,
+        {
+          allowDisputedAdminOverride: true,
+          resolveDisputeAdminId: adminId,
+          resolveDisputeNote: resolveNote,
+        }
+      );
       if (!relRes.success) return relRes;
-
-      await db
-        .prepare(`
-          UPDATE seller_disputes
-          SET status = 'RESOLVED_SELLER_RELEASE',
-              resolved_by = ?,
-              resolution_note = ?,
-              updated_at = ?
-          WHERE order_id = ?
-        `)
-        .bind(adminId, note || 'Quản trị viên giải quyết giải ngân cho người bán', nowIso, order.id)
-        .run()
-        .catch(() => {});
 
       return {
         success: true,

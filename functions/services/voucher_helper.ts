@@ -349,18 +349,26 @@ export async function claimPlatformVoucherSlot(
 
   let nextSlot = 1;
   if (input.memberId) {
-    const row = await db
-      .prepare('SELECT COALESCE(MAX(slot_no), 0) AS max_slot, COUNT(*) AS cnt FROM voucher_redemptions WHERE (voucher_id = ? OR UPPER(code) = ?) AND member_id = ?')
+    const usedRes = await db
+      .prepare('SELECT slot_no FROM voucher_redemptions WHERE (voucher_id = ? OR UPPER(code) = ?) AND member_id = ?')
       .bind(input.voucherId, cleanCode, String(input.memberId))
-      .first<{ max_slot?: number; cnt?: number }>();
-    const currentCnt = Number(row?.cnt || 0);
-    if (currentCnt >= perUserLimit) {
+      .all<{ slot_no?: number }>();
+    const usedRows = usedRes?.results || [];
+    if (usedRows.length >= perUserLimit) {
       return { ok: false, error: `Bạn đã dùng hết ${perUserLimit} lượt cho mã "${cleanCode}".` };
     }
-    nextSlot = Math.max(currentCnt, Number(row?.max_slot || 0)) + 1;
-    if (nextSlot > perUserLimit) {
+    const usedSlots = new Set<number>(usedRows.map((r) => Number(r.slot_no || 0)));
+    let freeSlot = 0;
+    for (let s = 1; s <= perUserLimit; s++) {
+      if (!usedSlots.has(s)) {
+        freeSlot = s;
+        break;
+      }
+    }
+    if (freeSlot <= 0) {
       return { ok: false, error: `Bạn đã dùng hết ${perUserLimit} lượt cho mã "${cleanCode}".` };
     }
+    nextSlot = freeSlot;
   }
 
   const nowIso = new Date().toISOString();
@@ -1086,22 +1094,29 @@ export async function claimSellerVoucherSlot(
     return { ok: true, alreadyClaimed: true };
   }
 
-  const slotRow = await db
+  const slotRes = await db
     .prepare(`
-      SELECT COALESCE(MAX(slot_no), 0) AS max_slot, COUNT(*) AS cnt
+      SELECT slot_no
       FROM seller_voucher_redemptions
       WHERE voucher_id = ? AND member_id = ? AND status = 'ACTIVE'
     `)
     .bind(input.voucherId, input.memberId)
-    .first<{ max_slot?: number; cnt?: number }>()
-    .catch(() => null);
+    .all<{ slot_no?: number }>()
+    .catch(() => ({ results: [] as Array<{ slot_no?: number }> }));
 
-  const activeCnt = Number(slotRow?.cnt || 0);
-  if (activeCnt >= perUserLimit) {
+  const slotRows = slotRes?.results || [];
+  if (slotRows.length >= perUserLimit) {
     return { ok: false, error: `Bạn đã dùng hết ${perUserLimit} lượt áp dụng cho mã shop "${cleanCode}".` };
   }
-  const nextSlot = Math.max(activeCnt, Number(slotRow?.max_slot || 0)) + 1;
-  if (nextSlot > perUserLimit) {
+  const usedSlots = new Set<number>(slotRows.map((r) => Number(r.slot_no || 0)));
+  let nextSlot = 0;
+  for (let s = 1; s <= perUserLimit; s++) {
+    if (!usedSlots.has(s)) {
+      nextSlot = s;
+      break;
+    }
+  }
+  if (nextSlot <= 0) {
     return { ok: false, error: `Bạn đã dùng hết ${perUserLimit} lượt áp dụng cho mã shop "${cleanCode}".` };
   }
 

@@ -921,6 +921,9 @@ export async function releaseDirectGatewayOrderAtomic(
     paymentChannelUpper: string;
     requirePaidStatusOnly: boolean;
     reasonPrefix: string;
+    allowDisputedAdminOverride?: boolean;
+    resolveDisputeAdminId?: string;
+    resolveDisputeNote?: string;
   }
 ): Promise<{
   success: boolean;
@@ -955,9 +958,12 @@ export async function releaseDirectGatewayOrderAtomic(
   }
 
   const needsSupplierCredit = Boolean(isAff && wholesaleCore > 0 && supplierId && !alreadyCreditedSupplier);
+  const blockedStatusesSql = params.allowDisputedAdminOverride
+    ? `'COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED'`
+    : `'COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'REPORTED', 'DISPUTED', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED'`;
   const statusGuardSql = params.requirePaidStatusOnly
     ? `status = 'PAID'`
-    : `COALESCE(UPPER(status), '') NOT IN ('COMPLETED', 'REFUNDED', 'REPORTED', 'DISPUTED', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED')`;
+    : `COALESCE(UPPER(status), '') NOT IN (${blockedStatusesSql})`;
   const orderWhereSql = `id = ? AND ${statusGuardSql} AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)`;
 
   const entryConds: string[] = [`EXISTS (SELECT 1 FROM seller_orders WHERE ${orderWhereSql})`];
@@ -1018,6 +1024,27 @@ export async function releaseDirectGatewayOrderAtomic(
            FROM sellers s WHERE s.id = ?`
         )
         .bind(ledgerId, order.id, wholesaleCore, safeActor, ledgerReason, params.nowIso, supplierId)
+    );
+  }
+
+  if (params.resolveDisputeAdminId) {
+    batchStmts.push(
+      db
+        .prepare(
+          `UPDATE seller_disputes
+           SET status = 'RESOLVED_SELLER_RELEASE',
+               resolved_by = ?,
+               resolution_note = ?,
+               updated_at = ?
+           WHERE order_id = ?
+             AND status NOT IN ('RESOLVED_REFUNDED', 'RESOLVED_BUYER_REFUND', 'RESOLVED_REPLACED', 'REJECTED', 'RESOLVED_SELLER_RELEASE')`
+        )
+        .bind(
+          params.resolveDisputeAdminId,
+          params.resolveDisputeNote || 'Quản trị viên giải quyết giải ngân cho người bán',
+          params.nowIso,
+          order.id
+        )
     );
   }
 
@@ -1139,6 +1166,9 @@ export async function releaseEscrowOrderAtomic(
     isPhysical: boolean;
     feeRatePct: number;
     requirePaidOrDeliveredOnly?: boolean;
+    allowDisputedAdminOverride?: boolean;
+    resolveDisputeAdminId?: string;
+    resolveDisputeNote?: string;
   }
 ): Promise<{
   success: boolean;
@@ -1167,9 +1197,12 @@ export async function releaseEscrowOrderAtomic(
     const shippingFee = Math.max(0, Math.round(Number(breakdown.shippingFee) || 0));
     const supplierCredit = supplierPayout + shippingFee;
 
+    const sellerBlockedSql = params.allowDisputedAdminOverride
+      ? `'COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED'`
+      : `'COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'REPORTED', 'DISPUTED', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED'`;
     const statusGuard = params.requirePaidOrDeliveredOnly
       ? `UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED', 'SHIPPING') AND TRIM(COALESCE(report_reason, '')) = ''`
-      : `UPPER(COALESCE(status, '')) NOT IN ('COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'REPORTED', 'DISPUTED', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED')`;
+      : `UPPER(COALESCE(status, '')) NOT IN (${sellerBlockedSql})`;
     const orderWhere = `id = ? AND ${statusGuard} AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)`;
 
     const resLedgerId = `ledg_rel_res_${order.id}`;
@@ -1306,6 +1339,27 @@ export async function releaseEscrowOrderAtomic(
       );
     }
 
+    if (params.resolveDisputeAdminId) {
+      batchStmts.push(
+        db
+          .prepare(
+            `UPDATE seller_disputes
+             SET status = 'RESOLVED_SELLER_RELEASE',
+                 resolved_by = ?,
+                 resolution_note = ?,
+                 updated_at = ?
+             WHERE order_id = ?
+               AND status NOT IN ('RESOLVED_REFUNDED', 'RESOLVED_BUYER_REFUND', 'RESOLVED_REPLACED', 'REJECTED', 'RESOLVED_SELLER_RELEASE')`
+          )
+          .bind(
+            params.resolveDisputeAdminId,
+            params.resolveDisputeNote || 'Quản trị viên giải quyết giải ngân cho người bán',
+            nowIso,
+            order.id
+          )
+      );
+    }
+
     batchStmts.push(
       db
         .prepare(
@@ -1348,11 +1402,18 @@ export async function releaseEscrowOrderAtomic(
   const relLedgerId = `ledg_rel_${order.id}`;
   const feeLedgerId = `ledg_fee_${order.id}`;
 
+  const sellerBlockedStdSql = params.allowDisputedAdminOverride
+    ? `'COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED'`
+    : `'COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'REPORTED', 'DISPUTED', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED'`;
+  const ordersEscrowAllowedSql = params.allowDisputedAdminOverride
+    ? `'HOLDING', 'HELD', 'DISPUTED'`
+    : `'HOLDING', 'HELD'`;
+
   const tableGuardSql = params.isSellerOrderTable
     ? params.requirePaidOrDeliveredOnly
       ? `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED', 'SHIPPING') AND TRIM(COALESCE(report_reason, '')) = '' AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1))`
-      : `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND UPPER(COALESCE(status, '')) NOT IN ('COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'REPORTED', 'DISPUTED', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED') AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1))`
-    : `EXISTS (SELECT 1 FROM orders WHERE id = ? AND UPPER(COALESCE(escrow_status, '')) IN ('HOLDING', 'HELD') AND UPPER(COALESCE(status, '')) NOT IN ('PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'RETURNED', 'COMPLETED') AND released_at IS NULL)`;
+      : `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND UPPER(COALESCE(status, '')) NOT IN (${sellerBlockedStdSql}) AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1))`
+    : `EXISTS (SELECT 1 FROM orders WHERE id = ? AND UPPER(COALESCE(escrow_status, '')) IN (${ordersEscrowAllowedSql}) AND UPPER(COALESCE(status, '')) NOT IN ('PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'REFUNDED_SUPPLIER_ERROR', 'RETURNED', 'COMPLETED') AND released_at IS NULL)`;
 
   const updateOrderStmt = params.isSellerOrderTable
     ? db
@@ -1364,7 +1425,7 @@ export async function releaseEscrowOrderAtomic(
                updated_at = ?
            WHERE id = ?
              AND released_at IS NULL
-             AND UPPER(COALESCE(status, '')) NOT IN ('COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'REPORTED', 'DISPUTED', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED')
+             AND UPPER(COALESCE(status, '')) NOT IN (${sellerBlockedStdSql})
              AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)`
         )
         .bind(nowIso, feeCore, nowIso, order.id)
@@ -1376,7 +1437,7 @@ export async function releaseEscrowOrderAtomic(
                released_at = ?,
                updated_at = ?
            WHERE id = ?
-             AND UPPER(COALESCE(escrow_status, '')) IN ('HOLDING', 'HELD')
+             AND UPPER(COALESCE(escrow_status, '')) IN (${ordersEscrowAllowedSql})
              AND UPPER(COALESCE(status, '')) NOT IN ('PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'REFUNDED_SUPPLIER_ERROR', 'RETURNED', 'COMPLETED')
              AND released_at IS NULL`
         )
@@ -1464,6 +1525,27 @@ export async function releaseEscrowOrderAtomic(
           `Thu phí hoa hồng sàn ${params.feeRatePct}% cho đơn ${order.order_code || order.id}`,
           nowIso,
           sellerId
+        )
+    );
+  }
+
+  if (params.resolveDisputeAdminId) {
+    batchStmts.push(
+      db
+        .prepare(
+          `UPDATE seller_disputes
+           SET status = 'RESOLVED_SELLER_RELEASE',
+               resolved_by = ?,
+               resolution_note = ?,
+               updated_at = ?
+           WHERE order_id = ?
+             AND status NOT IN ('RESOLVED_REFUNDED', 'RESOLVED_BUYER_REFUND', 'RESOLVED_REPLACED', 'REJECTED', 'RESOLVED_SELLER_RELEASE')`
+        )
+        .bind(
+          params.resolveDisputeAdminId,
+          params.resolveDisputeNote || 'Quản trị viên giải quyết giải ngân cho người bán',
+          nowIso,
+          order.id
         )
     );
   }
@@ -1618,7 +1700,9 @@ export async function runDailyReconciliation(
   // 1. Sổ đơn: Tất cả đơn con sàn trong ngày (PAID, COMPLETED, REFUNDED)
   const ordersRes = await db
     .prepare(`
-      SELECT id, order_code, seller_id, price_core, status, sepay_transaction_id, fee_core, refund_core, created_at
+      SELECT id, order_code, seller_id, price_core, status, sepay_transaction_id,
+             fee_core, refund_core, COALESCE(payment_channel, 'CORE') AS payment_channel,
+             COALESCE(is_affiliate_order, 0) AS is_affiliate_order, released_at, created_at
       FROM seller_orders
       WHERE date(created_at, '+7 hours') = ?
         AND status IN ('PAID', 'COMPLETED', 'REFUNDED')
@@ -1688,23 +1772,29 @@ export async function runDailyReconciliation(
       }
     }
 
-    // Kiểm tra dòng sổ cái HOLD tương ứng với đơn con này
-    const holdLine = ledgerLines.find((l: any) => l.order_id === ord.id && l.type === 'HOLD');
-    if (!holdLine) {
-      exceptions.push({
-        id: `ex_${runId}_${ord.id}_noheld`,
-        run_id: runId,
-        source: 'LEDGER',
-        reference_id: ord.order_code,
-        expected_amount: ord.price_core,
-        actual_amount: 0,
-        suggested_cause: `Đơn ${ord.order_code} ở trạng thái ${ord.status} nhưng chưa có dòng HOLD trong sổ cái.`,
-        status: 'OPEN',
-        created_at: nowIso,
-        updated_at: nowIso,
-      });
-    } else {
+    // Kiểm tra dòng sổ cái HOLD tương ứng (bỏ qua đơn Direct Gateway vì 0 Core bảo chứng trên Ví Sàn)
+    const payChannelUpper = String(ord.payment_channel || 'CORE').toUpperCase();
+    const isDirectOrder = payChannelUpper === 'DIRECT_SEPAY' || payChannelUpper === 'DIRECT_MOMO';
+    if (isDirectOrder) {
       matchedCount++;
+    } else {
+      const holdLine = ledgerLines.find((l: any) => l.order_id === ord.id && l.type === 'HOLD');
+      if (!holdLine) {
+        exceptions.push({
+          id: `ex_${runId}_${ord.id}_noheld`,
+          run_id: runId,
+          source: 'LEDGER',
+          reference_id: ord.order_code,
+          expected_amount: ord.price_core,
+          actual_amount: 0,
+          suggested_cause: `Đơn ${ord.order_code} ở trạng thái ${ord.status} nhưng chưa có dòng HOLD trong sổ cái.`,
+          status: 'OPEN',
+          created_at: nowIso,
+          updated_at: nowIso,
+        });
+      } else {
+        matchedCount++;
+      }
     }
   }
 
@@ -1715,34 +1805,64 @@ export async function runDailyReconciliation(
 
   for (const sel of sellersRes?.results || []) {
     const allSellerLines = await db
-      .prepare("SELECT type, amount_core FROM seller_ledger WHERE seller_id = ?")
+      .prepare("SELECT id, order_id, type, amount_core, reason FROM seller_ledger WHERE seller_id = ? ORDER BY created_at ASC, rowid ASC")
       .bind(sel.id)
       .all<any>();
 
     let calcHeld = 0;
     let calcAvailable = 0;
     let calcWithdrawn = 0;
+    const heldByOrder = new Map<string, number>();
+    const releasedOrderIds = new Set<string>();
 
     for (const line of allSellerLines?.results || []) {
       const amt = Math.abs(Number(line.amount_core) || 0);
+      const oid = String(line.order_id || '').trim();
+      const lid = String(line.id || '');
       switch (line.type) {
         case 'HOLD':
           calcHeld += amt;
+          if (oid) heldByOrder.set(oid, (heldByOrder.get(oid) || 0) + amt);
           break;
-        case 'RELEASE':
-          calcHeld = Math.max(0, calcHeld - amt);
+        case 'RELEASE': {
+          if (oid) releasedOrderIds.add(oid);
+          const heldForOrder = oid ? (heldByOrder.get(oid) || 0) : 0;
+          if (heldForOrder > 0) {
+            const deductHeld = lid.startsWith('ledg_rel_res_') ? heldForOrder : Math.min(heldForOrder, amt);
+            calcHeld = Math.max(0, calcHeld - deductHeld);
+            heldByOrder.set(oid, Math.max(0, heldForOrder - deductHeld));
+          } else if (!lid.startsWith('ledg_rel_sup_') && !lid.startsWith('rel_aff_direct_')) {
+            calcHeld = Math.max(0, calcHeld - amt);
+          }
           calcAvailable += amt;
           break;
+        }
         case 'FEE':
-          calcAvailable = Math.max(0, calcAvailable - amt);
+          if (!lid.startsWith('ledg_fee_aff_')) {
+            calcAvailable = Math.max(0, calcAvailable - amt);
+          }
+          break;
+        case 'DEAL_HUNTER_COMMISSION':
+          calcAvailable += amt;
           break;
         case 'WITHDRAW':
           calcAvailable = Math.max(0, calcAvailable - amt);
           calcWithdrawn += amt;
           break;
-        case 'REFUND':
-          calcHeld = Math.max(0, calcHeld - amt);
+        case 'REFUND': {
+          const isPostReleaseClawback =
+            (oid && releasedOrderIds.has(oid)) ||
+            /đã\s*giải\s*ngân|sau\s*giải\s*ngân|after.?release|available_balance/i.test(String(line.reason || ''));
+          if (isPostReleaseClawback) {
+            calcAvailable = Math.max(0, calcAvailable - amt);
+          } else {
+            calcHeld = Math.max(0, calcHeld - amt);
+            if (oid && heldByOrder.has(oid)) {
+              heldByOrder.set(oid, Math.max(0, (heldByOrder.get(oid) || 0) - amt));
+            }
+          }
           break;
+        }
         case 'ADJUST':
           calcAvailable += Number(line.amount_core) || 0;
           break;

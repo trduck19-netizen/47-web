@@ -1231,8 +1231,8 @@ export async function expireStalePeerState(
     tradeBinds.push(opts.listingId);
   }
   if (opts.tradeId) {
-    tradeSql += ' AND id = ?';
-    tradeBinds.push(opts.tradeId);
+    tradeSql += ' AND (id = ? OR trade_code = ?)';
+    tradeBinds.push(opts.tradeId, opts.tradeId);
   }
   tradeSql += ` LIMIT ${tradeLimit}`;
 
@@ -1830,6 +1830,16 @@ export async function updatePeerListing(
     if (riskRejection) return riskRejection;
   }
 
+  // BL-28: Invalidate open PENDING offers atomically when material listing fields change or listing is hidden
+  const materialListingChanged =
+    title !== String(existing.title || '') ||
+    description !== String(existing.description || '') ||
+    condition !== String(existing.condition_code || '') ||
+    priceVnd !== Number(existing.price_vnd) ||
+    deliveryOptionsJson !== String(existing.delivery_options_json || '["MEETUP"]') ||
+    imagesJson !== String(existing.images_json || '[]') ||
+    nextStatusRaw === 'HIDDEN';
+
   const nowIso = new Date().toISOString();
   const eventType =
     nextStatusRaw === 'HIDDEN'
@@ -1838,7 +1848,7 @@ export async function updatePeerListing(
         ? 'LISTING_PUBLISHED'
         : 'LISTING_UPDATED';
 
-  await db.batch([
+  const updateStmts: D1PreparedStatement[] = [
     db
       .prepare(
         `UPDATE peer_listings
@@ -1866,7 +1876,31 @@ export async function updatePeerListing(
          VALUES (?, ?, NULL, NULL, ?, 'SELLER', ?, ?, ?)`
       )
       .bind(genPeerId('pevt'), listingId, actor.id, eventType, JSON.stringify({ status: nextStatusRaw, price_vnd: priceVnd }), nowIso),
-  ]);
+  ];
+
+  if (materialListingChanged) {
+    updateStmts.push(
+      db
+        .prepare(
+          `INSERT INTO peer_trade_events (id, listing_id, offer_id, trade_id, actor_member_id, actor_role, event_type, details_json, created_at)
+           SELECT ?, ?, NULL, NULL, ?, 'SELLER', 'OFFERS_INVALIDATED_BY_LISTING_EDIT', ?, ?
+           WHERE EXISTS (SELECT 1 FROM peer_offers WHERE listing_id = ? AND status = 'PENDING')`
+        )
+        .bind(
+          genPeerId('pevt'),
+          listingId,
+          actor.id,
+          JSON.stringify({ status: nextStatusRaw, price_vnd: priceVnd }),
+          nowIso,
+          listingId
+        ),
+      db
+        .prepare("UPDATE peer_offers SET status = 'EXPIRED', updated_at = ? WHERE listing_id = ? AND status = 'PENDING'")
+        .bind(nowIso, listingId)
+    );
+  }
+
+  await db.batch(updateStmts);
 
   const detail = await getPeerListingDetail(db, listingId, actor.id);
   return { ok: true, status: 200, data: detail.data };
@@ -2969,11 +3003,19 @@ export async function actOnPeerTrade(
     return { ok: false, status: 400, error_code: 'INVALID_TRADE_ACTION', error: 'Hành động giao dịch không hợp lệ.' };
   }
 
-  await expireStalePeerState(db, { tradeId });
+  const preTrade = await db
+    .prepare('SELECT id FROM peer_trades WHERE id = ? OR trade_code = ? LIMIT 1')
+    .bind(tradeId, tradeId)
+    .first<{ id: string }>();
+  if (!preTrade) {
+    return { ok: false, status: 404, error_code: 'TRADE_NOT_FOUND', error: 'Không tìm thấy giao dịch.' };
+  }
+
+  await expireStalePeerState(db, { tradeId: preTrade.id });
 
   const trade = await db
-    .prepare('SELECT * FROM peer_trades WHERE id = ? OR trade_code = ? LIMIT 1')
-    .bind(tradeId, tradeId)
+    .prepare('SELECT * FROM peer_trades WHERE id = ? LIMIT 1')
+    .bind(preTrade.id)
     .first<any>();
   if (!trade) {
     return { ok: false, status: 404, error_code: 'TRADE_NOT_FOUND', error: 'Không tìm thấy giao dịch.' };
@@ -3013,24 +3055,38 @@ export async function actOnPeerTrade(
     return { ok: true, status: 200, data: { ...detail.data, chat_card_sent: cardSend.sent, chat_message_id: cardSend.message_id || null } };
   }
 
-  // --- UPDATE PRIVATE MEETING / DELIVERY DETAILS (only RESERVED) ---
+  // --- UPDATE PRIVATE MEETING / DELIVERY DETAILS (only RESERVED & non-expired) ---
   if (action === 'update_meeting') {
     if (trade.status !== 'RESERVED') {
       return { ok: false, status: 409, error_code: 'TRADE_NOT_RESERVED', error: 'Chỉ có thể cập nhật chi tiết hẹn giao khi giao dịch đang giữ món.' };
+    }
+    if (!trade.seller_confirmed_delivered_at && !trade.buyer_confirmed_received_at && String(trade.hold_expires_at || '') <= nowIso) {
+      return { ok: false, status: 409, error_code: 'TRADE_EXPIRED', error: 'Thời gian giữ món của giao dịch đã hết hạn.' };
     }
     const detailsPrivate = sanitizeShortText(body?.meeting_details_private, 500);
     if (!detailsPrivate) {
       return { ok: false, status: 400, error_code: 'EMPTY_MEETING_DETAILS', error: 'Vui lòng nhập thông tin hẹn giao nhận.' };
     }
-    await db.batch([
-      db.prepare('UPDATE peer_trades SET meeting_details_private = ?, updated_at = ? WHERE id = ? AND status = \'RESERVED\'').bind(detailsPrivate, nowIso, trade.id),
+    const updRes = await db.batch([
+      db
+        .prepare(
+          `UPDATE peer_trades
+           SET meeting_details_private = ?, updated_at = ?
+           WHERE id = ? AND status = 'RESERVED'
+             AND (seller_confirmed_delivered_at IS NOT NULL OR buyer_confirmed_received_at IS NOT NULL OR hold_expires_at > ?)`
+        )
+        .bind(detailsPrivate, nowIso, trade.id, nowIso),
       db
         .prepare(
           `INSERT INTO peer_trade_events (id, listing_id, offer_id, trade_id, actor_member_id, actor_role, event_type, details_json, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, 'TRADE_MEETING_UPDATED', ?, ?)`
+           SELECT ?, ?, ?, ?, ?, ?, 'TRADE_MEETING_UPDATED', ?, ?
+           FROM peer_trades WHERE id = ? AND status = 'RESERVED' AND updated_at = ?`
         )
-        .bind(genPeerId('pevt'), trade.listing_id, trade.accepted_offer_id, trade.id, actor.id, actorRole, JSON.stringify({ updated_by_role: actorRole }), nowIso),
+        .bind(genPeerId('pevt'), trade.listing_id, trade.accepted_offer_id, trade.id, actor.id, actorRole, JSON.stringify({ updated_by_role: actorRole }), nowIso, trade.id, nowIso),
     ]);
+    if (Number((updRes[0] as any)?.meta?.changes || 0) === 0) {
+      return { ok: false, status: 409, error_code: 'TRADE_EXPIRED', error: 'Giao dịch đã hết hạn hoặc thay đổi trạng thái.' };
+    }
     return getPeerTradeDetail(db, trade.id, actor.id);
   }
 
@@ -3048,6 +3104,9 @@ export async function actOnPeerTrade(
     if (trade.seller_confirmed_delivered_at) {
       return getPeerTradeDetail(db, trade.id, actor.id);
     }
+    if (!trade.buyer_confirmed_received_at && String(trade.hold_expires_at || '') <= nowIso) {
+      return { ok: false, status: 409, error_code: 'TRADE_EXPIRED', error: 'Thời gian giữ món của giao dịch đã hết hạn.' };
+    }
 
     const willComplete = Boolean(trade.buyer_confirmed_received_at);
     const stmts: D1PreparedStatement[] = [
@@ -3057,15 +3116,17 @@ export async function actOnPeerTrade(
            SET seller_confirmed_delivered_at = COALESCE(seller_confirmed_delivered_at, ?),
                status = CASE WHEN buyer_confirmed_received_at IS NOT NULL THEN 'COMPLETED' ELSE status END,
                updated_at = ?
-           WHERE id = ? AND status = 'RESERVED'`
+           WHERE id = ? AND status = 'RESERVED'
+             AND (seller_confirmed_delivered_at IS NOT NULL OR buyer_confirmed_received_at IS NOT NULL OR hold_expires_at > ?)`
         )
-        .bind(nowIso, nowIso, trade.id),
+        .bind(nowIso, nowIso, trade.id, nowIso),
       db
         .prepare(
           `INSERT INTO peer_trade_events (id, listing_id, offer_id, trade_id, actor_member_id, actor_role, event_type, details_json, created_at)
-           VALUES (?, ?, ?, ?, ?, 'SELLER', 'SELLER_CONFIRMED_DELIVERY', ?, ?)`
+           SELECT ?, ?, ?, ?, ?, 'SELLER', 'SELLER_CONFIRMED_DELIVERY', ?, ?
+           FROM peer_trades WHERE id = ? AND seller_confirmed_delivered_at IS NOT NULL AND updated_at = ?`
         )
-        .bind(genPeerId('pevt'), trade.listing_id, trade.accepted_offer_id, trade.id, actor.id, JSON.stringify({ confirmation_source: 'PARTIES_SELF_REPORTED' }), nowIso),
+        .bind(genPeerId('pevt'), trade.listing_id, trade.accepted_offer_id, trade.id, actor.id, JSON.stringify({ confirmation_source: 'PARTIES_SELF_REPORTED' }), nowIso, trade.id, nowIso),
       db
         .prepare(
           `UPDATE peer_listings
@@ -3086,7 +3147,10 @@ export async function actOnPeerTrade(
           .bind(genPeerId('pevt'), trade.listing_id, trade.accepted_offer_id, trade.id, actor.id, JSON.stringify({ platform_fee_vnd: 0 }), nowIso, trade.id)
       );
     }
-    await db.batch(stmts);
+    const batchRes = await db.batch(stmts);
+    if (Number((batchRes[0] as any)?.meta?.changes || 0) === 0) {
+      return { ok: false, status: 409, error_code: 'TRADE_EXPIRED', error: 'Giao dịch đã hết hạn giữ món hoặc thay đổi trạng thái.' };
+    }
     return getPeerTradeDetail(db, trade.id, actor.id);
   }
 
@@ -3104,6 +3168,9 @@ export async function actOnPeerTrade(
     if (trade.buyer_confirmed_received_at) {
       return getPeerTradeDetail(db, trade.id, actor.id);
     }
+    if (!trade.seller_confirmed_delivered_at && String(trade.hold_expires_at || '') <= nowIso) {
+      return { ok: false, status: 409, error_code: 'TRADE_EXPIRED', error: 'Thời gian giữ món của giao dịch đã hết hạn.' };
+    }
 
     const willComplete = Boolean(trade.seller_confirmed_delivered_at);
     const stmts: D1PreparedStatement[] = [
@@ -3113,15 +3180,17 @@ export async function actOnPeerTrade(
            SET buyer_confirmed_received_at = COALESCE(buyer_confirmed_received_at, ?),
                status = CASE WHEN seller_confirmed_delivered_at IS NOT NULL THEN 'COMPLETED' ELSE status END,
                updated_at = ?
-           WHERE id = ? AND status = 'RESERVED'`
+           WHERE id = ? AND status = 'RESERVED'
+             AND (seller_confirmed_delivered_at IS NOT NULL OR buyer_confirmed_received_at IS NOT NULL OR hold_expires_at > ?)`
         )
-        .bind(nowIso, nowIso, trade.id),
+        .bind(nowIso, nowIso, trade.id, nowIso),
       db
         .prepare(
           `INSERT INTO peer_trade_events (id, listing_id, offer_id, trade_id, actor_member_id, actor_role, event_type, details_json, created_at)
-           VALUES (?, ?, ?, ?, ?, 'BUYER', 'BUYER_CONFIRMED_RECEIPT', ?, ?)`
+           SELECT ?, ?, ?, ?, ?, 'BUYER', 'BUYER_CONFIRMED_RECEIPT', ?, ?
+           FROM peer_trades WHERE id = ? AND buyer_confirmed_received_at IS NOT NULL AND updated_at = ?`
         )
-        .bind(genPeerId('pevt'), trade.listing_id, trade.accepted_offer_id, trade.id, actor.id, JSON.stringify({ confirmation_source: 'PARTIES_SELF_REPORTED' }), nowIso),
+        .bind(genPeerId('pevt'), trade.listing_id, trade.accepted_offer_id, trade.id, actor.id, JSON.stringify({ confirmation_source: 'PARTIES_SELF_REPORTED' }), nowIso, trade.id, nowIso),
       db
         .prepare(
           `UPDATE peer_listings
@@ -3142,7 +3211,10 @@ export async function actOnPeerTrade(
           .bind(genPeerId('pevt'), trade.listing_id, trade.accepted_offer_id, trade.id, actor.id, JSON.stringify({ platform_fee_vnd: 0 }), nowIso, trade.id)
       );
     }
-    await db.batch(stmts);
+    const batchRes = await db.batch(stmts);
+    if (Number((batchRes[0] as any)?.meta?.changes || 0) === 0) {
+      return { ok: false, status: 409, error_code: 'TRADE_EXPIRED', error: 'Giao dịch đã hết hạn giữ món hoặc thay đổi trạng thái.' };
+    }
     return getPeerTradeDetail(db, trade.id, actor.id);
   }
 
@@ -3308,6 +3380,14 @@ export async function resolveAdminPeerReport(
   if (!report) {
     return { ok: false, status: 404, error_code: 'REPORT_NOT_FOUND', error: 'Không tìm thấy báo cáo sự cố.' };
   }
+  if (report.status !== 'OPEN' && report.status !== 'IN_REVIEW') {
+    return {
+      ok: false,
+      status: 409,
+      error_code: 'REPORT_ALREADY_RESOLVED',
+      error: 'Báo cáo sự cố này đã được xử lý trước đó.',
+    };
+  }
 
   const nextStatus = sanitizeShortText(body?.status || 'RESOLVED_CLOSED', 32).toUpperCase() as PeerReportStatus;
   if (!VALID_ADMIN_RESOLUTIONS.has(nextStatus)) {
@@ -3318,13 +3398,71 @@ export async function resolveAdminPeerReport(
     return { ok: false, status: 400, error_code: 'RESOLUTION_NOTE_REQUIRED', error: 'Vui lòng nhập kết quả xử lý tối thiểu 4 ký tự.' };
   }
 
+  const [trade, listing] = await Promise.all([
+    db.prepare('SELECT * FROM peer_trades WHERE id = ? LIMIT 1').bind(report.trade_id).first<any>(),
+    db.prepare('SELECT id, status, active_trade_id FROM peer_listings WHERE id = ? LIMIT 1').bind(report.listing_id).first<any>(),
+  ]);
+
+  if (nextStatus === 'RESOLVED_REOPEN_LISTING') {
+    if (trade?.status === 'COMPLETED' || listing?.status === 'SOLD') {
+      return {
+        ok: false,
+        status: 409,
+        error_code: 'TRADE_ALREADY_COMPLETED',
+        error: 'Giao dịch đã hoàn tất (SOLD), không thể mở bán lại tin đăng.',
+      };
+    }
+    if (listing && listing.status !== 'RESERVED') {
+      return {
+        ok: false,
+        status: 409,
+        error_code: 'LISTING_NOT_RESERVED',
+        error: 'Tin đăng không còn ở trạng thái giữ món (RESERVED) để mở bán lại.',
+      };
+    }
+  } else if (nextStatus === 'RESOLVED_MARK_COMPLETED') {
+    if (
+      (trade && !['DISPUTED', 'RESERVED'].includes(String(trade.status || ''))) ||
+      (listing && listing.status !== 'RESERVED')
+    ) {
+      return {
+        ok: false,
+        status: 409,
+        error_code: 'TRADE_CANNOT_COMPLETE',
+        error: 'Giao dịch hoặc tin đăng không ở trạng thái phù hợp để chốt hoàn tất.',
+      };
+    }
+  }
+
   const nowIso = new Date().toISOString();
+  const extendedHoldIso = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+  const entryGuards: string[] = [`EXISTS (SELECT 1 FROM peer_trade_reports WHERE id = ? AND status IN ('OPEN', 'IN_REVIEW'))`];
+  const entryBinds: any[] = [reportId];
+  if (nextStatus === 'RESOLVED_REOPEN_LISTING') {
+    entryGuards.push(`EXISTS (SELECT 1 FROM peer_trades WHERE id = ? AND status IN ('DISPUTED', 'RESERVED'))`);
+    entryGuards.push(`EXISTS (SELECT 1 FROM peer_listings WHERE id = ? AND active_trade_id = ? AND status = 'RESERVED')`);
+    entryBinds.push(report.trade_id, report.listing_id, report.trade_id);
+  } else if (nextStatus === 'RESOLVED_MARK_COMPLETED') {
+    entryGuards.push(`EXISTS (SELECT 1 FROM peer_trades WHERE id = ? AND status IN ('DISPUTED', 'RESERVED'))`);
+    entryGuards.push(`EXISTS (SELECT 1 FROM peer_listings WHERE id = ? AND active_trade_id = ? AND status = 'RESERVED')`);
+    entryBinds.push(report.trade_id, report.listing_id, report.trade_id);
+  }
+
   const stmts: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `SELECT CASE
+           WHEN ${entryGuards.join(' AND ')}
+           THEN 1
+           ELSE json('{"bad_peer_report_invariant')
+         END`
+      )
+      .bind(...entryBinds),
     db
       .prepare(
         `UPDATE peer_trade_reports
          SET status = ?, admin_resolution = ?, resolved_by = ?, resolved_by_name = ?, resolved_at = ?, updated_at = ?
-         WHERE id = ?`
+         WHERE id = ? AND status IN ('OPEN', 'IN_REVIEW')`
       )
       .bind(nextStatus, resolutionNote, admin.id, admin.name, nowIso, nowIso, reportId),
     db
@@ -3354,9 +3492,10 @@ export async function resolveAdminPeerReport(
            SET status = CASE WHEN allow_reopen_after_release = 1 THEN 'ACTIVE' ELSE 'HIDDEN' END,
                active_trade_id = NULL,
                updated_at = ?
-           WHERE id = ? AND active_trade_id = ?`
+           WHERE id = ? AND active_trade_id = ? AND status = 'RESERVED'
+             AND EXISTS (SELECT 1 FROM peer_trades t WHERE t.id = ? AND t.status = 'CANCELED')`
         )
-        .bind(nowIso, report.listing_id, report.trade_id)
+        .bind(nowIso, report.listing_id, report.trade_id, report.trade_id)
     );
   } else if (nextStatus === 'RESOLVED_MARK_COMPLETED') {
     stmts.push(
@@ -3364,12 +3503,46 @@ export async function resolveAdminPeerReport(
         .prepare("UPDATE peer_trades SET status = 'COMPLETED', updated_at = ? WHERE id = ? AND status IN ('DISPUTED', 'RESERVED')")
         .bind(nowIso, report.trade_id),
       db
-        .prepare("UPDATE peer_listings SET status = 'SOLD', updated_at = ? WHERE id = ? AND active_trade_id = ?")
-        .bind(nowIso, report.listing_id, report.trade_id)
+        .prepare(
+          `UPDATE peer_listings
+           SET status = 'SOLD', updated_at = ?
+           WHERE id = ? AND active_trade_id = ? AND status = 'RESERVED'
+             AND EXISTS (SELECT 1 FROM peer_trades t WHERE t.id = ? AND t.status = 'COMPLETED')`
+        )
+        .bind(nowIso, report.listing_id, report.trade_id, report.trade_id)
+    );
+  } else if (nextStatus === 'RESOLVED_CLOSED') {
+    stmts.push(
+      db
+        .prepare(
+          `UPDATE peer_trades
+           SET status = 'RESERVED',
+               hold_expires_at = CASE WHEN hold_expires_at < ? THEN ? ELSE hold_expires_at END,
+               updated_at = ?
+           WHERE id = ? AND status = 'DISPUTED'
+             AND NOT EXISTS (
+               SELECT 1 FROM peer_trade_reports r
+               WHERE r.trade_id = ? AND r.id != ? AND r.status IN ('OPEN', 'IN_REVIEW')
+             )`
+        )
+        .bind(extendedHoldIso, extendedHoldIso, nowIso, report.trade_id, report.trade_id, reportId)
     );
   }
 
-  await db.batch(stmts);
+  try {
+    await db.batch(stmts);
+  } catch (err: any) {
+    const msg = String(err?.message || err);
+    if (/malformed JSON|bad_peer_report_invariant/i.test(msg)) {
+      return {
+        ok: false,
+        status: 409,
+        error_code: 'REPORT_ALREADY_RESOLVED',
+        error: 'Trạng thái báo cáo hoặc giao dịch đã thay đổi đồng thời.',
+      };
+    }
+    throw err;
+  }
   const updated = await db.prepare('SELECT * FROM peer_trade_reports WHERE id = ? LIMIT 1').bind(reportId).first<any>();
   return { ok: true, status: 200, data: { report: updated } };
 }

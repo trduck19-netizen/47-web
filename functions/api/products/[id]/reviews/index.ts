@@ -113,7 +113,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       productId,
       userId: member.id,
       userName,
-      rating: Number(body.rating) || 5,
+      rating: Number(body?.rating),
       comment: (body.comment || '').trim(),
     });
 

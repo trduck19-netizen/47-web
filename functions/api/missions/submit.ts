@@ -251,9 +251,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           );
         }
 
-        // Allow re-submission by resetting existing record to PENDING with updated link & incrementing count
+        // Allow re-submission atomically with AND status = 'REJECTED' guard & single resubmission_count increment
         const nowIso = new Date().toISOString();
-        await env.DB.prepare(`
+        const resubRes: any = await env.DB.prepare(`
           UPDATE mission_submissions SET
             proof_link = ?,
             proof_note = ?,
@@ -266,13 +266,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             reviewed_by = '',
             reviewed_at = '',
             updated_at = ?
-          WHERE id = ?
+          WHERE id = ? AND status = 'REJECTED'
         `).bind(
           cleanUrl,
           String(proof_note || '').trim(),
           nowIso,
           existingUserSub.id
         ).run();
+
+        const resubChanges = resubRes?.meta?.changes ?? resubRes?.changes ?? 0;
+        if (resubChanges === 0) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              message: 'Trạng thái hồ sơ vừa thay đổi đồng thời. Vui lòng tải lại trang và kiểm tra lại.',
+            }),
+            { status: 409, headers: CORS_HEADERS }
+          );
+        }
 
         // Audit log
         await env.DB.prepare(`

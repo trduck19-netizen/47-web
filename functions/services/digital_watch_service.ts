@@ -404,6 +404,7 @@ export async function updateWatchRule(
     patch.target_price_core === undefined &&
     patch.condition_type === undefined;
 
+  let gateConfig: any = null;
   if (!isOnlyOptOut) {
     const gate = await requireDigitalFeatureEnabled(db, 'digital_watch');
     if (!gate.enabled) {
@@ -415,6 +416,7 @@ export async function updateWatchRule(
         error_en: gate.error_en,
       };
     }
+    gateConfig = gate.config;
   }
 
   const nextTargetPrice =
@@ -428,16 +430,52 @@ export async function updateWatchRule(
     return { ok: false, status: 400, code: 'INVALID_TARGET_PRICE', error: 'Mức giá mục tiêu phải lớn hơn 0 Core.' };
   }
 
+  if (reqStatus === 'ACTIVE' && String(existing.status || '').toUpperCase() !== 'ACTIVE') {
+    const maxRules = Math.max(1, Number(gateConfig?.max_rules_per_user || 30));
+    const countRow = await db
+      .prepare("SELECT COUNT(1) AS cnt FROM digital_watch_rules WHERE user_id = ? AND status = 'ACTIVE'")
+      .bind(userId)
+      .first<{ cnt: number }>();
+    if (Number(countRow?.cnt || 0) >= maxRules) {
+      return {
+        ok: false,
+        status: 400,
+        code: 'WATCH_LIMIT_REACHED',
+        error: `Bạn đã đạt giới hạn tối đa ${maxRules} điều kiện săn mã đang hoạt động.`,
+      };
+    }
+  }
+
+  let nextConditionMet = Number(existing.last_condition_met || 0);
+  if (!isOnlyOptOut) {
+    const prodState = await inspectLiveProductState(
+      db,
+      String(existing.product_id),
+      String(existing.seller_id || ''),
+      String(existing.variant_key || 'default')
+    );
+    if (prodState) {
+      nextConditionMet = computeConditionMet(
+        String(existing.condition_type) as WatchConditionType,
+        prodState.real_stock,
+        prodState.current_price_core,
+        nextTargetPrice
+      )
+        ? 1
+        : 0;
+    }
+  }
+
   const nextInApp = patch.notify_in_app !== undefined ? (patch.notify_in_app ? 1 : 0) : Number(existing.notify_in_app ?? 1);
   const nowIso = new Date().toISOString();
 
   await db
     .prepare(
       `UPDATE digital_watch_rules
-       SET target_price_core = ?, notify_in_app = ?, status = ?, updated_at = ?
+       SET target_price_core = ?, notify_in_app = ?, status = ?, last_condition_met = ?, updated_at = ?
        WHERE id = ? AND user_id = ?`
     )
-    .bind(nextTargetPrice, nextInApp, reqStatus, nowIso, existing.id, userId)
+    .bind(nextTargetPrice, nextInApp, reqStatus, nextConditionMet, nowIso, existing.id, userId)
     .run();
 
   const updated = await db.prepare('SELECT * FROM digital_watch_rules WHERE id = ? LIMIT 1').bind(existing.id).first<any>();

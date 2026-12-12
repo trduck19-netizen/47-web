@@ -756,6 +756,11 @@ export async function createDigitalBundleQuote(
   }
 
   const linesForAlloc: BundleLineInput[] = [];
+  const totalQtyByProductId = new Map<string, number>();
+  for (const sel of mergedMap.values()) {
+    totalQtyByProductId.set(sel.product_id, (totalQtyByProductId.get(sel.product_id) || 0) + sel.quantity);
+  }
+
   for (const [k, sel] of mergedMap.entries()) {
     const allowed = allowedMap.get(k);
     if (
@@ -775,12 +780,13 @@ export async function createDigitalBundleQuote(
       };
     }
     const availStock = Math.max(0, Number(allowed.available_stock || 0));
-    if (availStock < sel.quantity) {
+    const aggProductQty = totalQtyByProductId.get(sel.product_id) || sel.quantity;
+    if (availStock < aggProductQty) {
       return {
         ok: false,
         status: 409,
         code: 'BUNDLE_INSUFFICIENT_STOCK',
-        error: `Món "${allowed.product_title}" chỉ còn ${availStock} mã sẵn sàng trong kho (cần ${sel.quantity}). Vui lòng chọn món khác.`,
+        error: `Món "${allowed.product_title}" chỉ còn ${availStock} mã sẵn sàng trong kho (tổng số lượng cần cho sản phẩm này là ${aggProductQty}). Vui lòng chọn món khác.`,
       };
     }
     linesForAlloc.push({

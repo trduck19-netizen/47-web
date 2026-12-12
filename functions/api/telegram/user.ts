@@ -182,9 +182,16 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         WHERE id = ?
       `).bind(member.id).run();
 
-      await env.DB.prepare(
-        'DELETE FROM telegram_subscriptions WHERE user_id = ? OR chat_id = ?'
-      ).bind(member.id, oldChatId || '').run();
+      const cleanOldChatId = String(oldChatId || '').trim();
+      if (cleanOldChatId) {
+        await env.DB.prepare(
+          'DELETE FROM telegram_subscriptions WHERE user_id = ? OR chat_id = ?'
+        ).bind(member.id, cleanOldChatId).run();
+      } else {
+        await env.DB.prepare(
+          'DELETE FROM telegram_subscriptions WHERE user_id = ?'
+        ).bind(member.id).run();
+      }
 
       return new Response(
         JSON.stringify({
