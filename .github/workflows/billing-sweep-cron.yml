@@ -46,6 +46,8 @@ jobs:
               "peer_market_sweep",
               "sponsored_sweep",
               "digital_watch_sweep",
+              "escrow_auto_release",
+              "unpaid_order_expiry",
             ];
             const phaseStatuses = {};
             const missingPhases = [];
@@ -105,6 +107,18 @@ jobs:
                 evaluated: data.digital_watch_sweep.evaluated ?? 0,
                 notified: data.digital_watch_sweep.notified ?? 0,
                 reset_count: data.digital_watch_sweep.reset_count ?? 0,
+              } : null,
+              escrow_auto_release: data.escrow_auto_release && typeof data.escrow_auto_release === "object" ? {
+                ok: data.escrow_auto_release.ok,
+                skipped: Boolean(data.escrow_auto_release.skipped),
+                processed: data.escrow_auto_release.processed ?? 0,
+                success_count: data.escrow_auto_release.success_count ?? 0,
+              } : null,
+              unpaid_order_expiry: data.unpaid_order_expiry && typeof data.unpaid_order_expiry === "object" ? {
+                ok: data.unpaid_order_expiry.ok,
+                skipped: Boolean(data.unpaid_order_expiry.skipped),
+                expired_orders: data.unpaid_order_expiry.expired_orders ?? 0,
+                expired_seller_orders: data.unpaid_order_expiry.expired_seller_orders ?? 0,
               } : null,
               timestamp: data.timestamp || new Date().toISOString(),
             };

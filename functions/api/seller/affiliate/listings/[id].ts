@@ -58,6 +58,17 @@ export async function onRequestPut(context: { request: Request; params: any; env
       return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền chỉnh sửa listing này.' }), { status: 403, headers: CORS_HEADERS });
     }
 
+    if (listing.status === 'ADMIN_SUSPENDED' || listing.status === 'SUPPLIER_DISABLED') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'LISTING_LOCKED',
+          error: 'Listing bán lại này đã bị khóa bởi Nhà Cung Cấp hoặc Quản trị viên và không thể tự mở lại.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
     const mConfig = await getMarketplaceConfig(env.DB);
     if (!mConfig.affiliate_enabled) {
       return new Response(JSON.stringify({ success: false, error: 'Tính năng bán lại liên gian hàng hiện đang tạm tắt bởi Quản trị viên.', code: 'AFFILIATE_DISABLED' }), { status: 403, headers: CORS_HEADERS });
@@ -102,6 +113,16 @@ export async function onRequestPut(context: { request: Request; params: any; env
     });
 
     const newSellingPrice = split.sellingPrice;
+    if (split.resellerPayout < 0 || newSellingPrice < basePrice) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: newSellingPrice < basePrice && priceMode === 'LOCKED' ? 'LOCKED_PRICE_BELOW_BASE' : 'ANTI_LOSS_FORBIDDEN',
+          error: `Giá bán lại (${newSellingPrice.toLocaleString('vi-VN')}đ) làm âm lợi nhuận hoặc thấp hơn giá vốn NCC (${basePrice.toLocaleString('vi-VN')}đ).`,
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
     const maxAllowedSellingPrice =
       basePrice > 0
         ? Math.max(mapPrice, Math.round(basePrice * (1 + mConfig.affiliate_max_markup_pct / 100)))
@@ -196,7 +217,7 @@ export async function onRequestDelete(context: { request: Request; params: any; 
 
     // 1. Chuyển trạng thái listing sang HIDDEN
     await env.DB
-      .prepare('UPDATE seller_affiliate_listings SET status = "HIDDEN", updated_at = ? WHERE id = ?')
+      .prepare("UPDATE seller_affiliate_listings SET status = 'HIDDEN', updated_at = ? WHERE id = ?")
       .bind(nowIso, listingId)
       .run();
 

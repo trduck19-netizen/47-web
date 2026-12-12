@@ -774,6 +774,44 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
+    // BL-18: Cấm gian hàng đang BLOCKED / fraud_banned / đang chờ duyệt HIGH|BLOCKED tự đổi SĐT hoặc STK ngân hàng để tẩy điểm rủi ro
+    const reqPhoneTrim = contact_phone !== undefined ? String(contact_phone || '').trim() : '';
+    const reqBankAcctTrim = bank_account !== undefined ? String(bank_account || '').trim() : '';
+    const reqBankNameTrim = bank_name !== undefined ? String(bank_name || '').trim() : '';
+    const isModifyingSensitiveIdentifiers =
+      (reqPhoneTrim.length > 0 && reqPhoneTrim !== String(seller.contact_phone || '').trim()) ||
+      (reqBankAcctTrim.length > 0 && reqBankAcctTrim !== String(seller.bank_account || '').trim()) ||
+      (reqBankNameTrim.length > 0 && reqBankNameTrim.toUpperCase() !== String(seller.bank_name || '').trim().toUpperCase());
+
+    if (isModifyingSensitiveIdentifiers) {
+      const [riskRow, openQueueRow] = await Promise.all([
+        env.DB.prepare('SELECT risk_tier FROM shop_risk_assessments WHERE seller_id = ? LIMIT 1')
+          .bind(seller.id)
+          .first<{ risk_tier?: string }>()
+          .catch(() => null),
+        env.DB.prepare(
+          "SELECT id FROM risk_review_queue WHERE seller_id = ? AND status IN ('PENDING', 'APPEALED') AND risk_tier IN ('BLOCKED', 'HIGH') LIMIT 1"
+        )
+          .bind(seller.id)
+          .first<{ id?: string }>()
+          .catch(() => null),
+      ]);
+      if (
+        Number((seller as any).fraud_banned || 0) === 1 ||
+        String(riskRow?.risk_tier || '').toUpperCase() === 'BLOCKED' ||
+        Boolean(openQueueRow?.id)
+      ) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'RISK_REVIEW_LOCKED_IDENTIFIERS',
+            error: 'Không thể thay đổi SĐT hoặc STK ngân hàng khi gian hàng đang bị chặn rủi ro hoặc đang chờ Quản trị viên xét duyệt.',
+          }),
+          { status: 403, headers: CORS_HEADERS }
+        );
+      }
+    }
+
     let cleanName: string | null = null;
     if (name !== undefined && typeof name === 'string') {
       const trimmedName = name.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();

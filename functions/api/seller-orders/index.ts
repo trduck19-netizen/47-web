@@ -194,7 +194,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
 
       origProd = await env.DB
-        .prepare('SELECT id, seller_id, price_core, resell_enabled, resell_discount_pct, resell_commission_pct, resell_map_price, product_type, stock_quantity, status, deleted_at FROM seller_products WHERE id = ? LIMIT 1')
+        .prepare('SELECT id, seller_id, price_core, resell_enabled, resell_discount_pct, resell_commission_pct, resell_map_price, product_type, stock_quantity, status, deleted_at, COALESCE(is_paused, 0) as is_paused FROM seller_products WHERE id = ? LIMIT 1')
         .bind(product.origin_product_id)
         .first<any>();
 
@@ -203,11 +203,36 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         .bind(product.id)
         .first<any>();
 
-      if (!origProd || origProd.deleted_at || origProd.resell_enabled !== 1) {
+      if (
+        !origProd ||
+        origProd.deleted_at ||
+        origProd.resell_enabled !== 1 ||
+        (origProd.status && origProd.status !== 'APPROVED') ||
+        Number(origProd.is_paused || 0) === 1
+      ) {
         return new Response(
           JSON.stringify({
             success: false,
             error: 'Sản phẩm gốc từ Nhà Cung Cấp đã ngừng bán lại.',
+            code: 'SUPPLIER_DISABLED',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+
+      const supSellerRow = origProd.seller_id
+        ? await env.DB.prepare('SELECT * FROM sellers WHERE id = ? LIMIT 1').bind(origProd.seller_id).first<any>()
+        : null;
+      if (
+        !supSellerRow ||
+        supSellerRow.deleted_at ||
+        (supSellerRow.status !== 'ACTIVE' && supSellerRow.status !== 'TRIAL') ||
+        Number(supSellerRow.is_vacation || 0) === 1
+      ) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: 'Gian hàng Nhà Cung Cấp hiện không mở bán hoặc đang tạm nghỉ.',
             code: 'SUPPLIER_DISABLED',
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -247,19 +272,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
 
-      const split = calculate3WaySplit({
+      const affSplitParams = {
         basePrice: Number(origProd.price_core) || 0,
-        markupType: listing.markup_type || 'PERCENT',
+        markupType: (listing.markup_type === 'FIXED' ? 'FIXED' : 'PERCENT') as 'PERCENT' | 'FIXED',
         markupValue: Number(listing.markup_value) || 0,
         discountPct: Number(origProd.resell_discount_pct) || 0,
         commissionPct: Number(origProd.resell_commission_pct) || 0,
         isPhysical: String(origProd.product_type || '').toLowerCase() === 'physical',
         mapPrice: Number(origProd.resell_map_price) || 0,
-        priceMode: listing.price_mode,
-        lockedPrice: listing.locked_price,
+        priceMode: (listing.price_mode === 'LOCKED' ? 'LOCKED' : 'FORMULA') as 'FORMULA' | 'LOCKED',
+        lockedPrice: listing.locked_price ?? null,
         digitalFeePct: mConfig.affiliate_digital_fee_pct,
         physicalFeePct: mConfig.affiliate_physical_fee_pct,
-      });
+      };
+      const split = calculate3WaySplit(affSplitParams);
 
       if (mConfig.affiliate_auto_pause_on_loss && (split.resellerPayout < 0 || split.sellingPrice < Number(origProd.price_core))) {
         return new Response(
@@ -274,6 +300,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       affiliateBreakdownJson = JSON.stringify(split);
       (product as any).__liveAffiliateSellingPrice = split.sellingPrice;
+      (product as any).__affSplitParams = affSplitParams;
     }
 
     const effectiveProductType = String((isAffiliate ? origProd?.product_type : product.product_type) || product.product_type || 'digital').toLowerCase();
@@ -454,6 +481,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
       resolvedShippingFee = feeResolution.fee;
       normalizedShippingCarrier = feeResolution.carrier;
+      if (isAffiliate && (product as any).__affSplitParams && resolvedShippingFee > 0) {
+        affiliateBreakdownJson = JSON.stringify(
+          calculate3WaySplit({
+            ...(product as any).__affSplitParams,
+            shippingFee: resolvedShippingFee,
+          })
+        );
+      }
     }
 
     // 2.9. Personal User API Payment Pre-Flight Guard (chặn sớm trước khi đọc/lộ current_balance_core)

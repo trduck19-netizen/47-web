@@ -6166,7 +6166,7 @@
     "uidCopiedTitle": "ສຳເນົາ UID ແລ້ວ!",
     "uidCopiedDesc": "ລະຫັດຕົວລະຄອນ: {uid}",
     "displayNameRequired": "ຊື່ຕົວລະຄອນ / ຊື່ສະແດງ ຕ້ອງບໍ່ຫວ່າງເປົ່າ.",
-    "passwordMinLength": "ລະຫັດຜ່ານໃໝ່ຕ້ອງມີຢ່າງໜ້ອຍ 6 ຕົວອັກສອນ.",
+    "passwordMinLength": "ລະຫັດຜ່ານໃໝ່ຕ້ອງມີຢ່າງໜ້ອຍ 8 ຕົວອັກສອນ.",
     "passwordMismatch": "ການຢືນຢັນລະຫັດຜ່ານໃໝ່ບໍ່ກົງກັນ.",
     "profileSaved": "ບັນທຶກຂໍ້ມູນຕົວລະຄອນ ແລະ ບັນຊີແລ້ວ!",
     "updateErrorTitle": "ອັບເດດບໍ່ສຳເລັດ",

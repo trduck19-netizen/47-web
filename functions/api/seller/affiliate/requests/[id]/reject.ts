@@ -34,7 +34,7 @@ export async function onRequestPost(context: { request: Request; params: any; en
 
     const requestId = params.id;
     const reqRecord = await env.DB
-      .prepare('SELECT id, supplier_seller_id FROM seller_affiliate_partnerships WHERE id = ? LIMIT 1')
+      .prepare('SELECT id, supplier_seller_id, status FROM seller_affiliate_partnerships WHERE id = ? LIMIT 1')
       .bind(requestId)
       .first<any>();
 
@@ -46,10 +46,28 @@ export async function onRequestPost(context: { request: Request; params: any; en
       return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền từ chối yêu cầu của gian hàng khác.' }), { status: 403, headers: CORS_HEADERS });
     }
 
-    await env.DB
-      .prepare('UPDATE seller_affiliate_partnerships SET status = "REJECTED", updated_at = datetime("now") WHERE id = ?')
+    if (reqRecord.status !== 'PENDING') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'INVALID_PARTNERSHIP_STATE',
+          error: `Chỉ có thể từ chối yêu cầu đang chờ duyệt (trạng thái hiện tại: ${reqRecord.status}).`,
+        }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
+
+    const rejRes: any = await env.DB
+      .prepare("UPDATE seller_affiliate_partnerships SET status = 'REJECTED', updated_at = datetime('now') WHERE id = ? AND status = 'PENDING'")
       .bind(requestId)
       .run();
+    const rejChanges = Number(rejRes?.meta?.changes ?? rejRes?.changes ?? 0);
+    if (rejChanges !== 1) {
+      return new Response(
+        JSON.stringify({ success: false, code: 'INVALID_PARTNERSHIP_STATE', error: 'Yêu cầu liên kết vừa thay đổi trạng thái.' }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
 
     return new Response(JSON.stringify({
       success: true,

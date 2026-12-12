@@ -3082,6 +3082,74 @@ class AdminDataService {
     }
   }
 
+  public async banMemberD1(
+    id: string,
+    reason: string
+  ): Promise<{ ok: true; member: { id: string; status: string } } | { ok: false; status: number; code?: string; error: string }> {
+    if (!this.hasActiveAdminCredentials()) {
+      return { ok: false, status: 401, error: 'Missing admin credentials' };
+    }
+    try {
+      const res = await fetch(`/api/admin/members/${encodeURIComponent(id)}/ban`, {
+        method: 'POST',
+        headers: { ...this.getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: reason || 'Vi phạm quy định hệ thống' }),
+        cache: 'no-store',
+      });
+      const json: any = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        return {
+          ok: false,
+          status: res.status || 500,
+          code: json?.code ? String(json.code) : undefined,
+          error: json?.error || json?.message || `HTTP ${res.status || 500}`,
+        };
+      }
+      const m = this.members.find((x) => x.id === id);
+      if (m) {
+        m.status = 'BANNED';
+        this.saveMembers();
+      }
+      this.logAction('BAN_MEMBER', id, 'WARNING', { displayName: m?.displayName || id, reason });
+      return { ok: true, member: { id: String(json?.member?.id || id), status: String(json?.member?.status || 'BANNED') } };
+    } catch (e: any) {
+      return { ok: false, status: 0, error: e?.message || 'Network error banning member' };
+    }
+  }
+
+  public async unbanMemberD1(
+    id: string
+  ): Promise<{ ok: true; member: { id: string; status: string } } | { ok: false; status: number; code?: string; error: string }> {
+    if (!this.hasActiveAdminCredentials()) {
+      return { ok: false, status: 401, error: 'Missing admin credentials' };
+    }
+    try {
+      const res = await fetch(`/api/admin/members/${encodeURIComponent(id)}/unban`, {
+        method: 'POST',
+        headers: { ...this.getAuthHeaders(), 'Content-Type': 'application/json' },
+        cache: 'no-store',
+      });
+      const json: any = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        return {
+          ok: false,
+          status: res.status || 500,
+          code: json?.code ? String(json.code) : undefined,
+          error: json?.error || json?.message || `HTTP ${res.status || 500}`,
+        };
+      }
+      const m = this.members.find((x) => x.id === id);
+      if (m) {
+        m.status = 'ACTIVE';
+        this.saveMembers();
+      }
+      this.logAction('UNBAN_MEMBER', id, 'INFO', { displayName: m?.displayName || id });
+      return { ok: true, member: { id: String(json?.member?.id || id), status: String(json?.member?.status || 'ACTIVE') } };
+    } catch (e: any) {
+      return { ok: false, status: 0, error: e?.message || 'Network error unbanning member' };
+    }
+  }
+
   public banMember(id: string, reason: string): boolean {
     const m = this.members.find((x) => x.id === id);
     if (!m) return false;

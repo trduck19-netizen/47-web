@@ -172,7 +172,7 @@ class VoucherService {
       const endpoint = isAdminList ? `/api/admin/vouchers${queryStr}` : `/api/vouchers${queryStr}`;
       const res = await fetch(
         endpoint,
-        isAdminList ? { headers: buildVoucherAuthHeaders() } : undefined
+        isAdminList ? { headers: getVoucherAuthHeaders() } : undefined
       );
       if (res.ok) {
         const json: any = await res.json();

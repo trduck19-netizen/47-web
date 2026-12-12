@@ -467,7 +467,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     }
 
     if (newPassword) {
-      if (newPassword.length < 6) {
+      if (newPassword.length < 8) {
         onShowToast(t('userProfile.errorTitle'), t('userProfile.passwordMinLength'), 'error');
         return;
       }
@@ -487,7 +487,14 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         newPassword: newPassword ? newPassword.trim() : undefined,
       });
 
-      if (res.success && res.user) {
+      if (res.success && res.passwordChanged) {
+        onShowToast(t('userProfile.successTitle'), res.message || t('userProfile.profileSaved'), 'success');
+        setOldPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+        authService.logout();
+        onClose();
+      } else if (res.success && res.user) {
         onUpdateUser(res.user);
         confetti({
           particleCount: 40,

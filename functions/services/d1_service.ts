@@ -1,7 +1,7 @@
 import fallbackGiveawaysData from '../../src/data/giveaways.json';
 import { recordEscrowHold } from './escrow_service';
 import { bumpCatalogEpoch } from './cache_service';
-import { releaseSellerVoucherRedemptionsByOrder } from './voucher_helper';
+import { releasePlatformVoucherAtomic, releaseSellerVoucherRedemptionsByOrder } from './voucher_helper';
 import {
   evaluateAdminHolidayGate,
   isHolidayPresetId,
@@ -9500,6 +9500,26 @@ export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParam
   // - Ghi nhật ký kiểm toán security_logs
   const stmts: any[] = [];
 
+  if (isMultiProduct) {
+    stmts.push(
+      db.prepare(`
+        SELECT CASE
+          WHEN EXISTS (SELECT 1 FROM products WHERE id = ? AND stock_quantity >= ?)
+          THEN 1 ELSE json('{"bad_qr_stock_inv')
+        END
+      `).bind(productId, qty)
+    );
+  } else if (isPhysicalQr) {
+    stmts.push(
+      db.prepare(`
+        SELECT CASE
+          WHEN EXISTS (SELECT 1 FROM store_products WHERE id = ? AND stock_quantity >= ?)
+          THEN 1 ELSE json('{"bad_qr_stock_inv')
+        END
+      `).bind(productId, qty)
+    );
+  }
+
   for (const cId of selectedCodeIds) {
     stmts.push(
       db.prepare("UPDATE inventory_codes SET status = 'RESERVED', order_id = ? WHERE id = ? AND status = 'AVAILABLE'").bind(orderId, cId)
@@ -9508,7 +9528,11 @@ export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParam
 
   if (isMultiProduct) {
     stmts.push(
-      db.prepare("UPDATE products SET stock_quantity = MAX(0, stock_quantity - ?) WHERE id = ?").bind(qty, productId)
+      db.prepare("UPDATE products SET stock_quantity = stock_quantity - ? WHERE id = ? AND stock_quantity >= ?").bind(qty, productId, qty)
+    );
+  } else if (isPhysicalQr) {
+    stmts.push(
+      db.prepare("UPDATE store_products SET stock_quantity = stock_quantity - ? WHERE id = ? AND stock_quantity >= ?").bind(qty, productId, qty)
     );
   } else {
     stmts.push(
@@ -9579,8 +9603,30 @@ export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParam
     )
   );
 
+  if (selectedCodeIds.length > 0) {
+    const reserveChecks = selectedCodeIds
+      .map(() => "(SELECT COUNT(1) FROM inventory_codes WHERE id = ? AND status = 'RESERVED' AND order_id = ?) = 1")
+      .join(' AND ');
+    stmts.push(
+      db
+        .prepare(`SELECT CASE WHEN ${reserveChecks} THEN 1 ELSE json('{"bad_qr_reserve_inv') END`)
+        .bind(...selectedCodeIds.flatMap((cId) => [cId, orderId]))
+    );
+  }
+
   // 1. Thực thi batch nguyên tử cho nghiệp vụ kho và đơn hàng (giữ mã + giảm stock + tạo đơn)
-  await db.batch(stmts);
+  try {
+    await db.batch(stmts);
+  } catch (qrErr: any) {
+    if (/malformed JSON|constraint|not null|check/i.test(String(qrErr?.message || ''))) {
+      return {
+        success: false,
+        code: 'OUT_OF_STOCK',
+        error: 'Sản phẩm vừa hết tồn kho hoặc mã kho vừa được giữ bởi giao dịch khác.',
+      };
+    }
+    throw qrErr;
+  }
 
   // 2. Ghi nhật ký kiểm toán bất đồng bộ (tách biệt hoàn toàn, không chặn hoặc rollback đơn hàng)
   const logId = 'sec_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
@@ -9623,10 +9669,12 @@ export async function checkAndExpireOrdersD1(
   const nowIso = new Date().toISOString();
 
   let query = `
-    SELECT id, product_id, quantity, expires_at 
+    SELECT id, product_id, quantity, expires_at, voucher_code
     FROM orders 
     WHERE payment_method = 'vietqr' 
       AND (payment_status = 'PENDING_PAYMENT' OR status = 'PENDING')
+      AND UPPER(COALESCE(payment_status, '')) != 'PAID'
+      AND UPPER(COALESCE(status, '')) NOT IN ('COMPLETED', 'HOLDING', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'REFUNDED')
       AND (datetime(expires_at) <= datetime('now') OR expires_at <= ?)
   `;
   const binds: any[] = [nowIso];
@@ -9634,6 +9682,8 @@ export async function checkAndExpireOrdersD1(
   if (targetOrderId) {
     query += ` AND id = ?`;
     binds.push(targetOrderId);
+  } else {
+    query += ` ORDER BY expires_at ASC LIMIT 50`;
   }
 
   const expiredRes = await db.prepare(query).bind(...binds).all<any>();
@@ -9646,12 +9696,29 @@ export async function checkAndExpireOrdersD1(
     const oId = String(ord.id);
     const pId = String(ord.product_id);
     const qty = Number(ord.quantity) || 1;
+    const voucherCode = String(ord.voucher_code || '').trim();
 
     try {
+      const stmtEntryBarrier = db.prepare(`
+        SELECT CASE
+          WHEN EXISTS (
+            SELECT 1 FROM orders
+            WHERE id = ?
+              AND (payment_status = 'PENDING_PAYMENT' OR status = 'PENDING')
+              AND UPPER(COALESCE(payment_status, '')) != 'PAID'
+              AND UPPER(COALESCE(status, '')) NOT IN ('COMPLETED', 'HOLDING', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'REFUNDED')
+          )
+          THEN 1
+          ELSE json('{"bad_expire_order_inv')
+        END
+      `).bind(oId);
+
       const stmtOrder = db.prepare(`
         UPDATE orders 
         SET status = 'CANCELLED', payment_status = 'EXPIRED' 
-        WHERE id = ? AND (payment_status = 'PENDING_PAYMENT' OR status = 'PENDING')
+        WHERE id = ?
+          AND (payment_status = 'PENDING_PAYMENT' OR status = 'PENDING')
+          AND UPPER(COALESCE(payment_status, '')) != 'PAID'
       `).bind(oId);
 
       const stmtCodes = db.prepare(`
@@ -9672,15 +9739,25 @@ export async function checkAndExpireOrdersD1(
         WHERE id = ?
       `).bind(qty, pId);
 
-      // 1. Thực thi batch hoàn trả mã kho và hủy đơn quá hạn
-      const expBatch: any[] = await db.batch([stmtOrder, stmtCodes, stmtStock, stmtStockMulti]);
-      const rawOrderChanges = expBatch?.[0]?.meta?.changes ?? expBatch?.[0]?.changes;
-      if (rawOrderChanges === undefined || Number(rawOrderChanges) > 0) {
+      // 1. Thực thi batch có rào nguyên tử: chỉ hoàn trả mã & tồn kho khi đơn thật sự chuyển từ PENDING -> EXPIRED
+      const expBatch: any[] = await db.batch([stmtEntryBarrier, stmtOrder, stmtCodes, stmtStock, stmtStockMulti]);
+      const rawOrderChanges = expBatch?.[1]?.meta?.changes ?? expBatch?.[1]?.changes;
+      const didExpire = rawOrderChanges === undefined || Number(rawOrderChanges) > 0;
+      if (didExpire) {
         count++;
+        if (voucherCode) {
+          await releasePlatformVoucherAtomic(db, {
+            parentOrderId: oId,
+            voucherCode,
+          }).catch(() => {});
+        }
       }
 
-      // 2. Ghi nhật ký kiểm toán bất đồng bộ
-      const logId = 'sec_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+      // 2. Ghi nhật ký kiểm toán bất đồng bộ (Rule 7 WebCrypto ID)
+      const logSuffix = typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID().slice(0, 8)
+        : Date.now().toString(36);
+      const logId = `sec_${Date.now().toString(36)}_${logSuffix}`;
       const logDetails = JSON.stringify({
         orderId: oId,
         productId: pId,
@@ -9694,8 +9771,10 @@ export async function checkAndExpireOrdersD1(
       `).bind(logId, oId, oId, logDetails)
       .run()
       .catch((e) => console.warn('[Log ORDER_QR_EXPIRED non-blocking error]', e));
-    } catch (err) {
-      console.warn(`[ExpireOrder] Error expiring order ${oId}:`, err);
+    } catch (err: any) {
+      if (!/malformed JSON/i.test(String(err?.message || err || ''))) {
+        console.warn(`[ExpireOrder] Error expiring order ${oId}:`, err);
+      }
     }
   }
 
@@ -9706,9 +9785,40 @@ export async function checkAndExpireOrdersD1(
   return count;
 }
 
+async function restoreExpiredBundleQuoteIfAny(db: D1Database, parentOrderId: string): Promise<void> {
+  if (!parentOrderId) return;
+  try {
+    const tblCheck = await db.prepare(
+      "SELECT COUNT(*) as cnt FROM sqlite_master WHERE type = 'table' AND name IN ('digital_bundle_quotes', 'digital_bundle_campaigns')"
+    ).first<{ cnt?: number }>();
+    if (Number(tblCheck?.cnt || 0) < 2) return;
+    const qRow = await db.prepare(
+      "SELECT id, campaign_id FROM digital_bundle_quotes WHERE parent_order_id = ? AND status = 'CONVERTED' LIMIT 1"
+    ).bind(parentOrderId).first<{ id?: string; campaign_id?: string }>();
+    if (!qRow?.id || !qRow?.campaign_id) return;
+    const nowIso = new Date().toISOString();
+    await db.batch([
+      db.prepare(`
+        SELECT CASE
+          WHEN EXISTS (SELECT 1 FROM digital_bundle_quotes WHERE id = ? AND status = 'CONVERTED')
+           AND EXISTS (SELECT 1 FROM seller_parent_orders WHERE id = ? AND status = 'EXPIRED')
+          THEN 1
+          ELSE json('{"bad_bundle_expire_inv')
+        END
+      `).bind(qRow.id, parentOrderId),
+      db.prepare(
+        "UPDATE digital_bundle_quotes SET status = 'EXPIRED', updated_at = ? WHERE id = ? AND status = 'CONVERTED'"
+      ).bind(nowIso, qRow.id),
+      db.prepare(
+        "UPDATE digital_bundle_campaigns SET used_count = MAX(0, used_count - 1), updated_at = ? WHERE id = ?"
+      ).bind(nowIso, qRow.campaign_id),
+    ]);
+  } catch {}
+}
+
 /**
  * Tự động kiểm tra và hủy các đơn hàng sàn TMĐT đã hết hạn (> 15 phút chưa thanh toán).
- * Hoàn trả lại mã kho về trạng thái IN_STOCK.
+ * Hoàn trả lại mã kho về trạng thái IN_STOCK, tồn kho PHYSICAL/MANUAL_SERVICE, và quota bundle.
  */
 export async function checkAndExpireSellerOrdersD1(
   db: D1Database,
@@ -9718,19 +9828,46 @@ export async function checkAndExpireSellerOrdersD1(
   await ensureMarketplaceSchema(db);
   const nowIso = new Date().toISOString();
 
+  const getCols = async (tbl: string): Promise<Set<string>> => {
+    try {
+      const info = await db.prepare(`PRAGMA table_info(${tbl})`).all<{ name?: string }>();
+      return new Set((info?.results || []).map((c) => String(c.name || '').toLowerCase()).filter(Boolean));
+    } catch {
+      return new Set<string>();
+    }
+  };
+  const [soCols, spCols] = await Promise.all([getCols('seller_orders'), getCols('seller_products')]);
+  const isMockNoPragma = soCols.size === 0;
+  const hasGatewayTransId = !isMockNoPragma && soCols.has('gateway_trans_id');
+  const hasSepayTxId = isMockNoPragma || soCols.has('sepay_transaction_id');
+  const hasPendingManualCol = isMockNoPragma || soCols.has('pending_manual_code');
+  const hasFulfillmentModeCol = !isMockNoPragma && spCols.has('fulfillment_mode');
+
+  const directTxExprSo = hasGatewayTransId
+    ? '(so.sepay_transaction_id IS NOT NULL OR so.gateway_trans_id IS NOT NULL)'
+    : hasSepayTxId
+      ? 'so.sepay_transaction_id IS NOT NULL'
+      : '0=1';
+  const directPendingSoExpr = hasPendingManualCol
+    ? `(COALESCE(so.pending_manual_code, 0) = 1 AND UPPER(COALESCE(so.payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND ${directTxExprSo})`
+    : '0=1';
+  const directPendingBareExpr = directPendingSoExpr.replace(/\bso\./g, '');
+  const fulfillmentColsSql = hasFulfillmentModeCol
+    ? ", COALESCE(sp.fulfillment_mode, 'AUTO_VAULT') as listing_fulfillment_mode, (SELECT sp_orig.fulfillment_mode FROM seller_products sp_orig WHERE sp_orig.id = sp.origin_product_id LIMIT 1) as origin_fulfillment_mode"
+    : '';
+
   let query = `
     SELECT so.id, so.order_code, so.product_id, so.seller_id, so.parent_order_id, so.code_id, so.expires_at,
            COALESCE(so.product_type, 'digital') as product_type,
            COALESCE(so.affiliate_wholesale_reserved_core, 0) as affiliate_wholesale_reserved_core,
            COALESCE(sp.is_affiliate, 0) as listing_is_affiliate,
            sp.origin_product_id as listing_origin_product_id,
-           s.owner_member_id as seller_owner_member_id
+           s.owner_member_id as seller_owner_member_id${fulfillmentColsSql}
     FROM seller_orders so
     LEFT JOIN seller_products sp ON sp.id = so.product_id
     LEFT JOIN sellers s ON s.id = so.seller_id
     WHERE so.status = 'PENDING_PAYMENT'
-      AND NOT (COALESCE(so.pending_manual_code, 0) = 1
-        AND so.payment_channel IS 'DIRECT_SEPAY' AND so.sepay_transaction_id IS NOT NULL)
+      AND NOT ${directPendingSoExpr}
       AND NOT EXISTS (
         SELECT 1 FROM seller_parent_orders spo
         WHERE spo.id = so.parent_order_id AND spo.status = 'PAYING_CORE'
@@ -9740,24 +9877,36 @@ export async function checkAndExpireSellerOrdersD1(
   const binds: any[] = [nowIso];
 
   if (targetOrderId) {
-    query += ` AND (so.id = ? OR so.order_code = ? OR so.parent_order_id = ?)`;
-    binds.push(targetOrderId, targetOrderId, targetOrderId);
+    query += ` AND (so.id = ? OR so.order_code = ? OR so.parent_order_id = ? OR so.parent_order_id IN (SELECT id FROM seller_parent_orders WHERE parent_order_code = ?))`;
+    binds.push(targetOrderId, targetOrderId, targetOrderId, targetOrderId);
+  } else {
+    query += ` ORDER BY so.expires_at ASC LIMIT 50`;
   }
 
   const expiredRes = await db.prepare(query).bind(...binds).all<any>();
   if (!expiredRes?.results || expiredRes.results.length === 0) {
-    // Kiểm tra thêm đơn cha quá hạn
+    // Kiểm tra thêm đơn cha quá hạn khi caller truyền id hoặc parent_order_code
     if (targetOrderId) {
+      const targetParent = await db.prepare(
+        'SELECT id FROM seller_parent_orders WHERE id = ? OR parent_order_code = ? LIMIT 1'
+      ).bind(targetOrderId, targetOrderId).first<{ id?: string }>().catch(() => null);
+      const resolvedParentId = targetParent?.id || null;
       await db.prepare(`
         UPDATE seller_parent_orders
         SET status = 'EXPIRED', updated_at = datetime('now')
         WHERE (id = ? OR parent_order_code = ?) AND status = 'PENDING_PAYMENT' AND (datetime(expires_at) <= datetime('now') OR expires_at <= ?)
           AND NOT EXISTS (
-            SELECT 1 FROM seller_orders
-            WHERE parent_order_id = seller_parent_orders.id AND COALESCE(pending_manual_code, 0) = 1
-              AND payment_channel = 'DIRECT_SEPAY' AND sepay_transaction_id IS NOT NULL
+            SELECT 1 FROM seller_orders so
+            WHERE so.parent_order_id = seller_parent_orders.id
+              AND (
+                UPPER(COALESCE(so.status, '')) IN ('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'REPORTED', 'DISPUTED')
+                OR ${directPendingSoExpr}
+              )
           )
       `).bind(targetOrderId, targetOrderId, nowIso).run().catch(() => {});
+      if (resolvedParentId) {
+        await restoreExpiredBundleQuoteIfAny(db, resolvedParentId);
+      }
     }
     return 0;
   }
@@ -9768,13 +9917,12 @@ export async function checkAndExpireSellerOrdersD1(
     const parentId = ord.parent_order_id ? String(ord.parent_order_id) : null;
 
     try {
-      // 1. Cập nhật đơn con sang EXPIRED
+      // 1. Cập nhật đơn con sang EXPIRED (bảo vệ cả DIRECT_SEPAY và DIRECT_MOMO pending_manual_code = 1)
       const stmtOrder = db.prepare(`
         UPDATE seller_orders
         SET status = 'EXPIRED', updated_at = datetime('now')
         WHERE id = ? AND status = 'PENDING_PAYMENT'
-          AND NOT (COALESCE(pending_manual_code, 0) = 1
-            AND payment_channel IS 'DIRECT_SEPAY' AND sepay_transaction_id IS NOT NULL)
+          AND NOT ${directPendingBareExpr}
       `).bind(oId);
 
       // 2. Trả mã RESERVED về lại IN_STOCK
@@ -9788,9 +9936,12 @@ export async function checkAndExpireSellerOrdersD1(
       const expBatch: any[] = await db.batch([stmtOrder, stmtCodes]);
       const orderExpiredChanges = Number(expBatch?.[0]?.meta?.changes ?? expBatch?.[0]?.changes ?? 0);
 
-      // 2b. Chỉ hoàn kho khi đơn vật lý thật sự chuyển PENDING_PAYMENT -> EXPIRED (changes === 1)
+      // 2b. Chỉ hoàn kho khi đơn physical HOẶC MANUAL_SERVICE thật sự chuyển PENDING_PAYMENT -> EXPIRED (changes === 1)
       // Hoàn đúng về origin_product_id (sản phẩm gốc NCC) khi đơn liên shop, ngược lại hoàn về product_id
-      if (orderExpiredChanges === 1 && String(ord.product_type || '').toLowerCase() === 'physical') {
+      const isPhysicalOrd = String(ord.product_type || '').toLowerCase() === 'physical';
+      const effectiveFulfillment = String(ord.origin_fulfillment_mode || ord.listing_fulfillment_mode || 'AUTO_VAULT').toUpperCase();
+      const isManualServiceOrd = !isPhysicalOrd && effectiveFulfillment === 'MANUAL_SERVICE';
+      if (orderExpiredChanges === 1 && (isPhysicalOrd || isManualServiceOrd)) {
         const isAffiliateListing = Number(ord.listing_is_affiliate || 0) === 1 && Boolean(ord.listing_origin_product_id);
         const stockTargetProductId = isAffiliateListing ? String(ord.listing_origin_product_id) : String(ord.product_id || '');
         if (stockTargetProductId) {
@@ -9802,7 +9953,7 @@ export async function checkAndExpireSellerOrdersD1(
         }
       }
 
-      // 2c. Nếu đơn Liên Shop DIRECT_SEPAY đã tạm giữ giá sỉ từ Ví Core chủ Shop bán lại -> hoàn trả nguyên tử
+      // 2c. Nếu đơn Liên Shop cổng trực tiếp đã tạm giữ giá sỉ từ Ví Core chủ Shop bán lại -> hoàn trả nguyên tử
       const reservedWholesale = Math.max(0, Number(ord.affiliate_wholesale_reserved_core || 0));
       if (orderExpiredChanges === 1 && reservedWholesale > 0 && ord.seller_owner_member_id) {
         await db.batch([
@@ -9824,7 +9975,7 @@ export async function checkAndExpireSellerOrdersD1(
         count++;
       }
 
-      // 3. Nếu thuộc đơn cha, kiểm tra nếu tất cả các đơn con của đơn cha đều đã đóng
+      // 3. Nếu thuộc đơn cha, kiểm tra tất cả đơn con: nếu có đơn anh em đã trả -> giữ PARTIALLY_PAID; nếu toàn bộ đóng hết -> EXPIRED + hoàn quota bundle
       if (parentId) {
         const remainingPending = await db.prepare(`
           SELECT COUNT(*) as pending_count 
@@ -9833,11 +9984,30 @@ export async function checkAndExpireSellerOrdersD1(
         `).bind(parentId).first<{ pending_count: number }>();
 
         if (!remainingPending || remainingPending.pending_count === 0) {
-          await db.prepare(`
-            UPDATE seller_parent_orders
-            SET status = 'EXPIRED', updated_at = datetime('now')
-            WHERE id = ? AND status = 'PENDING_PAYMENT'
-          `).bind(parentId).run().catch(() => {});
+          const paidSiblings = await db.prepare(`
+            SELECT COUNT(*) as paid_count
+            FROM seller_orders
+            WHERE parent_order_id = ?
+              AND (
+                UPPER(COALESCE(status, '')) IN ('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'REPORTED', 'DISPUTED')
+                OR ${directPendingBareExpr}
+              )
+          `).bind(parentId).first<{ paid_count?: number }>().catch(() => ({ paid_count: 0 }));
+
+          if (Number(paidSiblings?.paid_count || 0) > 0) {
+            await db.prepare(`
+              UPDATE seller_parent_orders
+              SET status = 'PARTIALLY_PAID', updated_at = datetime('now')
+              WHERE id = ? AND status IN ('PENDING_PAYMENT', 'PARTIALLY_PAID')
+            `).bind(parentId).run().catch(() => {});
+          } else {
+            await db.prepare(`
+              UPDATE seller_parent_orders
+              SET status = 'EXPIRED', updated_at = datetime('now')
+              WHERE id = ? AND status = 'PENDING_PAYMENT'
+            `).bind(parentId).run().catch(() => {});
+            await restoreExpiredBundleQuoteIfAny(db, parentId);
+          }
         }
       }
     } catch (err) {
@@ -9931,11 +10101,28 @@ export async function completeQrOrderD1(db: D1Database, params: {
   const holdUntilIso = new Date(Date.now() + 168 * 3600 * 1000).toISOString();
 
   // 5. Thực thi Batch hoàn tất đơn và thiết lập bảo chứng giữ tiền 168 giờ
-  const stmts: any[] = [];
+  const stmts: any[] = [
+    db.prepare(`
+      SELECT CASE
+        WHEN EXISTS (
+          SELECT 1 FROM orders
+          WHERE id = ?
+            AND UPPER(COALESCE(payment_status, '')) != 'PAID'
+            AND UPPER(COALESCE(status, '')) NOT IN ('COMPLETED', 'HOLDING', 'CANCELLED', 'CANCELED', 'EXPIRED', 'REFUNDED')
+        )
+        THEN 1
+        ELSE json('{"bad_qr_complete_state')
+      END
+    `).bind(order.id),
+  ];
 
   for (const cId of codeIds) {
     stmts.push(
-      db.prepare("UPDATE inventory_codes SET status = 'SOLD', sold_at = datetime('now') WHERE id = ?").bind(cId)
+      db
+        .prepare(
+          "UPDATE inventory_codes SET status = 'SOLD', order_id = ?, sold_at = datetime('now') WHERE id = ? AND ((status = 'RESERVED' AND order_id = ?) OR status = 'AVAILABLE')"
+        )
+        .bind(order.id, cId, order.id)
     );
   }
 
@@ -9951,7 +10138,9 @@ export async function completeQrOrderD1(db: D1Database, params: {
           sepay_transaction_id = ?,
           delivered_codes = ?
       WHERE id = ?
-    `).bind(holdUntilIso, sepayTxId, deliveredJson, orderId)
+        AND UPPER(COALESCE(payment_status, '')) != 'PAID'
+        AND UPPER(COALESCE(status, '')) NOT IN ('COMPLETED', 'HOLDING', 'CANCELLED', 'CANCELED', 'EXPIRED', 'REFUNDED')
+    `).bind(holdUntilIso, sepayTxId, deliveredJson, order.id)
   );
 
   stmts.push(
@@ -9964,11 +10153,42 @@ export async function completeQrOrderD1(db: D1Database, params: {
         transaction_id, gateway, account_number, amount_in,
         transaction_content, member_id, order_id, status, note, created_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, 'SUCCESS', 'Đã thanh toán đơn QR thành công', datetime('now'))
-    `).bind(sepayTxId, gateway, accountNumber, amount, content, order.member_id, orderId)
+    `).bind(sepayTxId, gateway, accountNumber, amount, content, order.member_id, order.id)
   );
 
+  if (codeIds.length > 0) {
+    const soldChecks = codeIds
+      .map(() => "(SELECT COUNT(1) FROM inventory_codes WHERE id = ? AND status = 'SOLD' AND order_id = ?) = 1")
+      .join(' AND ');
+    stmts.push(
+      db
+        .prepare(`SELECT CASE WHEN ${soldChecks} THEN 1 ELSE json('{"bad_qr_complete_codes') END`)
+        .bind(...codeIds.flatMap((cId) => [cId, order.id]))
+    );
+  }
+
   // 1. Thực thi batch hoàn tất đơn, giao mã và ghi sổ cái SePay
-  await db.batch(stmts);
+  try {
+    await db.batch(stmts);
+  } catch (compErr: any) {
+    if (/malformed JSON/i.test(String(compErr?.message || ''))) {
+      const latest = await db
+        .prepare('SELECT * FROM orders WHERE id = ? LIMIT 1')
+        .bind(order.id)
+        .first<any>()
+        .catch(() => null);
+      const alreadyDone =
+        latest?.payment_status === 'PAID' ||
+        latest?.status === 'HOLDING' ||
+        latest?.status === 'COMPLETED';
+      return {
+        success: false,
+        reason: alreadyDone ? 'ALREADY_COMPLETED' : 'EXPIRED_OR_CONFLICT',
+        order: latest || order,
+      };
+    }
+    throw compErr;
+  }
 
   // Bảo chứng giữ tiền sàn 168h: ghi nhận dòng HOLD vào seller_ledger
   await recordEscrowHold(db, {

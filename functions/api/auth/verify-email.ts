@@ -326,7 +326,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       await env.DB.prepare(`
         UPDATE members
         SET email_verified = 1,
-            email_verified_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
             email_verify_code_hash = NULL,
             email_verify_expires_at = NULL,
             email_verify_attempts = 0,

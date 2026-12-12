@@ -60,25 +60,42 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const cleanCode = code.trim().toUpperCase();
 
     let orderOwnerId: string | null = null;
+    let canonicalOrderId = cleanOrderId;
+    let isOrderPaid = false;
+
     const directOrder = await env.DB.prepare(
-      'SELECT id, member_id FROM orders WHERE id = ? LIMIT 1'
+      'SELECT id, member_id, status, payment_status FROM orders WHERE id = ? LIMIT 1'
     ).bind(cleanOrderId).first<any>();
 
     if (directOrder) {
       orderOwnerId = directOrder.member_id;
+      canonicalOrderId = String(directOrder.id);
+      const stUpper = String(directOrder.status || '').toUpperCase();
+      const payUpper = String(directOrder.payment_status || '').toUpperCase();
+      const blockedDirect = new Set(['CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED']);
+      const allowedDirect = new Set(['PAID', 'HOLDING', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED']);
+      isOrderPaid =
+        !blockedDirect.has(stUpper) &&
+        (payUpper === 'PAID' || payUpper === 'COMPLETED' || allowedDirect.has(stUpper));
     } else {
       const parentOrder = await env.DB.prepare(
-        'SELECT id, buyer_member_id FROM seller_parent_orders WHERE (id = ? OR parent_order_code = ?) LIMIT 1'
+        'SELECT id, buyer_member_id, status FROM seller_parent_orders WHERE (id = ? OR parent_order_code = ?) LIMIT 1'
       ).bind(cleanOrderId, cleanOrderId).first<any>();
 
       if (parentOrder) {
         orderOwnerId = parentOrder.buyer_member_id;
+        canonicalOrderId = String(parentOrder.id);
+        const stUpper = String(parentOrder.status || '').toUpperCase();
+        isOrderPaid = ['PAID', 'PARTIALLY_PAID', 'COMPLETED', 'PROCESSING', 'DELIVERED'].includes(stUpper);
       } else {
         const sellerChild = await env.DB.prepare(
-          'SELECT id, buyer_member_id FROM seller_orders WHERE (id = ? OR order_code = ?) LIMIT 1'
+          'SELECT id, parent_order_id, buyer_member_id, status FROM seller_orders WHERE (id = ? OR order_code = ?) LIMIT 1'
         ).bind(cleanOrderId, cleanOrderId).first<any>();
         if (sellerChild) {
           orderOwnerId = sellerChild.buyer_member_id;
+          canonicalOrderId = String(sellerChild.parent_order_id || sellerChild.id);
+          const stUpper = String(sellerChild.status || '').toUpperCase();
+          isOrderPaid = ['PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED'].includes(stUpper);
         }
       }
     }
@@ -87,6 +104,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({ success: false, message: 'Không tìm thấy đơn hàng tương ứng.' }),
         { status: 404, headers: CORS_HEADERS }
+      );
+    }
+
+    if (!isOrderPaid) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'ORDER_NOT_PAID',
+          message: 'Chỉ có thể ghi nhận mã giảm giá cho đơn hàng đã thanh toán hợp lệ.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
       );
     }
 
@@ -136,7 +164,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const claimRes = await claimPlatformVoucherSlot(env.DB, {
       voucherId: targetVoucher.id,
       code: cleanCode,
-      orderId: cleanOrderId,
+      orderId: canonicalOrderId,
       memberId: callerMember ? callerMember.id : orderOwnerId,
       discountAmount: Number(discount_amount) || 0,
       perUserLimit: Number(targetVoucher.per_user_limit || 1),
@@ -160,7 +188,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           code: cleanCode,
           usage_count: claimRes.usageCount || Number(targetVoucher.usage_count || 0) + 1,
           usage_limit: Number(targetVoucher.usage_limit || 1000),
-          order_id: cleanOrderId,
+          order_id: canonicalOrderId,
         },
       }),
       { status: 200, headers: CORS_HEADERS }

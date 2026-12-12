@@ -54,11 +54,14 @@ export async function onRequestDelete(context: { request: Request; params: any; 
 
     const nowIso = new Date().toISOString();
 
-    // 1. Cập nhật trạng thái quan hệ sang REVOKED
+    // 1. Cập nhật trạng thái quan hệ sang REVOKED & xóa sạch token liên kết cũ
     await env.DB
       .prepare(`
         UPDATE seller_affiliate_partnerships
         SET status = 'REVOKED',
+            api_key_hash = '',
+            api_key_prefix = '',
+            one_time_raw_key = NULL,
             revoked_at = ?,
             updated_at = ?
         WHERE id = ?

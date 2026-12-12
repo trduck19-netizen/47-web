@@ -393,13 +393,22 @@ export async function reapOrphanPayCoreAndSoldCodes(
               .bind(ownerToken, nowIso, attemptId)
           );
 
-          for (const co of childOrders) {
+          const hasPayChannelCol = sellerOrderCols.has('payment_channel');
+          const coreChildCandidates = childOrders.filter((co: any) => {
+            const ch = String(co?.payment_channel || 'CORE').toUpperCase();
+            return ch !== 'DIRECT_SEPAY' && ch !== 'DIRECT_MOMO';
+          });
+          for (const co of coreChildCandidates) {
             stmts.push(
               db
                 .prepare("UPDATE seller_codes SET status = 'RESERVED', sold_at = NULL, updated_at = ? WHERE order_id = ? AND status = 'SOLD'")
                 .bind(nowIso, co.id),
               db
-                .prepare("UPDATE seller_orders SET status = 'PENDING_PAYMENT', delivered_code = NULL, updated_at = ? WHERE id = ? AND status IN ('PAID', 'PROCESSING')")
+                .prepare(
+                  hasPayChannelCol
+                    ? "UPDATE seller_orders SET status = 'PENDING_PAYMENT', delivered_code = NULL, updated_at = ? WHERE id = ? AND status IN ('PAID', 'PROCESSING') AND UPPER(COALESCE(payment_channel, 'CORE')) NOT IN ('DIRECT_SEPAY', 'DIRECT_MOMO')"
+                    : "UPDATE seller_orders SET status = 'PENDING_PAYMENT', delivered_code = NULL, updated_at = ? WHERE id = ? AND status IN ('PAID', 'PROCESSING')"
+                )
                 .bind(nowIso, co.id)
             );
           }

@@ -2,6 +2,15 @@ import { getMarketplaceConfig, recordLedgerTransaction, releaseDirectGatewayOrde
 import { getBrandIdentity } from './brand_service';
 import { applyPairCappedPositiveTrust, logTrustHookFailure } from './trust_service';
 
+async function getEscrowTableColsSafe(db: D1Database, tableName: string): Promise<Set<string>> {
+  try {
+    const info = await db.prepare(`PRAGMA table_info(${tableName})`).all<{ name?: string }>();
+    return new Set((info?.results || []).map((c) => String(c.name || '').toLowerCase()).filter(Boolean));
+  } catch {
+    return new Set<string>();
+  }
+}
+
 async function awardOrderCompletionTrust(
   db: D1Database,
   orderId: string,
@@ -200,7 +209,7 @@ export async function confirmReceivedAndRelease(
       return { success: false, message: 'Đơn hàng đã thanh toán và đang chờ giao mã.' };
     }
 
-    if (order.escrow_status === 'DISPUTED' || order.status === 'REPORTED' || order.status === 'DISPUTED') {
+    if (order.escrow_status === 'DISPUTED' || order.status === 'REPORTED' || order.status === 'DISPUTED' || (isSellerOrderTable && String(order.report_reason || '').trim() !== '')) {
       return { success: false, message: 'Đơn hàng đang có khiếu nại chưa giải quyết. Vui lòng chờ Quản trị viên xử lý.' };
     }
 
@@ -305,22 +314,43 @@ export async function autoReleaseDueEscrow(
   actor = 'system_cron_168h'
 ): Promise<{ processed: number; successCount: number; errors: string[] }> {
   try {
-    const dueOrdersRes = await db
-      .prepare(`
-        SELECT * FROM orders
-        WHERE UPPER(COALESCE(escrow_status, '')) IN ('HOLDING', 'HELD')
-          AND hold_until IS NOT NULL
-          AND datetime(hold_until) <= datetime('now')
-          AND UPPER(COALESCE(status, '')) NOT IN ('PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'RESOLVED_REFUNDED', 'RETURNED', 'REPORTED', 'DISPUTED', 'COMPLETED')
-          AND UPPER(COALESCE(shipping_status, '')) NOT IN ('RETURNED', 'CANCELLED', 'CANCELED')
-          AND NOT EXISTS (
-            SELECT 1 FROM seller_disputes sd
-            WHERE sd.order_id = orders.id
-              AND UPPER(COALESCE(sd.status, '')) IN ('OPEN', 'IN_REVIEW', 'ESCALATED')
-          )
-        LIMIT 50
-      `)
-      .all<any>();
+    const [orderCols, sellerOrderCols] = await Promise.all([
+      getEscrowTableColsSafe(db, 'orders'),
+      getEscrowTableColsSafe(db, 'seller_orders'),
+    ]);
+    const ordersSupported =
+      orderCols.size === 0 ||
+      (orderCols.has('escrow_status') && orderCols.has('hold_until') && orderCols.has('shipping_status'));
+    const sellerOrdersSupported =
+      sellerOrderCols.size === 0 ||
+      (sellerOrderCols.has('hold_until') &&
+        sellerOrderCols.has('released_at') &&
+        sellerOrderCols.has('deleted_at') &&
+        sellerOrderCols.has('payment_channel') &&
+        sellerOrderCols.has('pending_manual_code'));
+    const soReportGuard =
+      sellerOrderCols.size === 0 || sellerOrderCols.has('report_reason')
+        ? "AND TRIM(COALESCE(report_reason, '')) = ''"
+        : '';
+
+    const dueOrdersRes = ordersSupported
+      ? await db
+          .prepare(`
+            SELECT * FROM orders
+            WHERE UPPER(COALESCE(escrow_status, '')) IN ('HOLDING', 'HELD')
+              AND hold_until IS NOT NULL
+              AND datetime(hold_until) <= datetime('now')
+              AND UPPER(COALESCE(status, '')) NOT IN ('PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'RESOLVED_REFUNDED', 'RETURNED', 'REPORTED', 'DISPUTED', 'COMPLETED')
+              AND UPPER(COALESCE(shipping_status, '')) NOT IN ('RETURNED', 'CANCELLED', 'CANCELED')
+              AND NOT EXISTS (
+                SELECT 1 FROM seller_disputes sd
+                WHERE sd.order_id = orders.id
+                  AND UPPER(COALESCE(sd.status, '')) IN ('OPEN', 'IN_REVIEW', 'ESCALATED')
+              )
+            LIMIT 50
+          `)
+          .all<any>()
+      : { results: [] as any[] };
 
     const dueOrders = dueOrdersRes?.results || [];
     let successCount = 0;
@@ -335,24 +365,27 @@ export async function autoReleaseDueEscrow(
       }
     }
 
-    // Quét thêm đơn từ bảng seller_orders (đơn sàn người bán / liên shop affiliate)
-    const dueSellerOrdersRes = await db
-      .prepare(`
-        SELECT id FROM seller_orders
-        WHERE UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED')
-          AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)
-          AND hold_until IS NOT NULL
-          AND datetime(hold_until) <= datetime('now')
-          AND released_at IS NULL
-          AND deleted_at IS NULL
-          AND NOT EXISTS (
-            SELECT 1 FROM seller_disputes sd
-            WHERE sd.order_id = seller_orders.id
-              AND UPPER(COALESCE(sd.status, '')) IN ('OPEN', 'IN_REVIEW', 'ESCALATED')
-          )
-        LIMIT 50
-      `)
-      .all<any>();
+    // Quét thêm đơn từ bảng seller_orders (đơn sàn người bán / liên shop affiliate — gồm SHIPPING quá hạn 168h không khiếu nại)
+    const dueSellerOrdersRes = sellerOrdersSupported
+      ? await db
+          .prepare(`
+            SELECT id FROM seller_orders
+            WHERE UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED', 'SHIPPING')
+              ${soReportGuard}
+              AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)
+              AND hold_until IS NOT NULL
+              AND datetime(hold_until) <= datetime('now')
+              AND released_at IS NULL
+              AND deleted_at IS NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM seller_disputes sd
+                WHERE sd.order_id = seller_orders.id
+                  AND UPPER(COALESCE(sd.status, '')) IN ('OPEN', 'IN_REVIEW', 'ESCALATED')
+              )
+            LIMIT 50
+          `)
+          .all<any>()
+      : { results: [] as any[] };
 
     const dueSellerOrders = dueSellerOrdersRes?.results || [];
     for (const sord of dueSellerOrders) {

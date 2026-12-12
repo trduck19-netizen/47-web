@@ -1756,6 +1756,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const body: any = await request.json();
+    // BL-14: Canonicalize legacy `pine_*` key prefix -> `wcg_*` before public/admin key dispatch while preserving BL-09 RBAC/member protections
+    if (body && typeof body.key === 'string' && body.key.startsWith('pine_')) {
+      body.original_key = body.key;
+      body.key = 'wcg_' + body.key.slice(5);
+    }
     const authResult = await isAuthorized(request, env);
     const authorized = authResult.authorized;
     const timestamp = new Date().toISOString();

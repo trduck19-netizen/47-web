@@ -139,6 +139,29 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
       return new Response(JSON.stringify({ success: false, error: 'Sản phẩm này không tồn tại hoặc Nhà Cung Cấp chưa mở bán lại.' }), { status: 404, headers: CORS_HEADERS });
     }
 
+    if ((origProduct.status && origProduct.status !== 'APPROVED') || Number(origProduct.is_paused || 0) === 1) {
+      return new Response(
+        JSON.stringify({ success: false, code: 'SUPPLIER_DISABLED', error: 'Sản phẩm gốc hiện chưa được duyệt hoặc đang tạm ngưng bán.' }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const supSellerRow = await env.DB
+      .prepare('SELECT * FROM sellers WHERE id = ? LIMIT 1')
+      .bind(partnership.supplier_seller_id)
+      .first<any>();
+    if (
+      !supSellerRow ||
+      supSellerRow.deleted_at ||
+      (supSellerRow.status !== 'ACTIVE' && supSellerRow.status !== 'TRIAL') ||
+      Number(supSellerRow.is_vacation || 0) === 1
+    ) {
+      return new Response(
+        JSON.stringify({ success: false, code: 'SUPPLIER_DISABLED', error: 'Gian hàng Nhà Cung Cấp hiện không mở bán hoặc đang tạm nghỉ.' }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
     if (origProduct.is_affiliate === 1 || origProduct.origin_product_id) {
       return new Response(JSON.stringify({
         success: false,
@@ -154,7 +177,7 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
 
     // Kiểm tra xem đã gán sản phẩm này trước đó chưa
     const existingListing = await env.DB
-      .prepare('SELECT id FROM seller_affiliate_listings WHERE partnership_id = ? AND supplier_product_id = ? AND reseller_seller_id = ? AND status != "HIDDEN" LIMIT 1')
+      .prepare("SELECT id FROM seller_affiliate_listings WHERE partnership_id = ? AND supplier_product_id = ? AND reseller_seller_id = ? AND status != 'HIDDEN' LIMIT 1")
       .bind(partnershipId, supplierProductId, reseller.id)
       .first<any>();
 
@@ -182,6 +205,16 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
     });
 
     const finalSellingPrice = split.sellingPrice;
+    if (split.resellerPayout < 0 || finalSellingPrice < basePrice) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'ANTI_LOSS_FORBIDDEN',
+          error: `Giá bán lại (${finalSellingPrice.toLocaleString('vi-VN')}đ) làm âm lợi nhuận hoặc thấp hơn giá vốn NCC (${basePrice.toLocaleString('vi-VN')}đ).`,
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
     const maxAllowedSellingPrice =
       basePrice > 0
         ? Math.max(mapPrice, Math.round(basePrice * (1 + mConfig.affiliate_max_markup_pct / 100)))
@@ -209,12 +242,14 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
           id, seller_id, game_slug, game_name, name, cover_url, description,
           price_core, original_price_core, ceiling_price_core, warranty_type, warranty_hours,
           delivery_type, low_stock_threshold, product_type, weight_grams, warehouse_address,
-          status, is_affiliate, origin_seller_id, origin_product_id, created_at, updated_at
+          status, is_affiliate, origin_seller_id, origin_product_id, created_at, updated_at,
+          fulfillment_mode, industry_id, category_name, images_json, specs_json, buyer_note_prompt
         ) VALUES (
           ?, ?, ?, ?, ?, ?, ?,
           ?, ?, ?, ?, ?,
           ?, ?, ?, ?, ?,
-          'APPROVED', 1, ?, ?, ?, ?
+          'APPROVED', 1, ?, ?, ?, ?,
+          ?, ?, ?, ?, ?, ?
         )
       `)
       .bind(
@@ -238,7 +273,13 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
         partnership.supplier_seller_id,
         origProduct.id,
         nowIso,
-        nowIso
+        nowIso,
+        origProduct.fulfillment_mode || 'AUTO_VAULT',
+        origProduct.industry_id || null,
+        origProduct.category_name || null,
+        origProduct.images_json || null,
+        origProduct.specs_json || null,
+        origProduct.buyer_note_prompt || null
       )
       .run();
 

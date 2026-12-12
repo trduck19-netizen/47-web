@@ -4,6 +4,18 @@ import { runPeerMarketExpirationSweep } from '../../services/peer_trade_service'
 import { timingSafeEqualStr } from '../../services/seller_sepay_service';
 import { settleDailyAuctions, syncOosPauseAndAutoRenew } from '../../services/sponsored_slots_service';
 import { evaluateDigitalWatchRules } from '../../services/digital_watch_service';
+import { autoReleaseDueEscrow } from '../../services/escrow_service';
+import { checkAndExpireOrdersD1, checkAndExpireSellerOrdersD1 } from '../../services/d1_service';
+import { bumpCatalogEpoch } from '../../services/cache_service';
+
+async function getCronTableCols(db: D1Database, tableName: string): Promise<Set<string>> {
+  try {
+    const info = await db.prepare(`PRAGMA table_info(${tableName})`).all<{ name?: string }>();
+    return new Set((info?.results || []).map((c) => String(c.name || '').toLowerCase()).filter(Boolean));
+  } catch {
+    return new Set<string>();
+  }
+}
 
 interface Env {
   DB: D1Database;
@@ -152,12 +164,88 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     digitalWatchSweep = { ok: false, error: String(err?.message || 'Digital watch sweep failed') };
   }
 
+  // 6. Escrow 168h Auto-Release Phase (orders + seller_orders)
+  let escrowAutoRelease: Record<string, any> = { ok: true, skipped: true };
+  try {
+    const [orderCols, sellerOrderCols] = await Promise.all([
+      getCronTableCols(env.DB, 'orders'),
+      getCronTableCols(env.DB, 'seller_orders'),
+    ]);
+    const canReleaseDirect =
+      orderCols.has('escrow_status') &&
+      orderCols.has('hold_until') &&
+      orderCols.has('shipping_status');
+    const canReleaseSeller =
+      sellerOrderCols.has('hold_until') &&
+      sellerOrderCols.has('released_at') &&
+      sellerOrderCols.has('deleted_at') &&
+      sellerOrderCols.has('payment_channel') &&
+      sellerOrderCols.has('pending_manual_code');
+    if (canReleaseDirect || canReleaseSeller) {
+      const escrowRes = await autoReleaseDueEscrow(env.DB, 'cron_billing_sweep_168h');
+      const errs = Array.isArray(escrowRes?.errors) ? escrowRes.errors : [];
+      escrowAutoRelease = {
+        ok: errs.length === 0,
+        processed: Number(escrowRes?.processed || 0),
+        success_count: Number(escrowRes?.successCount || 0),
+        errors: errs.slice(0, 10),
+        ...(errs.length > 0 ? { error: String(errs[0]) } : {}),
+      };
+    }
+  } catch (err: any) {
+    escrowAutoRelease = { ok: false, error: String(err?.message || 'Escrow auto-release sweep failed') };
+  }
+
+  // 7. Unpaid Order 15m Expiry Phase (orders QR + seller_orders QR/Direct + bundle quota restore)
+  let unpaidOrderExpiry: Record<string, any> = { ok: true, skipped: true };
+  try {
+    const [orderCols, invCols, sellerOrderCols, sellerCodeCols] = await Promise.all([
+      getCronTableCols(env.DB, 'orders'),
+      getCronTableCols(env.DB, 'inventory_codes'),
+      getCronTableCols(env.DB, 'seller_orders'),
+      getCronTableCols(env.DB, 'seller_codes'),
+    ]);
+    const canExpireDirect =
+      invCols.size > 0 &&
+      orderCols.has('product_id') &&
+      orderCols.has('quantity') &&
+      orderCols.has('payment_method') &&
+      orderCols.has('expires_at');
+    const canExpireSeller =
+      sellerCodeCols.size > 0 &&
+      sellerOrderCols.has('code_id') &&
+      sellerOrderCols.has('product_id') &&
+      sellerOrderCols.has('expires_at') &&
+      sellerOrderCols.has('pending_manual_code') &&
+      sellerOrderCols.has('sepay_transaction_id');
+    if (canExpireDirect || canExpireSeller) {
+      const expiredOrders = canExpireDirect
+        ? await checkAndExpireOrdersD1(env.DB, undefined, { skipEpochBump: true })
+        : 0;
+      const expiredSellerOrders = canExpireSeller
+        ? await checkAndExpireSellerOrdersD1(env.DB, undefined, { skipEpochBump: true })
+        : 0;
+      if (expiredOrders + expiredSellerOrders > 0) {
+        await bumpCatalogEpoch(env.DB, 'cron_expire_orders').catch(() => {});
+      }
+      unpaidOrderExpiry = {
+        ok: true,
+        expired_orders: expiredOrders,
+        expired_seller_orders: expiredSellerOrders,
+      };
+    }
+  } catch (err: any) {
+    unpaidOrderExpiry = { ok: false, error: String(err?.message || 'Unpaid order expiry sweep failed') };
+  }
+
   const failedPhases: string[] = [];
   if (!billingPhase.ok) failedPhases.push('billing_sweep');
   if (!payCoreReaper.ok) failedPhases.push('pay_core_reaper');
   if (!peerMarketSweep.ok) failedPhases.push('peer_market_sweep');
   if (!sponsoredSweep.ok) failedPhases.push('sponsored_sweep');
   if (!digitalWatchSweep.ok) failedPhases.push('digital_watch_sweep');
+  if (!escrowAutoRelease.ok) failedPhases.push('escrow_auto_release');
+  if (!unpaidOrderExpiry.ok) failedPhases.push('unpaid_order_expiry');
   const allOk = failedPhases.length === 0;
 
   return new Response(
@@ -171,6 +259,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       peer_market_sweep: peerMarketSweep,
       sponsored_sweep: sponsoredSweep,
       digital_watch_sweep: digitalWatchSweep,
+      escrow_auto_release: escrowAutoRelease,
+      unpaid_order_expiry: unpaidOrderExpiry,
       timestamp: new Date().toISOString(),
     }),
     { status: allOk ? 200 : 500, headers: CORS_HEADERS }

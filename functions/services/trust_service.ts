@@ -161,19 +161,26 @@ async function isSelfDealingPair(
   if (entityId === counterpartyId) return true;
   const sellerId = entityType === 'SELLER' ? entityId : counterpartyId;
   const memberId = entityType === 'SELLER' ? counterpartyId : entityId;
-  const seller = await db
-    .prepare('SELECT owner_member_id FROM sellers WHERE id = ? LIMIT 1')
-    .bind(sellerId)
-    .first<{ owner_member_id?: string | null }>()
-    .catch(() => null);
-  if (seller?.owner_member_id && String(seller.owner_member_id) === String(memberId)) {
-    return true;
+  const tblRows = await db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('sellers', 'seller_subaccounts')")
+    .all<{ name?: string }>();
+  const tblSet = new Set((tblRows?.results || []).map((r) => String(r?.name || '')));
+  if (tblSet.has('sellers')) {
+    const seller = await db
+      .prepare('SELECT owner_member_id FROM sellers WHERE id = ? LIMIT 1')
+      .bind(sellerId)
+      .first<{ owner_member_id?: string | null }>();
+    if (seller?.owner_member_id && String(seller.owner_member_id) === String(memberId)) {
+      return true;
+    }
+  }
+  if (!tblSet.has('seller_subaccounts')) {
+    return false;
   }
   const sub = await db
-    .prepare("SELECT 1 FROM seller_subaccounts WHERE seller_id = ? AND member_id = ? AND COALESCE(status, 'ACTIVE') = 'ACTIVE' LIMIT 1")
+    .prepare('SELECT 1 FROM seller_subaccounts WHERE seller_id = ? AND member_id = ? LIMIT 1')
     .bind(sellerId, memberId)
-    .first<any>()
-    .catch(() => null);
+    .first<any>();
   return Boolean(sub);
 }
 

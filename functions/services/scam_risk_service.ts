@@ -887,18 +887,30 @@ export async function linkShopIdentifier(params: {
   const idHash = await hashNormalizedIdentifier(norm.normalizedValue, params.pepperSalt);
   const nowIso = params.nowIso || new Date().toISOString();
 
-  // Check current active link of same (seller_id, id_type)
+  // Check active links across all sources for (seller_id, id_type) to avoid duplicates on BACKFILL/REFRESH,
+  // while only deactivating mismatched hashes within the same source group (SEPAY vs PROFILE).
+  const normalizeLinkSourceGroup = (src: string): string => {
+    const u = String(src || '').trim().toUpperCase();
+    if (u === 'SELLER_SEPAY' || u === 'SEPAY_CONFIG' || u === 'MOMO_CONFIG') return 'SEPAY';
+    if (u === 'SELLER_REGISTER' || u === 'SELLER_PROFILE' || u === 'SELLER_PROFILE_UPDATE') return 'PROFILE';
+    return u || 'SELLER_PROFILE';
+  };
+  const cleanLinkSource = String(params.linkSource || 'SELLER_PROFILE').trim() || 'SELLER_PROFILE';
+  const targetGroup = normalizeLinkSourceGroup(cleanLinkSource);
   const existingActive = await params.db
-    .prepare('SELECT id, id_hash FROM shop_identifier_links WHERE seller_id = ? AND id_type = ? AND is_active = 1')
+    .prepare('SELECT id, id_hash, link_source FROM shop_identifier_links WHERE seller_id = ? AND id_type = ? AND is_active = 1')
     .bind(params.sellerId, norm.idType)
-    .all<{ id: string; id_hash: string }>()
-    .catch(() => ({ results: [] as Array<{ id: string; id_hash: string }> }));
+    .all<{ id: string; id_hash: string; link_source?: string }>()
+    .catch(() => ({ results: [] as Array<{ id: string; id_hash: string; link_source?: string }> }));
 
   let alreadyActiveSame = false;
   for (const row of existingActive?.results || []) {
     if (row.id_hash === idHash) {
       alreadyActiveSame = true;
-    } else {
+    } else if (
+      (targetGroup === 'SEPAY' || targetGroup === 'PROFILE') &&
+      normalizeLinkSourceGroup(String(row.link_source || '')) === targetGroup
+    ) {
       await params.db
         .prepare('UPDATE shop_identifier_links SET is_active = 0, unlinked_at = ? WHERE id = ?')
         .bind(nowIso, row.id)
@@ -908,14 +920,18 @@ export async function linkShopIdentifier(params: {
   }
 
   if (!alreadyActiveSame) {
-    const linkId = `sil_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const linkSuffix =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().slice(0, 8)
+        : Date.now().toString(36);
+    const linkId = `sil_${Date.now()}_${linkSuffix}`;
     await params.db
       .prepare(`
         INSERT INTO shop_identifier_links (
           id, seller_id, id_hash, id_type, bank_bin, masked_value, link_source, hash_version, is_active, linked_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, ?)
       `)
-      .bind(linkId, params.sellerId, idHash, norm.idType, norm.bankBin, norm.maskedValue, params.linkSource, nowIso)
+      .bind(linkId, params.sellerId, idHash, norm.idType, norm.bankBin, norm.maskedValue, cleanLinkSource, nowIso)
       .run();
   }
 
@@ -1155,28 +1171,59 @@ export async function assessShopRisk(params: {
   }
 
   // Tín hiệu nội bộ từ khiếu nại đơn hàng gian hàng (chỉ cộng điểm nội bộ, chặn trần 99)
-  const disputeRow = await params.db
-    .prepare(
-      "SELECT COUNT(*) as c FROM seller_disputes WHERE seller_id = ? AND (status = 'OPEN' OR UPPER(COALESCE(resolution, '')) = 'REFUND')"
-    )
-    .bind(params.sellerId)
-    .first<{ c: number }>()
-    .catch(() => ({ c: 0 }));
+  // Dùng tên cột status thật của seller_disputes (D1 prod không có cột resolution); fail-closed nếu bảng có lỗi SQL
+  const hasDisputesTable = await params.db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_disputes' LIMIT 1")
+    .first<{ name?: string }>();
+  const disputeRow = hasDisputesTable?.name
+    ? await params.db
+        .prepare(
+          "SELECT COUNT(*) as c FROM seller_disputes WHERE seller_id = ? AND UPPER(COALESCE(status, '')) IN ('OPEN', 'SELLER_RESPONDED', 'RESOLVED_REFUND', 'RESOLVED_BUYER_REFUND', 'ESCALATED', 'IN_REVIEW')"
+        )
+        .bind(params.sellerId)
+        .first<{ c: number }>()
+    : { c: 0 };
 
   const disputeCount = Number(disputeRow?.c || 0);
   if (disputeCount >= cfg.internal_min_dispute_trigger && cfg.internal_dispute_weight > 0) {
     internalScore += (disputeCount - cfg.internal_min_dispute_trigger + 1) * cfg.internal_dispute_weight;
   }
 
+  const SELLER_SELF_RISK_TRIGGERS = new Set([
+    'SELLER_PROFILE_UPDATE',
+    'SELLER_SEPAY',
+    'SELLER_REFRESH',
+    'SELLER_SELF_REFRESH',
+    'CF_QUEUE_SELLER_PROFILE',
+    'CF_QUEUE_SELLER_SEPAY',
+    'REALTIME',
+  ]);
+  const isSellerInitiatedAssess = SELLER_SELF_RISK_TRIGGERS.has(String(computedBy || '').toUpperCase());
+  const openBlockedQueue = isSellerInitiatedAssess
+    ? await params.db
+        .prepare("SELECT hard_block_reason FROM risk_review_queue WHERE seller_id = ? AND status IN ('PENDING', 'APPEALED') AND risk_tier = 'BLOCKED' LIMIT 1")
+        .bind(params.sellerId)
+        .first<{ hard_block_reason?: string | null }>()
+        .catch(() => null)
+    : null;
+  const lockedPriorBlocked =
+    isSellerInitiatedAssess &&
+    (String(prevAssessment?.risk_tier || '').toUpperCase() === 'BLOCKED' || Boolean(openBlockedQueue));
+
   // CHẶN TRẦN 99 cho tổng điểm cộng đồng + nội bộ; BLOCKED CHỈ bật bởi 2 cờ cứng (khi BLOCKED => 100 theo schema v1.4)
   const cappedCompositeScore = Math.min(Math.max(0, communityScore + internalScore), 99);
   const hardReasons: string[] = [];
   if (officialFlag) hardReasons.push('OFFICIAL_SOURCE');
   if (internalBanFlag) hardReasons.push('INTERNAL_BAN_LINK');
-  const hardBlockReason = hardReasons.length > 0 ? hardReasons.join(',') : null;
+  const hardBlockReason =
+    hardReasons.length > 0
+      ? hardReasons.join(',')
+      : lockedPriorBlocked
+        ? String(openBlockedQueue?.hard_block_reason || prevAssessment?.hard_block_reason || 'PRIOR_BLOCKED_REVIEW_REQUIRED')
+        : null;
 
   let riskTier: RiskTier = 'SAFE';
-  if (officialFlag || internalBanFlag) {
+  if (officialFlag || internalBanFlag || lockedPriorBlocked) {
     riskTier = 'BLOCKED';
   } else if (cappedCompositeScore >= cfg.high_threshold) {
     riskTier = 'HIGH';
@@ -1293,8 +1340,8 @@ export async function assessShopRisk(params: {
           .catch(() => {});
       }
     }
-  } else if (riskTier === 'SAFE' || riskTier === 'CAUTION') {
-    // Nếu shop thoát khỏi HIGH/BLOCKED (vd: vừa được Unsuspend gỡ fraud_ban), tự động chốt queue PENDING INTERNAL_BAN_LINK cũ
+  } else if ((riskTier === 'SAFE' || riskTier === 'CAUTION') && !isSellerInitiatedAssess) {
+    // Chỉ admin / import / backfill hệ thống mới được phép tự động chốt queue PENDING; cấm shop tự kích hoạt gỡ cờ!
     await params.db
       .prepare(`
         UPDATE risk_review_queue
@@ -3942,7 +3989,12 @@ export async function submitSellerRiskAppeal(params: {
     cleanEvidenceUrl = rawUrl;
   }
 
-  const [assessment, activeAppeal, openQueue] = await Promise.all([
+  const [sellerState, assessment, activeAppeal, openQueue] = await Promise.all([
+    params.db
+      .prepare('SELECT fraud_banned, status FROM sellers WHERE id = ? LIMIT 1')
+      .bind(params.sellerId)
+      .first<{ fraud_banned?: number; status?: string }>()
+      .catch(() => null),
     params.db
       .prepare('SELECT risk_tier, risk_score, hard_block_reason FROM shop_risk_assessments WHERE seller_id = ? LIMIT 1')
       .bind(params.sellerId)
@@ -3954,11 +4006,19 @@ export async function submitSellerRiskAppeal(params: {
       .first<any>()
       .catch(() => null),
     params.db
-      .prepare("SELECT id, status FROM risk_review_queue WHERE seller_id = ? ORDER BY datetime(created_at) DESC LIMIT 1")
+      .prepare("SELECT id, status FROM risk_review_queue WHERE seller_id = ? AND status = 'PENDING' ORDER BY datetime(created_at) DESC LIMIT 1")
       .bind(params.sellerId)
       .first<any>()
       .catch(() => null),
   ]);
+
+  if (Number(sellerState?.fraud_banned || 0) === 1) {
+    throw new ScamRiskConfigError(
+      'Gian hàng đã bị khóa vĩnh viễn do vi phạm nghiêm trọng và không thể gửi khiếu nại tự động.',
+      403,
+      'APPEAL_FORBIDDEN_FRAUD_BANNED'
+    );
+  }
 
   const tier = String(assessment?.risk_tier || 'SAFE').toUpperCase() as RiskTier;
   if (tier === 'SAFE') {
@@ -3972,7 +4032,7 @@ export async function submitSellerRiskAppeal(params: {
   let queueId = openQueue?.id ? String(openQueue.id) : '';
   if (queueId) {
     await params.db
-      .prepare("UPDATE risk_review_queue SET status = 'APPEALED', review_note = ?, updated_at = ? WHERE id = ?")
+      .prepare("UPDATE risk_review_queue SET status = 'APPEALED', review_note = ?, updated_at = ? WHERE id = ? AND status = 'PENDING'")
       .bind(cleanReason.slice(0, 280), nowIso, queueId)
       .run();
   } else {

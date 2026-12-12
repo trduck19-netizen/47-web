@@ -165,7 +165,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     try {
       if (recordType === 'game') {
-        const row = await env.DB.prepare('SELECT * FROM games WHERE id = ? OR slug = ? LIMIT 1').bind(cleanId, cleanSlug).first<any>().catch(() => null);
+        const row = await env.DB.prepare('SELECT * FROM games WHERE id = ? OR slug = ? LIMIT 1').bind(cleanId, cleanSlug).first<any>();
         if (row) {
           capturedOriginalData = row;
         } else {
@@ -173,38 +173,33 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           capturedOriginalData = (games as any[]).find((g: any) => g && (g.id === cleanId || g.slug === cleanSlug));
         }
       } else if (recordType === 'code') {
-        capturedOriginalData = await env.DB.prepare('SELECT * FROM codes WHERE id = ? LIMIT 1').bind(cleanId).first<any>().catch(() => null);
+        capturedOriginalData = await env.DB.prepare('SELECT * FROM codes WHERE id = ? LIMIT 1').bind(cleanId).first<any>();
       } else if (recordType === 'giveaway') {
-        const row = await env.DB.prepare('SELECT * FROM giveaways WHERE id = ? LIMIT 1').bind(cleanId).first<any>().catch(() => null);
+        const row = await env.DB.prepare('SELECT * FROM giveaways WHERE id = ? LIMIT 1').bind(cleanId).first<any>();
         if (row) {
           capturedOriginalData = row;
         } else {
-          const giveaways = (await getSettingD1(env.DB, 'wcg_giveaways_v1', [], true)) || [];
+          const giveaways = (await getSettingD1(env.DB, 'wcg_admin_giveaways_v4', [], true)) || [];
           capturedOriginalData = (giveaways as any[]).find((gw: any) => gw && (gw.id === cleanId || gw.slug === cleanSlug));
         }
       } else if (recordType === 'mission') {
-        capturedOriginalData = await env.DB.prepare('SELECT * FROM missions WHERE id = ? LIMIT 1').bind(cleanId).first<any>().catch(() => null);
+        capturedOriginalData = await env.DB.prepare('SELECT * FROM missions WHERE id = ? LIMIT 1').bind(cleanId).first<any>();
       } else if (recordType === 'news') {
-        const row = await env.DB.prepare('SELECT * FROM news WHERE id = ? OR slug = ? LIMIT 1').bind(cleanId, cleanSlug).first<any>().catch(() => null);
-        if (row) {
-          capturedOriginalData = row;
-        } else {
-          const newsList = (await getSettingD1(env.DB, 'wcg_admin_news_v4', [], true)) || [];
-          capturedOriginalData = (newsList as any[]).find((n: any) => n && (n.id === cleanId || n.slug === cleanSlug));
-        }
+        const newsList = (await getSettingD1(env.DB, 'wcg_news_articles_v1', [], true)) || [];
+        capturedOriginalData = (newsList as any[]).find((n: any) => n && (n.id === cleanId || n.slug === cleanSlug));
       } else if (recordType === 'pending_game') {
         const pending = (await getSettingD1(env.DB, 'wcg_crawler_pending_games_v1', [], true)) || [];
         capturedOriginalData = (pending as any[]).find((p: any) => p && (p.id === cleanId || p.slug === cleanSlug));
       } else if (recordType === 'upcoming_game') {
-        const upcoming = (await getSettingD1(env.DB, 'wcg_crawler_upcoming_games_v1', [], true)) || [];
+        const upcoming = (await getSettingD1(env.DB, 'wcg_admin_upcoming_games_v1', [], true)) || [];
         capturedOriginalData = (upcoming as any[]).find((u: any) => u && (u.id === cleanId || u.slug === cleanSlug));
       } else if (recordType === 'utility') {
-        const row = await env.DB.prepare('SELECT * FROM utilities WHERE id = ? OR slug = ? LIMIT 1').bind(cleanId, cleanSlug).first<any>().catch(() => null);
+        const row = await env.DB.prepare('SELECT * FROM utilities WHERE id = ? OR game_slug = ? LIMIT 1').bind(cleanId, cleanSlug).first<any>();
         if (row) {
           capturedOriginalData = row;
         } else {
-          const utilities = (await getSettingD1(env.DB, 'wcg_admin_utilities_v1', [], true)) || [];
-          capturedOriginalData = (utilities as any[]).find((ut: any) => ut && (ut.id === cleanId || ut.slug === cleanSlug));
+          const utilities = (await getSettingD1(env.DB, 'wcg_admin_utilities_v4', [], true)) || [];
+          capturedOriginalData = (utilities as any[]).find((ut: any) => ut && (ut.id === cleanId || ut.slug === cleanSlug || ut.game_slug === cleanSlug));
         }
       }
     } catch (err: any) {

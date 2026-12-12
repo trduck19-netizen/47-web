@@ -310,26 +310,46 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
     }
   };
 
-  const handleBanToggleConfirm = () => {
-    if (!banningMember) return;
+  const [isSubmittingBan, setIsSubmittingBan] = useState(false);
+  const handleBanToggleConfirm = async () => {
+    if (!banningMember || isSubmittingBan) return;
 
-    if (banningMember.status === 'ACTIVE') {
-      adminDataService.banMember(banningMember.id, banReason);
-      onShowToast(
-        isEn ? 'Account Suspended' : 'Đã khóa tài khoản',
-        isEn ? `Account ${banningMember.displayName} has been disabled.` : `Tài khoản ${banningMember.displayName} đã bị vô hiệu hóa.`,
-        'info'
-      );
-    } else {
-      adminDataService.unbanMember(banningMember.id);
-      onShowToast(
-        isEn ? 'Account Reactivated' : 'Đã mở khóa tài khoản',
-        isEn ? `Account ${banningMember.displayName} is active again.` : `Tài khoản ${banningMember.displayName} đã hoạt động trở lại.`,
-        'success'
-      );
+    setIsSubmittingBan(true);
+    try {
+      const wasActive = banningMember.status === 'ACTIVE';
+      const res = wasActive
+        ? await adminDataService.banMemberD1(banningMember.id, banReason)
+        : await adminDataService.unbanMemberD1(banningMember.id);
+
+      if (!res.ok) {
+        onShowToast(
+          res.status === 403 ? (isEn ? 'Permission Denied' : 'Không đủ quyền') : (isEn ? 'Action Failed' : 'Thao tác thất bại'),
+          isEn
+            ? `D1 rejected the change: ${res.error}`
+            : `D1 từ chối thao tác: ${res.error}`,
+          'error'
+        );
+        return;
+      }
+
+      if (wasActive) {
+        onShowToast(
+          isEn ? 'Account Suspended' : 'Đã khóa tài khoản',
+          isEn ? `Account ${banningMember.displayName} has been disabled.` : `Tài khoản ${banningMember.displayName} đã bị vô hiệu hóa.`,
+          'info'
+        );
+      } else {
+        onShowToast(
+          isEn ? 'Account Reactivated' : 'Đã mở khóa tài khoản',
+          isEn ? `Account ${banningMember.displayName} is active again.` : `Tài khoản ${banningMember.displayName} đã hoạt động trở lại.`,
+          'success'
+        );
+      }
+      setBanningMember(null);
+      setRefreshTrigger((prev) => prev + 1);
+    } finally {
+      setIsSubmittingBan(false);
     }
-    setBanningMember(null);
-    setRefreshTrigger((prev) => prev + 1);
   };
 
   const handleResetMemberPasswordSubmit = async (e: React.FormEvent) => {
@@ -761,8 +781,9 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
       {/* Ban / Unban Modal */}
       <ConfirmModal
         isOpen={Boolean(banningMember)}
-        onClose={() => setBanningMember(null)}
-        onConfirm={handleBanToggleConfirm}
+        onClose={() => { if (!isSubmittingBan) setBanningMember(null); }}
+        onConfirm={() => { void handleBanToggleConfirm(); }}
+        isLoading={isSubmittingBan}
         title={banningMember?.status === 'ACTIVE' ? (isEn ? 'Block Member Account' : 'Khóa Tài Khoản Thành Viên') : (isEn ? 'Unblock Member Account' : 'Mở Khóa Tài Khoản')}
         message={
           banningMember?.status === 'ACTIVE' ? (

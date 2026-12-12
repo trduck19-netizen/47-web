@@ -438,11 +438,116 @@ export async function restoreSoftDeletedRecord(
     const recordSlug = row.record_slug;
     const nowIso = new Date().toISOString();
 
-    // 2. Mark restored in history table
-    await db
-      .prepare('UPDATE deleted_records_history SET restored_at = ?, restored_by = ? WHERE id = ?')
-      .bind(nowIso, actor, id)
-      .run();
+    // 2. Build atomic D1 batch: barrier + mark restored + table INSERT OR REPLACE (so SQL errors roll back restored_at cleanly)
+    const d1RestoreStmts: D1PreparedStatement[] = [
+      db
+        .prepare(`
+          SELECT CASE
+            WHEN EXISTS (SELECT 1 FROM deleted_records_history WHERE id = ? AND restored_at IS NULL)
+            THEN 1
+            ELSE json('{"bad_restore_inv')
+          END
+        `)
+        .bind(id),
+      db
+        .prepare('UPDATE deleted_records_history SET restored_at = ?, restored_by = ? WHERE id = ? AND restored_at IS NULL')
+        .bind(nowIso, actor, id),
+    ];
+
+    if (recordType === 'game' && parsedOriginalData && parsedOriginalData.slug) {
+      d1RestoreStmts.push(
+        db
+          .prepare(
+            `INSERT OR REPLACE INTO games (
+               id, slug, name, publisher, category, rating, is_active, status, active_codes_count, total_codes_count, created_at, updated_at
+             ) VALUES (?, ?, ?, ?, ?, ?, 1, 'ACTIVE', ?, ?, ?, datetime('now'))`
+          )
+          .bind(
+            parsedOriginalData.id || parsedOriginalData.slug,
+            parsedOriginalData.slug,
+            parsedOriginalData.name || parsedOriginalData.slug,
+            parsedOriginalData.publisher || 'NPH Game',
+            parsedOriginalData.category || 'Game Mobile',
+            parsedOriginalData.rating || 4.5,
+            Number(parsedOriginalData.active_codes_count ?? parsedOriginalData.codes_count ?? 0),
+            Number(parsedOriginalData.total_codes_count ?? parsedOriginalData.codes_count ?? 0),
+            parsedOriginalData.created_at || nowIso
+          )
+      );
+    } else if (recordType === 'giveaway') {
+      d1RestoreStmts.push(
+        db
+          .prepare(
+            `INSERT OR REPLACE INTO giveaways
+             (id, title, game_slug, game_name, cover_image_url, total_codes, remaining_codes, claimed_codes, start_time, end_time, status, is_active, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, datetime('now'))`
+          )
+          .bind(
+            parsedOriginalData.id || recordId,
+            parsedOriginalData.title || '',
+            parsedOriginalData.game_slug || '',
+            parsedOriginalData.game_name || parsedOriginalData.game_title || '',
+            parsedOriginalData.cover_image_url || parsedOriginalData.banner_url || '',
+            Number(parsedOriginalData.total_codes || 0),
+            Number(parsedOriginalData.remaining_codes || 0),
+            Number(parsedOriginalData.claimed_codes || 0),
+            parsedOriginalData.start_time || null,
+            parsedOriginalData.end_time || null,
+            parsedOriginalData.status || 'ACTIVE',
+            parsedOriginalData.created_at || nowIso
+          )
+      );
+    } else if (recordType === 'mission') {
+      d1RestoreStmts.push(
+        db
+          .prepare(
+            `INSERT OR REPLACE INTO missions
+             (id, title, description, task_type, target_channel_name, target_channel_url, reward_type, reward_value, reward_pool_id, quota, completed_count, status, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
+          )
+          .bind(
+            parsedOriginalData.id || recordId,
+            parsedOriginalData.title || '',
+            parsedOriginalData.description || '',
+            parsedOriginalData.task_type || 'POST_SHARE_GROUP_PAGE',
+            parsedOriginalData.target_channel_name || '',
+            parsedOriginalData.target_channel_url || '',
+            parsedOriginalData.reward_type || 'CODE',
+            Number(parsedOriginalData.reward_value || 0),
+            parsedOriginalData.reward_pool_id || '',
+            Number(parsedOriginalData.quota || 10),
+            Number(parsedOriginalData.completed_count || 0),
+            parsedOriginalData.status || 'ACTIVE',
+            parsedOriginalData.created_at || nowIso
+          )
+      );
+    } else if (recordType === 'utility') {
+      d1RestoreStmts.push(
+        db
+          .prepare(
+            `INSERT OR REPLACE INTO utilities
+             (id, title, game_slug, game_name, original_price, discount_percent, current_price, stock_quantity, sold_count, is_active, cover_image_url, icon_url, description, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, datetime('now'))`
+          )
+          .bind(
+            parsedOriginalData.id || recordId,
+            parsedOriginalData.title || '',
+            parsedOriginalData.game_slug || '',
+            parsedOriginalData.game_name || '',
+            Number(parsedOriginalData.original_price || 0),
+            Number(parsedOriginalData.discount_percent || 0),
+            Number(parsedOriginalData.current_price || 0),
+            Number(parsedOriginalData.stock_quantity || 0),
+            Number(parsedOriginalData.sold_count || 0),
+            parsedOriginalData.cover_image_url || '',
+            parsedOriginalData.icon_url || '',
+            parsedOriginalData.description || '',
+            parsedOriginalData.created_at || nowIso
+          )
+      );
+    }
+
+    await db.batch(d1RestoreStmts);
 
     // 3. Remove from wcg_tombstones_v1 setting
     try {
@@ -456,11 +561,10 @@ export async function restoreSoftDeletedRecord(
       console.warn('[SoftDelete] Error clearing tombstone setting:', e?.message);
     }
 
-    // 4. Re-inject into active storage based on recordType
+    // 4. Re-inject into active settings caches based on recordType
     if (recordType === 'pending_game') {
       const pendingRaw = (await getSettingD1(db, 'wcg_crawler_pending_games_v1', [], true)) || [];
       const pendingList: any[] = Array.isArray(pendingRaw) ? [...pendingRaw] : [];
-      // Remove any existing duplicate before prepending
       const cleaned = pendingList.filter(
         (p: any) => p && p.slug !== recordSlug && p.id !== recordId
       );
@@ -472,27 +576,6 @@ export async function restoreSoftDeletedRecord(
       const cleaned = gamesList.filter((g: any) => g && g.slug !== recordSlug && g.id !== recordId);
       cleaned.unshift(parsedOriginalData);
       await setSettingD1(db, 'wcg_admin_games_v5', cleaned);
-      // Also restore into D1 games table
-      if (parsedOriginalData && parsedOriginalData.slug) {
-        try {
-          await db
-            .prepare(
-              `INSERT OR REPLACE INTO games (id, slug, name, publisher, category, rating, is_active, status, codes_count, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, 1, 'ACTIVE', ?, ?, datetime('now'))`
-            )
-            .bind(
-              parsedOriginalData.id || parsedOriginalData.slug,
-              parsedOriginalData.slug,
-              parsedOriginalData.name || parsedOriginalData.slug,
-              parsedOriginalData.publisher || 'NPH Game',
-              parsedOriginalData.category || 'Game Mobile',
-              parsedOriginalData.rating || 4.5,
-              Number(parsedOriginalData.codes_count || 0),
-              parsedOriginalData.created_at || nowIso
-            )
-            .run();
-        } catch {}
-      }
     } else if (recordType === 'upcoming_game') {
       const upcomingRaw = (await getSettingD1(db, 'wcg_admin_upcoming_games_v1', [], true)) || [];
       const upcomingList: any[] = Array.isArray(upcomingRaw) ? [...upcomingRaw] : [];
@@ -513,55 +596,12 @@ export async function restoreSoftDeletedRecord(
       const cleaned = gwList.filter((g: any) => g && g.id !== recordId);
       cleaned.unshift(parsedOriginalData);
       await setSettingD1(db, 'wcg_admin_giveaways_v4', cleaned);
-      // Also restore into D1 giveaways table
-      try {
-        await db
-          .prepare(
-            `INSERT OR REPLACE INTO giveaways 
-             (id, title, game_slug, game_title, banner_url, total_codes, remaining_codes, claimed_codes, start_time, end_time, status, is_active, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, datetime('now'))`
-          )
-          .bind(
-            parsedOriginalData.id || recordId,
-            parsedOriginalData.title || '',
-            parsedOriginalData.game_slug || '',
-            parsedOriginalData.game_title || '',
-            parsedOriginalData.banner_url || '',
-            Number(parsedOriginalData.total_codes || 0),
-            Number(parsedOriginalData.remaining_codes || 0),
-            Number(parsedOriginalData.claimed_codes || 0),
-            parsedOriginalData.start_time || null,
-            parsedOriginalData.end_time || null,
-            parsedOriginalData.status || 'ACTIVE',
-            parsedOriginalData.created_at || nowIso
-          )
-          .run();
-      } catch {}
-    } else if (recordType === 'mission') {
-      try {
-        await db
-          .prepare(
-            `INSERT OR REPLACE INTO missions 
-             (id, title, description, task_type, target_channel_name, target_channel_url, reward_type, reward_value, reward_pool_id, quota, completed_count, status, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
-          )
-          .bind(
-            parsedOriginalData.id || recordId,
-            parsedOriginalData.title || '',
-            parsedOriginalData.description || '',
-            parsedOriginalData.task_type || 'POST_SHARE_GROUP_PAGE',
-            parsedOriginalData.target_channel_name || '',
-            parsedOriginalData.target_channel_url || '',
-            parsedOriginalData.reward_type || 'CODE',
-            Number(parsedOriginalData.reward_value || 0),
-            parsedOriginalData.reward_pool_id || '',
-            Number(parsedOriginalData.quota || 10),
-            Number(parsedOriginalData.completed_count || 0),
-            parsedOriginalData.status || 'ACTIVE',
-            parsedOriginalData.created_at || nowIso
-          )
-          .run();
-      } catch {}
+    } else if (recordType === 'utility') {
+      const utilRaw = (await getSettingD1(db, 'wcg_admin_utilities_v4', [], true)) || [];
+      const utilList: any[] = Array.isArray(utilRaw) ? [...utilRaw] : [];
+      const cleaned = utilList.filter((u: any) => u && u.id !== recordId && u.slug !== recordSlug);
+      cleaned.unshift(parsedOriginalData);
+      await setSettingD1(db, 'wcg_admin_utilities_v4', cleaned);
     }
 
     // 5. Invalidate caches

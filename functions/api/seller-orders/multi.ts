@@ -328,6 +328,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
 
+      if (Number(product.is_paused || 0) === 1) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'PRODUCT_PAUSED',
+            error: `Sản phẩm "${product.name}" hiện đang tạm ngưng bán.`,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+
       if (product.seller_deleted_at || (product.seller_status !== 'ACTIVE' && product.seller_status !== 'TRIAL')) {
         return new Response(
           JSON.stringify({ success: false, error: `Gian hàng "${product.seller_name}" hiện không mở bán.` }),
@@ -352,6 +363,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const sourceProductId = isAffiliate ? product.origin_product_id : product.id;
       const supplierSellerId = isAffiliate ? product.origin_seller_id : null;
       let affiliateBreakdownJson: string | null = null;
+      let affCalcInput: {
+        basePrice: number;
+        markupType: 'PERCENT' | 'FIXED';
+        markupValue: number;
+        discountPct: number;
+        commissionPct: number;
+        isPhysical: boolean;
+        mapPrice: number;
+        priceMode: 'FORMULA' | 'LOCKED';
+        lockedPrice: number | null;
+      } | null = null;
       let origProd: any = null;
       let affiliateWholesaleNeeded = 0;
 
@@ -368,7 +390,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         }
 
         origProd = await env.DB.prepare(
-          'SELECT id, seller_id, price_core, resell_enabled, resell_discount_pct, resell_commission_pct, resell_map_price, product_type, stock_quantity, deleted_at FROM seller_products WHERE id = ? LIMIT 1'
+          'SELECT id, seller_id, price_core, resell_enabled, resell_discount_pct, resell_commission_pct, resell_map_price, product_type, stock_quantity, deleted_at, status, COALESCE(is_paused, 0) as is_paused FROM seller_products WHERE id = ? LIMIT 1'
         )
           .bind(product.origin_product_id)
           .first<any>();
@@ -379,9 +401,32 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           .bind(product.id)
           .first<any>();
 
-        if (!origProd || origProd.deleted_at || origProd.resell_enabled !== 1) {
+        if (
+          !origProd ||
+          origProd.deleted_at ||
+          origProd.resell_enabled !== 1 ||
+          (origProd.status && origProd.status !== 'APPROVED') ||
+          Number(origProd.is_paused || 0) === 1
+        ) {
           return new Response(
             JSON.stringify({ success: false, error: `Sản phẩm "${product.name}" đã ngừng bán lại từ Nhà Cung Cấp.`, code: 'SUPPLIER_DISABLED' }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
+
+        const supplierSeller = origProd.seller_id
+          ? await env.DB.prepare('SELECT * FROM sellers WHERE id = ? LIMIT 1')
+              .bind(origProd.seller_id)
+              .first<any>()
+          : null;
+        if (
+          !supplierSeller ||
+          supplierSeller.deleted_at ||
+          (supplierSeller.status !== 'ACTIVE' && supplierSeller.status !== 'TRIAL') ||
+          Number(supplierSeller.is_vacation || 0) === 1
+        ) {
+          return new Response(
+            JSON.stringify({ success: false, error: `Gian hàng Nhà Cung Cấp của "${product.name}" hiện không mở bán.`, code: 'SUPPLIER_DISABLED' }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
@@ -420,16 +465,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           );
         }
 
-        const split = calculate3WaySplit({
+        affCalcInput = {
           basePrice: Number(origProd.price_core) || 0,
-          markupType: listing.markup_type || 'PERCENT',
+          markupType: listing.markup_type === 'FIXED' ? 'FIXED' : 'PERCENT',
           markupValue: Number(listing.markup_value) || 0,
           discountPct: Number(origProd.resell_discount_pct) || 0,
           commissionPct: Number(origProd.resell_commission_pct) || 0,
           isPhysical: String(origProd.product_type || '').toLowerCase() === 'physical',
           mapPrice: Number(origProd.resell_map_price) || 0,
-          priceMode: listing.price_mode,
-          lockedPrice: listing.locked_price,
+          priceMode: listing.price_mode === 'LOCKED' ? 'LOCKED' : 'FORMULA',
+          lockedPrice: listing.locked_price ?? null,
+        };
+        const split = calculate3WaySplit({
+          ...affCalcInput,
           // DIRECT_SEPAY uses configurable direct_sepay_fee_pct (default 0%)
           digitalFeePct: config.direct_sepay_fee_pct,
           physicalFeePct: config.direct_sepay_fee_pct,
@@ -645,6 +693,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         has_api_token: Boolean(sepayCfg?.api_token_encrypted),
         is_affiliate_order: isAffiliate ? 1 : 0,
         affiliate_breakdown: affiliateBreakdownJson,
+        _affCalcInput: affCalcInput,
         supplier_seller_id: supplierSellerId,
         affiliate_wholesale_reserved_core: affiliateWholesaleToReserve,
         shop_category: product.shop_category || product.game_slug || '',
@@ -863,13 +912,41 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           { status: 400, headers: CORS_HEADERS }
         );
       }
-      const allPhysical = childOrdersToInsert.every((co) => co.product_type === 'physical');
+      const platMeta = await env.DB.prepare(
+        'SELECT scope_type, target_category FROM vouchers WHERE UPPER(TRIM(code)) = ? LIMIT 1'
+      )
+        .bind(reqPlatformVoucherCode)
+        .first<{ scope_type?: string; target_category?: string | null }>()
+        .catch(() => null);
+      const pvScopeType = String(platMeta?.scope_type || 'digital_only').toLowerCase();
+      const pvTargetCat = String(platMeta?.target_category || '').trim().toLowerCase();
+      const eligiblePlatOrders = childOrdersToInsert.filter((co) => {
+        if (pvScopeType === 'digital_only') return co.product_type !== 'physical';
+        if (pvScopeType === 'physical_only') return co.product_type === 'physical';
+        if (pvScopeType === 'category') {
+          const coCat = String(co.game_slug || '').trim().toLowerCase();
+          return Boolean(pvTargetCat) && Boolean(coCat) && coCat === pvTargetCat;
+        }
+        return true;
+      });
+      if (eligiblePlatOrders.length === 0) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: `Mã sàn "${reqPlatformVoucherCode}" không áp dụng cho sản phẩm nào trong giỏ hàng.`,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const eligibleGross = eligiblePlatOrders.reduce((s, co) => s + Number(co.gross_price_core || 0), 0);
+      const eligibleAfterShop = eligiblePlatOrders.reduce((s, co) => s + Number(co.price_core || 0), 0);
+      const allEligiblePhysical = eligiblePlatOrders.every((co) => co.product_type === 'physical');
       const pvVal = await validatePlatformVoucher(env.DB, {
         code: reqPlatformVoucherCode,
         memberId: buyer.id,
-        grossAmountCore: grossTotalBeforeVoucher,
-        isPhysical: allPhysical,
-        productCategory: childOrdersToInsert[0]?.game_slug || '',
+        grossAmountCore: eligibleGross,
+        isPhysical: allEligiblePhysical,
+        productCategory: pvScopeType === 'category' ? String(eligiblePlatOrders[0]?.game_slug || '') : '',
       });
       if (!pvVal.valid || !pvVal.voucher) {
         return new Response(
@@ -877,18 +954,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           { status: 400, headers: CORS_HEADERS }
         );
       }
-      const maxPlat = Math.max(0, totalAfterShopVouchers - 1);
+      const maxPlat = Math.max(0, eligibleAfterShop - eligiblePlatOrders.length);
       platformDiscountCore = Math.max(0, Math.min(maxPlat, pvVal.discountCore));
       appliedPlatformVoucher = pvVal.voucher;
 
-      if (platformDiscountCore > 0 && totalAfterShopVouchers > 0) {
+      if (platformDiscountCore > 0 && eligibleAfterShop > 0) {
         let platRemaining = platformDiscountCore;
-        for (let i = 0; i < childOrdersToInsert.length; i++) {
-          const co = childOrdersToInsert[i];
+        for (let i = 0; i < eligiblePlatOrders.length; i++) {
+          const co = eligiblePlatOrders[i];
           const share =
-            i === childOrdersToInsert.length - 1
+            i === eligiblePlatOrders.length - 1
               ? platRemaining
-              : Math.min(platRemaining, Math.floor((platformDiscountCore * co.price_core) / totalAfterShopVouchers));
+              : Math.min(platRemaining, Math.floor((platformDiscountCore * co.price_core) / eligibleAfterShop));
           co.platform_voucher_code = appliedPlatformVoucher.code;
           co.platform_discount_core = Math.max(0, share);
           platRemaining -= share;
@@ -1054,6 +1131,29 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       if (!grp?.momo_allowed) {
         co.momo_allowed = false;
       }
+      if (co.is_affiliate_order === 1 && co._affCalcInput) {
+        const finalCh = String(co.payment_channel || 'CORE').toUpperCase();
+        const effDigFee =
+          finalCh === 'DIRECT_SEPAY'
+            ? config.direct_sepay_fee_pct
+            : finalCh === 'DIRECT_MOMO'
+              ? Number((config as any).direct_momo_fee_pct ?? 0)
+              : config.affiliate_digital_fee_pct;
+        const effPhyFee =
+          finalCh === 'DIRECT_SEPAY'
+            ? config.direct_sepay_fee_pct
+            : finalCh === 'DIRECT_MOMO'
+              ? Number((config as any).direct_momo_fee_pct ?? 0)
+              : config.affiliate_physical_fee_pct;
+        const updatedSplit = calculate3WaySplit({
+          ...co._affCalcInput,
+          shippingFee: Number(co.shipping_fee_allocated || 0),
+          digitalFeePct: effDigFee,
+          physicalFeePct: effPhyFee,
+        });
+        co.affiliate_breakdown = JSON.stringify(updatedSplit);
+        delete co._affCalcInput;
+      }
     }
 
     // 5. Pha 1 (Reserve-First): Khóa kho vật lý / giữ mã số + trích nguyên tử vốn sỉ Affiliate của chủ Shop A
@@ -1087,102 +1187,108 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     };
 
-    for (const item of itemsToReserve) {
-      if (item.usesStockQuantity) {
-        const res: any = await env.DB.prepare(`
-          UPDATE seller_products
-          SET stock_quantity = stock_quantity - 1, updated_at = ?
-          WHERE id = ? AND stock_quantity >= 1
-        `)
-          .bind(nowIso, item.sourceProductId)
-          .run();
-        const changes = Number(res?.meta?.changes ?? res?.changes ?? 0);
-        if (changes !== 1) {
-          await rollbackReservedItems();
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: item.isPhysical
-                ? `Sản phẩm vật lý "${item.productName}" vừa hết tồn kho. Đơn hàng chưa được tạo.`
-                : `Dịch vụ "${item.productName}" vừa hết suất/tồn kho. Đơn hàng chưa được tạo.`,
-              code: 'STOCK_RACE_CONFLICT',
-            }),
-            { status: 409, headers: CORS_HEADERS }
-          );
+    try {
+      for (const item of itemsToReserve) {
+        if (item.usesStockQuantity) {
+          const res: any = await env.DB.prepare(`
+            UPDATE seller_products
+            SET stock_quantity = stock_quantity - 1, updated_at = ?
+            WHERE id = ? AND stock_quantity >= 1
+          `)
+            .bind(nowIso, item.sourceProductId)
+            .run();
+          const changes = Number(res?.meta?.changes ?? res?.changes ?? 0);
+          if (changes !== 1) {
+            await rollbackReservedItems();
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: item.isPhysical
+                  ? `Sản phẩm vật lý "${item.productName}" vừa hết tồn kho. Đơn hàng chưa được tạo.`
+                  : `Dịch vụ "${item.productName}" vừa hết suất/tồn kho. Đơn hàng chưa được tạo.`,
+                code: 'STOCK_RACE_CONFLICT',
+              }),
+              { status: 409, headers: CORS_HEADERS }
+            );
+          }
+          reservedItems.push(item);
+        } else if (item.codeId) {
+          const res: any = await env.DB.prepare(`
+            UPDATE seller_codes
+            SET status = 'RESERVED', order_id = ?, updated_at = ?
+            WHERE id = ? AND status = 'IN_STOCK'
+          `)
+            .bind(item.childOrderId, nowIso, item.codeId)
+            .run();
+          const changes = Number(res?.meta?.changes ?? res?.changes ?? 0);
+          if (changes !== 1) {
+            await rollbackReservedItems();
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: validatedBundle
+                  ? `Mã kho của món "${item.productName}" trong combo vừa được khách khác giữ. Toàn bộ giữ chỗ đã được giải phóng, vui lòng chọn lại.`
+                  : `Mã kho của sản phẩm "${item.productName}" vừa được khách khác giữ. Vui lòng thử lại.`,
+                code: validatedBundle ? 'BUNDLE_INSUFFICIENT_STOCK' : 'STOCK_RACE_CONFLICT',
+              }),
+              { status: 409, headers: CORS_HEADERS }
+            );
+          }
+          reservedItems.push(item);
         }
-        reservedItems.push(item);
-      } else if (item.codeId) {
-        const res: any = await env.DB.prepare(`
-          UPDATE seller_codes
-          SET status = 'RESERVED', order_id = ?, updated_at = ?
-          WHERE id = ? AND status = 'IN_STOCK'
-        `)
-          .bind(item.childOrderId, nowIso, item.codeId)
-          .run();
-        const changes = Number(res?.meta?.changes ?? res?.changes ?? 0);
-        if (changes !== 1) {
-          await rollbackReservedItems();
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: validatedBundle
-                ? `Mã kho của món "${item.productName}" trong combo vừa được khách khác giữ. Toàn bộ giữ chỗ đã được giải phóng, vui lòng chọn lại.`
-                : `Mã kho của sản phẩm "${item.productName}" vừa được khách khác giữ. Vui lòng thử lại.`,
-              code: validatedBundle ? 'BUNDLE_INSUFFICIENT_STOCK' : 'STOCK_RACE_CONFLICT',
-            }),
-            { status: 409, headers: CORS_HEADERS }
-          );
+
+        // Trích tạm vốn sỉ nguyên tử từ Ví Core chủ Shop A cho đơn Liên Shop DIRECT_SEPAY
+        if (item.affiliateWholesaleCore > 0 && item.resellerOwnerMemberId) {
+          const wRes: any = await env.DB.prepare(`
+            UPDATE members
+            SET balance = balance - ?, updated_at = ?
+            WHERE id = ? AND balance >= ?
+          `)
+            .bind(item.affiliateWholesaleCore, nowIso, item.resellerOwnerMemberId, item.affiliateWholesaleCore)
+            .run();
+          const wChanges = Number(wRes?.meta?.changes ?? wRes?.changes ?? 0);
+          if (wChanges !== 1) {
+            await rollbackReservedItems();
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: `Chủ gian hàng bán lại vừa không đủ hạn mức Ví Core ứng vốn cho sản phẩm Liên Shop "${item.productName}". Vui lòng thử lại bằng Ví Core.`,
+                code: 'AFFILIATE_WHOLESALE_RACE_CONFLICT',
+              }),
+              { status: 409, headers: CORS_HEADERS }
+            );
+          }
+          deductedWholesale.push({ ownerMemberId: item.resellerOwnerMemberId, amount: item.affiliateWholesaleCore });
         }
-        reservedItems.push(item);
       }
 
-      // Trích tạm vốn sỉ nguyên tử từ Ví Core chủ Shop A cho đơn Liên Shop DIRECT_SEPAY
-      if (item.affiliateWholesaleCore > 0 && item.resellerOwnerMemberId) {
-        const wRes: any = await env.DB.prepare(`
-          UPDATE members
-          SET balance = balance - ?, updated_at = ?
-          WHERE id = ? AND balance >= ?
-        `)
-          .bind(item.affiliateWholesaleCore, nowIso, item.resellerOwnerMemberId, item.affiliateWholesaleCore)
-          .run();
-        const wChanges = Number(wRes?.meta?.changes ?? wRes?.changes ?? 0);
-        if (wChanges !== 1) {
-          await rollbackReservedItems();
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: `Chủ gian hàng bán lại vừa không đủ hạn mức Ví Core ứng vốn cho sản phẩm Liên Shop "${item.productName}". Vui lòng thử lại bằng Ví Core.`,
-              code: 'AFFILIATE_WHOLESALE_RACE_CONFLICT',
-            }),
-            { status: 409, headers: CORS_HEADERS }
-          );
-        }
-        deductedWholesale.push({ ownerMemberId: item.resellerOwnerMemberId, amount: item.affiliateWholesaleCore });
-      }
-    }
-
-    // 6. Pha 1b: Chiếm slot Mã Gian Hàng & Pha 2: Chèn đơn cha và từng đơn con
-    if (appliedShopVouchersToClaim.length > 0) {
-      for (const svClaimInput of appliedShopVouchersToClaim) {
-        const svClaim = await claimSellerVoucherSlot(env.DB, {
-          voucherId: svClaimInput.voucher.id,
-          code: svClaimInput.voucher.code,
-          sellerId: svClaimInput.sellerId,
-          memberId: buyer.id,
-          orderId: svClaimInput.anchorOrderId,
-          parentOrderId,
-          discountCore: svClaimInput.discountCore,
-          perUserLimit: Number(svClaimInput.voucher.per_user_limit || 1),
-        });
-        if (!svClaim.ok) {
-          await releaseSellerVoucherRedemptionsByOrder(env.DB, parentOrderId);
-          await rollbackReservedItems();
-          return new Response(
-            JSON.stringify({ success: false, error: svClaim.error || 'Không thể giữ lượt dùng mã giảm giá shop.' }),
-            { status: 409, headers: CORS_HEADERS }
-          );
+      // 6. Pha 1b: Chiếm slot Mã Gian Hàng & Pha 2: Chèn đơn cha và từng đơn con
+      if (appliedShopVouchersToClaim.length > 0) {
+        for (const svClaimInput of appliedShopVouchersToClaim) {
+          const svClaim = await claimSellerVoucherSlot(env.DB, {
+            voucherId: svClaimInput.voucher.id,
+            code: svClaimInput.voucher.code,
+            sellerId: svClaimInput.sellerId,
+            memberId: buyer.id,
+            orderId: svClaimInput.anchorOrderId,
+            parentOrderId,
+            discountCore: svClaimInput.discountCore,
+            perUserLimit: Number(svClaimInput.voucher.per_user_limit || 1),
+          });
+          if (!svClaim.ok) {
+            await releaseSellerVoucherRedemptionsByOrder(env.DB, parentOrderId);
+            await rollbackReservedItems();
+            return new Response(
+              JSON.stringify({ success: false, error: svClaim.error || 'Không thể giữ lượt dùng mã giảm giá shop.' }),
+              { status: 409, headers: CORS_HEADERS }
+            );
+          }
         }
       }
+    } catch (phase1Err) {
+      await releaseSellerVoucherRedemptionsByOrder(env.DB, parentOrderId).catch(() => {});
+      await rollbackReservedItems();
+      throw phase1Err;
     }
 
     const anyDirectQr = !forceCoreChannel && Array.from(shopGroupsMap.values()).some((g) => g.qr_allowed);

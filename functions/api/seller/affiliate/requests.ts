@@ -150,12 +150,19 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
 
     // Kiểm tra NCC tồn tại
     const supplier = await env.DB
-      .prepare('SELECT id, name FROM sellers WHERE (id = ? OR slug = ?) AND status = "ACTIVE" LIMIT 1')
+      .prepare("SELECT id, name FROM sellers WHERE (id = ? OR slug = ?) AND status = 'ACTIVE' LIMIT 1")
       .bind(targetSupplierId, targetSupplierId)
       .first<any>();
 
     if (!supplier) {
       return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy Nhà Cung Cấp hợp lệ hoặc gian hàng chưa kích hoạt.' }), { status: 404, headers: CORS_HEADERS });
+    }
+
+    if (supplier.id === reseller.id) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Bạn không thể tự gửi yêu cầu liên kết bán lại cho chính gian hàng của mình.' }),
+        { status: 400, headers: CORS_HEADERS }
+      );
     }
 
     // Kiểm tra yêu cầu đã tồn tại chưa
@@ -179,7 +186,7 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
       }
       // Nếu REJECTED hoặc REVOKED thì cho phép mở lại thành PENDING
       await env.DB
-        .prepare('UPDATE seller_affiliate_partnerships SET status = "PENDING", revoked_at = NULL, updated_at = datetime("now") WHERE id = ?')
+        .prepare("UPDATE seller_affiliate_partnerships SET status = 'PENDING', revoked_at = NULL, updated_at = datetime('now') WHERE id = ?")
         .bind(existing.id)
         .run();
 

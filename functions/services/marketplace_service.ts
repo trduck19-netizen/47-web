@@ -1168,7 +1168,7 @@ export async function releaseEscrowOrderAtomic(
     const supplierCredit = supplierPayout + shippingFee;
 
     const statusGuard = params.requirePaidOrDeliveredOnly
-      ? `UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED')`
+      ? `UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED', 'SHIPPING') AND TRIM(COALESCE(report_reason, '')) = ''`
       : `UPPER(COALESCE(status, '')) NOT IN ('COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'REPORTED', 'DISPUTED', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED')`;
     const orderWhere = `id = ? AND ${statusGuard} AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)`;
 
@@ -1350,7 +1350,7 @@ export async function releaseEscrowOrderAtomic(
 
   const tableGuardSql = params.isSellerOrderTable
     ? params.requirePaidOrDeliveredOnly
-      ? `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED') AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1))`
+      ? `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED', 'SHIPPING') AND TRIM(COALESCE(report_reason, '')) = '' AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1))`
       : `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND UPPER(COALESCE(status, '')) NOT IN ('COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'REPORTED', 'DISPUTED', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED') AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1))`
     : `EXISTS (SELECT 1 FROM orders WHERE id = ? AND UPPER(COALESCE(escrow_status, '')) IN ('HOLDING', 'HELD') AND UPPER(COALESCE(status, '')) NOT IN ('PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'RETURNED', 'COMPLETED') AND released_at IS NULL)`;
 
@@ -1512,17 +1512,23 @@ export async function releaseDueSellerOrders(
   const config = await getMarketplaceConfig(db);
   const nowIso = new Date().toISOString();
 
-  // Tìm các đơn con PAID hoặc DELIVERED, đã qua hold_until, không bị khiếu nại/báo cáo, chưa giải ngân
+  // Tìm các đơn con PAID / DELIVERED / SHIPPING, đã qua hold_until, không bị khiếu nại/báo cáo, chưa giải ngân
   const dueOrdersRes = await db
     .prepare(`
       SELECT * FROM seller_orders
-      WHERE status IN ('PAID', 'DELIVERED')
+      WHERE UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED', 'SHIPPING')
+        AND TRIM(COALESCE(report_reason, '')) = ''
         AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)
         AND hold_until IS NOT NULL
         AND datetime(hold_until) <= datetime('now')
         AND released_at IS NULL
         AND deleted_at IS NULL
-      LIMIT 100
+        AND NOT EXISTS (
+          SELECT 1 FROM seller_disputes sd
+          WHERE sd.order_id = seller_orders.id
+            AND UPPER(COALESCE(sd.status, '')) IN ('OPEN', 'IN_REVIEW', 'ESCALATED')
+        )
+      LIMIT 50
     `)
     .all<SellerOrderRecord>();
 

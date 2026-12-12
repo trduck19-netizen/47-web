@@ -1201,6 +1201,8 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                 variant_name: selectedPackage?.name,
               },
             ],
+            voucher_code: selectedShopVoucher?.code || undefined,
+            payment_preference: 'QR',
             sponsored_attributions: getActiveSponsoredAttributions(),
             acknowledge_high_risk: riskAckChecked,
             risk_acknowledged_seller_ids: riskAckChecked && sellerIdForLookup ? [sellerIdForLookup] : [],
@@ -1265,6 +1267,8 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
           quantity: safeQty,
           expected_price: totalPrice,
           idempotencyKey,
+          voucherCode: selectedPlatformVoucher?.code || undefined,
+          variantId: selectedPackage?.id,
           ...(isPhysical
             ? {
                 orderType: 'physical',
@@ -1533,7 +1537,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       const orderPromise = isSellerProduct
         ? executeSellerWalletCheckout()
         : dataService.createOrder(effectiveTargetId, safeQty, activeKey, {
-        expectedPrice: expectedProductPrice,
+        expectedTotalPrice: expectedProductPrice,
         orderType: isPhysical ? 'physical' : 'digital',
         paymentMethod: 'wallet',
         productFallback: liveProduct || product,
@@ -1622,8 +1626,9 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
           }
         }
 
-        voucherService.recordUsage(selectedPlatformVoucher?.code, res.order.id, voucherStacking.platformDiscount);
-        voucherService.recordUsage(selectedShopVoucher?.code, res.order.id, voucherStacking.shopDiscount);
+        if (selectedPlatformVoucher?.code || selectedShopVoucher?.code) {
+          voucherService.fetchVouchersFromApi({ includeShop: true }).catch(() => {});
+        }
 
         const activeUser = currentUser || (typeof window !== 'undefined' ? dataService.getCurrentUser() : null);
         marketingService.recordRealOrder(effectiveTitle, effectiveTargetId, finalGrandTotal, 'store', activeUser, safeQty);

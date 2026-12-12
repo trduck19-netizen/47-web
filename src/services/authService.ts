@@ -498,7 +498,7 @@ class AuthService {
     phone?: string;
     oldPassword?: string;
     newPassword?: string;
-  }): Promise<{ success: boolean; message: string; user?: UserProfile }> {
+  }): Promise<{ success: boolean; message: string; user?: UserProfile; passwordChanged?: boolean }> {
     const token = this.getToken();
     const currentUser = dataService.getCurrentUser();
     if (!currentUser) {
@@ -515,17 +515,37 @@ class AuthService {
         },
         body: JSON.stringify(payload),
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.success && data.user) {
+      const data: any = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
+        if (data.passwordChanged) {
+          return {
+            success: true,
+            passwordChanged: true,
+            message:
+              data.message ||
+              'Đổi mật khẩu thành công! Toàn bộ phiên đăng nhập cũ đã được thu hồi. Vui lòng đăng nhập lại bằng mật khẩu mới.',
+          };
+        }
+        if (data.user) {
           dataService.saveCurrentUser(data.user);
           this.notifyAdminRealtime(data.user, data.user);
-          window.dispatchEvent(new CustomEvent('pine_user_updated', { detail: data.user }));
-          return { success: true, message: data.message || 'Cập nhật thông tin nhân vật thành công!', user: data.user };
-        } else if (data && !data.success) {
-          return { success: false, message: data.message || 'Không thể cập nhật thông tin.' };
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('pine_user_updated', { detail: data.user }));
+          }
+          return {
+            success: true,
+            message: data.message || 'Cập nhật thông tin nhân vật thành công!',
+            user: data.user,
+          };
         }
       }
+      return {
+        success: false,
+        message:
+          data?.message ||
+          data?.error ||
+          `Không thể cập nhật thông tin (HTTP ${res.status}).`,
+      };
     } catch (e: any) {
       console.error('[AuthService] updateProfile network error:', e);
       return {
@@ -533,11 +553,6 @@ class AuthService {
         message: 'Không thể kết nối đến máy chủ để cập nhật thông tin. Vui lòng kiểm tra kết nối mạng và thử lại.',
       };
     }
-
-    return {
-      success: false,
-      message: 'Không thể kết nối đến máy chủ để cập nhật thông tin. Vui lòng thử lại sau.',
-    };
   }
 
   logout(): void {

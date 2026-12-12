@@ -270,8 +270,10 @@ export async function validatePlatformVoucher(
   if (scopeType === 'physical_only' && input.isPhysical === false) {
     return { valid: false, error: 'Mã này chỉ áp dụng cho sản phẩm vật lý.', discountCore: 0, grossAmountCore: gross };
   }
-  if (scopeType === 'category' && voucher.target_category && input.productCategory) {
-    if (String(voucher.target_category).trim().toLowerCase() !== String(input.productCategory).trim().toLowerCase()) {
+  if (scopeType === 'category') {
+    const targetCat = String(voucher.target_category || '').trim().toLowerCase();
+    const prodCat = String(input.productCategory || '').trim().toLowerCase();
+    if (!targetCat || !prodCat || targetCat !== prodCat) {
       return { valid: false, error: 'Mã này không áp dụng cho ngành hàng của sản phẩm.', discountCore: 0, grossAmountCore: gross };
     }
   }
@@ -672,6 +674,38 @@ export async function releasePlatformVoucherAtomic(
     if (attemptId) {
       const voucherRelStamp = shouldStampVoucherReleased ? (params.alreadyReleasedAt || nowIso) : null;
       if (finalizeCompensated) {
+        const hasSellerOrdersTable = Boolean(
+          await db
+            .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'seller_orders' LIMIT 1")
+            .first()
+            .catch(() => null)
+        );
+        const parentRestoreSql = hasSellerOrdersTable
+          ? `UPDATE seller_parent_orders
+             SET status = CASE
+                   WHEN EXISTS (
+                     SELECT 1 FROM seller_orders
+                     WHERE parent_order_id = seller_parent_orders.id
+                       AND UPPER(COALESCE(status, '')) IN ('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'REPORTED', 'DISPUTED')
+                   )
+                   THEN 'PARTIALLY_PAID'
+                   ELSE 'PENDING_PAYMENT'
+                 END,
+                 updated_at = ?
+             WHERE id = ? AND status = 'PAYING_CORE'
+               AND EXISTS (
+                 SELECT 1 FROM seller_core_payment_attempts
+                 WHERE id = ? AND status = 'COMPENSATED'
+                   AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)
+               )`
+          : `UPDATE seller_parent_orders
+             SET status = 'PENDING_PAYMENT', updated_at = ?
+             WHERE id = ? AND status = 'PAYING_CORE'
+               AND EXISTS (
+                 SELECT 1 FROM seller_core_payment_attempts
+                 WHERE id = ? AND status = 'COMPENSATED'
+                   AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)
+               )`;
         stmts.push(
           db
             .prepare(
@@ -696,16 +730,7 @@ export async function releasePlatformVoucherAtomic(
               ownerToken
             ),
           db
-            .prepare(
-              `UPDATE seller_parent_orders
-               SET status = 'PENDING_PAYMENT', updated_at = ?
-               WHERE id = ? AND status = 'PAYING_CORE'
-                 AND EXISTS (
-                   SELECT 1 FROM seller_core_payment_attempts
-                   WHERE id = ? AND status = 'COMPENSATED'
-                     AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)
-                 )`
-            )
+            .prepare(parentRestoreSql)
             .bind(nowIso, params.parentOrderId, attemptId, ownerToken, ownerToken)
         );
       } else {

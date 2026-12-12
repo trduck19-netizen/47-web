@@ -6166,7 +6166,7 @@
     "uidCopiedTitle": "คัดลอก UID แล้ว!",
     "uidCopiedDesc": "รหัสตัวละคร: {uid}",
     "displayNameRequired": "ชื่อตัวละคร / ชื่อที่แสดง ต้องไม่เว้นว่าง",
-    "passwordMinLength": "รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร",
+    "passwordMinLength": "รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร",
     "passwordMismatch": "การยืนยันรหัสผ่านใหม่ไม่ตรงกัน",
     "profileSaved": "บันทึกข้อมูลตัวละครและบัญชีแล้ว!",
     "updateErrorTitle": "อัปเดตไม่สำเร็จ",

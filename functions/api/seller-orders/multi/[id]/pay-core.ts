@@ -2,8 +2,11 @@ import { verifyMemberAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit, checkAndExpireSellerOrdersD1 } from '../../../../services/d1_service';
 import {
   decryptCode,
+  getMarketplaceConfig,
   recordLedgerTransaction,
 } from '../../../../services/marketplace_service';
+import { calculate3WaySplit } from '../../../../services/seller_affiliate_service';
+import { enforceBuyerCheckoutRiskGate } from '../../../../services/scam_risk_service';
 import {
   validatePlatformVoucher,
   claimPlatformVoucherSlot,
@@ -213,8 +216,12 @@ async function compensateDebitedAttempt(params: {
       );
     }
 
-    // 1. Nhả toàn bộ mã đã chuyển SOLD về lại RESERVED cho các đơn con của đơn cha này
-    for (const co of childOrders) {
+    // 1. Nhả toàn bộ mã đã chuyển SOLD về lại RESERVED cho các đơn con kênh CORE (tuyệt đối KHÔNG chạm đơn anh em DIRECT_SEPAY / DIRECT_MOMO đã PAID)
+    const coreSiblingOrders = childOrders.filter((co: any) => {
+      const ch = String(co?.payment_channel || 'CORE').toUpperCase();
+      return ch !== 'DIRECT_SEPAY' && ch !== 'DIRECT_MOMO';
+    });
+    for (const co of coreSiblingOrders) {
       compStmts.push(
         db
           .prepare(`
@@ -230,6 +237,7 @@ async function compensateDebitedAttempt(params: {
             UPDATE seller_orders
             SET status = 'PENDING_PAYMENT', delivered_code = NULL, updated_at = ?
             WHERE id = ? AND status IN ('PAID', 'PROCESSING')
+              AND UPPER(COALESCE(payment_channel, 'CORE')) NOT IN ('DIRECT_SEPAY', 'DIRECT_MOMO')
           `)
           .bind(nowIso, co.id)
       );
@@ -431,11 +439,54 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const payReqBody: any = await request.json().catch(() => ({}));
+
+    const [spColsInfo, sellerColsInfo, soColsInfo, extraTblRes] = await Promise.all([
+      env.DB.prepare('PRAGMA table_info(seller_products)').all<{ name?: string }>().catch(() => ({ results: [] as any[] })),
+      env.DB.prepare('PRAGMA table_info(sellers)').all<{ name?: string }>().catch(() => ({ results: [] as any[] })),
+      env.DB.prepare('PRAGMA table_info(seller_orders)').all<{ name?: string }>().catch(() => ({ results: [] as any[] })),
+      env.DB.prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('seller_product_digital_configs', 'seller_affiliate_listings', 'seller_affiliate_partnerships', 'order_risk_acknowledgements')"
+      )
+        .all<{ name?: string }>()
+        .catch(() => ({ results: [] as any[] })),
+    ]);
+    const spCols = new Set((spColsInfo?.results || []).map((c: any) => String(c?.name || '').toLowerCase()).filter(Boolean));
+    const sellerCols = new Set((sellerColsInfo?.results || []).map((c: any) => String(c?.name || '').toLowerCase()).filter(Boolean));
+    const soCols = new Set((soColsInfo?.results || []).map((c: any) => String(c?.name || '').toLowerCase()).filter(Boolean));
+    const extraTblSet = new Set((extraTblRes?.results || []).map((r: any) => String(r?.name || '')));
+    const hasSpdcTable = extraTblSet.has('seller_product_digital_configs');
+    const hasAffBreakdownCol = soCols.has('affiliate_breakdown');
+    const warrantyExpr = hasSpdcTable && spCols.has('warranty_hours')
+      ? 'COALESCE(spdc.warranty_hours, sp.warranty_hours, 48)'
+      : hasSpdcTable
+        ? 'COALESCE(spdc.warranty_hours, 48)'
+        : spCols.has('warranty_hours')
+          ? 'COALESCE(sp.warranty_hours, 48)'
+          : '48';
+    const childSellerColsSql = [
+      sellerCols.has('status') ? 's.status AS seller_status' : "'ACTIVE' AS seller_status",
+      sellerCols.has('deleted_at') ? 's.deleted_at AS seller_deleted_at' : 'NULL AS seller_deleted_at',
+      sellerCols.has('is_vacation') ? 'COALESCE(s.is_vacation, 0) AS seller_is_vacation' : '0 AS seller_is_vacation',
+    ].join(', ');
+    const childProductColsSql = [
+      `${warrantyExpr} AS warranty_hours`,
+      spCols.has('is_paused') ? 'sp.is_paused AS product_is_paused' : '0 AS product_is_paused',
+      spCols.has('status') ? 'sp.status AS product_status' : "'APPROVED' AS product_status",
+      spCols.has('deleted_at') ? 'sp.deleted_at AS product_deleted_at' : 'NULL AS product_deleted_at',
+      spCols.has('is_affiliate') ? 'COALESCE(sp.is_affiliate, 0) AS product_is_affiliate' : '0 AS product_is_affiliate',
+      spCols.has('origin_product_id') ? 'sp.origin_product_id AS product_origin_product_id' : 'NULL AS product_origin_product_id',
+    ].join(', ');
+    const childProductJoinsSql = hasSpdcTable
+      ? 'LEFT JOIN seller_products sp ON sp.id = so.product_id LEFT JOIN seller_product_digital_configs spdc ON spdc.product_id = so.product_id'
+      : 'LEFT JOIN seller_products sp ON sp.id = so.product_id';
+
     const loadAllChildOrders = async () => {
       const res = await env.DB.prepare(`
-        SELECT so.*, s.owner_member_id, s.name as seller_name
+        SELECT so.*, s.owner_member_id, s.name as seller_name, ${childSellerColsSql}, ${childProductColsSql}
         FROM seller_orders so
         JOIN sellers s ON so.seller_id = s.id
+        ${childProductJoinsSql}
         WHERE so.parent_order_id = ? AND so.deleted_at IS NULL
       `).bind(parentOrder.id).all<any>();
       return res?.results || [];
@@ -672,10 +723,58 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const nowIso = new Date().toISOString();
       const batchStatements: any[] = [];
       const claimedReservedCodeChecks: Array<{ codeId: string; childOrderId: string }> = [];
+      const needsAffRecompute =
+        hasAffBreakdownCol &&
+        pendingChildren.some((co: any) => Number(co.is_affiliate_order || 0) === 1);
+      const phase3MConfig = needsAffRecompute ? await getMarketplaceConfig(env.DB) : null;
 
       try {
         for (const co of pendingChildren) {
           const isPhysical = co.product_type === 'physical';
+          let recomputedAffBreakdown: string | null = null;
+          if (hasAffBreakdownCol && Number(co.is_affiliate_order || 0) === 1 && phase3MConfig) {
+            try {
+              const origProdId = String(co.product_origin_product_id || '').trim();
+              const origProd = origProdId
+                ? await env.DB
+                    .prepare(
+                      'SELECT price_core, resell_discount_pct, resell_commission_pct, resell_map_price, product_type FROM seller_products WHERE id = ? LIMIT 1'
+                    )
+                    .bind(origProdId)
+                    .first<any>()
+                    .catch(() => null)
+                : null;
+              const listing = extraTblSet.has('seller_affiliate_listings')
+                ? await env.DB
+                    .prepare(
+                      'SELECT markup_type, markup_value, price_mode, locked_price FROM seller_affiliate_listings WHERE reseller_product_id = ? LIMIT 1'
+                    )
+                    .bind(co.product_id)
+                    .first<any>()
+                    .catch(() => null)
+                : null;
+              if (origProd && listing) {
+                const split = calculate3WaySplit({
+                  basePrice: Number(origProd.price_core) || 0,
+                  markupType: listing.markup_type === 'FIXED' ? 'FIXED' : 'PERCENT',
+                  markupValue: Number(listing.markup_value) || 0,
+                  discountPct: Number(origProd.resell_discount_pct) || 0,
+                  commissionPct: Number(origProd.resell_commission_pct) || 0,
+                  isPhysical: isPhysical || String(origProd.product_type || '').toLowerCase() === 'physical',
+                  shippingFee: isPhysical ? parseVariantShippingFee(co.selected_variant_json) : 0,
+                  mapPrice: Number(origProd.resell_map_price) || 0,
+                  priceMode: listing.price_mode === 'LOCKED' ? 'LOCKED' : 'FORMULA',
+                  lockedPrice: listing.locked_price,
+                  digitalFeePct: phase3MConfig.affiliate_digital_fee_pct,
+                  physicalFeePct: phase3MConfig.affiliate_physical_fee_pct,
+                });
+                recomputedAffBreakdown = JSON.stringify(split);
+              }
+            } catch {}
+          }
+          const affUpdateSql = hasAffBreakdownCol && recomputedAffBreakdown !== null ? ', affiliate_breakdown = ?' : '';
+          const affBindVal = hasAffBreakdownCol && recomputedAffBreakdown !== null ? [recomputedAffBreakdown] : [];
+
           if (isPhysical) {
             const physicalHoldUntil = new Date(Date.now() + 168 * 3600 * 1000).toISOString();
             batchStatements.push(
@@ -686,9 +785,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                     payment_channel = 'CORE',
                     affiliate_wholesale_reserved_core = 0,
                     hold_until = ?,
-                    updated_at = ?
+                    updated_at = ?${affUpdateSql}
                 WHERE id = ? AND status = 'PENDING_PAYMENT'
-              `).bind(physicalHoldUntil, nowIso, co.id)
+              `).bind(physicalHoldUntil, nowIso, ...affBindVal, co.id)
             );
           } else {
             const digitalHoldHours = Number(co.warranty_hours) || 48;
@@ -732,9 +831,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                       affiliate_wholesale_reserved_core = 0,
                       pending_manual_code = 0,
                       hold_until = ?,
-                      updated_at = ?
+                      updated_at = ?${affUpdateSql}
                   WHERE id = ? AND status = 'PENDING_PAYMENT'
-                `).bind(digitalHoldUntil, nowIso, co.id)
+                `).bind(digitalHoldUntil, nowIso, ...affBindVal, co.id)
               );
             } else {
               if (!env.MARKETPLACE_CODE_KEY || env.MARKETPLACE_CODE_KEY.trim().length < 16) {
@@ -753,9 +852,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 batchStatements.push(
                   env.DB.prepare(`
                     UPDATE seller_orders
-                    SET status = 'PAID', payment_method = 'CORE', payment_channel = 'CORE', affiliate_wholesale_reserved_core = 0, pending_manual_code = 1, hold_until = ?, updated_at = ?
+                    SET status = 'PAID', payment_method = 'CORE', payment_channel = 'CORE', affiliate_wholesale_reserved_core = 0, pending_manual_code = 1, hold_until = ?, updated_at = ?${affUpdateSql}
                     WHERE id = ? AND status = 'PENDING_PAYMENT'
-                  `).bind(digitalHoldUntil, nowIso, co.id)
+                  `).bind(digitalHoldUntil, nowIso, ...affBindVal, co.id)
                 );
               } else {
                 batchStatements.push(
@@ -768,9 +867,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                         payment_channel = 'CORE',
                         affiliate_wholesale_reserved_core = 0,
                         hold_until = ?,
-                        updated_at = ?
+                        updated_at = ?${affUpdateSql}
                     WHERE id = ? AND status = 'PENDING_PAYMENT'
-                  `).bind(reservedCode?.id || co.code_id, plainCode, digitalHoldUntil, nowIso, co.id)
+                  `).bind(reservedCode?.id || co.code_id, plainCode, digitalHoldUntil, nowIso, ...affBindVal, co.id)
                 );
 
                 if (reservedCode?.id) {
@@ -961,6 +1060,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const resolveRestoredParentStatus = (children: any[]): 'PARTIALLY_PAID' | 'PENDING_PAYMENT' =>
+      children.some((c: any) =>
+        ['PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'REPORTED', 'DISPUTED'].includes(
+          String(c?.status || '').toUpperCase()
+        )
+      )
+        ? 'PARTIALLY_PAID'
+        : 'PENDING_PAYMENT';
+
     if (parentOrder.status === 'PAYING_CORE') {
       if (!activeAttempt) {
         // Trường hợp hiếm: PAYING_CORE không có attempt (legacy stuck) -> chỉ mở lại nếu quá 60s
@@ -971,12 +1079,27 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             { status: 409, headers: CORS_HEADERS }
           );
         }
-        await env.DB.prepare(
-          "UPDATE seller_parent_orders SET status = 'PENDING_PAYMENT', updated_at = ? WHERE id = ? AND status = 'PAYING_CORE'"
-        )
+        await env.DB.prepare(`
+          UPDATE seller_parent_orders
+          SET status = CASE
+                WHEN EXISTS (
+                  SELECT 1 FROM seller_orders
+                  WHERE parent_order_id = seller_parent_orders.id
+                    AND UPPER(COALESCE(status, '')) IN ('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'REPORTED', 'DISPUTED')
+                )
+                THEN 'PARTIALLY_PAID'
+                ELSE 'PENDING_PAYMENT'
+              END,
+              updated_at = ?
+          WHERE id = ? AND status = 'PAYING_CORE'
+        `)
           .bind(checkNowIso, parentOrder.id)
           .run();
-        parentOrder = { ...parentOrder, status: 'PENDING_PAYMENT' };
+        const refreshedParent = await env.DB.prepare('SELECT status FROM seller_parent_orders WHERE id = ? LIMIT 1')
+          .bind(parentOrder.id)
+          .first<{ status?: string }>()
+          .catch(() => null);
+        parentOrder = { ...parentOrder, status: refreshedParent?.status || 'PENDING_PAYMENT' };
       } else if (activeAttempt.lease_expires_at && activeAttempt.lease_expires_at > checkNowIso) {
         return new Response(
           JSON.stringify({ success: false, code: 'ORDER_PAYMENT_IN_PROGRESS', error: 'Đơn hàng đang được xử lý thanh toán ở một yêu cầu khác.' }),
@@ -1047,7 +1170,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               { status: 503, headers: CORS_HEADERS }
             );
           }
-          parentOrder = { ...parentOrder, status: 'PENDING_PAYMENT' };
+          parentOrder = { ...parentOrder, status: resolveRestoredParentStatus(allChildren) };
         } else if (recoveredAttempt.status === 'FULFILLED') {
           // Đã chốt giao mã xong nhưng treo trước khi chốt SETTLED -> hoàn tất Pha 4
           await env.DB.prepare(
@@ -1121,7 +1244,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               { status: compRes.lostLease ? 409 : 503, headers: CORS_HEADERS }
             );
           }
-          parentOrder = { ...parentOrder, status: 'PENDING_PAYMENT' };
+          parentOrder = { ...parentOrder, status: resolveRestoredParentStatus(allChildren) };
         }
       }
     }
@@ -1133,11 +1256,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 3. Tìm các đơn con còn chờ thanh toán
+    // 3. Tìm các đơn con còn chờ thanh toán (JOIN seller_products + seller_product_digital_configs lấy warranty_hours thật)
     const childOrdersRes = await env.DB.prepare(`
-      SELECT so.*, s.owner_member_id, s.name as seller_name
+      SELECT so.*, s.owner_member_id, s.name as seller_name, ${childSellerColsSql}, ${childProductColsSql}
       FROM seller_orders so
       JOIN sellers s ON so.seller_id = s.id
+      ${childProductJoinsSql}
       WHERE so.parent_order_id = ? AND so.status = 'PENDING_PAYMENT' AND so.deleted_at IS NULL
     `).bind(parentOrder.id).all<any>();
 
@@ -1158,6 +1282,178 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         }),
         { status: 400, headers: CORS_HEADERS }
       );
+    }
+
+    // 3.1 Hậu kiểm trạng thái sản phẩm, gian hàng, nguồn Affiliate và cổng rủi ro trước khi trừ Ví Core (BL-19 + BL-20)
+    const BLOCKED_PROD_STATUSES = new Set([
+      'PENDING_REVIEW',
+      'REJECTED',
+      'SUSPENDED',
+      'ADMIN_SUSPENDED',
+      'SUPPLIER_DISABLED',
+      'HIDDEN',
+      'DRAFT',
+      'PAUSED',
+    ]);
+    for (const co of childOrders) {
+      const prodStatus = String(co.product_status || 'APPROVED').toUpperCase();
+      if (Number(co.product_is_paused || 0) === 1 || co.product_deleted_at || BLOCKED_PROD_STATUSES.has(prodStatus)) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'PRODUCT_PAUSED_OR_UNAVAILABLE',
+            error: `Sản phẩm "${co.product_name || co.product_id}" hiện đã tạm ngưng hoặc không còn mở bán.`,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+
+      const sellerStatus = String(co.seller_status || 'ACTIVE').toUpperCase();
+      if (co.seller_deleted_at || (sellerStatus !== 'ACTIVE' && sellerStatus !== 'TRIAL') || Number(co.seller_is_vacation || 0) === 1) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'SELLER_UNAVAILABLE',
+            error: `Gian hàng "${co.seller_name || co.seller_id}" hiện đang tạm nghỉ hoặc ngừng hoạt động.`,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+
+      const isAffChild = Number(co.is_affiliate_order || 0) === 1 || (Number(co.product_is_affiliate || 0) === 1 && Boolean(co.product_origin_product_id));
+      if (isAffChild) {
+        let origId = String(co.product_origin_product_id || '').trim();
+        if (!origId && co.product_id) {
+          const spRow = await env.DB.prepare('SELECT origin_product_id FROM seller_products WHERE id = ? LIMIT 1')
+            .bind(co.product_id)
+            .first<{ origin_product_id?: string }>()
+            .catch(() => null);
+          origId = String(spRow?.origin_product_id || '').trim();
+        }
+        const origProd = origId
+          ? await env.DB.prepare(
+              `SELECT id, seller_id, status, ${spCols.has('is_paused') ? 'COALESCE(is_paused, 0) AS is_paused' : '0 AS is_paused'}, deleted_at, resell_enabled FROM seller_products WHERE id = ? LIMIT 1`
+            )
+              .bind(origId)
+              .first<any>()
+              .catch(() => null)
+          : null;
+        if (
+          origId &&
+          (!origProd ||
+            origProd.deleted_at ||
+            Number(origProd.resell_enabled || 0) !== 1 ||
+            Number(origProd.is_paused || 0) === 1 ||
+            BLOCKED_PROD_STATUSES.has(String(origProd.status || 'APPROVED').toUpperCase()))
+        ) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'SUPPLIER_DISABLED',
+              error: `Sản phẩm gốc từ Nhà Cung Cấp của "${co.product_name || co.product_id}" đã tạm ngừng bán lại.`,
+            }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
+        if (origProd?.seller_id) {
+          const supSeller = await env.DB.prepare(
+            `SELECT ${sellerCols.has('status') ? 'status' : "'ACTIVE' AS status"}, ${sellerCols.has('deleted_at') ? 'deleted_at' : 'NULL AS deleted_at'}, ${sellerCols.has('is_vacation') ? 'COALESCE(is_vacation, 0) AS is_vacation' : '0 AS is_vacation'} FROM sellers WHERE id = ? LIMIT 1`
+          )
+            .bind(origProd.seller_id)
+            .first<any>()
+            .catch(() => null);
+          const supStatus = String(supSeller?.status || 'ACTIVE').toUpperCase();
+          if (
+            !supSeller ||
+            supSeller.deleted_at ||
+            (supStatus !== 'ACTIVE' && supStatus !== 'TRIAL') ||
+            Number(supSeller.is_vacation || 0) === 1
+          ) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                code: 'SUPPLIER_DISABLED',
+                error: `Gian hàng Nhà Cung Cấp của "${co.product_name || co.product_id}" hiện không mở bán.`,
+              }),
+              { status: 400, headers: CORS_HEADERS }
+            );
+          }
+        }
+        if (extraTblSet.has('seller_affiliate_listings')) {
+          const affListing = await env.DB.prepare(
+            'SELECT id, partnership_id, status, price_warning FROM seller_affiliate_listings WHERE reseller_product_id = ? LIMIT 1'
+          )
+            .bind(co.product_id)
+            .first<any>()
+            .catch(() => null);
+          if (affListing) {
+            if (affListing.status !== 'ACTIVE' || affListing.price_warning === 'ANTI_LOSS_PAUSED') {
+              return new Response(
+                JSON.stringify({
+                  success: false,
+                  code: affListing.price_warning === 'ANTI_LOSS_PAUSED' ? 'ANTI_LOSS_PAUSED' : 'AFFILIATE_LISTING_PAUSED',
+                  error: `Sản phẩm bán lại "${co.product_name || co.product_id}" hiện đang tạm khóa hoặc ngừng kinh doanh.`,
+                }),
+                { status: 400, headers: CORS_HEADERS }
+              );
+            }
+            if (affListing.partnership_id && extraTblSet.has('seller_affiliate_partnerships')) {
+              const affPart = await env.DB.prepare('SELECT status FROM seller_affiliate_partnerships WHERE id = ? LIMIT 1')
+                .bind(affListing.partnership_id)
+                .first<{ status?: string }>()
+                .catch(() => null);
+              if (affPart && affPart.status !== 'APPROVED') {
+                return new Response(
+                  JSON.stringify({
+                    success: false,
+                    code: 'PARTNERSHIP_NOT_APPROVED',
+                    error: `Liên kết bán lại của "${co.product_name || co.product_id}" không còn hiệu lực.`,
+                  }),
+                  { status: 400, headers: CORS_HEADERS }
+                );
+              }
+            }
+          }
+        }
+      }
+    }
+
+    if (sellerCols.has('deleted_at')) {
+      const pendingSellerIds = Array.from(new Set(childOrders.map((co: any) => String(co.seller_id || '').trim()).filter(Boolean)));
+      const ackSet = new Set<string>(
+        Array.isArray(payReqBody?.risk_acknowledged_seller_ids)
+          ? payReqBody.risk_acknowledged_seller_ids.map((s: any) => String(s || '').trim()).filter(Boolean)
+          : []
+      );
+      if (extraTblSet.has('order_risk_acknowledgements')) {
+        const ackRows = await env.DB.prepare(
+          'SELECT DISTINCT seller_id FROM order_risk_acknowledgements WHERE parent_order_id = ? AND buyer_member_id = ?'
+        )
+          .bind(parentOrder.id, buyer.id)
+          .all<{ seller_id?: string }>()
+          .catch(() => ({ results: [] as any[] }));
+        for (const r of ackRows?.results || []) {
+          if (r?.seller_id) ackSet.add(String(r.seller_id).trim());
+        }
+      }
+      const riskGate = await enforceBuyerCheckoutRiskGate({
+        db: env.DB,
+        sellerIds: pendingSellerIds,
+        acknowledgedSellerIds: Array.from(ackSet),
+        acknowledgeHighRisk: Boolean(payReqBody?.acknowledge_high_risk || payReqBody?.acknowledged_high_risk),
+      });
+      if (!riskGate.allowed) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: riskGate.error,
+            code: riskGate.code,
+            blocked_seller_ids: riskGate.blocked_seller_ids || [],
+            requires_ack_seller_ids: riskGate.requires_ack_seller_ids || [],
+          }),
+          { status: riskGate.httpStatus || 403, headers: CORS_HEADERS }
+        );
+      }
     }
 
     const totalBeforePlat = childOrders.reduce((sum: number, co: any) => sum + (Number(co.price_core) || 0), 0);
@@ -1245,7 +1541,34 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const parentPlatCode = String(parentOrder.platform_voucher_code || '').trim().toUpperCase();
     try {
       if (parentPlatCode && effectivePlatDiscount > 0) {
-        const totalGrossBeforeVoucher = childOrders.reduce(
+        const platMetaRow = await env.DB.prepare(
+          'SELECT scope_type, target_category FROM vouchers WHERE UPPER(TRIM(code)) = ? LIMIT 1'
+        )
+          .bind(parentPlatCode)
+          .first<{ scope_type?: string; target_category?: string | null }>()
+          .catch(() => null);
+        const pvScopeType = String(platMetaRow?.scope_type || 'digital_only').toLowerCase();
+        const pvTargetCat = String(platMetaRow?.target_category || '').trim().toLowerCase();
+        const eligiblePlatChildren = childOrders.filter((co: any) => {
+          if (pvScopeType === 'digital_only') return co.product_type !== 'physical';
+          if (pvScopeType === 'physical_only') return co.product_type === 'physical';
+          if (pvScopeType === 'category') {
+            const coCat = String(co.game_slug || '').trim().toLowerCase();
+            return Boolean(pvTargetCat) && Boolean(coCat) && coCat === pvTargetCat;
+          }
+          return true;
+        });
+        if (eligiblePlatChildren.length === 0) {
+          await payGuard.releaseReservation();
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: `Mã sàn "${parentPlatCode}" không áp dụng cho sản phẩm nào trong phần thanh toán hiện tại.`,
+            }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
+        const totalGrossBeforeVoucher = eligiblePlatChildren.reduce(
           (sum: number, co: any) => sum + Math.max(0, Number(co.price_core || 0)) + Math.max(0, Number(co.discount_core || 0)),
           0
         );
@@ -1253,8 +1576,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           code: parentPlatCode,
           memberId: buyer.id,
           grossAmountCore: totalGrossBeforeVoucher,
-          isPhysical: childOrders.every((co: any) => co.product_type === 'physical'),
-          productCategory: childOrders[0]?.game_slug || '',
+          isPhysical: eligiblePlatChildren.every((co: any) => co.product_type === 'physical'),
+          productCategory: pvScopeType === 'category' ? String(eligiblePlatChildren[0]?.game_slug || '') : '',
         });
         if (!pvCheck.valid || !pvCheck.voucher) {
           await payGuard.releaseReservation();
@@ -1329,7 +1652,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         ),
         env.DB.prepare(`
           UPDATE seller_parent_orders
-          SET status = CASE WHEN status = 'PENDING_PAYMENT' THEN 'PAYING_CORE' ELSE NULL END,
+          SET status = CASE WHEN status IN ('PENDING_PAYMENT', 'PARTIALLY_PAID') THEN 'PAYING_CORE' ELSE NULL END,
               updated_at = ?
           WHERE id = ?
         `).bind(nowIso, parentOrder.id),

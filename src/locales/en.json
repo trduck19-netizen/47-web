@@ -6166,7 +6166,7 @@
     "uidCopiedTitle": "UID copied!",
     "uidCopiedDesc": "Character ID: {uid}",
     "displayNameRequired": "Character name / display name cannot be empty.",
-    "passwordMinLength": "New password must be at least 6 characters.",
+    "passwordMinLength": "New password must be at least 8 characters.",
     "passwordMismatch": "New password confirmation does not match.",
     "profileSaved": "Character and account details saved!",
     "updateErrorTitle": "Update error",

@@ -3251,6 +3251,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     idempotencyKey?: string,
     options?: {
       expectedPrice?: number;
+      expectedTotalPrice?: number;
       paymentMethod?: 'wallet' | 'vietqr';
       orderType?: 'physical' | 'digital';
       shippingInfo?: {
@@ -3295,11 +3296,22 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     }
 
     const qty = Math.max(1, Math.min(999, Math.floor(quantity || 1)));
-    const unitPrice = options?.expectedPrice !== undefined ? Number(options.expectedPrice) : (Number(prod.current_price) || 0);
-    if (unitPrice <= 0) {
-      return { success: false, message: 'Giá sản phẩm không hợp lệ.' };
+    const hasVoucher = Boolean(options?.voucherCode && String(options.voucherCode).trim());
+    let unitPrice = 0;
+    let totalPrice = 0;
+    if (options?.expectedTotalPrice !== undefined) {
+      totalPrice = Math.round(Number(options.expectedTotalPrice));
+      if (!Number.isFinite(totalPrice) || totalPrice < 0 || (!hasVoucher && totalPrice === 0)) {
+        return { success: false, message: 'Giá sản phẩm không hợp lệ.' };
+      }
+      unitPrice = qty > 0 ? Math.round(totalPrice / qty) : totalPrice;
+    } else {
+      unitPrice = options?.expectedPrice !== undefined ? Number(options.expectedPrice) : (Number(prod.current_price) || 0);
+      if (!Number.isFinite(unitPrice) || unitPrice < 0 || (!hasVoucher && unitPrice === 0)) {
+        return { success: false, message: 'Giá sản phẩm không hợp lệ.' };
+      }
+      totalPrice = unitPrice * qty;
     }
-    const totalPrice = unitPrice * qty;
 
     // Check if this is a physical goods order
     const isPhysical = (options?.orderType === 'physical') || (prod.product_type === 'physical');
@@ -3310,14 +3322,14 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     const currentBal = Number(user.wallet_balance) || 0;
     const pMethod = options?.paymentMethod || 'wallet';
 
-    if (pMethod === 'wallet' && currentBal <= 0) {
+    if (pMethod === 'wallet' && finalAmount > 0 && currentBal <= 0) {
       return {
         success: false,
         message: 'Số dư ví hiện tại là 0. Vui lòng nạp thêm tiền để thanh toán.',
       };
     }
 
-    if (pMethod === 'wallet' && currentBal < finalAmount) {
+    if (pMethod === 'wallet' && finalAmount > 0 && currentBal < finalAmount) {
       return {
         success: false,
         message: `Số dư ví không đủ. Cần ${finalAmount.toLocaleString('vi-VN')} Core (bao gồm phí vận chuyển), ví hiện có ${currentBal.toLocaleString('vi-VN')} Core.`,
@@ -3346,7 +3358,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         productTitle: prod.title,
         productCategory: prod.package_type || prod.game_name,
         unitPrice: unitPrice,
-        expected_price: options?.expectedPrice,
+        expected_price: options?.expectedTotalPrice !== undefined ? unitPrice : options?.expectedPrice,
         quantity: qty,
         memberId: user.id,
         memberEmail: user.email,
@@ -4236,7 +4248,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       };
       submissions.unshift(newSub);
       localStorage.setItem('pine_admin_submissions_v4', JSON.stringify(submissions));
-      this.pushToCloudflareKV('pine_admin_submissions_v4', submissions);
+      this.pushToCloudflareKV('wcg_admin_submissions_v4', submissions);
     } catch {}
 
     return true;

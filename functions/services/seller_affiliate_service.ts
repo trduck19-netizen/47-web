@@ -425,7 +425,7 @@ export async function syncAffiliatePriceAndStock(
           .prepare(`
             UPDATE seller_affiliate_listings
             SET status = ?, updated_at = ?
-            WHERE id = ? AND status != 'SUPPLIER_DISABLED' AND COALESCE(price_warning, '') != 'ANTI_LOSS_PAUSED'
+            WHERE id = ? AND status IN ('ACTIVE', 'OUT_OF_STOCK') AND COALESCE(price_warning, '') != 'ANTI_LOSS_PAUSED'
           `)
           .bind(newStatus, nowIso, item.id)
           .run()
@@ -433,6 +433,13 @@ export async function syncAffiliatePriceAndStock(
 
         affectedCount++;
       } else if (changeType === 'PRICE_CHANGE' || changeType === 'RESELL_PARAM_CHANGE') {
+        if (
+          item.status === 'SUPPLIER_DISABLED' ||
+          item.status === 'ADMIN_SUSPENDED' ||
+          (item.status === 'HIDDEN' && item.price_warning !== 'ANTI_LOSS_PAUSED')
+        ) {
+          continue;
+        }
         const basePrice = Number(details?.newBasePrice ?? item.origin_price) || 0;
         if (basePrice <= 0) continue;
 

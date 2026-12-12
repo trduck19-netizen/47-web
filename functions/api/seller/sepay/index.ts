@@ -190,6 +190,44 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const isChangingSepayIdentifiers =
+      !existing ||
+      accountNumber !== normalizeAccountNumber(existing.account_number || '') ||
+      bankName.toUpperCase() !== String(existing.bank_name || '').trim().toUpperCase();
+
+    if (isChangingSepayIdentifiers && (bankName || accountNumber)) {
+      const [sellerRiskState, riskRow, openQueueRow] = await Promise.all([
+        env.DB.prepare('SELECT fraud_banned FROM sellers WHERE id = ? LIMIT 1')
+          .bind(seller.id)
+          .first<{ fraud_banned?: number }>()
+          .catch(() => null),
+        env.DB.prepare('SELECT risk_tier FROM shop_risk_assessments WHERE seller_id = ? LIMIT 1')
+          .bind(seller.id)
+          .first<{ risk_tier?: string }>()
+          .catch(() => null),
+        env.DB.prepare(
+          "SELECT id FROM risk_review_queue WHERE seller_id = ? AND status IN ('PENDING', 'APPEALED') AND risk_tier IN ('BLOCKED', 'HIGH') LIMIT 1"
+        )
+          .bind(seller.id)
+          .first<{ id?: string }>()
+          .catch(() => null),
+      ]);
+      if (
+        Number(sellerRiskState?.fraud_banned || 0) === 1 ||
+        String(riskRow?.risk_tier || '').toUpperCase() === 'BLOCKED' ||
+        Boolean(openQueueRow?.id)
+      ) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'RISK_REVIEW_LOCKED_IDENTIFIERS',
+            error: 'Không thể thay đổi STK ngân hàng SePay khi gian hàng đang bị chặn rủi ro hoặc đang chờ Quản trị viên xét duyệt.',
+          }),
+          { status: 403, headers: CORS_HEADERS }
+        );
+      }
+    }
+
     // Check bank_name + account_number uniqueness across sellers
     if (bankName && accountNumber) {
       const conflict = await env.DB.prepare(

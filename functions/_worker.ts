@@ -10,6 +10,7 @@ import * as translationsApi from './api/translations/index';
 import * as adminFloatingNotificationApi from './api/admin/floating-notification';
 import { getProductReviews, createProductReview, approveReview, rejectReview, deleteReview, listAdminReviews } from './services/review_service';
 import { authenticateCaller, authenticateAdmin } from './services/auth_service';
+import { timingSafeEqualStr } from './services/seller_sepay_service';
 import * as syncLiteApi from './api/sync-lite';
 import * as statsApi from './api/stats';
 import * as voteApi from './api/vote';
@@ -166,6 +167,7 @@ import * as adminSellerProductsApproveApi from './api/admin/seller-products/[id]
 import * as adminSellerProductsRejectApi from './api/admin/seller-products/[id]/reject';
 import * as adminSellerProductsAiReviewApi from './api/admin/seller-products/[id]/ai-review';
 import * as adminSellerProductsAiScanApi from './api/admin/seller-products/ai-scan-pending';
+import * as adminSellerProductsIdApi from './api/admin/seller-products/[id]/index';
 import * as adminAiConfigApi from './api/admin/ai/config';
 import * as adminAiLogsApi from './api/admin/ai/logs';
 import * as adminAiKnowledgeApi from './api/admin/ai/knowledge';
@@ -839,8 +841,8 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         status: 204,
         headers: {
           'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, x-admin-key, X-Tenant-Id, x-tenant-id, x-admin-sync-key, X-Requested-With, X-Forwarded-Sync, Idempotency-Key, idempotency-key, Apikey, apikey, x-api-key, X-Api-Key, X-Store-Key, x-store-key, X-User-AI-Key, x-user-ai-key, X-Device-Id, x-device-id, X-Telegram-Init-Data, x-telegram-init-data, Cache-Control, cache-control, Pragma, pragma',
+          'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, x-admin-key, X-Tenant-Id, x-tenant-id, x-admin-sync-key, X-Requested-With, X-Forwarded-Sync, Idempotency-Key, idempotency-key, X-Idempotency-Key, x-idempotency-key, X-Cart-Expected-Version, x-cart-expected-version, X-Cron-Secret, x-cron-secret, X-Telegram-Notify-Key, x-telegram-notify-key, Apikey, apikey, x-api-key, X-Api-Key, X-Store-Key, x-store-key, X-User-AI-Key, x-user-ai-key, X-Device-Id, x-device-id, X-Telegram-Init-Data, x-telegram-init-data, Cache-Control, cache-control, Pragma, pragma',
           'Access-Control-Max-Age': '86400',
         },
       });
@@ -1569,15 +1571,21 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         }
       }
 
-      // 5d. /api/orders/auto-release-escrow (Bảo chứng 168h: Tự động giải ngân sau 168h không khiếu nại)
+      // 5d. /api/orders/auto-release-escrow (Bảo chứng 168h: Tự động giải ngân sau 168h không khiếu nại — POST only)
       if (pathname === '/api/orders/auto-release-escrow') {
         if (method === 'OPTIONS') {
-          return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': '*' } });
+          return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Cron-Secret, X-Admin-Key' } });
+        }
+        if (method !== 'POST') {
+          return new Response(JSON.stringify({ success: false, error: 'Method Not Allowed' }), { status: 405, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', Allow: 'POST, OPTIONS' } });
         }
         if (!env.DB) return new Response(JSON.stringify({ success: false, message: 'D1 binding DB is missing' }), { status: 500, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
         const authHeader = request.headers.get('Authorization') || '';
-        const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-        const isCronSecret = Boolean(env.CRON_SECRET && env.CRON_SECRET.length >= 16 && token === env.CRON_SECRET.trim());
+        const bearerToken = authHeader.replace(/^Bearer\s+/i, '').trim();
+        const headerCronSecret = String(request.headers.get('X-Cron-Secret') || '').trim();
+        const suppliedCron = bearerToken || headerCronSecret;
+        const configuredCron = String(env.CRON_SECRET || '').trim();
+        const isCronSecret = Boolean(configuredCron.length >= 16 && suppliedCron && timingSafeEqualStr(suppliedCron, configuredCron));
         const escrowAdminAuth = isCronSecret ? { authorized: true } : await verifyAdminAuth(request, env as any, 'ESCROW_MANAGE');
         if (!isCronSecret && !escrowAdminAuth.authorized) {
           return new Response(JSON.stringify({ success: false, message: 'Yêu cầu quyền ESCROW_MANAGE hoặc Cron Secret hợp lệ để chạy giải ngân tự động.' }), {
@@ -3285,6 +3293,14 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         context.params = { ...(context.params || {}), id: matchAdminProdAiReview[1] };
         if (method === 'OPTIONS') return await adminSellerProductsAiReviewApi.onRequestOptions(context as any);
         if (method === 'POST') return await adminSellerProductsAiReviewApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      const matchAdminProdId = pathname.match(/^\/api\/admin\/seller-products\/([^/]+)$/);
+      if (matchAdminProdId && matchAdminProdId[1] !== 'ai-scan-pending') {
+        context.params = { ...(context.params || {}), id: matchAdminProdId[1] };
+        if (method === 'OPTIONS') return await adminSellerProductsIdApi.onRequestOptions(context as any);
+        if (method === 'DELETE') return await adminSellerProductsIdApi.onRequestDelete(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
 
