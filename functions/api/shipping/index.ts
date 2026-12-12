@@ -1,5 +1,11 @@
 import { CORS_HEADERS, Env, verifyAdminAuth } from '../../services/mission_service';
 import {
+  readShipCreateOpState,
+  resolveOrderForShipping,
+  SHIP_CREATE_OP_PREFIX,
+  ShipCreateOpState,
+} from '../../services/order_shipping_service';
+import {
   createCarrierShipment,
   getTrackingLookupUrl,
   normalizeCarrierCode,
@@ -161,30 +167,200 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const cleanCarrier = normalizeCarrierCode(carrier);
     const cleanManualCode = String(manual_tracking_code || '').trim();
+    const resolvedCtx = await resolveOrderForShipping(env.DB, String(order_id)).catch(() => null);
+    const orderKey = resolvedCtx?.orderId || String(order_id).trim();
+    const opKey = `${SHIP_CREATE_OP_PREFIX}${orderKey}`;
+    const opNowMs = Date.now();
+    const opNowIso = new Date(opNowMs).toISOString();
+
+    // Enforce unique active waybill & D1 concurrency lease (matching /api/shipping/order/:id)
+    const existingActiveShip = await env.DB.prepare(`
+      SELECT id, tracking_code, current_status
+      FROM shipping_orders
+      WHERE order_id IN (?, ?)
+        AND UPPER(COALESCE(current_status, '')) NOT IN ('CANCELLED', 'RETURNED')
+      LIMIT 1
+    `)
+      .bind(orderKey, String(order_id).trim())
+      .first<{ id?: string; tracking_code?: string; current_status?: string }>()
+      .catch(() => null);
+
+    if (existingActiveShip?.tracking_code) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error_code: 'SHIPMENT_ALREADY_EXISTS',
+          code: 'SHIPMENT_ALREADY_EXISTS',
+          tracking_code: existingActiveShip.tracking_code,
+          message: `Đơn hàng này đã có vận đơn đang hoạt động (${existingActiveShip.tracking_code}).`,
+        }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
+
+    const existingOpState = await readShipCreateOpState(env.DB, orderKey).catch(() => null);
+    if (existingOpState) {
+      if (
+        existingOpState.state === 'IN_FLIGHT' &&
+        existingOpState.lease_expires_at &&
+        existingOpState.lease_expires_at > opNowIso
+      ) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error_code: 'SHIPMENT_CREATE_IN_PROGRESS',
+            code: 'SHIPMENT_CREATE_IN_PROGRESS',
+            message: 'Đang có yêu cầu tạo vận đơn đang xử lý cho đơn hàng này. Vui lòng thử lại sau ít giây.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      if (existingOpState.state === 'TIMEOUT_UNVERIFIED' && !body.allow_retry_after_recheck) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            recheck_required: true,
+            code: 'SHIPMENT_RECHECK_REQUIRED',
+            error_code: 'SHIPMENT_RECHECK_REQUIRED',
+            message: 'Lần tạo vận đơn trước bị timeout chưa xác nhận. Hãy đối soát hoặc truyền allow_retry_after_recheck: true.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+    }
+
+    const randBytes = new Uint8Array(6);
+    crypto.getRandomValues(randBytes);
+    const randSuffix = Array.from(randBytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    const opId = `adm_ship_post_${Date.now()}_${randSuffix}`;
+    const inFlightState: ShipCreateOpState = {
+      v: 1,
+      order_id: orderKey,
+      last_op_id: opId,
+      state: 'IN_FLIGHT',
+      carrier: cleanCarrier,
+      tracking_code: null,
+      error_code: null,
+      error_message: null,
+      lease_expires_at: new Date(opNowMs + 15_000).toISOString(),
+      updated_at: opNowIso,
+    };
+
+    let leaseAcquired = false;
+    if (!existingOpState) {
+      try {
+        const ins = await env.DB.prepare('INSERT INTO system_settings (key, value, updated_at) VALUES (?, ?, ?)')
+          .bind(opKey, JSON.stringify(inFlightState), opNowIso)
+          .run();
+        leaseAcquired = Number(ins?.meta?.changes ?? 0) === 1;
+      } catch {
+        leaseAcquired = false;
+      }
+    } else {
+      const allowReplacingCancelled = existingOpState.state === 'CONFIRMED';
+      const upd = await env.DB.prepare(`
+        UPDATE system_settings
+        SET value = ?, updated_at = ?
+        WHERE key = ?
+          AND (? = 1 OR COALESCE(json_extract(value, '$.state'), '') != 'CONFIRMED')
+          AND COALESCE(json_extract(value, '$.updated_at'), '') = ?
+          AND COALESCE(json_extract(value, '$.last_op_id'), '') = ?
+          AND (
+            COALESCE(json_extract(value, '$.state'), '') != 'IN_FLIGHT'
+            OR COALESCE(json_extract(value, '$.lease_expires_at'), '') <= ?
+          )
+      `)
+        .bind(
+          JSON.stringify(inFlightState),
+          opNowIso,
+          opKey,
+          allowReplacingCancelled ? 1 : 0,
+          String(existingOpState.updated_at || ''),
+          String(existingOpState.last_op_id || ''),
+          opNowIso
+        )
+        .run();
+      leaseAcquired = Number(upd?.meta?.changes ?? 0) === 1;
+    }
+
+    if (!leaseAcquired) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error_code: 'SHIPMENT_CREATE_IN_PROGRESS',
+          code: 'SHIPMENT_CREATE_IN_PROGRESS',
+          message: 'Yêu cầu tạo vận đơn đang được xử lý đồng thời bởi phiên khác.',
+        }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
+
+    const persistOpFailure = async (errState: 'CARRIER_ERROR' | 'CARRIER_NOT_CONFIGURED' | 'TIMEOUT_UNVERIFIED', errCode: string, errMessage: string) => {
+      const failIso = new Date().toISOString();
+      const failedState: ShipCreateOpState = {
+        v: 1,
+        order_id: orderKey,
+        last_op_id: opId,
+        state: errState,
+        carrier: cleanCarrier,
+        tracking_code: null,
+        error_code: errCode,
+        error_message: errMessage.slice(0, 300),
+        lease_expires_at: null,
+        updated_at: failIso,
+      };
+      await env.DB.prepare('UPDATE system_settings SET value = ?, updated_at = ? WHERE key = ?')
+        .bind(JSON.stringify(failedState), failIso, opKey)
+        .run()
+        .catch(() => {});
+    };
+
     let trackingCode = cleanManualCode;
     let effectiveFee = Number(shipping_fee) || 0;
     let source = 'MANUAL_WAYBILL';
 
     if (!cleanManualCode) {
-      const liveRes = await createCarrierShipment(env as any, {
-        orderId: String(order_id),
-        carrier: cleanCarrier,
-        customerName: String(customer_name),
-        customerPhone: String(customer_phone),
-        destinationAddress: String(destination_address),
-        province,
-        district,
-        ward,
-        toDistrictId: to_district_id ? Number(to_district_id) : undefined,
-        toWardCode: to_ward_code ? String(to_ward_code) : undefined,
-        packageWeightGrams: Number(package_weight_grams) || 500,
-        codAmountVnd: Number(cod_amount_vnd) || 0,
-        orderValueVnd: Number(order_value_vnd) || 0,
-        note: String(note || ''),
-        items: Array.isArray(items) ? items : undefined,
-      });
+      let liveRes: any;
+      try {
+        liveRes = await createCarrierShipment(env as any, {
+          orderId: orderKey,
+          carrier: cleanCarrier,
+          customerName: String(customer_name),
+          customerPhone: String(customer_phone),
+          destinationAddress: String(destination_address),
+          province,
+          district,
+          ward,
+          toDistrictId: to_district_id ? Number(to_district_id) : undefined,
+          toWardCode: to_ward_code ? String(to_ward_code) : undefined,
+          packageWeightGrams: Number(package_weight_grams) || 500,
+          codAmountVnd: Number(cod_amount_vnd) || 0,
+          orderValueVnd: Number(order_value_vnd) || 0,
+          note: String(note || ''),
+          items: Array.isArray(items) ? items : undefined,
+        });
+      } catch (carrierErr: any) {
+        const msg = String(carrierErr?.message || 'CARRIER_CALL_ERROR');
+        const isTimeout = /timeout|timed out|abort/i.test(msg);
+        await persistOpFailure(isTimeout ? 'TIMEOUT_UNVERIFIED' : 'CARRIER_ERROR', isTimeout ? 'CARRIER_TIMEOUT' : 'CARRIER_EXCEPTION', msg);
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: isTimeout ? 'SHIPMENT_RECHECK_REQUIRED' : 'CARRIER_WAYBILL_FAILED',
+            message: msg,
+          }),
+          { status: 502, headers: CORS_HEADERS }
+        );
+      }
 
       if (!liveRes.success || !liveRes.trackingCode) {
+        const errMsg = String(liveRes.error || 'Không thể tạo vận đơn qua API hãng vận chuyển.');
+        const isTimeout = /timeout|timed out|abort/i.test(errMsg) || liveRes.code === 'TIMEOUT';
+        await persistOpFailure(
+          liveRes.configured === false ? 'CARRIER_NOT_CONFIGURED' : isTimeout ? 'TIMEOUT_UNVERIFIED' : 'CARRIER_ERROR',
+          liveRes.code || 'CARRIER_WAYBILL_FAILED',
+          errMsg
+        );
         const status = liveRes.configured === false ? 400 : 502;
         return new Response(
           JSON.stringify({
@@ -192,7 +368,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             configured: liveRes.configured,
             code: liveRes.code || 'CARRIER_WAYBILL_FAILED',
             carrier: cleanCarrier,
-            message: liveRes.error || 'Không thể tạo vận đơn qua API hãng vận chuyển.',
+            message: errMsg,
           }),
           { status, headers: CORS_HEADERS }
         );
@@ -205,7 +381,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       source = liveRes.source || `LIVE_${cleanCarrier}_API`;
     }
 
-    const id = `ship_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const id = `ship_${Date.now()}_${randSuffix.slice(0, 6)}`;
     const nowIso = new Date().toISOString();
     const initialTimeline = [
       {
@@ -216,34 +392,65 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         current: true,
       },
     ];
+    const confirmedState: ShipCreateOpState = {
+      v: 1,
+      order_id: orderKey,
+      last_op_id: opId,
+      state: 'CONFIRMED',
+      carrier: cleanCarrier,
+      tracking_code: trackingCode,
+      error_code: null,
+      error_message: null,
+      lease_expires_at: null,
+      updated_at: nowIso,
+    };
 
-    await env.DB.prepare(`
-      INSERT INTO shipping_orders (
-        id, order_id, carrier, tracking_code, customer_name, customer_phone,
-        destination_address, package_weight_grams, shipping_fee, current_status,
-        timeline_json, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'CREATED', ?, ?, ?)
-    `).bind(
-      id,
-      order_id,
-      cleanCarrier,
-      trackingCode,
-      customer_name,
-      customer_phone,
-      destination_address,
-      Number(package_weight_grams) || 500,
-      effectiveFee,
-      JSON.stringify(initialTimeline),
-      nowIso,
-      nowIso
-    ).run();
+    const commitStmts: D1PreparedStatement[] = [
+      env.DB.prepare(`
+        INSERT INTO shipping_orders (
+          id, order_id, carrier, tracking_code, customer_name, customer_phone,
+          destination_address, package_weight_grams, shipping_fee, current_status,
+          timeline_json, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'CREATED', ?, ?, ?)
+      `).bind(
+        id,
+        orderKey,
+        cleanCarrier,
+        trackingCode,
+        customer_name,
+        customer_phone,
+        destination_address,
+        Number(package_weight_grams) || 500,
+        effectiveFee,
+        JSON.stringify(initialTimeline),
+        nowIso,
+        nowIso
+      ),
+      env.DB.prepare(`
+        INSERT OR REPLACE INTO system_settings (key, value, updated_at)
+        VALUES (?, ?, ?)
+      `).bind(opKey, JSON.stringify(confirmedState), nowIso),
+    ];
 
-    // Cập nhật ngược tracking_code và carrier vào bảng orders nếu có
-    await env.DB.prepare(`
-      UPDATE orders
-      SET tracking_code = ?, shipping_carrier = ?, shipping_status = 'PICKING', updated_at = ?
-      WHERE id = ? OR order_code = ?
-    `).bind(trackingCode, cleanCarrier, nowIso, order_id, order_id).run().catch(() => {});
+    if (resolvedCtx?.source === 'MARKETPLACE') {
+      commitStmts.push(
+        env.DB.prepare(`
+          UPDATE seller_orders
+          SET tracking_code = ?, shipping_carrier = ?, updated_at = ?
+          WHERE (id = ? OR order_code = ?) AND deleted_at IS NULL
+        `).bind(trackingCode, cleanCarrier, nowIso, orderKey, String(order_id).trim())
+      );
+    } else {
+      commitStmts.push(
+        env.DB.prepare(`
+          UPDATE orders
+          SET tracking_code = ?, shipping_carrier = ?, shipping_status = 'PICKING', updated_at = ?
+          WHERE id = ? OR order_code = ?
+        `).bind(trackingCode, cleanCarrier, nowIso, orderKey, String(order_id).trim())
+      );
+    }
+
+    await env.DB.batch(commitStmts);
 
     const trackingLookupUrl = getTrackingLookupUrl(cleanCarrier, trackingCode);
 
@@ -255,7 +462,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         message: 'Tạo mã vận đơn bưu chính thành công!',
         data: {
           id,
-          order_id,
+          order_id: orderKey,
           carrier: cleanCarrier,
           tracking_code: trackingCode,
           tracking_lookup_url: trackingLookupUrl,

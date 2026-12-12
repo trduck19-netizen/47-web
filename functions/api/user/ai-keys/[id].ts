@@ -1,6 +1,7 @@
 import {
   authenticateCaller,
   computeHash,
+  hasLocalPassword,
   verifyPasswordPBKDF2,
   isBcryptHash,
   verifyBcryptPassword,
@@ -28,7 +29,7 @@ async function verifyStepUpForPaymentToggle(
   env: { PASSWORD_PEPPER?: string }
 ): Promise<{ ok: boolean; status?: number; code?: string; error?: string }> {
   const storedHash = String(member?.password_hash || '').trim();
-  if (storedHash) {
+  if (hasLocalPassword(storedHash)) {
     const currentPassword = String(body?.current_password || body?.confirm_password || '').trim();
     if (!currentPassword) {
       return {

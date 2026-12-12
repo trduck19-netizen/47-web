@@ -184,6 +184,50 @@ export function getVietnamDateStr(deltaDays = 0, baseMs = Date.now()): string {
   return `${y}-${m}-${day}`;
 }
 
+export function getVietnamTimeHHMM(baseMs = Date.now()): string {
+  const vnMs = baseMs + 7 * 3600 * 1000;
+  const d = new Date(vnMs);
+  return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+}
+
+async function checkAuctionBiddingWindowOpen(
+  db: D1Database,
+  config: SponsoredGlobalConfig,
+  auctionDate: string,
+  zoneId: SponsoredZoneId,
+  industryLower: string
+): Promise<{ ok: true } | { ok: false; code: string; error: string }> {
+  const tomorrowVn = getVietnamDateStr(1);
+  if (auctionDate < tomorrowVn) {
+    return {
+      ok: false,
+      code: 'AUCTION_DATE_CLOSED',
+      error: `Phiên đấu giá ngày ${auctionDate} đã đóng hoặc đã qua hạn nhận thầu (phải >= ${tomorrowVn}).`,
+    };
+  }
+  if (auctionDate === tomorrowVn && getVietnamTimeHHMM() >= config.auction_cutoff_hhmm_vn) {
+    return {
+      ok: false,
+      code: 'AUCTION_CUTOFF_PASSED',
+      error: `Đã quá giờ chốt thầu (${config.auction_cutoff_hhmm_vn} UTC+7) cho phiên đấu giá ngày ${auctionDate}.`,
+    };
+  }
+  const settlementKey = `${auctionDate}::${zoneId}::${industryLower}`;
+  const settledRow = await db
+    .prepare('SELECT status FROM sponsored_auction_settlements WHERE settlement_key = ? LIMIT 1')
+    .bind(settlementKey)
+    .first<{ status?: string }>()
+    .catch(() => null);
+  if (String(settledRow?.status || '').toUpperCase() === 'COMPLETED') {
+    return {
+      ok: false,
+      code: 'AUCTION_ALREADY_SETTLED',
+      error: `Phiên đấu giá ngày ${auctionDate} đã được chốt kết quả, không thể đặt hoặc nâng thầu thêm.`,
+    };
+  }
+  return { ok: true };
+}
+
 export function getVietnamDayIsoBounds(dateStr: string): { startsAt: string; endsAt: string } {
   // Convert VN midnight 00:00:00+07:00 -> UTC ISO
   const startUtcMs = Date.parse(`${dateStr}T00:00:00+07:00`);
@@ -1605,14 +1649,15 @@ async function countAdvertiserActiveOrPendingInZone(
   zoneId: SponsoredZoneId,
   targetIndustryId: string
 ): Promise<number> {
+  const normalizedIndustry = String(targetIndustryId || '').toLowerCase();
   const row = await db
     .prepare(
       `SELECT COUNT(*) AS cnt FROM sponsored_campaigns
-       WHERE owner_member_id = ? AND zone_id = ? AND target_industry_id = ?
+       WHERE owner_member_id = ? AND zone_id = ? AND LOWER(COALESCE(target_industry_id, '')) = ?
          AND status IN ('ACTIVE', 'SCHEDULED', 'PAUSED_OOS')
          AND moderation_status IN ('APPROVED', 'PENDING_REVIEW')`
     )
-    .bind(ownerMemberId, zoneId, targetIndustryId)
+    .bind(ownerMemberId, zoneId, normalizedIndustry)
     .first<{ cnt?: number }>();
   return Number(row?.cnt || 0);
 }
@@ -1624,17 +1669,18 @@ async function getZoneOccupancyForWindow(
   windowStartIso: string,
   windowEndIso: string
 ): Promise<{ totalOccupied: number; byAdvertiser: Map<string, number> }> {
+  const normalizedIndustry = String(targetIndustryId || '').toLowerCase();
   const res = await db
     .prepare(
       `SELECT owner_member_id
        FROM sponsored_campaigns
-       WHERE zone_id = ? AND target_industry_id = ?
+       WHERE zone_id = ? AND LOWER(COALESCE(target_industry_id, '')) = ?
          AND status IN ('ACTIVE', 'PAUSED_OOS')
          AND moderation_status = 'APPROVED'
          AND (starts_at IS NULL OR starts_at < ?)
          AND (ends_at IS NULL OR ends_at > ?)`
     )
-    .bind(zoneId, targetIndustryId, windowEndIso, windowStartIso)
+    .bind(zoneId, normalizedIndustry, windowEndIso, windowStartIso)
     .all<{ owner_member_id?: string }>();
   const byAdvertiser = new Map<string, number>();
   let totalOccupied = 0;
@@ -1736,15 +1782,16 @@ export async function purchaseFixedSponsoredSlot(params: {
 }): Promise<{ ok: true; campaign: any; balanceAfter: number; replayed?: boolean } | { ok: false; code: string; error: string }> {
   await ensureSponsoredHardeningTables(params.db);
   const cleanIdem = sanitizeText(params.idempotencyKey || '', 80);
-  if (cleanIdem) {
+  const scopedPurchaseOpId = cleanIdem ? `op_idem_${params.memberId}_${cleanIdem}` : '';
+  if (scopedPurchaseOpId) {
     const existingOp = await params.db
       .prepare('SELECT ref_id, status FROM sponsored_financial_ops WHERE id = ? LIMIT 1')
-      .bind(`op_idem_${cleanIdem}`)
+      .bind(scopedPurchaseOpId)
       .first<{ ref_id?: string; status?: string }>();
     if (existingOp?.status === 'COMPLETED' && existingOp.ref_id) {
       const existingCamp = await params.db
-        .prepare('SELECT * FROM sponsored_campaigns WHERE id = ? LIMIT 1')
-        .bind(existingOp.ref_id)
+        .prepare('SELECT * FROM sponsored_campaigns WHERE id = ? AND owner_member_id = ? LIMIT 1')
+        .bind(existingOp.ref_id, params.memberId)
         .first<any>();
       if (existingCamp) {
         const balRow = await params.db
@@ -1772,7 +1819,7 @@ export async function purchaseFixedSponsoredSlot(params: {
   }
 
   const days = VALID_PACKAGE_DAYS.includes(params.durationDays as any) ? params.durationDays : 1;
-  const industry = params.zoneId === 'CATEGORY_SEARCH_TOP' ? sanitizeText(params.targetIndustryId || '', 60) : '';
+  const industry = params.zoneId === 'CATEGORY_SEARCH_TOP' ? sanitizeText(params.targetIndustryId || '', 60).toLowerCase() : '';
 
   let sellerId: string | null = null;
   let productId: string | null = null;
@@ -1867,7 +1914,7 @@ export async function purchaseFixedSponsoredSlot(params: {
   }
 
   const campaignId = generateId('spcmp');
-  const opId = cleanIdem ? `op_idem_${cleanIdem}` : `op_pur_${campaignId}`;
+  const opId = scopedPurchaseOpId || `op_pur_${campaignId}`;
   const walletSource: SponsoredWalletSource =
     params.advertiserType === 'EXTERNAL_PARTNER' ? 'MEMBER_CORE' : params.walletSource;
 
@@ -1903,11 +1950,11 @@ export async function purchaseFixedSponsoredSlot(params: {
         `UPDATE sponsored_financial_ops
          SET status = CASE
            WHEN (SELECT COUNT(*) FROM sponsored_campaigns
-                 WHERE owner_member_id = ? AND zone_id = ? AND target_industry_id = ?
+                 WHERE owner_member_id = ? AND zone_id = ? AND LOWER(COALESCE(target_industry_id, '')) = ?
                    AND status IN ('ACTIVE', 'SCHEDULED', 'PAUSED_OOS')
                    AND moderation_status IN ('APPROVED', 'PENDING_REVIEW')) < ?
             AND (SELECT COUNT(*) FROM sponsored_campaigns
-                 WHERE zone_id = ? AND target_industry_id = ?
+                 WHERE zone_id = ? AND LOWER(COALESCE(target_industry_id, '')) = ?
                    AND status IN ('ACTIVE', 'PAUSED_OOS')
                    AND moderation_status = 'APPROVED'
                    AND (starts_at IS NULL OR starts_at < ?)
@@ -2073,15 +2120,16 @@ export async function placeOrRaiseAuctionBid(params: {
 > {
   await ensureSponsoredHardeningTables(params.db);
   const cleanIdem = sanitizeText(params.idempotencyKey || '', 80);
-  if (cleanIdem) {
+  const scopedBidOpId = cleanIdem ? `op_bid_idem_${params.memberId}_${cleanIdem}` : '';
+  if (scopedBidOpId) {
     const existingOp = await params.db
       .prepare('SELECT ref_id, status FROM sponsored_financial_ops WHERE id = ? LIMIT 1')
-      .bind(`op_bid_idem_${cleanIdem}`)
+      .bind(scopedBidOpId)
       .first<{ ref_id?: string; status?: string }>();
     if (existingOp?.status === 'COMPLETED' && existingOp.ref_id) {
       const existingBid = await params.db
-        .prepare('SELECT * FROM sponsored_auction_bids WHERE id = ? LIMIT 1')
-        .bind(existingOp.ref_id)
+        .prepare('SELECT * FROM sponsored_auction_bids WHERE id = ? AND owner_member_id = ? LIMIT 1')
+        .bind(existingOp.ref_id, params.memberId)
         .first<any>();
       if (existingBid) {
         const existingCamp = await params.db
@@ -2109,31 +2157,11 @@ export async function placeOrRaiseAuctionBid(params: {
   if (!config.enabled) {
     return { ok: false, code: 'SYSTEM_DISABLED', error: 'Hệ thống Slot Tài Trợ đang tạm đóng.' };
   }
-  const zone = await getSponsoredZone(params.db, params.zoneId);
-  if (!zone || !zone.enabled) {
-    return { ok: false, code: 'ZONE_DISABLED', error: 'Khu vực này chưa mở bán.' };
-  }
-  if (zone.sale_mode === 'FIXED_ONLY') {
-    return { ok: false, code: 'FIXED_ONLY_ZONE', error: 'Khu vực này hiện chỉ hỗ trợ Mua Ngay gói cố định.' };
-  }
 
   const bidAmount = Math.round(Number(params.bidAmountCore) || 0);
-  if (bidAmount < zone.auction_floor_core) {
-    return {
-      ok: false,
-      code: 'BELOW_FLOOR',
-      error: `Mức thầu tối thiểu (giá sàn) là ${zone.auction_floor_core.toLocaleString('vi-VN')} Core/ngày.`,
-    };
-  }
-
-  const auctionDate =
-    params.auctionDate && /^\d{4}-\d{2}-\d{2}$/.test(params.auctionDate)
-      ? params.auctionDate
-      : getVietnamDateStr(1);
-  const industry = params.zoneId === 'CATEGORY_SEARCH_TOP' ? sanitizeText(params.targetIndustryId || '', 60) : '';
   const nowIso = new Date().toISOString();
 
-  // Case A: Raising an existing HELD bid (delta escrow hold only!)
+  // Case A: Raising an existing HELD bid (MUST validate against existing.zone_id, cutoff, & settlement lock!)
   if (params.existingBidId) {
     const existing = await params.db
       .prepare('SELECT * FROM sponsored_auction_bids WHERE id = ? AND owner_member_id = ? AND hold_status = ? LIMIT 1')
@@ -2142,16 +2170,47 @@ export async function placeOrRaiseAuctionBid(params: {
     if (!existing) {
       return { ok: false, code: 'BID_NOT_FOUND', error: 'Không tìm thấy lượt đặt thầu đang chờ chốt để nâng giá.' };
     }
+    if (params.zoneId && params.zoneId !== existing.zone_id) {
+      return {
+        ok: false,
+        code: 'ZONE_MISMATCH',
+        error: 'Khu vực quảng cáo của lượt đặt thầu không khớp với yêu cầu nâng giá.',
+      };
+    }
+    const existingZone = await getSponsoredZone(params.db, existing.zone_id as SponsoredZoneId);
+    if (!existingZone || !existingZone.enabled) {
+      return { ok: false, code: 'ZONE_DISABLED', error: 'Khu vực này chưa mở bán.' };
+    }
+    if (existingZone.sale_mode === 'FIXED_ONLY') {
+      return { ok: false, code: 'FIXED_ONLY_ZONE', error: 'Khu vực này hiện chỉ hỗ trợ Mua Ngay gói cố định.' };
+    }
+    const existingIndustryLower = String(existing.target_industry_id || '').toLowerCase();
+    const windowCheckA = await checkAuctionBiddingWindowOpen(
+      params.db,
+      config,
+      String(existing.auction_date || ''),
+      existing.zone_id as SponsoredZoneId,
+      existingIndustryLower
+    );
+    if (!windowCheckA.ok) return windowCheckA;
+    if (bidAmount < existingZone.auction_floor_core) {
+      return {
+        ok: false,
+        code: 'BELOW_FLOOR',
+        error: `Mức thầu tối thiểu (giá sàn) là ${existingZone.auction_floor_core.toLocaleString('vi-VN')} Core/ngày.`,
+      };
+    }
+
     const oldBid = Number(existing.bid_amount_core || 0);
     const delta = bidAmount - oldBid;
-    if (delta < zone.min_bid_step_core) {
+    if (delta < existingZone.min_bid_step_core) {
       return {
         ok: false,
         code: 'MIN_STEP_REQUIRED',
-        error: `Nâng thầu cần tăng tối thiểu ${zone.min_bid_step_core.toLocaleString('vi-VN')} Core (mức mới >= ${(oldBid + zone.min_bid_step_core).toLocaleString('vi-VN')} Core).`,
+        error: `Nâng thầu cần tăng tối thiểu ${existingZone.min_bid_step_core.toLocaleString('vi-VN')} Core (mức mới >= ${(oldBid + existingZone.min_bid_step_core).toLocaleString('vi-VN')} Core).`,
       };
     }
-    const raiseOpId = cleanIdem ? `op_bid_idem_${cleanIdem}` : `op_bid_raise_${existing.id}_${bidAmount}`;
+    const raiseOpId = scopedBidOpId || `op_bid_raise_${existing.id}_${bidAmount}`;
     const debitPrep = await prepareAtomicDebitParts({
       db: params.db,
       opId: raiseOpId,
@@ -2206,10 +2265,10 @@ export async function placeOrRaiseAuctionBid(params: {
     const rankRow = await params.db
       .prepare(
         `SELECT COUNT(*) AS higher_cnt FROM sponsored_auction_bids
-         WHERE auction_date = ? AND zone_id = ? AND target_industry_id = ? AND hold_status = 'HELD'
+         WHERE auction_date = ? AND zone_id = ? AND LOWER(COALESCE(target_industry_id, '')) = ? AND hold_status = 'HELD'
            AND (bid_amount_core > ? OR (bid_amount_core = ? AND created_at < ?))`
       )
-      .bind(existing.auction_date, existing.zone_id, existing.target_industry_id, bidAmount, bidAmount, existing.created_at)
+      .bind(existing.auction_date, existing.zone_id, existingIndustryLower, bidAmount, bidAmount, existing.created_at)
       .first<{ higher_cnt?: number }>();
     const updatedBid = await params.db.prepare('SELECT * FROM sponsored_auction_bids WHERE id = ?').bind(existing.id).first<any>();
     const updatedCamp = await params.db.prepare('SELECT * FROM sponsored_campaigns WHERE id = ?').bind(existing.campaign_id).first<any>();
@@ -2218,17 +2277,40 @@ export async function placeOrRaiseAuctionBid(params: {
       bid: updatedBid,
       campaign: updatedCamp,
       projectedRank: Number(rankRow?.higher_cnt || 0) + 1,
-      maxSlots: zone.max_slots,
+      maxSlots: existingZone.max_slots,
       balanceAfter: debitPrep.balanceAfter,
     };
   }
 
   // Case B: New daily auction bid
+  const zone = await getSponsoredZone(params.db, params.zoneId);
+  if (!zone || !zone.enabled) {
+    return { ok: false, code: 'ZONE_DISABLED', error: 'Khu vực này chưa mở bán.' };
+  }
+  if (zone.sale_mode === 'FIXED_ONLY') {
+    return { ok: false, code: 'FIXED_ONLY_ZONE', error: 'Khu vực này hiện chỉ hỗ trợ Mua Ngay gói cố định.' };
+  }
+  if (bidAmount < zone.auction_floor_core) {
+    return {
+      ok: false,
+      code: 'BELOW_FLOOR',
+      error: `Mức thầu tối thiểu (giá sàn) là ${zone.auction_floor_core.toLocaleString('vi-VN')} Core/ngày.`,
+    };
+  }
+
+  const auctionDate =
+    params.auctionDate && /^\d{4}-\d{2}-\d{2}$/.test(params.auctionDate)
+      ? params.auctionDate
+      : getVietnamDateStr(1);
+  const industry = params.zoneId === 'CATEGORY_SEARCH_TOP' ? sanitizeText(params.targetIndustryId || '', 60).toLowerCase() : '';
+  const windowCheckB = await checkAuctionBiddingWindowOpen(params.db, config, auctionDate, params.zoneId, industry);
+  if (!windowCheckB.ok) return windowCheckB;
+
   // Check anti-monopoly cap in this auction date + zone
   const ownBidsRow = await params.db
     .prepare(
       `SELECT COUNT(*) AS cnt FROM sponsored_auction_bids
-       WHERE auction_date = ? AND zone_id = ? AND target_industry_id = ? AND owner_member_id = ? AND hold_status = 'HELD'`
+       WHERE auction_date = ? AND zone_id = ? AND LOWER(COALESCE(target_industry_id, '')) = ? AND owner_member_id = ? AND hold_status = 'HELD'`
     )
     .bind(auctionDate, params.zoneId, industry, params.memberId)
     .first<{ cnt?: number }>();
@@ -2290,7 +2372,7 @@ export async function placeOrRaiseAuctionBid(params: {
 
   const campaignId = generateId('spauc');
   const bidId = generateId('spbid');
-  const bidOpId = cleanIdem ? `op_bid_idem_${cleanIdem}` : `op_bid_${bidId}`;
+  const bidOpId = scopedBidOpId || `op_bid_${bidId}`;
   const walletSource: SponsoredWalletSource =
     params.advertiserType === 'EXTERNAL_PARTNER' ? 'MEMBER_CORE' : params.walletSource;
 
@@ -2320,7 +2402,7 @@ export async function placeOrRaiseAuctionBid(params: {
           `UPDATE sponsored_financial_ops
            SET status = CASE
              WHEN (SELECT COUNT(*) FROM sponsored_auction_bids
-                   WHERE auction_date = ? AND zone_id = ? AND target_industry_id = ? AND owner_member_id = ? AND hold_status = 'HELD') < ?
+                   WHERE auction_date = ? AND zone_id = ? AND LOWER(COALESCE(target_industry_id, '')) = ? AND owner_member_id = ? AND hold_status = 'HELD') < ?
              THEN 'PENDING'
              ELSE NULL
            END
@@ -2387,7 +2469,7 @@ export async function placeOrRaiseAuctionBid(params: {
   const rankRow = await params.db
     .prepare(
       `SELECT COUNT(*) AS higher_cnt FROM sponsored_auction_bids
-       WHERE auction_date = ? AND zone_id = ? AND target_industry_id = ? AND hold_status = 'HELD'
+       WHERE auction_date = ? AND zone_id = ? AND LOWER(COALESCE(target_industry_id, '')) = ? AND hold_status = 'HELD'
          AND (bid_amount_core > ? OR (bid_amount_core = ? AND created_at < ?))`
     )
     .bind(auctionDate, params.zoneId, industry, bidAmount, bidAmount, nowIso)
@@ -2544,17 +2626,17 @@ export async function settleDailyAuctions(
 
   const groups = new Map<string, any[]>();
   for (const row of heldBidsRes.results || []) {
-    const gKey = `${row.zone_id}::${row.target_industry_id || ''}`;
+    const gKey = `${row.zone_id}::${String(row.target_industry_id || '').toLowerCase()}`;
     if (!groups.has(gKey)) groups.set(gKey, []);
     groups.get(gKey)!.push(row);
   }
 
   for (const [gKey, bids] of groups.entries()) {
     const zoneId = bids[0].zone_id as SponsoredZoneId;
-    const industryId = String(bids[0].target_industry_id || '');
+    const industryId = String(bids[0].target_industry_id || '').toLowerCase();
     const settlementKey = `${auctionDate}::${gKey}`;
 
-    // Acquire exclusive per-group settlement lease (prevents concurrent Cron + Admin settle overlap)
+    // Acquire exclusive per-group settlement lease (prevents concurrent Cron + Admin settle overlap and blocks COMPLETED re-claim)
     await db
       .prepare(
         `INSERT OR IGNORE INTO sponsored_auction_settlements (
@@ -2570,6 +2652,7 @@ export async function settleDailyAuctions(
         `UPDATE sponsored_auction_settlements
          SET status = 'LOCKED', lease_token = ?, lease_expires_at = ?, updated_at = ?
          WHERE settlement_key = ?
+           AND status != 'COMPLETED'
            AND (lease_token = ? OR status = 'PARTIAL_RETRY' OR lease_expires_at <= ?)`
       )
       .bind(leaseToken, leaseExpiresAt, nowIso, settlementKey, leaseToken, nowIso)
@@ -2624,7 +2707,7 @@ export async function settleDailyAuctions(
                  SET status = CASE
                    WHEN EXISTS (SELECT 1 FROM sponsored_auction_bids WHERE id = ? AND hold_status = 'HELD')
                     AND (SELECT COUNT(*) FROM sponsored_campaigns
-                         WHERE zone_id = ? AND target_industry_id = ?
+                         WHERE zone_id = ? AND LOWER(COALESCE(target_industry_id, '')) = ?
                            AND status IN ('ACTIVE', 'PAUSED_OOS') AND moderation_status = 'APPROVED'
                            AND (starts_at IS NULL OR starts_at < ?) AND (ends_at IS NULL OR ends_at > ?)) < ?
                    THEN 'COMPLETED'
@@ -2856,7 +2939,7 @@ export async function syncOosPauseAndAutoRenew(db: D1Database): Promise<{
                     `UPDATE sponsored_financial_ops
                      SET status = CASE
                        WHEN (SELECT COUNT(*) FROM sponsored_campaigns
-                             WHERE id != ? AND zone_id = ? AND target_industry_id = ?
+                             WHERE id != ? AND zone_id = ? AND LOWER(COALESCE(target_industry_id, '')) = ?
                                AND status IN ('ACTIVE', 'PAUSED_OOS') AND moderation_status = 'APPROVED'
                                AND (starts_at IS NULL OR starts_at < ?) AND (ends_at IS NULL OR ends_at > ?)) < ?
                        THEN 'PENDING'
@@ -2864,7 +2947,7 @@ export async function syncOosPauseAndAutoRenew(db: D1Database): Promise<{
                      END
                      WHERE id = ?`
                   )
-                  .bind(camp.id, camp.zone_id, String(camp.target_industry_id || ''), newEnd, nowIso, zone.max_slots, renewOpId),
+                  .bind(camp.id, camp.zone_id, String(camp.target_industry_id || '').toLowerCase(), newEnd, nowIso, zone.max_slots, renewOpId),
                 db
                   .prepare(
                     `UPDATE sponsored_campaigns
@@ -2997,6 +3080,12 @@ export async function adminReviewCampaign(params: {
     .bind(params.campaignId)
     .first<any>();
   if (!camp) return { ok: false, error: 'Không tìm thấy chiến dịch quảng cáo.' };
+  if (camp.moderation_status !== 'PENDING_REVIEW' || camp.status !== 'SCHEDULED') {
+    return {
+      ok: false,
+      error: `Chiến dịch này đang ở trạng thái ${camp.status} (${camp.moderation_status}), chỉ được duyệt/từ chối chiến dịch PENDING_REVIEW + SCHEDULED.`,
+    };
+  }
   const nowIso = new Date().toISOString();
   const cleanNote = sanitizeText(params.note || '', 240);
 
@@ -3009,26 +3098,98 @@ export async function adminReviewCampaign(params: {
       camp.purchase_mode === 'AUCTION'
         ? camp.ends_at
         : new Date(Date.now() + durationDays * 86400 * 1000).toISOString();
+    const industryLower = String(camp.target_industry_id || '').toLowerCase();
 
-    await params.db
-      .prepare(
-        `UPDATE sponsored_campaigns
-         SET moderation_status = 'APPROVED', status = ?, starts_at = ?, ends_at = ?,
-             ai_review_note = CASE WHEN ? != '' THEN ? ELSE ai_review_note END, updated_at = ?
-         WHERE id = ?`
-      )
-      .bind(newStatus, startsAt, endsAt, cleanNote, cleanNote, nowIso, camp.id)
-      .run();
+    let zoneMaxSlots = 0;
+    if (newStatus === 'ACTIVE') {
+      const zone = await getSponsoredZone(params.db, camp.zone_id as SponsoredZoneId);
+      if (!zone) {
+        return { ok: false, error: 'Không tìm thấy thông tin khu vực quảng cáo.' };
+      }
+      zoneMaxSlots = zone.max_slots;
+      const occ = await getZoneOccupancyForWindow(
+        params.db,
+        camp.zone_id as SponsoredZoneId,
+        industryLower,
+        startsAt || nowIso,
+        endsAt || nowIso
+      );
+      if (occ.totalOccupied >= zoneMaxSlots) {
+        return {
+          ok: false,
+          error: `Khu vực ${camp.zone_id} đã đủ ${zoneMaxSlots} slot hoạt động, không thể duyệt thêm chiến dịch ACTIVE.`,
+        };
+      }
+    }
+
+    const approveGuardStmt =
+      newStatus === 'ACTIVE'
+        ? params.db
+            .prepare(
+              `SELECT CASE
+                 WHEN EXISTS (
+                   SELECT 1 FROM sponsored_campaigns
+                   WHERE id = ? AND moderation_status = 'PENDING_REVIEW' AND status = 'SCHEDULED'
+                 )
+                 AND (
+                   SELECT COUNT(*) FROM sponsored_campaigns
+                   WHERE zone_id = ? AND LOWER(COALESCE(target_industry_id, '')) = ?
+                     AND status IN ('ACTIVE', 'PAUSED_OOS') AND moderation_status = 'APPROVED'
+                     AND (starts_at IS NULL OR starts_at < ?) AND (ends_at IS NULL OR ends_at > ?)
+                 ) < ?
+                 THEN 1
+                 ELSE json('{"bad_invariant')
+               END`
+            )
+            .bind(camp.id, camp.zone_id, industryLower, endsAt || nowIso, startsAt || nowIso, zoneMaxSlots)
+        : params.db
+            .prepare(
+              `SELECT CASE
+                 WHEN EXISTS (
+                   SELECT 1 FROM sponsored_campaigns
+                   WHERE id = ? AND moderation_status = 'PENDING_REVIEW' AND status = 'SCHEDULED'
+                 )
+                 THEN 1
+                 ELSE json('{"bad_invariant')
+               END`
+            )
+            .bind(camp.id);
+
+    const approveBatch: D1PreparedStatement[] = [
+      approveGuardStmt,
+      params.db
+        .prepare(
+          `UPDATE sponsored_campaigns
+           SET moderation_status = 'APPROVED', status = ?, starts_at = ?, ends_at = ?,
+               ai_review_note = CASE WHEN ? != '' THEN ? ELSE ai_review_note END, updated_at = ?
+           WHERE id = ? AND moderation_status = 'PENDING_REVIEW' AND status = 'SCHEDULED'`
+        )
+        .bind(newStatus, startsAt, endsAt, cleanNote, cleanNote, nowIso, camp.id),
+    ];
 
     if (params.addDomainToAllowlist !== false && camp.advertiser_type === 'EXTERNAL_PARTNER' && camp.ext_domain) {
-      await params.db
-        .prepare(
-          `INSERT INTO sponsored_external_domain_allowlist (domain, status, approved_by, note, created_at, updated_at)
-           VALUES (?, 'ALLOWED', ?, ?, ?, ?)
-           ON CONFLICT(domain) DO UPDATE SET status = 'ALLOWED', approved_by = excluded.approved_by, note = excluded.note, updated_at = excluded.updated_at`
-        )
-        .bind(camp.ext_domain, params.actor, cleanNote || 'Approved via campaign review', nowIso, nowIso)
-        .run();
+      approveBatch.push(
+        params.db
+          .prepare(
+            `INSERT INTO sponsored_external_domain_allowlist (domain, status, approved_by, note, created_at, updated_at)
+             VALUES (?, 'ALLOWED', ?, ?, ?, ?)
+             ON CONFLICT(domain) DO UPDATE SET status = 'ALLOWED', approved_by = excluded.approved_by, note = excluded.note, updated_at = excluded.updated_at`
+          )
+          .bind(camp.ext_domain, params.actor, cleanNote || 'Approved via campaign review', nowIso, nowIso)
+      );
+    }
+
+    try {
+      await params.db.batch(approveBatch);
+    } catch (approveErr: any) {
+      const msg = String(approveErr?.message || approveErr || '');
+      if (/malformed JSON/i.test(msg)) {
+        return {
+          ok: false,
+          error: 'Khu vực đã kín slot hoặc chiến dịch vừa đổi trạng thái trước khi duyệt.',
+        };
+      }
+      throw approveErr;
     }
 
     const updated = await params.db.prepare('SELECT * FROM sponsored_campaigns WHERE id = ?').bind(camp.id).first<any>();
@@ -3037,46 +3198,44 @@ export async function adminReviewCampaign(params: {
 
   // REJECT -> atomic 100% refund + ledger + status transition in ONE db.batch()
   let refunded = 0;
-  if (camp.status !== 'CANCELLED_REFUNDED' && camp.status !== 'FORFEITED_VIOLATION') {
-    const rejOpId = `op_reject_${camp.id}`;
-    const refRes = await executeAtomicRefundBatch({
-      db: params.db,
-      opId: rejOpId,
-      opType: 'REJECT_REFUND',
-      walletSource: camp.wallet_source as SponsoredWalletSource,
-      memberId: String(camp.owner_member_id),
-      sellerId: camp.seller_id ? String(camp.seller_id) : null,
-      amountCore: Number(camp.current_term_paid_core ?? camp.total_paid_core ?? 0),
-      refId: String(camp.id),
-      reason: `Hoàn trả 100% Core do từ chối duyệt quảng cáo (${cleanNote || 'Không đạt tiêu chuẩn'})`,
-      actor: params.actor,
-      nowIso,
-      preGuardStmt: params.db
+  const rejOpId = `op_reject_${camp.id}`;
+  const refRes = await executeAtomicRefundBatch({
+    db: params.db,
+    opId: rejOpId,
+    opType: 'REJECT_REFUND',
+    walletSource: camp.wallet_source as SponsoredWalletSource,
+    memberId: String(camp.owner_member_id),
+    sellerId: camp.seller_id ? String(camp.seller_id) : null,
+    amountCore: Number(camp.current_term_paid_core ?? camp.total_paid_core ?? 0),
+    refId: String(camp.id),
+    reason: `Hoàn trả 100% Core do từ chối duyệt quảng cáo (${cleanNote || 'Không đạt tiêu chuẩn'})`,
+    actor: params.actor,
+    nowIso,
+    preGuardStmt: params.db
+      .prepare(
+        `UPDATE sponsored_financial_ops
+         SET status = CASE WHEN EXISTS (SELECT 1 FROM sponsored_campaigns WHERE id = ? AND moderation_status = 'PENDING_REVIEW' AND status = 'SCHEDULED') THEN 'PENDING' ELSE NULL END
+         WHERE id = ?`
+      )
+      .bind(camp.id, rejOpId),
+    postStatusStmts: [
+      params.db
         .prepare(
-          `UPDATE sponsored_financial_ops
-           SET status = CASE WHEN EXISTS (SELECT 1 FROM sponsored_campaigns WHERE id = ? AND status NOT IN ('CANCELLED_REFUNDED', 'FORFEITED_VIOLATION')) THEN 'PENDING' ELSE NULL END
-           WHERE id = ?`
+          `UPDATE sponsored_campaigns
+           SET moderation_status = 'REJECTED', status = 'CANCELLED_REFUNDED',
+               ai_review_note = ?, auto_renew = 0, updated_at = ?
+           WHERE id = ? AND moderation_status = 'PENDING_REVIEW' AND status = 'SCHEDULED'`
         )
-        .bind(camp.id, rejOpId),
-      postStatusStmts: [
-        params.db
-          .prepare(
-            `UPDATE sponsored_campaigns
-             SET moderation_status = 'REJECTED', status = 'CANCELLED_REFUNDED',
-                 ai_review_note = ?, auto_renew = 0, updated_at = ?
-             WHERE id = ?`
-          )
-          .bind(cleanNote || 'Admin từ chối duyệt', nowIso, camp.id),
-        params.db
-          .prepare("UPDATE sponsored_auction_bids SET hold_status = 'CANCELLED', settled_at = ?, updated_at = ? WHERE campaign_id = ? AND hold_status = 'HELD'")
-          .bind(nowIso, nowIso, camp.id),
-      ],
-    });
-    if (!refRes.ok) {
-      return { ok: false, error: `Không thể hoàn tiền nguyên tử khi từ chối duyệt: ${refRes.error}` };
-    }
-    refunded = refRes.refunded;
+        .bind(cleanNote || 'Admin từ chối duyệt', nowIso, camp.id),
+      params.db
+        .prepare("UPDATE sponsored_auction_bids SET hold_status = 'CANCELLED', settled_at = ?, updated_at = ? WHERE campaign_id = ? AND hold_status = 'HELD'")
+        .bind(nowIso, nowIso, camp.id),
+    ],
+  });
+  if (!refRes.ok) {
+    return { ok: false, error: `Không thể hoàn tiền nguyên tử khi từ chối duyệt: ${refRes.error}` };
   }
+  refunded = refRes.refunded;
 
   const updated = await params.db.prepare('SELECT * FROM sponsored_campaigns WHERE id = ?').bind(camp.id).first<any>();
   return { ok: true, campaign: updated, refunded };
@@ -3219,7 +3378,7 @@ export async function adminGrantFreeSlot(params: {
 }): Promise<{ ok: true; campaign: any } | { ok: false; error: string }> {
   await ensureSponsoredHardeningTables(params.db);
   const days = Math.max(1, Math.min(90, Math.round(Number(params.durationDays) || 3)));
-  const industry = params.zoneId === 'CATEGORY_SEARCH_TOP' ? sanitizeText(params.targetIndustryId || '', 60) : '';
+  const industry = params.zoneId === 'CATEGORY_SEARCH_TOP' ? sanitizeText(params.targetIndustryId || '', 60).toLowerCase() : '';
   const now = new Date();
   const startsAt = now.toISOString();
   const endsAt = new Date(now.getTime() + days * 86400 * 1000).toISOString();
@@ -3340,6 +3499,7 @@ export async function getActiveSponsoredSlots(
       c.product_id, c.seller_id, c.ext_title_vi, c.ext_title_en, c.ext_desc_vi, c.ext_desc_en,
       c.ext_image_url, c.ext_target_url, c.ext_domain, c.starts_at, c.ends_at,
       COALESCE(c.needs_manual_forfeit, 0) AS needs_manual_forfeit,
+      dom.status AS ext_domain_status,
       s.slug AS seller_slug, s.name AS seller_name, s.avatar_url AS seller_avatar_url,
       s.reputation_score AS seller_reputation_score, s.status AS seller_status, s.fraud_banned AS seller_fraud_banned,
       r.risk_tier AS seller_risk_tier,
@@ -3349,6 +3509,7 @@ export async function getActiveSponsoredSlots(
     FROM sponsored_campaigns c
     LEFT JOIN sellers s ON s.id = c.seller_id AND s.deleted_at IS NULL
     LEFT JOIN shop_risk_assessments r ON r.seller_id = c.seller_id
+    LEFT JOIN sponsored_external_domain_allowlist dom ON LOWER(dom.domain) = LOWER(c.ext_domain)
     LEFT JOIN seller_products p ON p.id = c.product_id AND p.deleted_at IS NULL
     WHERE c.status = 'ACTIVE' AND c.moderation_status = 'APPROVED'
       AND COALESCE(c.needs_manual_forfeit, 0) = 0
@@ -3401,6 +3562,12 @@ export async function getActiveSponsoredSlots(
     if (empty[zId].length >= zCfg.max_slots) continue;
     if (Number(row.needs_manual_forfeit || 0) === 1) continue;
 
+    if (
+      row.advertiser_type === 'EXTERNAL_PARTNER' &&
+      String(row.ext_domain_status || '').toUpperCase() === 'BLOCKED'
+    ) {
+      continue;
+    }
     // Live safety guard: hide internal slots if seller suspended/fraud-banned, HIGH/BLOCKED risk, or product OOS/deleted
     if (row.advertiser_type === 'INTERNAL_SHOP') {
       if (

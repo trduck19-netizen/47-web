@@ -816,7 +816,7 @@ export async function settleSubscriptionCycleFromSepay(
     const txId = `ssptx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     await db
       .prepare(`
-        INSERT OR REPLACE INTO seller_sepay_transactions (
+        INSERT OR IGNORE INTO seller_sepay_transactions (
           id, seller_id, sepay_tx_id, gateway, account_number, amount_in, transaction_content,
           matched_order_id, buyer_member_id, status, exception_code, fee_charged_core, seller_resolution_note, created_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
@@ -917,7 +917,6 @@ export async function settleSubscriptionCycleFromSepay(
   const intervalH = Math.max(1, Number(cycle.interval_hours || 24));
   const nowMs = Date.now();
   const cycleEndMs = Date.parse(cycle.period_end || nowIso);
-  const subEndMs = Date.parse(cycle.current_period_end || nowIso);
 
   const remainingRes = await db
     .prepare(`
@@ -930,22 +929,41 @@ export async function settleSubscriptionCycleFromSepay(
     .all<any>();
   const remainingUnpaid = remainingRes?.results || [];
 
+  const maxCycleRow = await db
+    .prepare('SELECT MAX(period_end) AS max_end FROM seller_billing_cycles WHERE subscription_id = ?')
+    .bind(cycle.subscription_id)
+    .first<{ max_end?: string | null }>()
+    .catch(() => null);
+
+  const pickLatestIso = (...isos: Array<string | null | undefined>): string => {
+    let bestMs = -Infinity;
+    let bestIso = '';
+    for (const candidate of isos) {
+      if (!candidate) continue;
+      const ms = Date.parse(candidate);
+      if (Number.isFinite(ms) && ms > bestMs) {
+        bestMs = ms;
+        bestIso = candidate;
+      }
+    }
+    return bestIso || nowIso;
+  };
+
   let nextStatus = 'ACTIVE';
   let nextPeriodStart = cycle.period_start || nowIso;
-  let nextPeriodEnd = cycle.period_end || addHoursIso(nowIso, intervalH);
+  let nextPeriodEnd = pickLatestIso(cycle.current_period_end, cycle.period_end, maxCycleRow?.max_end);
   let nextDueAt = nextPeriodEnd;
   let nextOverdueSince: string | null = null;
   let nextCutAckAt: string | null = null;
   let shouldEmitResumed = wasCut;
 
   if (remainingUnpaid.length > 0) {
-    // Customer paid an older cycle (late memo) while newer PENDING/OVERDUE cycles still exist:
-    // MUST anchor next_due_at & period to the oldest remaining unpaid cycle so displayed deadline
-    // matches what evaluateAndSweepBillingState enforces (never push past active PENDING/OVERDUE cycle).
+    // Customer paid a later cycle out of order while older PENDING/OVERDUE cycles remain:
+    // anchor next_due_at to the oldest unpaid cycle, but NEVER regress current_period_end backward!
     const oldestRemaining = remainingUnpaid[0];
     nextPeriodStart = oldestRemaining.period_start || nextPeriodStart;
-    nextPeriodEnd = oldestRemaining.period_end || nextPeriodEnd;
-    nextDueAt = oldestRemaining.due_at || nextPeriodEnd;
+    nextPeriodEnd = pickLatestIso(cycle.current_period_end, cycle.period_end, maxCycleRow?.max_end);
+    nextDueAt = oldestRemaining.due_at || oldestRemaining.period_end || nextPeriodEnd;
 
     const remainingOverdueCount = remainingUnpaid.filter((r: any) => r.status === 'OVERDUE').length;
     const sellerSettings = await getSellerBillingAlertSettings(db, input.sellerId);
@@ -969,17 +987,22 @@ export async function settleSubscriptionCycleFromSepay(
       shouldEmitResumed = wasCut;
     }
   } else {
-    if (wasCut || (Number.isFinite(cycleEndMs) && nowMs > cycleEndMs && cycle.billing_mode !== 'POSTPAID_DAILY')) {
+    if (wasCut && cycle.billing_mode === 'POSTPAID_DAILY') {
+      // POSTPAID_DAILY service restarted right at nowIso: begin a fresh billable cycle immediately (no free day!)
+      nextPeriodStart = nowIso;
+      nextPeriodEnd = nowIso;
+      nextDueAt = addHoursIso(nowIso, intervalH);
+    } else if (wasCut || (Number.isFinite(cycleEndMs) && nowMs > cycleEndMs && cycle.billing_mode !== 'POSTPAID_DAILY')) {
       nextPeriodStart = nowIso;
       nextPeriodEnd = addHoursIso(nowIso, intervalH);
-    } else if (Number.isFinite(subEndMs) && Number.isFinite(cycleEndMs) && subEndMs > cycleEndMs) {
-      nextPeriodEnd = cycle.current_period_end;
+      nextDueAt = nextPeriodEnd;
+    } else {
+      nextPeriodEnd = pickLatestIso(cycle.current_period_end, cycle.period_end, maxCycleRow?.max_end);
+      nextDueAt =
+        cycle.billing_mode === 'POSTPAID_DAILY'
+          ? addHoursIso(nextPeriodEnd, intervalH)
+          : nextPeriodEnd;
     }
-
-    nextDueAt =
-      cycle.billing_mode === 'POSTPAID_DAILY'
-        ? addHoursIso(wasCut ? nowIso : nextPeriodEnd, intervalH)
-        : nextPeriodEnd;
   }
 
   await db
@@ -1149,13 +1172,23 @@ async function tryVerifyCycleViaSellerApiToken(
       continue;
     }
 
+    const candidateTxId = String(tx.id || `api_${Date.now()}`);
+    const alreadySeenTx = await db
+      .prepare('SELECT id FROM seller_sepay_transactions WHERE seller_id = ? AND sepay_tx_id = ? LIMIT 1')
+      .bind(sellerId, candidateTxId)
+      .first<{ id?: string }>()
+      .catch(() => null);
+    if (alreadySeenTx?.id) {
+      continue;
+    }
+
     const settled = await settleSubscriptionCycleFromSepay(
       db,
       env,
       cfg,
       {
         sellerId,
-        sepayTxId: String(tx.id || `api_${Date.now()}`),
+        sepayTxId: candidateTxId,
         gateway: String(tx.gateway || cfg.bank_name || 'SEPAY_API'),
         accountNumber: String(tx.accountNumber || cfg.account_number || ''),
         amount: amountIn,
@@ -1309,16 +1342,30 @@ export async function evaluateAndSweepBillingState(
         .bind(sub.id)
         .first<any>();
 
-      const nextDueMs = Date.parse(sub.next_due_at);
       const remindLeadMs = Math.max(5, Number(sub.remind_before_minutes || 120)) * 60 * 1000;
       const graceMs = Math.max(5, Number(sub.grace_minutes || 60)) * 60 * 1000;
 
       // 2. Ensure upcoming/current due cycle invoice exists (concurrency-safe via UNIQUE indexes)
-      const currentSubEndMs = Date.parse(sub.current_period_end);
+      // Anchor exclusively from MAX(period_end) across all existing cycles + sub.current_period_end (never regress backward!)
+      const maxCycleEndRow = await db
+        .prepare('SELECT MAX(period_end) AS max_end FROM seller_billing_cycles WHERE subscription_id = ?')
+        .bind(sub.id)
+        .first<{ max_end?: string | null }>()
+        .catch(() => null);
+      let effectivePeriodEnd = sub.current_period_end || nowIso;
+      let effectiveEndMs = Date.parse(effectivePeriodEnd);
+      for (const cand of [maxCycleEndRow?.max_end, latestCycle?.period_end]) {
+        if (!cand) continue;
+        const candMs = Date.parse(cand);
+        if (Number.isFinite(candMs) && (!Number.isFinite(effectiveEndMs) || candMs > effectiveEndMs)) {
+          effectivePeriodEnd = cand;
+          effectiveEndMs = candMs;
+        }
+      }
       const shouldMintNextCycle =
         sub.billing_mode === 'POSTPAID_DAILY'
-          ? (Number.isFinite(currentSubEndMs) && nowMs >= currentSubEndMs) || (Number.isFinite(nextDueMs) && nowMs >= nextDueMs - remindLeadMs)
-          : Number.isFinite(nextDueMs) && nowMs >= nextDueMs - remindLeadMs;
+          ? Number.isFinite(effectiveEndMs) && nowMs >= effectiveEndMs
+          : Number.isFinite(effectiveEndMs) && nowMs >= effectiveEndMs - remindLeadMs;
 
       let activePendingCycle = latestCycle && latestCycle.status === 'PENDING' ? latestCycle : null;
       if (!activePendingCycle) {
@@ -1331,9 +1378,9 @@ export async function evaluateAndSweepBillingState(
       if (!activePendingCycle && shouldMintNextCycle) {
         const nextNo = Number(latestCycle?.cycle_no || 0) + 1;
         const intervalH = Math.max(1, Number(sub.interval_hours || 24));
-        const pStart = sub.current_period_end || nowIso;
+        const pStart = effectivePeriodEnd || nowIso;
         const pEnd = addHoursIso(pStart, intervalH);
-        const newDueAt = sub.billing_mode === 'POSTPAID_DAILY' ? pEnd : sub.next_due_at;
+        const newDueAt = sub.billing_mode === 'POSTPAID_DAILY' ? pEnd : pStart;
         const newCycId = generateId('cyc');
         const newMemo = generateCycleMemoCode();
 
@@ -2373,24 +2420,44 @@ export async function adminSetBillingSubscriptionStatus(
 
   if (nextStatus === 'ACTIVE') {
     const existingDueMs = Date.parse(existing.next_due_at || '');
+    const existingPeriodEndMs = Date.parse(existing.current_period_end || '');
     const intervalH = Math.max(1, Number(existing.interval_hours || 24));
-    const nextEnd = Number.isFinite(existingDueMs) && existingDueMs > Date.now()
-      ? existing.next_due_at
-      : addHoursIso(nowIso, intervalH);
-    await db
-      .prepare(`
-        UPDATE seller_billing_subscriptions
-        SET status = 'ACTIVE',
-            current_period_end = CASE WHEN ? > current_period_end THEN ? ELSE current_period_end END,
-            next_due_at = ?,
-            overdue_since = NULL,
-            shop_cut_acknowledged_at = NULL,
-            shop_note = COALESCE(NULLIF(?, ''), shop_note),
-            updated_at = ?
-        WHERE id = ? AND status = 'PAUSED'
-      `)
-      .bind(nextEnd, nextEnd, nextEnd, cleanNote, nowIso, subscriptionId)
-      .run();
+    const isPostpaid = String(existing.billing_mode || '').toUpperCase() === 'POSTPAID_DAILY';
+    const nextEnd =
+      Number.isFinite(existingDueMs) && existingDueMs > Date.now()
+        ? existing.next_due_at
+        : addHoursIso(nowIso, intervalH);
+    const reactivatedPeriodEnd = isPostpaid
+      ? Number.isFinite(existingPeriodEndMs) && existingPeriodEndMs > Date.now()
+        ? existing.current_period_end
+        : nowIso
+      : Number.isFinite(existingPeriodEndMs) && existingPeriodEndMs > Date.parse(nextEnd)
+        ? existing.current_period_end
+        : nextEnd;
+
+    await db.batch([
+      db
+        .prepare(`
+          UPDATE seller_billing_cycles
+          SET status = 'WAIVED', updated_at = ?
+          WHERE subscription_id = ?
+            AND (status = 'OVERDUE' OR (status = 'PENDING' AND due_at <= ?))
+        `)
+        .bind(nowIso, subscriptionId, nowIso),
+      db
+        .prepare(`
+          UPDATE seller_billing_subscriptions
+          SET status = 'ACTIVE',
+              current_period_end = ?,
+              next_due_at = ?,
+              overdue_since = NULL,
+              shop_cut_acknowledged_at = NULL,
+              shop_note = COALESCE(NULLIF(?, ''), shop_note),
+              updated_at = ?
+          WHERE id = ? AND status = 'PAUSED'
+        `)
+        .bind(reactivatedPeriodEnd, nextEnd, cleanNote, nowIso, subscriptionId),
+    ]);
   } else {
     await db
       .prepare(`

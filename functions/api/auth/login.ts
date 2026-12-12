@@ -153,22 +153,40 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Helper to record failed attempt in D1
+    // Helper to record failed attempt atomically in D1 (no read-modify-write lost increments!)
     const recordFailedAttempt = async (actorId?: string, actorName?: string) => {
-      const currentAttempts = Number(rateLimitRow?.attempts) || 0;
-      const newAttempts = currentAttempts + 1;
-      const isNowLocked = newAttempts >= 5;
       const lockDurationMs = 15 * 60 * 1000;
-      const lockedUntil = isNowLocked ? nowMs + lockDurationMs : 0;
-
       await env.DB.prepare(`
         INSERT INTO ip_rate_limits (ip_address, action_type, attempts, locked_until, last_attempt)
-        VALUES (?, 'LOGIN', ?, ?, ?)
+        VALUES (?, 'LOGIN', 1, 0, ?)
         ON CONFLICT(ip_address, action_type) DO UPDATE SET
-          attempts = excluded.attempts,
-          locked_until = excluded.locked_until,
+          attempts = CASE
+            WHEN ip_rate_limits.locked_until > 0 AND ip_rate_limits.locked_until <= excluded.last_attempt
+            THEN 1
+            ELSE COALESCE(ip_rate_limits.attempts, 0) + 1
+          END,
+          locked_until = CASE
+            WHEN (
+              CASE
+                WHEN ip_rate_limits.locked_until > 0 AND ip_rate_limits.locked_until <= excluded.last_attempt
+                THEN 1
+                ELSE COALESCE(ip_rate_limits.attempts, 0) + 1
+              END
+            ) >= 5
+            THEN excluded.last_attempt + ?
+            ELSE 0
+          END,
           last_attempt = excluded.last_attempt
-      `).bind(clientIp, newAttempts, lockedUntil, nowMs).run().catch(() => {});
+      `).bind(clientIp, nowMs, lockDurationMs).run().catch(() => {});
+
+      const freshRateRow = await env.DB.prepare(
+        'SELECT attempts, locked_until FROM ip_rate_limits WHERE ip_address = ? AND action_type = ?'
+      ).bind(clientIp, 'LOGIN').first<{ attempts?: number; locked_until?: number }>().catch(() => null);
+
+      const newAttempts = freshRateRow
+        ? Math.max(1, Number(freshRateRow.attempts) || 1)
+        : (Number(rateLimitRow?.attempts) || 0) + 1;
+      const isNowLocked = Boolean(freshRateRow ? Number(freshRateRow.locked_until) > nowMs || newAttempts >= 5 : newAttempts >= 5);
 
       const logId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       await env.DB.prepare(`

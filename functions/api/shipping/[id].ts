@@ -4,6 +4,7 @@ import {
   checkOrderAccess,
   MONOTONIC_SHIPPING_RANK,
   resolveOrderForShipping,
+  SHIP_CREATE_OP_PREFIX,
   ShipmentCallerIdentity,
 } from '../../services/order_shipping_service';
 
@@ -301,6 +302,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     }
     if (
       (existingStatusUpper === 'CANCELLED' && newStatus !== 'CANCELLED') ||
+      (existingStatusUpper === 'RETURNED' && newStatus !== 'RETURNED') ||
       (nextRank !== undefined && curRank > nextRank && curRank >= MONOTONIC_SHIPPING_RANK.SHIPPING)
     ) {
       return new Response(
@@ -363,7 +365,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       `).bind(newStatus, JSON.stringify(timeline), nowIso, existing.id, prevUpdatedAt),
     ];
 
-    // Đồng bộ nguyên tử trong cùng 1 db.batch() sang bảng orders & seller_orders nếu đơn hàng giao thành công
+    // Đồng bộ nguyên tử trong cùng 1 db.batch() sang bảng orders, seller_orders & system_settings lease (DELIVERED / CANCELLED / RETURNED)
     if (newStatus === 'DELIVERED') {
       patchStmts.push(
         env.DB.prepare(`
@@ -373,7 +375,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
               updated_at = ?
           WHERE (id = ? OR order_code = ?)
             AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
-            AND COALESCE(UPPER(status), '') NOT IN ('REFUNDED', 'DISPUTED', 'REPORTED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'PENDING', 'PENDING_PAYMENT', 'FAILED')
+            AND COALESCE(UPPER(status), '') NOT IN ('REFUNDED', 'RETURNED', 'DISPUTED', 'REPORTED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'PENDING', 'PENDING_PAYMENT', 'FAILED')
             AND (COALESCE(UPPER(payment_status), '') = 'PAID' OR COALESCE(UPPER(status), '') IN ('PAID', 'PROCESSING', 'SHIPPING', 'HOLDING', 'DELIVERED', 'COMPLETED'))
         `).bind(nowIso, existing.order_id, existing.order_id, existing.tracking_code || ''),
         env.DB.prepare(`
@@ -384,6 +386,103 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
             AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
             AND (id = ? OR order_code = ? OR tracking_code = ?)
         `).bind(nowIso, existing.tracking_code || '', existing.order_id, existing.order_id, existing.tracking_code || '')
+      );
+    } else if (newStatus === 'CANCELLED') {
+      const orderMatchKey = String(existing.order_id || '').trim();
+      const waybillTrack = String(existing.tracking_code || '').trim();
+      if (waybillTrack) {
+        patchStmts.push(
+          env.DB.prepare(`
+            DELETE FROM system_settings
+            WHERE (
+              key = ?
+              OR key IN (
+                SELECT ? || id FROM seller_orders
+                WHERE tracking_code = ? OR (? != '' AND (id = ? OR order_code = ?))
+                UNION
+                SELECT ? || id FROM orders
+                WHERE tracking_code = ? OR (? != '' AND (id = ? OR order_code = ?))
+              )
+            )
+            AND json_extract(value, '$.tracking_code') = ?
+            AND COALESCE(UPPER(json_extract(value, '$.state')), '') NOT IN ('IN_FLIGHT', 'TIMEOUT_UNVERIFIED')
+          `).bind(
+            `${SHIP_CREATE_OP_PREFIX}${orderMatchKey}`,
+            SHIP_CREATE_OP_PREFIX,
+            waybillTrack,
+            orderMatchKey,
+            orderMatchKey,
+            orderMatchKey,
+            SHIP_CREATE_OP_PREFIX,
+            waybillTrack,
+            orderMatchKey,
+            orderMatchKey,
+            orderMatchKey,
+            waybillTrack
+          )
+        );
+      }
+      patchStmts.push(
+        env.DB.prepare(`
+          UPDATE orders
+          SET shipping_status = 'CANCELLED',
+              tracking_code = CASE WHEN tracking_code = ? THEN NULL ELSE tracking_code END,
+              status = CASE
+                WHEN COALESCE(UPPER(status), '') IN ('PAID', 'PROCESSING', 'SHIPPING') THEN 'PROCESSING'
+                ELSE status
+              END,
+              updated_at = ?
+          WHERE (id = ? OR order_code = ?)
+            AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
+            AND COALESCE(UPPER(shipping_status), '') != 'DELIVERED'
+            AND COALESCE(UPPER(status), '') NOT IN ('REFUNDED', 'RETURNED', 'COMPLETED', 'DELIVERED', 'DISPUTED', 'REPORTED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'PENDING', 'PENDING_PAYMENT', 'FAILED')
+        `).bind(waybillTrack, nowIso, existing.order_id, existing.order_id, waybillTrack),
+        env.DB.prepare(`
+          UPDATE seller_orders
+          SET status = CASE
+                WHEN status = 'SHIPPING' THEN 'PROCESSING'
+                ELSE status
+              END,
+              tracking_code = CASE WHEN tracking_code = ? THEN NULL ELSE tracking_code END,
+              updated_at = ?
+          WHERE product_type = 'physical'
+            AND status IN ('PAID', 'PROCESSING', 'SHIPPING')
+            AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
+            AND (tracking_code = ? OR (? != '' AND (id = ? OR order_code = ?)))
+        `).bind(waybillTrack, nowIso, waybillTrack, waybillTrack, orderMatchKey, orderMatchKey, orderMatchKey)
+      );
+    } else if (newStatus === 'RETURNED') {
+      const orderMatchKey = String(existing.order_id || '').trim();
+      const waybillTrack = String(existing.tracking_code || '').trim();
+      patchStmts.push(
+        env.DB.prepare(`
+          UPDATE orders
+          SET shipping_status = 'RETURNED',
+              status = CASE
+                WHEN COALESCE(UPPER(status), '') IN ('PAID', 'PROCESSING', 'SHIPPING') THEN 'RETURNED'
+                ELSE status
+              END,
+              escrow_status = CASE
+                WHEN UPPER(COALESCE(escrow_status, '')) IN ('HOLDING', 'HELD') THEN 'DISPUTED'
+                ELSE escrow_status
+              END,
+              hold_until = NULL,
+              updated_at = ?
+          WHERE (id = ? OR order_code = ?)
+            AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
+            AND COALESCE(UPPER(shipping_status), '') != 'DELIVERED'
+            AND COALESCE(UPPER(status), '') NOT IN ('REFUNDED', 'COMPLETED', 'DELIVERED', 'DISPUTED', 'REPORTED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'PENDING', 'PENDING_PAYMENT', 'FAILED')
+        `).bind(nowIso, existing.order_id, existing.order_id, waybillTrack),
+        env.DB.prepare(`
+          UPDATE seller_orders
+          SET status = 'RETURNED',
+              hold_until = NULL,
+              updated_at = ?
+          WHERE product_type = 'physical'
+            AND status IN ('PAID', 'PROCESSING', 'SHIPPING')
+            AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
+            AND (tracking_code = ? OR (? != '' AND (id = ? OR order_code = ?)))
+        `).bind(nowIso, waybillTrack, waybillTrack, orderMatchKey, orderMatchKey, orderMatchKey)
       );
     }
 

@@ -192,7 +192,7 @@ export async function confirmReceivedAndRelease(
       if (
         !['HOLDING', 'HELD'].includes(upperEscrowStatus) ||
         String(order.shipping_status || '').toUpperCase().trim() === 'RETURNED' ||
-        ['PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'RETURNED', 'COMPLETED'].includes(upperStatus)
+        ['PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'REFUNDED_SUPPLIER_ERROR', 'RETURNED', 'COMPLETED'].includes(upperStatus)
       ) {
         return { success: false, message: `Đơn hàng ở trạng thái (${order.status || 'UNKNOWN'} / ${order.escrow_status || 'NONE'}) không hợp lệ để giải ngân.` };
       }
@@ -340,7 +340,7 @@ export async function autoReleaseDueEscrow(
             WHERE UPPER(COALESCE(escrow_status, '')) IN ('HOLDING', 'HELD')
               AND hold_until IS NOT NULL
               AND datetime(hold_until) <= datetime('now')
-              AND UPPER(COALESCE(status, '')) NOT IN ('PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'RESOLVED_REFUNDED', 'RETURNED', 'REPORTED', 'DISPUTED', 'COMPLETED')
+              AND UPPER(COALESCE(status, '')) NOT IN ('PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'RESOLVED_REFUNDED', 'REFUNDED_SUPPLIER_ERROR', 'RETURNED', 'REPORTED', 'DISPUTED', 'COMPLETED')
               AND UPPER(COALESCE(shipping_status, '')) NOT IN ('RETURNED', 'CANCELLED', 'CANCELED')
               AND NOT EXISTS (
                 SELECT 1 FROM seller_disputes sd

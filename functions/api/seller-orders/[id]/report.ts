@@ -66,7 +66,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    if (order.status !== 'DELIVERED' && order.status !== 'PAID') {
+    if (order.released_at || order.status === 'COMPLETED' || order.status === 'REFUNDED') {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Đơn hàng đã hoàn tất giải ngân hoặc đã hoàn tiền, không thể báo lỗi tự động.' }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    if (!['PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED'].includes(String(order.status || ''))) {
       return new Response(
         JSON.stringify({ success: false, error: `Không thể báo lỗi cho đơn hàng đang ở trạng thái ${order.status}.` }),
         { status: 400, headers: CORS_HEADERS }
@@ -75,8 +82,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const nowIso = new Date().toISOString();
 
-    // 2. Chuyển trạng thái đơn và mã kho sang REPORTED
+    // 2. Chuyển trạng thái đơn và mã kho sang REPORTED nguyên tử (chặn giải ngân song song)
     const batchUpdates: D1PreparedStatement[] = [
+      env.DB.prepare(`
+        SELECT CASE
+          WHEN EXISTS (
+            SELECT 1 FROM seller_orders
+            WHERE id = ? AND buyer_member_id = ?
+              AND status IN ('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED')
+              AND released_at IS NULL
+          )
+          THEN 1
+          ELSE json('{"bad_invariant')
+        END
+      `).bind(order.id, buyerId),
       env.DB.prepare(`
         UPDATE seller_orders
         SET status = 'REPORTED',
@@ -85,6 +104,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             reported_at = ?,
             updated_at = ?
         WHERE id = ?
+          AND status IN ('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED')
+          AND released_at IS NULL
       `).bind(
         validReason,
         note?.trim() || null,
@@ -104,7 +125,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    await env.DB.batch(batchUpdates);
+    try {
+      await env.DB.batch(batchUpdates);
+    } catch (batchErr: any) {
+      const msg = String(batchErr?.message || batchErr || '');
+      if (/malformed JSON/i.test(msg)) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'ORDER_STATE_CHANGED_CANNOT_REPORT',
+            error: 'Đơn hàng vừa đổi trạng thái hoặc đã được giải ngân, không thể báo lỗi.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      throw batchErr;
+    }
 
     // 3. Tự động kiểm tra tỷ lệ lỗi của lô mã và đóng băng nếu vượt ngưỡng 25% (§5.2)
     if (order.batch_id) {

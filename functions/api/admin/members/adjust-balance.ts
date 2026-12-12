@@ -158,7 +158,36 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     // 5. Chống bấm đúp (Idempotency Guard trong vòng 60 giây - Safe & Non-blocking)
     // TUYỆT ĐỐI KHÔNG dùng toán tử LIKE trên cột details để tránh lỗi SQLite "LIKE or GLOB pattern too complex"
+    let deterministicLogId = '';
     if (idempotencyKey) {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(idempotencyKey));
+      const hashHex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+      deterministicLogId = `sec_adj_idem_${hashHex.slice(0, 40)}`;
+      try {
+        const directHit = await env.DB.prepare('SELECT details FROM security_logs WHERE id = ? LIMIT 1')
+          .bind(deterministicLogId)
+          .first<any>();
+        if (directHit?.details) {
+          const parsedDetails = JSON.parse(directHit.details);
+          return new Response(
+            JSON.stringify({
+              success: true,
+              message: 'Giao dịch đã được xử lý thành công trước đó (Idempotent Guard).',
+              isDuplicate: true,
+              member: parsedDetails.member || {
+                id: member.id,
+                username: member.username,
+                displayName: member.display_name || member.username,
+                email: member.email,
+                balance: Number(member.balance) || 0,
+              },
+              transaction: parsedDetails.transaction || null,
+            }),
+            { status: 200, headers: CORS_HEADERS }
+          );
+        }
+      } catch {}
+
       try {
         const recentLogs = await env.DB.prepare(`
           SELECT details, created_at 
@@ -203,31 +232,30 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 6. Tính toán số dư mới
-    const balanceBefore = Math.max(0, Number(member.balance) || 0);
-    let balanceAfter = balanceBefore;
+    // 6. Tính toán số dư dự kiến & thực thi ACID Transaction Batch nguyên tử (cấm ghi đè balance tuyệt đối)
+    const snapshotBefore = Math.max(0, Number(member.balance) || 0);
     const delta = adjType === 'ADD' ? amount : -amount;
+    let balanceBefore = snapshotBefore;
+    let balanceAfter = adjType === 'ADD' ? snapshotBefore + amount : snapshotBefore - amount;
 
-    if (adjType === 'ADD') {
-      balanceAfter = balanceBefore + amount;
-    } else {
-      if (balanceBefore < amount) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: `Số dư hiện tại của thành viên (${balanceBefore.toLocaleString('vi-VN')} Core) không đủ để trừ ${amount.toLocaleString('vi-VN')} Core.`,
-            currentBalance: balanceBefore,
-            requestedDeduction: amount,
-          }),
-          { status: 400, headers: CORS_HEADERS }
-        );
-      }
-      balanceAfter = balanceBefore - amount;
+    if (adjType === 'SUBTRACT' && snapshotBefore < amount) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: `Số dư hiện tại của thành viên (${snapshotBefore.toLocaleString('vi-VN')} Core) không đủ để trừ ${amount.toLocaleString('vi-VN')} Core.`,
+          currentBalance: snapshotBefore,
+          requestedDeduction: amount,
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
     }
 
-    // 7. Thực thi ACID Transaction Batch trên Cloudflare D1
-    const txId = `tx_adj_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    const logId = `sec_adj_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    // 7. Thực thi ACID Transaction Batch trên Cloudflare D1 (relative SQL UPDATE + idempotent security_logs PK)
+    const txRandBytes = new Uint8Array(4);
+    crypto.getRandomValues(txRandBytes);
+    const txRandHex = Array.from(txRandBytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    const txId = `tx_adj_${Date.now()}_${txRandHex}`;
+    const logId = deterministicLogId || `sec_adj_${Date.now()}_${txRandHex}`;
     const nowIso = new Date().toISOString();
     const noteText = reason || (adjType === 'ADD' ? `Admin cộng +${amount.toLocaleString('vi-VN')} Core` : `Admin trừ -${amount.toLocaleString('vi-VN')} Core`);
 
@@ -239,7 +267,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       actionType: adjType,
       amount,
       delta,
-      balanceBefore,
+      balanceBefore: snapshotBefore,
       balanceAfter,
       memberId: member.id,
       memberUsername: member.username,
@@ -253,36 +281,124 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         displayName: member.display_name || member.username,
         email: member.email,
         balance: balanceAfter,
-        balanceBefore,
+        balanceBefore: snapshotBefore,
         balanceAfter,
       },
       transaction: {
         id: txId,
         type: 'ADMIN_ADJUST',
         amount: delta,
-        balanceBefore,
+        balanceBefore: snapshotBefore,
         balanceAfter,
         description: noteText,
         createdAt: nowIso,
       },
     });
 
-    // Thực thi batch tài chính cốt lõi (Cập nhật số dư thành viên + Ghi nhận sổ cái ví)
-    await env.DB.batch([
-      env.DB.prepare('UPDATE members SET balance = ?, updated_at = ? WHERE id = ?').bind(balanceAfter, nowIso, member.id),
-      env.DB.prepare(`
-        INSERT INTO wallet_transactions (id, member_id, member_email, type, amount, balance_before, balance_after, description, status, created_at)
-        VALUES (?, ?, ?, 'ADMIN_ADJUST', ?, ?, ?, ?, 'COMPLETED', ?)
-      `).bind(txId, member.id, member.email || '', delta, balanceBefore, balanceAfter, noteText, nowIso),
-    ]);
+    const guardStmt =
+      adjType === 'SUBTRACT'
+        ? env.DB.prepare(
+            `SELECT CASE
+               WHEN EXISTS (SELECT 1 FROM members WHERE id = ? AND COALESCE(balance, 0) >= ?)
+               THEN 1
+               ELSE json('{"bad_invariant')
+             END`
+          ).bind(member.id, amount)
+        : env.DB.prepare(
+            `SELECT CASE
+               WHEN EXISTS (SELECT 1 FROM members WHERE id = ?)
+               THEN 1
+               ELSE json('{"bad_invariant')
+             END`
+          ).bind(member.id);
 
-    // Zero-impact audit logging: Ghi log kiểm toán sau khi batch tài chính thành công (không làm gián đoạn phản hồi API)
-    await env.DB.prepare(`
-      INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, ip_address, severity, details, created_at)
-      VALUES (?, ?, ?, 'ADJUST_MEMBER_BALANCE', ?, ?, 'CRITICAL', ?, ?)
-    `).bind(logId, actorName, actorEmail, member.id, clientIp, logDetails, nowIso).run().catch((logErr) => {
-      console.warn('[Adjust Balance] Non-fatal security log insert error:', logErr);
-    });
+    const updateBalanceStmt =
+      adjType === 'SUBTRACT'
+        ? env.DB.prepare(
+            'UPDATE members SET balance = COALESCE(balance, 0) - ?, updated_at = ? WHERE id = ? AND COALESCE(balance, 0) >= ?'
+          ).bind(amount, nowIso, member.id, amount)
+        : env.DB.prepare('UPDATE members SET balance = COALESCE(balance, 0) + ?, updated_at = ? WHERE id = ?').bind(
+            amount,
+            nowIso,
+            member.id
+          );
+
+    try {
+      await env.DB.batch([
+        guardStmt,
+        updateBalanceStmt,
+        env.DB.prepare(`
+          INSERT INTO wallet_transactions (id, member_id, member_email, type, amount, balance_before, balance_after, description, status, created_at)
+          SELECT ?, id, COALESCE(email, ''), 'ADMIN_ADJUST', ?, COALESCE(balance, 0) - ?, COALESCE(balance, 0), ?, 'COMPLETED', ?
+          FROM members
+          WHERE id = ?
+        `).bind(txId, delta, delta, noteText, nowIso, member.id),
+        env.DB.prepare(`
+          INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, ip_address, severity, details, created_at)
+          VALUES (?, ?, ?, 'ADJUST_MEMBER_BALANCE', ?, ?, 'CRITICAL', ?, ?)
+        `).bind(logId, actorName, actorEmail, member.id, clientIp, logDetails, nowIso),
+      ]);
+    } catch (batchErr: any) {
+      const msg = String(batchErr?.message || batchErr || '');
+      if (deterministicLogId && /UNIQUE constraint failed|PRIMARY KEY/i.test(msg)) {
+        const dupRow = await env.DB.prepare('SELECT details FROM security_logs WHERE id = ? LIMIT 1')
+          .bind(deterministicLogId)
+          .first<any>()
+          .catch(() => null);
+        let parsedDetails: any = null;
+        try {
+          if (dupRow?.details) parsedDetails = JSON.parse(dupRow.details);
+        } catch {}
+        return new Response(
+          JSON.stringify({
+            success: true,
+            message: 'Giao dịch đã được xử lý thành công trước đó (Idempotent Guard).',
+            isDuplicate: true,
+            member: parsedDetails?.member || {
+              id: member.id,
+              username: member.username,
+              displayName: member.display_name || member.username,
+              email: member.email,
+              balance: Number(member.balance) || 0,
+            },
+            transaction: parsedDetails?.transaction || null,
+          }),
+          { status: 200, headers: CORS_HEADERS }
+        );
+      }
+      if (/malformed JSON/i.test(msg)) {
+        const freshMember = await env.DB.prepare('SELECT balance FROM members WHERE id = ? LIMIT 1')
+          .bind(member.id)
+          .first<{ balance?: number }>()
+          .catch(() => null);
+        if (!freshMember) {
+          return new Response(
+            JSON.stringify({ success: false, error: 'Không tìm thấy thành viên để điều chỉnh số dư.' }),
+            { status: 404, headers: CORS_HEADERS }
+          );
+        }
+        const liveBal = Math.max(0, Number(freshMember.balance) || 0);
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: `Số dư hiện tại của thành viên (${liveBal.toLocaleString('vi-VN')} Core) không đủ để trừ ${amount.toLocaleString('vi-VN')} Core.`,
+            currentBalance: liveBal,
+            requestedDeduction: amount,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      throw batchErr;
+    }
+
+    const committedTx = await env.DB.prepare('SELECT balance_before, balance_after FROM wallet_transactions WHERE id = ? LIMIT 1')
+      .bind(txId)
+      .first<{ balance_before?: number; balance_after?: number }>()
+      .catch(() => null);
+    if (committedTx && Number.isFinite(Number(committedTx.balance_after))) {
+      balanceBefore = Number(committedTx.balance_before ?? balanceBefore);
+      balanceAfter = Number(committedTx.balance_after);
+    }
 
     // 8. Tự động đồng bộ vào wcg_admin_members_v4 trong system_settings (nếu có cache)
     try {

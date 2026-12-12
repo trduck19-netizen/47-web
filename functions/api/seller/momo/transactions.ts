@@ -131,9 +131,9 @@ export const handleResolveSellerMomoTx = async (
       );
     }
 
-    const tx = await env.DB.prepare('SELECT id, shop_id, status FROM seller_momo_transactions WHERE id = ? AND shop_id = ? LIMIT 1')
+    const tx = await env.DB.prepare('SELECT id, shop_id, status, amount_vnd FROM seller_momo_transactions WHERE id = ? AND shop_id = ? LIMIT 1')
       .bind(txId, storeAuth.seller.id)
-      .first<{ id: string; shop_id: string; status: string }>();
+      .first<{ id: string; shop_id: string; status: string; amount_vnd?: number }>();
     if (!tx) {
       return new Response(
         JSON.stringify({ success: false, error: 'Không tìm thấy giao dịch MoMo thuộc gian hàng của bạn.' }),
@@ -141,12 +141,33 @@ export const handleResolveSellerMomoTx = async (
       );
     }
 
+    const resolveGuard = await enforceUserApiPaymentGuard(env.DB, storeAuth, {
+      action: 'seller_withdraw',
+      amountCore: Math.max(0, Math.round(Number(tx.amount_vnd || 0))),
+      endpoint: '/api/seller/momo/transactions/resolve',
+    });
+    if (!resolveGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: resolveGuard.code || 'PAYMENT_PERMISSION_DISABLED',
+          error: resolveGuard.error,
+        }),
+        { status: resolveGuard.status || 403, headers: CORS_HEADERS }
+      );
+    }
+
     const body = (await request.json().catch(() => ({}))) as any;
     const note = String(body.note || '').trim().slice(0, 300) || 'Chủ shop đã đối soát và xử lý thủ công qua MoMo Business.';
 
-    await env.DB.prepare('UPDATE seller_momo_transactions SET status = ?, seller_resolution_note = ? WHERE id = ?')
-      .bind('RESOLVED_REFUNDED_BANK', note, txId)
-      .run();
+    try {
+      await env.DB.prepare('UPDATE seller_momo_transactions SET status = ?, seller_resolution_note = ? WHERE id = ?')
+        .bind('RESOLVED_REFUNDED_BANK', note, txId)
+        .run();
+    } catch (dbErr) {
+      await resolveGuard.releaseReservation();
+      throw dbErr;
+    }
 
     return new Response(
       JSON.stringify({ success: true, message: 'Đã cập nhật trạng thái xử lý giao dịch MoMo.' }),
@@ -190,13 +211,19 @@ export const handleRefundSellerMomoTx = async (
         { status: 404, headers: CORS_HEADERS }
       );
     }
-    if (txRow.status === 'REFUNDED') {
+    if (txRow.status === 'REFUNDED' || txRow.status === 'REFUNDING') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Giao dịch này đã được hoàn tiền trước đó.' }),
+        JSON.stringify({
+          success: false,
+          error: txRow.status === 'REFUNDING'
+            ? 'Giao dịch này đang được hoàn tiền ở một yêu cầu khác.'
+            : 'Giao dịch này đã được hoàn tiền trước đó.',
+        }),
         { status: 409, headers: CORS_HEADERS }
       );
     }
-    if (!['DUPLICATE_PAYMENT', 'EXPIRED_PAYMENT', 'UNDERPAID', 'AMOUNT_MISMATCH', 'UNMATCHED'].includes(String(txRow.status || ''))) {
+    const originalStatus = String(txRow.status || '');
+    if (!['DUPLICATE_PAYMENT', 'EXPIRED_PAYMENT', 'UNDERPAID', 'AMOUNT_MISMATCH', 'UNMATCHED'].includes(originalStatus)) {
       return new Response(
         JSON.stringify({ success: false, error: 'Chỉ hỗ trợ hoàn tiền MoMo cho giao dịch ngoại lệ / thanh toán trùng.' }),
         { status: 400, headers: CORS_HEADERS }
@@ -233,6 +260,40 @@ export const handleRefundSellerMomoTx = async (
       );
     }
 
+    const stableRefundReqId =
+      String(txRow.refund_request_id || '').trim() ||
+      `MMRF-${String(txRow.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 28)}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+
+    const casLock: any = await env.DB.prepare(`
+      UPDATE seller_momo_transactions
+      SET status = 'REFUNDING',
+          refund_request_id = COALESCE(NULLIF(refund_request_id, ''), ?)
+      WHERE id = ? AND shop_id = ?
+        AND status IN ('DUPLICATE_PAYMENT', 'EXPIRED_PAYMENT', 'UNDERPAID', 'AMOUNT_MISMATCH', 'UNMATCHED')
+    `)
+      .bind(stableRefundReqId, txRow.id, storeAuth.seller.id)
+      .run();
+
+    if (Number(casLock?.meta?.changes ?? casLock?.changes ?? 0) !== 1) {
+      await refundGuard.releaseReservation();
+      return new Response(
+        JSON.stringify({ success: false, error: 'Giao dịch đang được hoàn hoặc đã hoàn bởi thao tác khác.' }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
+
+    const lockedSellerId = storeAuth.seller.id;
+    const revertedOnFail = async () => {
+      await env.DB.prepare(`
+        UPDATE seller_momo_transactions
+        SET status = ?
+        WHERE id = ? AND shop_id = ? AND status = 'REFUNDING'
+      `)
+        .bind(originalStatus, txRow.id, lockedSellerId)
+        .run()
+        .catch(() => {});
+    };
+
     let refundRes: Awaited<ReturnType<typeof refundMomoTransaction>>;
     try {
       refundRes = await refundMomoTransaction({
@@ -242,13 +303,16 @@ export const handleRefundSellerMomoTx = async (
         transId: txRow.gateway_trans_id,
         amountVnd: Number(txRow.amount_vnd || 0),
         description: note,
+        requestId: stableRefundReqId,
       });
     } catch (refundErr) {
+      await revertedOnFail();
       await refundGuard.releaseReservation();
       throw refundErr;
     }
 
     if (!refundRes.success) {
+      await revertedOnFail();
       await refundGuard.releaseReservation();
       return new Response(
         JSON.stringify({
@@ -266,10 +330,11 @@ export const handleRefundSellerMomoTx = async (
       UPDATE seller_momo_transactions
       SET status = 'REFUNDED',
           exception_code = 'REFUNDED_BY_SELLER',
+          refund_request_id = ?,
           seller_resolution_note = ?
-      WHERE id = ? AND shop_id = ?
+      WHERE id = ? AND shop_id = ? AND status = 'REFUNDING'
     `)
-      .bind(resolvedNote, txRow.id, storeAuth.seller.id)
+      .bind(refundRes.requestId, resolvedNote, txRow.id, storeAuth.seller.id)
       .run();
 
     const logId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;

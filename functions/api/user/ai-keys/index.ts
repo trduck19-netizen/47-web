@@ -1,4 +1,4 @@
-import { authenticateCaller } from '../../../services/auth_service';
+import { authenticateCaller, hasLocalPassword } from '../../../services/auth_service';
 import { ensureSchemaUpgrades } from '../../../services/d1_service';
 import {
   generateUserAiApiKey,
@@ -126,7 +126,7 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
       })
     );
 
-    const hasPasswordAuth = Boolean(auth.member.password_hash && String(auth.member.password_hash).trim().length > 0);
+    const hasPasswordAuth = hasLocalPassword(auth.member.password_hash);
     return new Response(
       JSON.stringify({
         success: true,

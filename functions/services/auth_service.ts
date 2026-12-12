@@ -535,6 +535,11 @@ export async function authenticateCaller(
   return { authenticated: false, member: null };
 }
 
+export function hasLocalPassword(passwordHash: unknown): boolean {
+  const clean = typeof passwordHash === 'string' ? passwordHash.trim() : '';
+  return clean.length > 0 && !clean.startsWith('oauth_google_disabled_');
+}
+
 /**
  * Xác thực quyền Quản trị viên (Admin) cho các thao tác nhạy cảm.
  */
@@ -578,9 +583,9 @@ export async function authenticateAdmin(
             .split(/[,\s]+/)
             .map((s) => s.trim())
             .filter(Boolean);
-          const isMasterOrFull =
-            keyRow.id === 'key_system_master' ||
-            scopes.some((s) => ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s));
+          const isMasterOrFull = scopes.some((s) =>
+            ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s)
+          );
           if (isMasterOrFull) {
             db.prepare("UPDATE mission_ai_api_keys SET last_used_at = datetime('now') WHERE id = ?")
               .bind(keyRow.id)

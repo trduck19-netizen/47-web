@@ -284,8 +284,59 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     // Action 2: Verify code
     if (inputCode) {
-      const currentAttempts = (Number(member.email_verify_attempts) || 0) + 1;
-      if (currentAttempts > 5) {
+      const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '127.0.0.1';
+      const verifyNowMs = Date.now();
+      const verifyWindowMs = 15 * 60 * 1000;
+      const ipRateRow = await env.DB.prepare(
+        'SELECT attempts, locked_until, last_attempt FROM ip_rate_limits WHERE ip_address = ? AND action_type = ?'
+      ).bind(clientIp, 'VERIFY_EMAIL_ATTEMPT').first<any>().catch(() => null);
+
+      if (ipRateRow && Number(ipRateRow.locked_until) > verifyNowMs) {
+        const remainingMin = Math.max(1, Math.ceil((Number(ipRateRow.locked_until) - verifyNowMs) / 60000));
+        return new Response(
+          JSON.stringify({
+            success: false,
+            message: `Bạn đã nhập sai mã xác minh email quá nhiều lần. Vui lòng thử lại sau ${remainingMin} phút.`,
+            remainingMinutes: remainingMin,
+          }),
+          { status: 429, headers: CORS_HEADERS }
+        );
+      }
+
+      await env.DB.prepare(`
+        INSERT INTO ip_rate_limits (ip_address, action_type, attempts, locked_until, last_attempt)
+        VALUES (?, 'VERIFY_EMAIL_ATTEMPT', 1, 0, ?)
+        ON CONFLICT(ip_address, action_type) DO UPDATE SET
+          attempts = CASE
+            WHEN (ip_rate_limits.locked_until > 0 AND ip_rate_limits.locked_until <= excluded.last_attempt)
+              OR (excluded.last_attempt - COALESCE(ip_rate_limits.last_attempt, 0) > ?)
+            THEN 1
+            ELSE COALESCE(ip_rate_limits.attempts, 0) + 1
+          END,
+          locked_until = CASE
+            WHEN (
+              CASE
+                WHEN (ip_rate_limits.locked_until > 0 AND ip_rate_limits.locked_until <= excluded.last_attempt)
+                  OR (excluded.last_attempt - COALESCE(ip_rate_limits.last_attempt, 0) > ?)
+                THEN 1
+                ELSE COALESCE(ip_rate_limits.attempts, 0) + 1
+              END
+            ) >= 15
+            THEN excluded.last_attempt + ?
+            ELSE 0
+          END,
+          last_attempt = excluded.last_attempt
+      `).bind(clientIp, verifyNowMs, verifyWindowMs, verifyWindowMs, verifyWindowMs).run().catch(() => {});
+
+      const attemptClaim: any = await env.DB.prepare(`
+        UPDATE members
+        SET email_verify_attempts = COALESCE(email_verify_attempts, 0) + 1
+        WHERE id = ?
+          AND email_verify_code_hash IS NOT NULL
+          AND COALESCE(email_verify_attempts, 0) < 5
+      `).bind(member.id).run();
+
+      if (Number(attemptClaim?.meta?.changes ?? attemptClaim?.changes ?? 0) === 0) {
         await env.DB.prepare(`
           UPDATE members
           SET email_verify_code_hash = NULL, email_verify_expires_at = NULL, email_verify_attempts = 0
@@ -301,15 +352,27 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
 
+      const freshVerifyRow = await env.DB.prepare('SELECT email_verify_attempts FROM members WHERE id = ? LIMIT 1')
+        .bind(member.id)
+        .first<{ email_verify_attempts?: number }>()
+        .catch(() => null);
+      const currentAttempts = Math.min(
+        5,
+        Math.max(1, Number(freshVerifyRow?.email_verify_attempts) || (Number(member.email_verify_attempts) || 0) + 1)
+      );
+
       const isExpired = !member.email_verify_expires_at || Date.now() > Number(member.email_verify_expires_at);
       const computedHash = await hashOtp(inputCode, 'email_verify_' + (member.salt || 'wcg_email_salt'));
       const isInvalid = !member.email_verify_code_hash || computedHash !== member.email_verify_code_hash;
 
       if (isExpired || isInvalid) {
-        await env.DB.prepare('UPDATE members SET email_verify_attempts = ? WHERE id = ?')
-          .bind(currentAttempts, member.id)
-          .run();
-
+        if (currentAttempts >= 5) {
+          await env.DB.prepare(`
+            UPDATE members
+            SET email_verify_code_hash = NULL, email_verify_expires_at = NULL, email_verify_attempts = 0
+            WHERE id = ?
+          `).bind(member.id).run().catch(() => {});
+        }
         return new Response(
           JSON.stringify({
             success: false,
@@ -332,6 +395,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
         WHERE id = ?
       `).bind(member.id).run();
+
+      await env.DB.prepare('DELETE FROM ip_rate_limits WHERE ip_address = ? AND action_type = ?')
+        .bind(clientIp, 'VERIFY_EMAIL_ATTEMPT').run().catch(() => {});
 
       const brandVerified = await getBrandIdentity(env.DB);
       return new Response(

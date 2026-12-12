@@ -610,6 +610,10 @@ export function generateRandomHmacSecret(): string {
   return `whsec_${bytesToHex(bytes)}`;
 }
 
+function isRedirectStatus(status: number): boolean {
+  return status >= 300 && status < 400;
+}
+
 /**
  * 6. PA2: DISPATCH & RETRY SUPPLIER FULFILLMENT WEBHOOK (HMAC-SHA256, NON-BLOCKING)
  */
@@ -621,6 +625,7 @@ export interface DispatchWebhookParams {
   eventType: string;
   payloadData: Record<string, unknown>;
   fetchImpl?: typeof fetch;
+  skipDnsCheck?: boolean;
 }
 
 export interface WebhookDispatchSummary {
@@ -699,7 +704,10 @@ export async function dispatchSupplierFulfillmentWebhook(
     };
     const payloadJson = JSON.stringify(payloadObj);
 
-    const urlCheck = validateOutboundHttpsUrl(hook.webhook_url);
+    const skipDns = params.skipDnsCheck ?? Boolean(params.fetchImpl);
+    const urlCheck = skipDns
+      ? validateOutboundHttpsUrl(hook.webhook_url)
+      : await validateOutboundHttpsUrlWithDns(hook.webhook_url);
     if (!urlCheck.ok) {
       failed++;
       await db
@@ -800,9 +808,16 @@ export async function dispatchSupplierFulfillmentWebhook(
           method: 'POST',
           headers: reqHeaders,
           body: payloadJson,
+          redirect: 'manual',
           signal: AbortSignal.timeout(timeoutMs),
         });
         httpStatus = res.status;
+        if (isRedirectStatus(res.status)) {
+          snippet = '';
+          errMsg = `SSRF_REDIRECT_BLOCKED:HTTP_${res.status}`;
+          isOk = false;
+          break;
+        }
         const text = await res.text().catch(() => '');
         snippet = text.slice(0, 500);
         isOk = res.ok;
@@ -880,7 +895,8 @@ export async function retrySupplierWebhookDelivery(
   db: D1Database,
   env: SupplierCryptoEnv,
   deliveryId: string,
-  fetchImpl?: typeof fetch
+  fetchImpl?: typeof fetch,
+  options?: { skipDnsCheck?: boolean }
 ): Promise<{ ok: boolean; status?: string; httpStatus?: number | null; error?: string }> {
   const delivery = await db
     .prepare('SELECT * FROM supplier_fulfillment_deliveries WHERE id = ? LIMIT 1')
@@ -889,6 +905,10 @@ export async function retrySupplierWebhookDelivery(
 
   if (!delivery) {
     return { ok: false, error: 'DELIVERY_NOT_FOUND' };
+  }
+
+  if (String(delivery.delivery_status || '').toUpperCase() === 'DELIVERED') {
+    return { ok: false, status: 'DELIVERED', error: 'DELIVERY_ALREADY_DELIVERED' };
   }
 
   const hook = await db
@@ -900,7 +920,10 @@ export async function retrySupplierWebhookDelivery(
     return { ok: false, error: 'WEBHOOK_NOT_FOUND' };
   }
 
-  const urlCheck = validateOutboundHttpsUrl(hook.webhook_url);
+  const skipDns = options?.skipDnsCheck ?? Boolean(fetchImpl);
+  const urlCheck = skipDns
+    ? validateOutboundHttpsUrl(hook.webhook_url)
+    : await validateOutboundHttpsUrlWithDns(hook.webhook_url);
   if (!urlCheck.ok) {
     return { ok: false, error: `SSRF_BLOCKED:${urlCheck.reason}` };
   }
@@ -928,12 +951,19 @@ export async function retrySupplierWebhookDelivery(
         'X-WCG-Retry': '1',
       },
       body: payloadJson,
+      redirect: 'manual',
       signal: AbortSignal.timeout(timeoutMs),
     });
     httpStatus = res.status;
-    snippet = (await res.text().catch(() => '')).slice(0, 500);
-    isOk = res.ok;
-    if (!isOk) errMsg = `HTTP_${res.status}`;
+    if (isRedirectStatus(res.status)) {
+      snippet = '';
+      isOk = false;
+      errMsg = `SSRF_REDIRECT_BLOCKED:HTTP_${res.status}`;
+    } else {
+      snippet = (await res.text().catch(() => '')).slice(0, 500);
+      isOk = res.ok;
+      if (!isOk) errMsg = `HTTP_${res.status}`;
+    }
   } catch (err: any) {
     errMsg = (err?.message || 'NETWORK_ERROR').slice(0, 300);
   }
@@ -1037,8 +1067,17 @@ export async function syncExternalSupplierCatalog(
     const res = await fetchFn(urlCheck.normalizedUrl!, {
       method: 'GET',
       headers: buildSupplierAuthHeaders(supplier, decryptedKey),
+      redirect: 'manual',
       signal: AbortSignal.timeout(8000),
     });
+    if (isRedirectStatus(res.status)) {
+      const err = `SSRF_REDIRECT_BLOCKED:HTTP_${res.status}`;
+      await db
+        .prepare('UPDATE external_suppliers SET last_health_status = ?, last_error = ?, updated_at = ? WHERE id = ?')
+        .bind('BLOCKED', err, nowIso, supplierId)
+        .run();
+      return { ok: false, synced: 0, pausedByAntiLoss: 0, error: err };
+    }
     if (!res.ok) {
       const err = `HTTP_${res.status}`;
       await db
@@ -1338,7 +1377,41 @@ export async function refundSupplierOrder(
   const nowIso = new Date().toISOString();
   const txId = generateConnectorId('txref');
   const supplierLedgerId = generateConnectorId('eslref');
-  const guardExistsSql = `EXISTS (SELECT 1 FROM ${tableName} WHERE id = ? AND status NOT IN ('REFUNDED_SUPPLIER_ERROR', 'REFUNDED', 'COMPLETED'))`;
+  const terminalExclude =
+    "('REFUNDED_SUPPLIER_ERROR', 'REFUNDED', 'COMPLETED', 'PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED')";
+  const guardExistsSql = `EXISTS (SELECT 1 FROM ${tableName} WHERE id = ? AND UPPER(COALESCE(status, '')) NOT IN ${terminalExclude})`;
+
+  let sellerPendingReversal: { sellerId: string; heldCore: number } | null = null;
+  if (tableName === 'seller_orders') {
+    const soRow = await db
+      .prepare('SELECT seller_id, status, price_core, fee_core, payment_method, payment_channel, released_at FROM seller_orders WHERE id = ? LIMIT 1')
+      .bind(params.orderId)
+      .first<any>();
+    if (soRow) {
+      const soUpper = String(soRow.status || '').toUpperCase().trim();
+      if (
+        soRow.released_at ||
+        ['REFUNDED_SUPPLIER_ERROR', 'REFUNDED', 'COMPLETED', 'PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED'].includes(soUpper)
+      ) {
+        return { ok: false, alreadyRefunded: true, reason: 'ORDER_ALREADY_REFUNDED_OR_NOT_PAID' };
+      }
+      const payChannelUpper = String(soRow.payment_channel || soRow.payment_method || 'CORE').toUpperCase();
+      if (soRow.seller_id && payChannelUpper === 'CORE') {
+        const holdRow = await db
+          .prepare("SELECT amount_core FROM seller_ledger WHERE seller_id = ? AND order_id = ? AND type = 'HOLD' LIMIT 1")
+          .bind(String(soRow.seller_id), params.orderId)
+          .first<{ amount_core?: number }>();
+        const fallbackNetCore = Math.max(0, Number(soRow.price_core ?? amount) - Math.max(0, Number(soRow.fee_core || 0)));
+        const heldCore = Math.max(
+          0,
+          Math.round(Number(holdRow?.amount_core ?? fallbackNetCore))
+        );
+        if (heldCore > 0) {
+          sellerPendingReversal = { sellerId: String(soRow.seller_id), heldCore };
+        }
+      }
+    }
+  }
 
   const statements: D1PreparedStatement[] = [
     // 0. Hoàn số dư vào ví Core người mua (chỉ chạy khi đơn chưa REFUNDED/COMPLETED)
@@ -1422,18 +1495,57 @@ export async function refundSupplierOrder(
     );
   }
 
+  if (sellerPendingReversal) {
+    const revLedgerId = `ledg_supref_${params.orderId}`;
+    const revReason = `Thu hồi pending_balance_core do lỗi NCC (${params.orderCode}: ${params.reason})`;
+    statements.push(
+      db
+        .prepare(`
+          UPDATE sellers
+          SET pending_balance_core = MAX(0, COALESCE(pending_balance_core, 0) - ?),
+              updated_at = ?
+          WHERE id = ? AND ${guardExistsSql}
+        `)
+        .bind(sellerPendingReversal.heldCore, nowIso, sellerPendingReversal.sellerId, params.orderId),
+      db
+        .prepare(`
+          INSERT OR IGNORE INTO seller_ledger (
+            id, seller_id, order_id, type, amount_core,
+            balance_held_after, balance_available_after, balance_withdrawn_after,
+            actor, reason, created_at
+          )
+          SELECT ?, s.id, ?, 'REFUND', ?,
+                 COALESCE(s.pending_balance_core, 0),
+                 COALESCE(s.available_balance_core, 0),
+                 COALESCE(s.withdrawn_balance_core, 0),
+                 ?, ?, ?
+          FROM sellers s
+          WHERE s.id = ? AND ${guardExistsSql}
+        `)
+        .bind(
+          revLedgerId,
+          params.orderId,
+          -sellerPendingReversal.heldCore,
+          params.actor || 'system_auto_refund',
+          revReason,
+          nowIso,
+          sellerPendingReversal.sellerId,
+          params.orderId
+        )
+    );
+  }
+
   // Cuối batch: khóa trạng thái đơn sang REFUNDED_SUPPLIER_ERROR (chỉ khớp 1 lần duy nhất)
   const orderUpdateIdx = statements.length;
   if (tableName === 'orders') {
     statements.push(
       db
         .prepare(`
-          UPDATE orders
-          SET status = 'REFUNDED_SUPPLIER_ERROR',
+          UPDATE orders SET status = 'REFUNDED_SUPPLIER_ERROR',
               escrow_status = 'REFUNDED',
               updated_at = ?
           WHERE id = ?
-            AND status NOT IN ('REFUNDED_SUPPLIER_ERROR', 'REFUNDED', 'COMPLETED')
+            AND UPPER(COALESCE(status, '')) NOT IN ${terminalExclude}
         `)
         .bind(nowIso, params.orderId)
     );
@@ -1445,7 +1557,7 @@ export async function refundSupplierOrder(
           SET status = 'REFUNDED_SUPPLIER_ERROR',
               updated_at = ?
           WHERE id = ?
-            AND status NOT IN ('REFUNDED_SUPPLIER_ERROR', 'REFUNDED', 'COMPLETED')
+            AND UPPER(COALESCE(status, '')) NOT IN ${terminalExclude}
         `)
         .bind(nowIso, params.orderId)
     );

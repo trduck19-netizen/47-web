@@ -120,7 +120,7 @@ async function authenticateCaller(
     try {
       const hash = await computeSha256(candidateKey);
       const row: any = await env.DB.prepare(
-        'SELECT id, key_name, scope, is_active FROM mission_ai_api_keys WHERE api_key_hash = ? AND is_active = 1 LIMIT 1'
+        'SELECT id, key_name, scope, expires_at, is_active FROM mission_ai_api_keys WHERE api_key_hash = ? AND is_active = 1 LIMIT 1'
       ).bind(hash).first();
 
       if (row) {

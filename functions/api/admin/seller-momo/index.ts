@@ -297,10 +297,19 @@ export async function handleAdminSellerMomoRequest(
       if (!txRow) {
         return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy giao dịch MoMo.' }), { status: 404, headers: CORS_HEADERS });
       }
-      if (txRow.status === 'REFUNDED') {
-        return new Response(JSON.stringify({ success: false, error: 'Giao dịch này đã được hoàn tiền trước đó.' }), { status: 409, headers: CORS_HEADERS });
+      if (txRow.status === 'REFUNDED' || txRow.status === 'REFUNDING') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: txRow.status === 'REFUNDING'
+              ? 'Giao dịch này đang được hoàn tiền ở một yêu cầu khác.'
+              : 'Giao dịch này đã được hoàn tiền trước đó.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
       }
-      if (!['DUPLICATE_PAYMENT', 'EXPIRED_PAYMENT', 'UNDERPAID', 'AMOUNT_MISMATCH', 'UNMATCHED'].includes(String(txRow.status || ''))) {
+      const originalStatus = String(txRow.status || '');
+      if (!['DUPLICATE_PAYMENT', 'EXPIRED_PAYMENT', 'UNDERPAID', 'AMOUNT_MISMATCH', 'UNMATCHED'].includes(originalStatus)) {
         return new Response(
           JSON.stringify({ success: false, error: 'Chỉ hỗ trợ hoàn tiền MoMo cho giao dịch ngoại lệ / thanh toán trùng.' }),
           { status: 400, headers: CORS_HEADERS }
@@ -314,17 +323,57 @@ export async function handleAdminSellerMomoRequest(
         return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy cấu hình MoMo của gian hàng.' }), { status: 404, headers: CORS_HEADERS });
       }
 
+      const stableRefundReqId =
+        String(txRow.refund_request_id || '').trim() ||
+        `MMRF-${String(txRow.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 28)}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+
+      const casLock: any = await env.DB.prepare(`
+        UPDATE seller_momo_transactions
+        SET status = 'REFUNDING',
+            refund_request_id = COALESCE(NULLIF(refund_request_id, ''), ?)
+        WHERE id = ?
+          AND status IN ('DUPLICATE_PAYMENT', 'EXPIRED_PAYMENT', 'UNDERPAID', 'AMOUNT_MISMATCH', 'UNMATCHED')
+      `)
+        .bind(stableRefundReqId, txRow.id)
+        .run();
+
+      if (Number(casLock?.meta?.changes ?? casLock?.changes ?? 0) !== 1) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'Giao dịch đang được hoàn hoặc đã hoàn bởi thao tác khác.' }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+
+      const revertAdminRefundLock = async () => {
+        await env.DB.prepare(`
+          UPDATE seller_momo_transactions
+          SET status = ?
+          WHERE id = ? AND status = 'REFUNDING'
+        `)
+          .bind(originalStatus, txRow.id)
+          .run()
+          .catch(() => {});
+      };
+
       const refundOrderId = String(txRow.order_id || txRow.parent_order_id || txRow.gateway_trans_id || txRow.id);
-      const refundRes = await refundMomoTransaction({
-        cfg,
-        secretKeyMaster: env.MARKETPLACE_CODE_KEY,
-        orderId: refundOrderId,
-        transId: txRow.gateway_trans_id,
-        amountVnd: Number(txRow.amount_vnd || 0),
-        description: note,
-      });
+      let refundRes: Awaited<ReturnType<typeof refundMomoTransaction>>;
+      try {
+        refundRes = await refundMomoTransaction({
+          cfg,
+          secretKeyMaster: env.MARKETPLACE_CODE_KEY,
+          orderId: refundOrderId,
+          transId: txRow.gateway_trans_id,
+          amountVnd: Number(txRow.amount_vnd || 0),
+          description: note,
+          requestId: stableRefundReqId,
+        });
+      } catch (refundErr) {
+        await revertAdminRefundLock();
+        throw refundErr;
+      }
 
       if (!refundRes.success) {
+        await revertAdminRefundLock();
         return new Response(
           JSON.stringify({
             success: false,
@@ -341,10 +390,11 @@ export async function handleAdminSellerMomoRequest(
         UPDATE seller_momo_transactions
         SET status = 'REFUNDED',
             exception_code = 'REFUNDED_BY_ADMIN',
+            refund_request_id = ?,
             seller_resolution_note = ?
-        WHERE id = ?
+        WHERE id = ? AND status = 'REFUNDING'
       `)
-        .bind(resolvedNote, txRow.id)
+        .bind(refundRes.requestId, resolvedNote, txRow.id)
         .run();
 
       await logAdminAudit(env.DB, {

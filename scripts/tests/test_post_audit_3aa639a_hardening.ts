@@ -663,7 +663,7 @@ async function main() {
     sqlite.prepare("INSERT INTO sellers (id, owner_member_id, name, slug, reputation_score) VALUES ('sel_b1', 'm_b1', 'Shop B1', 'shop-b1', 90), ('sel_b2', 'm_b2', 'Shop B2', 'shop-b2', 90)").run();
     sqlite.prepare("INSERT INTO seller_products (id, seller_id, name, stock_quantity) VALUES ('prod_b1', 'sel_b1', 'Prod B1', 10), ('prod_b2', 'sel_b2', 'Prod B2', 10)").run();
 
-    const targetDate = getVietnamDateStr(0);
+    const targetDate = getVietnamDateStr(2);
     const b1 = await placeOrRaiseAuctionBid({
       db,
       memberId: 'm_b1',
@@ -738,14 +738,14 @@ async function main() {
     });
     assert.equal(p1.ok, true);
 
-    // 2 auction bids for TODAY (only 1 remaining slot in max_slots = 2!)
-    const today = getVietnamDateStr(0);
+    // 2 auction bids for future auction window (only 1 remaining slot in max_slots = 2!)
+    const targetAuctionDate = getVietnamDateStr(2);
     const bid2 = await placeOrRaiseAuctionBid({
       db,
       memberId: 'm_u2',
       memberEmail: 'u2@example.com',
       zoneId: 'FLASH_SALE_TOP',
-      auctionDate: today,
+      auctionDate: targetAuctionDate,
       advertiserType: 'INTERNAL_SHOP',
       productId: 'prod_u2',
       bidAmountCore: 150000,
@@ -756,7 +756,7 @@ async function main() {
       memberId: 'm_u3',
       memberEmail: 'u3@example.com',
       zoneId: 'FLASH_SALE_TOP',
-      auctionDate: today,
+      auctionDate: targetAuctionDate,
       advertiserType: 'INTERNAL_SHOP',
       productId: 'prod_u3',
       bidAmountCore: 100000,
@@ -783,7 +783,7 @@ async function main() {
                  'MEMBER_CORE', 90000, 'HELD', datetime('now'), datetime('now'))`
     ).run();
 
-    const settled = await settleDailyAuctions(db, today);
+    const settled = await settleDailyAuctions(db, targetAuctionDate);
     assert.equal(settled.winners, 1, 'Unified cap must allow only 1 auction winner when 1 Fixed slot already occupies max_slots=2');
     assert.equal(settled.refunded_outbid, 1, 'Second bidder must be outbid-refunded due to unified cap');
     assert.equal(settled.refunded_expired_past, 1, 'Past-date HELD bid must be strictly refunded');

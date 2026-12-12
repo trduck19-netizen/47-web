@@ -5,7 +5,7 @@
  * - Zero Platform Custody: Tiền về thẳng tài khoản merchant của từng shop, Sàn không giữ tiền
  * - Quyết toán nguyên tử: Giao mã số 0 giây / hàng vật lý PROCESSING 168h / Affiliate 3 bên
  */
-import { decryptCode, recordLedgerTransaction } from './marketplace_service';
+import { decryptCode } from './marketplace_service';
 import { checkAndExpireSellerOrdersD1 } from './d1_service';
 import { dispatchSupplierFulfillmentWebhook } from './supplier_connector_service';
 import {
@@ -163,6 +163,56 @@ export interface DirectGatewaySettlementOutcome {
   settledCount: number;
 }
 
+function buildDirectAffiliateHoldStmts(
+  db: D1Database,
+  co: any,
+  sellerId: string,
+  paymentMethod: string,
+  actorTag: string,
+  nowIso: string
+): D1PreparedStatement[] {
+  const isAff = Number(co.is_affiliate_order || 0) === 1 && Boolean(co.supplier_seller_id);
+  const reservedWholesale = Math.max(0, Number(co.affiliate_wholesale_reserved_core || 0));
+  if (!isAff || reservedWholesale <= 0 || !co.supplier_seller_id) return [];
+
+  const supplierId = String(co.supplier_seller_id);
+  const ledgerId = `ledg_hold_dir_${co.id}`;
+  const reason = `Thanh toán giá sỉ đơn Liên Shop ${co.order_code} (${paymentMethod}, nguồn trích từ Ví Core shop bán lại ${sellerId})`;
+
+  return [
+    db
+      .prepare(`
+        UPDATE sellers
+        SET pending_balance_core = COALESCE(pending_balance_core, 0) + ?,
+            updated_at = ?
+        WHERE id = ?
+          AND NOT EXISTS (
+            SELECT 1 FROM seller_ledger WHERE seller_id = ? AND order_id = ? AND type = 'HOLD'
+          )
+      `)
+      .bind(reservedWholesale, nowIso, supplierId, supplierId, co.id),
+    db
+      .prepare(`
+        INSERT INTO seller_ledger (
+          id, seller_id, order_id, type, amount_core,
+          balance_held_after, balance_available_after, balance_withdrawn_after,
+          actor, reason, created_at
+        )
+        SELECT ?, s.id, ?, ?, ?,
+               COALESCE(s.pending_balance_core, 0),
+               COALESCE(s.available_balance_core, 0),
+               COALESCE(s.withdrawn_balance_core, 0),
+               ?, ?, ?
+        FROM sellers s
+        WHERE NOT EXISTS (
+          SELECT 1 FROM seller_ledger WHERE seller_id = ? AND order_id = ? AND type = 'HOLD'
+        )
+          AND s.id = ?
+      `)
+      .bind(ledgerId, co.id, 'HOLD', reservedWholesale, actorTag, reason, nowIso, supplierId, co.id, supplierId),
+  ];
+}
+
 /**
  * Quyết toán danh sách đơn con PENDING_PAYMENT của 1 gian hàng khi cổng trực tiếp xác nhận đã trả tiền:
  * - Zero Platform Custody: KHÔNG cộng tiền vào available_balance_core của shop.
@@ -203,33 +253,59 @@ export async function settleDirectGatewayOrders(
     remainingFee = Math.max(0, remainingFee - orderFee);
 
     const isPhysical = String(co.product_type || '').toLowerCase() === 'physical';
+    const affHoldStmts = buildDirectAffiliateHoldStmts(db, co, sellerId, paymentMethod, actorTag, nowIso);
+    let orderSettled = false;
+
+    const runOrderBatch = async (stmts: D1PreparedStatement[]): Promise<boolean> => {
+      try {
+        await db.batch(stmts);
+        return true;
+      } catch (err: any) {
+        const msg = String(err?.message || err || '');
+        if (/malformed JSON|NOT NULL constraint failed/i.test(msg)) {
+          return false;
+        }
+        throw err;
+      }
+    };
 
     if (isPhysical) {
       const holdUntil = new Date(Date.now() + 168 * 3600 * 1000).toISOString();
-      const updRes: any = await db
-        .prepare(`
-          UPDATE seller_orders
-          SET status = 'PROCESSING',
-              payment_method = ?,
-              payment_channel = ?,
-              gateway_trans_id = ?,
-              gateway_fee_core = ?,
-              hold_until = ?,
-              updated_at = ?
-          WHERE id = ? AND status = 'PENDING_PAYMENT'
-        `)
-        .bind(paymentMethod, paymentChannel, gatewayTransId, orderFee, holdUntil, nowIso, co.id)
-        .run();
+      orderSettled = await runOrderBatch([
+        db
+          .prepare(`
+            SELECT CASE
+              WHEN EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT')
+              THEN 1
+              ELSE json('{"bad_invariant')
+            END
+          `)
+          .bind(co.id),
+        db
+          .prepare(`
+            UPDATE seller_orders
+            SET status = 'PROCESSING',
+                payment_method = ?,
+                payment_channel = ?,
+                gateway_trans_id = ?,
+                gateway_fee_core = ?,
+                hold_until = ?,
+                updated_at = ?
+            WHERE id = ? AND status = 'PENDING_PAYMENT'
+          `)
+          .bind(paymentMethod, paymentChannel, gatewayTransId, orderFee, holdUntil, nowIso, co.id),
+        ...affHoldStmts,
+      ]);
 
-      if (Number(updRes?.meta?.changes ?? updRes?.changes ?? 0) === 1) {
+      if (orderSettled) {
         settledCount++;
+        deliveredCodes.push({
+          orderId: co.id,
+          orderCode: co.order_code,
+          deliveredCode: null,
+          productType: 'physical',
+        });
       }
-      deliveredCodes.push({
-        orderId: co.id,
-        orderCode: co.order_code,
-        deliveredCode: null,
-        productType: 'physical',
-      });
     } else {
       let reservedCode: any = null;
       if (co.code_id) {
@@ -255,29 +331,42 @@ export async function settleDirectGatewayOrders(
       if (isManualService) {
         const holdHours = Number(co.warranty_hours) || 48;
         const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
-        const updRes: any = await db
-          .prepare(`
-            UPDATE seller_orders
-            SET status = 'PAID',
-                delivered_code = NULL,
-                gateway_trans_id = ?,
-                payment_method = ?,
-                payment_channel = ?,
-                gateway_fee_core = ?,
-                pending_manual_code = 0,
-                hold_until = ?,
-                updated_at = ?
-            WHERE id = ? AND status = 'PENDING_PAYMENT'
-          `)
-          .bind(gatewayTransId, paymentMethod, paymentChannel, orderFee, holdUntil, nowIso, co.id)
-          .run();
-        if (Number(updRes?.meta?.changes ?? updRes?.changes ?? 0) === 1) settledCount++;
-        deliveredCodes.push({
-          orderId: co.id,
-          orderCode: co.order_code,
-          deliveredCode: null,
-          productType: 'digital',
-        });
+        orderSettled = await runOrderBatch([
+          db
+            .prepare(`
+              SELECT CASE
+                WHEN EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT')
+                THEN 1
+                ELSE json('{"bad_invariant')
+              END
+            `)
+            .bind(co.id),
+          db
+            .prepare(`
+              UPDATE seller_orders
+              SET status = 'PAID',
+                  delivered_code = NULL,
+                  gateway_trans_id = ?,
+                  payment_method = ?,
+                  payment_channel = ?,
+                  gateway_fee_core = ?,
+                  pending_manual_code = 0,
+                  hold_until = ?,
+                  updated_at = ?
+              WHERE id = ? AND status = 'PENDING_PAYMENT'
+            `)
+            .bind(gatewayTransId, paymentMethod, paymentChannel, orderFee, holdUntil, nowIso, co.id),
+          ...affHoldStmts,
+        ]);
+        if (orderSettled) {
+          settledCount++;
+          deliveredCodes.push({
+            orderId: co.id,
+            orderCode: co.order_code,
+            deliveredCode: null,
+            productType: 'digital',
+          });
+        }
       } else {
         let plainDeliveredCode = '';
         let keyMissingOrFailed = false;
@@ -294,24 +383,55 @@ export async function settleDirectGatewayOrders(
         }
 
         if (keyMissingOrFailed) {
-          anyManualCode = true;
-          await db
-            .prepare(`
-              UPDATE seller_orders
-              SET gateway_trans_id = ?,
-                  payment_method = ?,
-                  payment_channel = ?,
-                  gateway_fee_core = ?,
-                  pending_manual_code = 1,
-                  updated_at = ?
-              WHERE id = ?
-            `)
-            .bind(gatewayTransId, paymentMethod, paymentChannel, orderFee, nowIso, co.id)
-            .run();
+          const holdHours = Number(co.warranty_hours) || 48;
+          const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
+          orderSettled = await runOrderBatch([
+            db
+              .prepare(`
+                SELECT CASE
+                  WHEN EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT')
+                  THEN 1
+                  ELSE json('{"bad_invariant')
+                END
+              `)
+              .bind(co.id),
+            db
+              .prepare(`
+                UPDATE seller_orders
+                SET status = 'PAID',
+                    gateway_trans_id = ?,
+                    payment_method = ?,
+                    payment_channel = ?,
+                    gateway_fee_core = ?,
+                    pending_manual_code = 1,
+                    hold_until = ?,
+                    updated_at = ?
+                WHERE id = ? AND status = 'PENDING_PAYMENT'
+              `)
+              .bind(gatewayTransId, paymentMethod, paymentChannel, orderFee, holdUntil, nowIso, co.id),
+            ...affHoldStmts,
+          ]);
+          if (orderSettled) {
+            anyManualCode = true;
+            settledCount++;
+          }
         } else {
           const holdHours = Number(co.warranty_hours) || 48;
           const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
-          const stmts: any[] = [
+          const guardCond = reservedCode?.id
+            ? `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT') AND EXISTS (SELECT 1 FROM seller_codes WHERE id = ? AND status = 'RESERVED' AND (order_id IS NULL OR order_id = ?))`
+            : `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT')`;
+          const guardBinds = reservedCode?.id ? [co.id, reservedCode.id, co.id] : [co.id];
+          const stmts: D1PreparedStatement[] = [
+            db
+              .prepare(`
+                SELECT CASE
+                  WHEN ${guardCond}
+                  THEN 1
+                  ELSE json('{"bad_invariant')
+                END
+              `)
+              .bind(...guardBinds),
             db
               .prepare(`
                 UPDATE seller_orders
@@ -344,21 +464,28 @@ export async function settleDirectGatewayOrders(
                 .prepare(`
                   UPDATE seller_codes
                   SET status = 'SOLD', order_id = ?, sold_at = ?, updated_at = ?
-                  WHERE id = ?
+                  WHERE status = 'RESERVED' AND (order_id IS NULL OR order_id = ?) AND id = ?
                 `)
-                .bind(co.id, nowIso, nowIso, reservedCode.id)
+                .bind(co.id, nowIso, nowIso, co.id, reservedCode.id)
             );
           }
-          await db.batch(stmts);
-          settledCount++;
-          deliveredCodes.push({
-            orderId: co.id,
-            orderCode: co.order_code,
-            deliveredCode: plainDeliveredCode,
-            productType: 'digital',
-          });
+          stmts.push(...affHoldStmts);
+          orderSettled = await runOrderBatch(stmts);
+          if (orderSettled) {
+            settledCount++;
+            deliveredCodes.push({
+              orderId: co.id,
+              orderCode: co.order_code,
+              deliveredCode: plainDeliveredCode,
+              productType: 'digital',
+            });
+          }
         }
       }
+    }
+
+    if (!orderSettled) {
+      continue;
     }
 
     try {
@@ -366,19 +493,10 @@ export async function settleDirectGatewayOrders(
       await enrollPaidOrderIntoDailyBillingIfApplicable(db, co, gatewayTransId);
     } catch {}
 
-    // Affiliate wholesale settlement (backed by pre-reserved seller A Core balance, never minted)
+    // Affiliate supplier webhook notification (ledger HOLD was committed atomically in the db.batch() above)
     const isAff = Number(co.is_affiliate_order || 0) === 1 && Boolean(co.supplier_seller_id);
     const reservedWholesale = Math.max(0, Number(co.affiliate_wholesale_reserved_core || 0));
     if (isAff && reservedWholesale > 0 && co.supplier_seller_id) {
-      await recordLedgerTransaction(db, {
-        sellerId: String(co.supplier_seller_id),
-        orderId: co.id,
-        type: 'HOLD',
-        amountCore: reservedWholesale,
-        actor: actorTag,
-        reason: `Thanh toán giá sỉ đơn Liên Shop ${co.order_code} (${paymentMethod}, nguồn trích từ Ví Core shop bán lại ${sellerId})`,
-      }).catch(() => {});
-
       await dispatchSupplierFulfillmentWebhook(db, env as any, {
         sellerIds: [String(co.supplier_seller_id)],
         orderId: co.id,

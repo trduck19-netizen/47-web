@@ -123,7 +123,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     // 5. Create new Member record in D1
-    const userId = `usr_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const userId = `usr_${Date.now()}_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
     let signingSecret = '';
     try {
       signingSecret = getSigningSecret(env);
@@ -165,24 +165,38 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
     const finalPasswordHash = await hashPasswordPBKDF2(password, finalSalt, pepper);
 
-    await env.DB.prepare(`
-      INSERT INTO members (id, username, display_name, full_name, email, phone, role, balance, total_spent, status, salt, password_hash, avatar_url, session_token, last_login, created_at, registered_ip)
-      VALUES (?, ?, ?, ?, ?, ?, 'MEMBER', 0, 0, 'ACTIVE', ?, ?, ?, ?, ?, ?, ?)
-    `).bind(
-      userId,
-      cleanUsername,
-      finalDisplayName,
-      finalFullName,
-      cleanEmail,
-      phone?.trim() || '',
-      finalSalt,
-      finalPasswordHash || '',
-      avatarUrl,
-      sessionToken,
-      nowIso,
-      nowIso,
-      clientIp
-    ).run();
+    try {
+      await env.DB.prepare(`
+        INSERT INTO members (id, username, display_name, full_name, email, phone, role, balance, total_spent, status, salt, password_hash, avatar_url, session_token, last_login, created_at, registered_ip)
+        VALUES (?, ?, ?, ?, ?, ?, 'MEMBER', 0, 0, 'ACTIVE', ?, ?, ?, ?, ?, ?, ?)
+      `).bind(
+        userId,
+        cleanUsername,
+        finalDisplayName,
+        finalFullName,
+        cleanEmail,
+        phone?.trim() || '',
+        finalSalt,
+        finalPasswordHash || '',
+        avatarUrl,
+        sessionToken,
+        nowIso,
+        nowIso,
+        clientIp
+      ).run();
+    } catch (insertErr: any) {
+      const msg = String(insertErr?.message || insertErr || '');
+      if (/UNIQUE constraint failed|idx_members_username_lower_unique/i.test(msg)) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            message: 'Tên đăng nhập hoặc email này đã được sử dụng trên hệ thống.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      throw insertErr;
+    }
 
     // 6. Security Log
     const logId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;

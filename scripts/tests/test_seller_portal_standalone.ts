@@ -306,7 +306,11 @@ async function main() {
   const subSrc = fs.readFileSync(path.resolve(root, 'functions/api/seller/subaccounts/index.ts'), 'utf8');
   check('e2e_fix_subaccount_uses_owner_member_id', subSrc.includes('storeAuth.seller.owner_member_id') && !subSrc.includes('storeAuth.seller.member_id'), true);
   const repSrc = fs.readFileSync(path.resolve(root, 'functions/api/seller-orders/[id]/report.ts'), 'utf8');
-  check('e2e_fix_report_allows_paid_and_delivered', repSrc.includes("order.status !== 'DELIVERED' && order.status !== 'PAID'"), true);
+  check(
+    'e2e_fix_report_allows_paid_and_delivered',
+    repSrc.includes("['PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED'].includes") && repSrc.includes('order.released_at'),
+    true
+  );
 
   // =========================================================================
   // PART 8: Anti-Freeze Single-Source Bootstrap, Echo Loop Guard & Storefront Upgrade

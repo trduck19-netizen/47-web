@@ -217,16 +217,62 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       }
     }
 
-    await env.DB.prepare(`
-      UPDATE members
-      SET display_name = ?,
-          full_name = ?,
-          email = ?,
-          phone = ?,
-          role = ?,
-          status = ?
-      WHERE id = ?
-    `).bind(newDisplayName, newDisplayName, newEmail, newPhone, newRole, newStatus, existing.id).run();
+    const shouldRevokeSessions =
+      newStatus === 'BANNED' ||
+      ((existingRoleUpper === 'ADMIN' || existingRoleUpper === 'SUPER_ADMIN') &&
+        newRole !== 'ADMIN' &&
+        newRole !== 'SUPER_ADMIN');
+
+    if (shouldRevokeSessions) {
+      const revokedAtMs = Date.now();
+      try {
+        await env.DB.prepare(`
+          UPDATE members
+          SET display_name = ?,
+              full_name = ?,
+              email = ?,
+              phone = ?,
+              role = ?,
+              status = ?,
+              session_token = NULL,
+              session_revoked_at = ?
+          WHERE id = ?
+        `).bind(newDisplayName, newDisplayName, newEmail, newPhone, newRole, newStatus, revokedAtMs, existing.id).run();
+      } catch (revErr: any) {
+        if (!String(revErr?.message || revErr || '').toLowerCase().includes('session_revoked_at')) {
+          throw revErr;
+        }
+        await env.DB.prepare(`
+          UPDATE members
+          SET display_name = ?,
+              full_name = ?,
+              email = ?,
+              phone = ?,
+              role = ?,
+              status = ?,
+              session_token = NULL
+          WHERE id = ?
+        `).bind(newDisplayName, newDisplayName, newEmail, newPhone, newRole, newStatus, existing.id).run();
+      }
+
+      await env.DB.prepare(`
+        UPDATE user_ai_api_keys
+        SET is_active = 0,
+            revoked_at = COALESCE(revoked_at, ?)
+        WHERE member_id = ? AND is_active = 1
+      `).bind(new Date(revokedAtMs).toISOString(), existing.id).run().catch(() => {});
+    } else {
+      await env.DB.prepare(`
+        UPDATE members
+        SET display_name = ?,
+            full_name = ?,
+            email = ?,
+            phone = ?,
+            role = ?,
+            status = ?
+        WHERE id = ?
+      `).bind(newDisplayName, newDisplayName, newEmail, newPhone, newRole, newStatus, existing.id).run();
+    }
 
     await logAdminAudit(env.DB, {
       actorName: auth.adminName || 'Admin',

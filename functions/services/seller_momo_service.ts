@@ -85,8 +85,10 @@ export async function ensureSellerMomoSchema(db: D1Database): Promise<void> {
       exception_code TEXT DEFAULT NULL,
       raw_payload_hash TEXT DEFAULT NULL,
       seller_resolution_note TEXT DEFAULT NULL,
+      refund_request_id TEXT DEFAULT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );`,
+    'ALTER TABLE seller_momo_transactions ADD COLUMN refund_request_id TEXT DEFAULT NULL;',
     'CREATE UNIQUE INDEX IF NOT EXISTS idx_smt_gateway_trans_id ON seller_momo_transactions(gateway_trans_id);',
     'CREATE INDEX IF NOT EXISTS idx_smt_shop_time ON seller_momo_transactions(shop_id, created_at DESC);',
     'CREATE INDEX IF NOT EXISTS idx_smt_order ON seller_momo_transactions(order_id);',
@@ -253,6 +255,7 @@ export async function refundMomoTransaction(params: {
   transId: string | number;
   amountVnd: number;
   description?: string;
+  requestId?: string;
   fetchImpl?: typeof fetch;
 }): Promise<{
   success: boolean;
@@ -272,7 +275,7 @@ export async function refundMomoTransaction(params: {
 
   const accessKey = await decryptGatewaySecret(cfg.access_key_encrypted, secretKeyMaster);
   const secretKey = await decryptGatewaySecret(cfg.secret_key_encrypted, secretKeyMaster);
-  const requestId = `MMRF-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+  const requestId = params.requestId?.trim() || `MMRF-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
   const cleanDesc = String(description || 'Hoan tien giao dich trung lap').slice(0, 120);
   const numericTransId = /^\d+$/.test(String(transId).trim()) ? Number(String(transId).trim()) : String(transId).trim();
 
@@ -736,7 +739,17 @@ export async function processMomoIpnWebhook(params: {
       .first<{ status?: string }>()
       .catch(() => null);
     if (parentStatusRow && String(parentStatusRow.status || '').toUpperCase() === 'PAYING_CORE') {
-      await logDuplicateRefundRequired('Đơn hàng đang được xử lý qua Ví Core (PAYING_CORE), chặn chốt kép qua MoMo.');
+      const payingCoreNote = 'Đơn hàng đang được xử lý qua Ví Core (PAYING_CORE), chặn chốt kép qua MoMo.';
+      await recordMomoTx({
+        status: 'DUPLICATE_PAYMENT',
+        exceptionCode: 'REFUND_REQUIRED',
+        parentOrderId,
+        orderId: primaryOrder.id,
+        buyerMemberId: buyerId,
+        feeVnd: 0,
+        note: payingCoreNote,
+      });
+      await logDuplicateRefundRequired(payingCoreNote);
       return {
         status: 'DUPLICATE_PAYMENT',
         message: 'Đơn hàng đang được xử lý qua Ví Core (PAYING_CORE), không chốt kép qua MoMo.',

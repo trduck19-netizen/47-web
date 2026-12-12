@@ -478,11 +478,39 @@ function createMomoMockDb() {
           row.seller_resolution_note = note;
           changes = 1;
         }
+      } else if (u.startsWith("UPDATE SELLER_MOMO_TRANSACTIONS SET STATUS = 'REFUNDING'")) {
+        const [reqId, id, shopId] = boundArgs;
+        const allowedStatuses = ['DUPLICATE_PAYMENT', 'EXPIRED_PAYMENT', 'UNDERPAID', 'AMOUNT_MISMATCH', 'UNMATCHED'];
+        const row = state.momoTxs.find(
+          (t) => t.id === id && (!shopId || t.shop_id === shopId) && allowedStatuses.includes(t.status)
+        );
+        if (row) {
+          row.status = 'REFUNDING';
+          row.refund_request_id = row.refund_request_id || reqId;
+          changes = 1;
+        }
+      } else if (u.startsWith('UPDATE SELLER_MOMO_TRANSACTIONS SET STATUS = ? WHERE ID = ?')) {
+        const [prevStatus, id, shopId] = boundArgs;
+        const row = state.momoTxs.find(
+          (t) => t.id === id && (!shopId || t.shop_id === shopId) && t.status === 'REFUNDING'
+        );
+        if (row) {
+          row.status = prevStatus;
+          changes = 1;
+        }
       } else if (u.startsWith("UPDATE SELLER_MOMO_TRANSACTIONS SET STATUS = 'REFUNDED'")) {
-        const [note, id, shopId] = boundArgs;
-        const row = state.momoTxs.find((t) => t.id === id && (!shopId || t.shop_id === shopId));
+        const hasReqId = u.includes('REFUND_REQUEST_ID');
+        const reqId = hasReqId ? boundArgs[0] : undefined;
+        const note = hasReqId ? boundArgs[1] : boundArgs[0];
+        const id = hasReqId ? boundArgs[2] : boundArgs[1];
+        const shopId = hasReqId ? boundArgs[3] : boundArgs[2];
+        const requireRefunding = u.includes("STATUS = 'REFUNDING'");
+        const row = state.momoTxs.find(
+          (t) => t.id === id && (!shopId || t.shop_id === shopId) && (!requireRefunding || t.status === 'REFUNDING')
+        );
         if (row) {
           row.status = 'REFUNDED';
+          if (reqId) row.refund_request_id = reqId;
           row.exception_code = u.includes('REFUNDED_BY_SELLER') ? 'REFUNDED_BY_SELLER' : 'REFUNDED_BY_ADMIN';
           row.seller_resolution_note = note;
           changes = 1;
@@ -546,8 +574,11 @@ function createMomoMockDb() {
           changes = 1;
         }
       } else if (u.startsWith("UPDATE SELLER_CODES SET STATUS = 'SOLD'")) {
-        const [ordId, soldAt, nowIso, codeId] = boundArgs;
-        const code = state.codes.find((c) => c.id === codeId && c.status !== 'SOLD');
+        const [ordId, soldAt, nowIso] = boundArgs;
+        const codeId = boundArgs[boundArgs.length - 1];
+        const code = state.codes.find(
+          (c) => c.id === codeId && (u.includes("STATUS = 'RESERVED'") ? c.status === 'RESERVED' : c.status !== 'SOLD')
+        );
         if (code) {
           code.status = 'SOLD';
           code.order_id = ordId;
@@ -866,7 +897,8 @@ async function run() {
     product_id: 'prod_momo_1',
     seller_id: sellerId,
     code_encrypted: encStockCode,
-    status: 'IN_STOCK',
+    status: 'RESERVED',
+    order_id: 'sord_momo_live_1',
   });
   db.state.parentOrders.push({
     id: 'spord_momo_live_1',

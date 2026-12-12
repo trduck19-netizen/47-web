@@ -97,6 +97,7 @@ export interface ResolvedPhysicalOrderContext {
   buyerMemberId: string;
   buyerEmail: string;
   sellerId: string | null;
+  supplierSellerId?: string | null;
   isPhysical: boolean;
   isPaidEligibleForShipment: boolean;
   rawStatus: string;
@@ -332,6 +333,7 @@ export async function resolveOrderForShipping(
     buyerMemberId: String(sRow.buyer_member_id || '').trim(),
     buyerEmail: String(sRow.buyer_email || '').trim(),
     sellerId: sRow.seller_id ? String(sRow.seller_id) : null,
+    supplierSellerId: sRow.supplier_seller_id ? String(sRow.supplier_seller_id) : null,
     isPhysical: isPhys,
     isPaidEligibleForShipment: isPhys && isPaid,
     rawStatus: rawStatusUpper,
@@ -395,6 +397,7 @@ export function checkOrderAccess(ctx: ResolvedPhysicalOrderContext, caller: Ship
   if (caller.isAdmin) return null;
   if (caller.memberId && ctx.buyerMemberId && caller.memberId === ctx.buyerMemberId) return null;
   if (caller.sellerId && ctx.sellerId && caller.sellerId === ctx.sellerId) return null;
+  if (caller.sellerId && ctx.supplierSellerId && caller.sellerId === ctx.supplierSellerId) return null;
   if (!caller.memberId && !caller.sellerId) {
     return {
       httpStatus: 401,
@@ -439,7 +442,7 @@ async function loadShippingOrderRowForContext(db: D1Database, ctx: ResolvedPhysi
     .first<any>();
 }
 
-async function readShipCreateOpState(db: D1Database, orderId: string): Promise<ShipCreateOpState | null> {
+export async function readShipCreateOpState(db: D1Database, orderId: string): Promise<ShipCreateOpState | null> {
   const row = await db
     .prepare('SELECT value FROM system_settings WHERE key = ? LIMIT 1')
     .bind(`${SHIP_CREATE_OP_PREFIX}${orderId}`)
@@ -766,7 +769,9 @@ export async function createOrderCarrierShipmentAuthoritative(
   const nowIso = new Date(nowMs).toISOString();
   const opKey = `${SHIP_CREATE_OP_PREFIX}${ctx.orderId}`;
   const isOperatorOrSellerOwner =
-    Boolean(params.caller.isAdmin) || Boolean(params.caller.sellerId && ctx.sellerId && params.caller.sellerId === ctx.sellerId);
+    Boolean(params.caller.isAdmin) ||
+    Boolean(params.caller.sellerId && ctx.sellerId && params.caller.sellerId === ctx.sellerId) ||
+    Boolean(params.caller.sellerId && ctx.supplierSellerId && params.caller.sellerId === ctx.supplierSellerId);
   const chosenCarrier =
     isOperatorOrSellerOwner && params.carrierOverride
       ? normalizeCarrierCode(params.carrierOverride)
@@ -1387,16 +1392,18 @@ export async function updateAdminOrderShippingAuthoritative(
 
   const existingShipStatus = String(existingShipRow?.current_status || '').toUpperCase();
   const isCancelledExisting = existingShipRow ? existingShipStatus === 'CANCELLED' : ctx.shippingStatus === 'CANCELLED';
+  const isReturnedExisting = existingShipRow ? existingShipStatus === 'RETURNED' : ctx.shippingStatus === 'RETURNED';
   const isReshippingCancelledWaybill =
     ctx.isPaidEligibleForShipment &&
     isCancelledExisting &&
     (targetStatus === 'SHIPPING' || targetStatus === 'DELIVERED') &&
     Boolean(cleanTracking) &&
     cleanTracking !== String(existingShipRow?.tracking_code || ctx.trackingCode || '').trim() &&
-    !['DELIVERED', 'COMPLETED', 'REFUNDED', 'CANCELLED'].includes(ctx.normalizedStatus);
-  // Terminal CANCELLED waybill MUST NOT be revived in-place (same or empty tracking code -> DELIVERED/SHIPPING/PROCESSING)!
+    !['DELIVERED', 'COMPLETED', 'REFUNDED', 'CANCELLED', 'RETURNED'].includes(ctx.normalizedStatus);
+  // Terminal CANCELLED / RETURNED waybills MUST NOT be revived or overwritten in-place!
   const isRevivingCancelledWaybill =
-    isCancelledExisting && targetStatus !== 'CANCELLED' && !isReshippingCancelledWaybill;
+    (isCancelledExisting && targetStatus !== 'CANCELLED' && !isReshippingCancelledWaybill) ||
+    (isReturnedExisting && targetStatus !== 'RETURNED');
 
   // Block downgrading a webhook-advanced order (e.g. webhook already marked DELIVERED/RETURNED while Admin modal had PROCESSING -> SHIPPING)
   // Exempt explicit replacement reshipping of a CANCELLED waybill with a brand-new tracking code!

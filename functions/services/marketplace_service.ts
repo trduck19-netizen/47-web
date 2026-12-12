@@ -1377,7 +1377,7 @@ export async function releaseEscrowOrderAtomic(
                updated_at = ?
            WHERE id = ?
              AND UPPER(COALESCE(escrow_status, '')) IN ('HOLDING', 'HELD')
-             AND UPPER(COALESCE(status, '')) NOT IN ('PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'RETURNED', 'COMPLETED')
+             AND UPPER(COALESCE(status, '')) NOT IN ('PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'REFUNDED_SUPPLIER_ERROR', 'RETURNED', 'COMPLETED')
              AND released_at IS NULL`
         )
         .bind(nowIso, nowIso, order.id);

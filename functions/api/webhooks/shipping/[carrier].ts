@@ -588,9 +588,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const currentStatusUpper = String(currentRow.current_status || '').toUpperCase().trim();
       const currentRank = SHIPPING_STATUS_RANK[currentStatusUpper as NormalizedShippingStatus] ?? 0;
       const incomingRank = SHIPPING_STATUS_RANK[parsed.status] ?? 0;
-      // CANCELLED is terminal for a detached waybill: stale DELIVERED/IN_TRANSIT/RETURNED webhooks MUST NOT revive or promote it!
-      const isCancelledTerminalViolation = currentStatusUpper === 'CANCELLED' && parsed.status !== 'CANCELLED';
-      const isDowngrade = isCancelledTerminalViolation || (currentRank > 0 && incomingRank < currentRank);
+      // CANCELLED and RETURNED are terminal for an in-place waybill: late DELIVERED/IN_TRANSIT/RETURNED webhooks MUST NOT revive or overwrite!
+      const isTerminalWaybillViolation =
+        (currentStatusUpper === 'CANCELLED' && parsed.status !== 'CANCELLED') ||
+        (currentStatusUpper === 'RETURNED' && parsed.status !== 'RETURNED');
+      const isDowngrade = isTerminalWaybillViolation || (currentRank > 0 && incomingRank < currentRank);
       const effectiveStatus: NormalizedShippingStatus = isDowngrade
         ? (currentStatusUpper as NormalizedShippingStatus)
         : parsed.status;

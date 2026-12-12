@@ -358,8 +358,20 @@ export async function handleAdminSupplierByIdRequest(
         const res = await fetch(dnsCheck.normalizedUrl!, {
           method: 'GET',
           headers: { Accept: 'application/json' },
+          redirect: 'manual',
           signal: AbortSignal.timeout(6000),
         });
+        if (res.status >= 300 && res.status < 400) {
+          const err = `SSRF_REDIRECT_BLOCKED:HTTP_${res.status}`;
+          await env.DB
+            .prepare('UPDATE external_suppliers SET last_health_status = ?, last_error = ?, updated_at = ? WHERE id = ?')
+            .bind('BLOCKED', err, nowIso, supplierId)
+            .run();
+          return new Response(
+            JSON.stringify({ success: false, status: 'BLOCKED', http_status: res.status, error: err }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
         const health = res.ok ? 'OK' : `HTTP_${res.status}`;
         await env.DB
           .prepare('UPDATE external_suppliers SET last_health_status = ?, last_error = ?, updated_at = ? WHERE id = ?')

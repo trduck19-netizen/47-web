@@ -9,7 +9,6 @@ import {
   decryptCode,
   getMarketplaceConfig,
   MarketplaceConfig,
-  recordLedgerTransaction,
 } from './marketplace_service';
 import { checkAndExpireSellerOrdersD1, ensureMarketplaceSchema } from './d1_service';
 import { dispatchSupplierFulfillmentWebhook } from './supplier_connector_service';
@@ -945,11 +944,20 @@ export async function settleDirectSepayTransfer(
             settlementStatements.push(
               db
                 .prepare(`
+                  SELECT CASE
+                    WHEN EXISTS (SELECT 1 FROM seller_codes WHERE id = ? AND status = 'RESERVED' AND (order_id IS NULL OR order_id = ?))
+                    THEN 1
+                    ELSE json('{"bad_invariant')
+                  END
+                `)
+                .bind(reservedCode.id, co.id),
+              db
+                .prepare(`
                   UPDATE seller_codes
                   SET status = 'SOLD', order_id = ?, sold_at = ?, updated_at = ?
-                  WHERE id = ?
+                  WHERE status = 'RESERVED' AND (order_id IS NULL OR order_id = ?) AND id = ?
                 `)
-                .bind(co.id, nowIso, nowIso, reservedCode.id)
+                .bind(co.id, nowIso, nowIso, co.id, reservedCode.id)
             );
           }
           deliveredCodes.push({
@@ -960,6 +968,47 @@ export async function settleDirectSepayTransfer(
           });
         }
       }
+    }
+
+    // 8a. Affiliate wholesale HOLD inside the SAME atomic settlement batch (zero phantom HOLD on batch failure!)
+    const isAff = Number(co.is_affiliate_order || 0) === 1 && Boolean(co.supplier_seller_id);
+    const reservedWholesale = Math.max(0, Number(co.affiliate_wholesale_reserved_core || 0));
+    if (isAff && reservedWholesale > 0 && co.supplier_seller_id) {
+      const supplierId = String(co.supplier_seller_id);
+      const holdLedgerId = `ledg_hold_sp_${co.id}`;
+      const holdReason = `Thanh toán giá sỉ đơn Liên Shop ${co.order_code} (nguồn trích từ Ví Core chủ shop bán lại ${sellerId}, 0% phí Sàn)`;
+      settlementStatements.push(
+        db
+          .prepare(`
+            UPDATE sellers
+            SET pending_balance_core = COALESCE(pending_balance_core, 0) + ?,
+                updated_at = ?
+            WHERE id = ?
+              AND NOT EXISTS (
+                SELECT 1 FROM seller_ledger WHERE seller_id = ? AND order_id = ? AND type = 'HOLD'
+              )
+          `)
+          .bind(reservedWholesale, nowIso, supplierId, supplierId, co.id),
+        db
+          .prepare(`
+            INSERT INTO seller_ledger (
+              id, seller_id, order_id, type, amount_core,
+              balance_held_after, balance_available_after, balance_withdrawn_after,
+              actor, reason, created_at
+            )
+            SELECT ?, s.id, ?, ?, ?,
+                   COALESCE(s.pending_balance_core, 0),
+                   COALESCE(s.available_balance_core, 0),
+                   COALESCE(s.withdrawn_balance_core, 0),
+                   ?, ?, ?
+            FROM sellers s
+            WHERE NOT EXISTS (
+              SELECT 1 FROM seller_ledger WHERE seller_id = ? AND order_id = ? AND type = 'HOLD'
+            )
+              AND s.id = ?
+          `)
+          .bind(holdLedgerId, co.id, 'HOLD', reservedWholesale, 'direct_sepay_affiliate', holdReason, nowIso, supplierId, co.id, supplierId)
+      );
     }
 
   }
@@ -1011,9 +1060,27 @@ export async function settleDirectSepayTransfer(
         logSponsoredRoasSyncError(db, { operation: 'credit', source: 'seller_sepay_service', orderId: String(po.id), parentOrderId }, err)
       );
     }
-  } catch (error) {
+  } catch (error: any) {
     const settled = await findExistingTx();
     if (settled && terminalStatuses.includes(settled.status)) return duplicateResult();
+    const errMsg = String(error?.message || error || '');
+    if (/malformed JSON|NOT NULL constraint failed/i.test(errMsg)) {
+      await recordSellerTx({
+        status: 'DUPLICATE_PAYMENT',
+        exceptionCode: 'REFUND_REQUIRED',
+        parentOrderId,
+        orderId: primaryOrder.id,
+        buyerMemberId: buyerId,
+        note: `Khách chuyển khoản trùng (+${amount.toLocaleString('vi-VN')}đ) khi đơn hàng đã được chốt qua luồng khác. Chủ shop kiểm tra hoàn tiền cho khách.`,
+      }).catch(() => {});
+      return {
+        success: true,
+        status: 'DUPLICATE_PAYMENT',
+        message: 'Đơn hàng đã được xử lý trước đó. Đã ghi nhận giao dịch chuyển trùng cần hoàn tiền.',
+        sepayTxId,
+        matchedOrderIds: pendingOrders.map((o) => o.id),
+      };
+    }
     throw error;
   }
 
@@ -1024,19 +1091,10 @@ export async function settleDirectSepayTransfer(
       await enrollPaidOrderIntoDailyBillingIfApplicable(db, co, sepayTxId);
     } catch {}
 
-    // 8. Affiliate wholesale payout to Supplier Shop B (backed 100% by Shop A owner's real pre-reserved Core!)
+    // 8b. Dispatch Affiliate supplier webhook (ledger HOLD already committed inside settlementStatements batch!)
     const isAff = Number(co.is_affiliate_order || 0) === 1 && Boolean(co.supplier_seller_id);
     const reservedWholesale = Math.max(0, Number(co.affiliate_wholesale_reserved_core || 0));
     if (isAff && reservedWholesale > 0 && co.supplier_seller_id) {
-      await recordLedgerTransaction(db, {
-        sellerId: String(co.supplier_seller_id),
-        orderId: co.id,
-        type: 'HOLD',
-        amountCore: reservedWholesale,
-        actor: 'direct_sepay_affiliate',
-        reason: `Thanh toán giá sỉ đơn Liên Shop ${co.order_code} (nguồn trích từ Ví Core chủ shop bán lại ${sellerId}, 0% phí Sàn)`,
-      }).catch(() => {});
-
       await dispatchSupplierFulfillmentWebhook(db, env as any, {
         sellerIds: [String(co.supplier_seller_id)],
         orderId: co.id,

@@ -61,7 +61,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // 1. Kiểm tra đơn hàng thuộc về chính khách hàng
     const order = await env.DB
       .prepare(`
-        SELECT id, order_code, seller_id, buyer_member_id, status, price_core, hold_until, is_affiliate_order, supplier_seller_id
+        SELECT id, order_code, seller_id, buyer_member_id, status, price_core, hold_until, released_at, is_affiliate_order, supplier_seller_id
         FROM seller_orders
         WHERE id = ? AND buyer_member_id = ?
         LIMIT 1
@@ -76,8 +76,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Chỉ cho phép khiếu nại khi đơn đang trong thời gian giữ tiền (PAID)
-    if (order.status === 'COMPLETED') {
+    // Chỉ cho phép khiếu nại khi đơn đang trong thời gian giữ tiền và chưa giải ngân (released_at IS NULL)
+    if (order.status === 'COMPLETED' || order.released_at) {
       return new Response(
         JSON.stringify({
           success: false,
@@ -101,7 +101,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const ALLOWED_DISPUTE_STATUSES = ['PAID', 'DELIVERED', 'REPORTED'];
+    const ALLOWED_DISPUTE_STATUSES = ['PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'REPORTED'];
     if (!ALLOWED_DISPUTE_STATUSES.includes(order.status)) {
       return new Response(
         JSON.stringify({
@@ -148,8 +148,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const disputeId = `sdisp_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
 
-    // 4. Batch nguyên tử: Tạo bản ghi seller_disputes (cả shop gán và NCC nếu là affiliate) và cập nhật trạng thái đơn con sang DISPUTED
+    // 4. Batch nguyên tử: Guard trạng thái đơn chưa giải ngân + tạo seller_disputes + cập nhật trạng thái đơn con sang DISPUTED
     const batchStatements: any[] = [
+      env.DB.prepare(`
+        SELECT CASE
+          WHEN EXISTS (
+            SELECT 1 FROM seller_orders
+            WHERE id = ? AND buyer_member_id = ?
+              AND status IN ('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'REPORTED')
+              AND released_at IS NULL
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM seller_disputes
+            WHERE order_id = ? AND status IN ('OPEN', 'WAITING_SELLER')
+          )
+          THEN 1
+          ELSE json('{"bad_invariant')
+        END
+      `).bind(orderId, buyerId, orderId),
       env.DB.prepare(`
         INSERT INTO seller_disputes (
           id, order_id, buyer_member_id, seller_id, reason, detail,
@@ -173,6 +189,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             reported_at = ?,
             updated_at = ?
         WHERE id = ?
+          AND status IN ('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'REPORTED')
+          AND released_at IS NULL
       `).bind(reason, nowIso, nowIso, orderId),
     ];
 
@@ -199,7 +217,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    await env.DB.batch(batchStatements);
+    try {
+      await env.DB.batch(batchStatements);
+    } catch (batchErr: any) {
+      const msg = String(batchErr?.message || batchErr || '');
+      if (/malformed JSON/i.test(msg)) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'ORDER_STATE_CHANGED_CANNOT_DISPUTE',
+            error: 'Đơn hàng vừa thay đổi trạng thái hoặc đã được giải ngân/khiếu nại trước đó.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      throw batchErr;
+    }
 
     return new Response(
       JSON.stringify({
