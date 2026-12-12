@@ -604,7 +604,7 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
       onPointerEnter={() => setUserInteracted(true)}
       onTouchStart={() => setUserInteracted(true)}
       onFocusCapture={() => setUserInteracted(true)}
-      className={`fixed z-[90] transition-all duration-300 left-2.5 right-16 sm:max-w-xs sm:w-[calc(100vw-2rem)] ${
+      className={`fixed z-[90] transition-all duration-300 left-2.5 right-16 max-w-[292px] sm:max-w-xs sm:w-[calc(100vw-2rem)] ${
         isLeft ? 'sm:left-4 sm:right-auto' : 'sm:left-auto sm:right-4'
       } bottom-[calc(66px+env(safe-area-inset-bottom,0px))] sm:bottom-[72px] animate-in slide-in-from-bottom-5 fade-in duration-300`}
     >
