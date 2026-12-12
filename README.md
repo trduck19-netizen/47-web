@@ -23,7 +23,7 @@ Sàn Thương Mại Điện Tử Đa Ngành & Nền Tảng Tiện Ích Số trê
    - Đảm nhiệm SSR SEO (`hreflang`, JSON-LD, sitemap động), định tuyến Geo-IP (`CF-IPCountry`), Rate Limiting 2 trục, xác thực PBKDF2/JWT và điều phối API nghiệp vụ.
 
 4. **Storage & Queues (`schema/`, `wrangler.toml`, `wrangler.queue.toml`, `wrangler.d1-guard.toml`)**
-   - **Cloudflare D1 SQLite (`47webdanganh`)**: `92` migrations (`functions/migrations/`) cùng bản chụp DDL chuẩn tại `schema/d1_prod_schema.sql`.
+   - **Cloudflare D1 SQLite (`47webdanganh`)**: `92` migrations tổng cộng (`23` tệp SQL mới nhất từ `0069..0092` trong `functions/migrations/`, phần nền trong `functions/services/d1_service.ts`) cùng bản chụp DDL chuẩn tại `schema/d1_prod_schema.sql`.
    - **Cloudflare KV (`D1_GUARD_KV`)**: Cầu dao D1 Billing Guard bảo vệ hạn mức và chặn flood tại Edge.
    - **Cloudflare Queues (`scam-risk-sync-queue`)**: Hàng đợi đồng bộ điểm rủi ro gian hàng bất đồng bộ qua `workers/scam-sync-worker.ts` (kèm DLQ `scam-risk-sync-dlq`).
 

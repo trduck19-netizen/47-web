@@ -439,7 +439,10 @@ async function main() {
       'docs/bao_cao_api_quan_tri_va_api_ca_nhan_08_12.md',
       'docs/cold_review_a242eba.md',
     ]) {
-      const doc = readRepo(rel);
+      const doc =
+        rel === 'CHANGELOG.md'
+          ? `${readRepo('CHANGELOG.md')}\n${readRepo('docs/archive/CHANGELOG_ARCHIVE_2026.md')}`
+          : readRepo(rel);
       assert.equal(/Suite #59\b[^\n]*8\/8/.test(doc), false, `${rel} must not contain stale "Suite #59 ... 8/8" label`);
       assert.ok(doc.includes('guardrails'), `${rel} must use "guardrails" label`);
     }
