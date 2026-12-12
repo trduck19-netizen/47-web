@@ -1,0 +1,12 @@
+# Headless Chrome CDP Live Verification — Target SHA: cedaf50
+TIMESTAMP_UTC=2026-12-12T08:34:16.986Z
+BASE_URL=https://universal-mall-shop.pages.dev
+METHOD=HEADLESS_CHROME_CDP_FALLBACK (GEMINI.md §1 transparent fallback: chrome-devtools MCP server unmounted in environment)
+[PASS] SHOP_VI_PC_1366 | url=https://universal-mall-shop.pages.dev/ viewport=1366x768 f5=checked lang=vi overflowPx=0 imgs=12 broken=0 consoleErrors=0 pageErrors=0 badResponses=0 title="Pine Universal Mall - Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng"
+[PASS] SHOP_EN_PC_1366 | url=https://universal-mall-shop.pages.dev/en/ viewport=1366x768 f5=checked lang=en overflowPx=0 imgs=12 broken=0 consoleErrors=0 pageErrors=0 badResponses=0 title="Pine Universal Mall - Official Multi-Industry E-Commerce Marketplace"
+[PASS] SHOP_VI_MOBILE_390 | url=https://universal-mall-shop.pages.dev/ viewport=390x844 f5=skip lang=vi overflowPx=0 imgs=12 broken=0 consoleErrors=0 pageErrors=0 badResponses=0 title="Pine Universal Mall - Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng"
+[PASS] SHOP_EN_MOBILE_390 | url=https://universal-mall-shop.pages.dev/en/ viewport=390x844 f5=skip lang=en overflowPx=0 imgs=12 broken=0 consoleErrors=0 pageErrors=0 badResponses=0 title="Pine Universal Mall - Official Multi-Industry E-Commerce Marketplace"
+[PASS] SELLER_SHELL_VI_PC_1366 | url=https://universal-mall-shop.pages.dev/seller viewport=1366x768 f5=skip lang=vi overflowPx=0 imgs=0 broken=0 consoleErrors=0 pageErrors=0 badResponses=0 title="Kênh Người Bán & Quản Lý Gian Hàng | Pine Seller Center"
+[PASS] SELLER_SHELL_EN_PC_1366 | url=https://universal-mall-shop.pages.dev/en/seller viewport=1366x768 f5=skip lang=en overflowPx=0 imgs=0 broken=0 consoleErrors=0 pageErrors=0 badResponses=0 title="Seller Portal & Store Operations | Pine Seller Center"
+BROWSER_QA_PASSED=6/6
+BROWSER_QA_EXIT=0

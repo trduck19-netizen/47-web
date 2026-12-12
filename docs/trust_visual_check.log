@@ -1,4 +1,4 @@
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-12T06:03:47.647Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-12T08:30:02.954Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -6,6 +6,8 @@ PASS | register_3_test_accounts
 PASS | seller_created_at_75
 PASS | ssr_storefront_vi_en_200
 PASS | chat_conv_opened
+PASS | cold_room_block_skips_penalty_70
+PASS | buyer_sends_message_before_block
 PASS | first_block_drops_70_to_67_standard
 PASS | reblock_loop_preserves_67_no_double_penalty
 PASS | sepay_lock_idempotent_flags

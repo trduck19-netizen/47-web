@@ -1,7 +1,7 @@
 {
-  "maxTotalErrors": 1551,
-  "baselineSha": "b4b1a49",
-  "updatedAt": "2026-12-12T05:10:38.698Z",
+  "maxTotalErrors": 1550,
+  "baselineSha": "cedaf50",
+  "updatedAt": "2026-12-12T08:27:00.055Z",
   "filesWithDebtCount": 165,
   "byFile": {
     "functions/_worker.ts": 128,
@@ -112,7 +112,7 @@
     "src/admin/modules/PrivateCodesModule.tsx": 29,
     "src/admin/modules/ProductsModule.tsx": 6,
     "src/admin/modules/SePayModule.tsx": 10,
-    "src/admin/modules/SellerModerationModule.tsx": 12,
+    "src/admin/modules/SellerModerationModule.tsx": 11,
     "src/admin/modules/TelegramModule.tsx": 3,
     "src/admin/modules/TranslationsModule.tsx": 6,
     "src/admin/modules/UpcomingGamesSection.tsx": 12,

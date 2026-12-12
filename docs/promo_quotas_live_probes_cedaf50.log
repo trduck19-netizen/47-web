@@ -1,0 +1,15 @@
+# Promo & Quotas Live Read-Only Probes — Target SHA: cedaf50
+TIMESTAMP_UTC=2026-12-12T08:33:52.605Z
+MODE=READ_ONLY_ZERO_WRITES
+[PASS] SHOP_HEALTH | GET https://universal-mall-shop.pages.dev/api/health | expected=200 actual=200 build=cedaf50 ms=1049 | snippet={"ok":true,"status":"healthy","service":"universal-mall-shop","build_id":"cedaf50","d1_ok":true,"d1_ms":7,"d1_skipped_by_kill_switch":false,"d1_cached":false,"kv_ok":true,"kv_ms":4
+[PASS] ADMIN_HEALTH | GET https://admin-universal-mall.pages.dev/api/health | expected=200 actual=200 build=cedaf50 ms=128 | snippet={"ok":true,"status":"healthy","service":"admin-universal-mall","build_id":"cedaf50","d1_ok":true,"d1_ms":7,"d1_skipped_by_kill_switch":false,"d1_cached":false,"kv_ok":true,"kv_ms":
+[PASS] SELLER_PROMO_GET_UNAUTH | GET https://universal-mall-shop.pages.dev/api/seller/promo-extensions | expected=401 actual=401 build=cedaf50 ms=350 | snippet={"success":false,"error":"Vui lòng đăng nhập tài khoản để thực hiện chức năng này."}
+[PASS] SELLER_PROMO_POST_UNAUTH | POST https://universal-mall-shop.pages.dev/api/seller/promo-extensions | expected=401 actual=401 build=cedaf50 ms=138 | snippet={"success":false,"error":"Vui lòng đăng nhập tài khoản để thực hiện chức năng này."}
+[PASS] ADMIN_PROMO_GET_UNAUTH | GET https://admin-universal-mall.pages.dev/api/admin/promo-extensions | expected=401 actual=401 build=cedaf50 ms=327 | snippet={"success":false,"error":"Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>)."}
+[PASS] ADMIN_SELLER_QUOTAS_PUT_UNAUTH | PUT https://admin-universal-mall.pages.dev/api/admin/sellers/sel_probe/quotas | expected=401 actual=401 build=cedaf50 ms=141 | snippet={"success":false,"error":"Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>)."}
+[PASS] ADMIN_SELLER_CONFIG_GET_UNAUTH | GET https://admin-universal-mall.pages.dev/api/admin/seller-config | expected=401 actual=401 build=cedaf50 ms=45 | snippet={"success":false,"error":"Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>)."}
+[PASS] D1_PINE_AND_ACTIVE_SELLERS | active_count=4 pine_status=ACTIVE pine_expires_at=null pine_is_auto=0
+[PASS] D1_MIGRATION_0089 | migrations_total=89 has_0089=1
+[PASS] D1_MARKETPLACE_CONFIG_V1 | default_trial_order_max=0 trial_products=5 trial_imgs=4 trial_days=7 ext_threshold=30 ext_products=20 ext_imgs=9 promo_cap=60
+PROMO_QUOTAS_LIVE_PROBES_PASSED=10/10
+PROMO_QUOTAS_LIVE_PROBES_EXIT=0
