@@ -12,6 +12,32 @@ interface State {
   error: Error | null;
 }
 
+const ERROR_COPY = {
+  vi: {
+    title: 'Đã có sự cố hiển thị nhỏ xảy ra',
+    subtitle: 'Hệ thống đã tự động ngăn ngừa màn hình đen và bảo vệ trạng thái an toàn cho bạn.',
+    goHome: 'Về Trang Chủ',
+    reload: 'Tải lại trang',
+  },
+  en: {
+    title: 'Something went wrong',
+    subtitle: 'We automatically prevented a blank screen and protected your active session.',
+    goHome: 'Go Home',
+    reload: 'Reload Page',
+  },
+} as const;
+
+function resolveErrorUiLang(): 'vi' | 'en' {
+  if (typeof document !== 'undefined') {
+    const htmlLang = String(document.documentElement?.lang || '').toLowerCase();
+    if (htmlLang.startsWith('vi')) return 'vi';
+  }
+  if (typeof window !== 'undefined' && /^\/vi(?=\/|$)/i.test(window.location.pathname || '')) {
+    return 'vi';
+  }
+  return 'en';
+}
+
 export class ErrorBoundary extends Component<Props, State> {
   public state: State = {
     hasError: false,
@@ -68,7 +94,8 @@ export class ErrorBoundary extends Component<Props, State> {
   private handleGoHome = () => {
     this.setState({ hasError: false, error: null });
     if (typeof window !== 'undefined') {
-      window.location.href = '/';
+      const lang = resolveErrorUiLang();
+      window.location.href = lang === 'vi' ? '/vi/' : '/';
     }
   };
 
@@ -80,6 +107,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public render() {
     if (this.state.hasError) {
+      const copy = ERROR_COPY[resolveErrorUiLang()];
       return (
         <div className="min-h-screen bg-background flex items-center justify-center p-4 text-foreground">
           <div className="w-full max-w-md rounded-2xl bg-card border border-border p-6 sm:p-8 text-center shadow-2xl backdrop-blur-xl">
@@ -88,11 +116,11 @@ export class ErrorBoundary extends Component<Props, State> {
             </div>
 
             <h2 className="mt-5 text-lg sm:text-xl font-bold font-heading text-foreground">
-              {this.props.fallbackTitle || 'Đã có sự cố hiển thị nhỏ xảy ra'}
+              {this.props.fallbackTitle || copy.title}
             </h2>
 
             <p className="mt-2 text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              Hệ thống đã tự động ngăn ngừa màn hình đen và bảo vệ trạng thái an toàn cho bạn.
+              {copy.subtitle}
             </p>
 
             {this.state.error?.message && (
@@ -108,7 +136,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-semibold transition-all cursor-pointer shadow-lg active:scale-95"
               >
                 <Home className="w-4 h-4" />
-                Về Trang Chủ
+                {copy.goHome}
               </button>
 
               <button
@@ -117,7 +145,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-xs sm:text-sm font-medium transition-all cursor-pointer active:scale-95"
               >
                 <RefreshCw className="w-4 h-4" />
-                Tải lại trang
+                {copy.reload}
               </button>
             </div>
           </div>

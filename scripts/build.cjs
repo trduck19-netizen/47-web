@@ -105,6 +105,14 @@ try {
   process.exit(1);
 }
 
+console.log('🛡️ 0.55. Scanning React Hooks order invariants (AST check:hooks)...');
+try {
+  execSync('node scripts/check-react-hooks-order.mjs', { stdio: 'inherit' });
+} catch (err) {
+  console.error('❌ [Build Error] React Hook order check failed! Move hooks above early returns.');
+  process.exit(1);
+}
+
 console.log('🛡️ 0.6. Running Pre-build Asset & Media Budget Check (Lean Guard)...');
 try {
   execSync('node scripts/check-lean-budgets.cjs --stage=pre', { stdio: 'inherit' });

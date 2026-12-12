@@ -1,17 +1,22 @@
 import React from 'react';
 import { LayoutGrid, ShieldCheck, Wallet } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
 
 export interface SafeShoppingStepsStripProps {
   coreUnitName: string;
   isDark: boolean;
+  platformWalletEnabled?: boolean;
 }
 
 export const SafeShoppingStepsStrip: React.FC<SafeShoppingStepsStripProps> = ({
   coreUnitName,
   isDark,
+  platformWalletEnabled,
 }) => {
   const { t } = useLanguage();
+  const { platformWalletEnabled: ctxWalletEnabled } = useBrand();
+  const effectiveWalletEnabled = platformWalletEnabled ?? ctxWalletEnabled;
 
   const steps = [
     {
@@ -30,7 +35,9 @@ export const SafeShoppingStepsStrip: React.FC<SafeShoppingStepsStripProps> = ({
         ? 'bg-[#ee4d2d]/15 text-[#ff7337] border-[#ee4d2d]/30'
         : 'bg-orange-50 text-[#ee4d2d] border-orange-200/80',
       title: t('mall.safeSteps.step2Title', { coreUnit: coreUnitName || 'Core' }),
-      desc: t('mall.safeSteps.step2Desc', { coreUnit: coreUnitName || 'Core' }),
+      desc: effectiveWalletEnabled
+        ? t('mall.safeSteps.step2Desc', { coreUnit: coreUnitName || 'Core' })
+        : t('mall.safeSteps.step2DescDigital'),
     },
     {
       key: 'step3',

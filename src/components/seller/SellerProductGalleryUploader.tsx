@@ -111,6 +111,14 @@ export const SellerProductGalleryUploader: React.FC<SellerProductGalleryUploader
       setErrorText(t('sellerProductEditor.maxImagesTrimmed', { max: effectiveMaxImages }));
       return;
     }
+    if (raw.startsWith('/') && !raw.startsWith('//')) {
+      if (!images.includes(raw)) {
+        onChange([...images, raw].slice(0, effectiveMaxImages));
+      }
+      setUrlInput('');
+      setShowUrlBar(false);
+      return;
+    }
     setUploadingCount(1);
     try {
       const res = await fetch('/api/seller/media/upload', {

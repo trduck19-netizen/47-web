@@ -20,7 +20,7 @@ export const DealHunterPageView: React.FC<DealHunterPageViewProps> = ({
   onNavigateInternalStoreSlug,
 }) => {
   const { t } = useLanguage();
-  const { brand } = useBrand();
+  const { brand, platformWalletEnabled } = useBrand();
   const coreUnit = brand?.coreUnitName || 'Core';
 
   return (
@@ -40,7 +40,9 @@ export const DealHunterPageView: React.FC<DealHunterPageViewProps> = ({
               {t('dealHunter.heroTitle')}
             </h1>
             <p className="text-xs sm:text-sm text-white/90 leading-relaxed m-0">
-              {t('dealHunter.heroSubtitle', { coreUnit })}
+              {platformWalletEnabled
+                ? t('dealHunter.heroSubtitle', { coreUnit })
+                : t('dealHunter.heroSubtitleNoWallet')}
             </p>
           </div>
 

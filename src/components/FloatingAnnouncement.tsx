@@ -22,6 +22,16 @@ import {
 import { RichTextRenderer } from './RichTextRenderer';
 import { homepageSectionsService } from '../services/homepageSectionsService';
 import { useLanguage } from '../context/LanguageContext';
+import { useBrand } from '../context/BrandContext';
+
+function sanitizeWalletOffAnnouncement(rawMessage: string, walletEnabled: boolean): string {
+  if (!rawMessage || walletEnabled) return rawMessage;
+  return rawMessage
+    .replace(/và\s+bảo\s+chứng\s+Ví\s+Core(?:\s+minh\s+bạch)?/gi, 'và thanh toán trực tiếp SePay, MoMo, Crypto & Alipay')
+    .replace(/bảo\s+chứng\s+Ví\s+Core(?:\s+minh\s+bạch)?/gi, 'thanh toán trực tiếp SePay, MoMo, Crypto & Alipay')
+    .replace(/(?:and\s+)?transparent\s+Core\s+Wallet\s+escrow/gi, 'and direct SePay, MoMo, Crypto & Alipay checkout')
+    .replace(/Core\s+Wallet\s+escrow(?:\s+protection)?/gi, 'direct SePay, MoMo, Crypto & Alipay checkout');
+}
 
 interface FloatingAnnouncementProps {
   onNavigateTab?: (tab: string) => void;
@@ -29,6 +39,7 @@ interface FloatingAnnouncementProps {
 
 export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNavigateTab }) => {
   const { t, language } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
   const [config, setConfig] = useState<FloatingNotificationConfig>(() =>
     dataService.getFloatingNotificationConfig()
   );
@@ -317,7 +328,11 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
 
   if (!isVisible || !config.enabled || isTopLayerModalOpen) return null;
 
-  const localized = resolveLocalizedFloatingNotification(config, language);
+  const rawLocalized = resolveLocalizedFloatingNotification(config, language);
+  const localized = {
+    ...rawLocalized,
+    message: sanitizeWalletOffAnnouncement(rawLocalized.message, platformWalletEnabled),
+  };
   const localizedSpotlight = config.eventSpotlight
     ? {
         ...config.eventSpotlight,
@@ -589,9 +604,9 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
       onPointerEnter={() => setUserInteracted(true)}
       onTouchStart={() => setUserInteracted(true)}
       onFocusCapture={() => setUserInteracted(true)}
-      className={`fixed z-[90] transition-all duration-300 max-w-[292px] sm:max-w-xs w-[calc(100vw-1.5rem)] sm:w-[calc(100vw-2rem)] ${
-        isLeft ? 'left-3 sm:left-4' : 'right-3 sm:right-4'
-      } bottom-[calc(132px+env(safe-area-inset-bottom,0px))] sm:bottom-[72px] animate-in slide-in-from-bottom-5 fade-in duration-300`}
+      className={`fixed z-[90] transition-all duration-300 left-2.5 right-16 sm:max-w-xs sm:w-[calc(100vw-2rem)] ${
+        isLeft ? 'sm:left-4 sm:right-auto' : 'sm:left-auto sm:right-4'
+      } bottom-[calc(66px+env(safe-area-inset-bottom,0px))] sm:bottom-[72px] animate-in slide-in-from-bottom-5 fade-in duration-300`}
     >
       <div className={`relative rounded-2xl p-3 sm:p-4 border backdrop-blur-xl ${themeStyles.card}`}>
         {/* Close button (>= 44x44px hit area on mobile & touch devices; absolute anchors after:absolute) */}

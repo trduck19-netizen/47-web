@@ -49,7 +49,7 @@ export const SellerOnboardingLanding: React.FC<SellerOnboardingLandingProps> = (
   registrationSlot,
 }) => {
   const { t, language } = useLanguage();
-  const { brand } = useBrand();
+  const { brand, platformWalletEnabled } = useBrand();
   const isEn = language === 'en';
 
   const benefitCards = [
@@ -164,7 +164,11 @@ export const SellerOnboardingLanding: React.FC<SellerOnboardingLandingProps> = (
                 </button>
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white/90">
                   <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                  <span>{t('sellerPortal.landing.sharedAccountHint')}</span>
+                  <span>
+                    {platformWalletEnabled
+                      ? t('sellerPortal.landing.sharedAccountHint')
+                      : t('sellerPortal.landing.sharedAccountHintNoWallet')}
+                  </span>
                 </span>
               </div>
             )}

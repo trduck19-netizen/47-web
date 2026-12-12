@@ -420,7 +420,9 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
               </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
-              {t('sellerTelegramBot.subtitle')}
+              {!platformWalletEnabled || !paymentReadiness.core_wallet_supported
+                ? t('sellerTelegramBot.subtitleNoWallet')
+                : t('sellerTelegramBot.subtitle')}
             </p>
           </div>
           <button
@@ -471,7 +473,7 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
               {!platformWalletEnabled || !paymentReadiness.core_wallet_supported
-                ? `${t('sellerTelegramBot.noDirectPaymentWarning')} ${t('pw.botDirectNote')}`
+                ? `${t('sellerTelegramBot.noDirectPaymentWarningNoWallet')} ${t('pw.botDirectNote')}`
                 : t('sellerTelegramBot.noDirectPaymentWarning')}
             </span>
           </div>
@@ -506,7 +508,9 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
           </div>
           <div className="text-xl font-extrabold text-slate-900 dark:text-white mt-1">{stats.total_customers}</div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400">
-            {t('sellerTelegramBot.kpiLinkedSub', { count: stats.linked_customers })} · {t('sellerTelegramBot.kpiWatchesSub', { count: stats.active_stock_watches || 0 })}
+            {!platformWalletEnabled || !paymentReadiness.core_wallet_supported
+              ? t('sellerTelegramBot.kpiWatchesSub', { count: stats.active_stock_watches || 0 })
+              : `${t('sellerTelegramBot.kpiLinkedSub', { count: stats.linked_customers })} · ${t('sellerTelegramBot.kpiWatchesSub', { count: stats.active_stock_watches || 0 })}`}
           </div>
         </div>
         <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">

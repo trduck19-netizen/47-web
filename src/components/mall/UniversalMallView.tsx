@@ -1814,29 +1814,31 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       <p className="text-[11px] sm:text-xs text-white/90 mt-0.5 max-w-md line-clamp-2 break-words">
                         {(() => {
                           const rawDesc = customHeroDesc || t('mall.hero.slide0Desc');
-                          if (/168-hour verified escrow/i.test(rawDesc)) {
-                            return rawDesc.replace(
-                              /168-hour verified escrow protection/i,
-                              t('mall.hero.escrowRewrite48h168h')
-                            );
-                          }
-                          if (/bảo chứng giao dịch 168 giờ/i.test(rawDesc)) {
-                            return rawDesc.replace(
-                              /bảo chứng giao dịch 168 giờ/i,
-                              t('mall.hero.escrowRewrite48h168h')
-                            );
-                          }
-                          if (
-                            !/48/.test(rawDesc) &&
-                            /168\s*(?:h|giờ|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b)/i.test(rawDesc) &&
-                            /(?:escrow|bảo chứng|bảo hộ|担保|托管|ຄ້ຳປະກັນ|ປົກປ້ອງ|คุ้มครอง|รับประกัน|гарант|депонир)/i.test(rawDesc)
+                          const escrowReplacement = platformWalletEnabled
+                            ? t('mall.hero.escrowRewrite48h168h')
+                            : t('mall.hero.escrowRewriteDigital48h');
+                          let nextDesc = rawDesc;
+                          if (/168-hour verified escrow/i.test(nextDesc)) {
+                            nextDesc = nextDesc.replace(/168-hour verified escrow protection/i, escrowReplacement);
+                          } else if (/bảo chứng giao dịch 168 giờ/i.test(nextDesc)) {
+                            nextDesc = nextDesc.replace(/bảo chứng giao dịch 168 giờ/i, escrowReplacement);
+                          } else if (
+                            (!platformWalletEnabled || !/48/.test(nextDesc)) &&
+                            /168\s*(?:h|giờ|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b)/i.test(nextDesc) &&
+                            /(?:escrow|bảo chứng|bảo hộ|担保|托管|ຄ້ຳປະກັນ|ປົກປ້ອງ|คุ้มครอง|รับประกัน|гарант|депонир)/i.test(nextDesc)
                           ) {
-                            return rawDesc.replace(
-                              /(?:168\s*(?:h|giờ|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b)[^•\n]*?(?:escrow(?:\s+protection)?|bảo chứng|bảo hộ|担保|托管|ຄ້ຳປະກັນ|ປົກປ້ອງ|คุ้มครอง|รับประกัน|гарант\S*|депонир\S*)|(?:escrow|bảo chứng|bảo hộ|担保|托管|ຄ້ຳປະກັນ|ປົກປ້ອງ|คุ้มครอง|รับประกัน|гарант\S*|депонир\S*)[^•\n]*?168\s*(?:h|giờ|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b))/i,
-                              t('mall.hero.escrowRewrite48h168h')
+                            nextDesc = nextDesc.replace(
+                              /(?:48\s*(?:h|giờ|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b)[^•\n]*?)?(?:168\s*(?:h|giờ|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b)[^•\n]*?(?:escrow(?:\s+protection)?|bảo chứng|bảo hộ|担保|托管|ຄ້ຳປະກັນ|ປົກປ້ອງ|คุ้มครอง|รับประกัน|гарант\S*|депонир\S*)|(?:escrow|bảo chứng|bảo hộ|担保|托管|ຄ້ຳປະກັນ|ປົກປ້ອງ|คุ้มครอง|รับประกัน|гарант\S*|депонир\S*)[^•\n]*?168\s*(?:h|giờ|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b))/i,
+                              escrowReplacement
                             );
                           }
-                          return rawDesc;
+                          if (!platformWalletEnabled) {
+                            nextDesc = nextDesc.replace(
+                              /(?:48h[^.\n]*?)?(?:Core\s*(?:Wallet|-кошелька|\s*钱包)|Ví Core|ກະເປົາ\s*Core|กระเป๋า\s*Core)[^.,•\n]*/gi,
+                              escrowReplacement
+                            );
+                          }
+                          return nextDesc;
                         })()}
                       </p>
                     </>
@@ -4862,6 +4864,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         <SafeShoppingStepsStrip
           coreUnitName={shopBrand.coreUnitName || 'Core'}
           isDark={isShopeeDark}
+          platformWalletEnabled={platformWalletEnabled}
         />
       )}
 

@@ -96,8 +96,8 @@ export const DEFAULT_FLOATING_NOTIFICATION: FloatingNotificationConfig = {
   enabled: false,
   title: '🛍️ Chào Mừng Đến Với Universal Mall',
   title_en: '🛍️ Welcome to Universal Mall',
-  message: 'Sàn thương mại điện tử đa ngành chính hãng. Giao mã tự động tức thì và bảo chứng Ví Core minh bạch.',
-  message_en: 'Official multi-industry marketplace with instant automated code delivery and transparent Core Wallet escrow.',
+  message: 'Sàn thương mại điện tử đa ngành chính hãng. Giao mã tự động tức thì qua SePay, MoMo, Crypto & Alipay.',
+  message_en: 'Official multi-industry digital marketplace with instant automated delivery and direct SePay, MoMo, Crypto & Alipay checkout.',
   iconType: 'gift',
   position: 'center_modal',
   eventSpotlight: {
@@ -260,7 +260,7 @@ export function resolveLocalizedFloatingNotification(
         /sàn thương mại điện tử đa ngành chính hãng/i.test(rawMessage)
       ) {
         message =
-          'Discover verified digital deals, instant automated code delivery, and transparent Core Wallet escrow every day.';
+          'Discover verified digital deals, instant automated delivery, and direct SePay, MoMo, Crypto & Alipay checkout every day.';
       } else {
         message = rawMessage;
         if (VIET_DIACRITICS_RE.test(rawMessage)) {

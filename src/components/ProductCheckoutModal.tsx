@@ -52,6 +52,7 @@ import { getActiveSponsoredAttributions } from '../services/sponsoredService';
 import { marketingService } from '../services/marketingService';
 import { useLanguage } from '../context/LanguageContext';
 import { formatCore } from '../utils/textUtils';
+import { resolveSellerIndustryOption } from '../config/sellerIndustries';
 import { GuideLinksBanner } from './GuideLinksBanner';
 import {
   shippingService,
@@ -104,7 +105,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   onOpenAuth,
   onOpenWallet,
 }) => {
-  const { t, formatCurrency } = useLanguage();
+  const { t, language, formatCurrency } = useLanguage();
   const { platformWalletEnabled } = useBrand();
 
   const liveProduct = product ? (dataService.getStoreProducts().find((p) => p.id === product.id) || product) : null;
@@ -203,7 +204,16 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   // --- TRƯỜNG ĐA NGÀNH: HÀNG VẬT LÝ & GIAO HÀNG TOÀN QUỐC ---
   const isPhysical = Boolean(product?.product_type === 'physical' || liveProduct?.product_type === 'physical');
   const shippingFee = isPhysical ? Number(product?.shipping_fee ?? liveProduct?.shipping_fee ?? 0) : 0;
-  const formatOrderMoney = (amount: number) => (isPhysical ? formatCurrency(amount) : formatCore(amount));
+  const formatOrderMoney = (amount: number) =>
+    isPhysical || !platformWalletEnabled ? formatCurrency(amount) : formatCore(amount);
+  const rawCheckoutCat = String(product?.game_name || (product as any)?.category_label || '').trim();
+  const matchedCheckoutIndustry =
+    resolveSellerIndustryOption((product as any)?.industry_id || (liveProduct as any)?.industry_id) ||
+    resolveSellerIndustryOption(rawCheckoutCat);
+  const displayCheckoutCategory =
+    matchedCheckoutIndustry && language !== 'vi'
+      ? matchedCheckoutIndustry.labelEn
+      : rawCheckoutCat;
   const getLocalizedCarrierEta = (code?: string, fallback?: string) => {
     if (code === 'GHTK') return t('shopeePhysical.carrierEtaGhtk');
     if (code === 'GHN') return t('shopeePhysical.carrierEtaGhn');
@@ -2249,7 +2259,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                     <h4 className="font-heading font-bold text-xs text-slate-900 dark:text-slate-100 truncate max-w-[180px]">
                       {effectiveTitle}
                     </h4>
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400">{product.game_name || (product as any).category_label || ''}</span>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">{displayCheckoutCategory}</span>
                   </div>
                 </div>
                 <span className="font-display font-extrabold text-sm text-[#ee4d2d] shrink-0">
@@ -2592,7 +2602,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                     <h4 className="font-heading font-bold text-sm text-slate-900 dark:text-slate-100 truncate max-w-[190px]">
                       {effectiveTitle}
                     </h4>
-                    <span className="text-xs text-slate-500 dark:text-slate-400">{product.game_name || (product as any).category_label || ''}</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">{displayCheckoutCategory}</span>
                   </div>
                 </div>
                 <div className="text-right shrink-0">

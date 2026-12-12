@@ -510,6 +510,32 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     sellerSnapshot.seller.status !== 'PENDING' &&
     sellerSnapshot.seller.status !== 'REJECTED';
 
+  // Fetch MoMo status cleanly above all early returns so React Hook order stays invariant across renders
+  useEffect(() => {
+    if (!currentUserId || !sellerSnapshot.hasSeller || !isApprovedWorkspace) {
+      setMomoActive(false);
+      return;
+    }
+    let active = true;
+    const tok = getAuthTokenSafe(currentUser?.session_token);
+    if (!tok) return;
+    fetch('/api/seller/momo', {
+      headers: { Authorization: `Bearer ${tok}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: any) => {
+        if (active && d?.success) {
+          setMomoActive(Boolean(d?.config?.is_active));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [currentUserId, sellerSnapshot.hasSeller, isApprovedWorkspace, activeTab, currentUser?.session_token]);
+
   // 1. Chưa đăng nhập -> Hiển thị Landing Mở Gian Hàng sạch đẹp ngay trong /seller
   if (!currentUser) {
     return (
@@ -647,31 +673,6 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     Number(sellerSnapshot.seller?.pending_balance_core || 0) +
       Number(sellerSnapshot.seller?.available_balance_core || 0) >
     0;
-
-  useEffect(() => {
-    if (!currentUserId || !sellerSnapshot.hasSeller) {
-      setMomoActive(false);
-      return;
-    }
-    let active = true;
-    const tok = getAuthTokenSafe(currentUser?.session_token);
-    if (!tok) return;
-    fetch('/api/seller/momo', {
-      headers: { Authorization: `Bearer ${tok}` },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(8000),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: any) => {
-        if (active && d?.success) {
-          setMomoActive(Boolean(d?.config?.is_active));
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [currentUserId, sellerSnapshot.hasSeller, activeTab, currentUser?.session_token]);
 
   const isMessagesShell = activeTab === 'messages';
 
