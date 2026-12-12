@@ -48,6 +48,8 @@ jobs:
               "digital_watch_sweep",
               "escrow_auto_release",
               "unpaid_order_expiry",
+              "seller_lifecycle_sweep",
+              "promo_retention_audit",
             ];
             const phaseStatuses = {};
             const missingPhases = [];
@@ -119,6 +121,23 @@ jobs:
                 skipped: Boolean(data.unpaid_order_expiry.skipped),
                 expired_orders: data.unpaid_order_expiry.expired_orders ?? 0,
                 expired_seller_orders: data.unpaid_order_expiry.expired_seller_orders ?? 0,
+              } : null,
+              seller_lifecycle_sweep: data.seller_lifecycle_sweep && typeof data.seller_lifecycle_sweep === "object" ? {
+                ok: data.seller_lifecycle_sweep.ok,
+                skipped: Boolean(data.seller_lifecycle_sweep.skipped),
+                checked: data.seller_lifecycle_sweep.checked ?? 0,
+                expired_count: data.seller_lifecycle_sweep.expired_count ?? 0,
+                warned_3d: data.seller_lifecycle_sweep.warned_3d ?? 0,
+                warned_24h: data.seller_lifecycle_sweep.warned_24h ?? 0,
+                warned_downgrade: data.seller_lifecycle_sweep.warned_downgrade ?? 0,
+              } : null,
+              promo_retention_audit: data.promo_retention_audit && typeof data.promo_retention_audit === "object" ? {
+                ok: data.promo_retention_audit.ok,
+                skipped: Boolean(data.promo_retention_audit.skipped),
+                checked: data.promo_retention_audit.checked ?? 0,
+                alive: data.promo_retention_audit.alive ?? 0,
+                clawed_back: data.promo_retention_audit.clawed_back ?? 0,
+                retried: data.promo_retention_audit.retried ?? 0,
               } : null,
               timestamp: data.timestamp || new Date().toISOString(),
             };

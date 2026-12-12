@@ -354,6 +354,7 @@ import {
   buildDynamicManifestJson,
   serializeBrandForInlineScript,
 } from './services/brand_service';
+import { getMarketplaceConfigStrict } from './services/marketplace_service';
 import { getMultipleSettingsD1 } from './services/d1_service';
 import {
   invalidateCatalogEdgeCache,
@@ -799,9 +800,12 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       const res = await env.ASSETS.fetch(new Request(adminUrl.toString()));
       if (res.status === 200) {
         try {
-          const brand = await getBrandIdentity(env.DB);
-          const epoch = env.DB ? await getCatalogEpoch(env.DB) : '0';
-          const brandScript = `<script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand)};</script>`;
+          const [brand, epoch, platformWalletEnabled] = await Promise.all([
+            getBrandIdentity(env.DB),
+            env.DB ? getCatalogEpoch(env.DB) : Promise.resolve('0'),
+            readPlatformWalletEnabledForBootstrap(env.DB),
+          ]);
+          const brandScript = `<script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand)};window.__WCG_FEATURES__=${JSON.stringify({ platformWalletEnabled: Boolean(platformWalletEnabled) })};</script>`;
           let adminHtml = await res.text();
           const isEnAdminPath = pathname === '/en/admin' || pathname.startsWith('/en/admin/');
           if (isEnAdminPath) {
@@ -4675,6 +4679,21 @@ async function handleDynamicSitemap(
   }
 }
 
+async function readPlatformWalletEnabledForBootstrap(db?: D1Database): Promise<boolean> {
+  if (!db) return false;
+  const cfgRes = await getMarketplaceConfigStrict(db).catch(() => null);
+  return Boolean(cfgRes && cfgRes.ok && cfgRes.status === 'OK' && (cfgRes.config as any)?.platform_wallet_enabled === true);
+}
+
+function escapeSitemapXml(value: string): string {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
 /**
  * Tạo nội dung sitemap XML động với lastmod thực tế từ D1 và fallbacks
  */
@@ -4700,10 +4719,12 @@ async function generateDynamicSitemapXml(env: Env): Promise<string> {
   let d1Games: any[] = [];
   let d1Giveaways: any[] = [];
   let newsArticles: any[] = [];
+  let d1Sellers: Array<{ slug: string; updated_at?: string | null }> = [];
+  let d1SellerProducts: Array<{ id: string; updated_at?: string | null }> = [];
 
   if (env.DB) {
     try {
-      const [codesRes, settingsRes, gamesRes, gwRes] = await Promise.allSettled([
+      const [codesRes, settingsRes, gamesRes, gwRes, sellersRes, sellerProductsRes] = await Promise.allSettled([
         env.DB.prepare(
           'SELECT game_slug, MAX(COALESCE(added_at, created_at)) as max_time FROM codes GROUP BY game_slug'
         ).all<any>(),
@@ -4724,6 +4745,18 @@ async function generateDynamicSitemapXml(env: Env): Promise<string> {
         env.DB.prepare(
           "SELECT id, created_at, updated_at, start_time FROM giveaways WHERE status != 'DELETED'"
         ).all<any>(),
+
+        env.DB.prepare(
+          "SELECT slug, updated_at FROM sellers WHERE status IN ('ACTIVE', 'TRIAL') AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 500"
+        ).all<{ slug: string; updated_at?: string | null }>(),
+
+        env.DB.prepare(
+          "SELECT sp.id, sp.updated_at FROM seller_products sp INNER JOIN sellers s ON s.id = sp.seller_id WHERE sp.status IN ('APPROVED', 'ACTIVE') AND sp.deleted_at IS NULL AND COALESCE(sp.is_paused, 0) = 0 AND s.status IN ('ACTIVE', 'TRIAL') AND s.deleted_at IS NULL ORDER BY sp.updated_at DESC LIMIT 1000"
+        ).all<{ id: string; updated_at?: string | null }>().catch(async () =>
+          await env.DB!.prepare(
+            "SELECT id, updated_at FROM seller_products WHERE status IN ('APPROVED', 'ACTIVE') AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 1000"
+          ).all<{ id: string; updated_at?: string | null }>()
+        ),
       ]);
 
       if (codesRes.status === 'fulfilled' && codesRes.value?.results) {
@@ -4780,6 +4813,14 @@ async function generateDynamicSitemapXml(env: Env): Promise<string> {
 
       if (gwRes.status === 'fulfilled' && gwRes.value?.results) {
         d1Giveaways = gwRes.value.results;
+      }
+
+      if (sellersRes.status === 'fulfilled' && sellersRes.value?.results) {
+        d1Sellers = sellersRes.value.results;
+      }
+
+      if (sellerProductsRes.status === 'fulfilled' && sellerProductsRes.value?.results) {
+        d1SellerProducts = sellerProductsRes.value.results;
       }
     } catch (dbErr) {
       console.warn('[generateDynamicSitemapXml] Lỗi truy vấn D1:', dbErr);
@@ -4907,8 +4948,50 @@ async function generateDynamicSitemapXml(env: Env): Promise<string> {
     });
   }
 
+  let latestMarketplaceTime = 0;
+  const sellerUrls: Array<{ loc: string; lastmod: string; changefreq: string; priority: string }> = [];
+  for (const sRow of d1Sellers) {
+    const sSlug = String(sRow?.slug || '').trim();
+    if (!sSlug) continue;
+    const sTime = parseDateMs(sRow?.updated_at);
+    if (sTime > latestMarketplaceTime) latestMarketplaceTime = sTime;
+    const sLastmod = formatDate(sTime, todayStr);
+    const encodedSlug = encodeURIComponent(sSlug);
+    sellerUrls.push({
+      loc: `${BASE_URL}/gian-hang/${encodedSlug}`,
+      lastmod: sLastmod,
+      changefreq: 'daily',
+      priority: '0.8',
+    });
+    sellerUrls.push({
+      loc: `${BASE_URL}/en/gian-hang/${encodedSlug}`,
+      lastmod: sLastmod,
+      changefreq: 'daily',
+      priority: '0.75',
+    });
+  }
+
+  const sellerProductUrls: Array<{ loc: string; lastmod: string; changefreq: string; priority: string }> = [];
+  for (const pRow of d1SellerProducts) {
+    const pId = String(pRow?.id || '').trim();
+    if (!pId) continue;
+    const pTime = parseDateMs(pRow?.updated_at);
+    if (pTime > latestMarketplaceTime) latestMarketplaceTime = pTime;
+    const pLastmod = formatDate(pTime, todayStr);
+    sellerProductUrls.push({
+      loc: `${BASE_URL}/store?pkg=${encodeURIComponent(pId)}`,
+      lastmod: pLastmod,
+      changefreq: 'daily',
+      priority: '0.75',
+    });
+  }
+
   const homeLastmod = formatDate(
-    Math.max(latestGlobalGameOrCodeTime, latestNewsTime, latestGwTime),
+    Math.max(latestGlobalGameOrCodeTime, latestNewsTime, latestGwTime, latestMarketplaceTime),
+    todayStr
+  );
+  const storeLastmod = formatDate(
+    Math.max(latestMarketplaceTime, latestGlobalGameOrCodeTime),
     todayStr
   );
   const azLastmod = formatDate(latestGlobalGameOrCodeTime, todayStr);
@@ -4923,14 +5006,30 @@ async function generateDynamicSitemapXml(env: Env): Promise<string> {
     sitemapMap.set(item.loc, item);
   };
 
-  // 1. Static Core Pages
-  addEntry({ loc: `${BASE_URL}/`, priority: '1.0', changefreq: 'daily', lastmod: homeLastmod });
+  // 1. Static Core Pages & 6-Language Storefront / Price-Comparison Hubs
+  const sitemapLangPrefixes = ['', '/en', '/zh', '/lo', '/th', '/ru'];
+  for (const prefix of sitemapLangPrefixes) {
+    addEntry({
+      loc: `${BASE_URL}${prefix}/`,
+      priority: prefix ? '0.95' : '1.0',
+      changefreq: 'daily',
+      lastmod: homeLastmod,
+    });
+  }
   addEntry({ loc: `${BASE_URL}/danh-sach-game-a-z`, priority: '0.9', changefreq: 'daily', lastmod: azLastmod });
   addEntry({ loc: `${BASE_URL}/ma-hom-nay`, priority: '0.9', changefreq: 'daily', lastmod: todayStr });
   addEntry({ loc: `${BASE_URL}/news/`, priority: '0.9', changefreq: 'daily', lastmod: newsIndexLastmod });
   addEntry({ loc: `${BASE_URL}/su-kien`, priority: '0.9', changefreq: 'daily', lastmod: suKienLastmod });
   addEntry({ loc: `${BASE_URL}/giveaways`, priority: '0.9', changefreq: 'daily', lastmod: gwIndexLastmod });
-  addEntry({ loc: `${BASE_URL}/store`, priority: '0.9', changefreq: 'daily', lastmod: '2026-11-06' });
+  addEntry({ loc: `${BASE_URL}/store`, priority: '0.9', changefreq: 'daily', lastmod: storeLastmod });
+  for (const prefix of sitemapLangPrefixes) {
+    addEntry({
+      loc: `${BASE_URL}${prefix}/san-gia`,
+      priority: prefix ? '0.8' : '0.85',
+      changefreq: 'daily',
+      lastmod: storeLastmod,
+    });
+  }
   addEntry({ loc: `${BASE_URL}/utilities`, priority: '0.9', changefreq: 'daily', lastmod: '2026-10-27' });
   addEntry({ loc: `${BASE_URL}/dieu-khoan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/en/dieu-khoan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
@@ -4975,10 +5074,16 @@ async function generateDynamicSitemapXml(env: Env): Promise<string> {
   // 5. Giveaways
   for (const gwUrl of giveawayUrls) addEntry(gwUrl);
 
+  // 6. Active & Trial Sellers
+  for (const sUrl of sellerUrls) addEntry(sUrl);
+
+  // 7. Approved & Active Marketplace Products
+  for (const pUrl of sellerProductUrls) addEntry(pUrl);
+
   const allEntries = Array.from(sitemapMap.values());
   return `<?xml version="1.0" encoding="UTF-8"?>\n` +
     `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-    allEntries.map((u) => `  <url>\n    <loc>${u.loc}</loc>\n    <lastmod>${u.lastmod}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`).join('\n') +
+    allEntries.map((u) => `  <url>\n    <loc>${escapeSitemapXml(u.loc)}</loc>\n    <lastmod>${u.lastmod}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`).join('\n') +
     `\n</urlset>`;
 }
 
@@ -5036,8 +5141,11 @@ async function renderSeoHtml(
   }
 
   const gScope = globalThis as any;
-  const brand = await getBrandIdentity(env.DB);
-  const brandEpoch = env.DB ? await getCatalogEpoch(env.DB) : '0';
+  const [brand, brandEpoch, platformWalletEnabled] = await Promise.all([
+    getBrandIdentity(env.DB),
+    env.DB ? getCatalogEpoch(env.DB) : Promise.resolve('0'),
+    readPlatformWalletEnabledForBootstrap(env.DB),
+  ]);
   const brandName = brand.brandName;
   const shortName = brand.shortName;
   const coreUnit = brand.coreUnitName;
@@ -5099,7 +5207,7 @@ async function renderSeoHtml(
     }
   }
 
-  const inlineBrandScript = `<script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand)};</script>`;
+  const inlineBrandScript = `<script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand)};window.__WCG_FEATURES__=${JSON.stringify({ platformWalletEnabled: Boolean(platformWalletEnabled) })};</script>`;
   if (html.includes('</head>')) {
     html = html.replace('</head>', `    ${inlineBrandScript}\n  </head>`);
   }

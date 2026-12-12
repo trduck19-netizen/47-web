@@ -1,7 +1,8 @@
-import { ensureSchemaUpgrades, getSettingD1 } from '../../services/d1_service';
+import { ensureSchemaUpgrades } from '../../services/d1_service';
 import { verifyToken, hashOtp, isEdgeTokenRevoked } from '../../services/auth_service';
 import { extractUserAiKeyFromRequest } from '../../services/user_ai_api_service';
 import { getBrandIdentity, DEFAULT_BRAND_IDENTITY } from '../../services/brand_service';
+import { sendTransactionalEmail } from '../../services/email_service';
 
 interface Env {
   DB: D1Database;
@@ -31,16 +32,10 @@ async function sendVerificationEmail(options: {
   displayName: string;
   code: string;
   env: Env;
-  emailConfig?: any;
   brandName?: string;
-}): Promise<{ success: boolean; provider?: string }> {
-  const { toEmail, displayName, code, env, emailConfig } = options;
+}): Promise<{ success: boolean; provider?: string; code?: string; status?: number; error?: string }> {
+  const { toEmail, displayName, code, env } = options;
   const brandName = options.brandName || DEFAULT_BRAND_IDENTITY.brandName;
-
-  const resendKey = env.RESEND_API_KEY || emailConfig?.resendApiKey || emailConfig?.apiKey || '';
-  const brevoKey = env.BREVO_API_KEY || emailConfig?.brevoApiKey || '';
-  const sendgridKey = env.SENDGRID_API_KEY || emailConfig?.sendgridApiKey || '';
-  const fromEmail = env.EMAIL_FROM || emailConfig?.fromEmail || 'no-reply@webcodegame.vn';
   const fromName = `${brandName} Security`;
 
   const subject = `[${brandName}] Mã xác minh email của bạn: ${code}`;
@@ -73,55 +68,13 @@ async function sendVerificationEmail(options: {
     </html>
   `;
 
-  if (resendKey) {
-    try {
-      const res = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          from: `${fromName} <${fromEmail.includes('@') ? fromEmail : 'onboarding@resend.dev'}>`,
-          to: [toEmail],
-          subject,
-          html: htmlContent,
-        }),
-      });
-      if (res.ok) return { success: true, provider: 'Resend' };
-    } catch {}
-  }
-
-  if (brevoKey) {
-    try {
-      const res = await fetch('https://api.brevo.com/v3/smtp/email', {
-        method: 'POST',
-        headers: { 'api-key': brevoKey, 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          sender: { name: fromName, email: fromEmail },
-          to: [{ email: toEmail, name: displayName }],
-          subject,
-          htmlContent,
-        }),
-      });
-      if (res.ok) return { success: true, provider: 'Brevo' };
-    } catch {}
-  }
-
-  if (sendgridKey) {
-    try {
-      const res = await fetch('https://api.sendgrid.com/v3/mail/send', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${sendgridKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          personalizations: [{ to: [{ email: toEmail, name: displayName }] }],
-          from: { email: fromEmail, name: fromName },
-          subject,
-          content: [{ type: 'text/html', value: htmlContent }],
-        }),
-      });
-      if (res.ok) return { success: true, provider: 'SendGrid' };
-    } catch {}
-  }
-
-  return { success: false };
+  return sendTransactionalEmail(env.DB, env, {
+    to: toEmail,
+    toName: displayName,
+    subject,
+    html: htmlContent,
+    fromName,
+  });
 }
 
 export const onRequestPost: PagesFunction<Env> = async (context) => {
@@ -246,14 +199,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         WHERE id = ?
       `).bind(codeHash, expiresAt, member.id).run();
 
-      const emailConfig = await getSettingD1(env.DB, 'wcg_email_service_config').catch(() => null);
       const brand = await getBrandIdentity(env.DB);
       const emailRes = await sendVerificationEmail({
         toEmail: email,
         displayName: member.display_name || member.username,
         code: otpCode,
         env,
-        emailConfig,
         brandName: brand.brandName,
       });
 
@@ -265,6 +216,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             success: true,
             message: `Mã xác minh đã được gửi đến email ${maskedEmail}. Vui lòng kiểm tra hộp thư đến (hoặc thư rác).`,
             emailSent: true,
+            provider: emailRes.provider,
             maskedEmail,
           }),
           { status: 200, headers: CORS_HEADERS }
@@ -273,11 +225,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            message: 'Hệ thống gửi thư tự động đang bận hoặc chưa cấu hình API gửi email. Vui lòng liên hệ hỗ trợ.',
+            code: emailRes.code || 'EMAIL_SEND_FAILED',
+            message:
+              emailRes.code === 'EMAIL_SENDER_NOT_CONFIGURED'
+                ? 'Hệ thống chưa cấu hình địa chỉ email người gửi hợp lệ (EMAIL_FROM / senderEmail). Vui lòng liên hệ hỗ trợ.'
+                : 'Hệ thống gửi thư tự động đang bận hoặc chưa cấu hình API gửi email. Vui lòng liên hệ hỗ trợ.',
             emailSent: false,
             maskedEmail,
           }),
-          { status: 503, headers: CORS_HEADERS }
+          { status: emailRes.status || 503, headers: CORS_HEADERS }
         );
       }
     }

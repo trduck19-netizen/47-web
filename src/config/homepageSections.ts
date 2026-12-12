@@ -47,8 +47,10 @@
  * ============================================================================
  */
 
-import viLocale from '../locales/vi.json';
-import enLocale from '../locales/en.json';
+import {
+  HOMEPAGE_SECTIONS_VI_LOCALE as viLocale,
+  HOMEPAGE_SECTIONS_EN_LOCALE as enLocale,
+} from './homepageSectionsLabels';
 
 export const SUBSECTION_GROUP_NAMES = {
   navigation: {

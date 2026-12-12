@@ -1,4 +1,5 @@
 // Helper gửi email đa nhà cung cấp (Resend & Brevo) và tạo template Cyberpunk cho Pine Universal Mall
+import { sendViaProviderConfig } from '../../services/email_service';
 
 export interface EmailProviderConfig {
   provider: 'resend' | 'brevo';
@@ -11,7 +12,7 @@ export interface EmailProviderConfig {
 export const DEFAULT_EMAIL_CONFIG: EmailProviderConfig = {
   provider: 'resend',
   apiKey: '',
-  senderEmail: 'notifications@universal-mall-shop.pages.dev',
+  senderEmail: '',
   senderName: 'Pine Universal Mall - Thông Báo Sự Kiện & Code Game',
   isEnabled: false,
 };
@@ -24,91 +25,46 @@ export interface SendEmailPayload {
 }
 
 /**
- * Gửi email qua Resend API
+ * Gửi email qua Resend API (SSOT via email_service.ts)
  */
-export async function sendViaResend(config: EmailProviderConfig, payload: SendEmailPayload): Promise<{ success: boolean; id?: string; error?: string }> {
-  try {
-    const recipients = Array.isArray(payload.to) ? payload.to : [payload.to];
-    // Resend from header format: "Sender Name <email@domain>"
-    const from = `${config.senderName || 'Pine Universal Mall Alert'} <${config.senderEmail || 'onboarding@resend.dev'}>`;
-
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${config.apiKey.trim()}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from,
-        to: recipients,
-        subject: payload.subject,
-        html: payload.html,
-      }),
-    });
-
-    const data: any = await res.json().catch(() => null);
-    if (!res.ok) {
-      return {
-        success: false,
-        error: data?.message || data?.error || `Resend error status ${res.status}`,
-      };
-    }
-
-    return { success: true, id: data?.id };
-  } catch (err: any) {
-    return { success: false, error: err?.message || 'Network error connecting to Resend' };
-  }
+export async function sendViaResend(config: EmailProviderConfig, payload: SendEmailPayload): Promise<{ success: boolean; id?: string; code?: string; error?: string }> {
+  const res = await sendViaProviderConfig(
+    {
+      provider: 'resend',
+      apiKey: config.apiKey,
+      senderEmail: config.senderEmail,
+      senderName: config.senderName,
+    },
+    payload
+  );
+  return { success: res.success, id: res.messageId, code: res.code, error: res.error };
 }
 
 /**
- * Gửi email qua Brevo API
+ * Gửi email qua Brevo API (SSOT via email_service.ts)
  */
-export async function sendViaBrevo(config: EmailProviderConfig, payload: SendEmailPayload): Promise<{ success: boolean; id?: string; error?: string }> {
-  try {
-    const recipients = (Array.isArray(payload.to) ? payload.to : [payload.to]).map((email) => ({ email }));
-    const sender = {
-      name: config.senderName || 'Pine Universal Mall Alert',
-      email: config.senderEmail || 'contact@universal-mall-shop.pages.dev',
-    };
-
-    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: {
-        'api-key': config.apiKey.trim(),
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: JSON.stringify({
-        sender,
-        to: recipients,
-        subject: payload.subject,
-        htmlContent: payload.html,
-      }),
-    });
-
-    const data: any = await res.json().catch(() => null);
-    if (!res.ok) {
-      return {
-        success: false,
-        error: data?.message || data?.error || `Brevo error status ${res.status}`,
-      };
-    }
-
-    return { success: true, id: data?.messageId };
-  } catch (err: any) {
-    return { success: false, error: err?.message || 'Network error connecting to Brevo' };
-  }
+export async function sendViaBrevo(config: EmailProviderConfig, payload: SendEmailPayload): Promise<{ success: boolean; id?: string; code?: string; error?: string }> {
+  const res = await sendViaProviderConfig(
+    {
+      provider: 'brevo',
+      apiKey: config.apiKey,
+      senderEmail: config.senderEmail,
+      senderName: config.senderName,
+    },
+    payload
+  );
+  return { success: res.success, id: res.messageId, code: res.code, error: res.error };
 }
 
 /**
- * Điều phối gửi email theo cấu hình
+ * Điều phối gửi email theo cấu hình (SSOT via email_service.ts)
  */
-export async function dispatchEmail(config: EmailProviderConfig, payload: SendEmailPayload): Promise<{ success: boolean; id?: string; error?: string }> {
+export async function dispatchEmail(config: EmailProviderConfig, payload: SendEmailPayload): Promise<{ success: boolean; id?: string; code?: string; error?: string }> {
   if (!config.isEnabled) {
-    return { success: false, error: 'Tính năng gửi email hiện đang tạm tắt trong Cài đặt Admin.' };
+    return { success: false, code: 'EMAIL_DISABLED', error: 'Tính năng gửi email hiện đang tạm tắt trong Cài đặt Admin.' };
   }
   if (!config.apiKey || !config.apiKey.trim()) {
-    return { success: false, error: 'Chưa cấu hình API Key cho nhà cung cấp email.' };
+    return { success: false, code: 'EMAIL_PROVIDER_NOT_CONFIGURED', error: 'Chưa cấu hình API Key cho nhà cung cấp email.' };
   }
 
   if (config.provider === 'brevo') {

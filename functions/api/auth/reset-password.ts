@@ -1,6 +1,7 @@
-import { ensureSchemaUpgrades, getSettingD1 } from '../../services/d1_service';
-import { hashOtp, hashPasswordPBKDF2, computeHash } from '../../services/auth_service';
+import { ensureSchemaUpgrades } from '../../services/d1_service';
+import { hashOtp, hashPasswordPBKDF2 } from '../../services/auth_service';
 import { getBrandIdentity, DEFAULT_BRAND_IDENTITY } from '../../services/brand_service';
+import { sendTransactionalEmail } from '../../services/email_service';
 
 interface Env {
   DB: D1Database;
@@ -24,20 +25,14 @@ interface SendEmailOptions {
   displayName: string;
   otpCode: string;
   env: Env;
-  emailConfig?: any;
   brandName?: string;
   copyrightHolder?: string;
 }
 
-async function sendOtpEmail(options: SendEmailOptions): Promise<{ success: boolean; provider?: string; error?: string }> {
-  const { toEmail, displayName, otpCode, env, emailConfig } = options;
+async function sendOtpEmail(options: SendEmailOptions): Promise<{ success: boolean; provider?: string; code?: string; status?: number; error?: string }> {
+  const { toEmail, displayName, otpCode, env } = options;
   const brandName = options.brandName || DEFAULT_BRAND_IDENTITY.brandName;
   const copyrightHolder = options.copyrightHolder || brandName;
-
-  const resendKey = env.RESEND_API_KEY || emailConfig?.resendApiKey || emailConfig?.apiKey || '';
-  const brevoKey = env.BREVO_API_KEY || emailConfig?.brevoApiKey || '';
-  const sendgridKey = env.SENDGRID_API_KEY || emailConfig?.sendgridApiKey || '';
-  const fromEmail = env.EMAIL_FROM || emailConfig?.fromEmail || 'no-reply@webcodegame.vn';
   const fromName = `${brandName} Security`;
 
   const subject = `[${brandName}] Mã OTP xác nhận khôi phục mật khẩu: ${otpCode}`;
@@ -79,101 +74,13 @@ async function sendOtpEmail(options: SendEmailOptions): Promise<{ success: boole
     </html>
   `;
 
-  // 1. Try Resend API
-  if (resendKey) {
-    try {
-      const res = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${resendKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: `${fromName} <${fromEmail.includes('@') ? fromEmail : 'onboarding@resend.dev'}>`,
-          to: [toEmail],
-          subject,
-          html: htmlContent,
-        }),
-      });
-      if (res.ok) {
-        return { success: true, provider: 'Resend' };
-      }
-    } catch (e: any) {
-      console.warn('[Email] Resend error:', e?.message);
-    }
-  }
-
-  // 2. Try Brevo API
-  if (brevoKey) {
-    try {
-      const res = await fetch('https://api.brevo.com/v3/smtp/email', {
-        method: 'POST',
-        headers: {
-          'api-key': brevoKey,
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({
-          sender: { name: fromName, email: fromEmail },
-          to: [{ email: toEmail, name: displayName }],
-          subject,
-          htmlContent,
-        }),
-      });
-      if (res.ok) {
-        return { success: true, provider: 'Brevo' };
-      }
-    } catch (e: any) {
-      console.warn('[Email] Brevo error:', e?.message);
-    }
-  }
-
-  // 3. Try SendGrid API
-  if (sendgridKey) {
-    try {
-      const res = await fetch('https://api.sendgrid.com/v3/mail/send', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${sendgridKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          personalizations: [{ to: [{ email: toEmail, name: displayName }] }],
-          from: { email: fromEmail, name: fromName },
-          subject,
-          content: [{ type: 'text/html', value: htmlContent }],
-        }),
-      });
-      if (res.ok || res.status === 202) {
-        return { success: true, provider: 'SendGrid' };
-      }
-    } catch (e: any) {
-      console.warn('[Email] SendGrid error:', e?.message);
-    }
-  }
-
-  // 4. Try Cloudflare Native MailChannels
-  try {
-    const res = await fetch('https://api.mailchannels.net/tx/v1/send', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        personalizations: [{ to: [{ email: toEmail, name: displayName }] }],
-        from: { email: fromEmail, name: fromName },
-        subject,
-        content: [{ type: 'text/html', value: htmlContent }],
-      }),
-    });
-    if (res.ok || res.status === 202) {
-      return { success: true, provider: 'MailChannels' };
-    }
-  } catch (e: any) {
-    console.warn('[Email] MailChannels error:', e?.message);
-  }
-
-  return { success: false, error: 'No active email provider succeeded' };
+  return sendTransactionalEmail(env.DB, env, {
+    to: toEmail,
+    toName: displayName,
+    subject,
+    html: htmlContent,
+    fromName,
+  });
 }
 
 export const onRequestOptions: PagesFunction = async () => {
@@ -220,7 +127,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const emailConfig = await getSettingD1(env.DB, 'wcg_admin_email_config_v4').catch(() => null);
     const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '127.0.0.1';
     const nowMs = Date.now();
 
@@ -364,14 +270,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         ? `${namePart.slice(0, 2)}****@${domainPart}`
         : `${namePart}****@${domainPart}`;
 
-      // Dispatch Email via integrated provider
+      // Dispatch Email via unified email service
       const brand = await getBrandIdentity(env.DB);
       const emailResult = await sendOtpEmail({
         toEmail: member.email,
         displayName: member.display_name || member.username,
         otpCode: generatedOtp,
         env,
-        emailConfig,
         brandName: brand.brandName,
         copyrightHolder: brand.copyrightHolder,
       });
@@ -391,11 +296,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
+            code: emailResult.code || 'EMAIL_SEND_FAILED',
             emailSent: false,
-            message: 'Hệ thống gửi thư tự động đang bảo trì hoặc chưa cấu hình API gửi email. Vui lòng liên hệ Quản trị viên để được hỗ trợ.',
+            message:
+              emailResult.code === 'EMAIL_SENDER_NOT_CONFIGURED'
+                ? 'Hệ thống chưa cấu hình địa chỉ email người gửi hợp lệ (EMAIL_FROM / senderEmail). Vui lòng liên hệ Quản trị viên.'
+                : 'Hệ thống gửi thư tự động đang bảo trì hoặc chưa cấu hình API gửi email. Vui lòng liên hệ Quản trị viên để được hỗ trợ.',
             maskedEmail,
           }),
-          { status: 503, headers: CORS_HEADERS }
+          { status: emailResult.status || 503, headers: CORS_HEADERS }
         );
       }
     }

@@ -1,11 +1,22 @@
 import { verifyAdminAuth } from '../../services/mission_service';
 import { getBrandIdentity } from '../../services/brand_service';
-import { DEFAULT_EMAIL_CONFIG, EmailProviderConfig } from './_emailHelper';
+import {
+  UNIFIED_EMAIL_CONFIG_KEY,
+  maskEmailSecret,
+  resolveEmailProviderConfig,
+  validateSenderEmail,
+} from '../../services/email_service';
+import { DEFAULT_EMAIL_CONFIG } from './_emailHelper';
 
 interface Env {
   DB?: any;
   ADMIN_API_KEY?: string;
   JWT_SECRET?: string;
+  RESEND_API_KEY?: string;
+  BREVO_API_KEY?: string;
+  SENDGRID_API_KEY?: string;
+  EMAIL_FROM?: string;
+  ALLOW_LEGACY_EMAIL_SENDER?: string;
 }
 
 const CORS_HEADERS = {
@@ -41,20 +52,16 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
 
   if (env.DB) {
     try {
-      const row: any = await env.DB.prepare(
-        'SELECT value FROM system_settings WHERE key = ? LIMIT 1'
-      ).bind('wcg_email_provider_config_v1').first().catch(() => null);
-
-      let config = DEFAULT_EMAIL_CONFIG;
-      if (row && row.value) {
-        try { config = { ...DEFAULT_EMAIL_CONFIG, ...JSON.parse(row.value) }; } catch {}
-      }
-
-      const rawApiKey = String(config.apiKey || '').trim();
+      const resolved = await resolveEmailProviderConfig(env.DB, env);
       const maskedConfig = {
-        ...config,
-        apiKey: rawApiKey ? (rawApiKey.length > 8 ? `${rawApiKey.substring(0, 4)}••••${rawApiKey.substring(rawApiKey.length - 4)}` : '••••••••') : '',
-        isConfigured: Boolean(rawApiKey),
+        provider: resolved.provider === 'brevo' ? 'brevo' : 'resend',
+        apiKey: maskEmailSecret(resolved.apiKey),
+        senderEmail: resolved.fromEmail,
+        senderName: resolved.fromName || DEFAULT_EMAIL_CONFIG.senderName,
+        isEnabled: resolved.isEnabled,
+        isConfigured: resolved.hasAnyProviderKey,
+        hasValidSender: resolved.hasValidSender,
+        envConfigured: resolved.envConfigured,
       };
 
       return new Response(
@@ -76,7 +83,7 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
 };
 
 /**
- * Lưu cấu hình email provider
+ * Lưu cấu hình email provider vào khóa SSOT wcg_email_provider_config_v1
  */
 export const onRequestPost = async (context: { request: Request; env: Env }) => {
   const { request, env } = context;
@@ -101,37 +108,73 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
 
     const row: any = await env.DB.prepare(
       'SELECT value FROM system_settings WHERE key = ? LIMIT 1'
-    ).bind('wcg_email_provider_config_v1').first().catch(() => null);
+    ).bind(UNIFIED_EMAIL_CONFIG_KEY).first().catch(() => null);
 
-    let existingConfig: EmailProviderConfig = DEFAULT_EMAIL_CONFIG;
+    let existingUnified: Record<string, any> = {};
     if (row && row.value) {
-      try { existingConfig = { ...DEFAULT_EMAIL_CONFIG, ...JSON.parse(row.value) }; } catch {}
+      try {
+        existingUnified = JSON.parse(row.value) || {};
+      } catch {}
     }
+
+    const resolvedCurrent = await resolveEmailProviderConfig(env.DB, env);
+    const provider = body.provider === 'brevo' ? 'brevo' : 'resend';
 
     let finalApiKey = String(body.apiKey || '').trim();
     if (!finalApiKey || finalApiKey.includes('••••')) {
-      finalApiKey = existingConfig.apiKey || '';
+      finalApiKey =
+        provider === 'brevo'
+          ? String(existingUnified.brevoApiKey || existingUnified.brevo_api_key || (existingUnified.provider === 'brevo' ? existingUnified.apiKey : '') || resolvedCurrent.brevoApiKey || '').trim()
+          : String(existingUnified.resendApiKey || existingUnified.resend_api_key || ((!existingUnified.provider || existingUnified.provider === 'resend') ? existingUnified.apiKey : '') || resolvedCurrent.resendApiKey || '').trim();
+    }
+
+    const allowExplicitOverride =
+      String(env.ALLOW_LEGACY_EMAIL_SENDER || '').trim().toLowerCase() === 'true';
+    const rawSenderInput = String(body.senderEmail ?? '').trim();
+    let finalSenderEmail = '';
+    if (rawSenderInput) {
+      const senderCheck = validateSenderEmail(rawSenderInput, { allowExplicitOverride });
+      if (!senderCheck.valid) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'INVALID_SENDER_EMAIL',
+            message: 'Địa chỉ email người gửi không hợp lệ hoặc sử dụng tên miền chưa xác minh (webcodegame.vn / codegame.shop / .pages.dev).',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      finalSenderEmail = senderCheck.email;
     }
 
     const brand = await getBrandIdentity(env.DB);
-    const newConfig: EmailProviderConfig = {
-      provider: body.provider === 'brevo' ? 'brevo' : 'resend',
+    const newConfig = {
+      ...existingUnified,
+      provider,
       apiKey: finalApiKey,
-      senderEmail: String(body.senderEmail || 'notifications@universal-mall-shop.pages.dev').trim(),
+      ...(provider === 'brevo'
+        ? { brevoApiKey: finalApiKey }
+        : { resendApiKey: finalApiKey }),
+      senderEmail: finalSenderEmail,
       senderName: String(body.senderName || `${brand.brandName} - Thông Báo Sự Kiện & Ưu Đãi`).trim(),
       isEnabled: Boolean(body.isEnabled),
     };
 
     await env.DB.prepare(`
       INSERT INTO system_settings (key, value, updated_at) 
-      VALUES ('wcg_email_provider_config_v1', ?, ?)
+      VALUES (?, ?, ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
-    `).bind(JSON.stringify(newConfig), new Date().toISOString()).run();
+    `).bind(UNIFIED_EMAIL_CONFIG_KEY, JSON.stringify(newConfig), new Date().toISOString()).run();
 
+    const resolvedAfter = await resolveEmailProviderConfig(env.DB, env);
     const maskedConfig = {
-      ...newConfig,
-      apiKey: finalApiKey ? (finalApiKey.length > 8 ? `${finalApiKey.substring(0, 4)}••••${finalApiKey.substring(finalApiKey.length - 4)}` : '••••••••') : '',
-      isConfigured: Boolean(finalApiKey),
+      provider: newConfig.provider,
+      apiKey: maskEmailSecret(finalApiKey || resolvedAfter.apiKey),
+      senderEmail: newConfig.senderEmail || resolvedAfter.fromEmail,
+      senderName: newConfig.senderName,
+      isEnabled: newConfig.isEnabled,
+      isConfigured: Boolean(finalApiKey || resolvedAfter.hasAnyProviderKey),
+      hasValidSender: Boolean(newConfig.senderEmail || resolvedAfter.hasValidSender),
     };
 
     return new Response(

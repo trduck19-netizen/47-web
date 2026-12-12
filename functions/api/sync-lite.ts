@@ -38,6 +38,8 @@ const SYNC_LITE_SETTING_KEYS = [
   'wcg_admin_store_categories_v4',
   'wcg_admin_store_categories_v1',
   'wcg_deleted_store_products',
+  'wcg_marketplace_config_v1',
+  'wcg_disable_seed_events_v1',
 ];
 
 const DEFAULT_BYPASS_KEYS = [
@@ -45,6 +47,8 @@ const DEFAULT_BYPASS_KEYS = [
   'wcg_admin_upcoming_games_v1',
   'wcg_marketing_config_v1',
   'wcg_game_events_v1',
+  'wcg_marketplace_config_v1',
+  'wcg_disable_seed_events_v1',
 ];
 
 const CORS_HEADERS = {
@@ -253,8 +257,17 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }));
 
     // 3. Active Game Events
+    const disableSeedEventsRaw = d1Settings['wcg_disable_seed_events_v1'];
+    const disableSeedEvents =
+      disableSeedEventsRaw === true ||
+      String(disableSeedEventsRaw ?? '').trim().toLowerCase() === 'true';
     const rawEvents = d1Settings['wcg_game_events_v1'];
-    const eventsList = (Array.isArray(rawEvents) && rawEvents.length > 0) ? rawEvents : SEED_GAME_EVENTS;
+    const eventsList =
+      Array.isArray(rawEvents) && rawEvents.length > 0
+        ? rawEvents
+        : disableSeedEvents
+          ? []
+          : SEED_GAME_EVENTS;
     const delEventsSet = new Set(Array.isArray(d1Settings['wcg_deleted_game_events_v1']) ? d1Settings['wcg_deleted_game_events_v1'] : []);
     const gameEvents = eventsList.filter((e: any) => e && e.id && !delEventsSet.has(e.id));
 
@@ -423,12 +436,22 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           { id: 'account', label: 'Tài khoản', icon: '🎮', isSystem: true },
         ];
     const deletedStoreProducts = Array.from(delStoreSet);
+    const marketplaceCfg = d1Settings['wcg_marketplace_config_v1'];
+    const platformWalletEnabled = Boolean(
+      marketplaceCfg &&
+      typeof marketplaceCfg === 'object' &&
+      !Array.isArray(marketplaceCfg) &&
+      (marketplaceCfg as Record<string, unknown>).platform_wallet_enabled === true
+    );
 
     const payload = {
       success: true,
       catalogEpoch: currentEpoch,
       timestamp: new Date().toISOString(),
       serverTime: new Date().toISOString(),
+      features: {
+        platform_wallet_enabled: platformWalletEnabled,
+      },
       games: liteGames,
       totalGames: liteGames.length,
       upcomingGames,

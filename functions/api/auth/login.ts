@@ -1,4 +1,5 @@
 import { ensureSchemaUpgrades } from '../../services/d1_service';
+import { extractEdgeClientIp } from '../../services/edge_rate_limit_service';
 import {
   verifyTurnstileRequest,
   isAdminTurnstileEnabled,
@@ -106,12 +107,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const cleanIdentifier = String(identifier).trim().toLowerCase();
     const hasHopHeader = request.headers.get('X-Internal-Auth-Hop') === '1';
     const hopProofHeader = request.headers.get('X-Internal-Auth-Hop-Proof');
-    const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '127.0.0.1';
+    const clientIp = extractEdgeClientIp(request);
+    const accountRateKey = `acct:${cleanIdentifier.slice(0, 140)}`;
     const country = request.headers.get('cf-ipcountry') || 'VN';
     const nowMs = Date.now();
+    const lockDurationMs = 15 * 60 * 1000;
 
-    // 1. Turnstile Anti-bot Verification (admin dùng ADMIN_TURNSTILE_ENABLED, đăng nhập khách dùng GUEST_TURNSTILE_ENABLED)
-    // Khi có X-Internal-Auth-Hop: 1, xác minh chữ ký chứng thực hop nội bộ trước; nếu giả mạo sẽ bắt buộc chạy Turnstile bên dưới.
+    // 1. Preliminary Turnstile Anti-bot Verification
+    // (admin dùng ADMIN_TURNSTILE_ENABLED, đăng nhập khách dùng GUEST_TURNSTILE_ENABLED)
     const requireTurnstileForLogin = Boolean(isAdminLogin)
       ? isAdminTurnstileEnabled(env)
       : isGuestLoginTurnstileEnabled(env);
@@ -123,52 +126,95 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const cleanPassword = String(password || '').trim();
-    const isAdminLookup =
-      cleanIdentifier === 'admin290200' ||
-      cleanIdentifier === 'admin2902' ||
-      cleanIdentifier === 'usr_admin';
 
-    // 2. IP Rate Limiting via D1 (Max 5 failed attempts in 15 minutes)
-    // Lazy prune expired LOGIN rate limits only (never wipe other action_types sharing ip_rate_limits)
-    await env.DB.prepare("DELETE FROM ip_rate_limits WHERE action_type = 'LOGIN' AND locked_until > 0 AND locked_until < ?")
-      .bind(nowMs)
-      .run()
-      .catch(() => {});
-
-    const rateLimitRow = await env.DB.prepare(
-      'SELECT attempts, locked_until, last_attempt FROM ip_rate_limits WHERE ip_address = ? AND action_type = ?'
-    ).bind(clientIp, 'LOGIN').first<any>().catch(() => null);
-
-    const isLockedOut = Boolean(rateLimitRow && Number(rateLimitRow.locked_until) > nowMs);
-    if (isLockedOut) {
-      const remainingMin = Math.max(1, Math.ceil((Number(rateLimitRow.locked_until) - nowMs) / 60000));
+    const buildRateLimitErrorResponse = (err: unknown) => {
+      console.error('[Login RateLimit D1 Error]', err);
       return new Response(
         JSON.stringify({
           success: false,
-          message: `Địa chỉ IP của bạn đã bị tạm khóa do nhập sai mật khẩu quá 5 lần liên tiếp. Vui lòng thử lại sau ${remainingMin} phút.`,
-          isLocked: true,
-          remainingMinutes: remainingMin,
+          code: 'RATE_LIMIT_ERROR',
+          message: 'Hệ thống kiểm tra giới hạn đăng nhập tạm thời gián đoạn. Vui lòng thử lại sau.',
         }),
-        { status: 429, headers: CORS_HEADERS }
+        { status: 503, headers: CORS_HEADERS }
       );
+    };
+
+    // 2. Dual-Axis Rate Limiting via D1 (IP 'LOGIN' + Account 'LOGIN_ACCT', Max 5 failed attempts in 15 minutes, Fail-Closed 503)
+    const checkLoginRateLimits = async (): Promise<Response | null> => {
+      try {
+        await env.DB.prepare(
+          "DELETE FROM ip_rate_limits WHERE action_type IN ('LOGIN', 'LOGIN_ACCT') AND locked_until > 0 AND locked_until <= ?"
+        )
+          .bind(nowMs)
+          .run();
+
+        const [ipRateRow, acctRateRow] = await Promise.all([
+          env.DB.prepare(
+            'SELECT attempts, locked_until, last_attempt FROM ip_rate_limits WHERE ip_address = ? AND action_type = ?'
+          )
+            .bind(clientIp, 'LOGIN')
+            .first<any>(),
+          env.DB.prepare(
+            'SELECT attempts, locked_until, last_attempt FROM ip_rate_limits WHERE ip_address = ? AND action_type = ?'
+          )
+            .bind(accountRateKey, 'LOGIN_ACCT')
+            .first<any>(),
+        ]);
+
+        if (ipRateRow && Number(ipRateRow.locked_until) > nowMs) {
+          const remainingMin = Math.max(1, Math.ceil((Number(ipRateRow.locked_until) - nowMs) / 60000));
+          return new Response(
+            JSON.stringify({
+              success: false,
+              message: `Địa chỉ IP của bạn đã bị tạm khóa do nhập sai mật khẩu quá 5 lần liên tiếp. Vui lòng thử lại sau ${remainingMin} phút.`,
+              isLocked: true,
+              remainingMinutes: remainingMin,
+            }),
+            { status: 429, headers: CORS_HEADERS }
+          );
+        }
+
+        if (acctRateRow && Number(acctRateRow.locked_until) > nowMs) {
+          const remainingMin = Math.max(1, Math.ceil((Number(acctRateRow.locked_until) - nowMs) / 60000));
+          return new Response(
+            JSON.stringify({
+              success: false,
+              message: `Tài khoản này đã bị tạm khóa đăng nhập do nhập sai quá 5 lần liên tiếp. Vui lòng thử lại sau ${remainingMin} phút.`,
+              isLocked: true,
+              remainingMinutes: remainingMin,
+            }),
+            { status: 429, headers: CORS_HEADERS }
+          );
+        }
+
+        return null;
+      } catch (rateReadErr) {
+        return buildRateLimitErrorResponse(rateReadErr);
+      }
+    };
+
+    if (!hasHopHeader) {
+      const rateLimitBlock = await checkLoginRateLimits();
+      if (rateLimitBlock) return rateLimitBlock;
     }
 
-    // Helper to record failed attempt atomically in D1 (no read-modify-write lost increments!)
+    // Helper to record failed attempt atomically across both IP and Account axes in D1 (Fail-Closed 503 on D1 write error)
     const recordFailedAttempt = async (actorId?: string, actorName?: string) => {
-      const lockDurationMs = 15 * 60 * 1000;
-      await env.DB.prepare(`
+      const upsertBucketSql = `
         INSERT INTO ip_rate_limits (ip_address, action_type, attempts, locked_until, last_attempt)
-        VALUES (?, 'LOGIN', 1, 0, ?)
+        VALUES (?, ?, 1, 0, ?)
         ON CONFLICT(ip_address, action_type) DO UPDATE SET
           attempts = CASE
-            WHEN ip_rate_limits.locked_until > 0 AND ip_rate_limits.locked_until <= excluded.last_attempt
+            WHEN (ip_rate_limits.locked_until > 0 AND ip_rate_limits.locked_until <= excluded.last_attempt)
+              OR (excluded.last_attempt - COALESCE(ip_rate_limits.last_attempt, 0) > ?)
             THEN 1
             ELSE COALESCE(ip_rate_limits.attempts, 0) + 1
           END,
           locked_until = CASE
             WHEN (
               CASE
-                WHEN ip_rate_limits.locked_until > 0 AND ip_rate_limits.locked_until <= excluded.last_attempt
+                WHEN (ip_rate_limits.locked_until > 0 AND ip_rate_limits.locked_until <= excluded.last_attempt)
+                  OR (excluded.last_attempt - COALESCE(ip_rate_limits.last_attempt, 0) > ?)
                 THEN 1
                 ELSE COALESCE(ip_rate_limits.attempts, 0) + 1
               END
@@ -177,18 +223,36 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             ELSE 0
           END,
           last_attempt = excluded.last_attempt
-      `).bind(clientIp, nowMs, lockDurationMs).run().catch(() => {});
+        RETURNING attempts, locked_until
+      `;
 
-      const freshRateRow = await env.DB.prepare(
-        'SELECT attempts, locked_until FROM ip_rate_limits WHERE ip_address = ? AND action_type = ?'
-      ).bind(clientIp, 'LOGIN').first<{ attempts?: number; locked_until?: number }>().catch(() => null);
+      let freshIpRow: { attempts?: number; locked_until?: number } | null = null;
+      let freshAcctRow: { attempts?: number; locked_until?: number } | null = null;
+      try {
+        [freshIpRow, freshAcctRow] = await Promise.all([
+          env.DB.prepare(upsertBucketSql)
+            .bind(clientIp, 'LOGIN', nowMs, lockDurationMs, lockDurationMs, lockDurationMs)
+            .first<{ attempts?: number; locked_until?: number }>(),
+          env.DB.prepare(upsertBucketSql)
+            .bind(accountRateKey, 'LOGIN_ACCT', nowMs, lockDurationMs, lockDurationMs, lockDurationMs)
+            .first<{ attempts?: number; locked_until?: number }>(),
+        ]);
+      } catch (rateWriteErr) {
+        return buildRateLimitErrorResponse(rateWriteErr);
+      }
 
-      const newAttempts = freshRateRow
-        ? Math.max(1, Number(freshRateRow.attempts) || 1)
-        : (Number(rateLimitRow?.attempts) || 0) + 1;
-      const isNowLocked = Boolean(freshRateRow ? Number(freshRateRow.locked_until) > nowMs || newAttempts >= 5 : newAttempts >= 5);
+      if (!freshIpRow || !freshAcctRow) {
+        return buildRateLimitErrorResponse(new Error('Missing RETURNING row from ip_rate_limits upsert'));
+      }
 
-      const logId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const ipAttempts = Math.max(1, Number(freshIpRow.attempts) || 1);
+      const acctAttempts = Math.max(1, Number(freshAcctRow.attempts) || 1);
+      const maxAttempts = Math.max(ipAttempts, acctAttempts);
+      const isIpLocked = Number(freshIpRow.locked_until) > nowMs || ipAttempts >= 5;
+      const isAcctLocked = Number(freshAcctRow.locked_until) > nowMs || acctAttempts >= 5;
+      const isNowLocked = isIpLocked || isAcctLocked;
+
+      const logId = `sec_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
       await env.DB.prepare(`
         INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, ip_address, severity, details, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
@@ -200,14 +264,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         actorId || 'UNKNOWN',
         clientIp,
         isNowLocked ? 'CRITICAL' : 'WARN',
-        JSON.stringify({ reason: 'Incorrect credentials', attempts: newAttempts, isLocked: isNowLocked, country })
+        JSON.stringify({
+          reason: 'Incorrect credentials',
+          ipAttempts,
+          acctAttempts,
+          attempts: maxAttempts,
+          isLocked: isNowLocked,
+          country,
+        })
       ).run().catch(() => {});
 
       if (isNowLocked) {
         return new Response(
           JSON.stringify({
             success: false,
-            message: 'Bạn đã nhập sai mật khẩu 5 lần liên tiếp. Địa chỉ IP của bạn đã bị tạm khóa trong 15 phút để bảo vệ tài khoản.',
+            message: 'Bạn đã nhập sai mật khẩu 5 lần liên tiếp. Phiên đăng nhập đã bị tạm khóa trong 15 phút để bảo vệ tài khoản.',
             isLocked: true,
             remainingMinutes: 15,
           }),
@@ -215,11 +286,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
 
-      const remainingAttempts = 5 - newAttempts;
+      const remainingAttempts = Math.max(0, 5 - maxAttempts);
       return new Response(
         JSON.stringify({
           success: false,
-          message: `Tên đăng nhập hoặc mật khẩu không chính xác. Bạn còn ${remainingAttempts} lần thử trước khi IP bị khóa tạm thời.`,
+          message: `Tên đăng nhập hoặc mật khẩu không chính xác. Bạn còn ${remainingAttempts} lần thử trước khi bị khóa tạm thời.`,
           remainingAttempts,
         }),
         { status: 401, headers: CORS_HEADERS }
@@ -227,28 +298,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     };
 
     // 3. Direct SQL query for user (O(1) Indexed Lookup, zero table scan)
-    let member: any = null;
-    try {
-      member = await env.DB.prepare(`
-        SELECT * FROM members
-        WHERE LOWER(TRIM(email)) = ? OR LOWER(TRIM(username)) = ? OR id = ? OR phone = ?
-        LIMIT 1
-      `).bind(cleanIdentifier, cleanIdentifier, cleanIdentifier, cleanIdentifier).first<any>();
-    } catch {}
-
-    // Fallback: Tìm theo admin role nếu tài khoản là admin identifier
-    if (!member && isAdminLookup) {
-      try {
-        member = await env.DB.prepare(`
-          SELECT * FROM members
-          WHERE (LOWER(TRIM(email)) = ? OR LOWER(TRIM(username)) = ? OR id = ?) AND role IN ('admin', 'SUPER_ADMIN', 'ADMIN')
-          LIMIT 1
-        `).bind(cleanIdentifier, cleanIdentifier, cleanIdentifier).first<any>();
-      } catch {}
-    }
+    const member = await env.DB.prepare(`
+      SELECT * FROM members
+      WHERE LOWER(TRIM(email)) = ? OR LOWER(TRIM(username)) = ? OR id = ? OR phone = ?
+      LIMIT 1
+    `).bind(cleanIdentifier, cleanIdentifier, cleanIdentifier, cleanIdentifier).first<any>();
 
     const roleUpper = String(member?.role || '').toUpperCase();
-    const isAdminRole = Boolean(member) && (roleUpper === 'ADMIN' || roleUpper === 'SUPER_ADMIN');
+    const isAdminRole =
+      Boolean(member) &&
+      (roleUpper === 'ADMIN' || roleUpper === 'SUPER_ADMIN' || roleUpper === 'OWNER_MASTER');
     const storedHash =
       member && typeof (member.password_hash || member.passwordHash) === 'string'
         ? String(member.password_hash || member.passwordHash)
@@ -259,16 +318,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       Boolean(storedHash) &&
       (await verifyInternalAuthHopProof(hopProofHeader, String(member.id), storedHash, nowMs));
 
-    // Spoofed X-Internal-Auth-Hop: 1 without valid D1-derived proof: block recursion, enforce Turnstile, and count/log failed attempt
+    // Spoofed X-Internal-Auth-Hop: 1 without valid D1-derived proof: block recursion, enforce Turnstile & rate limits, and count/log failed attempt
     if (hasHopHeader && !isVerifiedInternalHop) {
       const mustCheckTurnstile =
-        requireTurnstileForLogin || (!isAdminRole && isGuestLoginTurnstileEnabled(env));
+        requireTurnstileForLogin ||
+        (isAdminRole && isAdminTurnstileEnabled(env)) ||
+        (!isAdminRole && isGuestLoginTurnstileEnabled(env));
       if (mustCheckTurnstile) {
         const turnstileCheck = await verifyTurnstileRequest(env, turnstileToken, clientIp, CORS_HEADERS);
         if (!turnstileCheck.ok) {
           return turnstileCheck.response;
         }
       }
+      const hopRateLimitBlock = await checkLoginRateLimits();
+      if (hopRateLimitBlock) return hopRateLimitBlock;
       return await recordFailedAttempt(
         member?.id,
         member?.display_name || member?.username || cleanIdentifier
@@ -277,6 +340,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!member) {
       return await recordFailedAttempt(undefined, cleanIdentifier);
+    }
+
+    // Asymmetric Admin Turnstile Enforcement:
+    // Nếu tài khoản là ADMIN/SUPER_ADMIN và ADMIN_TURNSTILE_ENABLED bật, BẮT BUỘC xác minh Turnstile
+    // ngay cả khi client gửi isAdminLogin: false (trước khi kiểm tra trạng thái/mật khẩu trả 401/403).
+    if (!isVerifiedInternalHop && isAdminRole && isAdminTurnstileEnabled(env) && !requireTurnstileForLogin) {
+      const turnstileCheck = await verifyTurnstileRequest(env, turnstileToken, clientIp, CORS_HEADERS);
+      if (!turnstileCheck.ok) {
+        return turnstileCheck.response;
+      }
     }
 
     // Nếu tài khoản tìm thấy không phải ADMIN/SUPER_ADMIN mà gửi isAdminLogin: true trong khi GUEST_TURNSTILE_ENABLED đang bật -> vẫn bắt buộc Turnstile trang khách
@@ -404,10 +477,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     // 5. Successful login: Clear rate limits & generate signed session token
-    await env.DB.prepare("DELETE FROM ip_rate_limits WHERE ip_address = ? AND action_type = 'LOGIN'")
-      .bind(clientIp)
-      .run()
-      .catch(() => {});
+    try {
+      await Promise.all([
+        env.DB.prepare("DELETE FROM ip_rate_limits WHERE ip_address = ? AND action_type = 'LOGIN'")
+          .bind(clientIp)
+          .run(),
+        env.DB.prepare("DELETE FROM ip_rate_limits WHERE ip_address = ? AND action_type = 'LOGIN_ACCT'")
+          .bind(accountRateKey)
+          .run(),
+      ]);
+    } catch (rateClearErr) {
+      return buildRateLimitErrorResponse(rateClearErr);
+    }
 
     let signingSecret = '';
     try {
@@ -435,7 +516,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     `).bind(sessionToken, nowIso, member.id).run();
 
     // Log login success in D1 security_logs
-    const logId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const logId = `sec_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
     await env.DB.prepare(`
       INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, ip_address, severity, details, created_at)
       VALUES (?, ?, ?, 'MEMBER_LOGIN_SUCCESS', ?, ?, 'INFO', ?, datetime('now'))

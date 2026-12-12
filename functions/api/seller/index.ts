@@ -77,6 +77,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       allow_dark_mode: mConfig.seller_portal_allow_dark_mode !== false,
       banner_vi: mConfig.seller_portal_banner_vi || '',
       banner_en: mConfig.seller_portal_banner_en || '',
+      platform_wallet_enabled: (mConfig as any)?.platform_wallet_enabled === true,
     };
 
     if (!storeAuth.authorized || !storeAuth.seller) {
@@ -611,8 +612,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }).catch(() => null);
 
     let finalStatus: 'PENDING' | 'TRIAL' | 'ACTIVE' = 'PENDING';
-    let finalApprovalMode: 'AUTO' | null = null;
+    let finalApprovalMode: 'AUTO' | 'AUTO_PROVISION_PROFILE' | null = null;
     let autoApprovedAt: string | null = null;
+    let trialClockStartedAt: string | null = null;
+    let trialExpiresAt: string | null = null;
 
     // P1-8 (H2-1): Block auto-approve unless:
     // (1) First-time registration (not REJECTED resubmission)
@@ -631,18 +634,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       riskSync?.linked_contact_phone === true
     );
 
-    if (isFirstTimeRegistration && hasRequiredAutoApproveIdentity) {
-      const cfgRead = await getMarketplaceConfigStrict(env.DB);
-      const marketplaceCfg = cfgRead.ok ? cfgRead.config : null;
-      const assessment = riskSync?.ok === true ? riskSync.assessment : null;
-      const isRiskSafeZero = Boolean(
-        assessment &&
-        String(assessment.risk_tier || '').toUpperCase() === 'SAFE' &&
-        Number(assessment.risk_score) === 0 &&
-        !assessment.hard_block_reason &&
-        !assessment.held_pending
-      );
+    const cfgRead =
+      isFirstTimeRegistration && auth.authSource !== 'USER_API_KEY'
+        ? await getMarketplaceConfigStrict(env.DB)
+        : null;
+    const marketplaceCfg = cfgRead && cfgRead.ok ? cfgRead.config : null;
+    const assessment = riskSync?.ok === true ? riskSync.assessment : null;
+    const isRiskSafeZero = Boolean(
+      riskSync?.ok === true &&
+      assessment &&
+      String(assessment.risk_tier || '').toUpperCase() === 'SAFE' &&
+      Number(assessment.risk_score) === 0 &&
+      !assessment.hard_block_reason &&
+      !assessment.held_pending
+    );
 
+    if (isFirstTimeRegistration && hasRequiredAutoApproveIdentity) {
       if (marketplaceCfg?.auto_approve_seller_enabled === true && isRiskSafeZero) {
         const targetStatus: 'TRIAL' | 'ACTIVE' =
           marketplaceCfg.auto_approve_seller_target_status === 'ACTIVE' ? 'ACTIVE' : 'TRIAL';
@@ -714,6 +721,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           finalStatus = targetStatus;
           finalApprovalMode = 'AUTO';
           autoApprovedAt = approvedNowIso;
+          if (targetStatus === 'TRIAL') {
+            trialClockStartedAt = approvedNowIso;
+            trialExpiresAt = trialExpiryIso;
+          }
           await logAdminAudit(env.DB, {
             actorName: 'SYSTEM_AUTO_APPROVE',
             actorEmail: member.email,
@@ -730,6 +741,89 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             },
           });
         }
+      }
+    }
+
+    // P0-1 Onboarding Fix: First activation of an existing DORMANT shop via profile form
+    // (never REJECTED resubmissions, never USER_API_KEY) transitions cleanly DORMANT -> TRIAL
+    // instead of regressing to PENDING when risk assessment succeeded strictly SAFE (score === 0).
+    if (
+      finalStatus === 'PENDING' &&
+      isDormantUpgrade &&
+      auth.authSource !== 'USER_API_KEY' &&
+      marketplaceCfg &&
+      marketplaceCfg.auto_provision_default_shop_on_register !== false &&
+      isRiskSafeZero
+    ) {
+      const profileNowIso = new Date().toISOString();
+      const profileTrialExpiryIso = new Date(
+        Date.now() + Math.max(1, Number(marketplaceCfg.default_trial_initial_days || 7)) * 86400 * 1000
+      ).toISOString();
+      const dormantTrialRes = await env.DB
+        .prepare(
+          has0089Cols
+            ? `
+              UPDATE sellers
+              SET status = 'TRIAL',
+                  approval_mode = 'AUTO_PROVISION_PROFILE',
+                  trial_product_limit = ?,
+                  trial_order_max = ?,
+                  trial_clock_started_at = COALESCE(trial_clock_started_at, ?),
+                  expires_at = COALESCE(expires_at, ?),
+                  updated_at = ?
+              WHERE id = ? AND status = 'PENDING' AND deleted_at IS NULL
+            `
+            : `
+              UPDATE sellers
+              SET status = 'TRIAL',
+                  approval_mode = 'AUTO_PROVISION_PROFILE',
+                  trial_product_limit = ?,
+                  trial_order_max = ?,
+                  updated_at = ?
+              WHERE id = ? AND status = 'PENDING' AND deleted_at IS NULL
+            `
+        )
+        .bind(
+          ...(has0089Cols
+            ? [
+                marketplaceCfg.default_trial_product_limit,
+                marketplaceCfg.default_trial_order_max,
+                profileNowIso,
+                profileTrialExpiryIso,
+                profileNowIso,
+                sellerId,
+              ]
+            : [
+                marketplaceCfg.default_trial_product_limit,
+                marketplaceCfg.default_trial_order_max,
+                profileNowIso,
+                sellerId,
+              ])
+        )
+        .run();
+
+      if (Number(dormantTrialRes?.meta?.changes || 0) === 1) {
+        finalStatus = 'TRIAL';
+        finalApprovalMode = 'AUTO_PROVISION_PROFILE';
+        trialClockStartedAt = profileNowIso;
+        trialExpiresAt = profileTrialExpiryIso;
+        await logAdminAudit(env.DB, {
+          actorName: 'SYSTEM_AUTO_PROVISION_PROFILE',
+          actorEmail: member.email,
+          action: 'SELLER_DORMANT_ACTIVATED_TRIAL',
+          targetId: sellerId,
+          details: {
+            seller_id: sellerId,
+            seller_name: cleanName,
+            slug: cleanSlug,
+            target_status: 'TRIAL',
+            approval_mode: 'AUTO_PROVISION_PROFILE',
+            risk_score: Number(assessment!.risk_score),
+            risk_tier: String(assessment!.risk_tier || 'SAFE'),
+            trial_clock_started_at: profileNowIso,
+            expires_at: profileTrialExpiryIso,
+          },
+        });
       }
     }
 
@@ -752,13 +846,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         message:
           finalApprovalMode === 'AUTO'
             ? `Gian hàng đã được tự động duyệt vào trạng thái ${finalStatus}.`
-            : riskSync?.assessment?.held_pending
-              ? 'Hồ sơ gian hàng đã gửi và được tạm giữ để rà soát an toàn thanh toán.'
-              : 'Hồ sơ mở gian hàng đã được gửi và đang chờ duyệt.',
+            : finalApprovalMode === 'AUTO_PROVISION_PROFILE'
+              ? 'Gian hàng đã được kích hoạt vào giai đoạn Dùng thử (TRIAL).'
+              : riskSync?.assessment?.held_pending
+                ? 'Hồ sơ gian hàng đã gửi và được tạm giữ để rà soát an toàn thanh toán.'
+                : 'Hồ sơ mở gian hàng đã được gửi và đang chờ duyệt.',
         seller_id: sellerId,
         status: finalStatus,
         approval_mode: finalApprovalMode,
         auto_approved_at: autoApprovedAt,
+        trial_clock_started_at: trialClockStartedAt,
+        expires_at: trialExpiresAt,
         scam_risk: riskSync?.assessment
           ? {
               risk_score: riskSync.assessment.risk_score,

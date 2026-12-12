@@ -1,4 +1,5 @@
 import { computeSha256 } from './mission_service';
+import { sendTransactionalEmail } from './email_service';
 
 export interface UserAiApiKeyRecord {
   id: string;
@@ -1014,11 +1015,8 @@ async function sendDeviceAlertNotification(
       .run()
       .catch(() => {});
 
-    // Gửi email thật qua Resend / Brevo / SMTP nếu có cấu hình
+    // Gửi email thật qua Unified Email Service SSOT (fail-closed nếu chưa cấu hình sender/provider)
     if (userEmail && userEmail.includes('@') && !userEmail.endsWith('.local') && !userEmail.includes('example.com')) {
-      const resendKey = env.RESEND_API_KEY || '';
-      const brevoKey = env.BREVO_API_KEY || '';
-      const fromEmail = env.EMAIL_FROM || 'security@webcodegame.vn';
       const fromName = 'Pine Universal Mall Security';
       const timeStr = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 
@@ -1043,28 +1041,19 @@ async function sendDeviceAlertNotification(
         </div>
       `;
 
-      if (resendKey) {
-        await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            from: `${fromName} <${fromEmail}>`,
-            to: [userEmail],
-            subject: emailSubject,
-            html: htmlBody,
-          }),
-        }).catch((e) => console.warn('[resend alert error]', e));
-      } else if (brevoKey) {
-        await fetch('https://api.brevo.com/v3/smtp/email', {
-          method: 'POST',
-          headers: { 'api-key': brevoKey, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            sender: { name: fromName, email: fromEmail },
-            to: [{ email: userEmail, name: member?.username || userEmail }],
-            subject: emailSubject,
-            htmlContent: htmlBody,
-          }),
-        }).catch((e) => console.warn('[brevo alert error]', e));
+      const mailRes = await sendTransactionalEmail(env.DB, env, {
+        to: userEmail,
+        toName: member?.username || userEmail,
+        subject: emailSubject,
+        html: htmlBody,
+        fromName,
+      }).catch((e: any) => ({
+        success: false as const,
+        code: 'EMAIL_SEND_EXCEPTION',
+        error: e?.message || 'Send alert email failed',
+      }));
+      if (!mailRes.success) {
+        console.warn('[ai-key alert email skipped/failed]', mailRes.error || mailRes.code);
       }
     }
   } catch {}
