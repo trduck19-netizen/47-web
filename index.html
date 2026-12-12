@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="light w-full max-w-full">
+<html lang="en" class="light w-full max-w-full">
   <head>
     <meta charset="UTF-8" />
     <meta name="color-scheme" content="light dark" />
@@ -34,13 +34,13 @@
         var pathname = window.location.pathname.toLowerCase();
         var searchStr = window.location.search || '';
         var hash = window.location.hash.toLowerCase();
-        // Admin & Seller Portal chỉ hỗ trợ VI/EN: /{zh,lo,th,ru}/admin* → /en/admin*, /{zh,lo,th,ru}/{seller,ban-hang,seller-center}* → /en/seller* (giữ search + hash)
+        // Admin & Seller Portal chỉ hỗ trợ VI/EN: /{zh,lo,th,ru}/admin* → /admin*, /{zh,lo,th,ru}/{seller,ban-hang,seller-center}* → /seller* (EN mặc định, giữ search + hash)
         try {
           var rawPortalPath = window.location.pathname;
           var extraAdminMatch = /^\/(zh|lo|th|ru)\/admin(\/.*)?$/i.exec(rawPortalPath);
           var extraSellerMatch = extraAdminMatch ? null : /^\/(zh|lo|th|ru)\/(seller|ban-hang|seller-center)(\/.*)?$/i.exec(rawPortalPath);
           if (extraAdminMatch || extraSellerMatch) {
-            var portalTarget = extraAdminMatch ? ('/en/admin' + (extraAdminMatch[2] || '')) : ('/en/seller' + (extraSellerMatch[3] || ''));
+            var portalTarget = extraAdminMatch ? ('/admin' + (extraAdminMatch[2] || '')) : ('/seller' + (extraSellerMatch[3] || ''));
             window.history.replaceState(window.history.state, '', portalTarget + searchStr + (window.location.hash || ''));
             pathname = portalTarget.toLowerCase();
           }
@@ -49,12 +49,12 @@
         try {
           qLang = (new URLSearchParams(searchStr).get('lang') || '').toLowerCase();
         } catch(e) {}
-        var pathLangMatch = qLang !== 'vi' ? /^\/(en|zh|lo|th|ru)(?:\/|$)/i.exec(pathname) : null;
-        var bootLang = /^(en|zh|lo|th|ru)$/.test(qLang) ? qLang : (pathLangMatch ? pathLangMatch[1].toLowerCase() : 'vi');
+        var pathLangMatch = /^\/(vi|en|zh|lo|th|ru)(?:\/|$)/i.exec(pathname);
+        var bootLang = /^(vi|en|zh|lo|th|ru)$/.test(qLang) ? qLang : (pathLangMatch ? pathLangMatch[1].toLowerCase() : 'en');
         var isEnBoot = bootLang === 'en';
-        window.__PINE_LOCALE_BOOT_PENDING__ = bootLang !== 'vi';
+        window.__PINE_LOCALE_BOOT_PENDING__ = bootLang !== 'en';
         document.documentElement.lang = isEnBoot ? 'en' : 'vi';
-        if (bootLang !== 'vi') {
+        if (bootLang !== 'vi' && bootLang !== 'en') {
           document.documentElement.lang = bootLang;
         }
         if (isEnBoot) {
@@ -71,7 +71,7 @@
         var bootBrandName = (bootBrand && bootBrand.brandName) ? bootBrand.brandName : 'Pine Universal Mall';
         var bootAdminName = (bootBrand && bootBrand.adminPortalName) ? bootBrand.adminPortalName : (bootBrandName + ' Admin');
         if (host.includes('admin-universal-mall') || host.includes('admin-code-game-shop') || host.startsWith('admin.')) {
-          document.title = 'Quản Trị Hệ Thống | ' + bootAdminName;
+          document.title = (bootLang === 'vi' ? 'Quản Trị Hệ Thống | ' : 'Admin Console | ') + bootAdminName;
           if (window.location.pathname === '/' || window.location.pathname === '') {
             window.location.replace('/admin' + (window.location.hash || '#/dashboard'));
             return;
@@ -124,17 +124,17 @@
     <link rel="preload" as="image" href="/mall-logo.svg" fetchpriority="high" type="image/svg+xml" />
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
-    <title>Pine Universal Mall - Siêu Thị Trực Tuyến & Cổng Tra Cứu Toàn Diện</title>
-    <meta name="description" content="Pine Universal Mall - Sàn thương mại điện tử đa ngành hàng đầu, cung cấp hàng ngàn sản phẩm chất lượng cao, voucher độc quyền, giftcode miễn phí và tiện ích trực tuyến 24/7." />
-    <meta name="keywords" content="pine universal mall, pine mall, sieu thi truc tuyen, san thuong mai dien tu, mua sam online, giftcode game, voucher khuyen mai" />
+    <title>Pine Universal Mall - Official Digital Goods Marketplace &amp; Online Hub</title>
+    <meta name="description" content="Pine Universal Mall - Verified multi-industry digital marketplace for software, AI tools, license keys, gift cards, and instant 0s automated delivery 24/7." />
+    <meta name="keywords" content="pine universal mall, pine mall, digital marketplace, software keys, ai tools, e-vouchers, gift cards, instant 0s delivery, online shopping" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
 
     <link rel="canonical" href="https://universal-mall-shop.pages.dev/" />
-    <link rel="alternate" hreflang="vi" href="https://universal-mall-shop.pages.dev/" />
-    <link rel="alternate" hreflang="en" href="https://universal-mall-shop.pages.dev/en/" />
+    <link rel="alternate" hreflang="en" href="https://universal-mall-shop.pages.dev/" />
     <link rel="alternate" hreflang="zh" href="https://universal-mall-shop.pages.dev/zh/" />
-    <link rel="alternate" hreflang="lo" href="https://universal-mall-shop.pages.dev/lo/" />
     <link rel="alternate" hreflang="th" href="https://universal-mall-shop.pages.dev/th/" />
+    <link rel="alternate" hreflang="vi" href="https://universal-mall-shop.pages.dev/vi/" />
+    <link rel="alternate" hreflang="lo" href="https://universal-mall-shop.pages.dev/lo/" />
     <link rel="alternate" hreflang="ru" href="https://universal-mall-shop.pages.dev/ru/" />
     <link rel="alternate" hreflang="x-default" href="https://universal-mall-shop.pages.dev/" />
 
@@ -142,19 +142,19 @@
     <meta property="og:site_name" content="Pine Universal Mall" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://universal-mall-shop.pages.dev/" />
-    <meta property="og:title" content="Pine Universal Mall - Siêu Thị Trực Tuyến & Cổng Tra Cứu Toàn Diện" />
-    <meta property="og:description" content="Pine Universal Mall - Sàn thương mại điện tử đa ngành hàng đầu, cung cấp hàng ngàn sản phẩm chất lượng cao, voucher độc quyền, giftcode miễn phí và tiện ích trực tuyến 24/7." />
+    <meta property="og:title" content="Pine Universal Mall - Official Digital Goods Marketplace &amp; Online Hub" />
+    <meta property="og:description" content="Pine Universal Mall - Verified multi-industry digital marketplace for software, AI tools, license keys, gift cards, and instant 0s automated delivery 24/7." />
     <meta property="og:image" content="https://universal-mall-shop.pages.dev/og-image.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:locale" content="en_US" />
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:domain" content="universal-mall-shop.pages.dev" />
     <meta name="twitter:url" content="https://universal-mall-shop.pages.dev/" />
-    <meta name="twitter:title" content="Pine Universal Mall - Siêu Thị Trực Tuyến & Cổng Tra Cứu Toàn Diện" />
-    <meta name="twitter:description" content="Pine Universal Mall - Sàn thương mại điện tử đa ngành hàng đầu, cung cấp hàng ngàn sản phẩm chất lượng cao, voucher độc quyền, giftcode miễn phí và tiện ích trực tuyến 24/7." />
+    <meta name="twitter:title" content="Pine Universal Mall - Official Digital Goods Marketplace &amp; Online Hub" />
+    <meta name="twitter:description" content="Pine Universal Mall - Verified multi-industry digital marketplace for software, AI tools, license keys, gift cards, and instant 0s automated delivery 24/7." />
     <meta name="twitter:image" content="https://universal-mall-shop.pages.dev/og-image.jpg" />
 
     <!-- Schema.org JSON-LD Structured Data for Google Rich Snippets -->
@@ -167,7 +167,7 @@
             "@id": "https://universal-mall-shop.pages.dev/#website",
             "url": "https://universal-mall-shop.pages.dev/",
             "name": "Pine Universal Mall",
-            "description": "Sàn thương mại điện tử đa ngành & Cổng tiện ích trực tuyến Pine Universal Mall",
+            "description": "Official Digital Goods Marketplace & Online Services Hub - Pine Universal Mall",
             "potentialAction": {
               "@type": "SearchAction",
               "target": {
@@ -176,7 +176,7 @@
               },
               "query-input": "required name=search_term_string"
             },
-            "inLanguage": "vi-VN"
+            "inLanguage": "en-US"
           },
           {
             "@type": "Organization",
@@ -197,7 +197,7 @@
               "@type": "ContactPoint",
               "telephone": "+84-386-767-888",
               "contactType": "customer service",
-              "availableLanguage": ["Vietnamese", "English", "Chinese", "Lao", "Thai", "Russian"]
+              "availableLanguage": ["English", "Chinese", "Thai", "Vietnamese", "Lao", "Russian"]
             }
           }
         ]

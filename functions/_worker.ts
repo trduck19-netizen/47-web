@@ -203,6 +203,7 @@ import {
   buildKillSwitch503Response,
 } from './services/d1_billing_guard_service';
 import { enforceEdgeRateLimit } from './services/edge_rate_limit_service';
+import { resolveEdgeGeoLanguageRedirect } from './services/geo_language_service';
 
 // Marketplace Phase 2 (11/11/2026): Multi-store Orders, 3-tier Ledger, Reconciliation, Withdrawals
 import * as sellerOrdersMultiApi from './api/seller-orders/multi';
@@ -751,14 +752,14 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       });
     }
 
-    // Admin Portal & Seller Portal chỉ hỗ trợ VI/EN: chuyển hướng 302 /{zh,lo,th,ru}/admin* → /en/admin*, /{zh,lo,th,ru}/{seller,ban-hang,seller-center}* → /en/seller* (giữ query string; bỏ qua file tĩnh)
+    // Admin Portal & Seller Portal chỉ hỗ trợ VI/EN: chuyển hướng 302 /{zh,lo,th,ru}/admin* → /admin*, /{zh,lo,th,ru}/{seller,ban-hang,seller-center}* → /seller* (EN mặc định, giữ query string; bỏ qua file tĩnh)
     if ((method === 'GET' || method === 'HEAD') && !/\.[a-zA-Z0-9]+$/.test(pathname)) {
       const extraLangAdminMatch = /^\/(zh|lo|th|ru)\/admin(\/.*)?$/i.exec(pathname);
       const extraLangSellerMatch = extraLangAdminMatch ? null : /^\/(zh|lo|th|ru)\/(seller|ban-hang|seller-center)(\/.*)?$/i.exec(pathname);
       if (extraLangAdminMatch || extraLangSellerMatch) {
         const targetPath = extraLangAdminMatch
-          ? `/en/admin${extraLangAdminMatch[2] || ''}`
-          : `/en/seller${extraLangSellerMatch?.[3] || ''}`;
+          ? `/admin${extraLangAdminMatch[2] || ''}`
+          : `/seller${extraLangSellerMatch?.[3] || ''}`;
         return new Response(null, {
           status: 302,
           headers: {
@@ -807,10 +808,9 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           ]);
           const brandScript = `<script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand)};window.__WCG_FEATURES__=${JSON.stringify({ platformWalletEnabled: Boolean(platformWalletEnabled) })};</script>`;
           let adminHtml = await res.text();
-          const isEnAdminPath = pathname === '/en/admin' || pathname.startsWith('/en/admin/');
-          if (isEnAdminPath) {
-            adminHtml = adminHtml.replace(/<html([^>]*?)lang=["'][^"']*["']/i, '<html$1lang="en"');
-          }
+          const isViAdminPath = pathname === '/vi/admin' || pathname.startsWith('/vi/admin/');
+          const isEnAdminPath = !isViAdminPath;
+          adminHtml = adminHtml.replace(/<html([^>]*?)lang=["'][^"']*["']/i, `<html$1lang="${isEnAdminPath ? 'en' : 'vi'}"`);
           adminHtml = adminHtml
             .replace(/<title>.*?<\/title>/i, `<title>${isEnAdminPath ? 'Admin Console' : 'Trang Quản Trị'} | ${brand.adminPortalName}</title>`)
             .replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i, '<meta name="robots" content="noindex, nofollow" />')
@@ -4045,17 +4045,23 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         url.searchParams.has('g')
       ) && (pathname === '/store' || pathname.startsWith('/store/'));
 
-      if (request.method === 'GET' && (isStoreShareQuery || (isCrawler && isGiveawayShareQuery))) {
-        return await renderSeoHtml(request, env, pathname);
-      }
-
       // Dynamic Server-Side Sitemap (XML) with real-time lastmod calculation
       if ((pathname === '/sitemap.xml' || pathname === '/sitemap') && (request.method === 'GET' || request.method === 'HEAD')) {
         return await handleDynamicSitemap(request, env, ctx);
       }
 
-      // Root Homepage, 6-Locale Storefront (/en, /zh, /lo, /th, /ru), Standalone Seller Portal & Public Partner Storefronts — Dynamic Brand SSR + Epoch-Keyed Worker Cache
-      const extraLangMatch = /^\/(zh|lo|th|ru)(?:\/(.*))?$/i.exec(pathname);
+      // Edge IP Geo-Detection & Cookie Preference Redirect BEFORE cfCache.match (never cached in cfCache)
+      const geoRedirect = resolveEdgeGeoLanguageRedirect(request, url);
+      if (geoRedirect) {
+        return geoRedirect;
+      }
+
+      if (request.method === 'GET' && (isStoreShareQuery || (isCrawler && isGiveawayShareQuery))) {
+        return await renderSeoHtml(request, env, pathname);
+      }
+
+      // Root Homepage, 6-Locale Storefront (/vi, /en, /zh, /lo, /th, /ru), Standalone Seller Portal & Public Partner Storefronts — Dynamic Brand SSR + Epoch-Keyed Worker Cache
+      const extraLangMatch = /^\/(vi|en|zh|lo|th|ru)(?:\/(.*))?$/i.exec(pathname);
       const extraLangSub = extraLangMatch ? `/${(extraLangMatch[2] || '').toLowerCase()}` : '';
       const isExtraLangShellPath =
         Boolean(extraLangMatch) &&
@@ -4080,6 +4086,8 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         pathname.startsWith('/seller/') ||
         pathname === '/en/seller' ||
         pathname.startsWith('/en/seller/') ||
+        pathname === '/vi/seller' ||
+        pathname.startsWith('/vi/seller/') ||
         pathname === '/messages' ||
         pathname === '/messages/' ||
         pathname === '/en/messages' ||
@@ -4237,6 +4245,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
                 res.headers.set('cf-cache-status', 'HIT');
                 res.headers.set('X-Edge-Cache', 'HIT');
                 res.headers.set('Server-Timing', `edge;dur=${edgeDur}, cache;desc="HIT"`);
+                if (!/^\/(vi|en|zh|lo|th|ru)(?=\/|$)/i.test(pathname)) {
+                  res.headers.set('Vary', 'CF-IPCountry, Cookie');
+                  res.headers.set('CDN-Cache-Control', 'no-store');
+                }
                 return res;
               }
             }
@@ -4289,20 +4301,24 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return seoRes;
       }
 
-      // Chuyển hướng 301 đường dẫn Kênh Người Bán cũ (/ban-hang*, /seller-center*) sang Cổng Quản Trị Gian Hàng độc lập (/seller & /en/seller)
+      // Chuyển hướng 301 đường dẫn Kênh Người Bán cũ (/ban-hang*, /seller-center*) sang Cổng Quản Trị Gian Hàng độc lập (/seller, /vi/seller & /en/seller)
       if (request.method === 'GET' || request.method === 'HEAD') {
         const lp = pathname.toLowerCase();
         if (
           lp === '/ban-hang' ||
           lp.startsWith('/ban-hang/') ||
           lp === '/seller-center' ||
-          lp.startsWith('/seller-center/') ||
+          lp.startsWith('/seller-center/')
+        ) {
+          return Response.redirect(`${url.origin}/seller${url.search}`, 301);
+        }
+        if (
           lp === '/vi/ban-hang' ||
           lp.startsWith('/vi/ban-hang/') ||
           lp === '/vi/seller-center' ||
           lp.startsWith('/vi/seller-center/')
         ) {
-          return Response.redirect(`${url.origin}/seller${url.search}`, 301);
+          return Response.redirect(`${url.origin}/vi/seller${url.search}`, 301);
         }
         if (
           lp === '/en/ban-hang' ||
@@ -4366,6 +4382,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
                   res.headers.set('cf-cache-status', 'HIT');
                   res.headers.set('X-Edge-Cache', 'HIT');
                   res.headers.set('Server-Timing', `edge;dur=${edgeDur}, cache;desc="HIT"`);
+                  if (!/^\/(vi|en|zh|lo|th|ru)(?=\/|$)/i.test(pathname)) {
+                    res.headers.set('Vary', 'CF-IPCountry, Cookie');
+                    res.headers.set('CDN-Cache-Control', 'no-store');
+                  }
                   return res;
                 }
               }
@@ -4964,6 +4984,12 @@ async function generateDynamicSitemapXml(env: Env): Promise<string> {
       priority: '0.8',
     });
     sellerUrls.push({
+      loc: `${BASE_URL}/vi/gian-hang/${encodedSlug}`,
+      lastmod: sLastmod,
+      changefreq: 'daily',
+      priority: '0.75',
+    });
+    sellerUrls.push({
       loc: `${BASE_URL}/en/gian-hang/${encodedSlug}`,
       lastmod: sLastmod,
       changefreq: 'daily',
@@ -5007,7 +5033,7 @@ async function generateDynamicSitemapXml(env: Env): Promise<string> {
   };
 
   // 1. Static Core Pages & 6-Language Storefront / Price-Comparison Hubs
-  const sitemapLangPrefixes = ['', '/en', '/zh', '/lo', '/th', '/ru'];
+  const sitemapLangPrefixes = ['', '/en', '/zh', '/th', '/vi', '/lo', '/ru'];
   for (const prefix of sitemapLangPrefixes) {
     addEntry({
       loc: `${BASE_URL}${prefix}/`,
@@ -5022,6 +5048,8 @@ async function generateDynamicSitemapXml(env: Env): Promise<string> {
   addEntry({ loc: `${BASE_URL}/su-kien`, priority: '0.9', changefreq: 'daily', lastmod: suKienLastmod });
   addEntry({ loc: `${BASE_URL}/giveaways`, priority: '0.9', changefreq: 'daily', lastmod: gwIndexLastmod });
   addEntry({ loc: `${BASE_URL}/store`, priority: '0.9', changefreq: 'daily', lastmod: storeLastmod });
+  addEntry({ loc: `${BASE_URL}/vi/store`, priority: '0.85', changefreq: 'daily', lastmod: storeLastmod });
+  addEntry({ loc: `${BASE_URL}/en/store`, priority: '0.85', changefreq: 'daily', lastmod: storeLastmod });
   for (const prefix of sitemapLangPrefixes) {
     addEntry({
       loc: `${BASE_URL}${prefix}/san-gia`,
@@ -5032,26 +5060,37 @@ async function generateDynamicSitemapXml(env: Env): Promise<string> {
   }
   addEntry({ loc: `${BASE_URL}/utilities`, priority: '0.9', changefreq: 'daily', lastmod: '2026-10-27' });
   addEntry({ loc: `${BASE_URL}/dieu-khoan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/vi/dieu-khoan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/en/dieu-khoan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/quy-dinh-nguoi-ban`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/vi/quy-dinh-nguoi-ban`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/en/quy-dinh-nguoi-ban`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/bao-mat`, priority: '0.6', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/vi/bao-mat`, priority: '0.6', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/en/bao-mat`, priority: '0.6', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/ho-tro`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/vi/ho-tro`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/en/ho-tro`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/ho-tro-truc-tuyen`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/vi/ho-tro-truc-tuyen`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/en/ho-tro-truc-tuyen`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/chinh-sach-gia`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/vi/chinh-sach-gia`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/en/chinh-sach-gia`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/chinh-sach-thanh-toan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/vi/chinh-sach-thanh-toan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/en/chinh-sach-thanh-toan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/chinh-sach-cung-cap-hoan-tien`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/vi/chinh-sach-cung-cap-hoan-tien`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/en/chinh-sach-cung-cap-hoan-tien`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/chinh-sach-khieu-nai`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/vi/chinh-sach-khieu-nai`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/en/chinh-sach-khieu-nai`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/dieu-kien-han-che-cung-cap`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/vi/dieu-kien-han-che-cung-cap`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/en/dieu-kien-han-che-cung-cap`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/quang-cao`, priority: '0.75', changefreq: 'weekly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/vi/quang-cao`, priority: '0.75', changefreq: 'weekly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/en/ads`, priority: '0.75', changefreq: 'weekly', lastmod: '2026-12-05' });
 
   // 2. Chuyên Mục Thể Loại (Topic Clusters)
@@ -5163,9 +5202,10 @@ async function renderSeoHtml(
   }
 
   // Always update static shell <html lang>, notranslate anti-browser-override tags, brand tags & Zero-FOUC window.__WCG_BRAND__ (C-B2 / §1)
-  const langPrefixMatch = /^\/(en|zh|lo|th|ru)(?=\/|$)/i.exec(pathname);
-  const targetHtmlLang = langPrefixMatch ? langPrefixMatch[1].toLowerCase() : 'vi';
-  const isEnglishPath = pathname === '/en' || pathname.startsWith('/en/');
+  const langPrefixMatch = /^\/(vi|en|zh|lo|th|ru)(?=\/|$)/i.exec(pathname);
+  const targetHtmlLang = langPrefixMatch ? langPrefixMatch[1].toLowerCase() : 'en';
+  const isViPath = targetHtmlLang === 'vi';
+  const isEnglishPath = targetHtmlLang === 'en';
   const isNonViPath = targetHtmlLang !== 'vi';
   const OG_LOCALE_BY_LANG: Record<string, string> = {
     vi: 'vi_VN',
@@ -5183,8 +5223,8 @@ async function renderSeoHtml(
     th: 'th-TH',
     ru: 'ru-RU',
   };
-  const targetOgLocale = OG_LOCALE_BY_LANG[targetHtmlLang] || 'vi_VN';
-  const targetBcp47 = BCP47_BY_LANG[targetHtmlLang] || 'vi-VN';
+  const targetOgLocale = OG_LOCALE_BY_LANG[targetHtmlLang] || 'en_US';
+  const targetBcp47 = BCP47_BY_LANG[targetHtmlLang] || 'en-US';
 
   html = html
     .replace(/<html\b([^>]*?)\blang="[^"]*"/i, `<html$1lang="${targetHtmlLang}"`)
@@ -5228,27 +5268,27 @@ async function renderSeoHtml(
     // 2. Meta description
     html = html.replace(/<meta\s+name="description"\s+content=".*?"\s*\/?>/i, `<meta name="description" content="${description}">`);
 
-    // 3. Canonical & 6-language hreflang alternate tags (vi, en, zh, lo, th, ru + x-default)
+    // 3. Canonical & 6-language hreflang alternate tags (en + x-default -> unprefixed EN, vi -> /vi/*, zh/lo/th/ru -> /{lang}/*)
     const cleanCanonPath = canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`;
-    const viRelPath = cleanCanonPath.replace(/^\/(en|zh|lo|th|ru)(?=\/|$)/i, '') || '/';
+    const baseRelPath = cleanCanonPath.replace(/^\/(vi|en|zh|lo|th|ru)(?=\/|$)/i, '') || '/';
     const buildLangHref = (code: string): string => {
-      if (code === 'vi') return `${origin}${viRelPath}`;
-      const rel = viRelPath === '/' ? `/${code}/` : `/${code}${viRelPath}`;
+      if (code === 'en') return `${origin}${baseRelPath}`;
+      const rel = baseRelPath === '/' ? `/${code}/` : `/${code}${baseRelPath}`;
       return `${origin}${rel}`;
     };
-    const viHref = buildLangHref('vi');
+    const enHref = buildLangHref('en');
     html = html
       .replace(/<link\s+rel="alternate"\s+hreflang="[^"]*"\s+href="[^"]*"\s*\/?>\s*/gi, '')
       .replace(
         /<link\s+rel="canonical"\s+href=".*?"\s*\/?>/i,
         `<link rel="canonical" href="${fullCanonical}" />\n` +
-          `    <link rel="alternate" hreflang="vi" href="${viHref}" />\n` +
-          `    <link rel="alternate" hreflang="en" href="${buildLangHref('en')}" />\n` +
+          `    <link rel="alternate" hreflang="en" href="${enHref}" />\n` +
           `    <link rel="alternate" hreflang="zh" href="${buildLangHref('zh')}" />\n` +
-          `    <link rel="alternate" hreflang="lo" href="${buildLangHref('lo')}" />\n` +
           `    <link rel="alternate" hreflang="th" href="${buildLangHref('th')}" />\n` +
+          `    <link rel="alternate" hreflang="vi" href="${buildLangHref('vi')}" />\n` +
+          `    <link rel="alternate" hreflang="lo" href="${buildLangHref('lo')}" />\n` +
           `    <link rel="alternate" hreflang="ru" href="${buildLangHref('ru')}" />\n` +
-          `    <link rel="alternate" hreflang="x-default" href="${viHref}" />`
+          `    <link rel="alternate" hreflang="x-default" href="${enHref}" />`
       );
 
     // 4. Clean up ALL existing Open Graph image & Twitter image tags first to prevent duplicate width/height conflicts
@@ -5346,8 +5386,8 @@ async function renderSeoHtml(
           "@context": "https://schema.org",
           "@type": "BreadcrumbList",
           "itemListElement": [
-            { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` },
-            { "@type": "ListItem", "position": 2, "name": "Tin Tức Game", "item": `${origin}/news` },
+            { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/` },
+            { "@type": "ListItem", "position": 2, "name": "News", "item": `${origin}/news` },
             { "@type": "ListItem", "position": 3, "name": article.title, "item": `${origin}/news/${article.slug || article.id}` }
           ]
         }
@@ -5355,15 +5395,15 @@ async function renderSeoHtml(
 
       replaceTitleAndMeta(title, description, `/news/${article.slug || article.id}`, thumb, newsSchema);
     } else {
-      const title = `Tin Tức Game & Sự Kiện Giftcode Mới Nhất 2026 | ${brandName}`;
-      const description = `Cập nhật tin tức game mobile, giftcode tân thủ và sự kiện nhận quà hot nhất 2026 tại ${brandName}.`;
+      const title = `Digital Goods News & Giftcode Events 2026 | ${brandName}`;
+      const description = `Latest digital marketplace news, software launches, reward events, and verified giftcodes updated daily on ${brandName}.`;
       const newsListSchema = [
         {
           "@context": "https://schema.org",
           "@type": "BreadcrumbList",
           "itemListElement": [
-            { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` },
-            { "@type": "ListItem", "position": 2, "name": "Tin Tức Game", "item": `${origin}/news` }
+            { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/` },
+            { "@type": "ListItem", "position": 2, "name": "News", "item": `${origin}/news` }
           ]
         }
       ];
@@ -5534,13 +5574,19 @@ async function renderSeoHtml(
       ];
       replaceTitleAndMeta(title, description, '/giveaways', '/og-image.jpg', giveawayListSchema);
     }
-  } else if (pathname === '/store' || pathname.startsWith('/store/')) {
+  } else if (pathname === '/store' || pathname.startsWith('/store/') || pathname === '/vi/store' || pathname.startsWith('/vi/store/')) {
+    const isViStoreRoute = pathname === '/vi/store' || pathname.startsWith('/vi/store/');
+    const storePrefix = isViStoreRoute ? '/vi' : '';
     const gameSlugParam = (url.searchParams.get('game') || url.searchParams.get('g') || '').trim();
     const pkgIdParam = (url.searchParams.get('pkg') || url.searchParams.get('package') || url.searchParams.get('product') || url.searchParams.get('prod') || '').trim();
 
-    let title = `Cửa Hàng Đa Ngành & Giao Dịch Tự Động 24/7 | ${brandName}`;
-    let description = 'Mua bán giftcode VIP, sản phẩm đa ngành và tiện ích số chính hãng. Giao dịch tự động 24/7 qua VietQR / SePay.';
-    let canonical = '/store';
+    let title = isViStoreRoute
+      ? `Cửa Hàng Sản Phẩm Số & Giao Dịch Tự Động 24/7 | ${brandName}`
+      : `Digital Marketplace & Instant 0s Delivery 24/7 | ${brandName}`;
+    let description = isViStoreRoute
+      ? 'Mua bán phần mềm, tài khoản số, giftcode và tiện ích số chính hãng. Giao dịch tự động 24/7 qua VietQR / SePay.'
+      : 'Shop verified software, AI tools, license keys, gift cards, and digital services with 0s automated delivery on ' + brandName + '.';
+    let canonical = `${storePrefix}/store`;
     let ogImage = '/og-image.jpg';
 
     if (env.DB && (pkgIdParam || gameSlugParam)) {
@@ -5553,11 +5599,13 @@ async function renderSeoHtml(
         }
 
         if (matchedPkg) {
-          const priceStr = matchedPkg.current_price ? `${Number(matchedPkg.current_price).toLocaleString('vi-VN')} ${coreUnit}` : 'Giá tốt';
+          const priceStr = matchedPkg.current_price ? `${Number(matchedPkg.current_price).toLocaleString(isViStoreRoute ? 'vi-VN' : 'en-US')} ${coreUnit}` : (isViStoreRoute ? 'Giá tốt' : 'Best Price');
           const gName = matchedPkg.game_name || '';
           title = `${matchedPkg.title} — ${priceStr} | ${gName} | ${brandName}`;
-          description = `Mua ngay gói ${matchedPkg.title} ${gName} giá chỉ ${priceStr}${matchedPkg.discount_percent ? ` (giảm ${matchedPkg.discount_percent}%)` : ''}. Tình trạng: ${matchedPkg.stock_quantity > 0 ? 'Còn hàng' : 'Hết hàng'}. Nhận mã tự động 100% tại ${brandName}.`;
-          canonical = `/store?game=${encodeURIComponent(gameSlugParam || matchedPkg.game_slug || '')}&pkg=${encodeURIComponent(matchedPkg.id)}`;
+          description = isViStoreRoute
+            ? `Mua ngay gói ${matchedPkg.title} ${gName} giá chỉ ${priceStr}${matchedPkg.discount_percent ? ` (giảm ${matchedPkg.discount_percent}%)` : ''}. Tình trạng: ${matchedPkg.stock_quantity > 0 ? 'Còn hàng' : 'Hết hàng'}. Nhận mã tự động 100% tại ${brandName}.`
+            : `Buy ${matchedPkg.title} ${gName} for ${priceStr}${matchedPkg.discount_percent ? ` (${matchedPkg.discount_percent}% off)` : ''}. Status: ${matchedPkg.stock_quantity > 0 ? 'In Stock' : 'Out of Stock'}. Instant 0s delivery on ${brandName}.`;
+          canonical = `${storePrefix}/store?game=${encodeURIComponent(gameSlugParam || matchedPkg.game_slug || '')}&pkg=${encodeURIComponent(matchedPkg.id)}`;
           ogImage = matchedPkg.game_icon_url || (matchedPkg.game_slug ? `/game_icons/${matchedPkg.game_slug}.webp` : '') || matchedPkg.cover_image_url || '/og-image.jpg';
         } else if (gameSlugParam) {
           const matchedGame = await env.DB.prepare(
@@ -5565,9 +5613,13 @@ async function renderSeoHtml(
           ).bind(gameSlugParam, gameSlugParam).first<any>().catch(() => null);
 
           if (matchedGame) {
-            title = `Gói Nạp & Code VIP ${matchedGame.name} | ${brandName}`;
-            description = `Danh sách gói nạp, code VIP và mã quà tặng game ${matchedGame.name} chiết khấu tốt nhất. Nhận mã tự động 100% tại ${brandName}.`;
-            canonical = `/store?game=${encodeURIComponent(matchedGame.slug)}`;
+            title = isViStoreRoute
+              ? `Gói Nạp & Code VIP ${matchedGame.name} | ${brandName}`
+              : `Top-Up & VIP Codes ${matchedGame.name} | ${brandName}`;
+            description = isViStoreRoute
+              ? `Danh sách gói nạp, code VIP và mã quà tặng game ${matchedGame.name} chiết khấu tốt nhất. Nhận mã tự động 100% tại ${brandName}.`
+              : `Best deals on top-up packages, VIP codes, and gift cards for ${matchedGame.name} with instant 0s delivery on ${brandName}.`;
+            canonical = `${storePrefix}/store?game=${encodeURIComponent(matchedGame.slug)}`;
             ogImage = matchedGame.icon_url || `/game_icons/${matchedGame.slug}.webp` || '/og-image.jpg';
           }
         }
@@ -5580,41 +5632,44 @@ async function renderSeoHtml(
       {
         "@context": "https://schema.org",
         "@type": "Store",
-        "name": `Cửa Hàng - ${brandName}`,
-        "description": "Cửa hàng giao dịch đa ngành và tiện ích số tự động 24/7 qua SePay.",
-        "url": `${origin}/store`,
+        "name": isViStoreRoute ? `Cửa Hàng - ${brandName}` : `Store - ${brandName}`,
+        "description": isViStoreRoute
+          ? "Cửa hàng giao dịch sản phẩm số và tiện ích tự động 24/7 qua SePay."
+          : "Automated 24/7 digital goods and services marketplace.",
+        "url": `${origin}${storePrefix}/store`,
         "priceRange": "10.000 VND - 500.000 VND",
-        "paymentAccepted": "Chuyển khoản Ngân hàng (SePay), Ví điện tử",
+        "paymentAccepted": isViStoreRoute ? "Chuyển khoản Ngân hàng (SePay), MoMo Direct" : "Bank Transfer (SePay), MoMo Direct",
         "currenciesAccepted": "VND"
       },
       {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` },
-          { "@type": "ListItem", "position": 2, "name": "Cửa Hàng", "item": `${origin}/store` }
+          { "@type": "ListItem", "position": 1, "name": isViStoreRoute ? "Trang chủ" : "Home", "item": `${origin}${storePrefix || ''}/` },
+          { "@type": "ListItem", "position": 2, "name": isViStoreRoute ? "Cửa Hàng" : "Store", "item": `${origin}${storePrefix}/store` }
         ]
       }
     ];
     replaceTitleAndMeta(title, description, canonical, ogImage, storeSchema);
   } else if (pathname === '/utilities' || pathname.startsWith('/utilities/')) {
-    const title = `Tiện Ích & Dịch Vụ Số Chính Hãng | ${brandName}`;
-    const description = `Dịch vụ tiện ích số, tài khoản bản quyền và hỗ trợ tối ưu trải nghiệm an toàn, tốc độ cao tại ${brandName}.`;
+    const title = `Digital Utilities & Licensed Services | ${brandName}`;
+    const description = `Verified digital utilities, licensed accounts, and 24/7 automated services on ${brandName}.`;
     const utilSchema = [
       {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` },
-          { "@type": "ListItem", "position": 2, "name": "Tiện Ích", "item": `${origin}/utilities` }
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/` },
+          { "@type": "ListItem", "position": 2, "name": "Utilities", "item": `${origin}/utilities` }
         ]
       }
     ];
     replaceTitleAndMeta(title, description, '/utilities', '/og-image.jpg', utilSchema);
-  } else if (pathname.startsWith('/gian-hang/') || pathname.startsWith('/en/gian-hang/')) {
-    const isEnStore = pathname.startsWith('/en/');
+  } else if (pathname.startsWith('/gian-hang/') || pathname.startsWith('/en/gian-hang/') || pathname.startsWith('/vi/gian-hang/')) {
+    const isViStore = pathname.startsWith('/vi/');
+    const isEnPrefixStore = pathname.startsWith('/en/');
     const rawStoreSlug = pathname
-      .replace(/^\/(?:en\/)?gian-hang\//i, '')
+      .replace(/^\/(?:(?:en|vi)\/)?gian-hang\//i, '')
       .replace(/\/+$/, '')
       .trim()
       .toLowerCase();
@@ -5628,76 +5683,37 @@ async function renderSeoHtml(
           .first<any>();
       } catch {}
     }
-    const storeDisplayName = storeRow?.name || rawStoreSlug || (isEnStore ? 'Official Partner Store' : 'Gian Hàng Đối Tác');
-    const title = isEnStore
-      ? `${storeDisplayName} - Official Store | ${brandName}`
-      : `Gian Hàng ${storeDisplayName} Chính Hãng | ${brandName}`;
+    const storeDisplayName = storeRow?.name || rawStoreSlug || (isViStore ? 'Gian Hàng Đối Tác' : 'Official Partner Store');
+    const title = isViStore
+      ? `Gian Hàng ${storeDisplayName} Chính Hãng | ${brandName}`
+      : `${storeDisplayName} - Official Store | ${brandName}`;
     const description =
       (storeRow?.description && String(storeRow.description).trim().slice(0, 160)) ||
-      (isEnStore
-        ? `Shop verified digital giftcodes & products from ${storeDisplayName} on ${brandName} with instant 0s delivery & Escrow protection.`
-        : `Mua sắm giftcode & sản phẩm chính hãng tại Gian hàng ${storeDisplayName} trên ${brandName} — giao tự động 0s và bảo chứng người mua.`);
+      (isViStore
+        ? `Mua sắm mã số & sản phẩm chính hãng tại Gian hàng ${storeDisplayName} trên ${brandName} — giao tự động 0s và bảo chứng người mua.`
+        : `Shop verified digital keys & products from ${storeDisplayName} on ${brandName} with instant 0s delivery & digital code warranty.`);
     const ogImg =
       (storeRow?.cover_url && /^https?:\/\/|^\//.test(String(storeRow.cover_url)))
         ? String(storeRow.cover_url)
         : (storeRow?.avatar_url && /^https?:\/\/|^\//.test(String(storeRow.avatar_url)))
         ? String(storeRow.avatar_url)
         : '/og-image.jpg';
-    const canonicalStorePath = isEnStore ? `/en/gian-hang/${rawStoreSlug}` : `/gian-hang/${rawStoreSlug}`;
+    const canonicalStorePath = isViStore
+      ? `/vi/gian-hang/${rawStoreSlug}`
+      : isEnPrefixStore
+      ? `/en/gian-hang/${rawStoreSlug}`
+      : `/gian-hang/${rawStoreSlug}`;
     replaceTitleAndMeta(title, description, canonicalStorePath, ogImg);
-  } else if (pathname === '/en/messages' || pathname === '/en/messages/') {
-    const title = `Messages & Live Support | ${brandName}`;
-    const description = `Real-time buyer, store, and customer support messaging directly on ${brandName}.`;
-    replaceTitleAndMeta(title, description, '/en/messages', '/og-image.jpg');
-  } else if (pathname === '/messages' || pathname === '/messages/') {
+  } else if (pathname === '/vi/messages' || pathname === '/vi/messages/') {
     const title = `Tin Nhắn & Hỗ Trợ Trực Tiếp | ${brandName}`;
     const description = `Nhắn tin trực tiếp với Gian hàng và đội ngũ CSKH ngay trên sàn ${brandName}.`;
-    replaceTitleAndMeta(title, description, '/messages', '/og-image.jpg');
-  } else if (pathname === '/en/dieu-khoan' || pathname === '/en/dieu-khoan/' || pathname === '/en/terms' || pathname === '/en/terms/') {
-    const title = `Terms of Service (22 Articles) | ${brandName}`;
-    const description = `Official Terms of Service of ${brandName}: 48h/168h multi-tier escrow, ${coreUnit} Wallet, Direct SePay/MoMo, Zero-Fee Direct Peer Trading, Trust Score, Scam Risk, prohibited items & dispute resolution.`;
-    const termsEnSchema = [
-      {
-        "@context": "https://schema.org",
-        "@type": "WebPage",
-        "name": title,
-        "description": description,
-        "url": `${origin}/en/dieu-khoan`,
-        "inLanguage": "en-US"
-      },
-      {
-        "@context": "https://schema.org",
-        "@type": "BreadcrumbList",
-        "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` },
-          { "@type": "ListItem", "position": 2, "name": "Terms of Service", "item": `${origin}/en/dieu-khoan` }
-        ]
-      },
-      {
-        "@context": "https://schema.org",
-        "@type": "FAQPage",
-        "mainEntity": [
-          {
-            "@type": "Question",
-            "name": "How does multi-tier escrow protection (48h / 168h) work?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": `Standard marketplace orders on ${brandName} hold funds for 48 hours by default for digital products and 168 hours (7 days) for physical goods until buyer confirmation or hold expiry without dispute.`
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Does Zero-Fee Direct Peer Trading hold escrow funds?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "No. Zero-Fee Direct Peer Trading charges 0 VND platform fees and is strictly non-custodial; buyers and sellers settle directly off-platform with atomic item hold and two-way confirmation."
-            }
-          }
-        ]
-      }
-    ];
-    replaceTitleAndMeta(title, description, '/en/dieu-khoan', '/og-image.jpg', termsEnSchema);
-  } else if (pathname === '/dieu-khoan' || pathname === '/dieu-khoan/' || pathname === '/terms' || pathname === '/terms/') {
+    replaceTitleAndMeta(title, description, '/vi/messages', '/og-image.jpg');
+  } else if (pathname === '/en/messages' || pathname === '/en/messages/' || pathname === '/messages' || pathname === '/messages/') {
+    const canonMsgPath = pathname.startsWith('/en/') ? '/en/messages' : '/messages';
+    const title = `Messages & Live Support | ${brandName}`;
+    const description = `Real-time buyer, store, and customer support messaging directly on ${brandName}.`;
+    replaceTitleAndMeta(title, description, canonMsgPath, '/og-image.jpg');
+  } else if (pathname === '/vi/dieu-khoan' || pathname === '/vi/dieu-khoan/' || pathname === '/vi/terms' || pathname === '/vi/terms/') {
     const title = `Điều Khoản Sử Dụng (22 Điều) | ${brandName}`;
     const description = `Điều Khoản Sử Dụng chính thức của ${brandName}: bảo chứng giữ tiền 48h/168h, Ví ${coreUnit}, Direct SePay/MoMo, Mua bán trực tiếp 0 ₫, Điểm Uy Tín, Cảnh báo Scam Risk, hàng hóa bị cấm và giải quyết tranh chấp.`;
     const termsViSchema = [
@@ -5706,15 +5722,15 @@ async function renderSeoHtml(
         "@type": "WebPage",
         "name": title,
         "description": description,
-        "url": `${origin}/dieu-khoan`,
+        "url": `${origin}/vi/dieu-khoan`,
         "inLanguage": "vi-VN"
       },
       {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` },
-          { "@type": "ListItem", "position": 2, "name": "Điều Khoản Sử Dụng", "item": `${origin}/dieu-khoan` }
+          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` },
+          { "@type": "ListItem", "position": 2, "name": "Điều Khoản Sử Dụng", "item": `${origin}/vi/dieu-khoan` }
         ]
       },
       {
@@ -5740,83 +5756,31 @@ async function renderSeoHtml(
         ]
       }
     ];
-    replaceTitleAndMeta(title, description, '/dieu-khoan', '/og-image.jpg', termsViSchema);
-  } else if (pathname === '/en/san-pham-cam-ban' || pathname === '/en/san-pham-cam-ban/' || pathname === '/en/prohibited-items' || pathname === '/en/prohibited-items/') {
-    const title = `Prohibited Goods & Restricted Items (Article 09) | ${brandName}`;
-    const description = `List of strictly prohibited goods, third-party accounts, personal data (PII), financial accounts, malware, counterfeits, and unlicensed services on ${brandName}.`;
-    replaceTitleAndMeta(title, description, '/en/dieu-khoan', '/og-image.jpg');
-  } else if (pathname === '/san-pham-cam-ban' || pathname === '/san-pham-cam-ban/' || pathname === '/prohibited-items' || pathname === '/prohibited-items/') {
-    const title = `Sản Phẩm Cấm Bán & Hành Vi Nghiêm Cấm (Điều 09) | ${brandName}`;
-    const description = `Danh mục hàng hóa, tài khoản, dữ liệu cá nhân, tài khoản ngân hàng, phần mềm độc hại, hàng giả và dịch vụ không phép bị cấm giao dịch trên ${brandName}.`;
-    replaceTitleAndMeta(title, description, '/dieu-khoan', '/og-image.jpg');
-  } else if (pathname === '/en/quy-dinh-nguoi-ban' || pathname === '/en/quy-dinh-nguoi-ban/' || pathname === '/en/rules' || pathname === '/en/rules/') {
-    const title = `Seller & Platform Rules (8 Sections) | ${brandName}`;
-    const description = `Official Seller Rules on ${brandName}: real inventory standards, AES-256-GCM AUTO_VAULT, GHTK/GHN/Viettel Post fulfillment, 48h/168h escrow, Direct SePay/MoMo 0%, Trust Score 75 & 4-level sanctions.`;
-    const rulesEnSchema = [
-      {
-        "@context": "https://schema.org",
-        "@type": "WebPage",
-        "name": title,
-        "description": description,
-        "url": `${origin}/en/quy-dinh-nguoi-ban`,
-        "inLanguage": "en-US"
-      },
-      {
-        "@context": "https://schema.org",
-        "@type": "BreadcrumbList",
-        "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` },
-          { "@type": "ListItem", "position": 2, "name": "Seller Rules", "item": `${origin}/en/quy-dinh-nguoi-ban` }
-        ]
-      }
-    ];
-    replaceTitleAndMeta(title, description, '/en/quy-dinh-nguoi-ban', '/og-image.jpg', rulesEnSchema);
-  } else if (pathname === '/quy-dinh-nguoi-ban' || pathname === '/quy-dinh-nguoi-ban/' || pathname === '/rules' || pathname === '/rules/') {
-    const title = `Quy Định Người Bán & Nền Tảng (8 Mục) | ${brandName}`;
-    const description = `Quy định chính thức cho Gian hàng trên ${brandName}: tồn kho thật, kho mã AUTO_VAULT AES-256-GCM, giao vận GHTK/GHN/Viettel Post, bảo chứng 48h/168h, Direct SePay/MoMo 0%, Điểm Uy Tín 75 và chế tài 4 cấp độ.`;
-    const rulesViSchema = [
-      {
-        "@context": "https://schema.org",
-        "@type": "WebPage",
-        "name": title,
-        "description": description,
-        "url": `${origin}/quy-dinh-nguoi-ban`,
-        "inLanguage": "vi-VN"
-      },
-      {
-        "@context": "https://schema.org",
-        "@type": "BreadcrumbList",
-        "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` },
-          { "@type": "ListItem", "position": 2, "name": "Quy Định Người Bán", "item": `${origin}/quy-dinh-nguoi-ban` }
-        ]
-      }
-    ];
-    replaceTitleAndMeta(title, description, '/quy-dinh-nguoi-ban', '/og-image.jpg', rulesViSchema);
+    replaceTitleAndMeta(title, description, '/vi/dieu-khoan', '/og-image.jpg', termsViSchema);
   } else if (
-    pathname === '/en/ho-tro' || pathname === '/en/ho-tro/' ||
-    pathname === '/en/ho-tro-truc-tuyen' || pathname === '/en/ho-tro-truc-tuyen/' ||
-    pathname === '/en/support' || pathname === '/en/support/' ||
-    pathname === '/en/online-support' || pathname === '/en/online-support/' ||
-    pathname === '/en/trung-tam-ho-tro' || pathname === '/en/trung-tam-ho-tro/'
+    pathname === '/en/dieu-khoan' || pathname === '/en/dieu-khoan/' || pathname === '/en/terms' || pathname === '/en/terms/' ||
+    pathname === '/dieu-khoan' || pathname === '/dieu-khoan/' || pathname === '/terms' || pathname === '/terms/'
   ) {
-    const title = `Support Center & FAQ | ${brandName}`;
-    const description = `24/7 Support Center and searchable FAQ for buyers and sellers on ${brandName}: 0s Code Vault, 48h/168h escrow, GHTK/GHN/Viettel Post shipping, ${coreUnit} Wallet, SePay/MoMo, and live support chat.`;
-    const supportEnSchema = [
+    const isEnPrefixedTerms = pathname.startsWith('/en/');
+    const canonTermsPath = isEnPrefixedTerms ? '/en/dieu-khoan' : '/dieu-khoan';
+    const homeTermsHref = isEnPrefixedTerms ? `${origin}/en/` : `${origin}/`;
+    const title = `Terms of Service (22 Articles) | ${brandName}`;
+    const description = `Official Terms of Service of ${brandName}: 48h/168h multi-tier escrow, ${coreUnit} Wallet, Direct SePay/MoMo, Zero-Fee Direct Peer Trading, Trust Score, Scam Risk, prohibited items & dispute resolution.`;
+    const termsEnSchema = [
       {
         "@context": "https://schema.org",
         "@type": "WebPage",
         "name": title,
         "description": description,
-        "url": `${origin}/en/ho-tro`,
+        "url": `${origin}${canonTermsPath}`,
         "inLanguage": "en-US"
       },
       {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` },
-          { "@type": "ListItem", "position": 2, "name": "Support Center", "item": `${origin}/en/ho-tro` }
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": homeTermsHref },
+          { "@type": "ListItem", "position": 2, "name": "Terms of Service", "item": `${origin}${canonTermsPath}` }
         ]
       },
       {
@@ -5825,30 +5789,91 @@ async function renderSeoHtml(
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "Where do I receive purchased digital codes or accounts?",
+            "name": "How does multi-tier escrow protection (48h / 168h) work?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Automated digital items (AUTO_VAULT) decrypt and appear instantly inside My Code Vault / Orders right after payment."
+              "text": `Standard marketplace orders on ${brandName} hold funds for 48 hours by default for digital products and 168 hours (7 days) for physical goods until buyer confirmation or hold expiry without dispute.`
             }
           },
           {
             "@type": "Question",
-            "name": "When do the 48-hour digital and 168-hour physical escrow holds start?",
+            "name": "Does Zero-Fee Direct Peer Trading hold escrow funds?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "The 48-hour hold starts on digital Vault delivery and the 168-hour hold starts once the courier marks the physical parcel delivered."
+              "text": "No. Zero-Fee Direct Peer Trading charges 0 VND platform fees and is strictly non-custodial; buyers and sellers settle directly off-platform with atomic item hold and two-way confirmation."
             }
           }
         ]
       }
     ];
-    replaceTitleAndMeta(title, description, '/en/ho-tro', '/og-image.jpg', supportEnSchema);
+    replaceTitleAndMeta(title, description, canonTermsPath, '/og-image.jpg', termsEnSchema);
+  } else if (pathname === '/vi/san-pham-cam-ban' || pathname === '/vi/san-pham-cam-ban/' || pathname === '/vi/prohibited-items' || pathname === '/vi/prohibited-items/') {
+    const title = `Sản Phẩm Cấm Bán & Hành Vi Nghiêm Cấm (Điều 09) | ${brandName}`;
+    const description = `Danh mục hàng hóa, tài khoản, dữ liệu cá nhân, tài khoản ngân hàng, phần mềm độc hại, hàng giả và dịch vụ không phép bị cấm giao dịch trên ${brandName}.`;
+    replaceTitleAndMeta(title, description, '/vi/dieu-khoan', '/og-image.jpg');
   } else if (
-    pathname === '/ho-tro' || pathname === '/ho-tro/' ||
-    pathname === '/ho-tro-truc-tuyen' || pathname === '/ho-tro-truc-tuyen/' ||
-    pathname === '/support' || pathname === '/support/' ||
-    pathname === '/online-support' || pathname === '/online-support/' ||
-    pathname === '/trung-tam-ho-tro' || pathname === '/trung-tam-ho-tro/'
+    pathname === '/en/san-pham-cam-ban' || pathname === '/en/san-pham-cam-ban/' || pathname === '/en/prohibited-items' || pathname === '/en/prohibited-items/' ||
+    pathname === '/san-pham-cam-ban' || pathname === '/san-pham-cam-ban/' || pathname === '/prohibited-items' || pathname === '/prohibited-items/'
+  ) {
+    const canonProhPath = pathname.startsWith('/en/') ? '/en/dieu-khoan' : '/dieu-khoan';
+    const title = `Prohibited Goods & Restricted Items (Article 09) | ${brandName}`;
+    const description = `List of strictly prohibited goods, third-party accounts, personal data (PII), financial accounts, malware, counterfeits, and unlicensed services on ${brandName}.`;
+    replaceTitleAndMeta(title, description, canonProhPath, '/og-image.jpg');
+  } else if (pathname === '/vi/quy-dinh-nguoi-ban' || pathname === '/vi/quy-dinh-nguoi-ban/' || pathname === '/vi/rules' || pathname === '/vi/rules/') {
+    const title = `Quy Định Người Bán & Nền Tảng (8 Mục) | ${brandName}`;
+    const description = `Quy định chính thức cho Gian hàng trên ${brandName}: tồn kho thật, kho mã AUTO_VAULT AES-256-GCM, giao vận GHTK/GHN/Viettel Post, bảo chứng 48h/168h, Direct SePay/MoMo 0%, Điểm Uy Tín 75 và chế tài 4 cấp độ.`;
+    const rulesViSchema = [
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": title,
+        "description": description,
+        "url": `${origin}/vi/quy-dinh-nguoi-ban`,
+        "inLanguage": "vi-VN"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` },
+          { "@type": "ListItem", "position": 2, "name": "Quy Định Người Bán", "item": `${origin}/vi/quy-dinh-nguoi-ban` }
+        ]
+      }
+    ];
+    replaceTitleAndMeta(title, description, '/vi/quy-dinh-nguoi-ban', '/og-image.jpg', rulesViSchema);
+  } else if (
+    pathname === '/en/quy-dinh-nguoi-ban' || pathname === '/en/quy-dinh-nguoi-ban/' || pathname === '/en/rules' || pathname === '/en/rules/' ||
+    pathname === '/quy-dinh-nguoi-ban' || pathname === '/quy-dinh-nguoi-ban/' || pathname === '/rules' || pathname === '/rules/'
+  ) {
+    const isEnPrefixedRules = pathname.startsWith('/en/');
+    const canonRulesPath = isEnPrefixedRules ? '/en/quy-dinh-nguoi-ban' : '/quy-dinh-nguoi-ban';
+    const title = `Seller & Platform Rules (8 Sections) | ${brandName}`;
+    const description = `Official Seller Rules on ${brandName}: real inventory standards, AES-256-GCM AUTO_VAULT, GHTK/GHN/Viettel Post fulfillment, 48h/168h escrow, Direct SePay/MoMo 0%, Trust Score 75 & 4-level sanctions.`;
+    const rulesEnSchema = [
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": title,
+        "description": description,
+        "url": `${origin}${canonRulesPath}`,
+        "inLanguage": "en-US"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}${isEnPrefixedRules ? '/en/' : '/'}` },
+          { "@type": "ListItem", "position": 2, "name": "Seller Rules", "item": `${origin}${canonRulesPath}` }
+        ]
+      }
+    ];
+    replaceTitleAndMeta(title, description, canonRulesPath, '/og-image.jpg', rulesEnSchema);
+  } else if (
+    pathname === '/vi/ho-tro' || pathname === '/vi/ho-tro/' ||
+    pathname === '/vi/ho-tro-truc-tuyen' || pathname === '/vi/ho-tro-truc-tuyen/' ||
+    pathname === '/vi/support' || pathname === '/vi/support/' ||
+    pathname === '/vi/online-support' || pathname === '/vi/online-support/' ||
+    pathname === '/vi/trung-tam-ho-tro' || pathname === '/vi/trung-tam-ho-tro/'
   ) {
     const title = `Trung Tâm Hỗ Trợ & Câu Hỏi Thường Gặp | ${brandName}`;
     const description = `Trung Tâm Hỗ Trợ 24/7 và kho câu hỏi thường gặp của ${brandName}: Tủ Mã 0s, bảo chứng 48h/168h, vận đơn GHTK/GHN/Viettel Post, Ví ${coreUnit}, Direct SePay/MoMo và Chat CSKH trực tiếp.`;
@@ -5858,15 +5883,15 @@ async function renderSeoHtml(
         "@type": "WebPage",
         "name": title,
         "description": description,
-        "url": `${origin}/ho-tro`,
+        "url": `${origin}/vi/ho-tro`,
         "inLanguage": "vi-VN"
       },
       {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` },
-          { "@type": "ListItem", "position": 2, "name": "Trung Tâm Hỗ Trợ", "item": `${origin}/ho-tro` }
+          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` },
+          { "@type": "ListItem", "position": 2, "name": "Trung Tâm Hỗ Trợ", "item": `${origin}/vi/ho-tro` }
         ]
       },
       {
@@ -5892,30 +5917,65 @@ async function renderSeoHtml(
         ]
       }
     ];
-    replaceTitleAndMeta(title, description, '/ho-tro', '/og-image.jpg', supportViSchema);
-  } else if (pathname === '/en/bao-mat' || pathname === '/en/bao-mat/' || pathname === '/en/privacy' || pathname === '/en/privacy/') {
-    const title = `Privacy Policy & Data Security (9 Sections) | ${brandName}`;
-    const description = `Privacy Policy of ${brandName} under Decree 13/2023/ND-CP & PDPL 2025: server-side peppered passwords, AES-256-GCM AUTO_VAULT, SHA-256+Pepper Scam Risk, and hash-only API keys on Cloudflare Edge.`;
-    const privacyEnSchema = [
+    replaceTitleAndMeta(title, description, '/vi/ho-tro', '/og-image.jpg', supportViSchema);
+  } else if (
+    pathname === '/en/ho-tro' || pathname === '/en/ho-tro/' ||
+    pathname === '/en/ho-tro-truc-tuyen' || pathname === '/en/ho-tro-truc-tuyen/' ||
+    pathname === '/en/support' || pathname === '/en/support/' ||
+    pathname === '/en/online-support' || pathname === '/en/online-support/' ||
+    pathname === '/en/trung-tam-ho-tro' || pathname === '/en/trung-tam-ho-tro/' ||
+    pathname === '/ho-tro' || pathname === '/ho-tro/' ||
+    pathname === '/ho-tro-truc-tuyen' || pathname === '/ho-tro-truc-tuyen/' ||
+    pathname === '/support' || pathname === '/support/' ||
+    pathname === '/online-support' || pathname === '/online-support/' ||
+    pathname === '/trung-tam-ho-tro' || pathname === '/trung-tam-ho-tro/'
+  ) {
+    const isEnPrefixedSupport = pathname.startsWith('/en/');
+    const canonSupportPath = isEnPrefixedSupport ? '/en/ho-tro' : '/ho-tro';
+    const title = `Support Center & FAQ | ${brandName}`;
+    const description = `24/7 Support Center and searchable FAQ for buyers and sellers on ${brandName}: 0s Code Vault, 48h/168h escrow, GHTK/GHN/Viettel Post shipping, ${coreUnit} Wallet, SePay/MoMo, and live support chat.`;
+    const supportEnSchema = [
       {
         "@context": "https://schema.org",
         "@type": "WebPage",
         "name": title,
         "description": description,
-        "url": `${origin}/en/bao-mat`,
+        "url": `${origin}${canonSupportPath}`,
         "inLanguage": "en-US"
       },
       {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` },
-          { "@type": "ListItem", "position": 2, "name": "Privacy Policy", "item": `${origin}/en/bao-mat` }
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}${isEnPrefixedSupport ? '/en/' : '/'}` },
+          { "@type": "ListItem", "position": 2, "name": "Support Center", "item": `${origin}${canonSupportPath}` }
+        ]
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Where do I receive purchased digital codes or accounts?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Automated digital items (AUTO_VAULT) decrypt and appear instantly inside My Code Vault / Orders right after payment."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "When do the 48-hour digital and 168-hour physical escrow holds start?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The 48-hour hold starts on digital Vault delivery and the 168-hour hold starts once the courier marks the physical parcel delivered."
+            }
+          }
         ]
       }
     ];
-    replaceTitleAndMeta(title, description, '/en/bao-mat', '/og-image.jpg', privacyEnSchema);
-  } else if (pathname === '/bao-mat' || pathname === '/bao-mat/' || pathname === '/privacy' || pathname === '/privacy/') {
+    replaceTitleAndMeta(title, description, canonSupportPath, '/og-image.jpg', supportEnSchema);
+  } else if (pathname === '/vi/bao-mat' || pathname === '/vi/bao-mat/' || pathname === '/vi/privacy' || pathname === '/vi/privacy/') {
     const title = `Chính Sách Bảo Mật & An Toàn Thông Tin (9 Mục) | ${brandName}`;
     const description = `Chính sách bảo mật dữ liệu cá nhân theo NĐ 13/2023 & Luật BVDLCN 2025 của ${brandName}: băm mật khẩu kèm Pepper máy chủ, kho mã AES-256-GCM, Scam Risk SHA-256 và khóa API chỉ lưu mã băm trên Cloudflare Edge.`;
     const privacyViSchema = [
@@ -5924,156 +5984,207 @@ async function renderSeoHtml(
         "@type": "WebPage",
         "name": title,
         "description": description,
-        "url": `${origin}/bao-mat`,
+        "url": `${origin}/vi/bao-mat`,
         "inLanguage": "vi-VN"
       },
       {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` },
-          { "@type": "ListItem", "position": 2, "name": "Chính Sách Bảo Mật", "item": `${origin}/bao-mat` }
+          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` },
+          { "@type": "ListItem", "position": 2, "name": "Chính Sách Bảo Mật", "item": `${origin}/vi/bao-mat` }
         ]
       }
     ];
-    replaceTitleAndMeta(title, description, '/bao-mat', '/og-image.jpg', privacyViSchema);
+    replaceTitleAndMeta(title, description, '/vi/bao-mat', '/og-image.jpg', privacyViSchema);
   } else if (
-    pathname === '/en/chinh-sach-gia' || pathname === '/en/chinh-sach-gia/' ||
-    pathname === '/en/pricing-policy' || pathname === '/en/pricing-policy/'
+    pathname === '/en/bao-mat' || pathname === '/en/bao-mat/' || pathname === '/en/privacy' || pathname === '/en/privacy/' ||
+    pathname === '/bao-mat' || pathname === '/bao-mat/' || pathname === '/privacy' || pathname === '/privacy/'
   ) {
-    const title = `Pricing & Fee Schedule Policy | ${brandName}`;
-    const description = `Transparent VND & ${coreUnit} Wallet (1 ${coreUnit} = 1 VND) pricing, two-tier Shopee-style vouchers, shipping fees, and seller fee structure on ${brandName}.`;
-    const schema = [
-      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/en/chinh-sach-gia`, "inLanguage": "en-US" },
-      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` }, { "@type": "ListItem", "position": 2, "name": "Pricing Policy", "item": `${origin}/en/chinh-sach-gia` }] }
+    const isEnPrefixedPrivacy = pathname.startsWith('/en/');
+    const canonPrivacyPath = isEnPrefixedPrivacy ? '/en/bao-mat' : '/bao-mat';
+    const title = `Privacy Policy & Data Security (9 Sections) | ${brandName}`;
+    const description = `Privacy Policy of ${brandName} under Decree 13/2023/ND-CP & PDPL 2025: server-side peppered passwords, AES-256-GCM AUTO_VAULT, SHA-256+Pepper Scam Risk, and hash-only API keys on Cloudflare Edge.`;
+    const privacyEnSchema = [
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": title,
+        "description": description,
+        "url": `${origin}${canonPrivacyPath}`,
+        "inLanguage": "en-US"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}${isEnPrefixedPrivacy ? '/en/' : '/'}` },
+          { "@type": "ListItem", "position": 2, "name": "Privacy Policy", "item": `${origin}${canonPrivacyPath}` }
+        ]
+      }
     ];
-    replaceTitleAndMeta(title, description, '/en/chinh-sach-gia', '/og-image.jpg', schema);
+    replaceTitleAndMeta(title, description, canonPrivacyPath, '/og-image.jpg', privacyEnSchema);
   } else if (
-    pathname === '/chinh-sach-gia' || pathname === '/chinh-sach-gia/' ||
-    pathname === '/pricing-policy' || pathname === '/pricing-policy/'
+    pathname === '/vi/chinh-sach-gia' || pathname === '/vi/chinh-sach-gia/' ||
+    pathname === '/vi/pricing-policy' || pathname === '/vi/pricing-policy/'
   ) {
     const title = `Chính Sách Giá & Biểu Phí Minh Bạch | ${brandName}`;
     const description = `Chính sách niêm yết giá VNĐ và Ví ${coreUnit} (1 ${coreUnit} = 1 VNĐ), voucher 2 tầng, cước vận chuyển GHTK/GHN/Viettel Post và biểu phí người bán tại ${brandName}.`;
     const schema = [
-      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/chinh-sach-gia`, "inLanguage": "vi-VN" },
-      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` }, { "@type": "ListItem", "position": 2, "name": "Chính Sách Giá", "item": `${origin}/chinh-sach-gia` }] }
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/vi/chinh-sach-gia`, "inLanguage": "vi-VN" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Chính Sách Giá", "item": `${origin}/vi/chinh-sach-gia` }] }
     ];
-    replaceTitleAndMeta(title, description, '/chinh-sach-gia', '/og-image.jpg', schema);
+    replaceTitleAndMeta(title, description, '/vi/chinh-sach-gia', '/og-image.jpg', schema);
   } else if (
-    pathname === '/en/chinh-sach-thanh-toan' || pathname === '/en/chinh-sach-thanh-toan/' ||
-    pathname === '/en/payment-policy' || pathname === '/en/payment-policy/'
+    pathname === '/en/chinh-sach-gia' || pathname === '/en/chinh-sach-gia/' ||
+    pathname === '/en/pricing-policy' || pathname === '/en/pricing-policy/' ||
+    pathname === '/chinh-sach-gia' || pathname === '/chinh-sach-gia/' ||
+    pathname === '/pricing-policy' || pathname === '/pricing-policy/'
   ) {
-    const title = `Payment & Transaction Security Policy | ${brandName}`;
-    const description = `Official payment methods on ${brandName}: ${coreUnit} Wallet, VietQR / SePay instant bank transfer, MoMo Direct, and 48h/168h escrow safety (COD coming soon).`;
+    const isEnPref = pathname.startsWith('/en/');
+    const canonPath = isEnPref ? '/en/chinh-sach-gia' : '/chinh-sach-gia';
+    const title = `Pricing & Fee Schedule Policy | ${brandName}`;
+    const description = `Transparent VND & ${coreUnit} Wallet (1 ${coreUnit} = 1 VND) pricing, two-tier Shopee-style vouchers, shipping fees, and seller fee structure on ${brandName}.`;
     const schema = [
-      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/en/chinh-sach-thanh-toan`, "inLanguage": "en-US" },
-      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` }, { "@type": "ListItem", "position": 2, "name": "Payment Policy", "item": `${origin}/en/chinh-sach-thanh-toan` }] }
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}${canonPath}`, "inLanguage": "en-US" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}${isEnPref ? '/en/' : '/'}` }, { "@type": "ListItem", "position": 2, "name": "Pricing Policy", "item": `${origin}${canonPath}` }] }
     ];
-    replaceTitleAndMeta(title, description, '/en/chinh-sach-thanh-toan', '/og-image.jpg', schema);
+    replaceTitleAndMeta(title, description, canonPath, '/og-image.jpg', schema);
   } else if (
-    pathname === '/chinh-sach-thanh-toan' || pathname === '/chinh-sach-thanh-toan/' ||
-    pathname === '/payment-policy' || pathname === '/payment-policy/'
+    pathname === '/vi/chinh-sach-thanh-toan' || pathname === '/vi/chinh-sach-thanh-toan/' ||
+    pathname === '/vi/payment-policy' || pathname === '/vi/payment-policy/'
   ) {
     const title = `Chính Sách Thanh Toán & An Toàn Giao Dịch | ${brandName}`;
     const description = `Hướng dẫn các phương thức thanh toán trên ${brandName}: Ví ${coreUnit}, VietQR / SePay đối soát tức thì, MoMo Direct và cơ chế bảo chứng 48h/168h (COD đang mở lộ trình).`;
     const schema = [
-      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/chinh-sach-thanh-toan`, "inLanguage": "vi-VN" },
-      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` }, { "@type": "ListItem", "position": 2, "name": "Chính Sách Thanh Toán", "item": `${origin}/chinh-sach-thanh-toan` }] }
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/vi/chinh-sach-thanh-toan`, "inLanguage": "vi-VN" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Chính Sách Thanh Toán", "item": `${origin}/vi/chinh-sach-thanh-toan` }] }
     ];
-    replaceTitleAndMeta(title, description, '/chinh-sach-thanh-toan', '/og-image.jpg', schema);
+    replaceTitleAndMeta(title, description, '/vi/chinh-sach-thanh-toan', '/og-image.jpg', schema);
   } else if (
-    pathname === '/en/chinh-sach-cung-cap-hoan-tien' || pathname === '/en/chinh-sach-cung-cap-hoan-tien/' ||
-    pathname === '/en/delivery-refund-policy' || pathname === '/en/delivery-refund-policy/'
+    pathname === '/en/chinh-sach-thanh-toan' || pathname === '/en/chinh-sach-thanh-toan/' ||
+    pathname === '/en/payment-policy' || pathname === '/en/payment-policy/' ||
+    pathname === '/chinh-sach-thanh-toan' || pathname === '/chinh-sach-thanh-toan/' ||
+    pathname === '/payment-policy' || pathname === '/payment-policy/'
   ) {
-    const title = `Fulfillment, Delivery & Refund Policy | ${brandName}`;
-    const description = `Instant 0s AUTO_VAULT digital delivery, GHTK/GHN/Viettel Post physical shipping, 48h/168h escrow windows, and transparent refund conditions on ${brandName}.`;
+    const isEnPref = pathname.startsWith('/en/');
+    const canonPath = isEnPref ? '/en/chinh-sach-thanh-toan' : '/chinh-sach-thanh-toan';
+    const title = `Payment & Transaction Security Policy | ${brandName}`;
+    const description = `Official payment methods on ${brandName}: ${coreUnit} Wallet, VietQR / SePay instant bank transfer, MoMo Direct, and 48h/168h escrow safety (COD coming soon).`;
     const schema = [
-      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/en/chinh-sach-cung-cap-hoan-tien`, "inLanguage": "en-US" },
-      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` }, { "@type": "ListItem", "position": 2, "name": "Delivery & Refund Policy", "item": `${origin}/en/chinh-sach-cung-cap-hoan-tien` }] }
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}${canonPath}`, "inLanguage": "en-US" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}${isEnPref ? '/en/' : '/'}` }, { "@type": "ListItem", "position": 2, "name": "Payment Policy", "item": `${origin}${canonPath}` }] }
     ];
-    replaceTitleAndMeta(title, description, '/en/chinh-sach-cung-cap-hoan-tien', '/og-image.jpg', schema);
+    replaceTitleAndMeta(title, description, canonPath, '/og-image.jpg', schema);
   } else if (
-    pathname === '/chinh-sach-cung-cap-hoan-tien' || pathname === '/chinh-sach-cung-cap-hoan-tien/' ||
-    pathname === '/delivery-refund-policy' || pathname === '/delivery-refund-policy/'
+    pathname === '/vi/chinh-sach-cung-cap-hoan-tien' || pathname === '/vi/chinh-sach-cung-cap-hoan-tien/' ||
+    pathname === '/vi/delivery-refund-policy' || pathname === '/vi/delivery-refund-policy/'
   ) {
     const title = `Chính Sách Cung Cấp, Giao Nhận & Hoàn Tiền | ${brandName}`;
     const description = `Quy trình giao mã số tự động 0 giây (AUTO_VAULT), vận chuyển hàng vật lý GHTK/GHN/Viettel Post, bảo chứng 48h/168h và điều kiện hoàn tiền tại ${brandName}.`;
     const schema = [
-      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/chinh-sach-cung-cap-hoan-tien`, "inLanguage": "vi-VN" },
-      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` }, { "@type": "ListItem", "position": 2, "name": "Cung Cấp & Hoàn Tiền", "item": `${origin}/chinh-sach-cung-cap-hoan-tien` }] }
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/vi/chinh-sach-cung-cap-hoan-tien`, "inLanguage": "vi-VN" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Cung Cấp & Hoàn Tiền", "item": `${origin}/vi/chinh-sach-cung-cap-hoan-tien` }] }
     ];
-    replaceTitleAndMeta(title, description, '/chinh-sach-cung-cap-hoan-tien', '/og-image.jpg', schema);
+    replaceTitleAndMeta(title, description, '/vi/chinh-sach-cung-cap-hoan-tien', '/og-image.jpg', schema);
   } else if (
-    pathname === '/en/chinh-sach-khieu-nai' || pathname === '/en/chinh-sach-khieu-nai/' ||
-    pathname === '/en/complaint-policy' || pathname === '/en/complaint-policy/'
+    pathname === '/en/chinh-sach-cung-cap-hoan-tien' || pathname === '/en/chinh-sach-cung-cap-hoan-tien/' ||
+    pathname === '/en/delivery-refund-policy' || pathname === '/en/delivery-refund-policy/' ||
+    pathname === '/chinh-sach-cung-cap-hoan-tien' || pathname === '/chinh-sach-cung-cap-hoan-tien/' ||
+    pathname === '/delivery-refund-policy' || pathname === '/delivery-refund-policy/'
   ) {
-    const title = `Complaint & Dispute Resolution Policy | ${brandName}`;
-    const description = `Step-by-step complaint reception, 24h SLA response, evidence review, escrow freeze, and impartial dispute mediation process on ${brandName}.`;
+    const isEnPref = pathname.startsWith('/en/');
+    const canonPath = isEnPref ? '/en/chinh-sach-cung-cap-hoan-tien' : '/chinh-sach-cung-cap-hoan-tien';
+    const title = `Fulfillment, Delivery & Refund Policy | ${brandName}`;
+    const description = `Instant 0s AUTO_VAULT digital delivery, GHTK/GHN/Viettel Post physical shipping, 48h/168h escrow windows, and transparent refund conditions on ${brandName}.`;
     const schema = [
-      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/en/chinh-sach-khieu-nai`, "inLanguage": "en-US" },
-      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` }, { "@type": "ListItem", "position": 2, "name": "Complaint Policy", "item": `${origin}/en/chinh-sach-khieu-nai` }] }
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}${canonPath}`, "inLanguage": "en-US" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}${isEnPref ? '/en/' : '/'}` }, { "@type": "ListItem", "position": 2, "name": "Delivery & Refund Policy", "item": `${origin}${canonPath}` }] }
     ];
-    replaceTitleAndMeta(title, description, '/en/chinh-sach-khieu-nai', '/og-image.jpg', schema);
+    replaceTitleAndMeta(title, description, canonPath, '/og-image.jpg', schema);
   } else if (
-    pathname === '/chinh-sach-khieu-nai' || pathname === '/chinh-sach-khieu-nai/' ||
-    pathname === '/complaint-policy' || pathname === '/complaint-policy/'
+    pathname === '/vi/chinh-sach-khieu-nai' || pathname === '/vi/chinh-sach-khieu-nai/' ||
+    pathname === '/vi/complaint-policy' || pathname === '/vi/complaint-policy/'
   ) {
     const title = `Chính Sách Giải Quyết Khiếu Nại & Tranh Chấp | ${brandName}`;
     const description = `Quy trình 4 bước tiếp nhận, đóng băng bảo chứng, đối chất bằng chứng và xử lý khiếu nại công bằng giữa người mua và người bán tại ${brandName}.`;
     const schema = [
-      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/chinh-sach-khieu-nai`, "inLanguage": "vi-VN" },
-      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` }, { "@type": "ListItem", "position": 2, "name": "Giải Quyết Khiếu Nại", "item": `${origin}/chinh-sach-khieu-nai` }] }
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/vi/chinh-sach-khieu-nai`, "inLanguage": "vi-VN" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Giải Quyết Khiếu Nại", "item": `${origin}/vi/chinh-sach-khieu-nai` }] }
     ];
-    replaceTitleAndMeta(title, description, '/chinh-sach-khieu-nai', '/og-image.jpg', schema);
+    replaceTitleAndMeta(title, description, '/vi/chinh-sach-khieu-nai', '/og-image.jpg', schema);
   } else if (
-    pathname === '/en/dieu-kien-han-che-cung-cap' || pathname === '/en/dieu-kien-han-che-cung-cap/' ||
-    pathname === '/en/service-restrictions' || pathname === '/en/service-restrictions/'
+    pathname === '/en/chinh-sach-khieu-nai' || pathname === '/en/chinh-sach-khieu-nai/' ||
+    pathname === '/en/complaint-policy' || pathname === '/en/complaint-policy/' ||
+    pathname === '/chinh-sach-khieu-nai' || pathname === '/chinh-sach-khieu-nai/' ||
+    pathname === '/complaint-policy' || pathname === '/complaint-policy/'
   ) {
-    const title = `Conditions & Limitations on Supply of Goods & Services | ${brandName}`;
-    const description = `Geographic coverage, service hours, purchase limits, prohibited categories, age requirements, and force majeure conditions on ${brandName}.`;
+    const isEnPref = pathname.startsWith('/en/');
+    const canonPath = isEnPref ? '/en/chinh-sach-khieu-nai' : '/chinh-sach-khieu-nai';
+    const title = `Complaint & Dispute Resolution Policy | ${brandName}`;
+    const description = `Step-by-step complaint reception, 24h SLA response, evidence review, escrow freeze, and impartial dispute mediation process on ${brandName}.`;
     const schema = [
-      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/en/dieu-kien-han-che-cung-cap`, "inLanguage": "en-US" },
-      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` }, { "@type": "ListItem", "position": 2, "name": "Supply Conditions & Limitations", "item": `${origin}/en/dieu-kien-han-che-cung-cap` }] }
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}${canonPath}`, "inLanguage": "en-US" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}${isEnPref ? '/en/' : '/'}` }, { "@type": "ListItem", "position": 2, "name": "Complaint Policy", "item": `${origin}${canonPath}` }] }
     ];
-    replaceTitleAndMeta(title, description, '/en/dieu-kien-han-che-cung-cap', '/og-image.jpg', schema);
+    replaceTitleAndMeta(title, description, canonPath, '/og-image.jpg', schema);
   } else if (
-    pathname === '/dieu-kien-han-che-cung-cap' || pathname === '/dieu-kien-han-che-cung-cap/' ||
-    pathname === '/service-restrictions' || pathname === '/service-restrictions/'
+    pathname === '/vi/dieu-kien-han-che-cung-cap' || pathname === '/vi/dieu-kien-han-che-cung-cap/' ||
+    pathname === '/vi/service-restrictions' || pathname === '/vi/service-restrictions/'
   ) {
     const title = `Điều Kiện & Hạn Chế Cung Cấp Dịch Vụ, Hàng Hóa | ${brandName}`;
     const description = `Phạm vi địa lý giao nhận, giới hạn định mức, điều kiện độ tuổi, danh mục hàng hóa hạn chế/cấm kinh doanh và bất khả kháng tại ${brandName}.`;
     const schema = [
-      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/dieu-kien-han-che-cung-cap`, "inLanguage": "vi-VN" },
-      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` }, { "@type": "ListItem", "position": 2, "name": "Điều Kiện Hạn Chế Cung Cấp", "item": `${origin}/dieu-kien-han-che-cung-cap` }] }
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/vi/dieu-kien-han-che-cung-cap`, "inLanguage": "vi-VN" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Điều Kiện Hạn Chế Cung Cấp", "item": `${origin}/vi/dieu-kien-han-che-cung-cap` }] }
     ];
-    replaceTitleAndMeta(title, description, '/dieu-kien-han-che-cung-cap', '/og-image.jpg', schema);
+    replaceTitleAndMeta(title, description, '/vi/dieu-kien-han-che-cung-cap', '/og-image.jpg', schema);
   } else if (
-    pathname === '/en/ads' || pathname === '/en/ads/' ||
-    pathname === '/en/quang-cao' || pathname === '/en/quang-cao/'
+    pathname === '/en/dieu-kien-han-che-cung-cap' || pathname === '/en/dieu-kien-han-che-cung-cap/' ||
+    pathname === '/en/service-restrictions' || pathname === '/en/service-restrictions/' ||
+    pathname === '/dieu-kien-han-che-cung-cap' || pathname === '/dieu-kien-han-che-cung-cap/' ||
+    pathname === '/service-restrictions' || pathname === '/service-restrictions/'
   ) {
-    const title = `Sponsored Slots & Daily Auction Portal | ${brandName}`;
-    const description = `Self-serve Sponsored Slots & Daily Auction for verified external partners and stores on ${brandName}: Flash Sale Top, Category & Search Top, and Featured Stores Strip with transparent Core Wallet checkout.`;
+    const isEnPref = pathname.startsWith('/en/');
+    const canonPath = isEnPref ? '/en/dieu-kien-han-che-cung-cap' : '/dieu-kien-han-che-cung-cap';
+    const title = `Conditions & Limitations on Supply of Goods & Services | ${brandName}`;
+    const description = `Geographic coverage, service hours, purchase limits, prohibited categories, age requirements, and force majeure conditions on ${brandName}.`;
     const schema = [
-      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/en/ads`, "inLanguage": "en-US" },
-      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` }, { "@type": "ListItem", "position": 2, "name": "Sponsored Ads Portal", "item": `${origin}/en/ads` }] }
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}${canonPath}`, "inLanguage": "en-US" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}${isEnPref ? '/en/' : '/'}` }, { "@type": "ListItem", "position": 2, "name": "Supply Conditions & Limitations", "item": `${origin}${canonPath}` }] }
     ];
-    replaceTitleAndMeta(title, description, '/en/ads', '/og-image.jpg', schema);
+    replaceTitleAndMeta(title, description, canonPath, '/og-image.jpg', schema);
   } else if (
-    pathname === '/quang-cao' || pathname === '/quang-cao/' ||
-    pathname === '/ads' || pathname === '/ads/'
+    pathname === '/vi/quang-cao' || pathname === '/vi/quang-cao/' ||
+    pathname === '/vi/ads' || pathname === '/vi/ads/'
   ) {
     const title = `Cổng Quảng Cáo Slot Tài Trợ & Đấu Giá Vị Trí Nổi Bật | ${brandName}`;
     const description = `Đặt mua Gói Ngày hoặc Đấu Giá Phiên Ngày lên Top Flash Sale, Kệ Ngành Hàng/Tìm Kiếm và Dải Gian Hàng Nổi Bật trên ${brandName} — tự phục vụ 24/7 bằng Ví ${coreUnit}.`;
     const schema = [
-      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/quang-cao`, "inLanguage": "vi-VN" },
-      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` }, { "@type": "ListItem", "position": 2, "name": "Quảng Cáo Slot Tài Trợ", "item": `${origin}/quang-cao` }] }
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/vi/quang-cao`, "inLanguage": "vi-VN" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Quảng Cáo Slot Tài Trợ", "item": `${origin}/vi/quang-cao` }] }
     ];
-    replaceTitleAndMeta(title, description, '/quang-cao', '/og-image.jpg', schema);
-  } else if (/^\/(?:(en|zh|lo|th|ru)\/)?san-gia\/?$/i.test(pathname)) {
-    const dhMatch = /^\/(?:(en|zh|lo|th|ru)\/)?san-gia\/?$/i.exec(pathname);
-    const dhLang = (dhMatch?.[1] || 'vi').toLowerCase();
-    const canonicalDhPath = dhLang === 'vi' ? '/san-gia' : `/${dhLang}/san-gia`;
-    const homeHref = dhLang === 'vi' ? `${origin}/` : `${origin}/${dhLang}/`;
+    replaceTitleAndMeta(title, description, '/vi/quang-cao', '/og-image.jpg', schema);
+  } else if (
+    pathname === '/en/ads' || pathname === '/en/ads/' ||
+    pathname === '/en/quang-cao' || pathname === '/en/quang-cao/' ||
+    pathname === '/quang-cao' || pathname === '/quang-cao/' ||
+    pathname === '/ads' || pathname === '/ads/'
+  ) {
+    const isEnPref = pathname.startsWith('/en/');
+    const canonPath = isEnPref ? '/en/ads' : (pathname.startsWith('/quang-cao') ? '/quang-cao' : '/ads');
+    const title = `Sponsored Slots & Daily Auction Portal | ${brandName}`;
+    const description = `Self-serve Sponsored Slots & Daily Auction for verified external partners and stores on ${brandName}: Flash Sale Top, Category & Search Top, and Featured Stores Strip.`;
+    const schema = [
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}${canonPath}`, "inLanguage": "en-US" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}${isEnPref ? '/en/' : '/'}` }, { "@type": "ListItem", "position": 2, "name": "Sponsored Ads Portal", "item": `${origin}${canonPath}` }] }
+    ];
+    replaceTitleAndMeta(title, description, canonPath, '/og-image.jpg', schema);
+  } else if (/^\/(?:(vi|en|zh|lo|th|ru)\/)?san-gia\/?$/i.test(pathname)) {
+    const dhMatch = /^\/(?:(vi|en|zh|lo|th|ru)\/)?san-gia\/?$/i.exec(pathname);
+    const dhLang = (dhMatch?.[1] || 'en').toLowerCase();
+    const canonicalDhPath = dhMatch?.[1] ? `/${dhLang}/san-gia` : '/san-gia';
+    const homeHref = dhMatch?.[1] ? `${origin}/${dhLang}/` : `${origin}/`;
     const DEAL_HUNTER_SSR_COPY: Record<
       string,
       { title: string; description: string; homeName: string; crumbName: string }
@@ -6115,7 +6226,7 @@ async function renderSeoHtml(
         crumbName: 'Сравнение цен Shopee и TikTok',
       },
     };
-    const dhMeta = DEAL_HUNTER_SSR_COPY[dhLang] || DEAL_HUNTER_SSR_COPY.vi;
+    const dhMeta = DEAL_HUNTER_SSR_COPY[dhLang] || DEAL_HUNTER_SSR_COPY.en;
     const dhSchema = [
       {
         '@context': 'https://schema.org',
@@ -6135,29 +6246,37 @@ async function renderSeoHtml(
       },
     ];
     replaceTitleAndMeta(dhMeta.title, dhMeta.description, canonicalDhPath, '/og-image.jpg', dhSchema);
-  } else if (pathname === '/en/seller' || pathname.startsWith('/en/seller/')) {
-    const title = `Seller Portal & Store Management | ${brand.sellerPortalName}`;
-    const description = `Manage your storefront, digital & physical products, instant code vault, and payouts directly on ${brandName}.`;
-    replaceTitleAndMeta(title, description, '/en/seller', '/og-image.jpg');
-  } else if (pathname === '/seller' || pathname.startsWith('/seller/')) {
+  } else if (pathname === '/vi/seller' || pathname.startsWith('/vi/seller/')) {
     const title = `Kênh Người Bán & Quản Lý Gian Hàng | ${brand.sellerPortalName}`;
-    const description = `Quản trị gian hàng, sản phẩm, kho mã tự động và doanh thu trực tiếp trên ${brandName}.`;
-    replaceTitleAndMeta(title, description, '/seller', '/og-image.jpg');
+    const description = `Quản trị gian hàng số, sản phẩm, kho mã tự động và doanh thu trực tiếp trên ${brandName}.`;
+    replaceTitleAndMeta(title, description, '/vi/seller', '/og-image.jpg');
+  } else if (
+    pathname === '/en/seller' || pathname.startsWith('/en/seller/') ||
+    pathname === '/seller' || pathname.startsWith('/seller/')
+  ) {
+    const canonSellerPath = pathname.startsWith('/en/') ? '/en/seller' : '/seller';
+    const title = `Seller Portal & Store Management | ${brand.sellerPortalName}`;
+    const description = `Manage your digital storefront, license keys, instant code vault, and direct payouts on ${brandName}.`;
+    replaceTitleAndMeta(title, description, canonSellerPath, '/og-image.jpg');
+  } else if (pathname === '/vi/news' || pathname.startsWith('/vi/news/')) {
+    const title = `Tin Tức Sản Phẩm Số & Sự Kiện Ưu Đãi Mới Nhất 2026 | ${brandName}`;
+    const description = `Cập nhật tin tức sản phẩm số, phần mềm AI, giftcode và sự kiện ưu đãi mới nhất tại ${brandName}.`;
+    replaceTitleAndMeta(title, description, pathname.replace(/\/$/, '') || '/vi/news', '/og-image.jpg');
   } else if (pathname === '/en/news' || pathname.startsWith('/en/news/')) {
-    const title = `Gaming News & Giftcode Events | ${brandName}`;
-    const description = `Latest mobile gaming news, patch notes, reward events, and verified giftcodes updated daily on ${brandName}.`;
+    const title = `Digital Goods News & Giftcode Events | ${brandName}`;
+    const description = `Latest digital marketplace news, software launches, reward events, and verified giftcodes updated daily on ${brandName}.`;
     replaceTitleAndMeta(title, description, pathname.replace(/\/$/, '') || '/en/news', '/og-image.jpg');
   } else if (pathname === '/en/store' || pathname.startsWith('/en/store/')) {
-    const title = `Multi-Industry Marketplace & Instant 0s Digital Deals | ${brandName}`;
-    const description = `Shop digital goods, giftcodes, and physical items with instant automated delivery and 48h–168h escrow on ${brandName}.`;
+    const title = `Digital Marketplace & Instant 0s Delivery | ${brandName}`;
+    const description = `Shop software, AI tools, license keys, and gift cards with instant 0s automated delivery on ${brandName}.`;
     replaceTitleAndMeta(title, description, '/en/store', '/og-image.jpg');
   } else if (pathname.startsWith('/en/') && pathname !== '/en/' && pathname !== '/en/seller' && !pathname.startsWith('/en/seller/')) {
     const title = `${brandName} - ${brand.taglineEn}`;
-    const description = `${brandName} — ${brand.taglineEn}. Official multi-industry shopping, digital services, instant 0s VietQR & ${coreUnit} wallet checkout.`;
+    const description = `${brandName} — ${brand.taglineEn}. Official digital goods marketplace, instant 0s delivery & direct SePay/MoMo checkout.`;
     replaceTitleAndMeta(title, description, pathname.replace(/\/$/, '') || '/en/', '/og-image.jpg');
   } else if (pathname === '/en' || pathname === '/en/') {
     const title = `${brandName} - ${brand.taglineEn}`;
-    const description = `${brandName} — ${brand.taglineEn}. Verified multi-industry shopping, digital services, instant 0s VietQR & ${coreUnit} wallet checkout.`;
+    const description = `${brandName} — ${brand.taglineEn}. Verified digital marketplace, software, keys, e-vouchers & instant 0s automated delivery.`;
     const enHomeSchema = [
       {
         "@context": "https://schema.org",
@@ -6183,6 +6302,65 @@ async function renderSeoHtml(
       }
     ];
     replaceTitleAndMeta(title, description, '/en/', '/og-image.jpg', enHomeSchema);
+  } else if (isViPath && pathname !== '/vi' && pathname !== '/vi/') {
+    const title = `${brandName} - ${brand.taglineVi}`;
+    const description = `${brandName} — ${brand.taglineVi}. Mua sắm sản phẩm số, phần mềm AI, key bản quyền và nhận mã tự động 0 giây.`;
+    replaceTitleAndMeta(title, description, pathname.replace(/\/$/, '') || '/vi/', '/og-image.jpg');
+  } else if (pathname === '/vi' || pathname === '/vi/') {
+    const title = `${brandName} - ${brand.taglineVi}`;
+    const description = `${brandName} — ${brand.taglineVi}. Sàn sản phẩm số chính hãng, phần mềm AI, tài khoản & key bản quyền, giao mã tự động 0s.`;
+    const viHomeSchema = [
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "@id": `${origin}/vi/#website`,
+        "url": `${origin}/vi/`,
+        "name": brandName,
+        "description": brand.taglineVi,
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": {
+            "@type": "EntryPoint",
+            "urlTemplate": `${origin}/vi/?search={search_term_string}`
+          },
+          "query-input": "required name=search_term_string"
+        },
+        "inLanguage": "vi-VN"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "@id": `${origin}/#organization`,
+        "name": brandName,
+        "url": `${origin}/vi/`,
+        "logo": {
+          "@type": "ImageObject",
+          "url": brand.logoUrl?.startsWith('http') ? brand.logoUrl : `${origin}${brand.logoUrl?.startsWith('/') ? brand.logoUrl : '/logo.webp'}`,
+          "width": 512,
+          "height": 512
+        },
+        "sameAs": [
+          ...(brand.telegramUrl ? [brand.telegramUrl] : []),
+          "https://zalo.me/g/qdtlmj2tebfa0baraedg",
+          ...(brand.zaloUrl ? [brand.zaloUrl] : [])
+        ],
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "telephone": brand.supportHotline || "+84-386-767-888",
+          "contactType": "customer service",
+          "availableLanguage": ["English", "Chinese", "Thai", "Vietnamese", "Lao", "Russian"]
+        }
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` },
+          { "@type": "ListItem", "position": 2, "name": shortName, "item": `${origin}/vi/` }
+        ]
+      }
+    ];
+    replaceTitleAndMeta(title, description, '/vi/', '/og-image.jpg', viHomeSchema);
   } else if (isNonViPath && !isEnglishPath) {
     const isLangRoot = pathname.toLowerCase() === `/${targetHtmlLang}` || pathname.toLowerCase() === `/${targetHtmlLang}/`;
     const canonicalForLang = isLangRoot
@@ -6240,13 +6418,13 @@ async function renderSeoHtml(
         ]
       : undefined;
     replaceTitleAndMeta(title, description, canonicalForLang, '/og-image.jpg', extraLangHomeSchema);
-  } else if (pathname === '/' || pathname === '' || pathname === '/index.html' || pathname === '/vi' || pathname === '/vi/') {
+  } else if (pathname === '/' || pathname === '' || pathname === '/index.html') {
     const urlObj = new URL(request.url);
     const pageParam = urlObj.searchParams.get('page');
     const pageNum = pageParam ? parseInt(pageParam, 10) : 1;
     const canonicalPath = pageNum > 1 ? `/?page=${pageNum}` : '/';
-    const title = `${brandName} - ${brand.taglineVi}`;
-    const description = `${brandName} — ${brand.taglineVi}. Mua sắm trực tuyến đa ngành, tiện ích số chính hãng, thanh toán VietQR tự động 0s.`;
+    const title = `${brandName} - ${brand.taglineEn}`;
+    const description = `${brandName} — ${brand.taglineEn}. Verified digital products marketplace: AI tools, software licenses, accounts, gift cards & instant 0s delivery.`;
     const homeSchema = [
       {
         "@context": "https://schema.org",
@@ -6254,7 +6432,7 @@ async function renderSeoHtml(
         "@id": `${origin}/#website`,
         "url": `${origin}/`,
         "name": brandName,
-        "description": brand.taglineVi,
+        "description": brand.taglineEn,
         "potentialAction": {
           "@type": "SearchAction",
           "target": {
@@ -6263,7 +6441,7 @@ async function renderSeoHtml(
           },
           "query-input": "required name=search_term_string"
         },
-        "inLanguage": "vi-VN"
+        "inLanguage": "en-US"
       },
       {
         "@context": "https://schema.org",
@@ -6286,7 +6464,7 @@ async function renderSeoHtml(
           "@type": "ContactPoint",
           "telephone": brand.supportHotline || "+84-386-767-888",
           "contactType": "customer service",
-          "availableLanguage": ["Vietnamese", "English", "Chinese", "Lao", "Thai", "Russian"]
+          "availableLanguage": ["English", "Chinese", "Thai", "Vietnamese", "Lao", "Russian"]
         }
       },
       {
@@ -6295,26 +6473,26 @@ async function renderSeoHtml(
         "mainEntity": [
           {
             "@type": "Question",
-            "name": `Giftcode trên ${brandName} có miễn phí không?`,
+            "name": `How does instant 0s delivery work on ${brandName}?`,
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Tất cả mã giftcode trong mục Mã Miễn Phí và Đợt Phát Code đều hoàn toàn miễn phí 100%, được tổng hợp và kiểm duyệt từ các Nhà phát hành chính thức tại Việt Nam."
+              "text": "Automated digital products (AUTO_VAULT) decrypt and deliver directly into your Code Vault / Orders immediately after payment."
             }
           },
           {
             "@type": "Question",
-            "name": "Làm thế nào để sao chép mã code nhanh chóng?",
+            "name": "Are giftcodes and digital deals verified?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Bạn chỉ cần nhấp vào nút Sao Chép bên cạnh mỗi mã giftcode hoặc chọn Sao Chép Toàn Bộ Mã Còn Hạn để lưu tất cả giftcode vào bộ nhớ tạm trong 1 giây."
+              "text": `All digital items, software keys, and free giftcodes on ${brandName} are verified for instant redemption and digital code warranty.`
             }
           },
           {
             "@type": "Question",
-            "name": `Mua sắm trên ${brandName} có được bảo chứng không?`,
+            "name": `What payment methods does ${brandName} support?`,
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": `Hệ thống áp dụng cơ chế bảo chứng thanh toán và giữ tiền đa tầng (24h - 168h) bảo vệ người mua toàn diện trên ${brandName}.`
+              "text": `Orders support direct VietQR / SePay and MoMo checkout with verified store transparency on ${brandName}.`
             }
           }
         ]
@@ -6323,7 +6501,7 @@ async function renderSeoHtml(
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` },
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/` },
           { "@type": "ListItem", "position": 2, "name": shortName, "item": `${origin}/` }
         ]
       }
@@ -6340,6 +6518,9 @@ async function renderSeoHtml(
     'X-Catalog-Epoch': brandEpoch,
     'X-Content-Type-Options': 'nosniff',
   };
+  if (!langPrefixMatch) {
+    ssrHeaders['Vary'] = 'CF-IPCountry, Cookie';
+  }
 
   return new Response(html, {
     status: 200,
