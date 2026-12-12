@@ -188,6 +188,9 @@ export function matchEdgeRateLimitPolicy(
   if (lower === '/api/auth/login' && upperMethod === 'POST') {
     return { bucketName: 'auth_login', windowMs: MINUTE_MS, ipLimit: 15, apiKeyLimit: 30, store: 'auth' };
   }
+  if (lower === '/api/auth/oauth/google' && upperMethod === 'POST') {
+    return { bucketName: 'auth_google_oauth', windowMs: MINUTE_MS, ipLimit: 15, apiKeyLimit: 30, store: 'auth' };
+  }
   if (lower === '/api/auth/register' && upperMethod === 'POST') {
     return { bucketName: 'auth_register', windowMs: MINUTE_MS, ipLimit: 10, apiKeyLimit: 20, store: 'auth' };
   }
