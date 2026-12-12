@@ -1,0 +1,24 @@
+# Live Google OAuth Fail-Closed & AuthModal Auto-Hide Verification (SHA=34d0b7c)
+CHECKED_AT_HTTP=2026-12-12T02:22:39.181Z
+CHECKED_AT_CDP=2026-12-12T02:22:57.386Z
+EXPECTED_BUILD_ID=34d0b7c
+MCP_CHROME_DEVTOOLS_AVAILABLE=false (fallback=Headless Chrome CDP per GEMINI.md Rule 1)
+
+## 1. Live HTTP Probes (POST /api/auth/oauth/google)
+[PASS] HTTP_1 url=https://universal-mall-shop.pages.dev/api/auth/oauth/google bodyKeys=[] status=503 xBuildId=34d0b7c code=GOOGLE_OAUTH_NOT_CONFIGURED cacheControl="no-store, no-cache, must-revalidate, private"
+[PASS] HTTP_2 url=https://universal-mall-shop.pages.dev/api/auth/oauth/google bodyKeys=["credential"] status=503 xBuildId=34d0b7c code=GOOGLE_OAUTH_NOT_CONFIGURED cacheControl="no-store, no-cache, must-revalidate, private"
+[PASS] HTTP_3 url=https://admin-universal-mall.pages.dev/api/auth/oauth/google bodyKeys=[] status=503 xBuildId=34d0b7c code=GOOGLE_OAUTH_NOT_CONFIGURED cacheControl="no-store, no-cache, must-revalidate, private"
+
+## 2. Live Headless Chrome CDP (Desktop 1366x768 & Mobile 390x844 across / & /en/)
+[PASS] CDP_VI_PC viewport=1366x768 tab1={gScript:0,googleSvg:0,googleBtns:0,overflowPx:0,brokenImages:0} tab2={gScript:0,googleSvg:0,googleBtns:0,overflowPx:0} afterReloadOverflow=0 googleRequests=0 consoleErrors=0 pageErrors=0 badNetwork=0
+[PASS] CDP_VI_MOBILE viewport=390x844 tab1={gScript:0,googleSvg:0,googleBtns:0,overflowPx:0,brokenImages:0} tab2={gScript:0,googleSvg:0,googleBtns:0,overflowPx:0} afterReloadOverflow=0 googleRequests=0 consoleErrors=0 pageErrors=0 badNetwork=0
+[PASS] CDP_EN_PC viewport=1366x768 tab1={gScript:0,googleSvg:0,googleBtns:0,overflowPx:0,brokenImages:0} tab2={gScript:0,googleSvg:0,googleBtns:0,overflowPx:0} afterReloadOverflow=0 googleRequests=0 consoleErrors=0 pageErrors=0 badNetwork=0
+[PASS] CDP_EN_MOBILE viewport=390x844 tab1={gScript:0,googleSvg:0,googleBtns:0,overflowPx:0,brokenImages:0} tab2={gScript:0,googleSvg:0,googleBtns:0,overflowPx:0} afterReloadOverflow=0 googleRequests=0 consoleErrors=0 pageErrors=0 badNetwork=0
+
+## 3. Visual WebP Evidence (<= 350 KiB)
+WEBP_EVIDENCE auth_modal_en_mobile_390x844.webp: 27188 B (26.55 KiB)
+WEBP_EVIDENCE auth_modal_vi_pc_1366x768.webp: 19526 B (19.07 KiB)
+
+HTTP_PROBES_PASSED=3/3
+CDP_CASES_PASSED=4/4
+LIVE_GOOGLE_OAUTH_VERIFY_EXIT=0

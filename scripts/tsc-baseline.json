@@ -1,8 +1,8 @@
 {
-  "maxTotalErrors": 1558,
-  "baselineSha": "00a5647",
-  "updatedAt": "2026-12-11T15:31:01.720Z",
-  "filesWithDebtCount": 167,
+  "maxTotalErrors": 1557,
+  "baselineSha": "34d0b7c",
+  "updatedAt": "2026-12-12T02:17:24.333Z",
+  "filesWithDebtCount": 166,
   "byFile": {
     "functions/_worker.ts": 128,
     "functions/api/admin/audit-log.ts": 1,
@@ -69,7 +69,6 @@
     "functions/data/compact_seed_news.ts": 10,
     "functions/services/d1_service.ts": 14,
     "functions/services/giveaway_simulation_service.ts": 2,
-    "functions/services/google_auth_service.ts": 1,
     "functions/services/image_converter_service.ts": 1,
     "functions/services/marketingAuditService.ts": 1,
     "functions/services/marketplace_service.ts": 5,

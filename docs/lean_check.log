@@ -16,22 +16,22 @@
    ✅ [Check 5 PASS] Không có tệp dữ liệu tĩnh nặng trái phép trong src/data/.
 
 🔍 [STAGE: POST-BUILD] Đang quét đầu ra Vite & Cloudflare Edge Worker bundle...
-   ✅ [Check 6.1 PASS] Chunk AdminApp (255.18 KB | AdminApp-B-r6D_U2.js | 261303 B | margin=344.82 KiB / 353097 B) duy trì mức tối ưu (< 600 KB).
+   ✅ [Check 6.1 PASS] Chunk AdminApp (255.18 KB | AdminApp-DFF1tK6y.js | 261303 B | margin=344.82 KiB / 353097 B) duy trì mức tối ưu (< 600 KB).
    ✅ [Check 6.2 PASS] Tất cả các component chunks khác đều nằm trong ngân sách (< 650 KB).
    📦 [Check 6.3 INFO] Core & Locale Chunk Inventory (name | bytes | KiB | sha256):
-      - index: index-CW5peUAc.js | 163913 B | 160.07 KiB | sha256=97883254efa4ea554b0ece01b49f7d7cd738f8d4b9bfbd00659acc5eb53603b8
-      - AdminApp: AdminApp-B-r6D_U2.js | 261303 B | 255.18 KiB | sha256=50515ec57de34697d1776111f69f60b86a9a454dc2da731603e4f4b9dcd9870a
+      - index: index-Dvkx8DCh.js | 163913 B | 160.07 KiB | sha256=0b6b5821fedd8886ba32074cdfc4e89c18dee0b6e031bd97b55193ab233ae491
+      - AdminApp: AdminApp-DFF1tK6y.js | 261303 B | 255.18 KiB | sha256=b66220fd674a454a7b0abad24a544b10ef1532fe0217e5793eceeed96ebe74c2
       - locale-vi: locale-vi-B5ypkr-_.js | 337351 B | 329.44 KiB | sha256=021fac8539a1bd8132fd7747476762bc3ecd863836576589797d9d87fb1a487f
       - locale-en: locale-en-CSekFu58.js | 282620 B | 276.00 KiB | sha256=5174659d3cd8caee3a61030905bbb5bfaa7944b235fe4976bf12ee163ff593cc
       - zh: zh-BPDlD7dV.js | 278967 B | 272.43 KiB | sha256=77f27b26703dd71682f71c51e4b1b2893dfcadb2213bdb76b50ef4757f30b1d2
       - lo: lo-D0iVcGLE.js | 566719 B | 553.44 KiB | sha256=ea2ac49980ea07e691a47359262c376a6a81c7bfc25a8ccc51a623f313dcbc63
       - th: th-DB3TU5T_.js | 592414 B | 578.53 KiB | sha256=e36327504b943d33d61ea469185f6d7d0bdab206b8d86c441c33130ea3072cfc
       - ru: ru-CzwqjbLC.js | 490565 B | 479.07 KiB | sha256=60f1947d01d26a46499a0236c504d03d1c574d02e786bf2d67259caf7ad732a1
-   ⚡ Edge Worker Bundle (dist/_worker.js): 7.98 MB
-   ✅ [Check 7 PASS] Edge Worker Bundle (7.98 MB) đạt chuẩn tinh gọn tối ưu (<= 10.00 MB).
+   ⚡ Edge Worker Bundle (dist/_worker.js): 7.99 MB
+   ✅ [Check 7 PASS] Edge Worker Bundle (7.99 MB) đạt chuẩn tinh gọn tối ưu (<= 10.00 MB).
    📦 Tổng dung lượng thư mục phân phối dist/: 74.54 MB
    ✅ [Check 8 PASS] Thư mục dist/ (74.54 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
-CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-B-r6D_U2.js","adminAppBytes":261303,"adminAppKiB":255.18,"adminAppMarginBytes":353097,"adminAppMarginKiB":344.82,"adminAppSha256":"50515ec57de34697d1776111f69f60b86a9a454dc2da731603e4f4b9dcd9870a","workerBytes":8370022,"workerMiB":7.98,"workerSha256":"323ad0614b6f6c1175bfa1e4f5fe484675a5896f5b693fb65103efe18c610f65","distFileCount":2595,"distBytes":78158237,"distMiB":74.54,"trackedChunks":{"index":{"name":"index-CW5peUAc.js","bytes":163913,"kib":160.07,"sha256":"97883254efa4ea554b0ece01b49f7d7cd738f8d4b9bfbd00659acc5eb53603b8"},"AdminApp":{"name":"AdminApp-B-r6D_U2.js","bytes":261303,"kib":255.18,"sha256":"50515ec57de34697d1776111f69f60b86a9a454dc2da731603e4f4b9dcd9870a"},"locale-vi":{"name":"locale-vi-B5ypkr-_.js","bytes":337351,"kib":329.44,"sha256":"021fac8539a1bd8132fd7747476762bc3ecd863836576589797d9d87fb1a487f"},"locale-en":{"name":"locale-en-CSekFu58.js","bytes":282620,"kib":276,"sha256":"5174659d3cd8caee3a61030905bbb5bfaa7944b235fe4976bf12ee163ff593cc"},"zh":{"name":"zh-BPDlD7dV.js","bytes":278967,"kib":272.43,"sha256":"77f27b26703dd71682f71c51e4b1b2893dfcadb2213bdb76b50ef4757f30b1d2"},"lo":{"name":"lo-D0iVcGLE.js","bytes":566719,"kib":553.44,"sha256":"ea2ac49980ea07e691a47359262c376a6a81c7bfc25a8ccc51a623f313dcbc63"},"th":{"name":"th-DB3TU5T_.js","bytes":592414,"kib":578.53,"sha256":"e36327504b943d33d61ea469185f6d7d0bdab206b8d86c441c33130ea3072cfc"},"ru":{"name":"ru-CzwqjbLC.js","bytes":490565,"kib":479.07,"sha256":"60f1947d01d26a46499a0236c504d03d1c574d02e786bf2d67259caf7ad732a1"}}}
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-DFF1tK6y.js","adminAppBytes":261303,"adminAppKiB":255.18,"adminAppMarginBytes":353097,"adminAppMarginKiB":344.82,"adminAppSha256":"b66220fd674a454a7b0abad24a544b10ef1532fe0217e5793eceeed96ebe74c2","workerBytes":8375766,"workerMiB":7.99,"workerSha256":"285cf0f9b933d2139c82ed016cc21d4057ce1f3e13dbbf2afdedf955545c8c1a","distFileCount":2595,"distBytes":78164648,"distMiB":74.54,"trackedChunks":{"index":{"name":"index-Dvkx8DCh.js","bytes":163913,"kib":160.07,"sha256":"0b6b5821fedd8886ba32074cdfc4e89c18dee0b6e031bd97b55193ab233ae491"},"AdminApp":{"name":"AdminApp-DFF1tK6y.js","bytes":261303,"kib":255.18,"sha256":"b66220fd674a454a7b0abad24a544b10ef1532fe0217e5793eceeed96ebe74c2"},"locale-vi":{"name":"locale-vi-B5ypkr-_.js","bytes":337351,"kib":329.44,"sha256":"021fac8539a1bd8132fd7747476762bc3ecd863836576589797d9d87fb1a487f"},"locale-en":{"name":"locale-en-CSekFu58.js","bytes":282620,"kib":276,"sha256":"5174659d3cd8caee3a61030905bbb5bfaa7944b235fe4976bf12ee163ff593cc"},"zh":{"name":"zh-BPDlD7dV.js","bytes":278967,"kib":272.43,"sha256":"77f27b26703dd71682f71c51e4b1b2893dfcadb2213bdb76b50ef4757f30b1d2"},"lo":{"name":"lo-D0iVcGLE.js","bytes":566719,"kib":553.44,"sha256":"ea2ac49980ea07e691a47359262c376a6a81c7bfc25a8ccc51a623f313dcbc63"},"th":{"name":"th-DB3TU5T_.js","bytes":592414,"kib":578.53,"sha256":"e36327504b943d33d61ea469185f6d7d0bdab206b8d86c441c33130ea3072cfc"},"ru":{"name":"ru-CzwqjbLC.js","bytes":490565,"kib":479.07,"sha256":"60f1947d01d26a46499a0236c504d03d1c574d02e786bf2d67259caf7ad732a1"}}}
 
 --------------------------------------------------------------------------------
 📊 BÁO CÁO KẾT QUẢ KIỂM TRA LEAN GUARD:
@@ -43,5 +43,5 @@ CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppC
 ================================================================================
 
 ---
-VERIFIED_SHA=a62c624 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-11T17:34:32.841Z FINISHED_AT=2026-12-11T17:34:33.623Z
+VERIFIED_SHA=34d0b7c DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T02:17:27.181Z FINISHED_AT=2026-12-12T02:17:27.839Z
 LEAN_EXIT=0

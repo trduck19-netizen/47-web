@@ -1,4 +1,10 @@
-# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-397)
+# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-398)
+
+### ISSUE-398: Lỗi P2 Giỏ Hàng Đa Tab (`DELETE v81` Đến Trễ Ghi Đè `v82` Mới, `65e387c`, Mục 560) — Tập Trung 10/10 Điểm Ghi `serverVersion` Đơn Điệu, `Page.bringToFront` Cho 2-Tab CDP Headless & Cấm Ghi Cứng Ngày Trong Test Đấu Giá (07/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Phản hồi HTTP đến trễ (`DELETE v81 []`) ghi lùi phiên bản mới (`v82 [item]`) trong IndexedDB dùng chung và kéo tụt cả Tab B*: Trong `src/services/cartService.ts`, cấm tuyệt đối gán trực tiếp `next.serverVersion = ...` / `next.serverConfirmedItems = ...` rải rác. Toàn bộ 10/10 điểm ghi phản hồi máy chủ PHẢI đi qua **1 hàm đơn điệu duy nhất** `applyAuthoritativeServerSnapshotIfNewer()`, đồng thời `applyCommittedRecord()` kiểm `revisionSeq < this.lastAppliedRevisionSeq`; khi `DELETE 2xx` rỗng mang `v81 < v82`, chỉ dọn `pendingClearOpsByOwner[liveOwner]`, không gọi `abortActiveSync()`, không phát `CART_UPDATED` rỗng sang Tab B, và trả `cartChangedSinceClear: true` để `CartDrawerModal` hiện banner `cleared_then_changed` kèm món `v82`.
+  2. *`Page.captureScreenshot` treo trong Chromium CDP 2-tab headless*: Khi chuyển thao tác sang Tab B rồi chụp ảnh Tab A, luôn gọi `await send('Page.bringToFront').catch(() => {})` trước `Page.captureScreenshot` trong `scripts/verify-visual-cdp.mjs`.
+  3. *Cấm ghi cứng ngày tương lai tĩnh (`'2026-12-06'`) trong unit test*: `scripts/tests/test_sponsored_slots_and_auctions.ts` PHẢI tính ngày mai động theo UTC+7 (`Date.now() + 7*3600_000 + 24*3600_000`) để không tự gãy qua mốc `00:00`.
 
 ### ISSUE-397: Giỏ Hàng Đa Tab & Hàng Đợi Thao Tác Bền IndexedDB (`48ccb55`, Mục 559) — Race Gương `v1` Khi 2 Tab Cùng Ghi, Tách Chunk `cart-service` Dưới `650 KB`, `BroadcastChannel.unref()`, `confirmLegacyMergeIntoCurrentAccount` Chống Bỏ Rơi Merge & Cấm Xóa Hàng Loạt Biên Lai `wcg_cart_*` (06/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
