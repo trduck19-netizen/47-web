@@ -1,11 +1,11 @@
 -- ============================================================================
 -- Authoritative Cloudflare D1 Production Schema Snapshot (DDL ONLY — ZERO DATA)
--- Database: 47webdanganh | Tables: 157 | Indexes: 301
+-- Database: 47webdanganh | Tables: 159 | Indexes: 307
 -- Generated via: node scripts/export-d1-schema.mjs
 -- ============================================================================
 PRAGMA foreign_keys = OFF;
 
--- [1] TABLES (157)
+-- [1] TABLES (159)
 CREATE TABLE admin_settings (
           key TEXT PRIMARY KEY,
           value_json TEXT NOT NULL,
@@ -1507,6 +1507,49 @@ CREATE TABLE seller_products (
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         deleted_at TEXT
       , product_type TEXT DEFAULT 'digital', weight_grams INTEGER, warehouse_address TEXT, resell_enabled INTEGER DEFAULT 0, resell_discount_pct REAL DEFAULT 0, resell_commission_pct REAL DEFAULT 0, resell_map_price INTEGER DEFAULT 0, is_affiliate INTEGER DEFAULT 0, origin_seller_id TEXT DEFAULT NULL, origin_product_id TEXT DEFAULT NULL, stock_quantity INTEGER NOT NULL DEFAULT 0, industry_id TEXT DEFAULT 'other', category_name TEXT DEFAULT NULL, shop_category TEXT DEFAULT NULL, sku TEXT DEFAULT NULL, images_json TEXT DEFAULT NULL, specs_json TEXT DEFAULT NULL, variants_json TEXT DEFAULT NULL, fulfillment_mode TEXT DEFAULT 'AUTO_VAULT', buyer_note_prompt TEXT DEFAULT NULL, is_paused INTEGER NOT NULL DEFAULT 0, is_featured INTEGER NOT NULL DEFAULT 0, billing_mode TEXT NOT NULL DEFAULT 'ONE_TIME', billing_interval_hours INTEGER NOT NULL DEFAULT 24, billing_unit_price_core INTEGER, billing_deposit_core INTEGER NOT NULL DEFAULT 0, billing_grace_minutes INTEGER NOT NULL DEFAULT 60);
+CREATE TABLE seller_promo_codes (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      code TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL DEFAULT 'ACTIVE',
+      expires_at TEXT NOT NULL,
+      used_at TEXT DEFAULT NULL,
+      submission_id TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+CREATE TABLE seller_promo_submissions (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      member_id TEXT NOT NULL,
+      verification_code TEXT NOT NULL,
+      platform TEXT NOT NULL,
+      raw_url TEXT NOT NULL,
+      canonical_url TEXT NOT NULL,
+      normalized_url_hash TEXT NOT NULL,
+      fetched_title TEXT DEFAULT '',
+      fetched_author TEXT DEFAULT '',
+      author_url TEXT DEFAULT '',
+      author_key_hash TEXT DEFAULT '',
+      fetched_excerpt TEXT DEFAULT '',
+      content_length INTEGER NOT NULL DEFAULT 0,
+      rule_score INTEGER NOT NULL DEFAULT 0,
+      ai_score INTEGER NOT NULL DEFAULT 0,
+      final_score INTEGER NOT NULL DEFAULT 0,
+      scoring_mode TEXT NOT NULL DEFAULT 'HYBRID_AI',
+      awarded_days INTEGER NOT NULL DEFAULT 0,
+      effective_days_added REAL NOT NULL DEFAULT 0,
+      prev_expires_at TEXT DEFAULT NULL,
+      next_expires_at TEXT DEFAULT NULL,
+      status TEXT NOT NULL DEFAULT 'REJECTED',
+      reject_code TEXT DEFAULT NULL,
+      reject_reason TEXT DEFAULT NULL,
+      ai_reasoning TEXT DEFAULT '',
+      audit_due_at TEXT DEFAULT NULL,
+      audit_status TEXT NOT NULL DEFAULT 'SKIPPED',
+      audit_retry_count INTEGER NOT NULL DEFAULT 0,
+      audited_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
 CREATE TABLE seller_ratings (
         id TEXT PRIMARY KEY,
         seller_id TEXT NOT NULL,
@@ -1757,7 +1800,7 @@ CREATE TABLE sellers (
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         deleted_at TEXT
       , available_balance_core REAL NOT NULL DEFAULT 0, withdrawn_balance_core REAL NOT NULL DEFAULT 0, banner_preset TEXT DEFAULT 'aurora_indigo', pinned_notice TEXT DEFAULT NULL, shop_categories_json TEXT DEFAULT NULL, reputation_updated_at TEXT NOT NULL DEFAULT '', holiday_opt_in INTEGER NOT NULL DEFAULT 0, holiday_fx_enabled INTEGER NOT NULL DEFAULT 1, holiday_preset TEXT NOT NULL DEFAULT '', fraud_banned INTEGER NOT NULL DEFAULT 0, suspended_from_status TEXT DEFAULT NULL
-  CHECK (suspended_from_status IS NULL OR suspended_from_status IN ('ACTIVE', 'TRIAL')), approval_mode TEXT DEFAULT NULL, auto_approved_at TEXT DEFAULT NULL, auto_approved_risk_score INTEGER DEFAULT NULL);
+  CHECK (suspended_from_status IS NULL OR suspended_from_status IN ('ACTIVE', 'TRIAL')), approval_mode TEXT DEFAULT NULL, auto_approved_at TEXT DEFAULT NULL, auto_approved_risk_score INTEGER DEFAULT NULL, is_auto_provisioned INTEGER NOT NULL DEFAULT 0, trial_clock_started_at TEXT DEFAULT NULL, expires_at TEXT DEFAULT NULL, max_products_override INTEGER DEFAULT NULL, max_images_per_product_override INTEGER DEFAULT NULL, promo_abuse_strikes INTEGER NOT NULL DEFAULT 0, promo_extension_banned INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE sepay_transactions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         transaction_id INTEGER NOT NULL UNIQUE,
@@ -2294,7 +2337,7 @@ CREATE TABLE wcg_virtual_events (
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
 
--- [2] INDEXES (301)
+-- [2] INDEXES (307)
 CREATE INDEX idx_ai_kb_active_doc ON ai_knowledge_chunks(is_active, source_doc, priority DESC);
 CREATE INDEX idx_ai_keys_hash ON mission_ai_api_keys(api_key_hash);
 CREATE INDEX idx_ai_logs_module_created ON ai_automation_logs(module, created_at DESC);
@@ -2486,6 +2529,11 @@ CREATE INDEX idx_seller_products_seller_status_del_created ON seller_products(se
 CREATE INDEX idx_seller_products_status ON seller_products(status, deleted_at);
 CREATE INDEX idx_seller_products_status_del_created ON seller_products(status, deleted_at, created_at DESC);
 CREATE INDEX idx_seller_products_storefront_featured_created ON seller_products(seller_id, status, deleted_at, COALESCE(is_featured, 0) DESC, created_at DESC);
+CREATE INDEX idx_seller_promo_codes_seller ON seller_promo_codes(seller_id, status, expires_at);
+CREATE INDEX idx_seller_promo_sub_audit ON seller_promo_submissions(status, audit_status, audit_due_at);
+CREATE INDEX idx_seller_promo_sub_author ON seller_promo_submissions(author_key_hash, status);
+CREATE INDEX idx_seller_promo_sub_seller ON seller_promo_submissions(seller_id, created_at DESC);
+CREATE UNIQUE INDEX idx_seller_promo_sub_url_unique ON seller_promo_submissions(normalized_url_hash) WHERE status IN ('APPROVED', 'CLAWED_BACK');
 CREATE INDEX idx_seller_ratings_buyer ON seller_ratings(buyer_member_id);
 CREATE INDEX idx_seller_ratings_order ON seller_ratings(order_id);
 CREATE INDEX idx_seller_ratings_seller_status ON seller_ratings(seller_id, status);
@@ -2504,6 +2552,7 @@ CREATE INDEX idx_sellers_owner ON sellers(owner_member_id);
 CREATE INDEX idx_sellers_slug ON sellers(slug);
 CREATE INDEX idx_sellers_status ON sellers(status, deleted_at);
 CREATE INDEX idx_sellers_status_deleted_created ON sellers(status, deleted_at, created_at DESC);
+CREATE INDEX idx_sellers_status_expires ON sellers(status, expires_at);
 CREATE INDEX idx_sepay_order_id ON sepay_transactions(order_id);
 CREATE INDEX idx_sepay_status ON sepay_transactions(status);
 CREATE INDEX idx_sepay_tx_id ON sepay_transactions(transaction_id);

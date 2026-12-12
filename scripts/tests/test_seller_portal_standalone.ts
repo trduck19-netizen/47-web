@@ -152,8 +152,8 @@ async function main() {
   check('pathname_matches_seller_vi_en', isSellerPortalPathname('/seller') && isSellerPortalPathname('/en/seller') && !isSellerPortalPathname('/admin') && !isSellerPortalPathname('/store'), true);
   check('hash_parse_all_tabs', parseSellerPortalHash('#/sepay') === 'sepay' && parseSellerPortalHash('#/vouchers') === 'vouchers' && parseSellerPortalHash('#/api-keys') === 'api_keys' && parseSellerPortalHash('#/api_keys') === 'api_keys' && parseSellerPortalHash('#/orders') === 'orders' && parseSellerPortalHash('') === 'dashboard', true);
   check(
-    'hash_format_roundtrip_all_16_tabs',
-    ALL_SELLER_TABS.length === 16 &&
+    'hash_format_roundtrip_all_17_tabs',
+    ALL_SELLER_TABS.length === 17 &&
       ALL_SELLER_TABS.every((tab) => {
         const hash = formatSellerPortalHash(tab);
         const nonDashboardHasOwnHash = tab === 'dashboard' ? hash === '#/dashboard' : hash !== '#/dashboard';
@@ -164,6 +164,9 @@ async function main() {
       parseSellerPortalHash('#/deal-hunter') === 'deal_hunter' &&
       formatSellerPortalHash('telegram_bot') === '#/telegram-bot' &&
       formatSellerPortalHash('billing') === '#/billing' &&
+      formatSellerPortalHash('promo_extension') === '#/promo-extension' &&
+      parseSellerPortalHash('#/promo-extension') === 'promo_extension' &&
+      parseSellerPortalHash('#/gia-han') === 'promo_extension' &&
       formatSellerPortalHash('messages') === '#/messages' &&
       formatSellerPortalHash('api_keys') === '#/api-keys',
     true
@@ -183,7 +186,7 @@ async function main() {
   // =========================================================================
   // PART 3: RBAC Sidebar Filtering (OWNER vs MARKETING vs MANAGE_STOCK vs VIEW_ORDERS)
   // =========================================================================
-  check('rbac_owner_gets_all_16_tabs', getAllowedSellerPortalTabs('OWNER').length, 16);
+  check('rbac_owner_gets_all_17_tabs', getAllowedSellerPortalTabs('OWNER').length, 17);
   check(
     'rbac_marketing_allows_deal_hunter_and_hides_finance_settings',
     isSellerTabAllowedForRole('deal_hunter', 'OWNER') &&
