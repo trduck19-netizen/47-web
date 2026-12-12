@@ -19,12 +19,14 @@ interface SellerProductGalleryUploaderProps {
   images: string[];
   onChange: (nextImages: string[]) => void;
   getHeaders: () => Record<string, string>;
+  maxImages?: number;
 }
 
 export const SellerProductGalleryUploader: React.FC<SellerProductGalleryUploaderProps> = ({
   images,
   onChange,
   getHeaders,
+  maxImages,
 }) => {
   const { t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -34,22 +36,28 @@ export const SellerProductGalleryUploader: React.FC<SellerProductGalleryUploader
   const [errorText, setErrorText] = useState<string>('');
   const [isDragging, setIsDragging] = useState<boolean>(false);
 
-  const remainingSlots = Math.max(0, MAX_PRODUCT_IMAGES - images.length);
+  const effectiveMaxImages =
+    typeof maxImages === 'number' && Number.isFinite(maxImages)
+      ? Math.max(1, Math.min(MAX_PRODUCT_IMAGES, Math.round(maxImages)))
+      : MAX_PRODUCT_IMAGES;
+  const remainingSlots = Math.max(0, effectiveMaxImages - images.length);
+  const isOverCap = images.length > effectiveMaxImages;
+  const gridSlotCount = Math.max(effectiveMaxImages, images.length);
 
   const uploadFiles = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList || []);
     if (files.length === 0) return;
     setErrorText('');
 
-    if (images.length >= MAX_PRODUCT_IMAGES) {
-      setErrorText(t('sellerProductEditor.maxImagesReached'));
+    if (images.length >= effectiveMaxImages) {
+      setErrorText(t('sellerProductEditor.maxImagesTrimmed', { max: effectiveMaxImages }));
       return;
     }
 
-    const allowedCount = Math.min(files.length, MAX_PRODUCT_IMAGES - images.length);
+    const allowedCount = Math.min(files.length, effectiveMaxImages - images.length);
     const slice = files.slice(0, allowedCount);
     if (files.length > allowedCount) {
-      setErrorText(t('sellerProductEditor.maxImagesTrimmed', { max: MAX_PRODUCT_IMAGES }));
+      setErrorText(t('sellerProductEditor.maxImagesTrimmed', { max: effectiveMaxImages }));
     }
 
     setUploadingCount(slice.length);
@@ -79,7 +87,7 @@ export const SellerProductGalleryUploader: React.FC<SellerProductGalleryUploader
       if (uploadedUrls.length > 0) {
         const merged = [...images];
         for (const u of uploadedUrls) {
-          if (!merged.includes(u) && merged.length < MAX_PRODUCT_IMAGES) {
+          if (!merged.includes(u) && merged.length < effectiveMaxImages) {
             merged.push(u);
           }
         }
@@ -99,8 +107,8 @@ export const SellerProductGalleryUploader: React.FC<SellerProductGalleryUploader
     const raw = urlInput.trim();
     if (!raw) return;
     setErrorText('');
-    if (images.length >= MAX_PRODUCT_IMAGES) {
-      setErrorText(t('sellerProductEditor.maxImagesReached'));
+    if (images.length >= effectiveMaxImages) {
+      setErrorText(t('sellerProductEditor.maxImagesTrimmed', { max: effectiveMaxImages }));
       return;
     }
     setUploadingCount(1);
@@ -113,13 +121,13 @@ export const SellerProductGalleryUploader: React.FC<SellerProductGalleryUploader
       const data: any = await res.json().catch(() => ({}));
       if (res.ok && data?.success && data?.url) {
         if (!images.includes(data.url)) {
-          onChange([...images, data.url].slice(0, MAX_PRODUCT_IMAGES));
+          onChange([...images, data.url].slice(0, effectiveMaxImages));
         }
         setUrlInput('');
         setShowUrlBar(false);
       } else if (raw.startsWith('https://') || raw.startsWith('/')) {
         if (!images.includes(raw)) {
-          onChange([...images, raw].slice(0, MAX_PRODUCT_IMAGES));
+          onChange([...images, raw].slice(0, effectiveMaxImages));
         }
         setUrlInput('');
         setShowUrlBar(false);
@@ -163,8 +171,15 @@ export const SellerProductGalleryUploader: React.FC<SellerProductGalleryUploader
           <span className="text-xs font-bold text-foreground">
             {t('sellerProductEditor.galleryLabel')}
           </span>
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-primary/10 text-primary border border-primary/20">
-            {images.length} / {MAX_PRODUCT_IMAGES}
+          <span
+            data-testid="seller-gallery-quota-badge"
+            className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
+              isOverCap
+                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                : 'bg-primary/10 text-primary border-primary/20'
+            }`}
+          >
+            {images.length} / {effectiveMaxImages}
           </span>
         </div>
 
@@ -247,7 +262,7 @@ export const SellerProductGalleryUploader: React.FC<SellerProductGalleryUploader
         }`}
       >
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-          {Array.from({ length: MAX_PRODUCT_IMAGES }).map((_, slotIdx) => {
+          {Array.from({ length: gridSlotCount }).map((_, slotIdx) => {
             const imgUrl = images[slotIdx];
             if (imgUrl) {
               return (
@@ -273,7 +288,7 @@ export const SellerProductGalleryUploader: React.FC<SellerProductGalleryUploader
                   >
                     {slotIdx === 0
                       ? t('sellerProductEditor.coverBadge')
-                      : `${slotIdx + 1}/${MAX_PRODUCT_IMAGES}`}
+                      : `${slotIdx + 1}/${gridSlotCount}`}
                   </span>
 
                   {/* Hover Action Toolbar */}
@@ -328,6 +343,9 @@ export const SellerProductGalleryUploader: React.FC<SellerProductGalleryUploader
               );
             }
 
+            if (slotIdx >= effectiveMaxImages) {
+              return null;
+            }
             const isNextUploadSlot = slotIdx === images.length;
             return (
               <button

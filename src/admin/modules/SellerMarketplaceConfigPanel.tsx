@@ -7,8 +7,10 @@ import {
   RotateCcw,
   Save,
   AlertCircle,
+  CalendarClock,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { resolveBcp47Locale } from '../../utils/formatUtils';
 import {
   HOLIDAY_BANNER_PRESETS,
   HolidayBannerPresetId,
@@ -22,9 +24,33 @@ export type SellerPortalThemePresetId =
   | 'emerald_fintech'
   | 'royal_violet';
 
+export interface PromoTierDaysConfig {
+  tier1: number;
+  tier2: number;
+  tier3: number;
+  tier4: number;
+  tier5: number;
+}
+
 export interface MarketplaceConfigValues {
   trialProductLimit: number;
+  trialMaxImages: number;
   trialOrderMax: number;
+  trialInitialDays: number;
+  extendedThresholdDays: number;
+  extendedProductLimit: number;
+  extendedMaxImages: number;
+  activeProductLimit: number;
+  activeMaxImages: number;
+  promoMaxCapDays: number;
+  autoProvisionDefaultShopOnRegister: boolean;
+  promoAutoApproveEnabled: boolean;
+  promoDailySubmitLimit: number;
+  promoMinPassScore: number;
+  promoAuditHours: number;
+  promoMaxStrikes: number;
+  promoMaxShopsPerAuthor: number;
+  promoTierDays: PromoTierDaysConfig;
   batchFreezeErrorRate: number;
   minBatchSize: number;
   holdHours: number;
@@ -62,12 +88,10 @@ export interface SellerMarketplaceConfigPanelProps {
   datetimeLocalToIso: (localVal: string) => string;
 }
 
-type ConfigGroupId = 'finance' | 'seller_ui' | 'trust_billing' | 'holiday';
+type ConfigGroupId = 'finance' | 'quotas_promo' | 'seller_ui' | 'trust_billing' | 'holiday';
 
 const GROUP_FIELD_MAP: Record<ConfigGroupId, Array<keyof MarketplaceConfigValues>> = {
   finance: [
-    'trialProductLimit',
-    'trialOrderMax',
     'batchFreezeErrorRate',
     'minBatchSize',
     'holdHours',
@@ -77,6 +101,26 @@ const GROUP_FIELD_MAP: Record<ConfigGroupId, Array<keyof MarketplaceConfigValues
     'maxRejectedDisputes30d',
     'autoApproveSellerEnabled',
     'autoApproveSellerTargetStatus',
+  ],
+  quotas_promo: [
+    'trialProductLimit',
+    'trialMaxImages',
+    'trialOrderMax',
+    'trialInitialDays',
+    'extendedThresholdDays',
+    'extendedProductLimit',
+    'extendedMaxImages',
+    'activeProductLimit',
+    'activeMaxImages',
+    'promoMaxCapDays',
+    'autoProvisionDefaultShopOnRegister',
+    'promoAutoApproveEnabled',
+    'promoDailySubmitLimit',
+    'promoMinPassScore',
+    'promoAuditHours',
+    'promoMaxStrikes',
+    'promoMaxShopsPerAuthor',
+    'promoTierDays',
   ],
   seller_ui: [
     'sellerPortalThemePreset',
@@ -107,6 +151,14 @@ function isFieldDirty<K extends keyof MarketplaceConfigValues>(
     const sortedB = [...b].sort();
     return sortedA.some((v, idx) => v !== sortedB[idx]);
   }
+  if (a && b && typeof a === 'object' && typeof b === 'object') {
+    const recA = a as unknown as Record<string, unknown>;
+    const recB = b as unknown as Record<string, unknown>;
+    const keysA = Object.keys(recA);
+    const keysB = Object.keys(recB);
+    if (keysA.length !== keysB.length) return true;
+    return keysA.some((k) => recA[k] !== recB[k]);
+  }
   return a !== b;
 }
 
@@ -122,7 +174,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
   datetimeLocalToIso,
 }) => {
   const { language, t } = useLanguage();
-  const numLocale = language === 'en' ? 'en-US' : 'vi-VN';
+  const numLocale = resolveBcp47Locale(language);
   const [activeGroup, setActiveGroup] = useState<ConfigGroupId>('finance');
   const [validationError, setValidationError] = useState<{
     fieldId: string;
@@ -130,6 +182,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
   } | null>(null);
   const tabRefs = useRef<Record<ConfigGroupId, HTMLButtonElement | null>>({
     finance: null,
+    quotas_promo: null,
     seller_ui: null,
     trust_billing: null,
     holiday: null,
@@ -138,6 +191,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
   const groupDirtyCounts = useMemo(() => {
     const counts: Record<ConfigGroupId, number> = {
       finance: 0,
+      quotas_promo: 0,
       seller_ui: 0,
       trust_billing: 0,
       holiday: 0,
@@ -158,6 +212,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
 
   const totalDirtyCount =
     groupDirtyCounts.finance +
+    groupDirtyCounts.quotas_promo +
     groupDirtyCounts.seller_ui +
     groupDirtyCounts.trust_billing +
     groupDirtyCounts.holiday;
@@ -171,6 +226,11 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
       id: 'finance',
       label: t('sellerConfigPanel.groupFinance'),
       icon: Sliders,
+    },
+    {
+      id: 'quotas_promo',
+      label: t('adminMarketplace.quotasPromo.tabTitle'),
+      icon: CalendarClock,
     },
     {
       id: 'seller_ui',
@@ -213,14 +273,14 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
       message: string;
     }> = [
       {
-        ok: Number.isFinite(values.trialProductLimit) && values.trialProductLimit >= 1 && values.trialProductLimit <= 50,
-        group: 'finance',
+        ok: Number.isFinite(values.trialProductLimit) && values.trialProductLimit >= 1 && values.trialProductLimit <= 100,
+        group: 'quotas_promo',
         fieldId: 'cfg-trial-product-limit',
         message: t('sellerConfigPanel.errTrialProductLimit'),
       },
       {
-        ok: Number.isFinite(values.trialOrderMax) && values.trialOrderMax >= 10 && values.trialOrderMax <= 5000,
-        group: 'finance',
+        ok: Number.isFinite(values.trialOrderMax) && values.trialOrderMax >= 0 && values.trialOrderMax <= 100000000,
+        group: 'quotas_promo',
         fieldId: 'cfg-trial-order-max',
         message: t('sellerConfigPanel.errTrialOrderMax'),
       },
@@ -402,52 +462,6 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
               aria-labelledby="cfg-tab-finance"
               className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
             >
-              <div>
-                <label htmlFor="cfg-trial-product-limit" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                  {t('sellerConfigPanel.trialProductLimitLabel')}
-                </label>
-                <div className="relative flex items-center">
-                  <input
-                    id="cfg-trial-product-limit"
-                    type="number"
-                    min={1}
-                    max={50}
-                    value={Number.isNaN(values.trialProductLimit) ? '' : values.trialProductLimit}
-                    onChange={(e) => onUpdateField('trialProductLimit', parseInt(e.target.value, 10))}
-                    className="w-full pl-3 pr-14 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
-                  />
-                  <span className="absolute right-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 pointer-events-none">
-                    {t('sellerConfigPanel.unitItems')}
-                  </span>
-                </div>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-                  {t('sellerConfigPanel.trialProductLimitHint', { count: String(values.trialProductLimit || 0) })}
-                </span>
-              </div>
-
-              <div>
-                <label htmlFor="cfg-trial-order-max" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                  {t('sellerConfigPanel.trialOrderMaxLabel')}
-                </label>
-                <div className="relative flex items-center">
-                  <input
-                    id="cfg-trial-order-max"
-                    type="number"
-                    min={10}
-                    max={5000}
-                    value={Number.isNaN(values.trialOrderMax) ? '' : values.trialOrderMax}
-                    onChange={(e) => onUpdateField('trialOrderMax', parseInt(e.target.value, 10))}
-                    className="w-full pl-3 pr-14 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
-                  />
-                  <span className="absolute right-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 pointer-events-none">
-                    Core
-                  </span>
-                </div>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-                  {t('sellerConfigPanel.trialOrderMaxHint', { value: (values.trialOrderMax || 0).toLocaleString(numLocale) })}
-                </span>
-              </div>
-
               <div>
                 <label htmlFor="cfg-batch-freeze-rate" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                   {t('sellerConfigPanel.batchFreezeRateLabel')}
@@ -685,6 +699,325 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* GROUP 1B: QUOTAS, LIFECYCLE & PROMO AUTO-APPROVAL */}
+          {activeGroup === 'quotas_promo' && (
+            <div
+              role="tabpanel"
+              id="cfg-panel-quotas_promo"
+              aria-labelledby="cfg-tab-quotas_promo"
+              className="space-y-5"
+            >
+              <div>
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <CalendarClock className="w-4 h-4 text-violet-600 dark:text-violet-400" aria-hidden="true" />
+                  <span>{t('adminMarketplace.quotasPromo.sectionTitle')}</span>
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  {t('adminMarketplace.quotasPromo.sectionDesc')}
+                </p>
+              </div>
+
+              {/* Toggles */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 cursor-pointer">
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.autoProvisionToggle')}
+                  </span>
+                  <input
+                    id="cfg-auto-provision-shop"
+                    type="checkbox"
+                    checked={values.autoProvisionDefaultShopOnRegister}
+                    onChange={(e) => onUpdateField('autoProvisionDefaultShopOnRegister', e.target.checked)}
+                    className="w-4 h-4 rounded accent-violet-600 shrink-0"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 cursor-pointer">
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.autoApprovePromoToggle')}
+                  </span>
+                  <input
+                    id="cfg-auto-approve-promo"
+                    type="checkbox"
+                    checked={values.promoAutoApproveEnabled}
+                    onChange={(e) => onUpdateField('promoAutoApproveEnabled', e.target.checked)}
+                    className="w-4 h-4 rounded accent-violet-600 shrink-0"
+                  />
+                </label>
+              </div>
+
+              {/* Quotas & Lifecycle Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                  <label htmlFor="cfg-trial-product-limit" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.trialProductLimit')}
+                  </label>
+                  <input
+                    id="cfg-trial-product-limit"
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={Number.isNaN(values.trialProductLimit) ? '' : values.trialProductLimit}
+                    onChange={(e) => onUpdateField('trialProductLimit', parseInt(e.target.value || '0', 10))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="cfg-trial-max-images" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.trialMaxImages')}
+                  </label>
+                  <input
+                    id="cfg-trial-max-images"
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={Number.isNaN(values.trialMaxImages) ? '' : values.trialMaxImages}
+                    onChange={(e) => onUpdateField('trialMaxImages', parseInt(e.target.value || '1', 10))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="cfg-trial-order-max" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.trialOrderMax')}
+                  </label>
+                  <input
+                    id="cfg-trial-order-max"
+                    type="number"
+                    min={0}
+                    max={100000000}
+                    value={Number.isNaN(values.trialOrderMax) ? '' : values.trialOrderMax}
+                    onChange={(e) => onUpdateField('trialOrderMax', parseInt(e.target.value || '0', 10))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                  />
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
+                    {t('adminMarketplace.quotasPromo.trialOrderMaxHint')}
+                  </span>
+                </div>
+
+                <div>
+                  <label htmlFor="cfg-trial-initial-days" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.trialInitialDays')}
+                  </label>
+                  <input
+                    id="cfg-trial-initial-days"
+                    type="number"
+                    min={1}
+                    max={90}
+                    value={Number.isNaN(values.trialInitialDays) ? '' : values.trialInitialDays}
+                    onChange={(e) => onUpdateField('trialInitialDays', parseInt(e.target.value || '7', 10))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="cfg-extended-threshold-days" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.extendedThresholdDays')}
+                  </label>
+                  <input
+                    id="cfg-extended-threshold-days"
+                    type="number"
+                    min={1}
+                    max={365}
+                    value={Number.isNaN(values.extendedThresholdDays) ? '' : values.extendedThresholdDays}
+                    onChange={(e) => onUpdateField('extendedThresholdDays', parseInt(e.target.value || '30', 10))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="cfg-extended-product-limit" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.extendedProductLimit')}
+                  </label>
+                  <input
+                    id="cfg-extended-product-limit"
+                    type="number"
+                    min={1}
+                    max={500}
+                    value={Number.isNaN(values.extendedProductLimit) ? '' : values.extendedProductLimit}
+                    onChange={(e) => onUpdateField('extendedProductLimit', parseInt(e.target.value || '20', 10))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="cfg-extended-max-images" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.extendedMaxImages')}
+                  </label>
+                  <input
+                    id="cfg-extended-max-images"
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={Number.isNaN(values.extendedMaxImages) ? '' : values.extendedMaxImages}
+                    onChange={(e) => onUpdateField('extendedMaxImages', parseInt(e.target.value || '9', 10))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="cfg-active-product-limit" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.activeProductLimit')}
+                  </label>
+                  <input
+                    id="cfg-active-product-limit"
+                    type="number"
+                    min={0}
+                    max={10000}
+                    value={Number.isNaN(values.activeProductLimit) ? '' : values.activeProductLimit}
+                    onChange={(e) => onUpdateField('activeProductLimit', parseInt(e.target.value || '0', 10))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                  />
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
+                    {t('adminMarketplace.quotasPromo.activeLimitHint')}
+                  </span>
+                </div>
+
+                <div>
+                  <label htmlFor="cfg-active-max-images" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.activeMaxImages')}
+                  </label>
+                  <input
+                    id="cfg-active-max-images"
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={Number.isNaN(values.activeMaxImages) ? '' : values.activeMaxImages}
+                    onChange={(e) => onUpdateField('activeMaxImages', parseInt(e.target.value || '10', 10))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="cfg-promo-max-cap-days" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.promoMaxCapDays')}
+                  </label>
+                  <input
+                    id="cfg-promo-max-cap-days"
+                    type="number"
+                    min={7}
+                    max={365}
+                    value={Number.isNaN(values.promoMaxCapDays) ? '' : values.promoMaxCapDays}
+                    onChange={(e) => onUpdateField('promoMaxCapDays', parseInt(e.target.value || '60', 10))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="cfg-promo-daily-limit" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.dailySubmitLimit')}
+                  </label>
+                  <input
+                    id="cfg-promo-daily-limit"
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={Number.isNaN(values.promoDailySubmitLimit) ? '' : values.promoDailySubmitLimit}
+                    onChange={(e) => onUpdateField('promoDailySubmitLimit', parseInt(e.target.value || '5', 10))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="cfg-promo-min-score" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.minPassScore')}
+                  </label>
+                  <input
+                    id="cfg-promo-min-score"
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={Number.isNaN(values.promoMinPassScore) ? '' : values.promoMinPassScore}
+                    onChange={(e) => onUpdateField('promoMinPassScore', parseInt(e.target.value || '40', 10))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="cfg-promo-audit-hours" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.auditHours')}
+                  </label>
+                  <input
+                    id="cfg-promo-audit-hours"
+                    type="number"
+                    min={1}
+                    max={720}
+                    value={Number.isNaN(values.promoAuditHours) ? '' : values.promoAuditHours}
+                    onChange={(e) => onUpdateField('promoAuditHours', parseInt(e.target.value || '48', 10))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="cfg-promo-max-strikes" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.maxStrikes')}
+                  </label>
+                  <input
+                    id="cfg-promo-max-strikes"
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={Number.isNaN(values.promoMaxStrikes) ? '' : values.promoMaxStrikes}
+                    onChange={(e) => onUpdateField('promoMaxStrikes', parseInt(e.target.value || '3', 10))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="cfg-promo-max-shops-author" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.maxShopsPerAuthor')}
+                  </label>
+                  <input
+                    id="cfg-promo-max-shops-author"
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={Number.isNaN(values.promoMaxShopsPerAuthor) ? '' : values.promoMaxShopsPerAuthor}
+                    onChange={(e) => onUpdateField('promoMaxShopsPerAuthor', parseInt(e.target.value || '2', 10))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                  />
+                </div>
+              </div>
+
+              {/* Tier Days Mapping */}
+              <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2.5">
+                <div className="text-xs font-bold text-slate-900 dark:text-white">
+                  {t('adminMarketplace.quotasPromo.tierDaysTitle')}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                  {([
+                    { key: 'tier1', labelKey: 'adminMarketplace.quotasPromo.tier1Label' },
+                    { key: 'tier2', labelKey: 'adminMarketplace.quotasPromo.tier2Label' },
+                    { key: 'tier3', labelKey: 'adminMarketplace.quotasPromo.tier3Label' },
+                    { key: 'tier4', labelKey: 'adminMarketplace.quotasPromo.tier4Label' },
+                    { key: 'tier5', labelKey: 'adminMarketplace.quotasPromo.tier5Label' },
+                  ] as const).map((tier) => (
+                    <div key={tier.key}>
+                      <label htmlFor={`cfg-promo-${tier.key}`} className="block text-[11px] font-semibold mb-1 text-slate-700 dark:text-slate-300">
+                        {t(tier.labelKey)}
+                      </label>
+                      <input
+                        id={`cfg-promo-${tier.key}`}
+                        type="number"
+                        min={1}
+                        max={60}
+                        value={Number.isNaN(values.promoTierDays[tier.key]) ? '' : values.promoTierDays[tier.key]}
+                        onChange={(e) =>
+                          onUpdateField('promoTierDays', {
+                            ...values.promoTierDays,
+                            [tier.key]: Math.max(1, parseInt(e.target.value || '1', 10) || 1),
+                          })
+                        }
+                        className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
 

@@ -20,6 +20,7 @@ export type SellerPortalTabId =
   | 'sepay'
   | 'telegram_bot'
   | 'billing'
+  | 'promo_extension'
   | 'affiliate'
   | 'api_keys'
   | 'settings';
@@ -130,6 +131,7 @@ export const ALL_SELLER_TABS: SellerPortalTabId[] = [
   'sepay',
   'telegram_bot',
   'billing',
+  'promo_extension',
   'affiliate',
   'api_keys',
   'settings',
@@ -175,6 +177,9 @@ const HASH_TO_TAB: Record<string, SellerPortalTabId> = {
   'telegram-bot': 'telegram_bot',
   telegram_bot: 'telegram_bot',
   billing: 'billing',
+  'promo-extension': 'promo_extension',
+  promo_extension: 'promo_extension',
+  'gia-han': 'promo_extension',
   affiliate: 'affiliate',
   'api-keys': 'api_keys',
   api_keys: 'api_keys',
@@ -195,6 +200,7 @@ const TAB_TO_HASH: Record<SellerPortalTabId, string> = {
   sepay: '#/sepay',
   telegram_bot: '#/telegram-bot',
   billing: '#/billing',
+  promo_extension: '#/promo-extension',
   affiliate: '#/affiliate',
   api_keys: '#/api-keys',
   settings: '#/settings',

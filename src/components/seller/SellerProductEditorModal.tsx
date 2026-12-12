@@ -28,6 +28,8 @@ interface SellerProductEditorModalProps {
   isOpen: boolean;
   editingProduct: any | null;
   sellerData: any;
+  maxImages?: number;
+  maxOrderPriceCore?: number | null;
   shopCategories: string[];
   getHeaders: () => Record<string, string>;
   onClose: () => void;
@@ -40,6 +42,8 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
   isOpen,
   editingProduct,
   sellerData,
+  maxImages,
+  maxOrderPriceCore,
   shopCategories,
   getHeaders,
   onClose,
@@ -196,6 +200,24 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
   }, [isOpen, editingProduct, isEn]);
 
   const activeIndustry = getSellerIndustryById(industryId);
+
+  const resolvedMaxImages =
+    typeof maxImages === 'number' && Number.isFinite(maxImages)
+      ? Math.max(1, Math.min(10, Math.round(maxImages)))
+      : typeof sellerData?.effective_quotas?.max_images_per_product === 'number'
+        ? Math.max(1, Math.min(10, Math.round(sellerData.effective_quotas.max_images_per_product)))
+        : 10;
+
+  const resolvedMaxOrderPrice =
+    typeof maxOrderPriceCore === 'number' && Number.isFinite(maxOrderPriceCore)
+      ? maxOrderPriceCore > 0
+        ? maxOrderPriceCore
+        : 100000000
+      : sellerData?.status === 'TRIAL' || sellerData?.status === 'DORMANT'
+        ? Number(sellerData?.trial_order_max ?? 0) > 0
+          ? Number(sellerData.trial_order_max)
+          : 100000000
+        : 100000000;
 
   const handleSelectIndustry = (nextId: string) => {
     const opt = getSellerIndustryById(nextId);
@@ -378,11 +400,12 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
               </div>
             )}
 
-            {/* 1. GALLERY UP TO 10 PHOTOS */}
+            {/* 1. GALLERY UP TO DYNAMIC QUOTA PHOTOS */}
             <SellerProductGalleryUploader
               images={images}
               onChange={setImages}
               getHeaders={getHeaders}
+              maxImages={resolvedMaxImages}
             />
 
             {/* 2. BASIC MULTI-INDUSTRY IDENTITY */}
@@ -521,7 +544,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                     type="number"
                     required
                     min={1}
-                    max={sellerData?.status === 'TRIAL' ? sellerData.trial_order_max || 200 : 100000000}
+                    max={resolvedMaxOrderPrice}
                     value={priceCore}
                     onChange={(e) => setPriceCore(e.target.value)}
                     placeholder="99"

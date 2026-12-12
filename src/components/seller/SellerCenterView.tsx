@@ -73,6 +73,7 @@ const SellerTelegramBotManager = lazyWithRetry(() =>
 const SellerDealHunterManager = lazyWithRetry(() =>
   import('./SellerDealHunterManager').then((m) => ({ default: m.SellerDealHunterManager }))
 );
+const SellerPromoExtensionPanel = lazyWithRetry(() => import('./SellerPromoExtensionPanel'));
 
 export interface SellerPortalContextSnapshot {
   loading: boolean;
@@ -126,6 +127,12 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const [stats, setStats] = useState<any>(() => (hasBootstrap ? initialBootstrap?.stats || null : null));
   const [holidayAdminGate, setHolidayAdminGate] = useState<any>(() =>
     hasBootstrap ? (initialBootstrap as any)?.holidayAdminGate || null : null
+  );
+  const [effectiveQuotas, setEffectiveQuotas] = useState<any>(() =>
+    hasBootstrap ? (initialBootstrap as any)?.effective_quotas || null : null
+  );
+  const [lifecycle, setLifecycle] = useState<any>(() =>
+    hasBootstrap ? (initialBootstrap as any)?.lifecycle || null : null
   );
   const [internalActiveTab, setInternalActiveTab] = useState<SellerPortalTabId>('dashboard');
   const activeTab: SellerPortalTabId = portalMode && controlledTab ? controlledTab : internalActiveTab;
@@ -377,12 +384,16 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           setSubRole(resolvedRole);
           setStats(data.stats);
           setSepaySummary(data.sepay_summary || null);
+          setEffectiveQuotas(data.effective_quotas || null);
+          setLifecycle(data.lifecycle || null);
           fetchDisputes();
           void fetchSellerRiskSummary();
         } else {
           setSellerData(null);
           setSubRole('OWNER');
           setSepaySummary(null);
+          setEffectiveQuotas(null);
+          setLifecycle(null);
         }
       } else {
         const isNoStore = res.status === 404 || String(data?.error || '').includes('chưa có gian hàng');
@@ -414,6 +425,8 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       setOrders([]);
       setSepaySummary(null);
       setSellerRiskSummary(null);
+      setEffectiveQuotas(null);
+      setLifecycle(null);
       setLoading(false);
       return;
     }
@@ -422,6 +435,9 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       if (sellerData) {
         fetchDisputes();
         void fetchSellerRiskSummary();
+        if (!effectiveQuotas || !lifecycle) {
+          void fetchSellerInfo(true);
+        }
       }
       return;
     }
@@ -430,6 +446,8 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     setOrders([]);
     setSepaySummary(null);
     setSellerRiskSummary(null);
+    setEffectiveQuotas(null);
+    setLifecycle(null);
     fetchSellerInfo(false);
   }, [currentUserId]);
 
@@ -468,6 +486,66 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       fetchApps();
     }
   }, [portalMode, activeTab, sellerData?.id]);
+
+  const resolvedQuotas = useMemo(() => {
+    const currentProducts = Math.max(
+      products.length,
+      Number(stats?.total_products ?? effectiveQuotas?.current_products ?? 0)
+    );
+    if (effectiveQuotas) {
+      return {
+        ...effectiveQuotas,
+        current_products: Number(effectiveQuotas.current_products ?? currentProducts),
+      };
+    }
+    const isUnlimited = sellerData?.status === 'ACTIVE';
+    const maxProducts = isUnlimited
+      ? 0
+      : Number(sellerData?.max_products_override ?? sellerData?.trial_product_limit ?? 5);
+    const maxImages = isUnlimited
+      ? 10
+      : Number(sellerData?.max_images_per_product_override ?? 4);
+    const maxOrderPrice = isUnlimited ? 0 : Number(sellerData?.trial_order_max ?? 0);
+    return {
+      tier: sellerData?.status || 'TRIAL',
+      max_products: maxProducts,
+      max_images_per_product: maxImages,
+      max_order_price_core: maxOrderPrice,
+      current_products: currentProducts,
+      remaining_product_slots: maxProducts > 0 ? Math.max(0, maxProducts - currentProducts) : null,
+      extended_unlocked: false,
+      extended_threshold_days: 30,
+      extended_product_limit: 20,
+      extended_max_images: 9,
+    };
+  }, [effectiveQuotas, sellerData, products.length, stats?.total_products]);
+
+  const resolvedLifecycle = useMemo(() => {
+    if (lifecycle) return lifecycle;
+    const status = String(sellerData?.status || 'TRIAL');
+    const expiresAt = sellerData?.expires_at || null;
+    const diffMs = expiresAt ? new Date(expiresAt).getTime() - Date.now() : 0;
+    return {
+      status,
+      is_dormant: status === 'DORMANT',
+      is_expired: status === 'EXPIRED',
+      is_unlimited: status === 'ACTIVE',
+      clock_started_at: sellerData?.trial_clock_started_at || null,
+      expires_at: expiresAt,
+      remaining_days: diffMs > 0 ? Math.floor(diffMs / 86400000) : 0,
+      remaining_hours: diffMs > 0 ? Math.ceil(diffMs / 3600000) : 0,
+      max_cap_days: 60,
+      promo_abuse_strikes: Number(sellerData?.promo_abuse_strikes || 0),
+      promo_extension_banned: Boolean(sellerData?.promo_extension_banned),
+      promo_auto_approve_enabled: true,
+    };
+  }, [lifecycle, sellerData]);
+
+  const isProductLimitReached =
+    !resolvedLifecycle.is_unlimited &&
+    Number(resolvedQuotas.max_products || 0) > 0 &&
+    Number(resolvedQuotas.current_products || 0) >= Number(resolvedQuotas.max_products || 0);
+  const isProductCreationBlocked = Boolean(resolvedLifecycle.is_expired || isProductLimitReached);
 
   const shopCategories = useMemo(() => {
     const fromSeller = parseSafeJsonArray<string>(sellerData?.shop_categories_json).filter(
@@ -720,6 +798,21 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   };
 
   const handleOpenCreateProductModal = () => {
+    if (resolvedLifecycle.is_expired) {
+      setErrorMsg(t('sellerPromo.expiredBanner'));
+      return;
+    }
+    if (isProductLimitReached) {
+      setErrorMsg(
+        t('sellerPromo.productLimitReached', {
+          limit: String(resolvedQuotas.max_products),
+          used: String(resolvedQuotas.current_products || 0),
+          threshold: String(resolvedQuotas.extended_threshold_days ?? 30),
+          extProducts: String(resolvedQuotas.extended_product_limit ?? 20),
+        })
+      );
+      return;
+    }
     setErrorMsg('');
     setEditingProduct(null);
     setShowAddProductModal(true);
@@ -760,6 +853,21 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   };
 
   const handleDuplicateProduct = (p: any) => {
+    if (resolvedLifecycle.is_expired) {
+      setErrorMsg(t('sellerPromo.expiredBanner'));
+      return;
+    }
+    if (isProductLimitReached) {
+      setErrorMsg(
+        t('sellerPromo.productLimitReached', {
+          limit: String(resolvedQuotas.max_products),
+          used: String(resolvedQuotas.current_products || 0),
+          threshold: String(resolvedQuotas.extended_threshold_days ?? 30),
+          extProducts: String(resolvedQuotas.extended_product_limit ?? 20),
+        })
+      );
+      return;
+    }
     const clone = {
       ...p,
       id: undefined,
@@ -1598,6 +1706,14 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           <Link2 className="w-3.5 h-3.5 shrink-0" /> {isEn ? 'Shopee/TikTok Deal Hunter' : 'Săn Giá Shopee/TikTok'}
         </button>
         <button
+          onClick={() => setActiveTab('promo_extension')}
+          className={`px-2 sm:px-2.5 2xl:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all shrink-0 ${
+            activeTab === 'promo_extension' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted/60'
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5 shrink-0" /> {t('sellerPortal.sidebar.promoExtension')}
+        </button>
+        <button
           onClick={() => setActiveTab('settings')}
           className={`px-2 sm:px-2.5 2xl:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all shrink-0 ${
             activeTab === 'settings' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted/60'
@@ -1631,6 +1747,95 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       {/* Tab 1: Dashboard (§4) — Executive Merchant Overview */}
       {activeTab === 'dashboard' && stats && (
         <div className="space-y-5">
+          {/* Lifecycle & Quota Status Banner */}
+          <div
+            data-testid="seller-dashboard-lifecycle-banner"
+            className={`p-4 rounded-2xl border shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+              resolvedLifecycle.is_expired
+                ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-500/30 text-rose-900 dark:text-rose-100'
+                : resolvedQuotas.extended_unlocked
+                  ? 'bg-indigo-50/80 dark:bg-indigo-950/30 border-indigo-200 dark:border-indigo-500/30 text-slate-900 dark:text-white'
+                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white'
+            }`}
+          >
+            <div className="space-y-1.5 min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                    resolvedLifecycle.is_unlimited
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                      : resolvedLifecycle.is_expired
+                        ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                        : resolvedLifecycle.is_dormant
+                          ? 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                          : resolvedQuotas.extended_unlocked
+                            ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30'
+                            : 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30'
+                  }`}
+                >
+                  {resolvedLifecycle.is_unlimited
+                    ? t('sellerPromo.badgeUnlimited')
+                    : resolvedLifecycle.is_expired
+                      ? t('sellerPromo.badgeExpired')
+                      : resolvedLifecycle.is_dormant
+                        ? t('sellerPromo.badgeDormant')
+                        : resolvedQuotas.extended_unlocked
+                          ? t('sellerPromo.badgeExtended')
+                          : t('sellerPromo.badgeTrial')}
+                </span>
+                <span className="text-xs font-bold">
+                  {resolvedQuotas.max_products > 0
+                    ? t('sellerPromo.productQuotaUsage', {
+                        used: String(resolvedQuotas.current_products || 0),
+                        limit: String(resolvedQuotas.max_products),
+                        images: String(resolvedQuotas.max_images_per_product),
+                      })
+                    : t('sellerPromo.quotaUnlimited', {
+                        images: String(resolvedQuotas.max_images_per_product),
+                      })}
+                </span>
+                {!resolvedLifecycle.is_unlimited && !resolvedLifecycle.is_dormant && !resolvedLifecycle.is_expired && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                    {Number(resolvedLifecycle.remaining_days || 0) >= 1
+                      ? t('sellerPromo.daysRemaining', { days: String(resolvedLifecycle.remaining_days || 0) })
+                      : t('sellerPromo.hoursRemaining', { hours: String(resolvedLifecycle.remaining_hours || 0) })}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                {resolvedLifecycle.is_expired
+                  ? t('sellerPromo.expiredBanner')
+                  : resolvedLifecycle.is_dormant
+                    ? t('sellerPromo.dormantBanner', { days: String(resolvedLifecycle.remaining_days || 7) })
+                    : resolvedQuotas.extended_unlocked
+                      ? t('sellerPromo.extendedUnlockedBanner', {
+                          threshold: String(resolvedQuotas.extended_threshold_days ?? 30),
+                          products: String(resolvedQuotas.extended_product_limit ?? 20),
+                          images: String(resolvedQuotas.extended_max_images ?? 9),
+                        })
+                      : !resolvedLifecycle.is_unlimited
+                        ? t('sellerPromo.extendedProgressHint', {
+                            threshold: String(resolvedQuotas.extended_threshold_days ?? 30),
+                            products: String(resolvedQuotas.extended_product_limit ?? 20),
+                            images: String(resolvedQuotas.extended_max_images ?? 9),
+                          })
+                        : t('sellerPromo.quotaUnlimited', {
+                            images: String(resolvedQuotas.max_images_per_product),
+                          })}
+              </p>
+            </div>
+            {subRole === 'OWNER' && !resolvedLifecycle.is_unlimited && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('promo_extension')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs shrink-0 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{t('sellerPromo.goToExtensionBtn')}</span>
+              </button>
+            )}
+          </div>
+
           {/* 4 KPI Cards (Dynamic formatCore) */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
             <div className="p-4 rounded-2xl bg-card border border-border shadow-xs hover:border-primary/40 transition">
@@ -1956,17 +2161,25 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           {sellerData.status === 'TRIAL' && (
             <div className="p-4 rounded-2xl bg-muted/60 border border-border text-xs leading-relaxed space-y-1">
               <div className="font-bold text-foreground flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-500" /> {isEn ? 'Probation (TRIAL) Guidelines:' : 'Quy định giai đoạn thử việc (TRIAL):'}
+                <Sparkles className="w-4 h-4 text-amber-500" /> {t('sellerPromo.badgeTrial')}
               </div>
               <p className="text-muted-foreground">
-                {isEn ? <>• Stores in probation may list up to <strong>{sellerData.trial_product_limit || 5} products</strong>.</> : <>• Gian hàng đang trong giai đoạn thử việc được đăng tối đa <strong>{sellerData.trial_product_limit || 5} sản phẩm</strong>.</>}
+                {resolvedQuotas.max_products > 0
+                  ? t('sellerPromo.quotaSummary', {
+                      products: String(resolvedQuotas.max_products),
+                      images: String(resolvedQuotas.max_images_per_product),
+                    })
+                  : t('sellerPromo.quotaUnlimited', {
+                      images: String(resolvedQuotas.max_images_per_product),
+                    })}
               </p>
-              <p className="text-muted-foreground">
-                {isEn ? <>• Maximum price per product must not exceed <strong>{sellerData.trial_order_max || 200} Core</strong>.</> : <>• Giá bán tối đa mỗi sản phẩm không vượt quá <strong>{sellerData.trial_order_max || 200} Core</strong>.</>}
-              </p>
-              <p className="text-muted-foreground">
-                {isEn ? '• All new products or price updates require Admin approval (PENDING_REVIEW) before going live.' : '• Mọi sản phẩm mới hoặc khi đổi giá cần qua Quản trị viên duyệt (PENDING_REVIEW) trước khi mở bán công khai.'}
-              </p>
+              {resolvedQuotas.max_order_price_core > 0 && (
+                <p className="text-muted-foreground">
+                  {t('sellerConfigPanel.trialOrderMaxHint', {
+                    value: Number(resolvedQuotas.max_order_price_core).toLocaleString(),
+                  })}
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -1997,13 +2210,75 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
               </button>
               <button
                 type="button"
+                disabled={isProductCreationBlocked}
                 onClick={handleOpenCreateProductModal}
-                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold flex items-center gap-1.5 shadow-sm hover:opacity-95 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold flex items-center gap-1.5 shadow-sm hover:opacity-95 disabled:opacity-50 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>{t('sellerProductEditor.addNewProductBtn')}</span>
               </button>
             </div>
+          </div>
+
+          {/* Product Quota & Lifecycle Banner */}
+          <div
+            data-testid="seller-products-quota-banner"
+            className={`p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-3 text-xs ${
+              resolvedLifecycle.is_expired || isProductLimitReached
+                ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-500/40 text-amber-900 dark:text-amber-100'
+                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200'
+            }`}
+          >
+            <div className="space-y-1 min-w-0 flex-1">
+              <div className="font-bold flex items-center gap-2 flex-wrap">
+                <span>
+                  {resolvedQuotas.max_products > 0
+                    ? t('sellerPromo.productQuotaUsage', {
+                        used: String(resolvedQuotas.current_products || products.length),
+                        limit: String(resolvedQuotas.max_products),
+                        images: String(resolvedQuotas.max_images_per_product),
+                      })
+                    : t('sellerPromo.quotaUnlimited', {
+                        images: String(resolvedQuotas.max_images_per_product),
+                      })}
+                </span>
+                {resolvedQuotas.extended_unlocked && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30">
+                    {t('sellerPromo.badgeExtended')}
+                  </span>
+                )}
+              </div>
+              {resolvedLifecycle.is_expired ? (
+                <p className="text-rose-700 dark:text-rose-300 font-semibold">{t('sellerPromo.expiredBanner')}</p>
+              ) : isProductLimitReached ? (
+                <p className="text-amber-800 dark:text-amber-200 font-semibold">
+                  {t('sellerPromo.productLimitReached', {
+                    limit: String(resolvedQuotas.max_products),
+                    used: String(resolvedQuotas.current_products || products.length),
+                    threshold: String(resolvedQuotas.extended_threshold_days ?? 30),
+                    extProducts: String(resolvedQuotas.extended_product_limit ?? 20),
+                  })}
+                </p>
+              ) : !resolvedLifecycle.is_unlimited && !resolvedQuotas.extended_unlocked ? (
+                <p className="text-slate-600 dark:text-slate-400">
+                  {t('sellerPromo.extendedProgressHint', {
+                    threshold: String(resolvedQuotas.extended_threshold_days ?? 30),
+                    products: String(resolvedQuotas.extended_product_limit ?? 20),
+                    images: String(resolvedQuotas.extended_max_images ?? 9),
+                  })}
+                </p>
+              ) : null}
+            </div>
+            {subRole === 'OWNER' && !resolvedLifecycle.is_unlimited && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('promo_extension')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{t('sellerPromo.goToExtensionBtn')}</span>
+              </button>
+            )}
           </div>
 
           {/* Search, Collection & Status Filter Toolbar */}
@@ -3387,6 +3662,26 @@ const data = await res.json();`}
         </Suspense>
       )}
 
+      {activeTab === 'promo_extension' && (
+        <Suspense
+          fallback={
+            <div className="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500">
+              {t('common.loading')}
+            </div>
+          }
+        >
+          <SellerPromoExtensionPanel
+            getHeaders={getHeaders}
+            sellerData={sellerData}
+            effectiveQuotas={resolvedQuotas}
+            lifecycle={resolvedLifecycle}
+            onRefreshSeller={() => {
+              void fetchSellerInfo(true);
+            }}
+          />
+        </Suspense>
+      )}
+
       {activeTab === 'affiliate' && (
         <SellerAffiliateManager
           getHeaders={getHeaders}
@@ -3402,6 +3697,8 @@ const data = await res.json();`}
         isOpen={showAddProductModal}
         editingProduct={editingProduct}
         sellerData={sellerData}
+        maxImages={resolvedQuotas.max_images_per_product}
+        maxOrderPriceCore={resolvedQuotas.max_order_price_core}
         shopCategories={shopCategories}
         getHeaders={getHeaders}
         onClose={() => {

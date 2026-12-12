@@ -103,6 +103,8 @@ const IN_SCOPE_UI_FILES = [
   'src/components/ProductCard.tsx',
   'src/admin/modules/SellerMarketplaceConfigPanel.tsx',
   'src/components/UserProfileModal.tsx',
+  'src/components/seller/SellerPromoExtensionPanel.tsx',
+  'src/admin/modules/AdminPromoExtensionsPanel.tsx',
 ];
 
 // Danh mục toàn bộ các thư mục giao diện UI (khi chạy ở chế độ audit toàn sàn --all)

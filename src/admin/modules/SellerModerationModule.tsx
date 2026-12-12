@@ -6,12 +6,14 @@ import {
   HolidayBannerPresetId,
   HolidayScheduleMode,
 } from '../../components/seller/storefrontThemes';
-import type { MarketplaceConfigValues } from './SellerMarketplaceConfigPanel';
+import type { MarketplaceConfigValues, PromoTierDaysConfig } from './SellerMarketplaceConfigPanel';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { AiTraceLogsModal } from '../components/AiTraceLogsModal';
+import { formatDateTime } from '../../utils/formatUtils';
 
 const AdminTrustDrawer = React.lazy(() => import('../components/AdminTrustDrawer'));
 const SellerMarketplaceConfigPanel = React.lazy(() => import('./SellerMarketplaceConfigPanel'));
+const AdminPromoExtensionsPanel = React.lazy(() => import('./AdminPromoExtensionsPanel'));
 
 function getAdminHeaders(): Record<string, string> {
   const token = localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
@@ -66,7 +68,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
   const { language, t } = useLanguage();
   const isEn = language === 'en';
   const [activeTab, setActiveTab] = useState<
-    'sellers' | 'products' | 'ratings' | 'disputes' | 'ledger' | 'reconciliation' | 'withdrawals' | 'webhook_exceptions' | 'config'
+    'sellers' | 'products' | 'ratings' | 'disputes' | 'ledger' | 'reconciliation' | 'withdrawals' | 'webhook_exceptions' | 'promo_extensions' | 'config'
   >('sellers');
   const [loading, setLoading] = useState<boolean>(false);
 
@@ -140,8 +142,25 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
 
   // Config State
   const defaultHolidayPresets = HOLIDAY_BANNER_PRESETS.map((p) => p.id as HolidayBannerPresetId);
+  const DEFAULT_PROMO_TIER_DAYS: PromoTierDaysConfig = { tier1: 3, tier2: 5, tier3: 7, tier4: 10, tier5: 14 };
   const [trialProductLimit, setTrialProductLimit] = useState<number>(5);
-  const [trialOrderMax, setTrialOrderMax] = useState<number>(200);
+  const [trialMaxImages, setTrialMaxImages] = useState<number>(4);
+  const [trialOrderMax, setTrialOrderMax] = useState<number>(0);
+  const [trialInitialDays, setTrialInitialDays] = useState<number>(7);
+  const [extendedThresholdDays, setExtendedThresholdDays] = useState<number>(30);
+  const [extendedProductLimit, setExtendedProductLimit] = useState<number>(20);
+  const [extendedMaxImages, setExtendedMaxImages] = useState<number>(9);
+  const [activeProductLimit, setActiveProductLimit] = useState<number>(0);
+  const [activeMaxImages, setActiveMaxImages] = useState<number>(10);
+  const [promoMaxCapDays, setPromoMaxCapDays] = useState<number>(60);
+  const [autoProvisionDefaultShopOnRegister, setAutoProvisionDefaultShopOnRegister] = useState<boolean>(true);
+  const [promoAutoApproveEnabled, setPromoAutoApproveEnabled] = useState<boolean>(true);
+  const [promoDailySubmitLimit, setPromoDailySubmitLimit] = useState<number>(5);
+  const [promoMinPassScore, setPromoMinPassScore] = useState<number>(40);
+  const [promoAuditHours, setPromoAuditHours] = useState<number>(48);
+  const [promoMaxStrikes, setPromoMaxStrikes] = useState<number>(3);
+  const [promoMaxShopsPerAuthor, setPromoMaxShopsPerAuthor] = useState<number>(2);
+  const [promoTierDays, setPromoTierDays] = useState<PromoTierDaysConfig>(DEFAULT_PROMO_TIER_DAYS);
   const [batchFreezeErrorRate, setBatchFreezeErrorRate] = useState<number>(0.25);
   const [minBatchSize, setMinBatchSize] = useState<number>(5);
   const [holdHours, setHoldHours] = useState<number>(168);
@@ -165,7 +184,23 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
   const [canManageAutoApproveSeller, setCanManageAutoApproveSeller] = useState<boolean>(false);
   const [savedConfigSnapshot, setSavedConfigSnapshot] = useState<MarketplaceConfigValues>({
     trialProductLimit: 5,
-    trialOrderMax: 200,
+    trialMaxImages: 4,
+    trialOrderMax: 0,
+    trialInitialDays: 7,
+    extendedThresholdDays: 30,
+    extendedProductLimit: 20,
+    extendedMaxImages: 9,
+    activeProductLimit: 0,
+    activeMaxImages: 10,
+    promoMaxCapDays: 60,
+    autoProvisionDefaultShopOnRegister: true,
+    promoAutoApproveEnabled: true,
+    promoDailySubmitLimit: 5,
+    promoMinPassScore: 40,
+    promoAuditHours: 48,
+    promoMaxStrikes: 3,
+    promoMaxShopsPerAuthor: 2,
+    promoTierDays: DEFAULT_PROMO_TIER_DAYS,
     batchFreezeErrorRate: 0.25,
     minBatchSize: 5,
     holdHours: 168,
@@ -188,6 +223,17 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     autoApproveSellerTargetStatus: 'TRIAL',
   });
   const [savingConfig, setSavingConfig] = useState<boolean>(false);
+
+  // Per-shop Quotas & Expiry Override Modal State
+  const [overrideTargetSeller, setOverrideTargetSeller] = useState<any>(null);
+  const [overrideProductsInput, setOverrideProductsInput] = useState<string>('');
+  const [overrideImagesInput, setOverrideImagesInput] = useState<string>('');
+  const [overrideExtendDaysInput, setOverrideExtendDaysInput] = useState<string>('');
+  const [overrideExpiresAtInput, setOverrideExpiresAtInput] = useState<string>('');
+  const [overrideSetUnlimited, setOverrideSetUnlimited] = useState<boolean>(false);
+  const [overrideUnbanPromo, setOverrideUnbanPromo] = useState<boolean>(false);
+  const [overrideResetStrikes, setOverrideResetStrikes] = useState<boolean>(false);
+  const [savingOverride, setSavingOverride] = useState<boolean>(false);
 
   // AI Auto Product Moderation State
   const [aiProductModEnabled, setAiProductModEnabled] = useState<boolean>(true);
@@ -226,6 +272,9 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
   });
   useModalEscape(Boolean(pendingSuspendTarget), () => {
     if (!submittingSuspend) setPendingSuspendTarget(null);
+  });
+  useModalEscape(Boolean(overrideTargetSeller), () => {
+    if (!savingOverride) setOverrideTargetSeller(null);
   });
 
   const isoToDatetimeLocal = (isoStr: string): string => {
@@ -373,9 +422,33 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       const res = await fetch('/api/admin/seller-config', { headers: getAdminHeaders() });
       const data = await res.json();
       if (data.success && data.config) {
+        const rawTierDays = data.config.promo_tier_days || {};
+        const nextTierDays: PromoTierDaysConfig = {
+          tier1: typeof rawTierDays.tier1 === 'number' ? rawTierDays.tier1 : 3,
+          tier2: typeof rawTierDays.tier2 === 'number' ? rawTierDays.tier2 : 5,
+          tier3: typeof rawTierDays.tier3 === 'number' ? rawTierDays.tier3 : 7,
+          tier4: typeof rawTierDays.tier4 === 'number' ? rawTierDays.tier4 : 10,
+          tier5: typeof rawTierDays.tier5 === 'number' ? rawTierDays.tier5 : 14,
+        };
         const nextSnapshot: MarketplaceConfigValues = {
-          trialProductLimit: data.config.default_trial_product_limit || 5,
-          trialOrderMax: data.config.default_trial_order_max || 200,
+          trialProductLimit: typeof data.config.default_trial_product_limit === 'number' ? data.config.default_trial_product_limit : 5,
+          trialMaxImages: typeof data.config.default_trial_max_images === 'number' ? data.config.default_trial_max_images : 4,
+          trialOrderMax: typeof data.config.default_trial_order_max === 'number' ? data.config.default_trial_order_max : 0,
+          trialInitialDays: typeof data.config.default_trial_initial_days === 'number' ? data.config.default_trial_initial_days : 7,
+          extendedThresholdDays: typeof data.config.trial_extended_threshold_days === 'number' ? data.config.trial_extended_threshold_days : 30,
+          extendedProductLimit: typeof data.config.trial_extended_product_limit === 'number' ? data.config.trial_extended_product_limit : 20,
+          extendedMaxImages: typeof data.config.trial_extended_max_images === 'number' ? data.config.trial_extended_max_images : 9,
+          activeProductLimit: typeof data.config.default_active_product_limit === 'number' ? data.config.default_active_product_limit : 0,
+          activeMaxImages: typeof data.config.default_active_max_images === 'number' ? data.config.default_active_max_images : 10,
+          promoMaxCapDays: typeof data.config.promo_max_cap_days === 'number' ? data.config.promo_max_cap_days : 60,
+          autoProvisionDefaultShopOnRegister: data.config.auto_provision_default_shop_on_register !== false,
+          promoAutoApproveEnabled: data.config.promo_auto_approve_enabled !== false,
+          promoDailySubmitLimit: typeof data.config.promo_daily_submit_limit === 'number' ? data.config.promo_daily_submit_limit : 5,
+          promoMinPassScore: typeof data.config.promo_min_pass_score === 'number' ? data.config.promo_min_pass_score : 40,
+          promoAuditHours: typeof data.config.promo_audit_hours === 'number' ? data.config.promo_audit_hours : 48,
+          promoMaxStrikes: typeof data.config.promo_max_strikes === 'number' ? data.config.promo_max_strikes : 3,
+          promoMaxShopsPerAuthor: typeof data.config.promo_max_shops_per_author === 'number' ? data.config.promo_max_shops_per_author : 2,
+          promoTierDays: nextTierDays,
           batchFreezeErrorRate: data.config.batch_freeze_error_rate || 0.25,
           minBatchSize: data.config.min_batch_size_for_freeze || 5,
           holdHours: typeof data.config.hold_hours !== 'undefined' ? data.config.hold_hours : 168,
@@ -419,7 +492,23 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         };
         setCanManageAutoApproveSeller(Boolean(data.can_manage_auto_approve_seller));
         setTrialProductLimit(nextSnapshot.trialProductLimit);
+        setTrialMaxImages(nextSnapshot.trialMaxImages);
         setTrialOrderMax(nextSnapshot.trialOrderMax);
+        setTrialInitialDays(nextSnapshot.trialInitialDays);
+        setExtendedThresholdDays(nextSnapshot.extendedThresholdDays);
+        setExtendedProductLimit(nextSnapshot.extendedProductLimit);
+        setExtendedMaxImages(nextSnapshot.extendedMaxImages);
+        setActiveProductLimit(nextSnapshot.activeProductLimit);
+        setActiveMaxImages(nextSnapshot.activeMaxImages);
+        setPromoMaxCapDays(nextSnapshot.promoMaxCapDays);
+        setAutoProvisionDefaultShopOnRegister(nextSnapshot.autoProvisionDefaultShopOnRegister);
+        setPromoAutoApproveEnabled(nextSnapshot.promoAutoApproveEnabled);
+        setPromoDailySubmitLimit(nextSnapshot.promoDailySubmitLimit);
+        setPromoMinPassScore(nextSnapshot.promoMinPassScore);
+        setPromoAuditHours(nextSnapshot.promoAuditHours);
+        setPromoMaxStrikes(nextSnapshot.promoMaxStrikes);
+        setPromoMaxShopsPerAuthor(nextSnapshot.promoMaxShopsPerAuthor);
+        setPromoTierDays(nextSnapshot.promoTierDays);
         setBatchFreezeErrorRate(nextSnapshot.batchFreezeErrorRate);
         setMinBatchSize(nextSnapshot.minBatchSize);
         setHoldHours(nextSnapshot.holdHours);
@@ -1022,7 +1111,23 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
 
   const currentConfigValues: MarketplaceConfigValues = {
     trialProductLimit,
+    trialMaxImages,
     trialOrderMax,
+    trialInitialDays,
+    extendedThresholdDays,
+    extendedProductLimit,
+    extendedMaxImages,
+    activeProductLimit,
+    activeMaxImages,
+    promoMaxCapDays,
+    autoProvisionDefaultShopOnRegister,
+    promoAutoApproveEnabled,
+    promoDailySubmitLimit,
+    promoMinPassScore,
+    promoAuditHours,
+    promoMaxStrikes,
+    promoMaxShopsPerAuthor,
+    promoTierDays,
     batchFreezeErrorRate,
     minBatchSize,
     holdHours,
@@ -1051,7 +1156,23 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
   ) => {
     switch (key) {
       case 'trialProductLimit': setTrialProductLimit(value as number); break;
+      case 'trialMaxImages': setTrialMaxImages(value as number); break;
       case 'trialOrderMax': setTrialOrderMax(value as number); break;
+      case 'trialInitialDays': setTrialInitialDays(value as number); break;
+      case 'extendedThresholdDays': setExtendedThresholdDays(value as number); break;
+      case 'extendedProductLimit': setExtendedProductLimit(value as number); break;
+      case 'extendedMaxImages': setExtendedMaxImages(value as number); break;
+      case 'activeProductLimit': setActiveProductLimit(value as number); break;
+      case 'activeMaxImages': setActiveMaxImages(value as number); break;
+      case 'promoMaxCapDays': setPromoMaxCapDays(value as number); break;
+      case 'autoProvisionDefaultShopOnRegister': setAutoProvisionDefaultShopOnRegister(value as boolean); break;
+      case 'promoAutoApproveEnabled': setPromoAutoApproveEnabled(value as boolean); break;
+      case 'promoDailySubmitLimit': setPromoDailySubmitLimit(value as number); break;
+      case 'promoMinPassScore': setPromoMinPassScore(value as number); break;
+      case 'promoAuditHours': setPromoAuditHours(value as number); break;
+      case 'promoMaxStrikes': setPromoMaxStrikes(value as number); break;
+      case 'promoMaxShopsPerAuthor': setPromoMaxShopsPerAuthor(value as number); break;
+      case 'promoTierDays': setPromoTierDays(value as PromoTierDaysConfig); break;
       case 'batchFreezeErrorRate': setBatchFreezeErrorRate(value as number); break;
       case 'minBatchSize': setMinBatchSize(value as number); break;
       case 'holdHours': setHoldHours(value as number); break;
@@ -1077,7 +1198,23 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
 
   const resetConfigToSaved = () => {
     setTrialProductLimit(savedConfigSnapshot.trialProductLimit);
+    setTrialMaxImages(savedConfigSnapshot.trialMaxImages);
     setTrialOrderMax(savedConfigSnapshot.trialOrderMax);
+    setTrialInitialDays(savedConfigSnapshot.trialInitialDays);
+    setExtendedThresholdDays(savedConfigSnapshot.extendedThresholdDays);
+    setExtendedProductLimit(savedConfigSnapshot.extendedProductLimit);
+    setExtendedMaxImages(savedConfigSnapshot.extendedMaxImages);
+    setActiveProductLimit(savedConfigSnapshot.activeProductLimit);
+    setActiveMaxImages(savedConfigSnapshot.activeMaxImages);
+    setPromoMaxCapDays(savedConfigSnapshot.promoMaxCapDays);
+    setAutoProvisionDefaultShopOnRegister(savedConfigSnapshot.autoProvisionDefaultShopOnRegister);
+    setPromoAutoApproveEnabled(savedConfigSnapshot.promoAutoApproveEnabled);
+    setPromoDailySubmitLimit(savedConfigSnapshot.promoDailySubmitLimit);
+    setPromoMinPassScore(savedConfigSnapshot.promoMinPassScore);
+    setPromoAuditHours(savedConfigSnapshot.promoAuditHours);
+    setPromoMaxStrikes(savedConfigSnapshot.promoMaxStrikes);
+    setPromoMaxShopsPerAuthor(savedConfigSnapshot.promoMaxShopsPerAuthor);
+    setPromoTierDays(savedConfigSnapshot.promoTierDays);
     setBatchFreezeErrorRate(savedConfigSnapshot.batchFreezeErrorRate);
     setMinBatchSize(savedConfigSnapshot.minBatchSize);
     setHoldHours(savedConfigSnapshot.holdHours);
@@ -1112,7 +1249,23 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         headers: getAdminHeaders(),
         body: JSON.stringify({
           default_trial_product_limit: trialProductLimit,
+          default_trial_max_images: trialMaxImages,
           default_trial_order_max: trialOrderMax,
+          default_trial_initial_days: trialInitialDays,
+          trial_extended_threshold_days: extendedThresholdDays,
+          trial_extended_product_limit: extendedProductLimit,
+          trial_extended_max_images: extendedMaxImages,
+          default_active_product_limit: activeProductLimit,
+          default_active_max_images: activeMaxImages,
+          promo_max_cap_days: promoMaxCapDays,
+          auto_provision_default_shop_on_register: autoProvisionDefaultShopOnRegister,
+          promo_auto_approve_enabled: promoAutoApproveEnabled,
+          promo_daily_submit_limit: promoDailySubmitLimit,
+          promo_min_pass_score: promoMinPassScore,
+          promo_audit_hours: promoAuditHours,
+          promo_max_strikes: promoMaxStrikes,
+          promo_max_shops_per_author: promoMaxShopsPerAuthor,
+          promo_tier_days: promoTierDays,
           batch_freeze_error_rate: batchFreezeErrorRate,
           min_batch_size_for_freeze: minBatchSize,
           hold_hours: holdHours,
@@ -1158,6 +1311,73 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       showToast(isEn ? 'Error' : 'Lỗi', isEn ? 'Cannot connect to server' : 'Không thể kết nối đến máy chủ', 'error');
     } finally {
       setSavingConfig(false);
+    }
+  };
+
+  // Save Quota / Expiry Override for a Shop
+  const openOverrideModal = (sellerObj: any) => {
+    setOverrideTargetSeller(sellerObj);
+    setOverrideProductsInput(
+      sellerObj.max_products_override !== null && sellerObj.max_products_override !== undefined
+        ? String(sellerObj.max_products_override)
+        : ''
+    );
+    setOverrideImagesInput(
+      sellerObj.max_images_per_product_override !== null && sellerObj.max_images_per_product_override !== undefined
+        ? String(sellerObj.max_images_per_product_override)
+        : ''
+    );
+    setOverrideExtendDaysInput('');
+    setOverrideExpiresAtInput(sellerObj.expires_at ? isoToDatetimeLocal(sellerObj.expires_at) : '');
+    setOverrideSetUnlimited(String(sellerObj.status || '').toUpperCase() === 'ACTIVE');
+    setOverrideUnbanPromo(false);
+    setOverrideResetStrikes(false);
+  };
+
+  const handleSaveSellerOverride = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!overrideTargetSeller || savingOverride) return;
+    setSavingOverride(true);
+    try {
+      const parsedProducts = overrideProductsInput.trim() === '' ? null : parseInt(overrideProductsInput, 10);
+      const parsedImages = overrideImagesInput.trim() === '' ? null : parseInt(overrideImagesInput, 10);
+      const parsedExtendDays = overrideExtendDaysInput.trim() === '' ? undefined : parseInt(overrideExtendDaysInput, 10);
+
+      const payload: Record<string, unknown> = {
+        max_products_override: parsedProducts !== null && Number.isFinite(parsedProducts) ? parsedProducts : null,
+        max_images_per_product_override: parsedImages !== null && Number.isFinite(parsedImages) ? parsedImages : null,
+        set_unlimited: overrideSetUnlimited,
+        reset_strikes: overrideResetStrikes,
+      };
+      if (!overrideSetUnlimited) {
+        if (typeof parsedExtendDays === 'number' && Number.isFinite(parsedExtendDays) && parsedExtendDays !== 0) {
+          payload.extend_days = parsedExtendDays;
+        } else if (overrideExpiresAtInput) {
+          const iso = datetimeLocalToIso(overrideExpiresAtInput);
+          if (iso) payload.expires_at = iso;
+        }
+      }
+      if (overrideUnbanPromo) {
+        payload.promo_extension_banned = false;
+      }
+
+      const res = await fetch(`/api/admin/sellers/${encodeURIComponent(overrideTargetSeller.id)}/quotas`, {
+        method: 'PUT',
+        headers: getAdminHeaders(),
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.success) {
+        showToast(t('common.success'), t('adminMarketplace.quotasPromo.overrideSaved'), 'success');
+        setOverrideTargetSeller(null);
+        await fetchSellers();
+      } else {
+        showToast(t('common.error'), data?.error || t('common.error'), 'error');
+      }
+    } catch {
+      showToast(t('common.error'), t('common.error'), 'error');
+    } finally {
+      setSavingOverride(false);
     }
   };
 
@@ -1255,6 +1475,14 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             <AlertTriangle className="w-3.5 h-3.5 text-amber-500" /> {isEn ? 'Exceptions' : 'Ngoại Lệ'}
           </button>
           <button
+            onClick={() => setActiveTab('promo_extensions')}
+            className={`px-2.5 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1 ${
+              activeTab === 'promo_extensions' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" /> {t('adminMarketplace.quotasPromo.logsTabTitle')}
+          </button>
+          <button
             onClick={() => setActiveTab('config')}
             className={`px-2.5 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1 ${
               activeTab === 'config' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
@@ -1289,7 +1517,9 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
               >
                 <option value="">{t('sellerModerationTable.filterAll', { count: String(sellers.length) })}</option>
                 <option value="PENDING">{t('sellerModerationTable.filterPending')}</option>
+                <option value="DORMANT">{t('adminMarketplace.quotasPromo.dormantLabel')}</option>
                 <option value="TRIAL">{t('sellerModerationTable.filterTrial')}</option>
+                <option value="EXPIRED">{t('adminMarketplace.quotasPromo.expiredLabel')}</option>
                 <option value="ACTIVE">{t('sellerModerationTable.filterActive')}</option>
                 <option value="SUSPENDED">{t('sellerModerationTable.filterSuspended')}</option>
                 <option value="REJECTED">{t('sellerModerationTable.filterRejected')}</option>
@@ -1367,12 +1597,30 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                             </div>
                           );
                         })()}
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400">{s.trial_product_limit || 5} {t('sellerModerationTable.unitProducts')} / {s.trial_order_max || 200} Core</div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                          {(s.max_products_override ?? (s.status === 'ACTIVE' ? 0 : (s.trial_product_limit || 5))) > 0
+                            ? `${s.max_products_override ?? s.trial_product_limit ?? 5} ${t('sellerModerationTable.unitProducts')}`
+                            : t('adminMarketplace.quotasPromo.unlimitedLabel')}
+                          {s.max_images_per_product_override ? ` · ${s.max_images_per_product_override} img` : ''}
+                        </div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate" title={String(s.expires_at || '')}>
+                          {s.status === 'ACTIVE'
+                            ? t('adminMarketplace.quotasPromo.unlimitedLabel')
+                            : s.status === 'DORMANT'
+                              ? t('adminMarketplace.quotasPromo.dormantLabel')
+                              : s.status === 'EXPIRED'
+                                ? t('adminMarketplace.quotasPromo.expiredLabel')
+                                : s.expires_at
+                                  ? `${t('adminMarketplace.quotasPromo.expiryCol')}: ${formatDateTime(s.expires_at, language, { showTimezone: false })}`
+                                  : t('sellerModerationTable.notSet')}
+                        </div>
                       </td>
                       <td className="p-3">
                         <div className="flex items-center gap-1 flex-wrap">
                           {s.status === 'PENDING' && <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 font-bold text-[10px] border border-amber-500/20">{t('sellerModerationTable.statusPending')}</span>}
+                          {s.status === 'DORMANT' && <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[10px] border border-slate-300 dark:border-slate-700">{t('adminMarketplace.quotasPromo.dormantLabel')}</span>}
                           {s.status === 'TRIAL' && <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 font-bold text-[10px] border border-blue-500/20">{t('sellerModerationTable.statusTrial')}</span>}
+                          {s.status === 'EXPIRED' && <span className="px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold text-[10px] border border-rose-500/25">{t('adminMarketplace.quotasPromo.expiredLabel')}</span>}
                           {s.status === 'ACTIVE' && <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 font-bold text-[10px] border border-emerald-500/20">{t('sellerModerationTable.statusActive')}</span>}
                           {s.status === 'SUSPENDED' && <span className="px-2 py-0.5 rounded-full bg-destructive/10 text-destructive font-bold text-[10px] border border-destructive/20">{t('sellerModerationTable.statusSuspended')}</span>}
                           {s.status === 'REJECTED' && <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-[10px] border border-slate-300 dark:border-slate-700">{t('sellerModerationTable.statusRejected')}</span>}
@@ -1463,6 +1711,15 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                               {t('sellerModerationTable.unsuspendBtn')}
                             </button>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => openOverrideModal(s)}
+                            className="px-2 py-1 rounded-lg border border-violet-500/35 text-violet-600 dark:text-violet-300 font-bold hover:bg-violet-500/10 cursor-pointer inline-flex items-center gap-1"
+                            title={t('adminMarketplace.quotasPromo.overrideModalTitle')}
+                          >
+                            <SlidersHorizontal className="w-3 h-3" />
+                            <span>{t('adminMarketplace.quotasPromo.overrideProducts')}</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => setTrustDrawerSeller(s)}
@@ -2656,6 +2913,26 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </div>
       )}
 
+      {/* Tab: Promo Extensions Audit Log (Lazy-Loaded) */}
+      {activeTab === 'promo_extensions' && (
+        <Suspense
+          fallback={
+            <div className="p-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <Loader2 className="w-4 h-4 animate-spin text-violet-500" aria-hidden="true" />
+              <span>{t('common.loading')}</span>
+            </div>
+          }
+        >
+          <AdminPromoExtensionsPanel
+            getAdminHeaders={getAdminHeaders}
+            onShowToast={showToast}
+            onSellerUpdated={() => {
+              void fetchSellers();
+            }}
+          />
+        </Suspense>
+      )}
+
       {/* Tab 7: Cấu Hình Hạn Mức & Giai Đoạn 2 (Lazy-split 4-group panel with dirty tracking & sticky save bar) */}
       {activeTab === 'config' && (
         <Suspense
@@ -3298,6 +3575,163 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         defaultModule="PRODUCT_MOD"
         getAdminHeaders={getAdminHeaders}
       />
+
+      {/* Modal: Per-Shop Quota & Expiry Override (Rule 9 Light/Dark Explicit) */}
+      {overrideTargetSeller && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md p-5 shadow-2xl space-y-4 text-slate-900 dark:text-white">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
+                <span>{t('adminMarketplace.quotasPromo.overrideModalTitle')}</span>
+              </h3>
+              <button
+                type="button"
+                disabled={savingOverride}
+                onClick={() => setOverrideTargetSeller(null)}
+                aria-label={t('common.close')}
+                className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
+              <div className="font-bold">{overrideTargetSeller.name}</div>
+              <div className="text-slate-500 dark:text-slate-400">
+                /{overrideTargetSeller.slug} · {overrideTargetSeller.status}
+              </div>
+            </div>
+
+            <form onSubmit={(e) => void handleSaveSellerOverride(e)} className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="override-max-products" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.overrideProducts')}
+                  </label>
+                  <input
+                    id="override-max-products"
+                    type="number"
+                    min={0}
+                    max={10000}
+                    value={overrideProductsInput}
+                    onChange={(e) => setOverrideProductsInput(e.target.value)}
+                    placeholder="—"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="override-max-images" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.overrideImages')}
+                  </label>
+                  <input
+                    id="override-max-images"
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={overrideImagesInput}
+                    onChange={(e) => setOverrideImagesInput(e.target.value)}
+                    placeholder="—"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                  />
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={overrideSetUnlimited}
+                  onChange={(e) => setOverrideSetUnlimited(e.target.checked)}
+                  className="w-4 h-4 rounded accent-violet-600"
+                />
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  {t('adminMarketplace.quotasPromo.overrideSetUnlimited')}
+                </span>
+              </label>
+
+              {!overrideSetUnlimited && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="override-extend-days" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                      {t('adminMarketplace.quotasPromo.overrideExtendDays')}
+                    </label>
+                    <input
+                      id="override-extend-days"
+                      type="number"
+                      min={-365}
+                      max={365}
+                      value={overrideExtendDaysInput}
+                      onChange={(e) => setOverrideExtendDaysInput(e.target.value)}
+                      placeholder="+7"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="override-expires-at" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                      {t('adminMarketplace.quotasPromo.expiryCol')}
+                    </label>
+                    <input
+                      id="override-expires-at"
+                      type="datetime-local"
+                      value={overrideExpiresAtInput}
+                      onChange={(e) => setOverrideExpiresAtInput(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:border-violet-500"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <label className="flex items-center gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={overrideUnbanPromo}
+                    onChange={(e) => setOverrideUnbanPromo(e.target.checked)}
+                    className="w-4 h-4 rounded accent-emerald-600"
+                  />
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.overrideUnbanPromo')}
+                  </span>
+                </label>
+                <label className="flex items-center gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={overrideResetStrikes}
+                    onChange={(e) => setOverrideResetStrikes(e.target.checked)}
+                    className="w-4 h-4 rounded accent-violet-600"
+                  />
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {t('adminMarketplace.quotasPromo.overrideResetStrikes')}
+                  </span>
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={savingOverride}
+                  onClick={() => setOverrideTargetSeller(null)}
+                  className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  {t('common.cancel')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingOverride}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {savingOverride && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{t('adminMarketplace.quotasPromo.overrideSaveBtn')}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

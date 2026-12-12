@@ -93,6 +93,11 @@ export const SellerPortalSidebar: React.FC<SellerPortalSidebarProps> = ({
           labelKey: 'sellerPortal.sidebar.dashboard',
           icon: LayoutDashboard,
         },
+        {
+          id: 'promo_extension',
+          labelKey: 'sellerPortal.sidebar.promoExtension',
+          icon: Sparkles,
+        },
       ],
     },
     {
