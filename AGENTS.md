@@ -21,6 +21,7 @@ Trước khi sửa bất kỳ file nào trong dự án `c:\4 Antigravity all\47 
 
 ### 6 & 18. Tự Động Triển Khai & Push Báo Cáo Khi Kiểm Thử Đạt Chuẩn
 - Khi kiểm thử & build code sản xuất đạt chuẩn: tự động triển khai đồng thời `universal-mall-shop` và `admin-universal-mall` qua gói đã xác minh (`scripts/deploy-all.mjs`), tạo/cập nhật báo cáo `docs/bao_cao_<slug>_<dd_mm>.md` và `git push origin main` mà không dừng hỏi lại.
+- **Chốt phiên bản mới**: Mỗi khi người dùng yêu cầu **"chốt bản mới"**, bắt buộc dùng lệnh `npm run release -- [patch|minor|major] "Mô tả bản cập nhật"` trên working tree sạch để tăng `version`, tạo commit `chore(release): 47-web vX.Y.Z`, gắn annotated tag `vX.Y.Z` và đẩy lên GitHub kích hoạt thông báo phát hành.
 
 ### 7. Dữ Liệu Thử Tạm Thời & Xóa Sạch Tức Thì (`finally` Cleanup)
 - Được phép tạo dữ liệu thử gắn tiền tố `__TEST_VERIFY__` / `test_verify_`, nhưng **BẮT BUỘC** xóa sạch ngay trong khối `finally` (kể cả khi PASS hay FAIL) và xác nhận **0 bản ghi thử tồn dư** trước khi báo cáo.

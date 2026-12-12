@@ -22,3 +22,7 @@ description: Quy chuẩn bắt buộc khi chạy kiểm chứng phát hành 8 c�
 - Ở máy cục bộ: `CLOUDFLARE_API_TOKEN` trong env chỉ dùng cho `wrangler deploy -c wrangler.queue.toml` / Queues; khi chạy D1 remote hoặc `deploy:all` cho Pages, gỡ biến `CLOUDFLARE_API_TOKEN` trong tiến trình con để dùng phiên Wrangler OAuth (`d1:write` + `pages:write`).
 - Mọi script Node gọi `fetch` tới Cloudflare Pages trên Windows bắt buộc gọi `dns.setDefaultResultOrder('ipv4first')` kèm `AbortSignal.timeout(...)` để tránh treo kết nối IPv6.
 - Mọi tập lệnh SQL nhiều câu chạy qua Wrangler CLI phải đưa vào file tạm và gọi `wrangler d1 execute --file=...` (tách riêng bước đọc JSON xác minh schema sau khi chạy file).
+
+### 4. Quy Trình Chốt Phiên Bản Mới (`npm run release`)
+- Khi người dùng yêu cầu **"chốt bản mới"**, chạy `npm run release -- [patch|minor|major] "Mô tả bản cập nhật"` từ nhánh `main` với working tree sạch hoàn toàn.
+- Script tự động tăng `version` trong `package.json` & `package-lock.json`, tạo commit `chore(release): 47-web vX.Y.Z` (**không** gắn `[skip ci]`), tạo annotated tag `vX.Y.Z` và đẩy `main` + tag lên `origin` để kích hoạt `.github/workflows/gemini-release-notify.yml`.

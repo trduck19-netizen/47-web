@@ -110,6 +110,7 @@
     "deploy:admin": "npm run build -- --require-clean && npm run d1:migrate-verify:deploy && wrangler pages deploy dist --project-name=admin-universal-mall --branch=main",
     "deploy:queue": "wrangler deploy --config wrangler.queue.toml",
     "deploy:all": "node scripts/deploy-all.mjs",
+    "release": "node scripts/release.mjs",
     "test:auth-admin-reset": "node --import tsx --test scripts/tests/test_admin_reset_password.ts",
     "test:cart-risk-browser": "node scripts/tests/test_cart_risk_browser.mjs",
     "test:cart-risk-endpoint": "node --import tsx scripts/tests/test_cart_shop_risk_endpoint.ts"

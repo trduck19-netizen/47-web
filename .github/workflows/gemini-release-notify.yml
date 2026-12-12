@@ -1,0 +1,433 @@
+name: Gemini Release Notify
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag_or_ref:
+        description: 'Tag hoặc commit ref tùy chọn để đối chiếu và chạy kiểm thử (mặc định: HEAD)'
+        required: false
+        default: 'HEAD'
+        type: string
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: gemini-release-notify-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  notify-release:
+    name: Build Release Notes & Notify Tracker Issue
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository with full history and tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate Release, Compare Diff & Notify @trduck19-netizen
+        uses: actions/github-script@v7
+        env:
+          INPUT_TAG_OR_REF: ${{ inputs.tag_or_ref }}
+        with:
+          script: |
+            const { execFileSync } = require('node:child_process');
+
+            const TRACKER_LABEL = 'gemini-release-tracker';
+            const TRACKER_TITLE = '[47-web] Nhật ký phiên bản mới & thông báo tự động';
+            const EMPTY_TREE_SHA = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+            const MAX_COMMENT_CHARS = 58000;
+            const MAX_RELEASE_CHARS = 110000;
+
+            function git(args, allowFail = false) {
+              try {
+                return execFileSync('git', args, {
+                  encoding: 'utf8',
+                  maxBuffer: 32 * 1024 * 1024,
+                  stdio: ['ignore', 'pipe', 'pipe'],
+                }).trimEnd();
+              } catch (err) {
+                if (allowFail) return '';
+                throw err;
+              }
+            }
+
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const repoUrl = `https://github.com/${owner}/${repo}`;
+            const isTagPush = context.eventName === 'push' && String(context.ref || '').startsWith('refs/tags/v');
+
+            let targetRef = 'HEAD';
+            let vNew = '';
+            if (isTagPush) {
+              vNew = String(context.ref).slice('refs/tags/'.length);
+              targetRef = vNew;
+            } else {
+              const rawRef = String(process.env.INPUT_TAG_OR_REF || 'HEAD').trim() || 'HEAD';
+              git(['rev-parse', '--verify', `${rawRef}^{commit}`]);
+              targetRef = rawRef;
+              const isExistingTag = Boolean(git(['rev-parse', '--verify', '-q', `refs/tags/${rawRef}`], true));
+              if (isExistingTag || /^v\d+\.\d+\.\d+/i.test(rawRef)) {
+                vNew = rawRef;
+              } else {
+                const pkgRaw = git(['show', `${targetRef}:package.json`], true);
+                let pkgVer = '0.0.0';
+                if (pkgRaw) {
+                  try {
+                    pkgVer = String(JSON.parse(pkgRaw).version || '0.0.0').trim();
+                  } catch {}
+                }
+                vNew = pkgVer.startsWith('v') ? pkgVer : `v${pkgVer}`;
+              }
+            }
+
+            const targetSha = git(['rev-parse', `${targetRef}^{commit}`]);
+            const targetShortSha = targetSha.slice(0, 8);
+
+            const mergedTags = git(['tag', '--merged', targetSha, '--list', 'v*', '--sort=-v:refname'], true)
+              .split(/\r?\n/)
+              .map((s) => s.trim())
+              .filter(Boolean);
+            const vPrev = mergedTags.find((t) => t !== vNew) || '';
+
+            let rawLog = '';
+            let rawDiff = '';
+            let compareUrl = '';
+            let rangeLabel = '';
+
+            if (vPrev) {
+              rawLog = git(['log', '--format=%H%x1f%h%x1f%s%x1f%an%x1f%ad', '--date=short', `${vPrev}..${targetSha}`], true);
+              if (!rawLog) {
+                rawLog = git(['log', '-n', '1', '--format=%H%x1f%h%x1f%s%x1f%an%x1f%ad', '--date=short', targetSha], true);
+              }
+              rawDiff = git(['diff', '--name-status', `${vPrev}..${targetSha}`], true);
+              const endRef = isTagPush ? vNew : targetShortSha;
+              compareUrl = `${repoUrl}/compare/${encodeURIComponent(vPrev)}...${encodeURIComponent(endRef)}`;
+              rangeLabel = `\`${vPrev}...${endRef}\``;
+            } else {
+              rawLog = git(['log', '-n', '15', '--format=%H%x1f%h%x1f%s%x1f%an%x1f%ad', '--date=short', targetSha], true);
+              const lines = rawLog ? rawLog.split(/\r?\n/).filter(Boolean) : [];
+              const oldestLine = lines[lines.length - 1] || '';
+              const oldestSha = oldestLine.split('\x1f')[0] || targetSha;
+              const parentSha = git(['rev-parse', '--verify', '-q', `${oldestSha}^`], true);
+              const baseSha = parentSha || EMPTY_TREE_SHA;
+              rawDiff = git(['diff', '--name-status', `${baseSha}..${targetSha}`], true);
+              const endRef = isTagPush ? vNew : targetShortSha;
+              compareUrl = parentSha
+                ? `${repoUrl}/compare/${parentSha.slice(0, 8)}...${encodeURIComponent(endRef)}`
+                : `${repoUrl}/commits/${encodeURIComponent(endRef)}`;
+              rangeLabel = `${lines.length} commit gần nhất (chưa có tag v* trước đó)`;
+            }
+
+            const commits = (rawLog ? rawLog.split(/\r?\n/).filter(Boolean) : []).map((line) => {
+              const [sha = '', shortSha = '', subject = '', author = '', date = ''] = line.split('\x1f');
+              return { sha, shortSha, subject, author, date };
+            });
+
+            const addedFiles = [];
+            const modifiedFiles = [];
+            const deletedFiles = [];
+            const allChangedPaths = [];
+
+            for (const line of rawDiff ? rawDiff.split(/\r?\n/).filter(Boolean) : []) {
+              const parts = line.split('\t');
+              const code = (parts[0] || '').trim();
+              if (!code) continue;
+              if (code.startsWith('A')) {
+                const file = parts[1] || '';
+                if (file) {
+                  addedFiles.push(file);
+                  allChangedPaths.push(file);
+                }
+              } else if (code.startsWith('D')) {
+                const file = parts[1] || '';
+                if (file) {
+                  deletedFiles.push(file);
+                  allChangedPaths.push(file);
+                }
+              } else if (code.startsWith('R') || code.startsWith('C')) {
+                const fromFile = parts[1] || '';
+                const toFile = parts[2] || '';
+                if (toFile) {
+                  modifiedFiles.push(`${fromFile} -> ${toFile} (${code})`);
+                  allChangedPaths.push(toFile);
+                }
+              } else {
+                const file = parts[1] || '';
+                if (file) {
+                  modifiedFiles.push(file);
+                  allChangedPaths.push(file);
+                }
+              }
+            }
+
+            const SENSITIVE_RULES = [
+              {
+                key: 'workers',
+                label: 'Cloudflare Workers / Pages Edge (`functions/`, `workers/`)',
+                re: /^(?:functions|workers)\//i,
+              },
+              {
+                key: 'payments',
+                label: 'Luồng thanh toán (SePay, Crypto, Alipay, MoMo, Ví/Escrow/Settlement)',
+                re: /(?:sepay|crypto|alipay|momo|pay-core|wallet|escrow|settlement|billing|voucher|checkout|webhooks?)/i,
+              },
+              {
+                key: 'auth',
+                label: 'Xác thực & Phân quyền (Auth, RBAC, Turnstile, API Keys, Security)',
+                re: /(?:auth|rbac|turnstile|api[-_]?key|security|session|admin\/|mission_service|ssrf|csrf|csp|headers)/i,
+              },
+              {
+                key: 'd1',
+                label: 'Migration Cloudflare D1 SQLite & Schema',
+                re: /(?:migrations\/|schema\/|d1_prod_schema|\.sql$)/i,
+              },
+              {
+                key: 'i18n',
+                label: 'Từ điển đa ngôn ngữ i18n (`src/locales/`, `i18n` checks)',
+                re: /(?:src\/locales\/|i18n|locale-parity)/i,
+              },
+            ];
+
+            const sensitiveHits = [];
+            for (const rule of SENSITIVE_RULES) {
+              const matched = allChangedPaths.filter((p) => rule.re.test(p));
+              if (matched.length > 0) {
+                sensitiveHits.push({ label: rule.label, files: matched });
+              }
+            }
+
+            const tagObjType = git(['cat-file', '-t', `refs/tags/${vNew}`], true).trim();
+            const tagNote =
+              tagObjType === 'tag' ? git(['for-each-ref', '--format=%(contents)', `refs/tags/${vNew}`], true).trim() : '';
+
+            function formatCommitLines(list) {
+              if (list.length === 0) return '- *(Không có commit mới trong dải so sánh)*';
+              return list
+                .map((c) => `- [\`${c.shortSha}\`](${repoUrl}/commit/${c.sha}) ${c.subject} — *${c.author}* (${c.date})`)
+                .join('\n');
+            }
+
+            function formatSensitiveSection() {
+              if (sensitiveHits.length === 0) {
+                return '- Không phát hiện thay đổi trong 5 vùng nhạy cảm (`functions/`, thanh toán, xác thực/phân quyền, migration D1, i18n).';
+              }
+              return sensitiveHits
+                .map((hit) => {
+                  const preview = hit.files.slice(0, 12).map((f) => `\`${f}\``).join(', ');
+                  const extra = hit.files.length > 12 ? ` *(+${hit.files.length - 12} tệp khác)*` : '';
+                  return `- ⚠️ **${hit.label}** (${hit.files.length} tệp): ${preview}${extra}`;
+                })
+                .join('\n');
+            }
+
+            function formatFileListBlock(maxChars) {
+              const sections = [
+                { title: `Added (${addedFiles.length})`, items: addedFiles },
+                { title: `Modified / Renamed (${modifiedFiles.length})`, items: modifiedFiles },
+                { title: `Deleted (${deletedFiles.length})`, items: deletedFiles },
+              ];
+              const blocks = [];
+              let used = 0;
+              let truncated = 0;
+
+              for (const sec of sections) {
+                if (sec.items.length === 0) continue;
+                const header = `#### ${sec.title}\n`;
+                const lines = [];
+                for (const item of sec.items) {
+                  const line = `- \`${item}\`\n`;
+                  if (used + header.length + line.length > maxChars) {
+                    truncated += 1;
+                    continue;
+                  }
+                  lines.push(line);
+                  used += line.length;
+                }
+                if (lines.length > 0) {
+                  used += header.length;
+                  blocks.push(header + lines.join(''));
+                }
+              }
+
+              if (blocks.length === 0 && allChangedPaths.length === 0) {
+                return '*(Không có tệp thay đổi trong dải so sánh)*';
+              }
+              let out = blocks.join('\n');
+              if (truncated > 0) {
+                out += `\n> *Còn ${truncated} tệp nữa đã rút gọn theo giới hạn độ dài — xem trọn vẹn tại [Compare Diff](${compareUrl}).*`;
+              }
+              return out;
+            }
+
+            let releaseUrl = '';
+            const releaseNoteHeader = tagNote ? `### Ghi chú phát hành\n${tagNote}\n\n` : '';
+            const releaseBodyPrefix = [
+              `## ${repo} — Phiên bản \`${vNew}\``,
+              '',
+              `- **Phiên bản trước:** ${vPrev ? `\`${vPrev}\`` : '*(Tag đầu tiên)*'}`,
+              `- **Phạm vi đối chiếu:** ${rangeLabel}`,
+              `- **Compare Diff:** ${compareUrl}`,
+              `- **Commit đầu phát hành:** [\`${targetShortSha}\`](${repoUrl}/commit/${targetSha})`,
+              '',
+              releaseNoteHeader + `### Cảnh báo vùng nhạy cảm (${sensitiveHits.length}/5 nhóm chạm tới)`,
+              formatSensitiveSection(),
+              '',
+              `### Danh sách Commit (${commits.length})`,
+              formatCommitLines(commits),
+              '',
+              `### Danh sách tệp thay đổi (Thêm: ${addedFiles.length} | Sửa/Đổi tên: ${modifiedFiles.length} | Xóa: ${deletedFiles.length})`,
+              '',
+            ].join('\n');
+
+            const releaseBody =
+              releaseBodyPrefix +
+              formatFileListBlock(Math.max(4000, MAX_RELEASE_CHARS - releaseBodyPrefix.length - 500));
+
+            if (isTagPush) {
+              let existingReleaseId = null;
+              try {
+                const existing = await github.rest.repos.getReleaseByTag({ owner, repo, tag: vNew });
+                existingReleaseId = existing.data.id;
+              } catch (err) {
+                if (err.status !== 404) throw err;
+              }
+
+              if (existingReleaseId) {
+                const updated = await github.rest.repos.updateRelease({
+                  owner,
+                  repo,
+                  release_id: existingReleaseId,
+                  name: `${repo} ${vNew}`,
+                  body: releaseBody,
+                  draft: false,
+                  prerelease: false,
+                });
+                releaseUrl = updated.data.html_url;
+              } else {
+                const created = await github.rest.repos.createRelease({
+                  owner,
+                  repo,
+                  tag_name: vNew,
+                  name: `${repo} ${vNew}`,
+                  body: releaseBody,
+                  draft: false,
+                  prerelease: false,
+                });
+                releaseUrl = created.data.html_url;
+              }
+            } else {
+              try {
+                const rel = await github.rest.repos.getReleaseByTag({ owner, repo, tag: vNew });
+                releaseUrl = rel.data.html_url;
+              } catch {}
+            }
+
+            try {
+              await github.rest.issues.getLabel({ owner, repo, name: TRACKER_LABEL });
+            } catch (err) {
+              if (err.status === 404) {
+                await github.rest.issues.createLabel({
+                  owner,
+                  repo,
+                  name: TRACKER_LABEL,
+                  color: '0e8a16',
+                  description: 'Single tracker issue for 47-web release notifications',
+                });
+              } else {
+                throw err;
+              }
+            }
+
+            const openIssues = await github.rest.issues.listForRepo({
+              owner,
+              repo,
+              labels: TRACKER_LABEL,
+              state: 'open',
+              sort: 'created',
+              direction: 'asc',
+              per_page: 20,
+            });
+
+            let trackerIssue = openIssues.data[0];
+            if (!trackerIssue) {
+              const createdIssue = await github.rest.issues.create({
+                owner,
+                repo,
+                title: TRACKER_TITLE,
+                body: [
+                  `Issue tổng hợp duy nhất thông báo các đợt chốt phiên bản mới của \`${owner}/${repo}\` để kích hoạt bộ lọc Gmail tự động cho Gemini review.`,
+                  '',
+                  `- Repository: ${repoUrl}`,
+                  '- Chỉ phát thông báo khi chốt tag phiên bản `v*` (hoặc chạy kiểm thử thủ công `workflow_dispatch`).',
+                ].join('\n'),
+                labels: [TRACKER_LABEL],
+              });
+              trackerIssue = createdIssue.data;
+            }
+
+            const tagMarker = `<!-- gemini-release-notify:tag=${vNew} -->`;
+            const marker = isTagPush
+              ? tagMarker
+              : `<!-- gemini-release-notify:dispatch=${vNew}:${targetShortSha} -->`;
+
+            if (isTagPush) {
+              const existingComments = await github.paginate(github.rest.issues.listComments, {
+                owner,
+                repo,
+                issue_number: trackerIssue.number,
+                per_page: 100,
+              });
+              if (existingComments.some((c) => typeof c.body === 'string' && c.body.includes(tagMarker))) {
+                core.info(`Release notification for ${vNew} already exists on issue #${trackerIssue.number}; skipping duplicate comment.`);
+                return;
+              }
+            }
+
+            const modeText = isTagPush
+              ? 'Phát hành phiên bản chính thức (`push tag`)'
+              : `Kiểm thử thông báo phát hành (\`workflow_dispatch\` trên \`${targetRef}\`)`;
+
+            const commentPrefix = [
+              marker,
+              `@${owner} — Thông báo chốt phiên bản mới cho **${repo}** (\`${vNew}\`)`,
+              '',
+              `- **Loại sự kiện:** ${modeText}`,
+              `- **Phiên bản mới:** \`${vNew}\``,
+              `- **Phiên bản liền trước:** ${vPrev ? `\`${vPrev}\`` : '*(Chưa có tag v* trước đó — lấy tối đa 15 commit gần nhất)*'}`,
+              `- **Phạm vi đối chiếu:** ${rangeLabel}`,
+              `- **Compare Diff:** ${compareUrl}`,
+              `- **Commit đích:** ${repoUrl}/commit/${targetSha}`,
+              releaseUrl ? `- **GitHub Release:** ${releaseUrl}` : `- **GitHub Release:** *(Chỉ tạo tự động khi push tag \`v*\`)*`,
+              '',
+              tagNote ? `### Ghi chú chốt bản\n${tagNote}\n` : '',
+              `### Cảnh báo vùng nhạy cảm (${sensitiveHits.length}/5 nhóm)`,
+              formatSensitiveSection(),
+              '',
+              `### Tổng hợp Commit (${commits.length})`,
+              formatCommitLines(commits),
+              '',
+              `### Danh sách tệp thay đổi (Thêm: ${addedFiles.length} | Sửa/Đổi tên: ${modifiedFiles.length} | Xóa: ${deletedFiles.length})`,
+              '',
+            ]
+              .filter((v) => v !== null && v !== undefined)
+              .join('\n');
+
+            const remainingChars = Math.max(2000, MAX_COMMENT_CHARS - commentPrefix.length - 500);
+            const commentBody = commentPrefix + formatFileListBlock(remainingChars);
+
+            const posted = await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number: trackerIssue.number,
+              body: commentBody,
+            });
+
+            core.info(`Posted release summary to ${posted.data.html_url}`);
