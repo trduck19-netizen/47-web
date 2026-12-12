@@ -1,0 +1,206 @@
+LIVE_GEO_IP_CURL_PROBES sha=521633e utc=2026-12-12T12:53:00.258Z
+--- [root_html_geo] exit=0 ---
+HTTP/1.1 302 Found
+Date: Sat, 12 Dec 2026 12:53:00 GMT
+Connection: keep-alive
+Location: https://universal-mall-shop.pages.dev/vi/
+Cache-Control: private, no-store
+Vary: CF-IPCountry, Cookie
+X-Build-Id: 521633e
+X-Build-Time: 2026-12-12T12:51:18.061Z
+X-Geo-Lang-Detected: vi
+X-Version: 1.0.0-521633e
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=dEDi3bmWkRIgLnd0P7eCfzzKdkxMnc3K122jpwDotb%2FGqZ%2FnPTkL7Shx64WOkw2BqiY5b8huKuX%2Fv0z85zJxw2A3I8YA8MvoXoTp2mqR8yw2%2B5Neawp%2F3AztrNJ51j%2FVFZxWBrS%2FqZf9jbTGtvsrnaNyyEzNTdwEkfUpVw%3D%3D"}]}
+Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+Server: cloudflare
+CF-RAY: a68cde974b5f088f-HKG
+alt-svc: h3=":443"; ma=86400
+--- [root_cookie_en] exit=0 ---
+HTTP/1.1 200 OK
+Date: Sat, 12 Dec 2026 12:53:01 GMT
+Content-Type: text/html; charset=utf-8
+Content-Length: 18490
+Connection: keep-alive
+CF-Ray: a68cde99efd7105d-HKG
+CF-Cache-Status: HIT
+Accept-Ranges: bytes
+Age: 23
+Cache-Control: public, max-age=60, s-maxage=300
+Content-Language: en-US
+Last-Modified: Sat, 12 Dec 2026 12:52:37 GMT
+Server: cloudflare
+Strict-Transport-Security: max-age=31536000
+Vary: CF-IPCountry, Cookie
+CDN-Cache-Control: no-store
+Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com https://api.dicebear.com; frame-src 'self' https://challenges.cloudflare.com https://accounts.google.com https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev; object-src 'none'; base-uri 'self'; frame-ancestors 'none';
+Cross-Origin-Opener-Policy: same-origin-allow-popups
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+Referrer-Policy: strict-origin-when-cross-origin
+Server-Timing: edge;dur=16.0, cache;desc="HIT"
+X-Build-Id: 521633e
+X-Build-Time: 2026-12-12T12:51:18.061Z
+X-Catalog-Epoch: 1796997392903_2yy6
+X-Content-Type-Options: nosniff
+X-Edge-Cache: HIT
+X-Frame-Options: DENY
+X-Version: 1.0.0-521633e
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=otAkMeFR0Q8WCGnJWvjllU%2BvOQjwZwLUkRhftB27GBAqH0tx5hpu28zliw6w0w8q3gPg6egdcG7AWq7jQSmo7Lu5LvCYpNG8vpS19Abv4OTD%2BDBjIKPRtZyyW2VHYQghRgD0zidj424xg9hfJuRAMTKP66KYlH4fPg67JA%3D%3D"}]}
+Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+alt-svc: h3=":443"; ma=86400
+--- [vi_root] exit=0 ---
+HTTP/1.1 200 OK
+Date: Sat, 12 Dec 2026 12:53:02 GMT
+Content-Type: text/html; charset=utf-8
+Content-Length: 17479
+Connection: keep-alive
+CF-Ray: a68cdea128e949e4-HKG
+CF-Cache-Status: HIT
+Accept-Ranges: bytes
+Age: 25
+Cache-Control: public, max-age=60, s-maxage=300
+Content-Language: vi-VN
+Last-Modified: Sat, 12 Dec 2026 12:52:37 GMT
+Server: cloudflare
+Strict-Transport-Security: max-age=31536000
+Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com https://api.dicebear.com; frame-src 'self' https://challenges.cloudflare.com https://accounts.google.com https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev; object-src 'none'; base-uri 'self'; frame-ancestors 'none';
+Cross-Origin-Opener-Policy: same-origin-allow-popups
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+Referrer-Policy: strict-origin-when-cross-origin
+Server-Timing: edge;dur=13.0, cache;desc="HIT"
+X-Build-Id: 521633e
+X-Build-Time: 2026-12-12T12:51:18.061Z
+X-Catalog-Epoch: 1796997392903_2yy6
+X-Content-Type-Options: nosniff
+X-Edge-Cache: HIT
+X-Frame-Options: DENY
+X-Version: 1.0.0-521633e
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=58FXYYv%2BlDXenhgJUEf%2B%2Bt1J%2BTySIAFcxqkT6SsCo1JxEhhnFo9HBps5M5Il6UFbdjSh%2FRgVeQtKSXPYK%2FY3yb%2FqiV%2FohPG5NHTHWa0F39aScUGxkxdFcbmzs3XRJkbnmvRdzhaDrRsR1Ii2i0Ez9Kw0gq%2FEDyQwqkaZkg%3D%3D"}]}
+Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+alt-svc: h3=":443"; ma=86400
+--- [vi_store] exit=0 ---
+HTTP/1.1 200 OK
+Date: Sat, 12 Dec 2026 12:53:02 GMT
+Content-Type: text/html; charset=utf-8
+Connection: keep-alive
+CF-Cache-Status: MISS
+Cache-Control: public, max-age=0, must-revalidate
+Content-Language: vi-VN
+Strict-Transport-Security: max-age=31536000
+CDN-Cache-Control: no-store
+Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com https://api.dicebear.com; frame-src 'self' https://challenges.cloudflare.com https://accounts.google.com https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev; object-src 'none'; base-uri 'self'; frame-ancestors 'none';
+Cross-Origin-Opener-Policy: same-origin-allow-popups
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+Referrer-Policy: strict-origin-when-cross-origin
+Server-Timing: edge;dur=19.0, cache;desc="MISS"
+X-Build-Id: 521633e
+X-Build-Time: 2026-12-12T12:51:18.061Z
+X-Catalog-Epoch: 1796997392903_2yy6
+X-Content-Type-Options: nosniff
+X-Edge-Cache: MISS
+X-Frame-Options: DENY
+X-Version: 1.0.0-521633e
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=fEQEqJ%2FUxWRIB7URrQ3tNsvAhqJfIj6Nzm1CtBpEEgVbzSTE2L4nmbVkbOqA7fZd1kUtEkCcVCJ9JOYz%2BQIWca79NQ3mASXEC6%2BSyRNGZwtPcfAEQMfxkmSPYmqbNxkogik6CuAUVtpYOIg%2F%2Bud8HuW16BQ85kaigWXdxg%3D%3D"}]}
+Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+Server: cloudflare
+CF-RAY: a68cdea4ca507231-HKG
+alt-svc: h3=":443"; ma=86400
+--- [en_root] exit=0 ---
+HTTP/1.1 200 OK
+Date: Sat, 12 Dec 2026 12:53:03 GMT
+Content-Type: text/html; charset=utf-8
+Content-Length: 16328
+Connection: keep-alive
+CF-Ray: a68cdea6299049e4-HKG
+CF-Cache-Status: HIT
+Accept-Ranges: bytes
+Age: 26
+Cache-Control: public, max-age=60, s-maxage=300
+Content-Language: en-US
+Last-Modified: Sat, 12 Dec 2026 12:52:36 GMT
+Server: cloudflare
+Strict-Transport-Security: max-age=31536000
+Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com https://api.dicebear.com; frame-src 'self' https://challenges.cloudflare.com https://accounts.google.com https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev; object-src 'none'; base-uri 'self'; frame-ancestors 'none';
+Cross-Origin-Opener-Policy: same-origin-allow-popups
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+Referrer-Policy: strict-origin-when-cross-origin
+Server-Timing: edge;dur=13.0, cache;desc="HIT"
+X-Build-Id: 521633e
+X-Build-Time: 2026-12-12T12:51:18.061Z
+X-Catalog-Epoch: 1796997392903_2yy6
+X-Content-Type-Options: nosniff
+X-Edge-Cache: HIT
+X-Frame-Options: DENY
+X-Version: 1.0.0-521633e
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=Ut4W5oeqqqV0GWkpoLq2iyDdH0TCAdZ48OuIlXhyopZRYnep%2FQ%2B2w4dMqBRHcZGD38mSelFcTqfitF9o5NJ%2FCAQ%2BWV9yMGnbi3mEODrGz0yOsuGo8AFwxVSS3eIgCuNaYXrgPzUOihrCOXdm846UEzrCRk9jqbx6u7qAcA%3D%3D"}]}
+Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+alt-svc: h3=":443"; ma=86400
+--- [seller_root] exit=0 ---
+HTTP/1.1 200 OK
+Date: Sat, 12 Dec 2026 12:53:03 GMT
+Content-Type: text/html; charset=utf-8
+Connection: keep-alive
+CF-Cache-Status: MISS
+Cache-Control: public, max-age=0, must-revalidate
+Content-Language: en-US
+Strict-Transport-Security: max-age=31536000
+Vary: CF-IPCountry, Cookie
+CDN-Cache-Control: no-store
+Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com https://api.dicebear.com; frame-src 'self' https://challenges.cloudflare.com https://accounts.google.com https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev; object-src 'none'; base-uri 'self'; frame-ancestors 'none';
+Cross-Origin-Opener-Policy: same-origin-allow-popups
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+Referrer-Policy: strict-origin-when-cross-origin
+Server-Timing: edge;dur=21.0, cache;desc="MISS"
+X-Build-Id: 521633e
+X-Build-Time: 2026-12-12T12:51:18.061Z
+X-Catalog-Epoch: 1796997392903_2yy6
+X-Content-Type-Options: nosniff
+X-Edge-Cache: MISS
+X-Frame-Options: DENY
+X-Version: 1.0.0-521633e
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=LHSJNe3njm4akChnfvUk5h%2B1RF%2BxePlnbjyEFePOCooTnPE%2FryvgIntam%2BgVWBDgSB2QwlEcV6UOg4whXZf%2BHosMcJYcZ8wn6XI6%2B%2FBzk9OayQy0KtHQz2wIQq5BfLj5mDfeYvFT9YXWiyGsysWiwg%3D%3D"}]}
+Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+Server: cloudflare
+CF-RAY: a68cdea88f427d31-HKG
+alt-svc: h3=":443"; ma=86400
+--- [vi_seller] exit=0 ---
+HTTP/1.1 200 OK
+Date: Sat, 12 Dec 2026 12:53:06 GMT
+Content-Type: text/html; charset=utf-8
+Connection: keep-alive
+CF-Cache-Status: MISS
+Cache-Control: public, max-age=0, must-revalidate
+Content-Language: vi-VN
+Strict-Transport-Security: max-age=31536000
+CDN-Cache-Control: no-store
+Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com https://api.dicebear.com; frame-src 'self' https://challenges.cloudflare.com https://accounts.google.com https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev; object-src 'none'; base-uri 'self'; frame-ancestors 'none';
+Cross-Origin-Opener-Policy: same-origin-allow-popups
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+Referrer-Policy: strict-origin-when-cross-origin
+Server-Timing: edge;dur=25.0, cache;desc="MISS"
+X-Build-Id: 521633e
+X-Build-Time: 2026-12-12T12:51:18.061Z
+X-Catalog-Epoch: 1796997392903_2yy6
+X-Content-Type-Options: nosniff
+X-Edge-Cache: MISS
+X-Frame-Options: DENY
+X-Version: 1.0.0-521633e
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=CkJsMN4YLS4yZfp3FnsOwLFFIxK8a7S8nLBVZrtKd7SkrKjqau%2FuNTELtMMfTSzNEpN9VMQWt4WitFnxnVDQCC6qzCAbdHvP%2BCIacsW2JrVmm7LQQ9QflbGydldF%2B7ZQx9wk7LM7qhWgkhzHMavpkGJ3PizdvtPm8IBGyQ%3D%3D"}]}
+Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+Server: cloudflare
+CF-RAY: a68cdebb8d4a7a6b-HKG
+alt-svc: h3=":443"; ma=86400
+--- [admin_root] exit=0 ---
+HTTP/1.1 302 Found
+Date: Sat, 12 Dec 2026 12:53:07 GMT
+Connection: keep-alive
+Location: https://admin-universal-mall.pages.dev/admin
+Cache-Control: no-store
+X-Build-Id: 521633e
+X-Build-Time: 2026-12-12T12:51:18.061Z
+X-Robots-Tag: noindex, nofollow
+X-Version: 1.0.0-521633e
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=R5Fe%2FkgIusfjZEiNSIlUhFDQPLW77fOc33UOROm7JkKmncQM2OH4pp%2B3fhHlZevzACvbz%2Fp1woyvoJRIIDjTMpU60z7G0MstifYCQ49zwNZ0iGcySEcXB%2FVsZXHg1FKyz%2BjXKa1BUV8tOWAzr1sgYKw%3D"}]}
+Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+Server: cloudflare
+CF-RAY: a68cdebfbd75e5d4-HKG
+alt-svc: h3=":443"; ma=86400

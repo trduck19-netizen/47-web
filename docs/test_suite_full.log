@@ -1,6 +1,6 @@
 
 > universal-commerce-platform@1.0.0 test
-> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:shipping-carriers && npm run test:master-api-key && npm run test:risk-retry-hook && npm run test:cart-risk-endpoint && npm run test:post-2460494-sepay-cart && npm run test:post-2460494-auth-csp && npm run test:post-2460494-ui-polish && npm run test:pr1-security && npm run test:pr2-d1-ci && npm run test:pr3-business-ui && npm run test:hau-kiem-a3f59aa && npm run test:hau-kiem-66dfb63 && npm run test:peer-market && npm run test:cf-audit-p0-p1 && npm run test:terms-page && npm run test:footer-policy-pages && npm run test:moit-policies && npm run test:sponsored-slots && npm run test:post-audit-2981b5b && npm run test:post-audit-3aa639a && npm run test:post-fb59add-digital && npm run test:ui-sync-admin && npm run test:post-84465ed-handoff && npm run test:post-4b4e86c-handoff && npm run test:post-a199188-handoff && npm run test:post-387393f-handoff && npm run test:post-5b082f0-handoff && npm run test:post-075637c-cart && npm run test:post-65e387c-refund-shipping && npm run test:post-46b68df-cart-audit && npm run test:post-3b6b28c-adversarial && npm run test:post-d700151-open-items && npm run test:wave1-fixes && npm run test:post-1a98cec && npm run test:seller-telegram-bot && npm run test:post-dc76f1f-8-fixes && npm run test:post-210a396-wave2 && npm run test:guardrails && npm run test:admin-user-api-rbac && npm run test:6lang && npm run test:post-55979bb-closure && npm run test:ai-guardrails-w1 && npm run test:ai-wave2 && npm run test:post-802e12b && npm run test:deal-hunter && npm run test:seller-auto-approve && npm run test:d1-billing-kill-switch && npm run test:sync-ratelimit-health && npm run test:shopee-ui-facelift && npm run test:google-oauth-fail-closed && npm run test:wave1-business-logic && npm run test:wave2-business-logic && npm run test:wave3-business-logic && npm run test:wave4-business-logic && npm run test:seller-quotas-promo && npm run test:platform-wallet-golive && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
+> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:shipping-carriers && npm run test:master-api-key && npm run test:risk-retry-hook && npm run test:cart-risk-endpoint && npm run test:post-2460494-sepay-cart && npm run test:post-2460494-auth-csp && npm run test:post-2460494-ui-polish && npm run test:pr1-security && npm run test:pr2-d1-ci && npm run test:pr3-business-ui && npm run test:hau-kiem-a3f59aa && npm run test:hau-kiem-66dfb63 && npm run test:peer-market && npm run test:cf-audit-p0-p1 && npm run test:terms-page && npm run test:footer-policy-pages && npm run test:moit-policies && npm run test:sponsored-slots && npm run test:post-audit-2981b5b && npm run test:post-audit-3aa639a && npm run test:post-fb59add-digital && npm run test:ui-sync-admin && npm run test:post-84465ed-handoff && npm run test:post-4b4e86c-handoff && npm run test:post-a199188-handoff && npm run test:post-387393f-handoff && npm run test:post-5b082f0-handoff && npm run test:post-075637c-cart && npm run test:post-65e387c-refund-shipping && npm run test:post-46b68df-cart-audit && npm run test:post-3b6b28c-adversarial && npm run test:post-d700151-open-items && npm run test:wave1-fixes && npm run test:post-1a98cec && npm run test:seller-telegram-bot && npm run test:post-dc76f1f-8-fixes && npm run test:post-210a396-wave2 && npm run test:guardrails && npm run test:admin-user-api-rbac && npm run test:6lang && npm run test:post-55979bb-closure && npm run test:ai-guardrails-w1 && npm run test:ai-wave2 && npm run test:post-802e12b && npm run test:deal-hunter && npm run test:seller-auto-approve && npm run test:d1-billing-kill-switch && npm run test:sync-ratelimit-health && npm run test:shopee-ui-facelift && npm run test:google-oauth-fail-closed && npm run test:wave1-business-logic && npm run test:wave2-business-logic && npm run test:wave3-business-logic && npm run test:wave4-business-logic && npm run test:seller-quotas-promo && npm run test:platform-wallet-golive && npm run test:digital-en-geo && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
 
 
 > universal-commerce-platform@1.0.0 test:icons
@@ -233,7 +233,7 @@ Brand Identity Sync Suite: 12/12 PASSED, 0 FAILED
 > node --import tsx scripts/tests/test_multi_industry_seller_10_images.ts
 
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
-PASS multi_industry_9_categories_and_max_10_images
+PASS multi_industry_11_categories_digital_first_and_max_10_images
 PASS upload_10_distinct_webp_images_succeeds
 PASS sha256_dedup_reuses_existing_asset_url
 PASS get_product_media_serves_immutable_webp_binary
@@ -567,13 +567,13 @@ SUMMARY: 32/32 checks passed.
 > node --import tsx --test scripts/tests/test_admin_reset_password.ts
 
 ▶ admin password reset and storefront login with shared configuration
-  ✔ requires admin authorization, a non-empty string password and configured pepper (21.8614ms)
-  ✔ reports no successful write for an absent member (0.5254ms)
-  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.8771ms)
-  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (16.485ms)
-  ✔ only authorized operators see no-store deployment fingerprints (8.5587ms)
-  ✔ new member bootstrap still accepts its configured initial credentials (28.1474ms)
-✔ admin password reset and storefront login with shared configuration (110.8274ms)
+  ✔ requires admin authorization, a non-empty string password and configured pepper (21.341ms)
+  ✔ reports no successful write for an absent member (0.5188ms)
+  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.6357ms)
+  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (16.2252ms)
+  ✔ only authorized operators see no-store deployment fingerprints (8.6318ms)
+  ✔ new member bootstrap still accepts its configured initial credentials (29.5038ms)
+✔ admin password reset and storefront login with shared configuration (111.4313ms)
 ℹ tests 7
 ℹ suites 0
 ℹ pass 7
@@ -581,7 +581,7 @@ SUMMARY: 32/32 checks passed.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 395.2461
+ℹ duration_ms 435.3206
 
 > universal-commerce-platform@1.0.0 test:scam-risk
 > node --import tsx scripts/tests/test_scam_risk_dot1.ts
@@ -1272,7 +1272,7 @@ Summary: 5 passed, 0 failed
   ✅ [2] R54.2 [§7(b)]: DIRECT_MOMO/DIRECT_SEPAY affiliate release is atomic, rolls back on fault, converges on retry, prevents deadlock & guards pending/DISPUTED
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
   ✅ [3] R54.3 [§8(f)]: PATCH /api/shipping/:id rollback + 409 CAS, webhook heal 500, and order_shipping_service lease_persist_failed
-  ✅ [4] R54.4 [§1(b)]: LanguageContext prevents VI->EN auto-jump on /, /quang-cao, /dieu-khoan, /chinh-sach-* and stops passive storage writes
+  ✅ [4] R54.4 [§1(b)]: LanguageContext enforces URL-first EN default on unprefixed routes, VI on /vi/*, EN on /en/* and stops passive storage writes
   ✅ [5] R54.5 [§6(a)]: fetchShopRiskBatches populates per-seller keys for instant 0-HTTP single-seller hits
   ✅ [6] R54.6 [§8(a), §5, §6(b), §4]: No hardcoded 277, lazy crawler_sources.json, Rev badge separated, margin & KNOWN_ISSUES counters
 
@@ -1301,7 +1301,7 @@ Summary: 5 passed, 0 failed
 
 
 === Suite #56: Post-1a98cec Audit Remediation (§1–§8) ===
-  ✅ [1] P1.1 [§1(a)]: Unprefixed URLs always init VI and auto-clean legacy pine_language="en" in storage
+  ✅ [1] P1.1 [§1(a)]: Unprefixed URLs always init EN passively without mutating storage, while /vi/* & ?lang=vi select VI
   ✅ [2] P1.2 [§2]: findSimilarProducts excludes self, ranks matches, handles 2-item & 1-item catalogs, and wires all 4 entry points
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
   ✅ [3] P1.3 [§3]: GET /api/admin/wallets/transactions returns D1 member balances & fails closed 500 on D1 error
@@ -1819,10 +1819,21 @@ ALL 7 WAVE 3 SUITE #74 CHECKS PASSED!
 
 🎉 ALL 10 CHECKS PASSED IN test_platform_wallet_kill_switch_and_golive.ts!
 
+> universal-commerce-platform@1.0.0 test:digital-en-geo
+> node --import tsx scripts/tests/test_digital_subsections_en_default_geo_ip.ts
+
+=== Suite #78: Digital-First Subsections, EN Default, VI at #4 & Edge Geo-IP ===
+  PASS: B1: DEFAULT_LANGUAGE is en, ACTIVE_LANGUAGES puts vi at index 3, URL helpers & Admin/Seller/Bot follow EN->VI
+  PASS: B2: Real worker.fetch Geo-IP redirects 11 countries before cfCache.match without cache poisoning
+  PASS: B3: Cookie override, crawler/legal/non-HTML exclusions, /vi/* & /en/* SSR hreflang x-default=/ & sitemap
+  PASS: B4: Digital-first 8 shortcuts, 6 categories, formal shortcut_digital_deals, digital Hero & 5 digital seller industries
+  PASS: B5: All 6 locales include new digital keys without VI leaks, and index.html boots EN with root x-default
+ALL SUITE #78 DIGITAL SUBSECTIONS + EN DEFAULT + GEO-IP TESTS PASSED (5/5)
+
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-12T10:36:59.534Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-12T12:49:27.906Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -1849,7 +1860,7 @@ Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
 > node scripts/tests/e2e_wrangler_trust_visual.mjs
 
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-12T10:37:14.715Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-12T12:49:43.013Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -2034,7 +2045,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:638:19)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:605:3)
-[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797071701383
+[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797079647482
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
@@ -2205,7 +2216,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
   errcode: 1,
   errstr: 'SQL logic error'
 }
-[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797071713930_dac568d10495b728 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
+[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797079660008_dfd792ac37d8ce52 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_03 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
 [DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwr_m4_03 WATCH_NOTIFY_BATCH_AND_VERIFY_READ_FAILED SQLITE_BUSY: raw_internal_stack_should_not_leak_write
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_01 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
@@ -2253,5 +2264,5 @@ Error initializing AdminDataService: ReferenceError: localStorage is not defined
     at async main (<CLEAN_WORKTREE>\scripts\tests\test_platform_wallet_kill_switch_and_golive.ts:1203:3)
 
 ---
-VERIFIED_SHA=76b0e21 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T10:34:13.720Z FINISHED_AT=2026-12-12T10:37:38.245Z
+VERIFIED_SHA=521633e DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T12:46:39.998Z FINISHED_AT=2026-12-12T12:50:05.982Z
 FULL_SUITE_EXIT=0

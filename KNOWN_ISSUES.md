@@ -37,7 +37,13 @@
 
 ---
 
-## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-424 → ISSUE-405)
+## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-425 → ISSUE-406)
+
+### ISSUE-425: Storefront Digital-First, Tiếng Anh Mặc Định + Edge Geo-IP (`CF-IPCountry`), `vi` Tại `#4` & 3 Điểm Kiểm Toán Hydration/Seller (`9b1ce09` → `521633e`, Mục 593) (12/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Edge Geo-IP PHẢI chạy trước `cfCache.match` và đặt `Cache-Control: private, no-store` trên `302` (`functions/services/geo_language_service.ts`, `functions/_worker.ts`)*: Nếu kiểm tra `CF-IPCountry` hoặc `pine_lang_pref` sau `cfCache.match`, Edge Cache tại PoP sẽ trả bản EN/VI đóng băng nhầm cho quốc gia khác. Phải bỏ qua bot/crawler (`UniversalMall-PolicyLinkVerifier`), non-HTML, `/api|/admin|/seller`, slug pháp lý gốc và gắn `Vary: CF-IPCountry, Cookie` trên phản hồi gốc không tiền tố; mở rộng `html_security_headers.ts` cho `/vi/gian-hang/`.
+  2. *`LanguageSeoHead.tsx` đồng bộ tuyệt đối `SEO_HREFLANG_CODES` & `buildLanguageSeoUrls()` với Edge SSR*: Không ghép `'vi'` cứng vào `[DEFAULT_LANGUAGE, ...NON_DEFAULT_ACTIVE_CODES]` (sẽ trùng `vi` và rớt `hreflang="en"` khi hydration ghi đè DOM). Phải giữ `en` + `x-default` trỏ về đường dẫn gốc không tiền tố, `/vi|zh|th|lo|ru` có tiền tố `/${code}`, và bảo toàn `canonical` `/en/*` chỉ khi URL thực sự đang ở `/en/*`.
+  3. *`SellerProductEditorModal.tsx` & `UniversalMallView.tsx` đồng nhất mặc định hàng số khi `SELLER_INDUSTRY_OPTIONS[0]` là `'software_ai'`*: Khởi tạo `industryId`, `useEffect` reset và `handleSelectIndustry` đều qua helper chung `resolveDefaultFulfillmentModeForIndustry()` (`physical -> SHIPPING`, `digital -> MANUAL_SERVICE`), tránh gửi nhầm `product_type: 'physical'` và trường cân nặng; đồng thời ánh xạ fallback tên icon Lucide (`Cpu`, `KeyRound`, `Ticket`) qua `CATEGORY_EMOJI_FALLBACK` để không lộ chữ thô khi `localStorage` còn cấu hình cũ.
 
 ### ISSUE-424: Công Tắc Ví Sàn Fail-Closed (`0090`), Thứ Tự Auth Trước Feature Gate (`pay-debt`/`seller-link`), Đồng Bộ SSR `__WCG_FEATURES__`, Chặn Admin Turnstile Bypass (`login.ts`), Hợp Nhất `email_service.ts` & Giảm `_worker.js -710 KB` (`e6a5fa7` → `76b0e21`, Mục 592) (12/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
@@ -155,12 +161,6 @@
   2. *Admin KPI tài chính (`DashboardModule` & `WalletModule`) cấm rơi về cache local hay trộn endpoint thứ hai*: Cả 2 màn hình phải đọc duy nhất `GET /api/admin/wallets/transactions` (`data-wallet-source="d1.wallets.transactions"`, kèm `summary.sepayReceivedVnd` lọc theo email thành viên khớp `summaryConditions`/`summaryParams`), giữ rõ cảnh báo `· lỗi đồng bộ`/`· sync error` khi refresh thất bại thay vì im lặng hiện số cũ từ localStorage.
   3. *Deep-link `?pkg=` & `tStatic()` đa ngôn ngữ*: Cần `prefetchShopRisk` có timeout giới hạn + đối chiếu `findMatchingPackage` không phân biệt hoa-thường + bảo toàn `fetchedDetail` qua `prevFetchedProductIdRef` để nút `"Thêm vào giỏ"` mở khóa ngay không cần bấm lại ô gói; `tStatic()` trong `LanguageContext.tsx` phải đọc URL-first (`window.location?.pathname`) trước `<html lang>` (kèm guard an toàn cho mock Node thiếu `window.location`) để toast dịch vụ ngoài React không rò tiếng Việt ở `/en/`.
   4. *Kiểm thử `Escape` đóng 2 dialog xếp chồng trong CDP*: `AccessibleModalShell.tsx` có chốt debounce `120ms` chống `CloseWatcher` đóng lan từ dialog con sang dialog cha; mọi script E2E/CDP gửi 2 phím `Escape` liên tiếp phải chèn `delay >= 200ms` giữa 2 lần bấm.
-
-### ISSUE-405: Gian Hàng Bot Telegram Seller (`dc76f1f`, Mục 567) — `html_security_headers.ts` Ghi Đè `public/_headers` Trên Response Từ Edge Worker, Tách `locale-vi`/`locale-en` Giữ `index < 650 KB`, Hợp Đồng `HOLD` Gộp (`fee_core = 0`) & Khóa `DELETE` Khi `admin_locked` (08/12/2026)
-- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
-  1. *Edge Worker `functions/services/html_security_headers.ts` ghi đè `public/_headers` cho mọi phản hồi `text/html`*: Khi mở ngoại lệ CSP cho Telegram Web Mini App (`/gian-hang/*`, `/en/gian-hang/*`), nếu chỉ sửa `public/_headers` thì live vẫn trả `X-Frame-Options: DENY` và `frame-ancestors 'none'` từ `attachBuildHeaders` → `applyHtmlSecurityHeaders`. **Quy chuẩn bắt buộc**: Mọi ngoại lệ `frame-ancestors` theo route PHẢI cập nhật đồng bộ cả `functions/services/html_security_headers.ts` (khóa `!isAdminHost` để miền `admin-universal-mall.pages.dev` luôn giữ `DENY` trên mọi đường dẫn) lẫn `public/_headers` và kiểm chứng bằng live probe HTTP.
-  2. *Tách `locale-vi` & `locale-en` thành `manualChunks` riêng trong `vite.config.ts` khi từ điển song ngữ vượt `5.000` khóa*: Khi bổ sung `186` khóa i18n cho Seller Bot + Admin Console (`5,157` khóa), chunk `index-*.js` chạm `665.93 KB > 650 KB` kích chặn Lean Guard Check 6.2. Tách `src/locales/vi.json` → `locale-vi` (`247.54 kB`) và `src/locales/en.json` → `locale-en` (`243.40 kB`) đưa `index-*.js` xuống `140.59 kB` với `> 500 kB` dư địa.
-  3. *Hợp đồng Escrow `HOLD` gộp & bảo toàn `admin_locked` trên Bot Telegram*: Thanh toán Ví Core trong Bot (`seller_telegram_bot_service.ts`) PHẢI giữ `seller_orders.fee_core = 0` và ghi bút toán `seller_ledger (HOLD)` theo tổng gộp `price_core` (khớp `pay-core.ts`/`escrow_service.ts`), kiểm `quotedPrice` chống đổi giá giữa 2 bước xác nhận, thoát HTML cho lời chào `/start` tùy chỉnh, chống đếm trùng thống kê bằng `delivery_notify_status <> 'SENT'`, và chặn cả `DELETE /api/seller/telegram-bot` (`403 BOT_ADMIN_LOCKED`) khi bot đang bị Admin khóa nóng.
 
 ---
 
