@@ -12,13 +12,13 @@ const BCP47_LOCALE_MAP: Record<string, string> = {
   ru: 'ru-RU',
 };
 
-function resolveBaseLanguage(language: string = 'vi'): string {
-  const base = String(language || 'vi').trim().toLowerCase().split(/[-_]/)[0];
-  return base in BCP47_LOCALE_MAP ? base : 'vi';
+function resolveBaseLanguage(language: string = 'en'): string {
+  const base = String(language || 'en').trim().toLowerCase().split(/[-_]/)[0];
+  return base in BCP47_LOCALE_MAP ? base : 'en';
 }
 
-export function resolveBcp47Locale(language: string = 'vi'): string {
-  return BCP47_LOCALE_MAP[resolveBaseLanguage(language)] || 'vi-VN';
+export function resolveBcp47Locale(language: string = 'en'): string {
+  return BCP47_LOCALE_MAP[resolveBaseLanguage(language)] || 'en-US';
 }
 
 /**
@@ -26,10 +26,10 @@ export function resolveBcp47Locale(language: string = 'vi'): string {
  * - Tiếng Việt: "20.000đ"
  * - Các ngôn ngữ quốc tế (en, zh, lo, th, ru): "VND 20,000" (theo dấu phân cách chuẩn BCP-47)
  */
-export function formatCurrency(amount: number | undefined | null, language: string = 'vi'): string {
+export function formatCurrency(amount: number | undefined | null, language: string = 'en'): string {
   const val = typeof amount === 'number' && !isNaN(amount) ? amount : 0;
   const baseLang = resolveBaseLanguage(language);
-  const bcp47 = BCP47_LOCALE_MAP[baseLang] || 'vi-VN';
+  const bcp47 = BCP47_LOCALE_MAP[baseLang] || 'en-US';
 
   if (baseLang !== 'vi') {
     const formatted = new Intl.NumberFormat(bcp47, {
@@ -52,7 +52,7 @@ export function formatCurrency(amount: number | undefined | null, language: stri
  */
 export function formatDateTime(
   dateInput: string | number | Date | null | undefined,
-  language: string = 'vi',
+  language: string = 'en',
   options?: {
     showTimezone?: boolean;
     includeTime?: boolean;
@@ -64,7 +64,7 @@ export function formatDateTime(
   if (isNaN(date.getTime())) return String(dateInput);
 
   const baseLang = resolveBaseLanguage(language);
-  const bcp47 = BCP47_LOCALE_MAP[baseLang] || 'vi-VN';
+  const bcp47 = BCP47_LOCALE_MAP[baseLang] || 'en-US';
   const showTz = options?.showTimezone ?? true;
   const includeTime = options?.includeTime ?? true;
 
@@ -119,7 +119,7 @@ export function formatDateTime(
 /**
  * Định dạng số nguyên có dấu phân cách theo chuẩn BCP-47
  */
-export function formatNumber(num: number | undefined | null, language: string = 'vi'): string {
+export function formatNumber(num: number | undefined | null, language: string = 'en'): string {
   const val = typeof num === 'number' && !isNaN(num) ? num : 0;
   const bcp47 = resolveBcp47Locale(language);
   return new Intl.NumberFormat(bcp47).format(val);

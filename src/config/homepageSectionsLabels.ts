@@ -107,6 +107,22 @@ export const HOMEPAGE_SECTIONS_VI_LOCALE = {
         name: 'Bảo hộ 48h / 168h',
         description: 'Lối tắt mở chính sách bảo hộ Ví Core: 48 giờ cho hàng số và 168 giờ cho hàng vật lý.',
       },
+      shortcut_digital_deals: {
+        name: 'Ưu Đãi Số',
+        description: 'Lối tắt lọc nhanh kho ưu đãi sản phẩm số giao mã tự động 0s.',
+      },
+      shortcut_deal_hunter: {
+        name: 'Săn Giá Link',
+        description: 'Lối tắt mở công cụ săn giá và so sánh ưu đãi đa nền tảng.',
+      },
+      shortcut_telegram_bot: {
+        name: 'Bot Mua Nhanh',
+        description: 'Lối tắt mở hướng dẫn kết nối và mua hàng tự động qua Bot Telegram 24/7.',
+      },
+      shortcut_open_shop: {
+        name: 'Mở Shop 0đ',
+        description: 'Lối tắt truy cập Kênh Người Bán để mở gian hàng số miễn phí.',
+      },
       shortcut_vietqr_topup: {
         name: 'Nạp VietQR',
         description: 'Lối tắt mở cửa sổ nạp tiền tự động qua mã VietQR chuẩn ngân hàng.',
@@ -130,6 +146,18 @@ export const HOMEPAGE_SECTIONS_VI_LOCALE = {
       cat_all: {
         name: 'Tất Cả',
         description: 'Tab hiển thị toàn bộ các sản phẩm thuộc mọi ngành hàng trên sàn.',
+      },
+      cat_software_ai: {
+        name: 'Phần Mềm & AI',
+        description: 'Tab lọc phần mềm bản quyền, công cụ AI và gói SaaS.',
+      },
+      cat_accounts_keys: {
+        name: 'Tài Khoản & Key',
+        description: 'Tab lọc tài khoản nâng cấp và mã key kích hoạt bản quyền.',
+      },
+      cat_evouchers: {
+        name: 'Thẻ Quà & Voucher',
+        description: 'Tab lọc e-voucher, thẻ quà tặng và vé dịch vụ điện tử.',
       },
       cat_fashion: {
         name: 'Thời Trang & Phụ Kiện',
@@ -261,6 +289,22 @@ export const HOMEPAGE_SECTIONS_EN_LOCALE = {
         name: '48h / 168h Protection',
         description: 'Shortcut to Core Wallet escrow policy: 48h for digital goods and 168h for physical parcels.',
       },
+      shortcut_digital_deals: {
+        name: 'Digital Deals',
+        description: 'Quick shortcut filtering instant 0s digital product deals.',
+      },
+      shortcut_deal_hunter: {
+        name: 'Price Hunter',
+        description: 'Quick shortcut to multi-platform deal and link price hunter.',
+      },
+      shortcut_telegram_bot: {
+        name: 'Telegram Bot',
+        description: 'Quick shortcut to 24/7 automated shopping via Telegram Bot.',
+      },
+      shortcut_open_shop: {
+        name: 'Open Free Shop',
+        description: 'Quick shortcut to Seller Center to launch a free digital storefront.',
+      },
       shortcut_vietqr_topup: {
         name: 'VietQR Topup',
         description: 'Quick shortcut to bank transfer topup via standard VietQR.',
@@ -284,6 +328,18 @@ export const HOMEPAGE_SECTIONS_EN_LOCALE = {
       cat_all: {
         name: 'All Categories',
         description: 'Category tab displaying all products across all mall industries.',
+      },
+      cat_software_ai: {
+        name: 'Software & AI',
+        description: 'Filter tab for licensed software, AI tools, and SaaS plans.',
+      },
+      cat_accounts_keys: {
+        name: 'Accounts & Keys',
+        description: 'Filter tab for premium accounts and official license keys.',
+      },
+      cat_evouchers: {
+        name: 'E-Vouchers & Cards',
+        description: 'Filter tab for e-vouchers, gift cards, and digital tickets.',
       },
       cat_fashion: {
         name: 'Fashion & Accessories',

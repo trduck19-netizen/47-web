@@ -27,6 +27,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLangPrefix } from '../../i18n/storefrontMultilangText';
 import { useBrand } from '../../context/BrandContext';
 import { AccessibleModalShell } from '../../components/ui/AccessibleModalShell';
 import { useModalEscape } from '../../hooks/useModalEscape';
@@ -1055,7 +1056,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
 
           <div className="flex items-center gap-2 shrink-0">
             <a
-              href={isEn ? '/en/san-gia' : '/san-gia'}
+              href={`${getStorefrontLangPrefix(language)}/san-gia`}
               target="_blank"
               rel="noopener noreferrer"
               className="px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 inline-flex items-center gap-1.5"

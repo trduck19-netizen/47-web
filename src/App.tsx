@@ -10,6 +10,7 @@ import { CyberLoader } from './components/CyberLoader';
 import { ToastContainer, type ToastMessage } from './components/Toast';
 import { LanguageSeoHead } from './components/seo/LanguageSeoHead';
 import { detectExplicitLanguageFromUrl, useLanguage } from './context/LanguageContext';
+import { DEFAULT_LANGUAGE } from './i18n/config';
 import { useBrand } from './context/BrandContext';
 import { BRAND_UPDATED_EVENT, getActivePlatformWalletEnabled } from './utils/brandRuntime';
 import { homepageSectionsService } from './services/homepageSectionsService';
@@ -56,7 +57,7 @@ import { cartService } from './services/cartService';
 import type { GameItem, StoreProduct, UserProfile, GiveawayCampaign, UtilityProduct, ProductPackageVariant, UpcomingGame } from './types/game';
 import { groupStoreProductsByGame, getProductPackages } from './utils/productPackageUtils';
 
-// Admin & Seller Portal chỉ hỗ trợ VI/EN: chuẩn hóa sớm /{zh,lo,th,ru}/admin* → /en/admin*, /{zh,lo,th,ru}/{seller,ban-hang,seller-center}* → /en/seller* (giữ search + hash)
+// Admin & Seller Portal chỉ hỗ trợ EN/VI: chuẩn hóa sớm /{zh,lo,th,ru}/admin* → /admin*, /{zh,lo,th,ru}/{seller,ban-hang,seller-center}* → /seller* (giữ search + hash)
 canonicalizeExtraLangPortalUrl();
 
 export interface SharePayload {
@@ -110,8 +111,8 @@ const withLangPrefix = (cleanPathInput: string, langOrIsEn: string | boolean): s
       ? langOrIsEn
         ? 'en'
         : 'vi'
-      : String(langOrIsEn || 'vi').toLowerCase();
-  if (!langCode || langCode === 'vi' || !/^(en|zh|lo|th|ru)$/.test(langCode)) {
+      : String(langOrIsEn || DEFAULT_LANGUAGE).toLowerCase();
+  if (!langCode || langCode === 'en' || !/^(vi|zh|lo|th|ru)$/.test(langCode)) {
     return cleanPath;
   }
   return cleanPath === '/' ? `/${langCode}/` : `/${langCode}${cleanPath}`;
@@ -1088,7 +1089,7 @@ export const App: React.FC = () => {
       case 'policy-restrictions':
         return withLangPrefix('/dieu-kien-han-che-cung-cap', language);
       case 'sponsored-ads':
-        return language === 'vi' ? '/quang-cao' : withLangPrefix('/ads', language);
+        return language === 'vi' ? withLangPrefix('/quang-cao', 'vi') : withLangPrefix('/ads', language);
       case 'news':
       case 'giveaways':
       case 'utilities':
@@ -1185,7 +1186,7 @@ export const App: React.FC = () => {
 
     // Never clobber a browser Back/Forward popped URL with a stale language prefix before LanguageContext finishes syncing
     const urlDerivedLang =
-      detectExplicitLanguageFromUrl(window.location.pathname, window.location.search) || 'vi';
+      detectExplicitLanguageFromUrl(window.location.pathname, window.location.search) || DEFAULT_LANGUAGE;
     if (urlDerivedLang !== language) return;
 
     const cleanCurPath = stripLangPrefix(window.location.pathname);
@@ -1393,7 +1394,7 @@ export const App: React.FC = () => {
       const cleanPathLower = cleanPath.toLowerCase();
       const hash = window.location.hash.toLowerCase();
       const host = window.location.hostname.toLowerCase();
-      const popLang = detectExplicitLanguageFromUrl(rawPath, window.location.search) || 'vi';
+      const popLang = detectExplicitLanguageFromUrl(rawPath, window.location.search) || DEFAULT_LANGUAGE;
 
       // Always close checkout & similar modals when popping history so no orphaned overlay remains
       setCheckoutProduct(null);
@@ -1403,7 +1404,7 @@ export const App: React.FC = () => {
       // 0. Dedicated Seller Portal or Admin domain/route
       const isAdminDomain = host.includes('admin-universal-mall') || host.startsWith('admin.');
       const isAdminPath = path.startsWith('/admin') || path.startsWith('/en/admin') || path.startsWith('/vi/admin') || isExtraLangAdminPathname(path);
-      // /{zh,lo,th,ru}/admin|seller* → replaceState /en/admin|/en/seller* (no-op cho mọi đường dẫn khác)
+      // /{zh,lo,th,ru}/admin|seller* → replaceState /admin|/seller* (no-op cho mọi đường dẫn khác)
       canonicalizeExtraLangPortalUrl();
       if (!isAdminDomain && isSellerPortalPathname(path)) {
         setSelectedProduct(null);
@@ -1934,10 +1935,10 @@ export const App: React.FC = () => {
       >
         <AdminApp
           onBackToClient={() => {
-            const isEn = language === 'en' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/en'));
+            const isVi = language === 'vi' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/vi'));
             const host = typeof window !== 'undefined' ? window.location.hostname : '';
             if (host.includes('admin-universal-mall')) {
-              const target = isEn ? 'https://universal-mall-shop.pages.dev/en/' : 'https://universal-mall-shop.pages.dev/';
+              const target = isVi ? 'https://universal-mall-shop.pages.dev/vi/' : 'https://universal-mall-shop.pages.dev/';
               const newWin = window.open(target, '_blank');
               if (!newWin || newWin.closed || typeof newWin.closed === 'undefined') {
                 window.location.href = target;
@@ -1945,13 +1946,13 @@ export const App: React.FC = () => {
               return;
             }
             if (host.includes('admin-universal-mall') || host.startsWith('admin.')) {
-              const target = isEn ? 'https://universal-mall-shop.pages.dev/en/' : 'https://universal-mall-shop.pages.dev/';
+              const target = isVi ? 'https://universal-mall-shop.pages.dev/vi/' : 'https://universal-mall-shop.pages.dev/';
               const newWin = window.open(target, '_blank');
               if (!newWin || newWin.closed || typeof newWin.closed === 'undefined') {
                 window.location.href = target;
               }
             } else {
-              const targetPath = isEn ? '/en/' : '/';
+              const targetPath = isVi ? '/vi/' : '/';
               if (
                 window.location.pathname.toLowerCase().startsWith('/admin') ||
                 window.location.pathname.toLowerCase().startsWith('/en/admin') ||

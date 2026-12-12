@@ -860,7 +860,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <span className="text-xs text-muted-foreground leading-tight">
                   {t('authStrict.k56')}
                   <a
-                    href={language === 'vi' ? '/dieu-khoan' : language === 'en' ? '/en/dieu-khoan' : `${getStorefrontLangPrefix(language)}/dieu-khoan`}
+                    href={`${getStorefrontLangPrefix(language)}/dieu-khoan`}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}

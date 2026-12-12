@@ -762,17 +762,30 @@
       "side2Desc": "เครดิตยอดคงเหลือกระเป๋าสตางค์แบบเรียลไทม์ 24/7",
       "prevSlide": "สไลด์ก่อนหน้า",
       "nextSlide": "สไลด์ถัดไป",
-      "escrowRewrite48h168h": "คุ้มครองกระเป๋า Core 48h สินค้าดิจิทัลและ 168h สินค้าจริง"
+      "escrowRewrite48h168h": "คุ้มครองกระเป๋า Core 48h สินค้าดิจิทัลและ 168h สินค้าจริง",
+      "digitalSlide2Badge": "⚡ คลังโค้ดดิจิทัล 0 วิ & ประกัน",
+      "digitalSlide2Title": "ส่งโค้ดอัตโนมัติ 0 วิ & ดูแลตรง",
+      "digitalSlide2Desc": "รับรหัสดิจิทัลทันทีผ่าน SePay และ MoMo โดยตรง • ประกันโค้ดโปร่งใส พร้อมช่วยเหลือ 24/7",
+      "digitalSide1Badge": "คลังโค้ด 0 วิ",
+      "digitalSide1Title": "ส่งโค้ด 0 วิ & ประกัน",
+      "digitalSide1Desc": "อัตโนมัติ 0 วิ • รับประกันโค้ด",
+      "digitalSide2Badge": "เปิดร้าน 0 ค่าแรกเข้า",
+      "digitalSide2Title": "รับเงินตรง SePay / MoMo",
+      "digitalSide2Desc": "ขายสินค้าดิจิทัล • รับเงินทันที"
     },
     "services": {
       "instantDelivery": "0 วินาทีทันที",
       "courierShipping": "จัดส่งพัสดุ",
       "protection168h": "คุ้มครอง 48/168 ชม.",
+      "digitalWarranty": "ประกันโค้ด",
       "vietqrTopup": "VietQR เติมเงิน",
       "luckyWheel": "วงล้อนำโชค",
       "vouchers": "บัตรกำนัล",
       "support247": "ช่วยเหลือ 24/7",
-      "digitalDeals": "ข้อเสนอดิจิทัล"
+      "digitalDeals": "ข้อเสนอดิจิทัล",
+      "dealHunter": "เช็กราคาดีล",
+      "telegramBot": "บอทซื้อด่วน",
+      "openShop": "เปิดร้านฟรี"
     },
     "paginationSummary": "หน้า {page} / {totalPages} • แพ็กเกจทั้งหมด {total}",
     "paginationSummary_singular": "หน้า {page} / {totalPages} • แพ็กเกจทั้งหมด {total}",
@@ -787,6 +800,9 @@
       "sortNewest": "ใหม่ล่าสุด",
       "sortPopular": "ขายดีที่สุด",
       "all": "ทั้งหมด",
+      "software_ai": "ซอฟต์แวร์ & AI",
+      "accounts_keys": "บัญชี & คีย์แท้",
+      "evouchers": "คูปอง & บัตรขวัญ",
       "fashion": "แฟชั่นและเครื่องประดับ",
       "beauty": "ความงามและเครื่องสำอาง",
       "tech": "อุปกรณ์ดิจิทัลและเทคโนโลยี",
@@ -1419,6 +1435,22 @@
         "name": "การป้องกัน 48 ชม. / 168 ชม",
         "description": "ทางลัดไปยัง Core นโยบายเอสโครว์กระเป๋าเงิน: 48 ชม. สำหรับสินค้าดิจิทัล และ 168 ชม. สำหรับพัสดุจริง"
       },
+      "shortcut_digital_deals": {
+        "name": "ดีลดิจิทัล",
+        "description": "กรองดีลสินค้าดิจิทัลส่งโค้ดอัตโนมัติ 0 วิ"
+      },
+      "shortcut_deal_hunter": {
+        "name": "เช็กราคาดีล",
+        "description": "เปิดเครื่องมือเทียบราคาและลิงก์ดีลหลายแพลตฟอร์ม"
+      },
+      "shortcut_telegram_bot": {
+        "name": "บอทซื้อด่วน",
+        "description": "เชื่อมต่อบอท Telegram ซื้ออัตโนมัติ 24/7"
+      },
+      "shortcut_open_shop": {
+        "name": "เปิดร้านฟรี",
+        "description": "เปิดร้านค้าดิจิทัลฟรีในศูนย์ผู้ขาย"
+      },
       "shortcut_vietqr_topup": {
         "name": "VietQR เติมเงิน",
         "description": "ทางลัดด่วนสู่การเติมเงินด้วยการโอนเงินผ่านธนาคารผ่านมาตรฐาน VietQR"
@@ -1442,6 +1474,18 @@
       "cat_all": {
         "name": "หมวดหมู่ทั้งหมด",
         "description": "แท็บหมวดหมู่ที่แสดงผลิตภัณฑ์ทั้งหมดในทุกอุตสาหกรรมห้างสรรพสินค้า"
+      },
+      "cat_software_ai": {
+        "name": "ซอฟต์แวร์ & AI",
+        "description": "กรองซอฟต์แวร์ลิขสิทธิ์ เครื่องมือ AI และ SaaS"
+      },
+      "cat_accounts_keys": {
+        "name": "บัญชี & คีย์แท้",
+        "description": "กรองบัญชีพรีเมียมและคีย์ลิขสิทธิ์แท้"
+      },
+      "cat_evouchers": {
+        "name": "คูปอง & บัตรขวัญ",
+        "description": "กรองอีวอยเชอร์ บัตรของขวัญ และตั๋วดิจิทัล"
       },
       "cat_fashion": {
         "name": "แฟชั่นและเครื่องประดับ",
@@ -6128,6 +6172,8 @@
     "unsuspendBtn": "ยกเลิกการระงับ"
   },
   "sellerIndustries": {
+    "software_ai": "ซอฟต์แวร์ AI และเครื่องมือ SaaS",
+    "accounts_keys": "บัญชีพรีเมียมและคีย์ลิขสิทธิ์",
     "fashion": "แฟชั่นและเครื่องประดับ",
     "beauty": "ความงามและการดูแลส่วนบุคคล",
     "tech": "อุปกรณ์ดิจิทัล อิเล็กทรอนิกส์ และอุปกรณ์เสริม",

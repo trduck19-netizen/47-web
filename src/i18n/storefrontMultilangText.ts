@@ -30,7 +30,7 @@ const LOCALE_BCP47_MAP: Record<string, string> = {
 };
 
 export function normalizeStorefrontLang(language: string | undefined | null): StorefrontActiveLang {
-  const clean = String(language || 'vi').trim().toLowerCase().split(/[-_]/)[0];
+  const clean = String(language || 'en').trim().toLowerCase().split(/[-_]/)[0];
   if (clean === 'vi') return 'vi';
   if (ACTIVE_NON_VI_LANGS.has(clean)) return clean as StorefrontActiveLang;
   return 'en';
@@ -61,18 +61,18 @@ export function getStorefrontLocaleTag(language: string | undefined | null): str
 }
 
 export function getStorefrontLangPrefix(language: string | undefined | null): string {
-  const clean = String(language || 'vi').trim().toLowerCase().split(/[-_]/)[0];
-  if (!clean || clean === 'vi') return '';
-  if (ACTIVE_NON_VI_LANGS.has(clean)) return `/${clean}`;
+  const clean = String(language || 'en').trim().toLowerCase().split(/[-_]/)[0];
+  if (!clean || clean === 'en') return '';
+  if (clean === 'vi' || ACTIVE_NON_VI_LANGS.has(clean)) return `/${clean}`;
   return '';
 }
 
 /**
- * Seller Center remains strictly VI/EN (`/seller` for `vi`, `/en/seller` for all other storefront locales).
+ * Seller Center remains strictly EN/VI (`/vi/seller` for `vi`, `/seller` for `en` and all other storefront locales).
  */
 export function getSellerPortalHref(language: string | undefined | null, suffix = ''): string {
   const lang = normalizeStorefrontLang(language);
-  const base = lang === 'vi' ? '/seller' : '/en/seller';
+  const base = lang === 'vi' ? '/vi/seller' : '/seller';
   return `${base}${suffix}`;
 }
 

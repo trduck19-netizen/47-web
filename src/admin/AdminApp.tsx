@@ -656,7 +656,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
   };
 
   const handleGoToClientSite = () => {
-    const isEn = language === 'en' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/en'));
+    const isVi = language === 'vi' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/vi'));
     if (onBackToClient) {
       onBackToClient();
     } else {
@@ -667,13 +667,13 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
           window.location.hostname.startsWith('admin.'));
       if (isDedicatedAdmin) {
         const clientOrigin = (import.meta.env.VITE_SITE_URL || 'https://universal-mall-shop.pages.dev').replace(/\/$/, '');
-        const target = isEn ? `${clientOrigin}/en/` : `${clientOrigin}/`;
+        const target = isVi ? `${clientOrigin}/vi/` : `${clientOrigin}/`;
         const newWin = window.open(target, '_blank');
         if (!newWin || newWin.closed || typeof newWin.closed === 'undefined') {
           window.location.href = target;
         }
       } else {
-        const targetPath = isEn ? '/en/' : '/';
+        const targetPath = isVi ? '/vi/' : '/';
         window.location.href = targetPath;
       }
     }

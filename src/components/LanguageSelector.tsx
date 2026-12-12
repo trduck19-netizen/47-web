@@ -293,7 +293,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
         }
       >
         <Globe className={isAdmin ? 'w-3 h-3 text-indigo-600 dark:text-amber-400' : 'w-3.5 h-3.5 text-[#ee4d2d]'} aria-hidden="true" />
-        <span>{t?.header?.language || 'Ngôn ngữ'}</span>
+        <span>{t?.header?.language || 'Language'}</span>
       </div>
 
       <div
@@ -379,8 +379,8 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
               ? 'px-2 py-0.5 flex items-center justify-center gap-1 rounded bg-white/15 hover:bg-white/25 border border-white/25 text-white transition-colors cursor-pointer text-[11px] font-bold'
               : 'p-1.5 sm:px-2.5 sm:py-1.5 flex items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition-all cursor-pointer active:scale-95 shadow-sm'
         }
-        title={t?.header?.language || 'Ngôn ngữ'}
-        aria-label={t?.header?.language || 'Ngôn ngữ'}
+        title={t?.header?.language || 'Language'}
+        aria-label={t?.header?.language || 'Language'}
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-busy={isSwitchingLocale || undefined}

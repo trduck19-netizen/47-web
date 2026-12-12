@@ -762,17 +762,30 @@
       "side2Desc": "Пополнение баланса кошелька в режиме реального времени 24/7",
       "prevSlide": "Предыдущий слайд",
       "nextSlide": "Следующий слайд",
-      "escrowRewrite48h168h": "Гарантия Core-кошелька: 48h для цифровых и 168h для физических товаров"
+      "escrowRewrite48h168h": "Гарантия Core-кошелька: 48h для цифровых и 168h для физических товаров",
+      "digitalSlide2Badge": "⚡ ХРАНИЛИЩЕ КОДОВ 0с И ГАРАНТИЯ",
+      "digitalSlide2Title": "МГНОВЕННАЯ ВЫДАЧА КОДОВ ЗА 0с",
+      "digitalSlide2Desc": "Автовыдача за 0с при прямой оплате SePay и MoMo • Прозрачная гарантия кодов и поддержка 24/7",
+      "digitalSide1Badge": "Сейф кодов 0с",
+      "digitalSide1Title": "Выдача 0с и гарантия",
+      "digitalSide1Desc": "Автовыдача 0с • Гарантия на коды",
+      "digitalSide2Badge": "Магазин за 0",
+      "digitalSide2Title": "Прямой SePay и MoMo",
+      "digitalSide2Desc": "Цифровые товары • Выплата сразу"
     },
     "services": {
       "instantDelivery": "Выдача 0с",
       "courierShipping": "Доставка",
       "protection168h": "Защита 48/168ч",
+      "digitalWarranty": "Гарантия кода",
       "vietqrTopup": "Пополнение QR",
       "luckyWheel": "Колесо удачи",
       "vouchers": "Купоны",
       "support247": "Поддержка 24/7",
-      "digitalDeals": "Цифровые хиты"
+      "digitalDeals": "Цифровые хиты",
+      "dealHunter": "Поиск скидок",
+      "telegramBot": "Telegram-бот",
+      "openShop": "Открыть магазин"
     },
     "paginationSummary": "Страница {page} / {totalPages} • Всего пакетов {total}",
     "paginationSummary_singular": "Стр. {page} / {totalPages} • Всего: {total}",
@@ -787,6 +800,9 @@
       "sortNewest": "Новинки",
       "sortPopular": "Хиты продаж",
       "all": "Все",
+      "software_ai": "ПО и ИИ",
+      "accounts_keys": "Аккаунты и ключи",
+      "evouchers": "Ваучеры и карты",
       "fashion": "Мода и аксессуары",
       "beauty": "Красота и косметика",
       "tech": "Цифровые и технические устройства",
@@ -1419,6 +1435,22 @@
         "name": "48-часовая/168-часовая защита",
         "description": "Ярлык для Core Политика условного депонирования Кошелька: 48 часов для цифровых товаров и 168 часов для физических посылок."
       },
+      "shortcut_digital_deals": {
+        "name": "Цифровые хиты",
+        "description": "Фильтр цифровых товаров с мгновенной выдачей за 0с."
+      },
+      "shortcut_deal_hunter": {
+        "name": "Поиск скидок",
+        "description": "Сравнение цен и поиск выгодных предложений по ссылкам."
+      },
+      "shortcut_telegram_bot": {
+        "name": "Telegram-бот",
+        "description": "Круглосуточные быстрые покупки через Telegram-бота 24/7."
+      },
+      "shortcut_open_shop": {
+        "name": "Открыть магазин",
+        "description": "Бесплатный запуск цифрового магазина в кабинете продавца."
+      },
       "shortcut_vietqr_topup": {
         "name": "VietQR Пополнение",
         "description": "Быстрый ярлык для пополнения банковского перевода через стандартный VietQR."
@@ -1442,6 +1474,18 @@
       "cat_all": {
         "name": "Все категории",
         "description": "Вкладка «Категория», отображающая все продукты во всех отраслях торговых центров."
+      },
+      "cat_software_ai": {
+        "name": "ПО и ИИ",
+        "description": "Фильтр лицензионного ПО, ИИ-сервисов и SaaS."
+      },
+      "cat_accounts_keys": {
+        "name": "Аккаунты и ключи",
+        "description": "Фильтр премиум-аккаунтов и лицензионных ключей."
+      },
+      "cat_evouchers": {
+        "name": "Ваучеры и карты",
+        "description": "Фильтр электронных ваучеров, подарочных карт и билетов."
       },
       "cat_fashion": {
         "name": "Мода и аксессуары",
@@ -6128,6 +6172,8 @@
     "unsuspendBtn": "Возобновить"
   },
   "sellerIndustries": {
+    "software_ai": "ПО, ИИ и SaaS-инструменты",
+    "accounts_keys": "Премиум-аккаунты и лицензионные ключи",
     "fashion": "Мода и аксессуары",
     "beauty": "Красота и уход",
     "tech": "Электроника и аксессуары",

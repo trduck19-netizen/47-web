@@ -327,7 +327,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
               )}
               <li>
                 <a
-                  href={language === 'vi' ? '/quang-cao' : `${langPrefix}/ads`}
+                  href={language === 'vi' ? `${langPrefix}/quang-cao` : `${langPrefix}/ads`}
                   onClick={handleSpaLink(() => onNavigateSponsoredAds?.())}
                   className={linkClass}
                 >

@@ -92,7 +92,7 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
   // Form fields
   const [botTokenInput, setBotTokenInput] = useState<string>('');
   const [isEnabled, setIsEnabled] = useState<boolean>(true);
-  const [defaultLang, setDefaultLang] = useState<'vi' | 'en'>('vi');
+  const [defaultLang, setDefaultLang] = useState<'vi' | 'en'>('en');
   const [welcomeVi, setWelcomeVi] = useState<string>('');
   const [welcomeEn, setWelcomeEn] = useState<string>('');
   const [supportContact, setSupportContact] = useState<string>('');
@@ -141,7 +141,7 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
 
       if (data.bot) {
         setIsEnabled(Boolean(data.bot.is_enabled));
-        setDefaultLang(data.bot.default_lang === 'en' ? 'en' : 'vi');
+        setDefaultLang(data.bot.default_lang === 'vi' ? 'vi' : 'en');
         setWelcomeVi(String(data.bot.welcome_message_vi || ''));
         setWelcomeEn(String(data.bot.welcome_message_en || ''));
         setSupportContact(String(data.bot.support_contact || ''));
@@ -671,11 +671,11 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
                 id="seller-tg-lang"
                 disabled={!canEdit || Boolean(bot?.admin_locked)}
                 value={defaultLang}
-                onChange={(e) => setDefaultLang(e.target.value === 'en' ? 'en' : 'vi')}
+                onChange={(e) => setDefaultLang(e.target.value === 'vi' ? 'vi' : 'en')}
                 className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white disabled:opacity-60"
               >
-                <option value="vi">Tiếng Việt (VI)</option>
                 <option value="en">English (EN)</option>
+                <option value="vi">Tiếng Việt (VI)</option>
               </select>
             </div>
             <div>

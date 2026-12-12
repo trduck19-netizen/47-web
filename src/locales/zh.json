@@ -762,17 +762,30 @@
       "side2Desc": "实时钱包余额积分 24/7",
       "prevSlide": "上一张幻灯片",
       "nextSlide": "下一张幻灯片",
-      "escrowRewrite48h168h": "Core 钱包担保：数字商品 48h、实物商品 168h"
+      "escrowRewrite48h168h": "Core 钱包担保：数字商品 48h、实物商品 168h",
+      "digitalSlide2Badge": "⚡ 0秒数字金库与质保",
+      "digitalSlide2Title": "极速0秒自动发码与直连支持",
+      "digitalSlide2Desc": "通过 SePay 与 MoMo 直付即刻取码 • 卡密质保透明，24/7 在线客服支持",
+      "digitalSide1Badge": "0秒数字金库",
+      "digitalSide1Title": "极速发码与质保",
+      "digitalSide1Desc": "自动发码0秒 • 正品卡密质保",
+      "digitalSide2Badge": "0成本开店",
+      "digitalSide2Title": "直收 SePay 与 MoMo",
+      "digitalSide2Desc": "开设数字店铺 • 货款直达"
     },
     "services": {
       "instantDelivery": "极速0秒",
       "courierShipping": "快递运输",
       "protection168h": "48小时/168小时保护",
+      "digitalWarranty": "卡密质保",
       "vietqrTopup": "VietQR 充值",
       "luckyWheel": "幸运轮",
       "vouchers": "优惠券",
       "support247": "支持24/7",
-      "digitalDeals": "数字优惠"
+      "digitalDeals": "数字优惠",
+      "dealHunter": "比价猎手",
+      "telegramBot": "电报机器人",
+      "openShop": "免费开店"
     },
     "paginationSummary": "页 {page} / {totalPages} • 总共 {total} 个包",
     "paginationSummary_singular": "第 {page} / {totalPages} 页 • 共 {total} 个套餐",
@@ -787,6 +800,9 @@
       "sortNewest": "最新",
       "sortPopular": "最畅销",
       "all": "全部",
+      "software_ai": "软件与AI",
+      "accounts_keys": "账号与密钥",
+      "evouchers": "礼品卡与券",
       "fashion": "时尚及配饰",
       "beauty": "美容及化妆品",
       "tech": "数字和科技设备",
@@ -1419,6 +1435,22 @@
         "name": "48小时/168小时保护",
         "description": "Core 钱包托管政策的捷径：数字商品 48 小时，实体包裹 168 小时。"
       },
+      "shortcut_digital_deals": {
+        "name": "数字特惠",
+        "description": "快速筛选0秒自动发码的数字特惠商品。"
+      },
+      "shortcut_deal_hunter": {
+        "name": "比价猎手",
+        "description": "打开多平台链接比价与优惠查询工具。"
+      },
+      "shortcut_telegram_bot": {
+        "name": "电报机器人",
+        "description": "通过 24/7 Telegram 机器人快速自动下单。"
+      },
+      "shortcut_open_shop": {
+        "name": "免费开店",
+        "description": "前往卖家中心免费开通数字商品店铺。"
+      },
       "shortcut_vietqr_topup": {
         "name": "VietQR 充值",
         "description": "通过标准 VietQR 进行银行转账充值的快速快捷方式。"
@@ -1442,6 +1474,18 @@
       "cat_all": {
         "name": "所有类别",
         "description": "类别选项卡显示所有购物中心行业的所有产品。"
+      },
+      "cat_software_ai": {
+        "name": "软件与AI",
+        "description": "筛选正版软件、AI工具与SaaS订阅。"
+      },
+      "cat_accounts_keys": {
+        "name": "账号与密钥",
+        "description": "筛选高级会员账号与正版激活密钥。"
+      },
+      "cat_evouchers": {
+        "name": "礼品卡与券",
+        "description": "筛选电子礼券、礼品卡及数字门票。"
       },
       "cat_fashion": {
         "name": "时尚及配饰",
@@ -6128,6 +6172,8 @@
     "unsuspendBtn": "解除暂停"
   },
   "sellerIndustries": {
+    "software_ai": "软件、AI与SaaS工具",
+    "accounts_keys": "高级账号与正版激活密钥",
     "fashion": "时尚与配饰",
     "beauty": "美妆与个人护理",
     "tech": "数码电子与配件",

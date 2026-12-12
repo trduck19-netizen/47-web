@@ -1,9 +1,9 @@
 export type SupportedLanguage =
-  | 'vi'
   | 'en'
   | 'zh'
-  | 'lo'
   | 'th'
+  | 'vi'
+  | 'lo'
   | 'ru'
   | 'ja'
   | 'ko'
@@ -22,25 +22,18 @@ export interface LanguageMeta {
   status: 'active' | 'beta' | 'coming_soon';
 }
 
-export const DEFAULT_LANGUAGE: string = 'vi';
+export const DEFAULT_LANGUAGE: string = 'en';
 
-export const NON_DEFAULT_ACTIVE_CODES = ['en', 'zh', 'lo', 'th', 'ru'] as const;
+export const NON_DEFAULT_ACTIVE_CODES = ['zh', 'th', 'vi', 'lo', 'ru'] as const;
 
-export const LANG_PREFIX_REGEX = /^\/(vi|en|zh|lo|th|ru)(?=\/|$)/i;
+export const LANG_PREFIX_REGEX = /^\/(en|zh|th|vi|lo|ru)(?=\/|$)/i;
 
 /**
  * Danh sách ngôn ngữ hệ thống.
- * Sàn Mua Sắm (Storefront) kích hoạt 6 ngôn ngữ: vi, en, zh, lo, th, ru.
- * Admin Portal và Seller Center giữ nguyên song ngữ vi / en.
+ * Sàn Mua Sắm (Storefront) kích hoạt 6 ngôn ngữ theo thứ tự chuẩn: en, zh, th, vi, lo, ru.
+ * Admin Portal và Seller Center giữ nguyên song ngữ en / vi.
  */
 export const AVAILABLE_LANGUAGES: LanguageMeta[] = [
-  {
-    code: 'vi',
-    name: 'Vietnamese',
-    nativeName: 'Tiếng Việt',
-    flag: '🇻🇳',
-    status: 'active',
-  },
   {
     code: 'en',
     name: 'English',
@@ -56,17 +49,24 @@ export const AVAILABLE_LANGUAGES: LanguageMeta[] = [
     status: 'active',
   },
   {
-    code: 'lo',
-    name: 'Lao',
-    nativeName: 'ລາວ',
-    flag: '🇱🇦',
-    status: 'active',
-  },
-  {
     code: 'th',
     name: 'Thai',
     nativeName: 'ไทย',
     flag: '🇹🇭',
+    status: 'active',
+  },
+  {
+    code: 'vi',
+    name: 'Vietnamese',
+    nativeName: 'Tiếng Việt',
+    flag: '🇻🇳',
+    status: 'active',
+  },
+  {
+    code: 'lo',
+    name: 'Lao',
+    nativeName: 'ລາວ',
+    flag: '🇱🇦',
     status: 'active',
   },
   {

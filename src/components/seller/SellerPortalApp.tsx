@@ -371,16 +371,22 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     setBootstrapVersion((v) => v + 1);
   }, []);
 
-  // Normalize URL pathname to /seller or /en/seller and preserve #/hash
+  // Normalize URL pathname to /seller (EN default), /vi/seller (VI), or preserve /en/seller if visited directly
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const expectedPath = isEn ? '/en/seller' : '/seller';
+    const isExplicitEnSeller = /^\/en\/seller(\/|$)/i.test(window.location.pathname);
+    const expectedPath =
+      language === 'vi'
+        ? '/vi/seller'
+        : isExplicitEnSeller
+          ? '/en/seller'
+          : '/seller';
     const currentHash = window.location.hash || formatSellerPortalHash(activeTab);
     if (window.location.pathname !== expectedPath) {
       window.history.replaceState(null, '', `${expectedPath}${currentHash}`);
     }
     document.title = t('sellerPortal.pageTitle');
-  }, [isEn, activeTab, t]);
+  }, [language, activeTab, t]);
 
   // Listen to browser hashchange (back/forward or bookmark)
   useEffect(() => {
@@ -456,19 +462,19 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
   }, [portalConfig.allow_dark_mode, isDarkMode]);
 
   const handleToggleLanguage = useCallback(() => {
-    const nextLang = isEn ? 'vi' : 'en';
+    const nextLang = language === 'vi' ? 'en' : 'vi';
     setLanguage(nextLang);
     if (typeof window !== 'undefined') {
-      const nextPath = nextLang === 'en' ? '/en/seller' : '/seller';
+      const nextPath = nextLang === 'vi' ? '/vi/seller' : '/seller';
       const curHash = window.location.hash || formatSellerPortalHash(activeTab);
       window.history.replaceState(null, '', `${nextPath}${curHash}`);
     }
-  }, [isEn, setLanguage, activeTab]);
+  }, [language, setLanguage, activeTab]);
 
   const handleNavigateMarketplace = useCallback(() => {
     if (typeof window === 'undefined') return;
-    window.location.href = isEn ? '/en/' : '/';
-  }, [isEn]);
+    window.location.href = language === 'vi' ? '/vi/' : '/';
+  }, [language]);
 
   // Chỉ nhận cập nhật hợp lệ từ SellerCenterView, TUYỆT ĐỐI không cho phép xóa hasSeller khi đang loading
   const handleSellerContextLoaded = useCallback((snapshot: SellerPortalContextSnapshot) => {

@@ -244,9 +244,9 @@ export function isSellerPortalPathname(pathnameInput?: string | null): boolean {
 }
 
 /**
- * Admin Portal & Seller Portal chỉ hỗ trợ VI/EN.
- * /{zh,lo,th,ru}/admin*                          → /en/admin*
- * /{zh,lo,th,ru}/{seller,ban-hang,seller-center}* → /en/seller*
+ * Admin Portal & Seller Portal chỉ hỗ trợ EN/VI.
+ * /{zh,lo,th,ru}/admin*                          → /admin*
+ * /{zh,lo,th,ru}/{seller,ban-hang,seller-center}* → /seller*
  * (Khớp chuyển hướng 302 tại Edge `functions/_worker.ts` và boot script `index.html`.)
  */
 const EXTRA_LANG_ADMIN_PATH_RE = /^\/(zh|lo|th|ru)\/admin(\/.*)?$/i;
@@ -259,13 +259,13 @@ export function isExtraLangAdminPathname(pathnameInput?: string | null): boolean
 export function resolveExtraLangPortalPathname(pathnameInput?: string | null): string | null {
   const raw = String(pathnameInput || '').trim();
   const adminMatch = EXTRA_LANG_ADMIN_PATH_RE.exec(raw);
-  if (adminMatch) return `/en/admin${adminMatch[2] || ''}`;
+  if (adminMatch) return `/admin${adminMatch[2] || ''}`;
   const sellerMatch = EXTRA_LANG_SELLER_PATH_RE.exec(raw);
-  if (sellerMatch) return `/en/seller${sellerMatch[3] || ''}`;
+  if (sellerMatch) return `/seller${sellerMatch[3] || ''}`;
   return null;
 }
 
-/** Client-side history.replaceState về /en/admin… hoặc /en/seller… (giữ search + hash). Trả về pathname mới hoặc null. */
+/** Client-side history.replaceState về /admin… hoặc /seller… (giữ search + hash). Trả về pathname mới hoặc null. */
 export function canonicalizeExtraLangPortalUrl(): string | null {
   if (typeof window === 'undefined' || !window.location || !window.history) return null;
   const target = resolveExtraLangPortalPathname(window.location.pathname);

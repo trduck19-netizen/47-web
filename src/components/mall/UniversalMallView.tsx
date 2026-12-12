@@ -623,7 +623,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   // Format price dynamically according to active currencyMode (VND vs custom Core unit) and selected language
   const formatPrice = (amount: number) => {
     if (shopBrand.currencyMode === 'VND') {
-      return formatCurrency(amount, (language as any) || 'vi');
+      return formatCurrency(amount, (language as any) || 'en');
     }
     return `${(amount || 0).toLocaleString(localeTag)} ${shopBrand.coreUnitName || 'Core'}`;
   };
@@ -920,18 +920,21 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     // Lọc theo danh mục đã chọn
     if (selectedCategory !== 'all') {
       const DEFAULT_CAT_KEYWORDS: Record<string, string[]> = {
+        software_ai: ['ai', 'chatgpt', 'claude', 'canva', 'saas', 'phần mềm', 'software', 'copilot', 'midjourney', 'adobe', 'software_ai'],
+        accounts_keys: ['key', 'license', 'windows', 'office', 'vpn', 'tài khoản', 'account', 'premium', 'bản quyền', 'icloud', 'accounts_keys'],
+        evouchers: ['voucher', 'e-voucher', 'gift card', 'giftcard', 'thẻ quà', 'vé', 'ticket', 'steam', 'apple', 'cgv', 'grab', 'evouchers', 'voucher_ticket'],
         fashion: ['áo', 'quần', 'váy', 'giày', 'túi', 'polo', 'hoodie', 'thời trang', 'phụ kiện'],
         beauty: ['serum', 'son', 'kem', 'mỹ phẩm', 'nước hoa', 'chống nắng', 'dưỡng da', 'sắc đẹp'],
         tech: ['sạc', 'gan', 'tai nghe', 'chuột', 'bàn phím', 'cáp', 'công nghệ', 'điện thoại', 'cloud phone', 'vs phone'],
-        services: ['khóa học', 'canva', 'office', 'chatgpt', 'vpn', 'dịch vụ', 'vip', 'tài khoản'],
-        gaming: ['game', 'gói nạp', 'thẻ', 'giftcode', 'liên quân', 'muse', 'test', 'roblox', 'garena', 'gaming'],
+        services: ['khóa học', 'canva', 'office', 'chatgpt', 'vpn', 'dịch vụ', 'vip', 'tài khoản', 'digital_service'],
+        gaming: ['game', 'gói nạp', 'thẻ', 'giftcode', 'liên quân', 'muse', 'test', 'roblox', 'garena', 'gaming', 'entertainment'],
       };
       const targetCat = categoriesConfig.categories.find((c) => c.id === selectedCategory);
       const keywords = (targetCat?.matchKeywords && targetCat.matchKeywords.length > 0)
         ? targetCat.matchKeywords
         : (DEFAULT_CAT_KEYWORDS[selectedCategory] || []);
       list = list.filter((p) => {
-        if (p.category === selectedCategory || p.game_slug === selectedCategory) return true;
+        if (p.category === selectedCategory || p.game_slug === selectedCategory || (p as any).industry_id === selectedCategory) return true;
         if (keywords.length > 0) {
           const textToMatch = `${p.title} ${p.category || ''} ${p.category_label || ''} ${p.brand || ''} ${p.game_name || ''} ${p.description || ''}`.toLowerCase();
           return keywords.some((kw) => textToMatch.includes(kw.toLowerCase()));
@@ -1335,9 +1338,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     };
 
     const shortcutBtnCls =
-      'group shrink-0 w-[68px] sm:w-auto snap-start min-h-[44px] flex flex-col items-center cursor-pointer relative min-w-0';
+      'group w-full min-h-[44px] flex flex-col items-center cursor-pointer relative min-w-0';
     const shortcutLabelCls =
-      'text-[10px] sm:text-[11px] font-medium mt-1 leading-tight line-clamp-2 break-words max-w-full';
+      'text-[10px] sm:text-[11px] font-medium mt-1 leading-tight line-clamp-2 break-words w-full';
 
     switch (shortcutId) {
       case 'shortcut_instant_delivery':
@@ -1373,11 +1376,14 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         );
       case 'shortcut_protection_168h': {
         const rawProtectionLabel = String(customTitle || viInternalName || '').trim();
-        const isLegacy168Only = /^(bảo\s*hộ\s*168h|168h\s*protection)$/i.test(rawProtectionLabel);
-        const resolvedProtectionLabel =
-          rawProtectionLabel && !isLegacy168Only
-            ? rawProtectionLabel
-            : t('mall.services.protection168h');
+        const isLegacy168Only = /^(bảo\s*hộ\s*168h|168h\s*protection|bảo\s*hộ\s*48h\s*\/\s*168h|48h\s*\/\s*168h\s*protection)$/i.test(rawProtectionLabel);
+        const resolvedProtectionLabel = !platformWalletEnabled
+          ? (rawProtectionLabel && !isLegacy168Only
+              ? rawProtectionLabel
+              : t('mall.services.digitalWarranty'))
+          : (rawProtectionLabel && !/^(bảo\s*hộ\s*168h|168h\s*protection)$/i.test(rawProtectionLabel)
+              ? rawProtectionLabel
+              : t('mall.services.protection168h'));
         return (
           <button 
             key={shortcutId}
@@ -1386,7 +1392,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             className={shortcutBtnCls}
           >
             {renderIconBox('🛡️', 'bg-amber-500/10 border border-amber-500/30 text-amber-500')}
-            <span className={shortcutLabelCls}>
+            <span className={shortcutLabelCls} title={resolvedProtectionLabel}>
               {resolvedProtectionLabel}
             </span>
           </button>
@@ -1460,8 +1466,66 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             className={shortcutBtnCls}
           >
             {renderIconBox('⚡', 'bg-violet-500/10 border border-violet-500/30 text-violet-600')}
-            <span className={shortcutLabelCls}>
+            <span className={shortcutLabelCls} title={customTitle || viInternalName || t('mall.services.digitalDeals')}>
               {customTitle || viInternalName || t('mall.services.digitalDeals')}
+            </span>
+          </button>
+        );
+      case 'shortcut_deal_hunter':
+        return (
+          <button
+            key={shortcutId}
+            data-testid="shortcut-deal-hunter"
+            onClick={() => handleShortcutClick(() => {
+              if (onSubViewChange) {
+                setSubView('deal-hunter');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              } else if (typeof window !== 'undefined') {
+                window.location.href = `${langPrefix}/san-gia`;
+              }
+            })}
+            className={shortcutBtnCls}
+          >
+            {renderIconBox('🏷️', 'bg-rose-500/10 border border-rose-500/30 text-rose-500')}
+            <span className={shortcutLabelCls} title={customTitle || viInternalName || t('mall.services.dealHunter')}>
+              {customTitle || viInternalName || t('mall.services.dealHunter')}
+            </span>
+          </button>
+        );
+      case 'shortcut_telegram_bot':
+        return (
+          <button
+            key={shortcutId}
+            data-testid="shortcut-telegram-bot"
+            onClick={() => handleShortcutClick(() => {
+              setSubView('telegram');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            })}
+            className={shortcutBtnCls}
+          >
+            {renderIconBox('🤖', 'bg-sky-500/10 border border-sky-500/30 text-sky-500')}
+            <span className={shortcutLabelCls} title={customTitle || viInternalName || t('mall.services.telegramBot')}>
+              {customTitle || viInternalName || t('mall.services.telegramBot')}
+            </span>
+          </button>
+        );
+      case 'shortcut_open_shop':
+        return (
+          <button
+            key={shortcutId}
+            data-testid="shortcut-open-shop"
+            onClick={() => handleShortcutClick(() => {
+              const target = getSellerPortalHref(language);
+              const opened = typeof window !== 'undefined' ? window.open(target, '_blank', 'noopener,noreferrer') : null;
+              if (!opened && typeof window !== 'undefined') {
+                window.location.href = target;
+              }
+            })}
+            className={shortcutBtnCls}
+          >
+            {renderIconBox('🏪', 'bg-teal-500/10 border border-teal-500/30 text-teal-600')}
+            <span className={shortcutLabelCls} title={customTitle || viInternalName || t('mall.services.openShop')}>
+              {customTitle || viInternalName || t('mall.services.openShop')}
             </span>
           </button>
         );
@@ -1545,7 +1609,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         return (
           <a
             key={navId}
-            href={language !== 'vi' ? '/en/seller' : '/seller'}
+            href={getSellerPortalHref(language)}
             target="_blank"
             rel="noopener noreferrer"
             className="px-2 py-0.5 rounded transition flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer hover:bg-white/15 text-white/95"
@@ -1793,13 +1857,13 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   {heroSlide === 2 && (
                     <>
                       <div className="inline-flex items-center gap-1.5 bg-white/20 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider mb-1 max-w-full break-words">
-                        {t('mall.hero.slide2Badge')}
+                        {platformWalletEnabled ? t('mall.hero.slide2Badge') : t('mall.hero.digitalSlide2Badge')}
                       </div>
                       <h2 className="text-base sm:text-xl lg:text-2xl font-extrabold tracking-tight leading-snug line-clamp-2 break-words">
-                        {t('mall.hero.slide2Title')}
+                        {platformWalletEnabled ? t('mall.hero.slide2Title') : t('mall.hero.digitalSlide2Title')}
                       </h2>
                       <p className="text-[11px] sm:text-xs text-white/90 mt-0.5 max-w-md line-clamp-2 break-words">
-                        {t('mall.hero.slide2Desc')}
+                        {platformWalletEnabled ? t('mall.hero.slide2Desc') : t('mall.hero.digitalSlide2Desc')}
                       </p>
                     </>
                   )}
@@ -1873,29 +1937,29 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 <div className="absolute -right-10 -bottom-10 w-60 h-60 bg-white/10 rounded-full blur-xl pointer-events-none"></div>
               </div>
 
-              {/* 2 Banner Phụ Cột Phải (Compact horizontal banners on Mobile, stacked cards on md+) */}
-              <div className={`grid ${platformWalletEnabled ? 'grid-cols-2 md:grid-cols-1 md:grid-rows-2' : 'grid-cols-1'} gap-2 h-full`}>
+              {/* 2 Banner Phụ Cột Phải (Compact 2-col on Mobile, 2 stacked cards on md+) */}
+              <div className="grid grid-cols-2 md:grid-cols-1 md:grid-rows-2 gap-2 h-full">
                 <div 
                   onClick={() => setIsGuaranteeOpen(true)}
                   className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-2.5 sm:p-3 flex flex-col justify-between cursor-pointer hover:opacity-95 transition shadow-sm min-h-[48px]"
                 >
                   <div className="flex items-center justify-between gap-1.5">
                     <span className="text-[9px] sm:text-[10px] bg-white/20 px-1.5 py-0.5 rounded font-bold uppercase truncate">
-                      {t('mall.hero.side1Badge')}
+                      {platformWalletEnabled ? t('mall.hero.side1Badge') : t('mall.hero.digitalSide1Badge')}
                     </span>
                     <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-300 shrink-0" />
                   </div>
                   <div className="mt-1 min-w-0">
                     <div className="font-bold text-[11px] sm:text-xs leading-tight line-clamp-1 break-words">
-                      {t('mall.hero.side1Title')}
+                      {platformWalletEnabled ? t('mall.hero.side1Title') : t('mall.hero.digitalSide1Title')}
                     </div>
                     <div className="hidden sm:block text-[10px] text-white/80 line-clamp-1 break-words mt-0.5">
-                      {t('mall.hero.side1Desc')}
+                      {platformWalletEnabled ? t('mall.hero.side1Desc') : t('mall.hero.digitalSide1Desc')}
                     </div>
                   </div>
                 </div>
 
-                {platformWalletEnabled && (
+                {platformWalletEnabled ? (
                 <div 
                   onClick={onOpenWallet}
                   className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 text-white p-2.5 sm:p-3 flex flex-col justify-between cursor-pointer hover:opacity-95 transition shadow-sm min-h-[48px]"
@@ -1915,6 +1979,33 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     </div>
                   </div>
                 </div>
+                ) : (
+                <div
+                  data-testid="hero-digital-side2-banner"
+                  onClick={() => {
+                    const target = getSellerPortalHref(language);
+                    const opened = typeof window !== 'undefined' ? window.open(target, '_blank', 'noopener,noreferrer') : null;
+                    if (!opened && typeof window !== 'undefined') {
+                      window.location.href = target;
+                    }
+                  }}
+                  className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 text-white p-2.5 sm:p-3 flex flex-col justify-between cursor-pointer hover:opacity-95 transition shadow-sm min-h-[48px]"
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-[9px] sm:text-[10px] bg-white/20 px-1.5 py-0.5 rounded font-bold uppercase truncate">
+                      {t('mall.hero.digitalSide2Badge')}
+                    </span>
+                    <Store className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300 shrink-0" />
+                  </div>
+                  <div className="mt-1 min-w-0">
+                    <div className="font-bold text-[11px] sm:text-xs leading-tight line-clamp-1 break-words">
+                      {t('mall.hero.digitalSide2Title')}
+                    </div>
+                    <div className="hidden sm:block text-[10px] text-white/80 line-clamp-1 break-words mt-0.5">
+                      {t('mall.hero.digitalSide2Desc')}
+                    </div>
+                  </div>
+                </div>
                 )}
               </div>
             </div>
@@ -1929,11 +2020,13 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         const categoriesLinkType = categoriesSection?.link_type || 'internal';
 
         const shortcutSubsections = getOrderedSubsections('categories_grid', 'shortcuts');
-        const baseShortcuts = shortcutSubsections.filter((s) => s.enabled && s.id !== 'nav_game_zone' && s.id !== 'shortcut_game_zone');
-        const activeShortcuts =
-          baseShortcuts.length === 7 && !baseShortcuts.some((s) => s.id === 'shortcut_digital_deals')
-            ? [...baseShortcuts, { id: 'shortcut_digital_deals', enabled: true, order: 99 } as any]
-            : baseShortcuts;
+        const activeShortcuts = shortcutSubsections.filter(
+          (s) =>
+            s.enabled &&
+            s.id !== 'nav_game_zone' &&
+            s.id !== 'shortcut_game_zone' &&
+            (platformWalletEnabled || s.id !== 'shortcut_vietqr_topup')
+        );
 
         const categorySubsections = getOrderedSubsections('categories_grid', 'categories');
         const activeCategorySubsections = categorySubsections.filter((s) => s.enabled);
@@ -1981,10 +2074,10 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </div>
             )}
 
-            {/* 3.2. DỊCH VỤ NHANH SHOPEE (8 Icon Dịch Vụ — 1-row snap-scroll on Mobile, 8-col grid on sm+) */}
+            {/* 3.2. DỊCH VỤ NHANH SHOPEE (8 Icon Dịch Vụ — 4x2 grid on Mobile, 8-col grid on md+) */}
             {activeShortcuts.length > 0 && (
               <div className={`rounded-xl p-2.5 sm:p-3 shadow-sm border ${isShopeeDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-                <div className="flex overflow-x-auto snap-x scrollbar-none sm:grid sm:grid-cols-8 gap-2 sm:gap-3 text-center">
+                <div className="grid grid-cols-4 md:grid-cols-8 gap-2 sm:gap-3 text-center">
                   {activeShortcuts.map((sub) => renderShortcutItem(sub))}
                 </div>
               </div>
@@ -2027,27 +2120,33 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   )}
                 </div>
 
-                {/* Dynamic Universal Category Bar (1-row horizontal snap-scroll on Mobile < sm, 6-col grid on sm+) */}
+                {/* Dynamic Universal Category Bar (3x2 grid on Mobile, 6-col grid on md+) */}
                 {visibleCategories.length > 0 && (
-                  <div className="flex overflow-x-auto snap-x scrollbar-none sm:grid sm:grid-cols-6 divide-x divide-slate-100 dark:divide-slate-800 text-center">
-                    {visibleCategories.map((cat) => (
+                  <div className="grid grid-cols-3 md:grid-cols-6 divide-x divide-y md:divide-y-0 divide-slate-100 dark:divide-slate-800 text-center">
+                    {visibleCategories.map((cat) => {
+                      const catDisplayLabel =
+                        (t.mall?.categories as any)?.[cat.id] ||
+                        contentTranslationService.translateField('category', cat.id, 'name', cat.label, language);
+                      return (
                       <button 
                         key={cat.id}
                         onClick={() => syncSelectedCategory(cat.id)}
-                        className={`shrink-0 w-[86px] sm:w-auto snap-start p-2 sm:p-2.5 min-h-[44px] transition cursor-pointer flex flex-col items-center justify-center ${
+                        className={`w-full min-w-0 p-2 sm:p-2.5 min-h-[44px] transition cursor-pointer flex flex-col items-center justify-center ${
                           selectedCategory === cat.id 
                             ? `bg-orange-500/10 ${currentAccent.textColor} font-bold border-b-2 border-current` 
                             : 'hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-700 dark:text-slate-300'
                         }`}
+                        title={catDisplayLabel}
                       >
                         <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-base sm:text-lg mb-0.5 sm:mb-1 shadow-inner">
                           {cat.icon || '📦'}
                         </div>
-                        <div className="text-[10.5px] sm:text-[11px] leading-tight font-medium line-clamp-1">
-                          {(t.mall?.categories as any)?.[cat.id] || contentTranslationService.translateField('category', cat.id, 'name', cat.label, language)}
+                        <div className="text-[10.5px] sm:text-[11px] leading-tight font-medium truncate w-full px-0.5">
+                          {catDisplayLabel}
                         </div>
                       </button>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>

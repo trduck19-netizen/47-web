@@ -10,6 +10,97 @@ export interface SellerIndustryOption {
 
 export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
   {
+    id: 'software_ai',
+    labelVi: 'Phần Mềm, AI & Công Cụ SaaS',
+    labelEn: 'Software, AI & SaaS Tools',
+    icon: '🤖',
+    defaultProductType: 'digital',
+    suggestedSpecsVi: [
+      { label: 'Hình thức kích hoạt', placeholder: 'VD: Nâng cấp qua Email / Tài khoản / API' },
+      { label: 'Thời hạn gói', placeholder: 'VD: 1 tháng / 12 tháng / Vĩnh viễn' },
+      { label: 'Nền tảng hỗ trợ', placeholder: 'VD: Web, Windows, macOS, iOS, Android' },
+      { label: 'Chế độ bảo hành', placeholder: 'VD: Bảo hành full thời gian sử dụng' },
+    ],
+    suggestedSpecsEn: [
+      { label: 'Activation Method', placeholder: 'e.g. Email upgrade / Seat invite / API' },
+      { label: 'Subscription Term', placeholder: 'e.g. 1 Month / 12 Months / Lifetime' },
+      { label: 'Supported Platforms', placeholder: 'e.g. Web, Windows, macOS, iOS, Android' },
+      { label: 'Warranty', placeholder: 'e.g. Full subscription period warranty' },
+    ],
+  },
+  {
+    id: 'accounts_keys',
+    labelVi: 'Tài Khoản Premium & Key Bản Quyền',
+    labelEn: 'Premium Accounts & License Keys',
+    icon: '🔑',
+    defaultProductType: 'digital',
+    suggestedSpecsVi: [
+      { label: 'Hình thức giao', placeholder: 'VD: Mã key / Tài khoản giao tự động 0s' },
+      { label: 'Phạm vi sử dụng', placeholder: 'VD: Chính chủ 1 thiết bị / Toàn cầu' },
+      { label: 'Khu vực áp dụng', placeholder: 'VD: Global / Việt Nam' },
+      { label: 'Bảo hành mã số', placeholder: 'VD: Đổi mới 1-1 nếu lỗi kích hoạt' },
+    ],
+    suggestedSpecsEn: [
+      { label: 'Delivery Format', placeholder: 'e.g. Instant 0s License Key / Account' },
+      { label: 'License Scope', placeholder: 'e.g. Single Device / Personal Upgrade' },
+      { label: 'Region', placeholder: 'e.g. Global / Vietnam' },
+      { label: 'Code Warranty', placeholder: 'e.g. 1-for-1 replacement on invalid key' },
+    ],
+  },
+  {
+    id: 'voucher_ticket',
+    labelVi: 'E-Voucher, Vé Sự Kiện & Thẻ Quà Tặng',
+    labelEn: 'E-Vouchers, Tickets & Gift Cards',
+    icon: '🎟️',
+    defaultProductType: 'digital',
+    suggestedSpecsVi: [
+      { label: 'Đơn vị phát hành', placeholder: 'VD: CGV / Grab / ShopeePay' },
+      { label: 'Phạm vi áp dụng', placeholder: 'VD: Toàn quốc (Online & Cửa hàng)' },
+      { label: 'Hạn sử dụng mã', placeholder: 'VD: 6 tháng kể từ ngày nhận' },
+    ],
+    suggestedSpecsEn: [
+      { label: 'Issuer', placeholder: 'e.g. CGV / Grab' },
+      { label: 'Redemption Scope', placeholder: 'e.g. Nationwide' },
+      { label: 'Validity', placeholder: 'e.g. 6 months from delivery' },
+    ],
+  },
+  {
+    id: 'digital_service',
+    labelVi: 'Phần Mềm, Khóa Học & Dịch Vụ Online',
+    labelEn: 'Software, Courses & Online Services',
+    icon: '💻',
+    defaultProductType: 'digital',
+    suggestedSpecsVi: [
+      { label: 'Hình thức kích hoạt', placeholder: 'VD: Nâng cấp qua Email / Mã bản quyền' },
+      { label: 'Thời hạn sử dụng', placeholder: 'VD: 12 tháng / Vĩnh viễn' },
+      { label: 'Thiết bị hỗ trợ', placeholder: 'VD: Windows, macOS, iOS, Android' },
+      { label: 'Cam kết bảo hành', placeholder: 'VD: Bảo hành trọn thời gian gói' },
+    ],
+    suggestedSpecsEn: [
+      { label: 'Activation Method', placeholder: 'e.g. Email upgrade / License key' },
+      { label: 'Duration', placeholder: 'e.g. 12 Months / Lifetime' },
+      { label: 'Supported Devices', placeholder: 'e.g. Windows, macOS, iOS, Android' },
+      { label: 'Warranty', placeholder: 'e.g. Full subscription period warranty' },
+    ],
+  },
+  {
+    id: 'entertainment',
+    labelVi: 'Giải Trí Số & Thẻ Nạp Đa Năng',
+    labelEn: 'Digital Entertainment & Top-Up Cards',
+    icon: '⚡',
+    defaultProductType: 'digital',
+    suggestedSpecsVi: [
+      { label: 'Loại sản phẩm', placeholder: 'VD: Thẻ nạp / Mã kích hoạt số' },
+      { label: 'Khu vực hỗ trợ', placeholder: 'VD: Việt Nam / Quốc tế' },
+      { label: 'Tốc độ giao', placeholder: 'VD: Tự động 0 giây 24/7' },
+    ],
+    suggestedSpecsEn: [
+      { label: 'Item Type', placeholder: 'e.g. Digital Top-Up / Activation Key' },
+      { label: 'Region', placeholder: 'e.g. Vietnam / Global' },
+      { label: 'Delivery Speed', placeholder: 'e.g. Instant 0s 24/7' },
+    ],
+  },
+  {
     id: 'fashion',
     labelVi: 'Thời Trang & Phụ Kiện',
     labelEn: 'Fashion & Accessories',
@@ -105,59 +196,6 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
     ],
   },
   {
-    id: 'digital_service',
-    labelVi: 'Phần Mềm, Khóa Học & Dịch Vụ Online',
-    labelEn: 'Software, Courses & Online Services',
-    icon: '💻',
-    defaultProductType: 'digital',
-    suggestedSpecsVi: [
-      { label: 'Hình thức kích hoạt', placeholder: 'VD: Nâng cấp qua Email / Mã bản quyền' },
-      { label: 'Thời hạn sử dụng', placeholder: 'VD: 12 tháng / Vĩnh viễn' },
-      { label: 'Thiết bị hỗ trợ', placeholder: 'VD: Windows, macOS, iOS, Android' },
-      { label: 'Cam kết bảo hành', placeholder: 'VD: Bảo hành trọn thời gian gói' },
-    ],
-    suggestedSpecsEn: [
-      { label: 'Activation Method', placeholder: 'e.g. Email upgrade / License key' },
-      { label: 'Duration', placeholder: 'e.g. 12 Months / Lifetime' },
-      { label: 'Supported Devices', placeholder: 'e.g. Windows, macOS, iOS, Android' },
-      { label: 'Warranty', placeholder: 'e.g. Full subscription period warranty' },
-    ],
-  },
-  {
-    id: 'voucher_ticket',
-    labelVi: 'E-Voucher, Vé Sự Kiện & Thẻ Quà Tặng',
-    labelEn: 'E-Vouchers, Tickets & Gift Cards',
-    icon: '🎟️',
-    defaultProductType: 'digital',
-    suggestedSpecsVi: [
-      { label: 'Đơn vị phát hành', placeholder: 'VD: CGV / Grab / ShopeePay' },
-      { label: 'Phạm vi áp dụng', placeholder: 'VD: Toàn quốc (Online & Cửa hàng)' },
-      { label: 'Hạn sử dụng mã', placeholder: 'VD: 6 tháng kể từ ngày nhận' },
-    ],
-    suggestedSpecsEn: [
-      { label: 'Issuer', placeholder: 'e.g. CGV / Grab' },
-      { label: 'Redemption Scope', placeholder: 'e.g. Nationwide' },
-      { label: 'Validity', placeholder: 'e.g. 6 months from delivery' },
-    ],
-  },
-  {
-    id: 'entertainment',
-    labelVi: 'Giải Trí Số & Thẻ Nạp Đa Năng',
-    labelEn: 'Digital Entertainment & Top-Up Cards',
-    icon: '⚡',
-    defaultProductType: 'digital',
-    suggestedSpecsVi: [
-      { label: 'Loại sản phẩm', placeholder: 'VD: Thẻ nạp / Mã kích hoạt số' },
-      { label: 'Khu vực hỗ trợ', placeholder: 'VD: Việt Nam / Quốc tế' },
-      { label: 'Tốc độ giao', placeholder: 'VD: Tự động 0 giây 24/7' },
-    ],
-    suggestedSpecsEn: [
-      { label: 'Item Type', placeholder: 'e.g. Digital Top-Up / Activation Key' },
-      { label: 'Region', placeholder: 'e.g. Vietnam / Global' },
-      { label: 'Delivery Speed', placeholder: 'e.g. Instant 0s 24/7' },
-    ],
-  },
-  {
     id: 'other',
     labelVi: 'Ngành Hàng Đa Dạng Khác',
     labelEn: 'Other Multi-Category Goods',
@@ -221,7 +259,7 @@ export function getLocalizedSellerIndustryLabel(
   const original = String(raw ?? '');
   const option = resolveSellerIndustryOption(original);
   if (!option) return original;
-  const lang = String(language || 'vi').trim().toLowerCase().split(/[-_]/)[0];
+  const lang = String(language || 'en').trim().toLowerCase().split(/[-_]/)[0];
   if (lang === 'vi') return option.labelVi;
   if (lang === 'en') return option.labelEn;
   const key = `sellerIndustries.${option.id}`;

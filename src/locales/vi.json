@@ -762,17 +762,30 @@
       "side2Desc": "Cộng số dư ví tức thì 24/7",
       "prevSlide": "Slide trước",
       "nextSlide": "Slide kế tiếp",
-      "escrowRewrite48h168h": "Bảo chứng Ví Core 48h hàng số & 168h hàng vật lý"
+      "escrowRewrite48h168h": "Bảo chứng Ví Core 48h hàng số & 168h hàng vật lý",
+      "digitalSlide2Badge": "⚡ KHO MÃ SỐ 0S & BẢO HÀNH",
+      "digitalSlide2Title": "GIAO MÃ TỰ ĐỘNG 0S & HỖ TRỢ TRỰC TIẾP",
+      "digitalSlide2Desc": "Nhận mã số tức thì qua SePay & MoMo trực tiếp • Bảo hành mã số minh bạch, hỗ trợ 24/7",
+      "digitalSide1Badge": "Kho Mã Số 0s",
+      "digitalSide1Title": "Giao Mã 0s & Bảo Hành",
+      "digitalSide1Desc": "Tự động 0s • Bảo hành mã số chuẩn",
+      "digitalSide2Badge": "Mở Shop 0đ",
+      "digitalSide2Title": "Thu Tiền SePay & MoMo",
+      "digitalSide2Desc": "Mở gian hàng số • Nhận tiền trực tiếp"
     },
     "services": {
       "instantDelivery": "Giao Mã 0s",
       "courierShipping": "Giao Bưu Chính",
       "protection168h": "Bảo hộ 48h / 168h",
+      "digitalWarranty": "Bảo Hành Mã Số",
       "vietqrTopup": "Nạp VietQR",
       "luckyWheel": "Vòng Quay Xu",
       "vouchers": "Mã Giảm Giá",
       "support247": "Hỗ Trợ 24/7",
-      "digitalDeals": "Ưu Đãi Số"
+      "digitalDeals": "Ưu Đãi Số",
+      "dealHunter": "Săn Giá Link",
+      "telegramBot": "Bot Mua Nhanh",
+      "openShop": "Mở Shop 0đ"
     },
     "paginationSummary": "Trang {page} / {totalPages} • Tổng {total} gói",
     "paginationSummary_singular": "Trang {page} / {totalPages} • Tổng {total} gói",
@@ -787,6 +800,9 @@
       "sortNewest": "Mới nhất",
       "sortPopular": "Bán chạy",
       "all": "Tất Cả",
+      "software_ai": "Phần Mềm & AI",
+      "accounts_keys": "Tài Khoản & Key",
+      "evouchers": "Thẻ Quà & Voucher",
       "fashion": "Thời Trang & Phụ Kiện",
       "beauty": "Mỹ Phẩm & Sắc Đẹp",
       "tech": "Thiết Bị Số & Công Nghệ",
@@ -1419,6 +1435,22 @@
         "name": "Bảo hộ 48h / 168h",
         "description": "Lối tắt mở chính sách bảo hộ Ví Core: 48 giờ cho hàng số và 168 giờ cho hàng vật lý."
       },
+      "shortcut_digital_deals": {
+        "name": "Ưu Đãi Số",
+        "description": "Lối tắt lọc nhanh kho ưu đãi sản phẩm số giao mã tự động 0s."
+      },
+      "shortcut_deal_hunter": {
+        "name": "Săn Giá Link",
+        "description": "Lối tắt mở công cụ săn giá và so sánh ưu đãi đa nền tảng."
+      },
+      "shortcut_telegram_bot": {
+        "name": "Bot Mua Nhanh",
+        "description": "Lối tắt mở hướng dẫn kết nối và mua hàng tự động qua Bot Telegram 24/7."
+      },
+      "shortcut_open_shop": {
+        "name": "Mở Shop 0đ",
+        "description": "Lối tắt truy cập Kênh Người Bán để mở gian hàng số miễn phí."
+      },
       "shortcut_vietqr_topup": {
         "name": "Nạp VietQR",
         "description": "Lối tắt mở cửa sổ nạp tiền tự động qua mã VietQR chuẩn ngân hàng."
@@ -1442,6 +1474,18 @@
       "cat_all": {
         "name": "Tất Cả",
         "description": "Tab hiển thị toàn bộ các sản phẩm thuộc mọi ngành hàng trên sàn."
+      },
+      "cat_software_ai": {
+        "name": "Phần Mềm & AI",
+        "description": "Tab lọc phần mềm bản quyền, công cụ AI và gói SaaS."
+      },
+      "cat_accounts_keys": {
+        "name": "Tài Khoản & Key",
+        "description": "Tab lọc tài khoản nâng cấp và mã key kích hoạt bản quyền."
+      },
+      "cat_evouchers": {
+        "name": "Thẻ Quà & Voucher",
+        "description": "Tab lọc e-voucher, thẻ quà tặng và vé dịch vụ điện tử."
       },
       "cat_fashion": {
         "name": "Thời Trang & Phụ Kiện",
@@ -6128,6 +6172,8 @@
     "unsuspendBtn": "Mở khóa"
   },
   "sellerIndustries": {
+    "software_ai": "Phần Mềm, AI & Công Cụ SaaS",
+    "accounts_keys": "Tài Khoản Premium & Key Bản Quyền",
     "fashion": "Thời Trang & Phụ Kiện",
     "beauty": "Mỹ Phẩm & Chăm Sóc Cá Nhân",
     "tech": "Thiết Bị Số, Điện Tử & Phụ Kiện",

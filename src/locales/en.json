@@ -762,17 +762,30 @@
       "side2Desc": "Real-time wallet balance credit 24/7",
       "prevSlide": "Previous slide",
       "nextSlide": "Next slide",
-      "escrowRewrite48h168h": "48h digital & 168h physical Core Wallet escrow protection"
+      "escrowRewrite48h168h": "48h digital & 168h physical Core Wallet escrow protection",
+      "digitalSlide2Badge": "⚡ 0S DIGITAL VAULT & WARRANTY",
+      "digitalSlide2Title": "INSTANT CODE DELIVERY & VERIFIED SUPPORT",
+      "digitalSlide2Desc": "0s automated digital delivery via Direct SePay & MoMo • Verified code warranty & 24/7 ticket care",
+      "digitalSide1Badge": "0s Digital Vault",
+      "digitalSide1Title": "Instant Code & Warranty",
+      "digitalSide1Desc": "Auto-vault 0s • Verified code warranty",
+      "digitalSide2Badge": "Open 0-Fee Shop",
+      "digitalSide2Title": "Direct SePay & MoMo",
+      "digitalSide2Desc": "Sell digital goods • Instant payout"
     },
     "services": {
       "instantDelivery": "Instant 0s",
       "courierShipping": "Courier Shipping",
       "protection168h": "48h / 168h Protection",
+      "digitalWarranty": "Code Warranty",
       "vietqrTopup": "VietQR Top-up",
       "luckyWheel": "Lucky Wheel",
       "vouchers": "Vouchers",
       "support247": "Support 24/7",
-      "digitalDeals": "Digital Deals"
+      "digitalDeals": "Digital Deals",
+      "dealHunter": "Price Hunter",
+      "telegramBot": "Telegram Bot",
+      "openShop": "Open Free Shop"
     },
     "paginationSummary": "Page {page} / {totalPages} • Total {total} packages",
     "paginationSummary_singular": "Page {page} / {totalPages} • Total 1 package",
@@ -787,6 +800,9 @@
       "sortNewest": "Newest",
       "sortPopular": "Best Selling",
       "all": "All",
+      "software_ai": "Software & AI",
+      "accounts_keys": "Accounts & Keys",
+      "evouchers": "E-Vouchers & Cards",
       "fashion": "Fashion & Accessories",
       "beauty": "Beauty & Cosmetics",
       "tech": "Digital & Tech Devices",
@@ -1419,6 +1435,22 @@
         "name": "48h / 168h Protection",
         "description": "Shortcut to Core Wallet escrow policy: 48h for digital goods and 168h for physical parcels."
       },
+      "shortcut_digital_deals": {
+        "name": "Digital Deals",
+        "description": "Filter instant 0s digital product deals."
+      },
+      "shortcut_deal_hunter": {
+        "name": "Price Hunter",
+        "description": "Multi-platform deal and link price hunter."
+      },
+      "shortcut_telegram_bot": {
+        "name": "Telegram Bot",
+        "description": "24/7 automated shopping via Telegram Bot."
+      },
+      "shortcut_open_shop": {
+        "name": "Open Free Shop",
+        "description": "Launch a free digital storefront in Seller Center."
+      },
       "shortcut_vietqr_topup": {
         "name": "VietQR Topup",
         "description": "Quick shortcut to bank transfer topup via standard VietQR."
@@ -1442,6 +1474,18 @@
       "cat_all": {
         "name": "All Categories",
         "description": "Category tab displaying all products across all mall industries."
+      },
+      "cat_software_ai": {
+        "name": "Software & AI",
+        "description": "Filter licensed software, AI tools, and SaaS."
+      },
+      "cat_accounts_keys": {
+        "name": "Accounts & Keys",
+        "description": "Filter premium accounts and license keys."
+      },
+      "cat_evouchers": {
+        "name": "E-Vouchers & Cards",
+        "description": "Filter e-vouchers, gift cards, and digital tickets."
       },
       "cat_fashion": {
         "name": "Fashion & Accessories",
@@ -6128,6 +6172,8 @@
     "unsuspendBtn": "Unsuspend"
   },
   "sellerIndustries": {
+    "software_ai": "Software, AI & SaaS Tools",
+    "accounts_keys": "Premium Accounts & License Keys",
     "fashion": "Fashion & Accessories",
     "beauty": "Beauty & Personal Care",
     "tech": "Electronics & Tech Accessories",

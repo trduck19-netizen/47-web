@@ -1,10 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef, ReactNode, useCallback } from 'react';
-import viLocale from '../locales/vi.json';
+import enLocale from '../locales/en.json';
 import {
   AVAILABLE_LANGUAGES,
   ACTIVE_LANGUAGES,
   DEFAULT_LANGUAGE,
-  NON_DEFAULT_ACTIVE_CODES,
   type LanguageMeta,
 } from '../i18n/config';
 import { formatCurrency, formatDateTime, formatNumber } from '../utils/formatUtils';
@@ -13,7 +12,7 @@ import {
   getBrandInterpolationParams,
 } from '../utils/brandRuntime';
 
-export type TranslationDict = typeof viLocale;
+export type TranslationDict = typeof enLocale;
 
 interface LanguageContextType {
   language: string;
@@ -46,9 +45,9 @@ interface LanguageContextType {
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 const LANGUAGE_STORAGE_KEY = 'pine_language';
 
-// Từ điển ngôn ngữ nội bộ (vi nạp tĩnh 0ms cho '/', các ngôn ngữ khác tách lazy chunks <= 400 KB)
+// Từ điển ngôn ngữ nội bộ (en nạp tĩnh 0ms cho '/', các ngôn ngữ khác tách lazy chunks <= 650 KB)
 const dictionaries: Record<string, any> = {
-  vi: viLocale,
+  en: enLocale,
 };
 
 const localeModules: Record<string, () => Promise<any>> = (() => {
@@ -67,7 +66,7 @@ const localeModules: Record<string, () => Promise<any>> = (() => {
 const LOCALE_LOADERS: Record<string, () => Promise<any>> = {};
 for (const [globPath, loader] of Object.entries(localeModules)) {
   const m = /\/([a-z]{2,5})\.json$/i.exec(globPath);
-  if (m && m[1].toLowerCase() !== 'vi' && typeof loader === 'function') {
+  if (m && m[1].toLowerCase() !== 'en' && typeof loader === 'function') {
     LOCALE_LOADERS[m[1].toLowerCase()] = loader;
   }
 }
@@ -115,7 +114,7 @@ function loadLocaleSyncInNode(code: string): any | null {
 
 async function loadLocaleChunk(code: string): Promise<any | null> {
   const cleanCode = String(code || '').trim().toLowerCase();
-  if (!cleanCode || cleanCode === 'vi') return dictionaries.vi;
+  if (!cleanCode || cleanCode === 'en') return dictionaries.en;
   if (dictionaries[cleanCode]) return dictionaries[cleanCode];
 
   const syncLoaded = loadLocaleSyncInNode(cleanCode);
@@ -159,7 +158,7 @@ export async function preloadLocale(code: string): Promise<void> {
   await loadLocaleChunk(code);
 }
 
-/** Kiểm tra đồng bộ xem từ điển của mã ngôn ngữ đã có sẵn trong bộ nhớ chưa ('vi' luôn sẵn sàng 0ms). */
+/** Kiểm tra đồng bộ xem từ điển của mã ngôn ngữ đã có sẵn trong bộ nhớ chưa ('en' luôn sẵn sàng 0ms). */
 export function isLocaleChunkLoaded(code: string | null | undefined): boolean {
   const cleanCode = String(code || DEFAULT_LANGUAGE).trim().toLowerCase().split(/[-_]/)[0] || DEFAULT_LANGUAGE;
   return cleanCode === DEFAULT_LANGUAGE || Boolean(dictionaries[cleanCode]);
@@ -171,8 +170,8 @@ let initialLocaleBootSettled = false;
 export const IN_APP_LOCALE_SWITCH_TIMEOUT_MS = 8000;
 
 /**
- * Chờ nạp xong chunk ngôn ngữ ban đầu trước khi React mount lần đầu (chặn flash tiếng Việt ở /zh, /lo, /th, /ru, /en).
- * - '/' (vi) trả về ngay tức thì (0ms overhead).
+ * Chờ nạp xong chunk ngôn ngữ ban đầu trước khi React mount lần đầu (chặn flash ngôn ngữ mặc định ở /vi, /zh, /th, /lo, /ru).
+ * - '/' (en) trả về ngay tức thì (0ms overhead).
  * - Có timeout an toàn (mặc định 3500ms) để không bao giờ treo màn hình preloader khi mạng chập chờn.
  */
 export async function ensureInitialLocaleReady(
@@ -210,9 +209,9 @@ export async function ensureInitialLocaleReady(
   }
 }
 
-// Preload en.json synchronously in Node so all existing synchronous EN unit tests pass 100%
+// Preload vi.json synchronously in Node so all existing synchronous VI unit tests pass 100%
 if (typeof window === 'undefined' || Boolean((globalThis as any).process?.versions?.node)) {
-  loadLocaleSyncInNode('en');
+  loadLocaleSyncInNode('vi');
 }
 
 /**
@@ -315,13 +314,10 @@ function safeSetLanguageStorage(lang: string): void {
   } catch {}
 }
 
-function safeClearStaleEnglishStorage(): void {
+function safeSetLanguageCookie(lang: string): void {
   try {
-    if (typeof localStorage !== 'undefined') {
-      const stored = (localStorage.getItem(LANGUAGE_STORAGE_KEY) || '').toLowerCase();
-      if (stored && (stored !== DEFAULT_LANGUAGE || (NON_DEFAULT_ACTIVE_CODES as readonly string[]).includes(stored))) {
-        localStorage.removeItem(LANGUAGE_STORAGE_KEY);
-      }
+    if (typeof document !== 'undefined') {
+      document.cookie = `pine_lang_pref=${lang}; Path=/; Max-Age=31536000; SameSite=Lax`;
     }
   } catch {}
 }
@@ -397,11 +393,9 @@ export function isCanonicalVietnameseOnlyPath(pathname: string): boolean {
 
 /**
  * Phát hiện ngôn ngữ ban đầu theo chuẩn URL-first 100%:
- * 1. Tham số truy vấn URL (?lang=en hoặc ?lang=vi)
- * 2. Tiền tố URL path (/en/, /en, /vi/, /vi) — KHÔNG ghi ngầm vào localStorage (chỉ setLanguage chủ động mới ghi)
- * 3. Mọi đường dẫn không có tiền tố /en/ và không có ?lang=en (bao gồm /, /store, /admin, /quang-cao, /dieu-khoan...)
- *    LUÔN khởi tạo Tiếng Việt (DEFAULT_LANGUAGE = 'vi') và tự dọn tàn dư `pine_language='en'` cũ trong localStorage.
- *    Người dùng chuyển sang EN chủ động sẽ điều hướng URL sang /en/* nên reload vẫn giữ EN.
+ * 1. Tham số truy vấn URL (?lang=...) hoặc tiền tố URL path (/vi/, /en/, /zh/, /th/, /lo/, /ru/) luôn thắng 100%
+ * 2. Mọi đường dẫn không có tiền tố (/, /store, /admin, /seller, /san-gia, /dieu-khoan, /chinh-sach-*...)
+ *    LUÔN mặc định Tiếng Anh (DEFAULT_LANGUAGE = 'en') mà KHÔNG đọc/ghi thụ động localStorage hay cookie.
  */
 export function detectInitialLanguage(overrides?: {
   pathname?: string;
@@ -415,13 +409,10 @@ export function detectInitialLanguage(overrides?: {
   const pathname = overrides?.pathname ?? (hasWindow ? window.location?.pathname || '/' : '/');
   const search = overrides?.search ?? (hasWindow ? window.location?.search || '' : '');
 
-  // 1 & 2. Tham số URL query hoặc tiền tố URL path (/en/, /vi/)
+  // 1 & 2. Tham số URL query hoặc tiền tố URL path (/vi/, /en/, /zh/, /th/, /lo/, /ru/)
   const urlLang = detectExplicitLanguageFromUrl(pathname, search);
   if (urlLang) {
     if (!overrides) {
-      if (urlLang === DEFAULT_LANGUAGE) {
-        safeClearStaleEnglishStorage();
-      }
       if (typeof document !== 'undefined' && document.documentElement) {
         document.documentElement.lang = urlLang;
       }
@@ -429,9 +420,8 @@ export function detectInitialLanguage(overrides?: {
     return urlLang;
   }
 
-  // 3. URL không mang /en/ hoặc ?lang=en -> URL-first 100% Tiếng Việt & tự dọn tàn dư pine_language='en'
+  // 3. URL không mang tiền tố hoặc ?lang= -> URL-first 100% Tiếng Anh (0 ghi localStorage / cookie thụ động)
   if (!overrides) {
-    safeClearStaleEnglishStorage();
     if (typeof document !== 'undefined' && document.documentElement) {
       document.documentElement.lang = DEFAULT_LANGUAGE;
     }
@@ -441,9 +431,8 @@ export function detectInitialLanguage(overrides?: {
 
 /**
  * Tính toán URL đã chuẩn hóa cho ngôn ngữ mục tiêu:
- * - Các ngôn ngữ quốc tế (en, zh, lo, th, ru): luôn có tiền tố /{lang}/ (hoặc /{lang}/subpath), loại bỏ sạch ?lang=...
- * - Tiếng Việt: bảo toàn nguyên tiền tố tường minh /vi/admin (đối xứng /en/admin),
- *   các tuyến storefront chuẩn hóa về / (hoặc subpath không tiền tố), loại bỏ sạch ?lang=...
+ * - Tiếng Anh (en, mặc định): bỏ tiền tố ngôn ngữ về đường dẫn gốc (/), nhưng giữ nguyên /en/admin nếu đang ở /en/admin
+ * - Các ngôn ngữ khác (vi, zh, th, lo, ru): gắn tiền tố /{lang} (/vi/, /vi/store, /vi/seller, /vi/admin, /zh/, ...)
  */
 export function resolveSyncedUrlForLanguage(currentHref: string, targetLang: string): string {
   const url = new URL(currentHref);
@@ -453,18 +442,18 @@ export function resolveSyncedUrlForLanguage(currentHref: string, targetLang: str
 
   // 2. Chuẩn hóa path sạch không có tiền tố ngôn ngữ cũ
   const rawPath = url.pathname || '/';
-  const hasExplicitViAdminPrefix = /^\/vi\/admin(\/|$)/i.test(rawPath);
+  const hasExplicitEnAdminPrefix = /^\/en\/admin(\/|$)/i.test(rawPath);
   let cleanPath = rawPath.replace(/^\/(vi|en|zh|lo|th|ru)(\/|$)/i, '/');
   if (!cleanPath.startsWith('/')) cleanPath = '/' + cleanPath;
 
   // 3. Gán tiền tố chuẩn theo ngôn ngữ mục tiêu
   const normalizedTarget = String(targetLang || '').toLowerCase();
-  if (normalizedTarget !== 'vi' && ACTIVE_LANGUAGES.some((l) => l.code === normalizedTarget)) {
+  if (normalizedTarget !== 'en' && ACTIVE_LANGUAGES.some((l) => l.code === normalizedTarget)) {
     url.pathname = cleanPath === '/' ? `/${normalizedTarget}/` : `/${normalizedTarget}${cleanPath}`;
-  } else if (hasExplicitViAdminPrefix) {
-    url.pathname = `/vi${cleanPath}`;
+  } else if (hasExplicitEnAdminPrefix) {
+    url.pathname = `/en${cleanPath}`;
   } else {
-    url.pathname = cleanPath; // Tiếng Việt mặc định là / hoặc path gốc
+    url.pathname = cleanPath; // Tiếng Anh mặc định là / hoặc path gốc
   }
 
   return url.pathname + (url.search ? url.search : '') + (url.hash ? url.hash : '');
@@ -606,9 +595,6 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     const explicitLang = detectExplicitLanguageFromUrl(window.location.pathname, window.location.search);
     const nextLang = explicitLang || DEFAULT_LANGUAGE;
     const commitUrlSync = () => {
-      if (nextLang === DEFAULT_LANGUAGE) {
-        safeClearStaleEnglishStorage();
-      }
       if (nextLang !== languageRef.current) {
         languageRef.current = nextLang;
         applyDocumentLocaleGuard(nextLang);
@@ -678,7 +664,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
   }, []);
 
   const setLanguage = useCallback((newLang: string) => {
-    // Nhận bất kỳ ngôn ngữ nào trong ACTIVE_LANGUAGES, mặc định về DEFAULT_LANGUAGE ('vi')
+    // Nhận bất kỳ ngôn ngữ nào trong ACTIVE_LANGUAGES, mặc định về DEFAULT_LANGUAGE ('en')
     const normalized = String(newLang || '').toLowerCase();
     const isValid = ACTIVE_LANGUAGES.some((l) => l.code === normalized);
     const targetLang = isValid ? normalized : DEFAULT_LANGUAGE;
@@ -688,13 +674,9 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
       setLanguageState(targetLang);
       setIsLocaleReady(true);
 
-      // URL-first 100%: ngôn ngữ quốc tế bám theo tiền tố /{lang}/ (không ghi vào localStorage để tránh rò rỉ sang tab VI)
-      if (targetLang === DEFAULT_LANGUAGE) {
-        safeClearStaleEnglishStorage();
-        safeSetLanguageStorage(DEFAULT_LANGUAGE);
-      } else {
-        safeClearStaleEnglishStorage();
-      }
+      // Ghi cookie pine_lang_pref 1 năm & localStorage chỉ khi người dùng chủ động chọn ngôn ngữ
+      safeSetLanguageStorage(targetLang);
+      safeSetLanguageCookie(targetLang);
       applyDocumentLocaleGuard(targetLang);
 
       // Chuẩn hóa và đồng bộ URL tức thì mà không reload trang (Việc 2)
@@ -790,13 +772,13 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
   // Tạo hàm dịch đa năng t()
   const translateFn = useCallback(
     (key: string, params?: Record<string, any>): string => {
-      const activeDict = dictionaries[language] || dictionaries.vi;
+      const activeDict = dictionaries[language] || dictionaries.en;
       // 1. Thử tìm trong ngôn ngữ hiện tại
       let val = getNestedValue(activeDict, key);
 
-      // 2. Nếu thiếu, fallback về tiếng Việt
-      if (!val && language !== 'vi') {
-        val = getNestedValue(dictionaries.vi, key);
+      // 2. Nếu thiếu, fallback về tiếng Anh (ngôn ngữ mặc định toàn hệ thống)
+      if (!val && language !== 'en') {
+        val = getNestedValue(dictionaries.en, key);
       }
 
       // 3. Nếu vẫn thiếu, format lại key sạch
@@ -815,8 +797,8 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   // Tạo Proxy để hỗ trợ cả t('path') và t.section.key đa tầng đệ quy (tự động nội suy brand tokens!)
   const t = useMemo(() => {
-    const currentDict = dictionaries[language] || dictionaries.vi;
-    const fallbackDict = dictionaries.vi;
+    const currentDict = dictionaries[language] || dictionaries.en;
+    const fallbackDict = dictionaries.en;
 
     const createRecursiveProxy = (currentObj: any, fallbackObj: any): any => {
       return new Proxy(currentObj || {}, {
@@ -930,23 +912,23 @@ export const useLanguage = (): LanguageContextType => {
     // Fallback an toàn nếu render ngoài provider
     const fallbackTranslate = (key: string) => {
       const parts = key.split('.');
-      let cur: any = viLocale;
+      let cur: any = enLocale;
       for (const p of parts) {
         if (cur && typeof cur === 'object') cur = cur[p];
       }
       return typeof cur === 'string' ? cur : key;
     };
     return {
-      language: 'vi',
+      language: 'en',
       setLanguage: () => {},
-      syncLanguageFromUrl: () => 'vi',
+      syncLanguageFromUrl: () => 'en',
       localeRenderNonce: 0,
       isLocaleReady: true,
       isSwitchingLocale: false,
       t: fallbackTranslate as any,
-      formatCurrency: (amount) => formatCurrency(amount, 'vi'),
-      formatDateTime: (date, opt) => formatDateTime(date, 'vi', opt),
-      formatNumber: (num) => formatNumber(num, 'vi'),
+      formatCurrency: (amount) => formatCurrency(amount, 'en'),
+      formatDateTime: (date, opt) => formatDateTime(date, 'en', opt),
+      formatNumber: (num) => formatNumber(num, 'en'),
       availableLanguages: AVAILABLE_LANGUAGES,
       activeLanguages: ACTIVE_LANGUAGES,
       currentLanguageMeta: AVAILABLE_LANGUAGES[0],
@@ -972,7 +954,7 @@ export function translateForLanguage(
     .toLowerCase()
     .split(/[-_]/)[0] || DEFAULT_LANGUAGE;
 
-  if (cleanLang !== 'vi' && !dictionaries[cleanLang]) {
+  if (cleanLang !== 'en' && !dictionaries[cleanLang]) {
     if (!loadLocaleSyncInNode(cleanLang)) {
       void loadLocaleChunk(cleanLang);
     }
@@ -980,14 +962,14 @@ export function translateForLanguage(
 
   let val = getNestedValue(dictionaries[cleanLang], key);
 
-  if (!val && cleanLang !== 'en' && cleanLang !== 'vi') {
-    if (!dictionaries.en) {
-      loadLocaleSyncInNode('en');
-    }
+  if (!val && cleanLang !== 'en') {
     val = getNestedValue(dictionaries.en, key);
   }
 
   if (!val && cleanLang !== 'vi') {
+    if (!dictionaries.vi) {
+      loadLocaleSyncInNode('vi');
+    }
     val = getNestedValue(dictionaries.vi, key);
   }
 

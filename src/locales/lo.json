@@ -762,17 +762,30 @@
       "side2Desc": "ເຄຣດິດຍອດເງິນໃນກະເປົາເງິນໃນເວລາຈິງ 24/7",
       "prevSlide": "ສະໄລ້ກ່ອນໜ້າ",
       "nextSlide": "ສະໄລ້ຕໍ່ໄປ",
-      "escrowRewrite48h168h": "ຄ້ຳປະກັນກະເປົາ Core 48h ສິນຄ້າດິຈິຕອນ & 168h ສິນຄ້າຕົວຈິງ"
+      "escrowRewrite48h168h": "ຄ້ຳປະກັນກະເປົາ Core 48h ສິນຄ້າດິຈິຕອນ & 168h ສິນຄ້າຕົວຈິງ",
+      "digitalSlide2Badge": "⚡ ສາງລະຫັດດິຈິຕອນ 0s & ຮັບປະກັນ",
+      "digitalSlide2Title": "ສົ່ງລະຫັດອັດຕະໂນມັດ 0s & ຊ່ວຍເຫຼືອໂດຍກົງ",
+      "digitalSlide2Desc": "ຮັບລະຫັດທັນທີຜ່ານ SePay ແລະ MoMo ໂດຍກົງ • ຮັບປະກັນລະຫັດໂປ່ງໃສ ຊ່ວຍເຫຼືອ 24/7",
+      "digitalSide1Badge": "ສາງລະຫັດ 0s",
+      "digitalSide1Title": "ສົ່ງລະຫັດ 0s & ຮັບປະກັນ",
+      "digitalSide1Desc": "ອັດຕະໂນມັດ 0s • ຮັບປະກັນລະຫັດ",
+      "digitalSide2Badge": "ເປີດຮ້ານ 0 ຄ່າທຳນຽມ",
+      "digitalSide2Title": "ຮັບເງິນ SePay & MoMo",
+      "digitalSide2Desc": "ຂາຍສິນຄ້າດິຈິຕອນ • ຮັບເງິນໂດຍກົງ"
     },
     "services": {
       "instantDelivery": "ທັນທີ 0s",
       "courierShipping": "ຈັດສົ່ງພັດສະດຸ",
       "protection168h": "ປົກປ້ອງ 48h/168h",
+      "digitalWarranty": "ຮັບປະກັນລະຫັດ",
       "vietqrTopup": "VietQR ຕື່ມເງິນ",
       "luckyWheel": "ລໍ້ໂຊກ",
       "vouchers": "ບັດສ່ວນຫຼຸດ",
       "support247": "ຮອງຮັບ 24/7",
-      "digitalDeals": "ຂໍ້ສະເໜີດິຈິຕອນ"
+      "digitalDeals": "ຂໍ້ສະເໜີດິຈິຕອນ",
+      "dealHunter": "ຊອກລາຄາດີ",
+      "telegramBot": "ບອທຊື້ໄວ",
+      "openShop": "ເປີດຮ້ານຟຣີ"
     },
     "paginationSummary": "ໜ້າ {page} / {totalPages} • ແພັກເກດ {total} ທັງໝົດ",
     "paginationSummary_singular": "ໜ້າ {page} / {totalPages} • ທັງໝົດ {total} ແພັກເກັດ",
@@ -787,6 +800,9 @@
       "sortNewest": "ໃໝ່ລ່າສຸດ",
       "sortPopular": "ຂາຍດີທີ່ສຸດ",
       "all": "ທັງໝົດ",
+      "software_ai": "ຊອບແວ & AI",
+      "accounts_keys": "ບັນຊີ & ຄີແທ້",
+      "evouchers": "ບັດຂອງຂວັນ & ຄູປອງ",
       "fashion": "ແຟຊັ່ນ & ອຸປະກອນເສີມ",
       "beauty": "ຄວາມງາມ & ເຄື່ອງສໍາອາງ",
       "tech": "ອຸປະກອນດິຈິຕອລ & ເທັກໂນໂລຍີ",
@@ -1419,6 +1435,22 @@
         "name": "48h / 168h ການປົກປ້ອງ",
         "description": "ທາງລັດໄປຫາ Core ນະໂຍບາຍ escrow Wallet: 48ຊມ ສໍາລັບສິນຄ້າດິຈິຕອນ ແລະ 168ຊມ ສໍາລັບ parcels."
       },
+      "shortcut_digital_deals": {
+        "name": "ຂໍ້ສະເໜີດິຈິຕອນ",
+        "description": "ກັ່ນຕອງຂໍ້ສະເໜີສິນຄ້າດິຈິຕອນສົ່ງລະຫັດ 0s ທັນທີ."
+      },
+      "shortcut_deal_hunter": {
+        "name": "ຊອກລາຄາດີ",
+        "description": "ເປີດເຄື່ອງມືຊອກລາຄາ ແລະ ປຽບທຽບລິ້ງຫຼາຍແພລດຟອມ."
+      },
+      "shortcut_telegram_bot": {
+        "name": "ບອທຊື້ໄວ",
+        "description": "ເຊື່ອມຕໍ່ຊື້ເຄື່ອງອັດຕະໂນມັດຜ່ານ Telegram Bot 24/7."
+      },
+      "shortcut_open_shop": {
+        "name": "ເປີດຮ້ານຟຣີ",
+        "description": "ເປີດຮ້ານຄ້າດິຈິຕອນຟຣີໃນສູນຜູ້ຂາຍ."
+      },
       "shortcut_vietqr_topup": {
         "name": "VietQR ເຕີມເງິນ",
         "description": "ທາງລັດດ່ວນເພື່ອໂອນເງິນທະນາຄານຜ່ານມາດຕະຖານ VietQR."
@@ -1442,6 +1474,18 @@
       "cat_all": {
         "name": "ໝວດໝູ່ທັງໝົດ",
         "description": "ແຖບໝວດໝູ່ສະແດງສິນຄ້າທັງໝົດໃນທົ່ວອຸດສາຫະກຳສູນການຄ້າທັງໝົດ."
+      },
+      "cat_software_ai": {
+        "name": "ຊອບແວ & AI",
+        "description": "ກັ່ນຕອງຊອບແວລິຂະສິດ, ເຄື່ອງມື AI ແລະ SaaS."
+      },
+      "cat_accounts_keys": {
+        "name": "ບັນຊີ & ຄີແທ້",
+        "description": "ກັ່ນຕອງບັນຊີພຣີມຽມ ແລະ ຄີເປີດໃຊ້ງານລິຂະສິດ."
+      },
+      "cat_evouchers": {
+        "name": "ບັດຂອງຂວັນ & ຄູປອງ",
+        "description": "ກັ່ນຕອງ e-voucher, ບັດຂອງຂວັນ ແລະ ປີ້ດິຈິຕອນ."
       },
       "cat_fashion": {
         "name": "ແຟຊັ່ນ & ອຸປະກອນເສີມ",
@@ -6128,6 +6172,8 @@
     "unsuspendBtn": "ຍົກເລີກການລະງັບ"
   },
   "sellerIndustries": {
+    "software_ai": "ຊອບແວ, AI ແລະ ເຄື່ອງມື SaaS",
+    "accounts_keys": "ບັນຊີພຣີມຽມ ແລະ ຄີລິຂະສິດ",
     "fashion": "ແຟຊັນ ແລະ ເຄື່ອງປະດັບ",
     "beauty": "ເຄື່ອງສຳອາງ ແລະ ການດູແລສ່ວນຕົວ",
     "tech": "ອຸປະກອນດິຈິຕອນ, ເອເລັກໂຕຣນິກ ແລະ ອຸປະກອນເສີມ",

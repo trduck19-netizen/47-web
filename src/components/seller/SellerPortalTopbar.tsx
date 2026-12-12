@@ -71,7 +71,6 @@ export const SellerPortalTopbar: React.FC<SellerPortalTopbarProps> = ({
   const { t, language } = useLanguage();
   const { platformWalletEnabled: brandWalletEnabled } = useBrand();
   const isPlatformWalletOn = platformWalletProp ?? brandWalletEnabled;
-  const isEn = language === 'en';
 
   const statusTone =
     seller?.status === 'ACTIVE'
@@ -90,7 +89,7 @@ export const SellerPortalTopbar: React.FC<SellerPortalTopbarProps> = ({
       : t('sellerPortal.roles.viewOrders');
 
   const publicStoreHref = seller?.slug
-    ? `${isEn ? '/en' : ''}/gian-hang/${encodeURIComponent(seller.slug)}`
+    ? `${language === 'vi' ? '/vi' : ''}/gian-hang/${encodeURIComponent(seller.slug)}`
     : null;
 
   const sepayBadge = sepaySummary?.admin_locked
@@ -223,7 +222,7 @@ export const SellerPortalTopbar: React.FC<SellerPortalTopbarProps> = ({
           className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer"
         >
           <Globe className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>{isEn ? 'EN' : 'VI'}</span>
+          <span>{language === 'vi' ? 'VI' : 'EN'}</span>
         </button>
 
         {/* Theme Toggle (when allowed by Admin) */}
