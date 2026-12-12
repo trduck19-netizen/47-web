@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Authoritative Cloudflare D1 Production Schema Snapshot (DDL ONLY — ZERO DATA)
--- Database: 47webdanganh | Tables: 157 | Indexes: 298
+-- Database: 47webdanganh | Tables: 157 | Indexes: 301
 -- Generated via: node scripts/export-d1-schema.mjs
 -- ============================================================================
 PRAGMA foreign_keys = OFF;
@@ -642,7 +642,7 @@ CREATE TABLE members (
     status TEXT NOT NULL DEFAULT 'active',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-  , avatar_url TEXT, session_token TEXT, last_login TEXT, recovery_otp TEXT, otp_expires_at INTEGER, otp_attempts INTEGER, registered_ip TEXT, recovery_otp_hash TEXT, username TEXT, display_name TEXT, salt TEXT, total_spent INTEGER DEFAULT 0, telegram_chat_id TEXT, telegram_username TEXT, telegram_linked_at TEXT, email_verify_code_hash TEXT, email_verify_expires_at INTEGER, email_verify_attempts INTEGER, auth_provider TEXT DEFAULT 'local', google_id TEXT, admin_scopes TEXT NOT NULL DEFAULT '', trust_score INTEGER NOT NULL DEFAULT 70, trust_updated_at TEXT NOT NULL DEFAULT '');
+  , avatar_url TEXT, session_token TEXT, last_login TEXT, recovery_otp TEXT, otp_expires_at INTEGER, otp_attempts INTEGER, registered_ip TEXT, recovery_otp_hash TEXT, username TEXT, display_name TEXT, salt TEXT, total_spent INTEGER DEFAULT 0, telegram_chat_id TEXT, telegram_username TEXT, telegram_linked_at TEXT, email_verify_code_hash TEXT, email_verify_expires_at INTEGER, email_verify_attempts INTEGER, auth_provider TEXT DEFAULT 'local', google_id TEXT, admin_scopes TEXT NOT NULL DEFAULT '', trust_score INTEGER NOT NULL DEFAULT 70, trust_updated_at TEXT NOT NULL DEFAULT '', session_revoked_at INTEGER DEFAULT NULL);
 CREATE TABLE mission_ai_api_keys (
         id TEXT PRIMARY KEY,
         key_name TEXT NOT NULL,
@@ -1424,7 +1424,7 @@ CREATE TABLE seller_momo_transactions (
       raw_payload_hash TEXT DEFAULT NULL,
       seller_resolution_note TEXT DEFAULT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+    , refund_request_id TEXT DEFAULT NULL);
 CREATE TABLE seller_orders (
         id TEXT PRIMARY KEY,
         order_code TEXT NOT NULL UNIQUE,
@@ -1925,7 +1925,7 @@ CREATE TABLE sponsored_campaigns (
   attributed_revenue_core INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-, needs_manual_forfeit INTEGER NOT NULL DEFAULT 0);
+, needs_manual_forfeit INTEGER NOT NULL DEFAULT 0, current_term_paid_core INTEGER DEFAULT NULL);
 CREATE TABLE sponsored_click_dedup_logs (
   dedup_key TEXT PRIMARY KEY,
   campaign_id TEXT NOT NULL,
@@ -2294,7 +2294,7 @@ CREATE TABLE wcg_virtual_events (
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
 
--- [2] INDEXES (298)
+-- [2] INDEXES (301)
 CREATE INDEX idx_ai_kb_active_doc ON ai_knowledge_chunks(is_active, source_doc, priority DESC);
 CREATE INDEX idx_ai_keys_hash ON mission_ai_api_keys(api_key_hash);
 CREATE INDEX idx_ai_logs_module_created ON ai_automation_logs(module, created_at DESC);
@@ -2372,6 +2372,7 @@ CREATE INDEX idx_games_rating ON games(rating DESC);
 CREATE INDEX idx_games_search ON games(status, release_date);
 CREATE UNIQUE INDEX idx_games_slug ON games(slug);
 CREATE INDEX idx_games_status_category ON games(status, category);
+CREATE UNIQUE INDEX idx_giveaway_codes_unique_content ON giveaway_codes(giveaway_id, code_content);
 CREATE INDEX idx_gw_claim_user ON giveaway_claims(giveaway_id, member_id);
 CREATE INDEX idx_gw_claims_ip ON giveaway_claims(giveaway_id, client_ip);
 CREATE INDEX idx_gw_codes_status ON giveaway_codes(giveaway_id, status);
@@ -2384,8 +2385,10 @@ CREATE INDEX idx_members_email_nocase ON members(email COLLATE NOCASE);
 CREATE INDEX idx_members_google_id ON members(google_id);
 CREATE INDEX idx_members_id_nocase ON members(id COLLATE NOCASE);
 CREATE INDEX idx_members_session_token ON members(session_token);
+CREATE UNIQUE INDEX idx_members_username_lower_unique ON members(LOWER(TRIM(username))) WHERE username IS NOT NULL AND TRIM(username) != '';
 CREATE INDEX idx_members_username_nocase ON members(username COLLATE NOCASE);
 CREATE INDEX idx_mission_audit ON mission_audit_logs(mission_id, created_at);
+CREATE INDEX idx_mission_sub_user_mission_created ON mission_submissions(mission_id, user_id, created_at DESC);
 CREATE INDEX idx_missions_status ON missions(status);
 CREATE INDEX idx_mr_pool_avail ON mission_reward_pools(mission_id, status);
 CREATE INDEX idx_ora_buyer_seller ON order_risk_acknowledgements(buyer_member_id, seller_id, acknowledged_at DESC);
