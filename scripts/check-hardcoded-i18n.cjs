@@ -105,6 +105,10 @@ const IN_SCOPE_UI_FILES = [
   'src/components/UserProfileModal.tsx',
   'src/components/seller/SellerPromoExtensionPanel.tsx',
   'src/admin/modules/AdminPromoExtensionsPanel.tsx',
+  'src/admin/modules/AdminCryptoGatewayPanel.tsx',
+  'src/admin/modules/AdminAlipayGatewayPanel.tsx',
+  'src/components/seller/SellerCryptoPanel.tsx',
+  'src/components/seller/SellerAlipayPanel.tsx',
 ];
 
 // Danh mục toàn bộ các thư mục giao diện UI (khi chạy ở chế độ audit toàn sàn --all)

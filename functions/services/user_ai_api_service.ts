@@ -173,13 +173,13 @@ export function resolveUserAiEndpointPolicy(pathname: string, method: string): U
     { re: /^\/api\/seller\/api-keys(\/|$)/, reason: 'Quản lý khóa API gian hàng (wcg_sk_*) bắt buộc dùng phiên Web.' },
     { re: /^\/api\/seller\/apps(\/|$)/, reason: 'Quản lý ứng dụng bên thứ 3 gian hàng bắt buộc dùng phiên Web.' },
     { re: /^\/api\/seller\/subaccounts(\/|$)/, reason: 'Quản lý tài khoản phụ gian hàng bắt buộc dùng phiên Web.' },
-    { re: /^\/api\/seller\/(sepay|momo)\/(rotate-key|test-connection)(\/|$)/, reason: 'Xoay khóa bí mật hoặc kiểm tra kết nối cổng thanh toán gian hàng bắt buộc dùng phiên Web.' },
+    { re: /^\/api\/seller\/(sepay|momo|crypto|alipay)\/(rotate-key|test-connection)(\/|$)/, reason: 'Xoay khóa bí mật hoặc kiểm tra kết nối cổng thanh toán gian hàng bắt buộc dùng phiên Web.' },
     { re: /^\/api\/(db-status|init-database|migrate|sync|translations)(\/|$)/, reason: 'Endpoint hệ thống quản trị không cho phép Khóa API cá nhân.' },
   ];
   for (const item of forbidden) {
     if (item.re.test(p)) return { kind: 'FORBIDDEN', reason: item.reason };
   }
-  if (m !== 'GET' && /^\/api\/seller\/(sepay|momo|webhooks|telegram-bot)(\/|$)/.test(p)) {
+  if (m !== 'GET' && /^\/api\/seller\/(sepay|momo|crypto|alipay|webhooks|telegram-bot)(\/|$)/.test(p)) {
     return {
       kind: 'FORBIDDEN',
       reason: 'Thay đổi cấu hình cổng thanh toán, webhook giao hàng hoặc Telegram Bot gian hàng bắt buộc thực hiện trực tiếp trên phiên Web.',

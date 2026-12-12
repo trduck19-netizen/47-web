@@ -58,8 +58,12 @@ const QR_PAYMENT_METHODS = new Set<string>([
   'qr_sepay',
   'sepay',
   'momo_direct',
+  'crypto_direct',
+  'alipay_direct',
   'direct_sepay',
   'direct_momo',
+  'direct_crypto',
+  'direct_alipay',
   'bank_transfer',
 ]);
 
@@ -75,6 +79,8 @@ export function resolvePaymentMethodGroup(params: {
     QR_PAYMENT_METHODS.has(method) ||
     channel === 'DIRECT_SEPAY' ||
     channel === 'DIRECT_MOMO' ||
+    channel === 'DIRECT_CRYPTO' ||
+    channel === 'DIRECT_ALIPAY' ||
     id.startsWith('ORD-QR')
   ) {
     return 'VIETQR';
@@ -99,6 +105,8 @@ export function resolveSpecificSellerPaymentMethod(row: {
   const raw = String(row.payment_method || '').trim().toLowerCase();
   if (raw) return raw;
   const ch = String(row.payment_channel || '').trim().toUpperCase();
+  if (ch === 'DIRECT_CRYPTO') return 'crypto_direct';
+  if (ch === 'DIRECT_ALIPAY') return 'alipay_direct';
   if (ch === 'DIRECT_MOMO') return 'momo_direct';
   if (ch === 'DIRECT_SEPAY') return 'qr_sepay';
   return 'core';

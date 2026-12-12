@@ -186,10 +186,12 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       .bind(sellerId)
       .first<SellerCryptoConfigRow>();
 
+    const prevProvider = existing ? normalizeCryptoProvider(existing.provider) : null;
     const provider =
       body.provider !== undefined
         ? normalizeCryptoProvider(body.provider)
-        : normalizeCryptoProvider(existing?.provider);
+        : prevProvider || 'NOWPAYMENTS';
+    const switchedProvider = Boolean(prevProvider && prevProvider !== provider);
     const merchantId =
       body.merchant_id !== undefined
         ? String(body.merchant_id || '').trim().slice(0, 128)
@@ -224,13 +226,13 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const isActive =
       body.is_active !== undefined ? Boolean(body.is_active) : Number(existing?.is_active || 0) === 1;
 
-    let apiKeyEncrypted = existing?.api_key_encrypted || null;
-    let apiKeyPrefix = existing?.api_key_prefix || null;
-    let ipnSecretEncrypted = existing?.ipn_secret_encrypted || null;
-    let ipnSecretPrefix = existing?.ipn_secret_prefix || null;
-    let publicKeyEncrypted = existing?.public_key_encrypted || null;
-    let publicKeyPrefix = existing?.public_key_prefix || null;
-    let credentialsChanged = false;
+    let apiKeyEncrypted = switchedProvider ? null : existing?.api_key_encrypted || null;
+    let apiKeyPrefix = switchedProvider ? null : existing?.api_key_prefix || null;
+    let ipnSecretEncrypted = switchedProvider ? null : existing?.ipn_secret_encrypted || null;
+    let ipnSecretPrefix = switchedProvider ? null : existing?.ipn_secret_prefix || null;
+    let publicKeyEncrypted = switchedProvider ? null : existing?.public_key_encrypted || null;
+    let publicKeyPrefix = switchedProvider ? null : existing?.public_key_prefix || null;
+    let credentialsChanged = switchedProvider;
 
     const rawApiKey = typeof body.api_key === 'string' ? body.api_key.trim() : '';
     const rawIpnSecret = typeof body.ipn_secret === 'string' ? body.ipn_secret.trim() : '';

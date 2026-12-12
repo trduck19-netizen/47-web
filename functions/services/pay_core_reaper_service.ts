@@ -152,7 +152,7 @@ async function ensureHoldLedgersForParentOwned(
   try {
     for (const co of childOrders) {
       if (Number(co.price_core || 0) <= 0) continue;
-      if (['DIRECT_SEPAY', 'DIRECT_MOMO'].includes(String(co.payment_channel || '').toUpperCase())) continue;
+      if (['DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY'].includes(String(co.payment_channel || '').toUpperCase())) continue;
       // Verify we still hold the lease before writing each HOLD ledger
       const owned = await db
         .prepare("SELECT id FROM seller_core_payment_attempts WHERE id = ? AND lease_owner_token = ? AND status IN ('FULFILLED', 'DEBITED', 'COMPENSATING') LIMIT 1")
@@ -396,7 +396,7 @@ export async function reapOrphanPayCoreAndSoldCodes(
           const hasPayChannelCol = sellerOrderCols.has('payment_channel');
           const coreChildCandidates = childOrders.filter((co: any) => {
             const ch = String(co?.payment_channel || 'CORE').toUpperCase();
-            return ch !== 'DIRECT_SEPAY' && ch !== 'DIRECT_MOMO';
+            return ch !== 'DIRECT_SEPAY' && ch !== 'DIRECT_MOMO' && ch !== 'DIRECT_CRYPTO' && ch !== 'DIRECT_ALIPAY';
           });
           for (const co of coreChildCandidates) {
             stmts.push(
@@ -406,7 +406,7 @@ export async function reapOrphanPayCoreAndSoldCodes(
               db
                 .prepare(
                   hasPayChannelCol
-                    ? "UPDATE seller_orders SET status = 'PENDING_PAYMENT', delivered_code = NULL, updated_at = ? WHERE id = ? AND status IN ('PAID', 'PROCESSING') AND UPPER(COALESCE(payment_channel, 'CORE')) NOT IN ('DIRECT_SEPAY', 'DIRECT_MOMO')"
+                    ? "UPDATE seller_orders SET status = 'PENDING_PAYMENT', delivered_code = NULL, updated_at = ? WHERE id = ? AND status IN ('PAID', 'PROCESSING') AND UPPER(COALESCE(payment_channel, 'CORE')) NOT IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY')"
                     : "UPDATE seller_orders SET status = 'PENDING_PAYMENT', delivered_code = NULL, updated_at = ? WHERE id = ? AND status IN ('PAID', 'PROCESSING')"
                 )
                 .bind(nowIso, co.id)

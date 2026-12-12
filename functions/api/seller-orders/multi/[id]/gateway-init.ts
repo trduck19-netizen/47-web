@@ -423,7 +423,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
 
       const existingCrypto = await env.DB.prepare(`
-        SELECT order_ref, provider, amount_vnd, expected_usd_cents, fx_rate_vnd, fx_spread_pct,
+        SELECT order_ref, provider, amount_vnd, amount_usd_cents, fx_rate_vnd_per_usd, fx_spread_pct,
                pay_currency, pay_amount_crypto, pay_address, pay_url, qr_code_url, deeplink,
                provider_payment_id, expires_at
         FROM seller_crypto_payment_sessions
@@ -435,7 +435,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         .catch(() => null);
 
       if (existingCrypto?.pay_url) {
-        const expCents = Number(existingCrypto.expected_usd_cents || cryptoFxConv.amountMinor);
+        const expCents = Number(existingCrypto.amount_usd_cents || cryptoFxConv.amountMinor);
         return new Response(
           JSON.stringify({
             success: true,
@@ -455,7 +455,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             amount_foreign: Number((expCents / 100).toFixed(2)),
             amount_minor: expCents,
             currency_foreign: 'USD',
-            fx_rate: Number(existingCrypto.fx_rate_vnd || fxRates.vnd_per_usd),
+            fx_rate: Number(existingCrypto.fx_rate_vnd_per_usd || fxRates.vnd_per_usd),
             fx_spread_pct: Number(existingCrypto.fx_spread_pct ?? fxRates.fx_spread_pct),
             expires_at: existingCrypto.expires_at,
             fallback_methods: fallbackMethods,
@@ -836,7 +836,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       await env.DB.prepare(`
         INSERT INTO seller_crypto_payment_sessions (
           session_key, parent_order_id, seller_id, provider, order_ref,
-          amount_vnd, expected_usd_cents, fx_rate_vnd, fx_spread_pct,
+          amount_vnd, amount_usd_cents, fx_rate_vnd_per_usd, fx_spread_pct,
           pay_currency, pay_amount_crypto, pay_address, pay_url, qr_code_url, deeplink,
           provider_payment_id, expires_at, created_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -844,8 +844,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           provider = excluded.provider,
           order_ref = excluded.order_ref,
           amount_vnd = excluded.amount_vnd,
-          expected_usd_cents = excluded.expected_usd_cents,
-          fx_rate_vnd = excluded.fx_rate_vnd,
+          amount_usd_cents = excluded.amount_usd_cents,
+          fx_rate_vnd_per_usd = excluded.fx_rate_vnd_per_usd,
           fx_spread_pct = excluded.fx_spread_pct,
           pay_currency = excluded.pay_currency,
           pay_amount_crypto = excluded.pay_amount_crypto,

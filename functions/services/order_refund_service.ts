@@ -1187,7 +1187,7 @@ export async function executeAdminOrderRefundAuthoritative(
   }
 
   const paymentChannel = String(so.payment_channel || 'CORE').toUpperCase().trim();
-  const isDirectGateway = paymentChannel === 'DIRECT_SEPAY' || paymentChannel === 'DIRECT_MOMO';
+  const isDirectGateway = paymentChannel === 'DIRECT_SEPAY' || paymentChannel === 'DIRECT_MOMO' || paymentChannel === 'DIRECT_CRYPTO' || paymentChannel === 'DIRECT_ALIPAY';
   const isOrderAlreadyReleased = Boolean(so.released_at || rawUpperStatus === 'COMPLETED');
   const sellerId = String(so.seller_id || '').trim();
   const supplierSellerId = String(so.supplier_seller_id || '').trim();

@@ -8047,6 +8047,26 @@ export async function loadAllStoreProductsD1(
         WHERE smc.is_active = 1
       `).all().catch(() => null);
 
+    const cryptoConfigsPromise = db.prepare(`
+        SELECT scc.seller_id, scc.is_active, scc.admin_locked, scc.provider,
+               scc.api_key_encrypted, scc.ipn_secret_encrypted, scc.public_key_encrypted,
+               COALESCE(m.balance, 0) AS owner_core_balance
+        FROM seller_crypto_config scc
+        LEFT JOIN sellers s ON s.id = scc.seller_id
+        LEFT JOIN members m ON m.id = s.owner_member_id
+        WHERE scc.is_active = 1
+      `).all().catch(() => null);
+
+    const alipayConfigsPromise = db.prepare(`
+        SELECT sac.seller_id, sac.is_active, sac.admin_locked, sac.provider_mode,
+               sac.app_id, sac.private_key_encrypted, sac.public_key_encrypted, sac.webhook_secret_encrypted,
+               COALESCE(m.balance, 0) AS owner_core_balance
+        FROM seller_alipay_config sac
+        LEFT JOIN sellers s ON s.id = sac.seller_id
+        LEFT JOIN members m ON m.id = s.owner_member_id
+        WHERE sac.is_active = 1
+      `).all().catch(() => null);
+
     const mConfigSettingPromise = db
       .prepare("SELECT value FROM system_settings WHERE key = 'wcg_marketplace_config_v1' LIMIT 1")
       .first<{ value: string }>()
@@ -8058,12 +8078,14 @@ export async function loadAllStoreProductsD1(
         WHERE resell_enabled = 1 AND deleted_at IS NULL
       `).all().catch(() => null);
 
-    let [metaSetting, legacyRes, sellerRes, sepayConfigsRes, momoConfigsRes, mConfigRow, origAffRes] = await Promise.all([
+    let [metaSetting, legacyRes, sellerRes, sepayConfigsRes, momoConfigsRes, cryptoConfigsRes, alipayConfigsRes, mConfigRow, origAffRes] = await Promise.all([
       metaPromise,
       legacyPromise,
       sellerPromise,
       sepayConfigsPromise,
       momoConfigsPromise,
+      cryptoConfigsPromise,
+      alipayConfigsPromise,
       mConfigSettingPromise,
       origAffProductsPromise,
     ]);
@@ -8123,6 +8145,8 @@ export async function loadAllStoreProductsD1(
     let directSepayGlobalEnabled = true;
     let directSepayDebtLimitCore = 500000;
     let directMomoGlobalEnabled = true;
+    let directCryptoGlobalEnabled = true;
+    let directAlipayGlobalEnabled = true;
     let parsedMConfig: any = null;
     try {
       if (mConfigRow?.value) {
@@ -8137,6 +8161,12 @@ export async function loadAllStoreProductsD1(
         if (typeof parsedCfg?.direct_momo_global_enabled === 'boolean') {
           directMomoGlobalEnabled = parsedCfg.direct_momo_global_enabled;
         }
+        if (typeof parsedCfg?.direct_crypto_global_enabled === 'boolean') {
+          directCryptoGlobalEnabled = parsedCfg.direct_crypto_global_enabled;
+        }
+        if (typeof parsedCfg?.direct_alipay_global_enabled === 'boolean') {
+          directAlipayGlobalEnabled = parsedCfg.direct_alipay_global_enabled;
+        }
       }
     } catch {}
     const adminHolidayGate = evaluateAdminHolidayGate(parsedMConfig);
@@ -8148,6 +8178,14 @@ export async function loadAllStoreProductsD1(
     const momoMap = new Map<string, any>();
     for (const row of ((momoConfigsRes as any)?.results || [])) {
       if (row?.seller_id) momoMap.set(String(row.seller_id), row);
+    }
+    const cryptoMap = new Map<string, any>();
+    for (const row of ((cryptoConfigsRes as any)?.results || [])) {
+      if (row?.seller_id) cryptoMap.set(String(row.seller_id), row);
+    }
+    const alipayMap = new Map<string, any>();
+    for (const row of ((alipayConfigsRes as any)?.results || [])) {
+      if (row?.seller_id) alipayMap.set(String(row.seller_id), row);
     }
     const origAffMap = new Map<string, any>();
     for (const row of ((origAffRes as any)?.results || [])) {
@@ -8175,6 +8213,8 @@ export async function loadAllStoreProductsD1(
     const sellerProductsList: any[] = ((sellerRes && (sellerRes as any).results) || []).map((sp: any) => {
       const cfg = sepayMap.get(String(sp.seller_id || ''));
       const mCfg = momoMap.get(String(sp.seller_id || ''));
+      const cCfg = cryptoMap.get(String(sp.seller_id || ''));
+      const aCfg = alipayMap.get(String(sp.seller_id || ''));
       const baseQrOk = Boolean(
         directSepayGlobalEnabled &&
         cfg &&
@@ -8194,9 +8234,31 @@ export async function loadAllStoreProductsD1(
         mCfg.access_key_encrypted &&
         mCfg.secret_key_encrypted
       );
+      const cProvider = String(cCfg?.provider || 'NOWPAYMENTS').trim().toUpperCase();
+      const baseCryptoOk = Boolean(
+        directCryptoGlobalEnabled &&
+        cCfg &&
+        Number(cCfg.is_active) === 1 &&
+        Number(cCfg.admin_locked) !== 1 &&
+        cCfg.api_key_encrypted &&
+        (cProvider !== 'NOWPAYMENTS' || Boolean(cCfg.ipn_secret_encrypted)) &&
+        (cProvider !== 'BINANCE_PAY' || (Boolean(cCfg.ipn_secret_encrypted) && Boolean(cCfg.public_key_encrypted)))
+      );
+      const aMode = String(aCfg?.provider_mode || 'STRIPE_ALIPAY').trim().toUpperCase();
+      const baseAlipayOk = Boolean(
+        directAlipayGlobalEnabled &&
+        aCfg &&
+        Number(aCfg.is_active) === 1 &&
+        Number(aCfg.admin_locked) !== 1 &&
+        (aMode === 'STRIPE_ALIPAY'
+          ? Boolean(aCfg.private_key_encrypted && aCfg.webhook_secret_encrypted)
+          : Boolean(String(aCfg.app_id || '').trim() && aCfg.private_key_encrypted && aCfg.public_key_encrypted))
+      );
       let sellerQrAvailable = baseQrOk;
       let sellerMomoAvailable = baseMomoOk;
-      if ((sellerQrAvailable || sellerMomoAvailable) && Number(sp.is_affiliate || 0) === 1 && sp.origin_product_id) {
+      let sellerCryptoAvailable = baseCryptoOk;
+      let sellerAlipayAvailable = baseAlipayOk;
+      if ((sellerQrAvailable || sellerMomoAvailable || sellerCryptoAvailable || sellerAlipayAvailable) && Number(sp.is_affiliate || 0) === 1 && sp.origin_product_id) {
         const orig = origAffMap.get(String(sp.origin_product_id));
         const basePrice = Number(orig?.price_core || sp.price_core || 0);
         const discPct = Math.min(90, Math.max(0, Number(orig?.resell_discount_pct || 0)));
@@ -8204,11 +8266,19 @@ export async function loadAllStoreProductsD1(
         const wholesaleNeeded = Math.max(0, Math.round(basePrice * (1 - discPct / 100) * (1 - commPct / 100)));
         const qrOwnerBal = Number(cfg?.owner_core_balance || 0);
         const momoOwnerBal = Number(mCfg?.owner_core_balance || 0);
+        const cryptoOwnerBal = Number(cCfg?.owner_core_balance || 0);
+        const alipayOwnerBal = Number(aCfg?.owner_core_balance || 0);
         if (sellerQrAvailable && qrOwnerBal < wholesaleNeeded) {
           sellerQrAvailable = false;
         }
         if (sellerMomoAvailable && momoOwnerBal < wholesaleNeeded) {
           sellerMomoAvailable = false;
+        }
+        if (sellerCryptoAvailable && cryptoOwnerBal < wholesaleNeeded) {
+          sellerCryptoAvailable = false;
+        }
+        if (sellerAlipayAvailable && alipayOwnerBal < wholesaleNeeded) {
+          sellerAlipayAvailable = false;
         }
       }
       const {
@@ -8269,6 +8339,8 @@ export async function loadAllStoreProductsD1(
         is_affiliate: Number(sp.is_affiliate || 0) === 1,
         seller_qr_available: sellerQrAvailable,
         seller_momo_available: sellerMomoAvailable,
+        seller_crypto_available: sellerCryptoAvailable,
+        seller_alipay_available: sellerAlipayAvailable,
         seller_banner_preset: sellerHolidayBannerPreset,
         seller_holiday_fx_enabled: _s_holiday_fx_enabled === undefined ? true : Number(_s_holiday_fx_enabled) !== 0,
         billing_mode: sp.billing_mode || 'ONE_TIME',
@@ -9969,7 +10041,7 @@ export async function checkAndExpireSellerOrdersD1(
       ? 'so.sepay_transaction_id IS NOT NULL'
       : '0=1';
   const directPendingSoExpr = hasPendingManualCol
-    ? `(COALESCE(so.pending_manual_code, 0) = 1 AND UPPER(COALESCE(so.payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND ${directTxExprSo})`
+    ? `(COALESCE(so.pending_manual_code, 0) = 1 AND UPPER(COALESCE(so.payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY') AND ${directTxExprSo})`
     : '0=1';
   const directPendingBareExpr = directPendingSoExpr.replace(/\bso\./g, '');
   const fulfillmentColsSql = hasFulfillmentModeCol
@@ -10037,7 +10109,7 @@ export async function checkAndExpireSellerOrdersD1(
     const parentId = ord.parent_order_id ? String(ord.parent_order_id) : null;
 
     try {
-      // 1. Cập nhật đơn con sang EXPIRED (bảo vệ cả DIRECT_SEPAY và DIRECT_MOMO pending_manual_code = 1)
+      // 1. Cập nhật đơn con sang EXPIRED (bảo vệ cả DIRECT_SEPAY, DIRECT_MOMO, DIRECT_CRYPTO và DIRECT_ALIPAY pending_manual_code = 1)
       const stmtOrder = db.prepare(`
         UPDATE seller_orders
         SET status = 'EXPIRED', updated_at = datetime('now')

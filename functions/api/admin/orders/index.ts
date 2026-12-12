@@ -393,6 +393,8 @@ function buildSellerProjectionSql(caps: OrderSchemaCaps, excludePlatformDuplicat
   const specificMethodExpr = `
     CASE
       WHEN ${rawMethodExpr} != '' THEN ${rawMethodExpr}
+      WHEN ${rawChannelExpr} = 'DIRECT_CRYPTO' THEN 'crypto_direct'
+      WHEN ${rawChannelExpr} = 'DIRECT_ALIPAY' THEN 'alipay_direct'
       WHEN ${rawChannelExpr} = 'DIRECT_MOMO' THEN 'momo_direct'
       WHEN ${rawChannelExpr} = 'DIRECT_SEPAY' THEN 'qr_sepay'
       ELSE 'core'
@@ -401,8 +403,8 @@ function buildSellerProjectionSql(caps: OrderSchemaCaps, excludePlatformDuplicat
 
   const methodGroupExpr = `
     CASE
-      WHEN (${specificMethodExpr}) IN ('vietqr', 'qr_sepay', 'sepay', 'momo_direct', 'direct_sepay', 'direct_momo', 'bank_transfer')
-        OR ${rawChannelExpr} IN ('DIRECT_SEPAY', 'DIRECT_MOMO') THEN 'VIETQR'
+      WHEN (${specificMethodExpr}) IN ('vietqr', 'qr_sepay', 'sepay', 'momo_direct', 'crypto_direct', 'alipay_direct', 'direct_sepay', 'direct_momo', 'direct_crypto', 'direct_alipay', 'bank_transfer')
+        OR ${rawChannelExpr} IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY') THEN 'VIETQR'
       ELSE 'WALLET'
     END
   `;

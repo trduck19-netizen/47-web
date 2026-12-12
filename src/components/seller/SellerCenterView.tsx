@@ -4064,8 +4064,12 @@ const data = await res.json();`}
                 const isDirectGatewayOrder =
                   payChannelUpper.includes('DIRECT_SEPAY') ||
                   payChannelUpper.includes('DIRECT_MOMO') ||
+                  payChannelUpper.includes('DIRECT_CRYPTO') ||
+                  payChannelUpper.includes('DIRECT_ALIPAY') ||
                   payChannelUpper.includes('QR_SEPAY') ||
-                  payChannelUpper.includes('MOMO');
+                  payChannelUpper.includes('MOMO') ||
+                  payChannelUpper.includes('CRYPTO_DIRECT') ||
+                  payChannelUpper.includes('ALIPAY_DIRECT');
                 const hideRefundCore = !platformWalletEnabled && isDirectGatewayOrder;
                 return (
                   <div className="space-y-1.5">

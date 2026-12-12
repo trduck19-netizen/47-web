@@ -221,7 +221,7 @@ async function compensateDebitedAttempt(params: {
     // 1. Nhả toàn bộ mã đã chuyển SOLD về lại RESERVED cho các đơn con kênh CORE (tuyệt đối KHÔNG chạm đơn anh em DIRECT_SEPAY / DIRECT_MOMO đã PAID)
     const coreSiblingOrders = childOrders.filter((co: any) => {
       const ch = String(co?.payment_channel || 'CORE').toUpperCase();
-      return ch !== 'DIRECT_SEPAY' && ch !== 'DIRECT_MOMO';
+      return ch !== 'DIRECT_SEPAY' && ch !== 'DIRECT_MOMO' && ch !== 'DIRECT_CRYPTO' && ch !== 'DIRECT_ALIPAY';
     });
     for (const co of coreSiblingOrders) {
       compStmts.push(
@@ -239,7 +239,7 @@ async function compensateDebitedAttempt(params: {
             UPDATE seller_orders
             SET status = 'PENDING_PAYMENT', delivered_code = NULL, updated_at = ?
             WHERE id = ? AND status IN ('PAID', 'PROCESSING')
-              AND UPPER(COALESCE(payment_channel, 'CORE')) NOT IN ('DIRECT_SEPAY', 'DIRECT_MOMO')
+              AND UPPER(COALESCE(payment_channel, 'CORE')) NOT IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY')
           `)
           .bind(nowIso, co.id)
       );

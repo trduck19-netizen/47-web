@@ -206,7 +206,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const platformDiscountCore = Math.max(0, Number(order.platform_discount_core || 0));
       const buyerPaidCore = Math.max(0, grossPriceCore - platformDiscountCore);
       const paymentChannelUpper = String(order.payment_channel || '').toUpperCase();
-      const isDirectGateway = paymentChannelUpper === 'DIRECT_SEPAY' || paymentChannelUpper === 'DIRECT_MOMO';
+      const isDirectGateway = paymentChannelUpper === 'DIRECT_SEPAY' || paymentChannelUpper === 'DIRECT_MOMO' || paymentChannelUpper === 'DIRECT_CRYPTO' || paymentChannelUpper === 'DIRECT_ALIPAY';
       if (isDirectGateway) {
         const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
         if (walletGateRes) return walletGateRes;

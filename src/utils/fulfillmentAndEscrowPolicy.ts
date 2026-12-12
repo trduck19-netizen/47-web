@@ -21,6 +21,8 @@ export type PaymentEscrowMethod =
   | 'CORE_WALLET'
   | 'DIRECT_SEPAY'
   | 'DIRECT_MOMO'
+  | 'DIRECT_CRYPTO'
+  | 'DIRECT_ALIPAY'
   | 'PEER_DIRECT';
 
 export interface ProductPolicyInput {
@@ -142,7 +144,12 @@ export function resolveProductFulfillmentAndEscrow(
   };
 
   let escrow: ResolvedProductPolicy['escrow'];
-  if (paymentMethod === 'DIRECT_SEPAY' || paymentMethod === 'DIRECT_MOMO') {
+  if (
+    paymentMethod === 'DIRECT_SEPAY' ||
+    paymentMethod === 'DIRECT_MOMO' ||
+    paymentMethod === 'DIRECT_CRYPTO' ||
+    paymentMethod === 'DIRECT_ALIPAY'
+  ) {
     escrow = {
       eligible: false,
       hours: 0,
