@@ -1,6 +1,6 @@
 
 > universal-commerce-platform@1.0.0 test
-> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:shipping-carriers && npm run test:master-api-key && npm run test:risk-retry-hook && npm run test:cart-risk-endpoint && npm run test:post-2460494-sepay-cart && npm run test:post-2460494-auth-csp && npm run test:post-2460494-ui-polish && npm run test:pr1-security && npm run test:pr2-d1-ci && npm run test:pr3-business-ui && npm run test:hau-kiem-a3f59aa && npm run test:hau-kiem-66dfb63 && npm run test:peer-market && npm run test:cf-audit-p0-p1 && npm run test:terms-page && npm run test:footer-policy-pages && npm run test:moit-policies && npm run test:sponsored-slots && npm run test:post-audit-2981b5b && npm run test:post-audit-3aa639a && npm run test:post-fb59add-digital && npm run test:ui-sync-admin && npm run test:post-84465ed-handoff && npm run test:post-4b4e86c-handoff && npm run test:post-a199188-handoff && npm run test:post-387393f-handoff && npm run test:post-5b082f0-handoff && npm run test:post-075637c-cart && npm run test:post-65e387c-refund-shipping && npm run test:post-46b68df-cart-audit && npm run test:post-3b6b28c-adversarial && npm run test:post-d700151-open-items && npm run test:wave1-fixes && npm run test:post-1a98cec && npm run test:seller-telegram-bot && npm run test:post-dc76f1f-8-fixes && npm run test:post-210a396-wave2 && npm run test:guardrails && npm run test:admin-user-api-rbac && npm run test:6lang && npm run test:post-55979bb-closure && npm run test:ai-guardrails-w1 && npm run test:ai-wave2 && npm run test:post-802e12b && npm run test:deal-hunter && npm run test:seller-auto-approve && npm run test:d1-billing-kill-switch && npm run test:sync-ratelimit-health && npm run test:shopee-ui-facelift && npm run test:google-oauth-fail-closed && npm run test:wave1-business-logic && npm run test:wave2-business-logic && npm run test:wave3-business-logic && npm run test:wave4-business-logic && npm run test:seller-quotas-promo && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
+> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:shipping-carriers && npm run test:master-api-key && npm run test:risk-retry-hook && npm run test:cart-risk-endpoint && npm run test:post-2460494-sepay-cart && npm run test:post-2460494-auth-csp && npm run test:post-2460494-ui-polish && npm run test:pr1-security && npm run test:pr2-d1-ci && npm run test:pr3-business-ui && npm run test:hau-kiem-a3f59aa && npm run test:hau-kiem-66dfb63 && npm run test:peer-market && npm run test:cf-audit-p0-p1 && npm run test:terms-page && npm run test:footer-policy-pages && npm run test:moit-policies && npm run test:sponsored-slots && npm run test:post-audit-2981b5b && npm run test:post-audit-3aa639a && npm run test:post-fb59add-digital && npm run test:ui-sync-admin && npm run test:post-84465ed-handoff && npm run test:post-4b4e86c-handoff && npm run test:post-a199188-handoff && npm run test:post-387393f-handoff && npm run test:post-5b082f0-handoff && npm run test:post-075637c-cart && npm run test:post-65e387c-refund-shipping && npm run test:post-46b68df-cart-audit && npm run test:post-3b6b28c-adversarial && npm run test:post-d700151-open-items && npm run test:wave1-fixes && npm run test:post-1a98cec && npm run test:seller-telegram-bot && npm run test:post-dc76f1f-8-fixes && npm run test:post-210a396-wave2 && npm run test:guardrails && npm run test:admin-user-api-rbac && npm run test:6lang && npm run test:post-55979bb-closure && npm run test:ai-guardrails-w1 && npm run test:ai-wave2 && npm run test:post-802e12b && npm run test:deal-hunter && npm run test:seller-auto-approve && npm run test:d1-billing-kill-switch && npm run test:sync-ratelimit-health && npm run test:shopee-ui-facelift && npm run test:google-oauth-fail-closed && npm run test:wave1-business-logic && npm run test:wave2-business-logic && npm run test:wave3-business-logic && npm run test:wave4-business-logic && npm run test:seller-quotas-promo && npm run test:platform-wallet-golive && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
 
 
 > universal-commerce-platform@1.0.0 test:icons
@@ -567,13 +567,13 @@ SUMMARY: 32/32 checks passed.
 > node --import tsx --test scripts/tests/test_admin_reset_password.ts
 
 ▶ admin password reset and storefront login with shared configuration
-  ✔ requires admin authorization, a non-empty string password and configured pepper (22.8714ms)
-  ✔ reports no successful write for an absent member (0.5283ms)
-  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.3019ms)
-  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (15.5532ms)
-  ✔ only authorized operators see no-store deployment fingerprints (8.8112ms)
-  ✔ new member bootstrap still accepts its configured initial credentials (28.2703ms)
-✔ admin password reset and storefront login with shared configuration (110.0701ms)
+  ✔ requires admin authorization, a non-empty string password and configured pepper (21.8614ms)
+  ✔ reports no successful write for an absent member (0.5254ms)
+  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.8771ms)
+  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (16.485ms)
+  ✔ only authorized operators see no-store deployment fingerprints (8.5587ms)
+  ✔ new member bootstrap still accepts its configured initial credentials (28.1474ms)
+✔ admin password reset and storefront login with shared configuration (110.8274ms)
 ℹ tests 7
 ℹ suites 0
 ℹ pass 7
@@ -581,7 +581,7 @@ SUMMARY: 32/32 checks passed.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 395.8323
+ℹ duration_ms 395.2461
 
 > universal-commerce-platform@1.0.0 test:scam-risk
 > node --import tsx scripts/tests/test_scam_risk_dot1.ts
@@ -1128,7 +1128,7 @@ SUMMARY: 8 passed, 0 failed (total 8)
   ✅ M1.2: Checkout debit-failure voucher fault keeps attempt LOCKED for Reaper retry & preserves alreadyRedeemed / missing-voucher abort
   ✅ M1.3: Concurrent Reaper runs decrement voucher quota once & terminal SETTLED/COMPENSATED attempts are never mutated
   ✅ M1.4 (Muse #3): Missing vouchers or voucher_redemptions table fails closed across helper, checkout & Reaper; retry decrements strictly once
-  ✅ M2: billing-sweep-cron.yml strictly validates all 7 phases (skipped OK, HTTP 200 missing phase FAIL, HTTP 500 phase-5 FAIL)
+  ✅ M2: billing-sweep-cron.yml strictly validates all 9 phases (skipped OK, HTTP 200 missing phase FAIL, HTTP 500 phase-5 FAIL)
   ✅ M3: pick_bundle enforces max_uses_per_buyer=1 atomically at checkout (sequential & concurrent 409 VI/EN + rollback) while distinct buyer succeeds
   ✅ M4: digital_watch cron cursor advances past unmatched front rules, honors Admin batch_limit & keeps event hooks independent
   ✅ M5: digital_watch rolls back state on notification INSERT fault, retries exact 1 notif, handles concurrency & match->unmatch->rematch (exact 2)
@@ -1801,10 +1801,28 @@ ALL 7 WAVE 3 SUITE #74 CHECKS PASSED!
 
 🎉 Suite #76 PASSED (9/9 checks)!
 
+> universal-commerce-platform@1.0.0 test:platform-wallet-golive
+> node --import tsx scripts/tests/test_platform_wallet_kill_switch_and_golive.ts
+
+=== Suite #77: Platform Wallet Kill-Switch & Go-Live P0/P1 Consolidation (T1..T10) ===
+  ✅ [1] T1: Fail-closed reader (UNINITIALIZED/CORRUPT_DATA/READ_ERROR), 0090 idempotency, SUPER_ADMIN RBAC, epoch bump & sync
+  ✅ [2] T2: Wallet OFF blocks Core endpoints (503) & multi checkout rejects CORE/platform_voucher/no-gateway without CORE fallback
+  ✅ [3] T3: Wallet OFF preserves DIRECT_SEPAY + seller_vouchers, DIRECT_MOMO, PickBundle QR, Daily Billing & Bot Direct gateways
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+  ✅ [4] T4: Affiliate blocked (400/503), SePay fee clamped 0% without debt lock, REFUND_CORE & pay-debt blocked (503)
+  ✅ [5] T5: Sponsored blocks /purchase+/bids (keeps grant-free), Deal Hunter core_cashback=false, Missions block WALLET_BALANCE (keep CODE)
+  ✅ [6] T6: SePay webhook IGNORED_WALLET_DISABLED, sync strip, reconcile RBAC & wind-down (escrow, reaper, auction)
+  ✅ [7] T7: Toggling platform_wallet_enabled = true restores Core checkout, Deal Hunter cashback, WALLET_BALANCE missions & Sponsored
+  ✅ [8] T8: login.ts enforces Admin Turnstile even when isAdminLogin=false, dual-axis LOGIN_ACCT lockout, cf-connecting-ip only & 503 Fail-Closed
+  ✅ [9] T9: Unified email_service.ts fail-closed (503), D1 wcg_email_provider_config_v1, Env priority & zero legacy/MailChannels
+  ✅ [10] T10: POST /api/seller transitions DORMANT -> TRIAL (SAFE risk=0), keeps risky/REJECTED PENDING, and /sitemap.xml emits shops/products/6-locales
+
+🎉 ALL 10 CHECKS PASSED IN test_platform_wallet_kill_switch_and_golive.ts!
+
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-12T08:29:47.612Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-12T10:36:59.534Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -1831,7 +1849,7 @@ Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
 > node scripts/tests/e2e_wrangler_trust_visual.mjs
 
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-12T08:30:02.954Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-12T10:37:14.715Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -1866,10 +1884,10 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_pr1_security_hardening.ts:310:24)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
-    at <anonymous> (<CLEAN_WORKTREE>\functions\api\sync-lite.ts:187:11)
-    at timed (<CLEAN_WORKTREE>\functions\api\sync-lite.ts:173:27)
-    at onRequestGet (<CLEAN_WORKTREE>\functions\api\sync-lite.ts:186:9)
-    at async runTests (<CLEAN_WORKTREE>\scripts\tests\test_pr1_security_hardening.ts:701:25) {
+    at <anonymous> (<CLEAN_WORKTREE>\functions\api\sync-lite.ts:191:11)
+    at timed (<CLEAN_WORKTREE>\functions\api\sync-lite.ts:177:27)
+    at onRequestGet (<CLEAN_WORKTREE>\functions\api\sync-lite.ts:190:9)
+    at async runTests (<CLEAN_WORKTREE>\scripts\tests\test_pr1_security_hardening.ts:702:25) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -1879,10 +1897,10 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_pr1_security_hardening.ts:310:24)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
-    at <anonymous> (<CLEAN_WORKTREE>\functions\api\sync-lite.ts:187:11)
-    at timed (<CLEAN_WORKTREE>\functions\api\sync-lite.ts:173:27)
-    at onRequestGet (<CLEAN_WORKTREE>\functions\api\sync-lite.ts:186:9)
-    at async runTests (<CLEAN_WORKTREE>\scripts\tests\test_pr1_security_hardening.ts:799:23) {
+    at <anonymous> (<CLEAN_WORKTREE>\functions\api\sync-lite.ts:191:11)
+    at timed (<CLEAN_WORKTREE>\functions\api\sync-lite.ts:177:27)
+    at onRequestGet (<CLEAN_WORKTREE>\functions\api\sync-lite.ts:190:9)
+    at async runTests (<CLEAN_WORKTREE>\scripts\tests\test_pr1_security_hardening.ts:800:23) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -1899,7 +1917,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:560:66)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:481:17)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
     at async main (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:467:3) {
@@ -1915,7 +1933,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:560:66)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:638:17)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
     at async main (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:625:3) {
@@ -1929,7 +1947,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:560:66)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:706:20)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
     at async main (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:698:3) {
@@ -1943,7 +1961,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:560:66)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:515:17)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:510:3) {
@@ -1958,7 +1976,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:560:66)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:529:17)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:523:3) {
@@ -1973,7 +1991,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:560:66)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:544:17)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:539:3) {
@@ -1990,7 +2008,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:560:66)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:561:17)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:552:3) {
@@ -2016,12 +2034,12 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:638:19)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:605:3)
-[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797064071209
+[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797071701383
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:560:66)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:863:23)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:841:3) {
@@ -2036,7 +2054,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:560:66)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:894:24)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:841:3) {
@@ -2050,7 +2068,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:560:66)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:935:27)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:841:3) {
@@ -2077,7 +2095,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:275:29)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:560:66)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:775:21)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:48:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:674:3) {
@@ -2090,9 +2108,9 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at async <anonymous> (<CLEAN_WORKTREE>\functions\services\d1_service.ts:3023:9)
     at async ensureSchemaUpgrades (<CLEAN_WORKTREE>\functions\services\d1_service.ts:6048:27)
     at async onRequestGet (<CLEAN_WORKTREE>\functions\api\vouchers\index.ts:24:5)
-    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_cloudflare_audit_p0_p1.ts:468:29)
+    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_cloudflare_audit_p0_p1.ts:469:29)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_cloudflare_audit_p0_p1.ts:43:5)
-    at async run (<CLEAN_WORKTREE>\scripts\tests\test_cloudflare_audit_p0_p1.ts:459:3) {
+    at async run (<CLEAN_WORKTREE>\scripts\tests\test_cloudflare_audit_p0_p1.ts:460:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -2100,20 +2118,20 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Heal tx error] table wallet_transactions has no column named member_email
 [Heal order error] table orders has no column named product_id
 [Multi Seller Order Pay Core Error] Error: INJECTED_PHASE3_MID_BATCH_FAILURE
-    at Object.onStatement (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:690:17)
+    at Object.onStatement (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:691:17)
     at Object.run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:490:42)
     at Object.batch (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:524:35)
-    at async runPhase3Fulfill (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:953:9)
-    at async onRequestPost (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:1818:14)
-    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:696:21)
+    at async runPhase3Fulfill (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:957:9)
+    at async onRequestPost (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:1822:14)
+    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:697:21)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
-    at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:684:3)
+    at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:685:3)
 [Multi Seller Order Pay Core Error] Error: RESERVED_CODE_STATE_CONFLICT: code sc_1 is no longer RESERVED
-    at runPhase3Fulfill (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:804:23)
-    at async onRequestPost (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:1818:14)
-    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:713:25)
+    at runPhase3Fulfill (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:808:23)
+    at async onRequestPost (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:1822:14)
+    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:714:25)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
-    at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:684:3)
+    at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:685:3)
 [Migration 0044 schema fixes error] Error: no such table: seller_disputes
     at Object.run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:491:26)
     at <anonymous> (<CLEAN_WORKTREE>\functions\services\d1_service.ts:3033:12) {
@@ -2128,10 +2146,10 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at async Promise.all (index 2)
     at async loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8061:104)
     at async Promise.all (index 0)
-    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
-    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1301:17)
+    at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:560:66)
+    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1302:17)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
-    at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1293:3) {
+    at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1294:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -2145,9 +2163,9 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at runGamesSearch (<CLEAN_WORKTREE>\functions\services\search_service.ts:461:14)
     at async Promise.all (index 1)
     at async searchUnified (<CLEAN_WORKTREE>\functions\services\search_service.ts:487:3)
-    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1324:23)
+    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1325:23)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
-    at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1316:3) {
+    at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1317:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -2180,14 +2198,14 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at async <anonymous> (<CLEAN_WORKTREE>\functions\services\billing_service.ts:98:7)
     at async evaluateAndSweepBillingState (<CLEAN_WORKTREE>\functions\services\billing_service.ts:1223:3)
     at async onRequestPost (<CLEAN_WORKTREE>\functions\api\cron\billing-sweep.ts:82:22)
-    at async callCron (<CLEAN_WORKTREE>\scripts\tests\test_post_84465ed_handoff_fixes.ts:1068:20)
-    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_84465ed_handoff_fixes.ts:1076:16)
+    at async callCron (<CLEAN_WORKTREE>\scripts\tests\test_post_84465ed_handoff_fixes.ts:1084:20)
+    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_84465ed_handoff_fixes.ts:1092:16)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_post_84465ed_handoff_fixes.ts:57:5) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
 }
-[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797064083675_1dcdb5b5aec74b87 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
+[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797071713930_dac568d10495b728 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_03 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
 [DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwr_m4_03 WATCH_NOTIFY_BATCH_AND_VERIFY_READ_FAILED SQLITE_BUSY: raw_internal_stack_should_not_leak_write
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_01 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
@@ -2225,7 +2243,15 @@ Error initializing AdminDataService: ReferenceError: localStorage is not defined
 [Telegram Webhook] Rejected request: webhook secret not configured { code: 'TELEGRAM_WEBHOOK_NOT_CONFIGURED', windowCount: 1 }
 [loadAllGiveawaysD1 error] clm is not defined
 [loadAllGiveawaysD1 error] clm is not defined
+[loadAllGiveawaysD1 error] clm is not defined
+[Login RateLimit D1 Error] Error: Simulated D1 rate-limit failure
+    at Object.run (<CLEAN_WORKTREE>\scripts\tests\test_platform_wallet_kill_switch_and_golive.ts:1302:42)
+    at checkLoginRateLimits (<CLEAN_WORKTREE>\functions\api\auth\login.ts:149:12)
+    at Module.onRequestPost (<CLEAN_WORKTREE>\functions\api\auth\login.ts:197:36)
+    at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_platform_wallet_kill_switch_and_golive.ts:1310:21)
+    at async step (<CLEAN_WORKTREE>\scripts\tests\test_platform_wallet_kill_switch_and_golive.ts:96:3)
+    at async main (<CLEAN_WORKTREE>\scripts\tests\test_platform_wallet_kill_switch_and_golive.ts:1203:3)
 
 ---
-VERIFIED_SHA=cedaf50 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T08:27:03.512Z FINISHED_AT=2026-12-12T08:30:26.239Z
+VERIFIED_SHA=76b0e21 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T10:34:13.720Z FINISHED_AT=2026-12-12T10:37:38.245Z
 FULL_SUITE_EXIT=0

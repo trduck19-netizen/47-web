@@ -1,0 +1,27 @@
+# Live HTTP Security Probes — Target SHA: 76b0e21
+TIMESTAMP_UTC=2026-12-12T10:40:00.025Z
+SHOP_ORIGIN=https://universal-mall-shop.pages.dev
+ADMIN_ORIGIN=https://admin-universal-mall.pages.dev
+SHOP_X_BUILD_ID=76b0e21
+ADMIN_X_BUILD_ID=76b0e21
+
+[PASS] P1_MIGRATE_LOCKED | GET https://universal-mall-shop.pages.dev/api/migrate | expected=403 actual=403 | 1068ms | GET /api/migrate permanently disabled
+       body_snippet={"success":false,"code":"ENDPOINT_PERMANENTLY_LOCKED","error":"Tuyến đường /api/migrate đã bị khóa vĩnh viễn vì lý do bảo mật."}
+[PASS] P2_TRANSLATIONS_AUTH | POST https://universal-mall-shop.pages.dev/api/translations | expected=401 actual=401 | 969ms | POST /api/translations requires TRANSLATIONS_MANAGE admin auth
+       body_snippet={"success":false,"code":"UNAUTHORIZED","error":"Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>)."}
+[PASS] P3_FLOATING_NOTIF_AUTH | GET https://admin-universal-mall.pages.dev/api/admin/floating-notification | expected=401 actual=401 | 628ms | GET /api/admin/floating-notification requires admin auth
+       body_snippet={"success":false,"code":"UNAUTHORIZED","message":"Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>)."}
+[PASS] P4_ADMIN_REVIEWS_AUTH | GET https://admin-universal-mall.pages.dev/api/admin/reviews | expected=401 actual=401 | 488ms | GET /api/admin/reviews requires REVIEWS_MANAGE admin auth
+       body_snippet={"success":false,"message":"Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>)."}
+[PASS] P5_USER_AI_KEYS_AUTH | GET https://universal-mall-shop.pages.dev/api/user/ai-keys | expected=401 actual=401 | 452ms | GET /api/user/ai-keys requires authenticated Web member session
+       body_snippet={"success":false,"error":"Yêu cầu đăng nhập để xem danh sách Khóa API."}
+[PASS] P6_ADMIN_API_KEYS_AUTH | GET https://admin-universal-mall.pages.dev/api/api-keys | expected=401/403 actual=403 | 2877ms | GET /api/api-keys rejects unauthenticated caller
+       body_snippet={"success":false,"message":"Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>)."}
+[PASS] P7_SELLER_PAY_DEBT_AUTH | POST https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt | expected=401/403 actual=401 | 824ms | POST /api/seller/sepay/pay-debt rejects unauthenticated caller
+       body_snippet={"success":false,"error":"Vui lòng đăng nhập tài khoản để thực hiện chức năng này."}
+[PASS] P8_PLATFORM_LEADS_VISIBILITY_OK | GET https://universal-mall-shop.pages.dev/api/platform-leads/visibility | expected=200 actual=200 | 576ms | GET /api/platform-leads/visibility healthy public read-only
+       body_snippet={"success":true,"enabled":true,"initialized":true,"updated_at":"2026-12-08T09:14:01.700Z"}
+
+PROBES_PASSED=8/8
+PROBES_FAILED=0
+LIVE_SECURITY_PROBES_EXIT=0

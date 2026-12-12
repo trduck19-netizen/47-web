@@ -1,0 +1,12 @@
+=== Headless Chrome CDP Fallback QA (GEMINI.md §1) — SHA 76b0e21 ===
+MODE=headless_chrome_cdp_fallback (chrome-devtools MCP not attached in subagent worker)
+STARTED_AT_UTC=2026-12-12T10:42:44.734Z
+[PASS] CDP1_VI_HOME_PC_AND_F5: route=/ 1366x768 overflowPx=0 broken=0 walletBtns=0 platformWalletEnabled=false consoleErrors=0 badResponses=0 webp=shop_home_vi_1366x768.webp(66.16 KiB), f5_recheck=PASS(wallet=0,overflowPx=0)
+[PASS] CDP2_EN_HOME_PC: route=/en/ 1366x768 overflowPx=0 broken=0 walletBtns=0 platformWalletEnabled=false consoleErrors=0 badResponses=0 webp=shop_home_en_1366x768.webp(61.37 KiB)
+[PASS] CDP3_VI_HOME_MOBILE: route=/ 390x844 overflowPx=0 broken=0 walletBtns=0 platformWalletEnabled=false consoleErrors=0 badResponses=0 webp=shop_home_vi_390x844.webp(35.28 KiB)
+[PASS] CDP4_EN_HOME_MOBILE: route=/en/ 390x844 overflowPx=0 broken=0 walletBtns=0 platformWalletEnabled=false consoleErrors=0 badResponses=0 webp=shop_home_en_390x844.webp(32.44 KiB)
+[PASS] CDP5_SELLER_VI_PC: route=/seller 1366x768 overflowPx=0 broken=0 walletBtns=0 platformWalletEnabled=false consoleErrors=0 badResponses=0 webp=seller_portal_vi_1366x768.webp(44.66 KiB)
+[PASS] CDP6_SELLER_EN_PC: route=/en/seller 1366x768 overflowPx=0 broken=0 walletBtns=0 platformWalletEnabled=false consoleErrors=0 badResponses=0 webp=seller_portal_en_1366x768.webp(41.11 KiB)
+CDP_PASSED=6
+CDP_FAILED=0
+BROWSER_QA_EXIT=0

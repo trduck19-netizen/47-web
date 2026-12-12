@@ -1,0 +1,14 @@
+=== Go-Live Read-Only Wallet & Feature Probes (76b0e21) ===
+STARTED_AT_UTC=2026-12-12T10:42:00.222Z
+[PASS] G1_API_BRAND_WALLET_OFF: HTTP 200, X-Build-Id=76b0e21, features.platform_wallet_enabled=false
+[PASS] G2_SELLER_PORTAL_CONFIG_WALLET_OFF_0_FEE: HTTP 200, portal_config.platform_wallet_enabled=false, highlights.platform_wallet_enabled=false, direct_sepay_fee_pct=0
+[PASS] G3_SYNC_LITE_WALLET_OFF: HTTP 200, features.platform_wallet_enabled=false
+[PASS] G4_DEAL_HUNTER_CONFIG_CORE_CASHBACK_OFF: HTTP 200, core_cashback=false, active_4_mechanisms=[internal_shop_match,cross_platform_compare,hidden_vouchers,video_live_deals]
+[PASS] G5_MISSIONS_NO_WALLET_BALANCE: HTTP 200, missions=0, wallet_balance_count=0
+[PASS] G6_SITEMAP_XML_DYNAMIC_LOCALES: HTTP 200, locCount=95, all_required_routes_and_6_locales=true
+[PASS] G7_SSR_FEATURES_BOOTSTRAP_VI_AND_EN: HTTP 200 on / and /en/, X-Build-Id=76b0e21, __WCG_FEATURES__={"platformWalletEnabled":false}
+[PASS] G8_GATED_ENDPOINTS_FAIL_CLOSED: /api/orders/create=503, /api/orders/create-qr=503, /api/seller-orders=503, /api/seller/sepay/pay-debt=401, /api/telegram/seller-link=401, /api/sponsored/purchase=401, /api/sponsored/bids=401, admin_build=76b0e21
+[PASS] G9_REMOTE_D1_LIVE_DATA_PRESERVED: active_sellers=4, pine=ACTIVE(expires_at=null,auto_prov=0), testProd=APPROVED, platform_wallet_enabled=false, migrations=90
+PROBES_PASSED=9
+PROBES_FAILED=0
+GOLIVE_PROBES_EXIT=0
