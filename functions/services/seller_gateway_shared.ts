@@ -116,7 +116,12 @@ export function evaluateGatewayRateLimit(
 
 export async function recordGatewayAuthFailure(
   db: D1Database,
-  tableName: 'seller_momo_config' | 'seller_zalopay_config' | 'seller_vnpay_config',
+  tableName:
+    | 'seller_momo_config'
+    | 'seller_zalopay_config'
+    | 'seller_vnpay_config'
+    | 'seller_crypto_config'
+    | 'seller_alipay_config',
   cfg: {
     seller_id: string;
     unauth_fail_count_1h?: number;
@@ -148,8 +153,8 @@ export interface DirectGatewaySettlementInput {
   db: D1Database;
   env: { MARKETPLACE_CODE_KEY?: string; [k: string]: any };
   sellerId: string;
-  paymentMethod: 'MOMO_DIRECT' | 'ZALOPAY_DIRECT' | 'VNPAY_DIRECT';
-  paymentChannel: 'DIRECT_MOMO' | 'DIRECT_ZALOPAY' | 'DIRECT_VNPAY';
+  paymentMethod: 'MOMO_DIRECT' | 'ZALOPAY_DIRECT' | 'VNPAY_DIRECT' | 'CRYPTO_DIRECT' | 'ALIPAY_DIRECT';
+  paymentChannel: 'DIRECT_MOMO' | 'DIRECT_ZALOPAY' | 'DIRECT_VNPAY' | 'DIRECT_CRYPTO' | 'DIRECT_ALIPAY';
   gatewayTransId: string;
   pendingOrders: any[];
   parentOrderId: string | null;
@@ -565,4 +570,89 @@ export async function expireMatchedPendingOrders(db: D1Database, matchedOrders: 
   for (const o of matchedOrders) {
     await checkAndExpireSellerOrdersD1(db, o.id).catch(() => {});
   }
+}
+
+export type BoundedRawBodyResult =
+  | { ok: true; rawText: string; bytes: number }
+  | { ok: false; status: 400 | 413; code: 'PAYLOAD_TOO_LARGE' | 'EMPTY_BODY'; error: string };
+
+/**
+ * Read raw HTTP request body as UTF-8 text up to `maxBytes` without parsing JSON prematurely
+ * (required for Stripe/OxaPay/Binance Pay raw-body signatures and Alipay CN form-urlencoded).
+ */
+export async function readRawTextBodyWithLimit(
+  request: Request,
+  maxBytes: number = 65536
+): Promise<BoundedRawBodyResult> {
+  const declaredLenHeader = request.headers.get('content-length');
+  if (declaredLenHeader !== null && declaredLenHeader.trim() !== '') {
+    const declaredLen = Number(declaredLenHeader);
+    if (Number.isFinite(declaredLen) && declaredLen > maxBytes) {
+      return {
+        ok: false,
+        status: 413,
+        code: 'PAYLOAD_TOO_LARGE',
+        error: `Request payload exceeds maximum allowed size (${maxBytes} bytes).`,
+      };
+    }
+  }
+
+  let totalBytes = 0;
+  let rawText = '';
+
+  if (request.body && typeof request.body.getReader === 'function') {
+    const reader = request.body.getReader();
+    const chunks: Uint8Array[] = [];
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        totalBytes += value.byteLength;
+        if (totalBytes > maxBytes) {
+          await reader.cancel().catch(() => {});
+          return {
+            ok: false,
+            status: 413,
+            code: 'PAYLOAD_TOO_LARGE',
+            error: `Request payload exceeds maximum allowed size (${maxBytes} bytes).`,
+          };
+        }
+        chunks.push(value);
+      }
+    } finally {
+      try {
+        reader.releaseLock();
+      } catch {}
+    }
+    const merged = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    rawText = new TextDecoder().decode(merged);
+  } else {
+    rawText = await request.text();
+    totalBytes = new TextEncoder().encode(rawText).byteLength;
+    if (totalBytes > maxBytes) {
+      return {
+        ok: false,
+        status: 413,
+        code: 'PAYLOAD_TOO_LARGE',
+        error: `Request payload exceeds maximum allowed size (${maxBytes} bytes).`,
+      };
+    }
+  }
+
+  if (!rawText.trim()) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'EMPTY_BODY',
+      error: 'Empty webhook body.',
+    };
+  }
+
+  return { ok: true, rawText, bytes: totalBytes };
 }

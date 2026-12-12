@@ -224,6 +224,16 @@ import * as sellerMomoTestConnApi from './api/seller/momo/test-connection';
 import * as sellerMomoTxApi from './api/seller/momo/transactions';
 import * as sellerMomoWebhookApi from './api/webhooks/momo/seller/[sellerId]';
 import * as adminSellerMomoApi from './api/admin/seller-momo/index';
+import * as sellerCryptoIndexApi from './api/seller/crypto/index';
+import * as sellerCryptoTestConnApi from './api/seller/crypto/test-connection';
+import * as sellerCryptoTxApi from './api/seller/crypto/transactions';
+import * as sellerCryptoWebhookApi from './api/webhooks/crypto/seller/[sellerId]';
+import * as adminSellerCryptoApi from './api/admin/seller-crypto/index';
+import * as sellerAlipayIndexApi from './api/seller/alipay/index';
+import * as sellerAlipayTestConnApi from './api/seller/alipay/test-connection';
+import * as sellerAlipayTxApi from './api/seller/alipay/transactions';
+import * as sellerAlipayWebhookApi from './api/webhooks/alipay/seller/[sellerId]';
+import * as adminSellerAlipayApi from './api/admin/seller-alipay/index';
 import * as sellerTelegramBotIndexApi from './api/seller/telegram-bot/index';
 import * as sellerTelegramBotActionsApi from './api/seller/telegram-bot/actions';
 import * as sellerTelegramBotWebhookApi from './api/webhooks/telegram/seller/[botPublicId]';
@@ -1767,6 +1777,26 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         if (method === 'OPTIONS') return await sellerMomoWebhookApi.onRequestOptions(context);
         if (method === 'GET') return await sellerMomoWebhookApi.onRequestGet(context);
         if (method === 'POST') return await sellerMomoWebhookApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      // 6a-crypto. /api/webhooks/crypto/seller/:sellerId (Per-Seller Direct Crypto IPN Webhook — CRYPTO_DIRECT)
+      const matchSellerCryptoWebhook = pathname.match(/^\/api\/webhooks\/crypto\/seller\/([^/]+)$/);
+      if (matchSellerCryptoWebhook) {
+        context.params = { ...(context.params || {}), sellerId: matchSellerCryptoWebhook[1] };
+        if (method === 'OPTIONS') return await sellerCryptoWebhookApi.onRequestOptions(context);
+        if (method === 'GET') return await sellerCryptoWebhookApi.onRequestGet(context);
+        if (method === 'POST') return await sellerCryptoWebhookApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      // 6a-alipay. /api/webhooks/alipay/seller/:sellerId (Per-Seller Direct Alipay Webhook — ALIPAY_DIRECT)
+      const matchSellerAlipayWebhook = pathname.match(/^\/api\/webhooks\/alipay\/seller\/([^/]+)$/);
+      if (matchSellerAlipayWebhook) {
+        context.params = { ...(context.params || {}), sellerId: matchSellerAlipayWebhook[1] };
+        if (method === 'OPTIONS') return await sellerAlipayWebhookApi.onRequestOptions(context);
+        if (method === 'GET') return await sellerAlipayWebhookApi.onRequestGet(context);
+        if (method === 'POST') return await sellerAlipayWebhookApi.onRequestPost(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
 
@@ -3711,6 +3741,90 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           .split('/')
           .filter(Boolean);
         return await adminSellerMomoApi.handleAdminSellerMomoRequest(context as any, segs);
+      }
+
+      // =========================================================================
+      // 20.11d. Seller Direct Crypto Gateway & Admin Oversight (/api/seller/crypto/*, /api/admin/seller-crypto/*)
+      // =========================================================================
+      if (pathname === '/api/seller/crypto') {
+        if (method === 'OPTIONS') return await sellerCryptoIndexApi.onRequestOptions(context);
+        if (method === 'GET') return await sellerCryptoIndexApi.onRequestGet(context);
+        if (method === 'PUT') return await sellerCryptoIndexApi.onRequestPut(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/seller/crypto/test-connection') {
+        if (method === 'OPTIONS') return await sellerCryptoTestConnApi.onRequestOptions(context);
+        if (method === 'POST') return await sellerCryptoTestConnApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      const matchSellerCryptoResolve = pathname.match(/^\/api\/seller\/crypto\/transactions\/([^/]+)\/resolve$/);
+      if (matchSellerCryptoResolve) {
+        if (method === 'OPTIONS') return await sellerCryptoTxApi.onRequestOptions(context);
+        if (method === 'POST') {
+          return await sellerCryptoTxApi.handleResolveSellerCryptoTx(
+            context as any,
+            decodeURIComponent(matchSellerCryptoResolve[1])
+          );
+        }
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/seller/crypto/transactions') {
+        if (method === 'OPTIONS') return await sellerCryptoTxApi.onRequestOptions(context);
+        if (method === 'GET') return await sellerCryptoTxApi.onRequestGet(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/admin/seller-crypto' || pathname.startsWith('/api/admin/seller-crypto/')) {
+        const segs = pathname
+          .replace(/^\/api\/admin\/seller-crypto\/?/, '')
+          .split('/')
+          .filter(Boolean);
+        return await adminSellerCryptoApi.handleAdminSellerCryptoRequest(context as any, segs);
+      }
+
+      // =========================================================================
+      // 20.11e. Seller Direct Alipay Gateway & Admin Oversight (/api/seller/alipay/*, /api/admin/seller-alipay/*)
+      // =========================================================================
+      if (pathname === '/api/seller/alipay') {
+        if (method === 'OPTIONS') return await sellerAlipayIndexApi.onRequestOptions(context);
+        if (method === 'GET') return await sellerAlipayIndexApi.onRequestGet(context);
+        if (method === 'PUT') return await sellerAlipayIndexApi.onRequestPut(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/seller/alipay/test-connection') {
+        if (method === 'OPTIONS') return await sellerAlipayTestConnApi.onRequestOptions(context);
+        if (method === 'POST') return await sellerAlipayTestConnApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      const matchSellerAlipayResolve = pathname.match(/^\/api\/seller\/alipay\/transactions\/([^/]+)\/resolve$/);
+      if (matchSellerAlipayResolve) {
+        if (method === 'OPTIONS') return await sellerAlipayTxApi.onRequestOptions(context);
+        if (method === 'POST') {
+          return await sellerAlipayTxApi.handleResolveSellerAlipayTx(
+            context as any,
+            decodeURIComponent(matchSellerAlipayResolve[1])
+          );
+        }
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/seller/alipay/transactions') {
+        if (method === 'OPTIONS') return await sellerAlipayTxApi.onRequestOptions(context);
+        if (method === 'GET') return await sellerAlipayTxApi.onRequestGet(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/admin/seller-alipay' || pathname.startsWith('/api/admin/seller-alipay/')) {
+        const segs = pathname
+          .replace(/^\/api\/admin\/seller-alipay\/?/, '')
+          .split('/')
+          .filter(Boolean);
+        return await adminSellerAlipayApi.handleAdminSellerAlipayRequest(context as any, segs);
       }
 
       const matchAdminMsgAiDraft = pathname.match(/^\/api\/admin\/messages\/([^/]+)\/ai-draft$/);

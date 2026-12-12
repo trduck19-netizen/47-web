@@ -803,6 +803,8 @@ function hasNonEmptyAuthTokenHeader(headers: Headers, names: string[]): boolean 
 const RE_WEBHOOK_SEPAY_PLATFORM = /^\/api\/webhooks(?:\/sepay)?$/;
 const RE_WEBHOOK_SEPAY_SELLER = /^\/api\/webhooks\/sepay\/seller\/[^/]+$/;
 const RE_WEBHOOK_MOMO_SELLER = /^\/api\/webhooks\/momo\/seller\/[^/]+$/;
+const RE_WEBHOOK_CRYPTO_SELLER = /^\/api\/webhooks\/crypto\/seller\/[^/]+$/;
+const RE_WEBHOOK_ALIPAY_SELLER = /^\/api\/webhooks\/alipay\/seller\/[^/]+$/;
 const RE_WEBHOOK_SHIPPING = /^\/api\/webhooks\/shipping\/[^/]+$/;
 const RE_WEBHOOK_AFFILIATE_POSTBACK = /^\/api\/webhooks\/affiliate-postback$/;
 const RE_WEBHOOK_DEAL_HUNTER = /^\/api\/webhooks\/deal-hunter\/[^/]+$/;
@@ -813,6 +815,8 @@ const KILL_SWITCH_EXEMPT_WEBHOOK_POST_ROUTES: RegExp[] = [
   RE_WEBHOOK_SEPAY_PLATFORM,
   RE_WEBHOOK_SEPAY_SELLER,
   RE_WEBHOOK_MOMO_SELLER,
+  RE_WEBHOOK_CRYPTO_SELLER,
+  RE_WEBHOOK_ALIPAY_SELLER,
   RE_WEBHOOK_SHIPPING,
   RE_WEBHOOK_AFFILIATE_POSTBACK,
   RE_WEBHOOK_DEAL_HUNTER,
@@ -860,6 +864,16 @@ export function isKillSwitchExemptWebhookRoute(
     const ct = String(headers.get('content-type') || '').trim().toLowerCase();
     const isJson = ct === 'application/json' || ct.startsWith('application/json;');
     return isJson && hasDeclaredBoundedContentLength(headers);
+  }
+  if (RE_WEBHOOK_CRYPTO_SELLER.test(normalizedPath)) {
+    return hasNonEmptyRawHeader(headers, ['x-nowpayments-sig', 'hmac', 'binancepay-signature']);
+  }
+  if (RE_WEBHOOK_ALIPAY_SELLER.test(normalizedPath)) {
+    if (hasNonEmptyRawHeader(headers, ['stripe-signature', 'signature'])) {
+      return true;
+    }
+    const ct = String(headers.get('content-type') || '').trim().toLowerCase();
+    return ct.includes('application/x-www-form-urlencoded');
   }
   if (RE_WEBHOOK_SHIPPING.test(normalizedPath)) {
     if (

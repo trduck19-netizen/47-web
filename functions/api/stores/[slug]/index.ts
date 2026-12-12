@@ -6,6 +6,20 @@ import {
 } from '../../../services/marketplace_service';
 import { ensureSellerSepaySchema, evaluateSellerQrEligibility, SellerSepayConfigRow } from '../../../services/seller_sepay_service';
 import { ensureSellerMomoSchema, evaluateSellerMomoEligibility, SellerMomoConfigRow } from '../../../services/seller_momo_service';
+import {
+  ensureSellerCryptoSchema,
+  evaluateSellerCryptoEligibility,
+  getCryptoMinOrderUsd,
+  SellerCryptoConfigRow,
+} from '../../../services/seller_crypto_service';
+import {
+  ensureSellerAlipaySchema,
+  evaluateSellerAlipayEligibility,
+  normalizeAlipayProviderMode,
+  normalizeAlipaySettlementCurrency,
+  SellerAlipayConfigRow,
+} from '../../../services/seller_alipay_service';
+import { getFxRates } from '../../../services/fx_rate_service';
 import { getTrustTierInfo, SELLER_INITIAL_REPUTATION } from '../../../services/trust_service';
 import { getPublicShopRiskSummaries } from '../../../services/scam_risk_service';
 import { getVoucherPolicy } from '../../../services/voucher_helper';
@@ -66,7 +80,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     await ensureSellerSepaySchema(env.DB);
     await ensureSellerMomoSchema(env.DB);
-    const [availableProdCount, totalProdCount, completedOrdersCount, sepayCfg, momoCfg, mConfig, vouchersRes, voucherPolicy] = await Promise.all([
+    await ensureSellerCryptoSchema(env.DB);
+    await ensureSellerAlipaySchema(env.DB);
+    const [availableProdCount, totalProdCount, completedOrdersCount, sepayCfg, momoCfg, mConfig, cryptoCfg, alipayCfg, fxRates, vouchersRes, voucherPolicy] = await Promise.all([
       env.DB.prepare(`
         SELECT COUNT(DISTINCT sp.id) as count
         FROM seller_products sp
@@ -104,6 +120,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         .first<SellerMomoConfigRow>()
         .catch(() => null),
       getMarketplaceConfig(env.DB),
+      env.DB.prepare('SELECT * FROM seller_crypto_config WHERE seller_id = ? LIMIT 1')
+        .bind(seller.id)
+        .first<SellerCryptoConfigRow>()
+        .catch(() => null),
+      env.DB.prepare('SELECT * FROM seller_alipay_config WHERE seller_id = ? LIMIT 1')
+        .bind(seller.id)
+        .first<SellerAlipayConfigRow>()
+        .catch(() => null),
+      getFxRates(env.DB),
       env.DB.prepare(`
         SELECT id, code, title, description, discount_type, discount_value, max_discount_core,
                min_order_core, usage_limit, used_count, per_user_limit, min_qty,
@@ -142,6 +167,25 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       momoConfig: momoCfg || null,
       marketplaceConfig: mConfig,
     });
+    const cryptoEligibility = evaluateSellerCryptoEligibility({
+      cryptoConfig: cryptoCfg || null,
+      marketplaceConfig: mConfig,
+    });
+    const alipayEligibility = evaluateSellerAlipayEligibility({
+      alipayConfig: alipayCfg || null,
+      marketplaceConfig: mConfig,
+    });
+    const cryptoMinUsd = getCryptoMinOrderUsd(cryptoCfg || null);
+    const cryptoMinVnd = Math.ceil(cryptoMinUsd * fxRates.vnd_per_usd);
+    const alipayMode = alipayCfg ? normalizeAlipayProviderMode(alipayCfg.provider_mode) : 'STRIPE_ALIPAY';
+    const alipayCurrency = alipayCfg
+      ? normalizeAlipaySettlementCurrency(alipayCfg.settlement_currency, alipayMode)
+      : 'CNY';
+    const alipayMinCny = 1;
+    const alipayMinVnd =
+      alipayCurrency === 'USD'
+        ? Math.ceil(1 * fxRates.vnd_per_usd)
+        : Math.ceil(alipayMinCny * fxRates.vnd_per_cny);
     const adminHolidayGate = evaluateAdminHolidayGate(mConfig);
     const sellerHolidayOptIn = Number(seller.holiday_opt_in || 0) === 1;
     const effectiveBannerPreset = resolveEffectiveStorefrontPresetId({
@@ -216,10 +260,19 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           sepay_qr_available: qrEligibility.eligible,
           telegram_bot: telegramBotPublic,
           momo_available: momoEligibility.eligible,
+          crypto_available: cryptoEligibility.eligible,
+          alipay_available: alipayEligibility.eligible,
+          crypto_min_usd: cryptoMinUsd,
+          alipay_min_cny: alipayMinCny,
+          crypto_min_vnd: cryptoMinVnd,
+          alipay_min_vnd: alipayMinVnd,
+          fx_rates: fxRates,
           available_gateways: {
             core: true,
             sepay: qrEligibility.eligible,
             momo: momoEligibility.eligible,
+            crypto: cryptoEligibility.eligible,
+            alipay: alipayEligibility.eligible,
           },
           created_at: seller.created_at,
         },

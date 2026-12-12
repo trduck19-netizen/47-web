@@ -137,7 +137,8 @@ function main() {
         MAX(CASE WHEN id = '0087_audit_hot_indexes_v1' THEN 1 ELSE 0 END) AS has_0087,
         MAX(CASE WHEN id = '0088_business_logic_hardening_v1' THEN 1 ELSE 0 END) AS has_0088,
         MAX(CASE WHEN id = '0089_seller_quotas_and_promo_extension_v1' THEN 1 ELSE 0 END) AS has_0089,
-        MAX(CASE WHEN id = '0090_platform_wallet_kill_switch_v1' THEN 1 ELSE 0 END) AS has_0090
+        MAX(CASE WHEN id = '0090_platform_wallet_kill_switch_v1' THEN 1 ELSE 0 END) AS has_0090,
+        MAX(CASE WHEN id = '0091_seller_crypto_and_alipay_gateways_v1' THEN 1 ELSE 0 END) AS has_0091
       FROM schema_migrations;
       PRAGMA table_info(scam_identifier_reports);
       PRAGMA table_info(scam_sync_state);
@@ -187,6 +188,7 @@ function main() {
   const alreadyHas0088 = Number(inspectRes[9]?.results?.[0]?.has_0088 || 0) === 1;
   const alreadyHas0089 = Number(inspectRes[9]?.results?.[0]?.has_0089 || 0) === 1;
   const alreadyHas0090 = Number(inspectRes[9]?.results?.[0]?.has_0090 || 0) === 1;
+  const alreadyHas0091 = Number(inspectRes[9]?.results?.[0]?.has_0091 || 0) === 1;
   const sirCols = new Set((inspectRes[10]?.results || []).map((r) => String(r.name || '')));
   const sssCols = new Set((inspectRes[11]?.results || []).map((r) => String(r.name || '')));
   const raoCols = new Set((inspectRes[12]?.results || []).map((r) => String(r.name || '')));
@@ -1882,6 +1884,166 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0090_platform_wallet_kill_switch_v1');`);
   }
 
+  // ── 0091_seller_crypto_and_alipay_gateways_v1 (Direct Crypto & Alipay Gateways) ──
+  statementsToApply.push(
+    `CREATE TABLE IF NOT EXISTS seller_crypto_config (
+      seller_id TEXT PRIMARY KEY,
+      shop_id TEXT NOT NULL,
+      provider TEXT NOT NULL DEFAULT 'NOWPAYMENTS',
+      merchant_id TEXT NOT NULL DEFAULT '',
+      api_key_encrypted TEXT DEFAULT NULL,
+      api_key_prefix TEXT DEFAULT NULL,
+      ipn_secret_encrypted TEXT DEFAULT NULL,
+      ipn_secret_prefix TEXT DEFAULT NULL,
+      public_key_encrypted TEXT DEFAULT NULL,
+      public_key_prefix TEXT DEFAULT NULL,
+      accepted_currencies TEXT NOT NULL DEFAULT 'USDTTRC20,USDTBEP20,USDTSOL,USDC,BTC',
+      settlement_currency TEXT NOT NULL DEFAULT 'USD',
+      min_order_usd REAL NOT NULL DEFAULT 2.0,
+      underpaid_tolerance_pct REAL NOT NULL DEFAULT 0.0,
+      environment TEXT NOT NULL DEFAULT 'sandbox',
+      is_active INTEGER NOT NULL DEFAULT 0,
+      admin_locked INTEGER NOT NULL DEFAULT 0,
+      admin_lock_reason TEXT DEFAULT NULL,
+      connection_verified INTEGER NOT NULL DEFAULT 0,
+      last_verified_at TEXT DEFAULT NULL,
+      last_webhook_at TEXT DEFAULT NULL,
+      unauth_fail_count_1h INTEGER NOT NULL DEFAULT 0,
+      unauth_fail_window_started_at TEXT DEFAULT NULL,
+      fee_debt_core INTEGER NOT NULL DEFAULT 0,
+      total_orders INTEGER NOT NULL DEFAULT 0,
+      total_volume_vnd INTEGER NOT NULL DEFAULT 0,
+      total_fee_vnd INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );`,
+    `CREATE TABLE IF NOT EXISTS seller_crypto_payment_sessions (
+      session_key TEXT PRIMARY KEY,
+      parent_order_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      provider TEXT NOT NULL DEFAULT 'NOWPAYMENTS',
+      order_ref TEXT NOT NULL,
+      amount_vnd INTEGER NOT NULL DEFAULT 0,
+      amount_usd_cents INTEGER NOT NULL DEFAULT 0,
+      fx_rate_vnd_per_usd REAL NOT NULL DEFAULT 25500,
+      fx_spread_pct REAL NOT NULL DEFAULT 0.5,
+      pay_currency TEXT NOT NULL DEFAULT 'USDTTRC20',
+      pay_amount_crypto TEXT DEFAULT NULL,
+      pay_address TEXT DEFAULT NULL,
+      pay_url TEXT NOT NULL,
+      qr_code_url TEXT DEFAULT NULL,
+      deeplink TEXT DEFAULT NULL,
+      provider_payment_id TEXT DEFAULT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_scps_expires ON seller_crypto_payment_sessions(expires_at);`,
+    `CREATE TABLE IF NOT EXISTS seller_crypto_transactions (
+      id TEXT PRIMARY KEY,
+      order_id TEXT DEFAULT NULL,
+      parent_order_id TEXT DEFAULT NULL,
+      shop_id TEXT NOT NULL,
+      buyer_member_id TEXT DEFAULT NULL,
+      provider TEXT NOT NULL DEFAULT 'NOWPAYMENTS',
+      amount_vnd INTEGER NOT NULL DEFAULT 0,
+      expected_usd_cents INTEGER NOT NULL DEFAULT 0,
+      paid_usd_cents INTEGER NOT NULL DEFAULT 0,
+      pay_currency TEXT DEFAULT NULL,
+      pay_amount_crypto TEXT DEFAULT NULL,
+      tx_hash TEXT DEFAULT NULL,
+      gateway_trans_id TEXT NOT NULL,
+      gateway_fee_vnd INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      exception_code TEXT DEFAULT NULL,
+      raw_payload_hash TEXT DEFAULT NULL,
+      seller_resolution_note TEXT DEFAULT NULL,
+      resolved_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(provider, gateway_trans_id)
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_sct_shop_time ON seller_crypto_transactions(shop_id, created_at DESC);`,
+    `CREATE INDEX IF NOT EXISTS idx_sct_order ON seller_crypto_transactions(order_id);`,
+    `CREATE TABLE IF NOT EXISTS seller_alipay_config (
+      seller_id TEXT PRIMARY KEY,
+      shop_id TEXT NOT NULL,
+      provider_mode TEXT NOT NULL DEFAULT 'STRIPE_ALIPAY',
+      app_id TEXT NOT NULL DEFAULT '',
+      merchant_id TEXT NOT NULL DEFAULT '',
+      private_key_encrypted TEXT DEFAULT NULL,
+      private_key_prefix TEXT DEFAULT NULL,
+      public_key_encrypted TEXT DEFAULT NULL,
+      public_key_prefix TEXT DEFAULT NULL,
+      webhook_secret_encrypted TEXT DEFAULT NULL,
+      webhook_secret_prefix TEXT DEFAULT NULL,
+      settlement_currency TEXT NOT NULL DEFAULT 'CNY',
+      environment TEXT NOT NULL DEFAULT 'sandbox',
+      is_active INTEGER NOT NULL DEFAULT 0,
+      admin_locked INTEGER NOT NULL DEFAULT 0,
+      admin_lock_reason TEXT DEFAULT NULL,
+      connection_verified INTEGER NOT NULL DEFAULT 0,
+      last_verified_at TEXT DEFAULT NULL,
+      last_webhook_at TEXT DEFAULT NULL,
+      unauth_fail_count_1h INTEGER NOT NULL DEFAULT 0,
+      unauth_fail_window_started_at TEXT DEFAULT NULL,
+      fee_debt_core INTEGER NOT NULL DEFAULT 0,
+      total_orders INTEGER NOT NULL DEFAULT 0,
+      total_volume_vnd INTEGER NOT NULL DEFAULT 0,
+      total_fee_vnd INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );`,
+    `CREATE TABLE IF NOT EXISTS seller_alipay_payment_sessions (
+      session_key TEXT PRIMARY KEY,
+      parent_order_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      provider_mode TEXT NOT NULL DEFAULT 'STRIPE_ALIPAY',
+      order_ref TEXT NOT NULL,
+      amount_vnd INTEGER NOT NULL DEFAULT 0,
+      currency_foreign TEXT NOT NULL DEFAULT 'CNY',
+      amount_minor_units INTEGER NOT NULL DEFAULT 0,
+      fx_rate_vnd REAL NOT NULL DEFAULT 3550,
+      fx_spread_pct REAL NOT NULL DEFAULT 0.5,
+      pay_url TEXT NOT NULL,
+      qr_code_url TEXT DEFAULT NULL,
+      deeplink TEXT DEFAULT NULL,
+      provider_session_id TEXT DEFAULT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_saps_expires ON seller_alipay_payment_sessions(expires_at);`,
+    `CREATE TABLE IF NOT EXISTS seller_alipay_transactions (
+      id TEXT PRIMARY KEY,
+      order_id TEXT DEFAULT NULL,
+      parent_order_id TEXT DEFAULT NULL,
+      shop_id TEXT NOT NULL,
+      buyer_member_id TEXT DEFAULT NULL,
+      provider_mode TEXT NOT NULL DEFAULT 'STRIPE_ALIPAY',
+      amount_vnd INTEGER NOT NULL DEFAULT 0,
+      currency_foreign TEXT NOT NULL DEFAULT 'CNY',
+      expected_minor_units INTEGER NOT NULL DEFAULT 0,
+      paid_minor_units INTEGER NOT NULL DEFAULT 0,
+      gateway_trans_id TEXT NOT NULL,
+      gateway_fee_vnd INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      exception_code TEXT DEFAULT NULL,
+      raw_payload_hash TEXT DEFAULT NULL,
+      seller_resolution_note TEXT DEFAULT NULL,
+      resolved_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(provider_mode, gateway_trans_id)
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_sat_shop_time ON seller_alipay_transactions(shop_id, created_at DESC);`,
+    `CREATE INDEX IF NOT EXISTS idx_sat_order ON seller_alipay_transactions(order_id);`
+  );
+  if (!isVerifyOnly && !alreadyHas0091 && projectedTableSet.has('system_settings')) {
+    statementsToApply.push(
+      `INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES ('wcg_fx_rates_v1', '{"vnd_per_usd":25500,"vnd_per_cny":3550,"fx_spread_pct":0.5}', datetime('now'));`
+    );
+  }
+  if (!alreadyHas0091) {
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0091_seller_crypto_and_alipay_gateways_v1');`);
+  }
+
   // 2. Apply all missing DDL cleanly via temporary SQL file (skipped in --verify-only mode or when nothing to apply)
   if (!isVerifyOnly && statementsToApply.length > 0) {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcg-mig-apply-'));
@@ -1933,7 +2095,8 @@ function main() {
         MAX(CASE WHEN id = '0087_audit_hot_indexes_v1' THEN 1 ELSE 0 END) AS has_0087,
         MAX(CASE WHEN id = '0088_business_logic_hardening_v1' THEN 1 ELSE 0 END) AS has_0088,
         MAX(CASE WHEN id = '0089_seller_quotas_and_promo_extension_v1' THEN 1 ELSE 0 END) AS has_0089,
-        MAX(CASE WHEN id = '0090_platform_wallet_kill_switch_v1' THEN 1 ELSE 0 END) AS has_0090
+        MAX(CASE WHEN id = '0090_platform_wallet_kill_switch_v1' THEN 1 ELSE 0 END) AS has_0090,
+        MAX(CASE WHEN id = '0091_seller_crypto_and_alipay_gateways_v1' THEN 1 ELSE 0 END) AS has_0091
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
@@ -1981,6 +2144,9 @@ function main() {
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'mission_submissions';
       SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table' AND name IN ('seller_promo_codes', 'seller_promo_submissions');
       SELECT value FROM system_settings WHERE key = 'wcg_marketplace_config_v1' LIMIT 1;
+      SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table' AND name IN ('seller_crypto_config', 'seller_crypto_payment_sessions', 'seller_crypto_transactions', 'seller_alipay_config', 'seller_alipay_payment_sessions', 'seller_alipay_transactions');
+      SELECT value FROM system_settings WHERE key = 'wcg_fx_rates_v1' LIMIT 1;
+      SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'index' AND name IN ('idx_scps_expires', 'idx_sct_shop_time', 'idx_sct_order', 'idx_saps_expires', 'idx_sat_shop_time', 'idx_sat_order');
     `,
   });
 
@@ -2017,6 +2183,7 @@ function main() {
   const has0088 = Number(verifyRes[6]?.results?.[0]?.has_0088 || 0) === 1;
   const has0089 = Number(verifyRes[6]?.results?.[0]?.has_0089 || 0) === 1;
   const has0090 = Number(verifyRes[6]?.results?.[0]?.has_0090 || 0) === 1;
+  const has0091 = Number(verifyRes[6]?.results?.[0]?.has_0091 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
   const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
@@ -2163,6 +2330,23 @@ function main() {
     postIndexSet.has('idx_seller_promo_sub_author') &&
     has0089;
   const has0090State = has0090ConfigState && has0090;
+  const gw0091TablesCount = Number(verifyRes[45]?.results?.[0]?.cnt || 0);
+  const fxRatesRaw0091 = verifyRes[46]?.results?.[0]?.value;
+  let has0091FxState = false;
+  if (typeof fxRatesRaw0091 === 'string' && fxRatesRaw0091.trim()) {
+    try {
+      const parsedFx0091 = JSON.parse(fxRatesRaw0091);
+      has0091FxState =
+        Boolean(parsedFx0091) &&
+        typeof parsedFx0091 === 'object' &&
+        Number.isFinite(Number(parsedFx0091.vnd_per_usd)) &&
+        Number.isFinite(Number(parsedFx0091.vnd_per_cny));
+    } catch {
+      has0091FxState = false;
+    }
+  }
+  const gw0091IdxCount = Number(verifyRes[47]?.results?.[0]?.cnt || 0);
+  const has0091State = gw0091TablesCount === 6 && gw0091IdxCount === 6 && has0091FxState && has0091;
 
   const hasMemberTrustScore = postMemberCols.has('trust_score');
   const hasMemberTrustUpdatedAt = postMemberCols.has('trust_updated_at');
@@ -2193,7 +2377,7 @@ function main() {
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
   log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} dot2_appeals=${hasDot2AppealsCols} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
   log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols} has_0077=${has0077} sponsored_tables=${sponsoredTablesCount}/6 has_0078=${has0078} sponsored_hardening_tables=${sponsoredHardeningTablesCount}/3 sp_forfeit_col=${hasSpForfeitCol} has_0079=${has0079} digital_tables=${digitalTablesCount}/7 digital_flags=${digitalFlagsCount}/7 attempt_lease_owner=${hasAttemptLeaseOwnerCol} so_bundle_cols=${hasSoBundleCols} has_0080=${has0080} seller_tg_tables=${sellerTgTablesCount}/6 seller_tg_settings=${sellerTgSettingsCount}/2 has_0081=${has0081} seller_tg_wave2_tables=${sellerTgWave2TablesCount}/2 stc_rate_cols=${hasStcRateCols} has_0082=${has0082} ai_0082_cols=${hasAi0082Cols} ai_trace_idx=${hasAiTraceIdIndex} has_0083=${has0083} ai_kb_tbl=${hasAiKbTable} ai_kb_idx=${hasAiKbIndex} ai_0083_cols=${hasAi0083Cols} ai_routing_idx=${hasAiRoutingIdx} has_0084=${has0084} deal_hunter_tables=${dealHunterTablesCount}/6 deal_hunter_settings=${dealHunterSettingsCount}/11`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081} has_0082=${has0082} has_0083=${has0083} has_0084=${has0084} has_0085=${has0085} has_0086=${has0086} hot_idx_0086=${hotIdx0086Count}/${applicable0086Indexes.length} has_0087=${has0087} hot_idx_0087=${hotIdx0087Count}/${applicable0087Indexes.length} has_0088=${has0088} has_0088_state=${has0088State} has_0089=${has0089} has_0089_state=${has0089State} has_0090=${has0090} has_0090_state=${has0090State}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081} has_0082=${has0082} has_0083=${has0083} has_0084=${has0084} has_0085=${has0085} has_0086=${has0086} hot_idx_0086=${hotIdx0086Count}/${applicable0086Indexes.length} has_0087=${has0087} hot_idx_0087=${hotIdx0087Count}/${applicable0087Indexes.length} has_0088=${has0088} has_0088_state=${has0088State} has_0089=${has0089} has_0089_state=${has0089State} has_0090=${has0090} has_0090_state=${has0090State} has_0091=${has0091} gw_0091_tables=${gw0091TablesCount}/6 gw_0091_idx=${gw0091IdxCount}/6 has_0091_state=${has0091State}`);
 
   if (
     !hasMemberTrustScore ||
@@ -2226,9 +2410,10 @@ function main() {
     !has0088State ||
     !has0089State ||
     !has0090State ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081 || !has0082 || !has0083 || !has0084 || !has0085 || (all0086IndexesPresentOrScheduled && !has0086) || (all0087IndexesPresentOrScheduled && !has0087) || !has0088 || !has0089 || !has0090))
+    !has0091State ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081 || !has0082 || !has0083 || !has0084 || !has0085 || (all0086IndexesPresentOrScheduled && !has0086) || (all0087IndexesPresentOrScheduled && !has0087) || !has0088 || !has0089 || !has0090 || !has0091))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0090 columns/table/trigger/index/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0091 columns/table/trigger/index/record missing.');
   }
 
   log(`D1_MIGRATE_VERIFY_EXIT=0`);

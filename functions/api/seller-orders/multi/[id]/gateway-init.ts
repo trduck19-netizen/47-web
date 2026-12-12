@@ -1,4 +1,5 @@
 import { checkAndExpireSellerOrdersD1 } from '../../../../services/d1_service';
+import { convertVndToMinorUnits, getFxRates } from '../../../../services/fx_rate_service';
 import { getMarketplaceConfig, readPlatformWalletEnabledStrict } from '../../../../services/marketplace_service';
 import { verifyMemberAuth } from '../../../../services/mission_service';
 import { enforceUserApiPaymentGuard } from '../../../../services/user_ai_api_service';
@@ -9,6 +10,23 @@ import {
   ensureSellerMomoSchema,
   evaluateSellerMomoEligibility,
 } from '../../../../services/seller_momo_service';
+import {
+  SellerCryptoConfigRow,
+  createCryptoPaymentSession,
+  ensureSellerCryptoSchema,
+  evaluateSellerCryptoEligibility,
+  getCryptoMinOrderUsd,
+  normalizeCryptoProvider,
+  parseAcceptedCurrencies,
+} from '../../../../services/seller_crypto_service';
+import {
+  SellerAlipayConfigRow,
+  createAlipayPaymentSession,
+  ensureSellerAlipaySchema,
+  evaluateSellerAlipayEligibility,
+  normalizeAlipayProviderMode,
+  normalizeAlipaySettlementCurrency,
+} from '../../../../services/seller_alipay_service';
 import {
   SellerSepayConfigRow,
   ensureSellerSepaySchema,
@@ -54,6 +72,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     walletEnabled = (await readPlatformWalletEnabledStrict(env.DB)).enabled;
     await ensureSellerSepaySchema(env.DB);
     await ensureSellerMomoSchema(env.DB);
+    await ensureSellerCryptoSchema(env.DB);
+    await ensureSellerAlipaySchema(env.DB);
     await checkAndExpireSellerOrdersD1(env.DB, orderId);
 
     const auth = await verifyMemberAuth(request, env as any);
@@ -126,7 +146,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'DIRECT_GATEWAY_PLATFORM_VOUCHER_NOT_ALLOWED',
-          error: 'Cổng thanh toán MoMo trực tiếp gian hàng chỉ hỗ trợ Mã Gian Hàng (Shop), không áp dụng kèm Mã Sàn. Vui lòng dùng Ví Core.',
+          error: 'Cổng thanh toán trực tiếp gian hàng chỉ hỗ trợ Mã Gian Hàng (Shop), không áp dụng kèm Mã Sàn. Vui lòng dùng Ví Core.',
           fallback_methods: walletEnabled ? ['CORE'] : [],
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -136,13 +156,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const body = (await request.json().catch(() => ({}))) as any;
     const gateway = String(body.gateway || 'MOMO').toUpperCase().trim();
     const targetSellerId = String(body.seller_id || '').trim();
+    const requestedPayCurrency = typeof body.pay_currency === 'string' ? body.pay_currency.toUpperCase().trim() : '';
 
-    if (gateway !== 'MOMO') {
+    if (gateway !== 'MOMO' && gateway !== 'CRYPTO' && gateway !== 'ALIPAY') {
       return new Response(
         JSON.stringify({
           success: false,
           code: 'UNSUPPORTED_GATEWAY',
-          error: `Cổng thanh toán "${gateway}" chưa kích hoạt ở phiên bản hiện tại (chỉ hỗ trợ MOMO).`,
+          error: `Cổng thanh toán "${gateway}" không được hỗ trợ (chỉ hỗ trợ MOMO, CRYPTO, ALIPAY).`,
           fallback_methods: walletEnabled ? ['CORE', 'QR_SEPAY'] : ['QR_SEPAY'],
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -187,14 +208,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const sellerId = distinctSellers[0];
-    const [momoCfg, sepayCfg, mConfig] = await Promise.all([
+    const [momoCfg, cryptoCfg, alipayCfg, sepayCfg, mConfig, fxRates] = await Promise.all([
       env.DB.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1')
         .bind(sellerId)
-        .first<SellerMomoConfigRow>(),
+        .first<SellerMomoConfigRow>()
+        .catch(() => null),
+      env.DB.prepare('SELECT * FROM seller_crypto_config WHERE seller_id = ? LIMIT 1')
+        .bind(sellerId)
+        .first<SellerCryptoConfigRow>()
+        .catch(() => null),
+      env.DB.prepare('SELECT * FROM seller_alipay_config WHERE seller_id = ? LIMIT 1')
+        .bind(sellerId)
+        .first<SellerAlipayConfigRow>()
+        .catch(() => null),
       env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
         .bind(sellerId)
-        .first<SellerSepayConfigRow>(),
+        .first<SellerSepayConfigRow>()
+        .catch(() => null),
       getMarketplaceConfig(env.DB),
+      getFxRates(env.DB),
     ]);
 
     const affiliateReservesToAdd: Array<{ childId: string; addReserve: number; totalReserve: number }> = [];
@@ -244,8 +276,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         : null;
     const resellerOwnerBalance = Number(ownerRow?.balance || 0);
 
-    const fallbackMethods: Array<'CORE' | 'QR_SEPAY'> = walletEnabled ? ['CORE'] : [];
-    if (evaluateSellerQrEligibility({ sepayConfig: sepayCfg || null, marketplaceConfig: mConfig }).eligible) {
+    const fallbackMethods: Array<'CORE' | 'QR_SEPAY' | 'MOMO' | 'CRYPTO' | 'ALIPAY'> = walletEnabled ? ['CORE'] : [];
+    const qrElig = evaluateSellerQrEligibility({
+      sepayConfig: sepayCfg || null,
+      marketplaceConfig: mConfig,
+      isAffiliate: hasAffiliateChildren,
+      wholesaleNeededCore: missingWholesaleTotal,
+      sellerOwnerCoreBalance: resellerOwnerBalance,
+    });
+    if (qrElig.eligible) {
       fallbackMethods.push('QR_SEPAY');
     }
 
@@ -256,69 +295,265 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       wholesaleNeededCore: missingWholesaleTotal,
       sellerOwnerCoreBalance: resellerOwnerBalance,
     });
-
-    if (!momoElig.eligible || !momoCfg) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          code: 'MOMO_INELIGIBLE',
-          error: momoElig.reason || 'Gian hàng chưa bật cổng MoMo trực tiếp.',
-          fallback_methods: fallbackMethods,
-        }),
-        { status: 400, headers: CORS_HEADERS }
-      );
-    }
+    const cryptoElig = evaluateSellerCryptoEligibility({
+      cryptoConfig: cryptoCfg || null,
+      marketplaceConfig: mConfig,
+      isAffiliate: hasAffiliateChildren,
+      wholesaleNeededCore: missingWholesaleTotal,
+      sellerOwnerCoreBalance: resellerOwnerBalance,
+    });
+    const alipayElig = evaluateSellerAlipayEligibility({
+      alipayConfig: alipayCfg || null,
+      marketplaceConfig: mConfig,
+      isAffiliate: hasAffiliateChildren,
+      wholesaleNeededCore: missingWholesaleTotal,
+      sellerOwnerCoreBalance: resellerOwnerBalance,
+    });
+    if (gateway !== 'MOMO' && momoElig.eligible) fallbackMethods.push('MOMO');
+    if (gateway !== 'CRYPTO' && cryptoElig.eligible) fallbackMethods.push('CRYPTO');
+    if (gateway !== 'ALIPAY' && alipayElig.eligible) fallbackMethods.push('ALIPAY');
 
     const totalAmountVnd = pendingChildren.reduce(
       (sum: number, c: any) => sum + Math.max(0, Math.round(Number(c.price_core || 0))),
       0
     );
 
-    if (totalAmountVnd < 1000) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          code: 'MOMO_MIN_AMOUNT',
-          error: walletEnabled
-            ? 'MoMo yêu cầu giá trị giao dịch tối thiểu 1.000đ. Vui lòng chọn Ví Core cho đơn giá trị nhỏ.'
-            : 'MoMo yêu cầu giá trị giao dịch tối thiểu 1.000đ. Vui lòng chọn QR SePay hoặc đơn từ 1.000đ trở lên.',
-          fallback_methods: fallbackMethods,
-        }),
-        { status: 400, headers: CORS_HEADERS }
-      );
-    }
-
     const nowIso = new Date().toISOString();
     const sessionKey = `${parentOrder.id}:${sellerId}`;
-    const existingSession = await env.DB.prepare(`
-      SELECT order_ref, amount_vnd, pay_url, qr_code_url, deeplink, request_id, expires_at
-      FROM seller_momo_payment_sessions
-      WHERE session_key = ? AND amount_vnd = ? AND expires_at > ?
-      LIMIT 1
-    `)
-      .bind(sessionKey, totalAmountVnd, nowIso)
-      .first<any>()
-      .catch(() => null);
 
-    if (existingSession?.pay_url) {
-      return new Response(
-        JSON.stringify({
-          success: true,
-          reused: true,
-          gateway: 'MOMO',
-          seller_id: sellerId,
-          order_ref: existingSession.order_ref,
-          parent_order_id: parentOrder.id,
-          amount_vnd: totalAmountVnd,
-          pay_url: existingSession.pay_url,
-          qr_code_url: existingSession.qr_code_url || null,
-          deeplink: existingSession.deeplink || null,
-          request_id: existingSession.request_id || null,
-          fallback_methods: fallbackMethods,
-        }),
-        { status: 200, headers: CORS_HEADERS }
-      );
+    let chosenPayCurrency = 'USDTTRC20';
+    let cryptoProvider = cryptoCfg ? normalizeCryptoProvider(cryptoCfg.provider) : 'NOWPAYMENTS';
+    let cryptoFxConv: ReturnType<typeof convertVndToMinorUnits> | null = null;
+    let alipayMode = alipayCfg ? normalizeAlipayProviderMode(alipayCfg.provider_mode) : 'STRIPE_ALIPAY';
+    let alipayCurrency: 'CNY' | 'USD' = alipayCfg
+      ? normalizeAlipaySettlementCurrency(alipayCfg.settlement_currency, alipayMode)
+      : 'CNY';
+    let alipayFxConv: ReturnType<typeof convertVndToMinorUnits> | null = null;
+
+    if (gateway === 'MOMO') {
+      if (!momoElig.eligible || !momoCfg) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'MOMO_INELIGIBLE',
+            error: momoElig.reason || 'Gian hàng chưa bật cổng MoMo trực tiếp.',
+            fallback_methods: fallbackMethods,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+
+      if (totalAmountVnd < 1000) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'MOMO_MIN_AMOUNT',
+            error: walletEnabled
+              ? 'MoMo yêu cầu giá trị giao dịch tối thiểu 1.000đ. Vui lòng chọn Ví Core cho đơn giá trị nhỏ.'
+              : 'MoMo yêu cầu giá trị giao dịch tối thiểu 1.000đ. Vui lòng chọn QR SePay hoặc đơn từ 1.000đ trở lên.',
+            fallback_methods: fallbackMethods,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+
+      const existingSession = await env.DB.prepare(`
+        SELECT order_ref, amount_vnd, pay_url, qr_code_url, deeplink, request_id, expires_at
+        FROM seller_momo_payment_sessions
+        WHERE session_key = ? AND amount_vnd = ? AND expires_at > ?
+        LIMIT 1
+      `)
+        .bind(sessionKey, totalAmountVnd, nowIso)
+        .first<any>()
+        .catch(() => null);
+
+      if (existingSession?.pay_url) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            reused: true,
+            gateway: 'MOMO',
+            seller_id: sellerId,
+            order_ref: existingSession.order_ref,
+            parent_order_id: parentOrder.id,
+            amount_vnd: totalAmountVnd,
+            pay_url: existingSession.pay_url,
+            qr_code_url: existingSession.qr_code_url || null,
+            deeplink: existingSession.deeplink || null,
+            request_id: existingSession.request_id || null,
+            expires_at: existingSession.expires_at,
+            fallback_methods: fallbackMethods,
+          }),
+          { status: 200, headers: CORS_HEADERS }
+        );
+      }
+    } else if (gateway === 'CRYPTO') {
+      if (!cryptoElig.eligible || !cryptoCfg) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'CRYPTO_INELIGIBLE',
+            error: cryptoElig.reason || 'Gian hàng chưa bật cổng Crypto trực tiếp.',
+            fallback_methods: fallbackMethods,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      cryptoProvider = normalizeCryptoProvider(cryptoCfg.provider);
+      const acceptedList = parseAcceptedCurrencies(cryptoCfg.accepted_currencies);
+      chosenPayCurrency =
+        requestedPayCurrency && /^[A-Z0-9_-]{2,20}$/.test(requestedPayCurrency)
+          ? requestedPayCurrency
+          : acceptedList[0] || 'USDTTRC20';
+      cryptoFxConv = convertVndToMinorUnits(totalAmountVnd, 'USD', fxRates);
+      const minUsd = getCryptoMinOrderUsd(cryptoCfg);
+      const minUsdCents = Math.round(minUsd * 100);
+      if (cryptoFxConv.amountMinor < minUsdCents) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'CRYPTO_MIN_AMOUNT',
+            error: `Cổng Crypto yêu cầu giá trị giao dịch tối thiểu $${minUsd.toFixed(2)} USD (~${Math.ceil(minUsd * fxRates.vnd_per_usd).toLocaleString('en-US')}đ).`,
+            crypto_min_usd: minUsd,
+            crypto_min_vnd: Math.ceil(minUsd * fxRates.vnd_per_usd),
+            fallback_methods: fallbackMethods,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+
+      const existingCrypto = await env.DB.prepare(`
+        SELECT order_ref, provider, amount_vnd, expected_usd_cents, fx_rate_vnd, fx_spread_pct,
+               pay_currency, pay_amount_crypto, pay_address, pay_url, qr_code_url, deeplink,
+               provider_payment_id, expires_at
+        FROM seller_crypto_payment_sessions
+        WHERE session_key = ? AND amount_vnd = ? AND provider = ? AND pay_currency = ? AND expires_at > ?
+        LIMIT 1
+      `)
+        .bind(sessionKey, totalAmountVnd, cryptoProvider, chosenPayCurrency, nowIso)
+        .first<any>()
+        .catch(() => null);
+
+      if (existingCrypto?.pay_url) {
+        const expCents = Number(existingCrypto.expected_usd_cents || cryptoFxConv.amountMinor);
+        return new Response(
+          JSON.stringify({
+            success: true,
+            reused: true,
+            gateway: 'CRYPTO',
+            provider: existingCrypto.provider || cryptoProvider,
+            seller_id: sellerId,
+            order_ref: existingCrypto.order_ref,
+            parent_order_id: parentOrder.id,
+            pay_url: existingCrypto.pay_url,
+            qr_code_url: existingCrypto.qr_code_url || null,
+            deeplink: existingCrypto.deeplink || null,
+            pay_address: existingCrypto.pay_address || null,
+            pay_amount_crypto: existingCrypto.pay_amount_crypto || null,
+            pay_currency: existingCrypto.pay_currency || chosenPayCurrency,
+            amount_vnd: totalAmountVnd,
+            amount_foreign: Number((expCents / 100).toFixed(2)),
+            amount_minor: expCents,
+            currency_foreign: 'USD',
+            fx_rate: Number(existingCrypto.fx_rate_vnd || fxRates.vnd_per_usd),
+            fx_spread_pct: Number(existingCrypto.fx_spread_pct ?? fxRates.fx_spread_pct),
+            expires_at: existingCrypto.expires_at,
+            fallback_methods: fallbackMethods,
+          }),
+          { status: 200, headers: CORS_HEADERS }
+        );
+      }
+    } else {
+      // ALIPAY
+      if (!alipayElig.eligible || !alipayCfg) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'ALIPAY_INELIGIBLE',
+            error: alipayElig.reason || 'Gian hàng chưa bật cổng Alipay trực tiếp.',
+            fallback_methods: fallbackMethods,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      alipayMode = normalizeAlipayProviderMode(alipayCfg.provider_mode);
+      alipayCurrency = normalizeAlipaySettlementCurrency(alipayCfg.settlement_currency, alipayMode);
+      alipayFxConv = convertVndToMinorUnits(totalAmountVnd, alipayCurrency, fxRates);
+      if (alipayFxConv.amountMinor < 100) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'ALIPAY_MIN_AMOUNT',
+            error:
+              alipayCurrency === 'CNY'
+                ? 'Cổng Alipay yêu cầu giá trị giao dịch tối thiểu ¥1.00 CNY.'
+                : 'Cổng Alipay yêu cầu giá trị giao dịch tối thiểu $1.00 USD.',
+            alipay_min_cny: 1,
+            alipay_min_vnd: Math.ceil(1 * alipayFxConv.baseRate),
+            fallback_methods: fallbackMethods,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+
+      const existingAlipay = await env.DB.prepare(`
+        SELECT order_ref, provider_mode, amount_vnd, currency_foreign, amount_minor_units,
+               fx_rate_vnd, fx_spread_pct, pay_url, qr_code_url, deeplink, provider_session_id, expires_at
+        FROM seller_alipay_payment_sessions
+        WHERE session_key = ? AND amount_vnd = ? AND provider_mode = ? AND currency_foreign = ? AND expires_at > ?
+        LIMIT 1
+      `)
+        .bind(sessionKey, totalAmountVnd, alipayMode, alipayCurrency, nowIso)
+        .first<any>()
+        .catch(() => null);
+
+      if (existingAlipay?.pay_url) {
+        const expMinor = Number(existingAlipay.amount_minor_units || alipayFxConv.amountMinor);
+        return new Response(
+          JSON.stringify({
+            success: true,
+            reused: true,
+            gateway: 'ALIPAY',
+            provider: existingAlipay.provider_mode || alipayMode,
+            provider_mode: existingAlipay.provider_mode || alipayMode,
+            seller_id: sellerId,
+            order_ref: existingAlipay.order_ref,
+            parent_order_id: parentOrder.id,
+            pay_url: existingAlipay.pay_url,
+            qr_code_url: existingAlipay.qr_code_url || null,
+            deeplink: existingAlipay.deeplink || null,
+            amount_vnd: totalAmountVnd,
+            amount_foreign: Number((expMinor / 100).toFixed(2)),
+            amount_minor: expMinor,
+            currency_foreign: existingAlipay.currency_foreign || alipayCurrency,
+            fx_rate: Number(existingAlipay.fx_rate_vnd || alipayFxConv.baseRate),
+            fx_spread_pct: Number(existingAlipay.fx_spread_pct ?? fxRates.fx_spread_pct),
+            expires_at: existingAlipay.expires_at,
+            fallback_methods: fallbackMethods,
+          }),
+          { status: 200, headers: CORS_HEADERS }
+        );
+      }
     }
+
+    const targetPaymentMethod =
+      gateway === 'CRYPTO' ? 'CRYPTO_DIRECT' : gateway === 'ALIPAY' ? 'ALIPAY_DIRECT' : 'MOMO_DIRECT';
+    const targetPaymentChannel =
+      gateway === 'CRYPTO' ? 'DIRECT_CRYPTO' : gateway === 'ALIPAY' ? 'DIRECT_ALIPAY' : 'DIRECT_MOMO';
+    const orderExpiryCapMs = pendingChildren
+      .map((c: any) => (c.expires_at ? Date.parse(String(c.expires_at)) : NaN))
+      .filter((ms: number) => Number.isFinite(ms) && ms > Date.now());
+    const sessionExpiresIso =
+      gateway === 'CRYPTO'
+        ? new Date(
+            Math.max(
+              Date.now() + 30 * 60 * 1000,
+              orderExpiryCapMs.reduce((mx: number, cur: number) => Math.max(mx, cur), 0)
+            )
+          ).toISOString()
+        : new Date(
+            orderExpiryCapMs.reduce((min: number, cur: number) => Math.min(min, cur), Date.now() + 15 * 60 * 1000)
+          ).toISOString();
 
     const groupRef = String(
       pendingChildren.find((c: any) => c.shop_qr_group_code)?.shop_qr_group_code ||
@@ -332,7 +567,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            code: 'MOMO_INELIGIBLE',
+            code: `${gateway}_INELIGIBLE`,
             error: 'Không xác định được Ví Core chủ shop để tạm giữ vốn sỉ đơn liên kết.',
             fallback_methods: fallbackMethods,
           }),
@@ -348,7 +583,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                WHERE parent_order_id = ? AND seller_id = ? AND status != 'PENDING_PAYMENT' AND deleted_at IS NULL
              )
             THEN 1
-            ELSE json('{"bad_momo_reserve_invariant')
+            ELSE json('{"bad_gateway_reserve_invariant')
           END
         `).bind(sellerOwnerMemberId, missingWholesaleTotal, parentOrder.id, sellerId),
         env.DB.prepare(`
@@ -359,12 +594,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         env.DB.prepare(`
           UPDATE seller_orders
           SET shop_qr_group_code = ?,
-              payment_method = 'MOMO_DIRECT',
-              payment_channel = 'DIRECT_MOMO',
+              payment_method = ?,
+              payment_channel = ?,
+              expires_at = CASE WHEN ? = 'DIRECT_CRYPTO' THEN ? ELSE expires_at END,
               updated_at = ?
           WHERE parent_order_id = ? AND seller_id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
-        `).bind(groupRef, nowIso, parentOrder.id, sellerId),
+        `).bind(groupRef, targetPaymentMethod, targetPaymentChannel, targetPaymentChannel, sessionExpiresIso, nowIso, parentOrder.id, sellerId),
       ];
+      if (gateway === 'CRYPTO') {
+        reserveBatch.push(
+          env.DB.prepare(`
+            UPDATE seller_parent_orders
+            SET expires_at = CASE WHEN expires_at < ? THEN ? ELSE expires_at END,
+                updated_at = ?
+            WHERE id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
+          `).bind(sessionExpiresIso, sessionExpiresIso, nowIso, parentOrder.id)
+        );
+      }
       for (const itemRes of affiliateReservesToAdd) {
         reserveBatch.push(
           env.DB.prepare(`
@@ -381,7 +627,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'AFFILIATE_WHOLESALE_RACE_CONFLICT',
-            error: 'Ví Core chủ gian hàng không đủ hạn mức ứng vốn sỉ khi chuyển sang cổng MoMo.',
+            error: `Ví Core chủ gian hàng không đủ hạn mức ứng vốn sỉ khi chuyển sang cổng ${gateway}.`,
             fallback_methods: fallbackMethods,
           }),
           { status: 409, headers: CORS_HEADERS }
@@ -391,34 +637,28 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       await env.DB.prepare(`
         UPDATE seller_orders
         SET shop_qr_group_code = ?,
-            payment_method = 'MOMO_DIRECT',
-            payment_channel = 'DIRECT_MOMO',
+            payment_method = ?,
+            payment_channel = ?,
+            expires_at = CASE WHEN ? = 'DIRECT_CRYPTO' THEN ? ELSE expires_at END,
             updated_at = ?
         WHERE parent_order_id = ? AND seller_id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
       `)
-        .bind(groupRef, nowIso, parentOrder.id, sellerId)
+        .bind(groupRef, targetPaymentMethod, targetPaymentChannel, targetPaymentChannel, sessionExpiresIso, nowIso, parentOrder.id, sellerId)
         .run();
+      if (gateway === 'CRYPTO') {
+        await env.DB.prepare(`
+          UPDATE seller_parent_orders
+          SET expires_at = CASE WHEN expires_at < ? THEN ? ELSE expires_at END,
+              updated_at = ?
+          WHERE id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
+        `)
+          .bind(sessionExpiresIso, sessionExpiresIso, nowIso, parentOrder.id)
+          .run()
+          .catch(() => {});
+      }
     }
 
-    const origin = new URL(request.url).origin;
-    const rawRedirect = typeof body.redirect_url === 'string' && body.redirect_url.startsWith(origin)
-      ? body.redirect_url
-      : `${origin}/?gateway_return=momo&order_id=${encodeURIComponent(parentOrder.id)}&seller_id=${encodeURIComponent(sellerId)}`;
-    const ipnUrl = `${origin}/api/webhooks/momo/seller/${encodeURIComponent(sellerId)}`;
-    const sellerName = String(pendingChildren[0]?.seller_name || 'Gian hang Universal Mall').slice(0, 48);
-
-    const session = await createMomoPaymentSession({
-      cfg: momoCfg,
-      secretKeyMaster: env.MARKETPLACE_CODE_KEY,
-      orderId: groupRef,
-      amountVnd: totalAmountVnd,
-      orderInfo: `Thanh toan don ${groupRef} - ${sellerName}`,
-      redirectUrl: rawRedirect,
-      ipnUrl,
-      extraData: btoa(JSON.stringify({ parent_order_id: parentOrder.id, seller_id: sellerId })),
-    });
-
-    if (!session.success || !session.payUrl) {
+    const rollbackAffiliateReserve = async () => {
       if (missingWholesaleTotal > 0 && sellerOwnerMemberId) {
         const rbBatch: D1PreparedStatement[] = [
           env.DB.prepare('UPDATE members SET balance = balance + ?, updated_at = ? WHERE id = ?')
@@ -439,27 +679,262 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 : `
               UPDATE seller_orders
               SET affiliate_wholesale_reserved_core = MAX(0, affiliate_wholesale_reserved_core - ?),
-                  payment_method = 'MOMO_DIRECT',
-                  payment_channel = 'DIRECT_MOMO',
+                  payment_method = ?,
+                  payment_channel = ?,
                   updated_at = ?
               WHERE id = ? AND status = 'PENDING_PAYMENT'
             `
-            ).bind(itemRes.addReserve, nowIso, itemRes.childId)
+            ).bind(
+              ...(walletEnabled
+                ? [itemRes.addReserve, nowIso, itemRes.childId]
+                : [itemRes.addReserve, targetPaymentMethod, targetPaymentChannel, nowIso, itemRes.childId])
+            )
           );
         }
         await env.DB.batch(rbBatch).catch(() => {});
       }
+    };
+
+    const origin = new URL(request.url).origin;
+    let isSafeRedirect = false;
+    if (typeof body.redirect_url === 'string' && body.redirect_url.trim()) {
+      try {
+        isSafeRedirect = new URL(body.redirect_url).origin === origin;
+      } catch {
+        isSafeRedirect = false;
+      }
+    }
+    const rawRedirect = isSafeRedirect
+      ? String(body.redirect_url).trim()
+      : `${origin}/?gateway_return=${gateway.toLowerCase()}&order_id=${encodeURIComponent(parentOrder.id)}&seller_id=${encodeURIComponent(sellerId)}`;
+    const sellerName = String(pendingChildren[0]?.seller_name || 'Gian hang Universal Mall').slice(0, 48);
+
+    if (gateway === 'MOMO') {
+      const ipnUrl = `${origin}/api/webhooks/momo/seller/${encodeURIComponent(sellerId)}`;
+      let session: Awaited<ReturnType<typeof createMomoPaymentSession>>;
+      try {
+        session = await createMomoPaymentSession({
+          cfg: momoCfg!,
+          secretKeyMaster: env.MARKETPLACE_CODE_KEY,
+          orderId: groupRef,
+          amountVnd: totalAmountVnd,
+          orderInfo: `Thanh toan don ${groupRef} - ${sellerName}`,
+          redirectUrl: rawRedirect,
+          ipnUrl,
+          extraData: btoa(JSON.stringify({ parent_order_id: parentOrder.id, seller_id: sellerId })),
+        });
+      } catch (err) {
+        await rollbackAffiliateReserve();
+        throw err;
+      }
+
+      if (!session.success || !session.payUrl) {
+        await rollbackAffiliateReserve();
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'MOMO_GATEWAY_UNAVAILABLE',
+            error:
+              session.message ||
+              (walletEnabled
+                ? 'Cổng MoMo hiện không phản hồi. Bạn có thể chuyển sang Ví Core hoặc QR SePay.'
+                : 'Cổng MoMo hiện không phản hồi. Bạn có thể thử lại hoặc chuyển sang QR SePay nếu gian hàng hỗ trợ.'),
+            result_code: session.resultCode,
+            gateway_diagnostics: session.upstreamDiagnostics || undefined,
+            fallback_methods: fallbackMethods,
+            order_ref: groupRef,
+          }),
+          { status: 502, headers: CORS_HEADERS }
+        );
+      }
+
+      await env.DB.prepare(`
+        INSERT INTO seller_momo_payment_sessions (
+          session_key, parent_order_id, seller_id, order_ref, amount_vnd,
+          pay_url, qr_code_url, deeplink, request_id, expires_at, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(session_key) DO UPDATE SET
+          order_ref = excluded.order_ref,
+          amount_vnd = excluded.amount_vnd,
+          pay_url = excluded.pay_url,
+          qr_code_url = excluded.qr_code_url,
+          deeplink = excluded.deeplink,
+          request_id = excluded.request_id,
+          expires_at = excluded.expires_at,
+          created_at = excluded.created_at
+      `)
+        .bind(
+          sessionKey,
+          parentOrder.id,
+          sellerId,
+          groupRef,
+          totalAmountVnd,
+          session.payUrl,
+          session.qrCodeUrl || null,
+          session.deeplink || null,
+          session.requestId || null,
+          sessionExpiresIso,
+          nowIso
+        )
+        .run()
+        .catch(() => {});
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          reused: false,
+          gateway: 'MOMO',
+          seller_id: sellerId,
+          order_ref: groupRef,
+          parent_order_id: parentOrder.id,
+          amount_vnd: totalAmountVnd,
+          pay_url: session.payUrl,
+          qr_code_url: session.qrCodeUrl || null,
+          deeplink: session.deeplink || null,
+          request_id: session.requestId || null,
+          expires_at: sessionExpiresIso,
+          fallback_methods: fallbackMethods,
+        }),
+        { status: 200, headers: CORS_HEADERS }
+      );
+    }
+
+    if (gateway === 'CRYPTO') {
+      const ipnUrl = `${origin}/api/webhooks/crypto/seller/${encodeURIComponent(sellerId)}`;
+      let session: Awaited<ReturnType<typeof createCryptoPaymentSession>>;
+      try {
+        session = await createCryptoPaymentSession({
+          cfg: cryptoCfg!,
+          secretKeyMaster: env.MARKETPLACE_CODE_KEY,
+          orderId: groupRef,
+          amountVnd: totalAmountVnd,
+          amountUsdCents: cryptoFxConv!.amountMinor,
+          payCurrency: chosenPayCurrency,
+          orderDescription: `Thanh toan don ${groupRef} - ${sellerName}`,
+          redirectUrl: rawRedirect,
+          ipnUrl,
+        });
+      } catch (err) {
+        await rollbackAffiliateReserve();
+        throw err;
+      }
+
+      if (!session.success || !session.payUrl) {
+        await rollbackAffiliateReserve();
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'CRYPTO_GATEWAY_UNAVAILABLE',
+            error: session.message || 'Cổng Crypto hiện không phản hồi. Vui lòng thử lại hoặc chọn phương thức khác.',
+            fallback_methods: fallbackMethods,
+            order_ref: groupRef,
+          }),
+          { status: 502, headers: CORS_HEADERS }
+        );
+      }
+
+      await env.DB.prepare(`
+        INSERT INTO seller_crypto_payment_sessions (
+          session_key, parent_order_id, seller_id, provider, order_ref,
+          amount_vnd, expected_usd_cents, fx_rate_vnd, fx_spread_pct,
+          pay_currency, pay_amount_crypto, pay_address, pay_url, qr_code_url, deeplink,
+          provider_payment_id, expires_at, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(session_key) DO UPDATE SET
+          provider = excluded.provider,
+          order_ref = excluded.order_ref,
+          amount_vnd = excluded.amount_vnd,
+          expected_usd_cents = excluded.expected_usd_cents,
+          fx_rate_vnd = excluded.fx_rate_vnd,
+          fx_spread_pct = excluded.fx_spread_pct,
+          pay_currency = excluded.pay_currency,
+          pay_amount_crypto = excluded.pay_amount_crypto,
+          pay_address = excluded.pay_address,
+          pay_url = excluded.pay_url,
+          qr_code_url = excluded.qr_code_url,
+          deeplink = excluded.deeplink,
+          provider_payment_id = excluded.provider_payment_id,
+          expires_at = excluded.expires_at,
+          created_at = excluded.created_at
+      `)
+        .bind(
+          sessionKey,
+          parentOrder.id,
+          sellerId,
+          cryptoProvider,
+          groupRef,
+          totalAmountVnd,
+          cryptoFxConv!.amountMinor,
+          fxRates.vnd_per_usd,
+          fxRates.fx_spread_pct,
+          session.payCurrency || chosenPayCurrency,
+          session.payAmountCrypto || null,
+          session.payAddress || null,
+          session.payUrl,
+          session.qrCodeUrl || null,
+          session.deeplink || null,
+          session.providerPaymentId || null,
+          sessionExpiresIso,
+          nowIso
+        )
+        .run()
+        .catch(() => {});
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          reused: false,
+          gateway: 'CRYPTO',
+          provider: cryptoProvider,
+          seller_id: sellerId,
+          order_ref: groupRef,
+          parent_order_id: parentOrder.id,
+          pay_url: session.payUrl,
+          qr_code_url: session.qrCodeUrl || null,
+          deeplink: session.deeplink || null,
+          pay_address: session.payAddress || null,
+          pay_amount_crypto: session.payAmountCrypto || null,
+          pay_currency: session.payCurrency || chosenPayCurrency,
+          amount_vnd: totalAmountVnd,
+          amount_foreign: cryptoFxConv!.amountMajor,
+          amount_minor: cryptoFxConv!.amountMinor,
+          currency_foreign: 'USD',
+          fx_rate: fxRates.vnd_per_usd,
+          fx_spread_pct: fxRates.fx_spread_pct,
+          expires_at: sessionExpiresIso,
+          fallback_methods: fallbackMethods,
+        }),
+        { status: 200, headers: CORS_HEADERS }
+      );
+    }
+
+    // ALIPAY
+    const alipayIpnUrl = `${origin}/api/webhooks/alipay/seller/${encodeURIComponent(sellerId)}`;
+    let alipaySession: Awaited<ReturnType<typeof createAlipayPaymentSession>>;
+    try {
+      alipaySession = await createAlipayPaymentSession({
+        cfg: alipayCfg!,
+        secretKeyMaster: env.MARKETPLACE_CODE_KEY,
+        orderId: groupRef,
+        amountVnd: totalAmountVnd,
+        amountMinorUnits: alipayFxConv!.amountMinor,
+        currencyForeign: alipayCurrency,
+        orderDescription: `Thanh toan don ${groupRef} - ${sellerName}`,
+        redirectUrl: rawRedirect,
+        ipnUrl: alipayIpnUrl,
+      });
+    } catch (err) {
+      await rollbackAffiliateReserve();
+      throw err;
+    }
+
+    if (!alipaySession.success || !alipaySession.payUrl) {
+      await rollbackAffiliateReserve();
       return new Response(
         JSON.stringify({
           success: false,
-          code: 'MOMO_GATEWAY_UNAVAILABLE',
-          error:
-            session.message ||
-            (walletEnabled
-              ? 'Cổng MoMo hiện không phản hồi. Bạn có thể chuyển sang Ví Core hoặc QR SePay.'
-              : 'Cổng MoMo hiện không phản hồi. Bạn có thể thử lại hoặc chuyển sang QR SePay nếu gian hàng hỗ trợ.'),
-          result_code: session.resultCode,
-          gateway_diagnostics: session.upstreamDiagnostics || undefined,
+          code: 'ALIPAY_GATEWAY_UNAVAILABLE',
+          error: alipaySession.message || 'Cổng Alipay hiện không phản hồi. Vui lòng thử lại hoặc chọn phương thức khác.',
           fallback_methods: fallbackMethods,
           order_ref: groupRef,
         }),
@@ -467,24 +942,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const minOrderExpiryMs = pendingChildren
-      .map((c: any) => (c.expires_at ? Date.parse(String(c.expires_at)) : NaN))
-      .filter((ms: number) => Number.isFinite(ms) && ms > Date.now())
-      .reduce((min: number, cur: number) => Math.min(min, cur), Date.now() + 15 * 60 * 1000);
-    const sessionExpiresIso = new Date(minOrderExpiryMs).toISOString();
-
     await env.DB.prepare(`
-      INSERT INTO seller_momo_payment_sessions (
-        session_key, parent_order_id, seller_id, order_ref, amount_vnd,
-        pay_url, qr_code_url, deeplink, request_id, expires_at, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO seller_alipay_payment_sessions (
+        session_key, parent_order_id, seller_id, provider_mode, order_ref,
+        amount_vnd, currency_foreign, amount_minor_units, fx_rate_vnd, fx_spread_pct,
+        pay_url, qr_code_url, deeplink, provider_session_id, expires_at, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(session_key) DO UPDATE SET
+        provider_mode = excluded.provider_mode,
         order_ref = excluded.order_ref,
         amount_vnd = excluded.amount_vnd,
+        currency_foreign = excluded.currency_foreign,
+        amount_minor_units = excluded.amount_minor_units,
+        fx_rate_vnd = excluded.fx_rate_vnd,
+        fx_spread_pct = excluded.fx_spread_pct,
         pay_url = excluded.pay_url,
         qr_code_url = excluded.qr_code_url,
         deeplink = excluded.deeplink,
-        request_id = excluded.request_id,
+        provider_session_id = excluded.provider_session_id,
         expires_at = excluded.expires_at,
         created_at = excluded.created_at
     `)
@@ -492,12 +967,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         sessionKey,
         parentOrder.id,
         sellerId,
+        alipayMode,
         groupRef,
         totalAmountVnd,
-        session.payUrl,
-        session.qrCodeUrl || null,
-        session.deeplink || null,
-        session.requestId || null,
+        alipayCurrency,
+        alipayFxConv!.amountMinor,
+        alipayFxConv!.baseRate,
+        fxRates.fx_spread_pct,
+        alipaySession.payUrl,
+        alipaySession.qrCodeUrl || null,
+        alipaySession.deeplink || null,
+        alipaySession.providerSessionId || null,
         sessionExpiresIso,
         nowIso
       )
@@ -508,15 +988,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         reused: false,
-        gateway: 'MOMO',
+        gateway: 'ALIPAY',
+        provider: alipayMode,
+        provider_mode: alipayMode,
         seller_id: sellerId,
         order_ref: groupRef,
         parent_order_id: parentOrder.id,
+        pay_url: alipaySession.payUrl,
+        qr_code_url: alipaySession.qrCodeUrl || null,
+        deeplink: alipaySession.deeplink || null,
         amount_vnd: totalAmountVnd,
-        pay_url: session.payUrl,
-        qr_code_url: session.qrCodeUrl || null,
-        deeplink: session.deeplink || null,
-        request_id: session.requestId || null,
+        amount_foreign: alipayFxConv!.amountMajor,
+        amount_minor: alipayFxConv!.amountMinor,
+        currency_foreign: alipayCurrency,
+        fx_rate: alipayFxConv!.baseRate,
+        fx_spread_pct: fxRates.fx_spread_pct,
+        expires_at: sessionExpiresIso,
         fallback_methods: fallbackMethods,
       }),
       { status: 200, headers: CORS_HEADERS }

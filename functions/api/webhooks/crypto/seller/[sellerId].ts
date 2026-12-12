@@ -1,0 +1,237 @@
+import {
+  SellerGatewayConfigError,
+  evaluateGatewayRateLimit,
+  readRawTextBodyWithLimit,
+  recordGatewayAuthFailure,
+} from '../../../../services/seller_gateway_shared';
+import {
+  SellerCryptoConfigRow,
+  ensureSellerCryptoSchema,
+  normalizeCryptoProvider,
+  processCryptoIpnWebhook,
+  verifyCryptoWebhookSignature,
+} from '../../../../services/seller_crypto_service';
+
+interface Env {
+  DB: D1Database;
+  MARKETPLACE_CODE_KEY?: string;
+}
+
+const CORS_HEADERS = {
+  'Content-Type': 'application/json; charset=utf-8',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers':
+    'Content-Type, Authorization, x-nowpayments-sig, hmac, BinancePay-Signature, BinancePay-Timestamp, BinancePay-Nonce',
+};
+
+export const onRequestOptions: PagesFunction = async () =>
+  new Response(null, { status: 204, headers: CORS_HEADERS });
+
+/**
+ * GET /api/webhooks/crypto/seller/:sellerId
+ */
+export const onRequestGet: PagesFunction<Env> = async (context) => {
+  const { params, env } = context;
+  const sellerId = String(params?.sellerId || '').trim();
+  if (!sellerId) {
+    return new Response(
+      JSON.stringify({ success: false, error: 'Thiếu sellerId trên URL webhook Crypto.' }),
+      { status: 400, headers: CORS_HEADERS }
+    );
+  }
+  try {
+    await ensureSellerCryptoSchema(env.DB);
+    const cfg = await env.DB.prepare(
+      'SELECT seller_id, shop_id, provider, environment, is_active, admin_locked, last_webhook_at FROM seller_crypto_config WHERE seller_id = ? LIMIT 1'
+    )
+      .bind(sellerId)
+      .first<Pick<SellerCryptoConfigRow, 'seller_id' | 'shop_id' | 'provider' | 'environment' | 'is_active' | 'admin_locked' | 'last_webhook_at'>>();
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        status: 'ready',
+        gateway: 'crypto',
+        provider: cfg ? normalizeCryptoProvider(cfg.provider) : 'NOWPAYMENTS',
+        seller_id: sellerId,
+        configured: Boolean(cfg),
+        active: Number(cfg?.is_active || 0) === 1,
+        admin_locked: Number(cfg?.admin_locked || 0) === 1,
+        environment: cfg?.environment || 'sandbox',
+        last_webhook_at: cfg?.last_webhook_at || null,
+      }),
+      { status: 200, headers: CORS_HEADERS }
+    );
+  } catch (err: any) {
+    return new Response(
+      JSON.stringify({ success: false, error: err?.message || 'Lỗi kiểm tra webhook Crypto.' }),
+      { status: 500, headers: CORS_HEADERS }
+    );
+  }
+};
+
+/**
+ * POST /api/webhooks/crypto/seller/:sellerId
+ */
+export const onRequestPost: PagesFunction<Env> = async (context) => {
+  const { params, request, env } = context;
+  const sellerId = String(params?.sellerId || '').trim();
+  if (!sellerId) {
+    return new Response(
+      JSON.stringify({ success: false, error: 'Thiếu sellerId trên URL webhook Crypto.' }),
+      { status: 400, headers: CORS_HEADERS }
+    );
+  }
+
+  try {
+    await ensureSellerCryptoSchema(env.DB);
+    const nowIso = new Date().toISOString();
+
+    const cfg = await env.DB.prepare('SELECT * FROM seller_crypto_config WHERE seller_id = ? LIMIT 1')
+      .bind(sellerId)
+      .first<SellerCryptoConfigRow>();
+
+    if (!cfg) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Gian hàng chưa khởi tạo cổng thanh toán Crypto.' }),
+        { status: 404, headers: CORS_HEADERS }
+      );
+    }
+
+    if (Number(cfg.admin_locked || 0) === 1) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'GATEWAY_ADMIN_LOCKED',
+          error: cfg.admin_lock_reason || 'Cổng Crypto của gian hàng đang tạm khóa bởi Quản trị viên.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
+    const rateLimit = evaluateGatewayRateLimit(cfg);
+    if (rateLimit.blocked) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'RATE_LIMITED',
+          error: 'Vượt quá ngưỡng xác thực chữ ký Crypto sai liên tiếp. Vui lòng thử lại sau.',
+          retry_after_seconds: rateLimit.retryAfterSeconds,
+        }),
+        {
+          status: 429,
+          headers: { ...CORS_HEADERS, 'Retry-After': String(rateLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
+    const rawBodyRes = await readRawTextBodyWithLimit(request, 65536);
+    if (!rawBodyRes.ok) {
+      return new Response(
+        JSON.stringify({ success: false, code: rawBodyRes.code, error: rawBodyRes.error }),
+        { status: rawBodyRes.status, headers: CORS_HEADERS }
+      );
+    }
+    const rawBodyText = rawBodyRes.rawText;
+
+    let parsedPayload: Record<string, any> = {};
+    try {
+      const parsed = JSON.parse(rawBodyText);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Not a JSON object');
+      }
+      parsedPayload = parsed;
+    } catch {
+      return new Response(
+        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Payload JSON IPN Crypto không hợp lệ.' }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    let signatureValid = false;
+    try {
+      signatureValid = await verifyCryptoWebhookSignature({
+        cfg,
+        secretKeyMaster: env.MARKETPLACE_CODE_KEY,
+        headers: request.headers,
+        rawBodyText,
+        parsedPayload,
+      });
+    } catch (err: any) {
+      if (err instanceof SellerGatewayConfigError) {
+        return new Response(
+          JSON.stringify({ success: false, code: err.code, error: err.message }),
+          { status: err.httpStatus || 500, headers: CORS_HEADERS }
+        );
+      }
+      throw err;
+    }
+
+    if (!signatureValid) {
+      const failCount = await recordGatewayAuthFailure(env.DB, 'seller_crypto_config', cfg, nowIso);
+      const status = failCount >= 10 ? 429 : 401;
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: status === 429 ? 'RATE_LIMITED' : 'INVALID_SIGNATURE',
+          error: 'Chữ ký IPN Crypto không hợp lệ hoặc bị từ chối.',
+          fail_count_1h: failCount,
+        }),
+        {
+          status,
+          headers: status === 429 ? { ...CORS_HEADERS, 'Retry-After': '3600' } : CORS_HEADERS,
+        }
+      );
+    }
+
+    if (Number(cfg.is_active || 0) !== 1) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'GATEWAY_INACTIVE',
+          error: 'Cổng Crypto của gian hàng hiện đang tắt.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
+    await env.DB.prepare(
+      'UPDATE seller_crypto_config SET unauth_fail_count_1h = 0, unauth_fail_window_started_at = NULL, last_webhook_at = ?, updated_at = ? WHERE seller_id = ?'
+    )
+      .bind(nowIso, nowIso, sellerId)
+      .run();
+
+    const result = await processCryptoIpnWebhook({
+      db: env.DB,
+      env,
+      cfg,
+      payload: parsedPayload,
+      rawBodyText,
+    });
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        provider: normalizeCryptoProvider(cfg.provider),
+        status: result.status,
+        message: result.message,
+        gateway_trans_id: result.gatewayTransId,
+        gateway_fee_vnd: result.gatewayFeeVnd,
+        matched_order_ids: result.matchedOrderIds || [],
+      }),
+      { status: 200, headers: CORS_HEADERS }
+    );
+  } catch (err: any) {
+    if (err instanceof SellerGatewayConfigError) {
+      return new Response(
+        JSON.stringify({ success: false, code: err.code, error: err.message }),
+        { status: err.httpStatus || 500, headers: CORS_HEADERS }
+      );
+    }
+    return new Response(
+      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý IPN Crypto.' }),
+      { status: 500, headers: CORS_HEADERS }
+    );
+  }
+};

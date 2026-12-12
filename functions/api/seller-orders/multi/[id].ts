@@ -7,6 +7,20 @@ import {
   evaluateSellerMomoEligibility,
   SellerMomoConfigRow,
 } from '../../../services/seller_momo_service';
+import {
+  ensureSellerCryptoSchema,
+  evaluateSellerCryptoEligibility,
+  getCryptoMinOrderUsd,
+  SellerCryptoConfigRow,
+} from '../../../services/seller_crypto_service';
+import {
+  ensureSellerAlipaySchema,
+  evaluateSellerAlipayEligibility,
+  normalizeAlipayProviderMode,
+  normalizeAlipaySettlementCurrency,
+  SellerAlipayConfigRow,
+} from '../../../services/seller_alipay_service';
+import { getFxRates } from '../../../services/fx_rate_service';
 
 interface Env {
   DB: D1Database;
@@ -46,6 +60,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     await ensureSellerSepaySchema(env.DB);
     await ensureSellerMomoSchema(env.DB);
+    await ensureSellerCryptoSchema(env.DB);
+    await ensureSellerAlipaySchema(env.DB);
     await checkAndExpireSellerOrdersD1(env.DB, orderId);
 
     const parentOrder = await env.DB.prepare(`
@@ -90,33 +106,48 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const rawChildren = childOrdersRes?.results || [];
     const sellerIds = Array.from(new Set(rawChildren.map((c: any) => String(c.seller_id)).filter(Boolean)));
-    const [mConfig, walletGate] = await Promise.all([
+    const [mConfig, walletGate, fxRates] = await Promise.all([
       getMarketplaceConfig(env.DB),
       readPlatformWalletEnabledStrict(env.DB),
+      getFxRates(env.DB),
     ]);
     const walletEnabled = walletGate.enabled;
     const sepayMap = new Map<string, SellerSepayConfigRow>();
     const momoMap = new Map<string, SellerMomoConfigRow>();
+    const cryptoMap = new Map<string, SellerCryptoConfigRow>();
+    const alipayMap = new Map<string, SellerAlipayConfigRow>();
     for (const sId of sellerIds) {
-      const [cfg, mCfg] = await Promise.all([
+      const [cfg, mCfg, cCfg, aCfg] = await Promise.all([
         env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
           .bind(sId)
           .first<SellerSepayConfigRow>(),
         env.DB.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1')
           .bind(sId)
           .first<SellerMomoConfigRow>(),
+        env.DB.prepare('SELECT * FROM seller_crypto_config WHERE seller_id = ? LIMIT 1')
+          .bind(sId)
+          .first<SellerCryptoConfigRow>()
+          .catch(() => null),
+        env.DB.prepare('SELECT * FROM seller_alipay_config WHERE seller_id = ? LIMIT 1')
+          .bind(sId)
+          .first<SellerAlipayConfigRow>()
+          .catch(() => null),
       ]);
       if (cfg) sepayMap.set(sId, cfg);
       if (mCfg) momoMap.set(sId, mCfg);
+      if (cCfg) cryptoMap.set(sId, cCfg);
+      if (aCfg) alipayMap.set(sId, aCfg);
     }
 
     const hasPlatformVoucher = Boolean(parentOrder.platform_voucher_code) || Number(parentOrder.platform_discount_core || 0) > 0;
 
-    // Gom nhóm theo seller_id để tái dựng đúng mã VietQR & MoMo riêng từng shop
+    // Gom nhóm theo seller_id để tái dựng đúng mã VietQR, MoMo, Crypto & Alipay riêng từng shop
     const shopGroupsMap = new Map<string, any>();
     for (const co of rawChildren) {
       const cfg = sepayMap.get(String(co.seller_id));
       const mCfg = momoMap.get(String(co.seller_id)) || null;
+      const cCfg = cryptoMap.get(String(co.seller_id)) || null;
+      const aCfg = alipayMap.get(String(co.seller_id)) || null;
       const isDirectQr =
         co.payment_channel === 'DIRECT_SEPAY' &&
         Boolean(co.shop_qr_group_code) &&
@@ -124,21 +155,53 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       const momoElig = hasPlatformVoucher
         ? { eligible: false, reason: 'Đơn có Mã Sàn chỉ thanh toán qua Ví Core.' }
         : evaluateSellerMomoEligibility({ momoConfig: mCfg, marketplaceConfig: mConfig });
+      const cryptoElig = hasPlatformVoucher
+        ? { eligible: false, reason: 'Đơn có Mã Sàn chỉ thanh toán qua Ví Core.' }
+        : evaluateSellerCryptoEligibility({ cryptoConfig: cCfg, marketplaceConfig: mConfig });
+      const alipayElig = hasPlatformVoucher
+        ? { eligible: false, reason: 'Đơn có Mã Sàn chỉ thanh toán qua Ví Core.' }
+        : evaluateSellerAlipayEligibility({ alipayConfig: aCfg, marketplaceConfig: mConfig });
+
+      const cryptoMinUsd = getCryptoMinOrderUsd(cCfg);
+      const cryptoMinVnd = Math.ceil(cryptoMinUsd * fxRates.vnd_per_usd);
+      const alipayMode = aCfg ? normalizeAlipayProviderMode(aCfg.provider_mode) : 'STRIPE_ALIPAY';
+      const alipayCurrency = aCfg
+        ? normalizeAlipaySettlementCurrency(aCfg.settlement_currency, alipayMode)
+        : 'CNY';
+      const alipayMinCny = 1;
+      const alipayMinVnd =
+        alipayCurrency === 'USD'
+          ? Math.ceil(1 * fxRates.vnd_per_usd)
+          : Math.ceil(alipayMinCny * fxRates.vnd_per_cny);
 
       if (!shopGroupsMap.has(co.seller_id)) {
         const prefix = cfg?.payment_prefix || 'SHP';
         shopGroupsMap.set(co.seller_id, {
           seller_id: co.seller_id,
           seller_name: co.seller_name,
-          shop_qr_group_code: (isDirectQr || momoElig.eligible) ? co.shop_qr_group_code : null,
+          shop_qr_group_code:
+            isDirectQr || momoElig.eligible || cryptoElig.eligible || alipayElig.eligible
+              ? co.shop_qr_group_code
+              : null,
           total_amount: 0,
           qr_allowed: isDirectQr,
           momo_allowed: momoElig.eligible,
           momo_ineligible_reason: momoElig.reason || null,
+          crypto_allowed: cryptoElig.eligible,
+          crypto_ineligible_reason: cryptoElig.reason || null,
+          alipay_allowed: alipayElig.eligible,
+          alipay_ineligible_reason: alipayElig.reason || null,
+          crypto_min_usd: cryptoMinUsd,
+          alipay_min_cny: alipayMinCny,
+          crypto_min_vnd: cryptoMinVnd,
+          alipay_min_vnd: alipayMinVnd,
+          fx_rates: fxRates,
           available_gateways: {
             core: walletEnabled,
             sepay: isDirectQr,
             momo: momoElig.eligible,
+            crypto: cryptoElig.eligible,
+            alipay: alipayElig.eligible,
           },
           bank_name: isDirectQr ? cfg?.bank_name || '' : '',
           account_number: isDirectQr ? cfg?.account_number || '' : '',
@@ -204,6 +267,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         pending_manual_code: Boolean(co.pending_manual_code),
         expires_at: co.expires_at,
         qr_allowed: Boolean(grp?.qr_allowed),
+        momo_allowed: Boolean(grp?.momo_allowed),
+        crypto_allowed: Boolean(grp?.crypto_allowed),
+        crypto_ineligible_reason: grp?.crypto_ineligible_reason || null,
+        alipay_allowed: Boolean(grp?.alipay_allowed),
+        alipay_ineligible_reason: grp?.alipay_ineligible_reason || null,
         qr_payload: grp?.qr_payload || null,
         qr_content: grp?.qr_content || null,
         bank_name: grp?.bank_name || '',
@@ -225,6 +293,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         },
         shop_groups: Array.from(shopGroupsMap.values()),
         child_orders: childOrders,
+        fx_rates: fxRates,
       }),
       { status: 200, headers: CORS_HEADERS }
     );

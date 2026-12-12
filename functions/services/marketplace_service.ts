@@ -345,6 +345,11 @@ export interface MarketplaceConfig {
   // Cổng MoMo riêng từng Gian hàng (MOMO_DIRECT — mặc định 0% phí Sàn, phí cổng ước tính do Shop chịu)
   direct_momo_global_enabled: boolean;
   momo_estimated_fee_pct: number;
+  // Cổng Tiền Điện Tử (CRYPTO_DIRECT) & Alipay (ALIPAY_DIRECT) riêng từng Gian hàng
+  direct_crypto_global_enabled: boolean;
+  crypto_estimated_fee_pct: number;
+  direct_alipay_global_enabled: boolean;
+  alipay_estimated_fee_pct: number;
   // Chế độ Tự động duyệt gian hàng (Chỉ SUPER_ADMIN xem/đổi — mặc định TẮT, đích TRIAL)
   auto_approve_seller_enabled: boolean;
   auto_approve_seller_target_status: 'TRIAL' | 'ACTIVE';
@@ -401,6 +406,10 @@ export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
   holiday_allowed_presets: [...HOLIDAY_PRESET_IDS],
   direct_momo_global_enabled: true,
   momo_estimated_fee_pct: 1.5,
+  direct_crypto_global_enabled: true,
+  crypto_estimated_fee_pct: 0.5,
+  direct_alipay_global_enabled: true,
+  alipay_estimated_fee_pct: 2.9,
   auto_approve_seller_enabled: false,
   auto_approve_seller_target_status: 'TRIAL',
   platform_wallet_enabled: false,
@@ -413,7 +422,7 @@ export interface SellerParentOrderRecord {
   buyer_member_id: string;
   buyer_email?: string;
   total_amount: number;
-  payment_method: 'CORE' | 'QR_SEPAY' | 'MOMO_DIRECT' | 'ZALOPAY_DIRECT' | 'VNPAY_DIRECT';
+  payment_method: 'CORE' | 'QR_SEPAY' | 'MOMO_DIRECT' | 'ZALOPAY_DIRECT' | 'VNPAY_DIRECT' | 'CRYPTO_DIRECT' | 'ALIPAY_DIRECT';
   status: 'PENDING_PAYMENT' | 'PARTIALLY_PAID' | 'PAID' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED';
   expires_at: string;
   created_at: string;
@@ -636,6 +645,18 @@ function normalizeMarketplaceConfigObject(parsed: any): MarketplaceConfig {
     momo_estimated_fee_pct: parsed.momo_estimated_fee_pct !== undefined && Number.isFinite(Number(parsed.momo_estimated_fee_pct))
       ? Math.min(20, Math.max(0, Number(parsed.momo_estimated_fee_pct)))
       : DEFAULT_MARKETPLACE_CONFIG.momo_estimated_fee_pct,
+    direct_crypto_global_enabled: typeof parsed.direct_crypto_global_enabled === 'boolean'
+      ? parsed.direct_crypto_global_enabled
+      : DEFAULT_MARKETPLACE_CONFIG.direct_crypto_global_enabled,
+    crypto_estimated_fee_pct: parsed.crypto_estimated_fee_pct !== undefined && Number.isFinite(Number(parsed.crypto_estimated_fee_pct))
+      ? Math.min(20, Math.max(0, Number(parsed.crypto_estimated_fee_pct)))
+      : DEFAULT_MARKETPLACE_CONFIG.crypto_estimated_fee_pct,
+    direct_alipay_global_enabled: typeof parsed.direct_alipay_global_enabled === 'boolean'
+      ? parsed.direct_alipay_global_enabled
+      : DEFAULT_MARKETPLACE_CONFIG.direct_alipay_global_enabled,
+    alipay_estimated_fee_pct: parsed.alipay_estimated_fee_pct !== undefined && Number.isFinite(Number(parsed.alipay_estimated_fee_pct))
+      ? Math.min(20, Math.max(0, Number(parsed.alipay_estimated_fee_pct)))
+      : DEFAULT_MARKETPLACE_CONFIG.alipay_estimated_fee_pct,
     auto_approve_seller_enabled: typeof parsed.auto_approve_seller_enabled === 'boolean'
       ? parsed.auto_approve_seller_enabled
       : DEFAULT_MARKETPLACE_CONFIG.auto_approve_seller_enabled,
@@ -1193,7 +1214,7 @@ export async function releaseDirectGatewayOrderAtomic(
   const statusGuardSql = params.requirePaidStatusOnly
     ? `status = 'PAID'`
     : `COALESCE(UPPER(status), '') NOT IN (${blockedStatusesSql})`;
-  const orderWhereSql = `id = ? AND ${statusGuardSql} AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)`;
+  const orderWhereSql = `id = ? AND ${statusGuardSql} AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY') AND COALESCE(pending_manual_code, 0) = 1)`;
 
   const entryConds: string[] = [`EXISTS (SELECT 1 FROM seller_orders WHERE ${orderWhereSql})`];
   const entryBinds: any[] = [order.id];
@@ -1331,7 +1352,7 @@ export async function releaseDirectGatewayOrderAtomic(
       const freshStatus = String(freshOrd?.status || '').toUpperCase();
       const freshChannel = String(freshOrd?.payment_channel || params.paymentChannelUpper || '').toUpperCase();
       const isDirectPendingManual =
-        (freshChannel === 'DIRECT_SEPAY' || freshChannel === 'DIRECT_MOMO') &&
+        (freshChannel === 'DIRECT_SEPAY' || freshChannel === 'DIRECT_MOMO' || freshChannel === 'DIRECT_CRYPTO' || freshChannel === 'DIRECT_ALIPAY') &&
         Number(freshOrd?.pending_manual_code || 0) === 1;
       const blockedStatuses = new Set([
         'COMPLETED',
@@ -1432,7 +1453,7 @@ export async function releaseEscrowOrderAtomic(
     const statusGuard = params.requirePaidOrDeliveredOnly
       ? `UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED', 'SHIPPING') AND TRIM(COALESCE(report_reason, '')) = ''`
       : `UPPER(COALESCE(status, '')) NOT IN (${sellerBlockedSql})`;
-    const orderWhere = `id = ? AND ${statusGuard} AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)`;
+    const orderWhere = `id = ? AND ${statusGuard} AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY') AND COALESCE(pending_manual_code, 0) = 1)`;
 
     const resLedgerId = `ledg_rel_res_${order.id}`;
     const supLedgerId = `ledg_rel_sup_${order.id}`;
@@ -1640,8 +1661,8 @@ export async function releaseEscrowOrderAtomic(
 
   const tableGuardSql = params.isSellerOrderTable
     ? params.requirePaidOrDeliveredOnly
-      ? `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED', 'SHIPPING') AND TRIM(COALESCE(report_reason, '')) = '' AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1))`
-      : `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND UPPER(COALESCE(status, '')) NOT IN (${sellerBlockedStdSql}) AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1))`
+      ? `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED', 'SHIPPING') AND TRIM(COALESCE(report_reason, '')) = '' AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY') AND COALESCE(pending_manual_code, 0) = 1))`
+      : `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND UPPER(COALESCE(status, '')) NOT IN (${sellerBlockedStdSql}) AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY') AND COALESCE(pending_manual_code, 0) = 1))`
     : `EXISTS (SELECT 1 FROM orders WHERE id = ? AND UPPER(COALESCE(escrow_status, '')) IN (${ordersEscrowAllowedSql}) AND UPPER(COALESCE(status, '')) NOT IN ('PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'REFUNDED_SUPPLIER_ERROR', 'RETURNED', 'COMPLETED') AND released_at IS NULL)`;
 
   const updateOrderStmt = params.isSellerOrderTable
@@ -1655,7 +1676,7 @@ export async function releaseEscrowOrderAtomic(
            WHERE id = ?
              AND released_at IS NULL
              AND UPPER(COALESCE(status, '')) NOT IN (${sellerBlockedStdSql})
-             AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)`
+             AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY') AND COALESCE(pending_manual_code, 0) = 1)`
         )
         .bind(nowIso, feeCore, nowIso, order.id)
     : db
@@ -1829,7 +1850,7 @@ export async function releaseDueSellerOrders(
       SELECT * FROM seller_orders
       WHERE UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED', 'SHIPPING')
         AND TRIM(COALESCE(report_reason, '')) = ''
-        AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)
+        AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY') AND COALESCE(pending_manual_code, 0) = 1)
         AND hold_until IS NOT NULL
         AND datetime(hold_until) <= datetime('now')
         AND released_at IS NULL
@@ -1851,7 +1872,12 @@ export async function releaseDueSellerOrders(
     try {
       // Cô lập tuyệt đối với Ví Sàn cho đơn DIRECT_SEPAY / DIRECT_MOMO (chủ shop đã nhận 100% tiền thật ngoài ngân hàng/MoMo)
       const paymentChannelUpper = String((order as any).payment_channel || '').toUpperCase();
-      if (paymentChannelUpper === 'DIRECT_SEPAY' || paymentChannelUpper === 'DIRECT_MOMO') {
+      if (
+        paymentChannelUpper === 'DIRECT_SEPAY' ||
+        paymentChannelUpper === 'DIRECT_MOMO' ||
+        paymentChannelUpper === 'DIRECT_CRYPTO' ||
+        paymentChannelUpper === 'DIRECT_ALIPAY'
+      ) {
         const directRes = await releaseDirectGatewayOrderAtomic(db, order, {
           actor,
           nowIso,
@@ -2003,7 +2029,11 @@ export async function runDailyReconciliation(
 
     // Kiểm tra dòng sổ cái HOLD tương ứng (bỏ qua đơn Direct Gateway vì 0 Core bảo chứng trên Ví Sàn)
     const payChannelUpper = String(ord.payment_channel || 'CORE').toUpperCase();
-    const isDirectOrder = payChannelUpper === 'DIRECT_SEPAY' || payChannelUpper === 'DIRECT_MOMO';
+    const isDirectOrder =
+      payChannelUpper === 'DIRECT_SEPAY' ||
+      payChannelUpper === 'DIRECT_MOMO' ||
+      payChannelUpper === 'DIRECT_CRYPTO' ||
+      payChannelUpper === 'DIRECT_ALIPAY';
     if (isDirectOrder) {
       matchedCount++;
     } else {

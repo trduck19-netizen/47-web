@@ -18,6 +18,20 @@ import {
   ensureSellerMomoSchema,
   evaluateSellerMomoEligibility,
 } from '../../services/seller_momo_service';
+import {
+  SellerCryptoConfigRow,
+  ensureSellerCryptoSchema,
+  evaluateSellerCryptoEligibility,
+  getCryptoMinOrderUsd,
+} from '../../services/seller_crypto_service';
+import {
+  SellerAlipayConfigRow,
+  ensureSellerAlipaySchema,
+  evaluateSellerAlipayEligibility,
+  normalizeAlipayProviderMode,
+  normalizeAlipaySettlementCurrency,
+} from '../../services/seller_alipay_service';
+import { getFxRates } from '../../services/fx_rate_service';
 import { evaluatePostpaidTrustEligibility, POSTPAID_MIN_TRUST_SCORE } from '../../services/trust_service';
 import {
   buildOrderRiskAckStatements,
@@ -104,6 +118,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     await ensureSellerSepaySchema(env.DB);
     await ensureSellerMomoSchema(env.DB);
+    await ensureSellerCryptoSchema(env.DB);
+    await ensureSellerAlipaySchema(env.DB);
     await ensureSellerOrdersShippingColumns(env.DB);
 
     // 1. Xác thực người mua đăng nhập
@@ -120,7 +136,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const body = (await request.json().catch(() => ({}))) as any;
     const rawShopVouchers = body?.shop_vouchers && typeof body.shop_vouchers === 'object' ? body.shop_vouchers : {};
     const reqPlatformVoucherCode = String(body?.platform_voucher_code || '').toUpperCase().trim();
-    const paymentPreference = String(body?.payment_preference || '').toUpperCase().trim(); // 'CORE' | 'QR' | ''
+    const paymentPreference = String(body?.payment_preference || '').toUpperCase().trim(); // 'CORE' | 'QR' | 'MOMO' | 'CRYPTO' | 'ALIPAY' | ''
     const singleFallbackShopVoucher = String(body?.voucher_code || '').toUpperCase().trim();
 
     const walletGate = await readPlatformWalletEnabledStrict(env.DB);
@@ -261,11 +277,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const config = await getMarketplaceConfig(env.DB);
-    const qrOrderExpiryMinutes = 15;
+    const [config, fxRates] = await Promise.all([
+      getMarketplaceConfig(env.DB),
+      getFxRates(env.DB),
+    ]);
+    const qrOrderExpiryMinutes = paymentPreference === 'CRYPTO' ? 30 : 15;
     const now = Date.now();
-    const expiresAtMs = now + qrOrderExpiryMinutes * 60 * 1000;
-    const expiresAt = new Date(expiresAtMs).toISOString();
+    let expiresAtMs = now + qrOrderExpiryMinutes * 60 * 1000;
+    let expiresAt = new Date(expiresAtMs).toISOString();
     const nowIso = new Date(now).toISOString();
 
     const parentOrderId = `spord_${now}_${Math.random().toString(36).substring(2, 7)}`;
@@ -287,6 +306,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // Cache theo từng seller_id trong cùng 1 request
     const sellerSepayCache = new Map<string, SellerSepayConfigRow | null>();
     const sellerMomoCache = new Map<string, SellerMomoConfigRow | null>();
+    const sellerCryptoCache = new Map<string, SellerCryptoConfigRow | null>();
+    const sellerAlipayCache = new Map<string, SellerAlipayConfigRow | null>();
     const sellerOwnerBalanceRemaining = new Map<string, number>();
     const sellerGroupCodeMap = new Map<string, string>();
     const pickedCodeIdsInRequest = new Set<string>();
@@ -304,6 +325,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           .first<SellerMomoConfigRow>();
         sellerMomoCache.set(sellerId, mCfg || null);
       }
+      if (!sellerCryptoCache.has(sellerId)) {
+        const cCfg = await env.DB.prepare('SELECT * FROM seller_crypto_config WHERE seller_id = ? LIMIT 1')
+          .bind(sellerId)
+          .first<SellerCryptoConfigRow>()
+          .catch(() => null);
+        sellerCryptoCache.set(sellerId, cCfg || null);
+      }
+      if (!sellerAlipayCache.has(sellerId)) {
+        const aCfg = await env.DB.prepare('SELECT * FROM seller_alipay_config WHERE seller_id = ? LIMIT 1')
+          .bind(sellerId)
+          .first<SellerAlipayConfigRow>()
+          .catch(() => null);
+        sellerAlipayCache.set(sellerId, aCfg || null);
+      }
       if (!sellerOwnerBalanceRemaining.has(ownerMemberId)) {
         const ownerRow = await env.DB.prepare('SELECT COALESCE(balance, 0) as balance FROM members WHERE id = ? LIMIT 1')
           .bind(ownerMemberId)
@@ -316,6 +351,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return {
         sepayCfg: sellerSepayCache.get(sellerId) || null,
         momoCfg: sellerMomoCache.get(sellerId) || null,
+        cryptoCfg: sellerCryptoCache.get(sellerId) || null,
+        alipayCfg: sellerAlipayCache.get(sellerId) || null,
         ownerBal: sellerOwnerBalanceRemaining.get(ownerMemberId) || 0,
         shopGroupCode: sellerGroupCodeMap.get(sellerId)!,
       };
@@ -407,7 +444,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
 
-      const { sepayCfg, momoCfg, ownerBal, shopGroupCode } = await loadSellerSepayAndOwner(
+      const { sepayCfg, momoCfg, cryptoCfg, alipayCfg, ownerBal, shopGroupCode } = await loadSellerSepayAndOwner(
         product.seller_id,
         product.owner_member_id
       );
@@ -578,7 +615,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         (product as any).__liveAffiliateSellingPrice = split.sellingPrice;
       }
 
-      // Kiểm tra điều kiện sinh QR SePay & MoMo trực tiếp riêng của đúng Gian hàng này
+      // Kiểm tra điều kiện sinh QR SePay, MoMo, Crypto & Alipay trực tiếp riêng của đúng Gian hàng này
       const eligibility = evaluateSellerQrEligibility({
         sepayConfig: sepayCfg,
         marketplaceConfig: config,
@@ -593,16 +630,32 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         wholesaleNeededCore: affiliateWholesaleNeeded,
         sellerOwnerCoreBalance: ownerBal,
       });
+      const cryptoEligibility = evaluateSellerCryptoEligibility({
+        cryptoConfig: cryptoCfg,
+        marketplaceConfig: config,
+        isAffiliate,
+        wholesaleNeededCore: affiliateWholesaleNeeded,
+        sellerOwnerCoreBalance: ownerBal,
+      });
+      const alipayEligibility = evaluateSellerAlipayEligibility({
+        alipayConfig: alipayCfg,
+        marketplaceConfig: config,
+        isAffiliate,
+        wholesaleNeededCore: affiliateWholesaleNeeded,
+        sellerOwnerCoreBalance: ownerBal,
+      });
 
       const qrAllowedForItem = eligibility.eligible;
       const momoAllowedForItem = momoEligibility.eligible;
-      if (!walletEnabled && !qrAllowedForItem && !momoAllowedForItem) {
+      const cryptoAllowedForItem = cryptoEligibility.eligible;
+      const alipayAllowedForItem = alipayEligibility.eligible;
+      if (!walletEnabled && !qrAllowedForItem && !momoAllowedForItem && !cryptoAllowedForItem && !alipayAllowedForItem) {
         return new Response(
           JSON.stringify({
             success: false,
             code: 'SELLER_DIRECT_GATEWAY_REQUIRED',
-            error: `Gian hàng "${product.seller_name || product.name}" chưa bật cổng VietQR hoặc MoMo trực tiếp (Ví Sàn đang tạm tắt).`,
-            error_en: 'Seller direct VietQR or MoMo gateway is required while platform wallet is disabled.',
+            error: `Gian hàng "${product.seller_name || product.name}" chưa bật cổng thanh toán trực tiếp nào (VietQR, MoMo, Crypto, Alipay) khi Ví Sàn đang tạm tắt.`,
+            error_en: 'A seller direct payment gateway (VietQR, MoMo, Crypto, or Alipay) is required while platform wallet is disabled.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -634,15 +687,29 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
       const willUseCoreExplicitOrPlatform =
         walletEnabled && (paymentPreference === 'CORE' || Boolean(String(body?.platform_voucher_code || '').trim()));
-      const willUseDirectSepay = !willUseCoreExplicitOrPlatform && qrAllowedForItem;
+      const preferMomo = paymentPreference === 'MOMO' && momoAllowedForItem;
+      const preferCrypto = paymentPreference === 'CRYPTO' && cryptoAllowedForItem;
+      const preferAlipay = paymentPreference === 'ALIPAY' && alipayAllowedForItem;
+      const explicitNonSepayDirect = preferMomo || preferCrypto || preferAlipay;
+
+      const willUseDirectSepay = !willUseCoreExplicitOrPlatform && !explicitNonSepayDirect && qrAllowedForItem;
       const routeToDirectMomo =
         !willUseCoreExplicitOrPlatform &&
-        !qrAllowedForItem &&
-        momoAllowedForItem &&
-        (paymentPreference === 'MOMO' || !walletEnabled);
+        (preferMomo || (!explicitNonSepayDirect && !willUseDirectSepay && !walletEnabled && momoAllowedForItem));
+      const routeToDirectCrypto =
+        !willUseCoreExplicitOrPlatform &&
+        !willUseDirectSepay &&
+        !routeToDirectMomo &&
+        (preferCrypto || (!explicitNonSepayDirect && !walletEnabled && cryptoAllowedForItem));
+      const routeToDirectAlipay =
+        !willUseCoreExplicitOrPlatform &&
+        !willUseDirectSepay &&
+        !routeToDirectMomo &&
+        !routeToDirectCrypto &&
+        (preferAlipay || (!explicitNonSepayDirect && !walletEnabled && alipayAllowedForItem));
       const willUseDirectMomo = routeToDirectMomo;
       const affiliateWholesaleToReserve =
-        (willUseDirectSepay || willUseDirectMomo) && isAffiliate
+        (willUseDirectSepay || willUseDirectMomo || routeToDirectCrypto || routeToDirectAlipay) && isAffiliate
           ? willUseDirectSepay
             ? eligibility.wholesaleReserveCore
             : affiliateWholesaleNeeded
@@ -772,14 +839,37 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         code_id: availableCode ? availableCode.id : null,
         price_core: priceCore,
         status: 'PENDING_PAYMENT',
-        payment_method: qrAllowedForItem ? 'QR_SEPAY' : (routeToDirectMomo ? 'MOMO_DIRECT' : 'CORE'),
-        payment_channel: qrAllowedForItem ? 'DIRECT_SEPAY' : (routeToDirectMomo ? 'DIRECT_MOMO' : 'CORE'),
-        shop_qr_group_code: (qrAllowedForItem || momoAllowedForItem) ? shopGroupCode : null,
+        payment_method: willUseDirectSepay
+          ? 'QR_SEPAY'
+          : routeToDirectMomo
+            ? 'MOMO_DIRECT'
+            : routeToDirectCrypto
+              ? 'CRYPTO_DIRECT'
+              : routeToDirectAlipay
+                ? 'ALIPAY_DIRECT'
+                : 'CORE',
+        payment_channel: willUseDirectSepay
+          ? 'DIRECT_SEPAY'
+          : routeToDirectMomo
+            ? 'DIRECT_MOMO'
+            : routeToDirectCrypto
+              ? 'DIRECT_CRYPTO'
+              : routeToDirectAlipay
+                ? 'DIRECT_ALIPAY'
+                : 'CORE',
+        shop_qr_group_code:
+          qrAllowedForItem || momoAllowedForItem || cryptoAllowedForItem || alipayAllowedForItem
+            ? shopGroupCode
+            : null,
         expires_at: expiresAt,
         qr_allowed: qrAllowedForItem,
         qr_ineligible_reason: eligibility.reason || null,
         momo_allowed: momoAllowedForItem,
         momo_ineligible_reason: momoEligibility.reason || null,
+        crypto_allowed: cryptoAllowedForItem,
+        crypto_ineligible_reason: cryptoEligibility.reason || null,
+        alipay_allowed: alipayAllowedForItem,
+        alipay_ineligible_reason: alipayEligibility.reason || null,
         qr_content: transferContent,
         bank_name: qrAllowedForItem ? sepayCfg?.bank_name || '' : '',
         account_number: qrAllowedForItem ? sepayCfg?.account_number || '' : '',
@@ -983,15 +1073,36 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     let appliedPlatformVoucher: any = null;
     let platformDiscountCore = 0;
     if (reqPlatformVoucherCode) {
-      if (paymentPreference === 'QR' || paymentPreference === 'MOMO') {
+      if (
+        paymentPreference === 'QR' ||
+        paymentPreference === 'MOMO' ||
+        paymentPreference === 'CRYPTO' ||
+        paymentPreference === 'ALIPAY'
+      ) {
+        const errByPref: Record<string, { code: string; error: string }> = {
+          MOMO: {
+            code: 'MOMO_PLATFORM_VOUCHER_NOT_ALLOWED',
+            error: 'Thanh toán trực tiếp MoMo Business chỉ hỗ trợ tối đa 1 Mã Gian Hàng (Shop), không áp dụng Mã Sàn.',
+          },
+          CRYPTO: {
+            code: 'CRYPTO_PLATFORM_VOUCHER_NOT_ALLOWED',
+            error: 'Thanh toán trực tiếp Crypto chỉ hỗ trợ tối đa 1 Mã Gian Hàng (Shop), không áp dụng Mã Sàn.',
+          },
+          ALIPAY: {
+            code: 'ALIPAY_PLATFORM_VOUCHER_NOT_ALLOWED',
+            error: 'Thanh toán trực tiếp Alipay chỉ hỗ trợ tối đa 1 Mã Gian Hàng (Shop), không áp dụng Mã Sàn.',
+          },
+          QR: {
+            code: 'QR_PLATFORM_VOUCHER_NOT_ALLOWED',
+            error: 'Thanh toán chuyển khoản QR SePay chỉ hỗ trợ tối đa 1 Mã Gian Hàng (Shop), không áp dụng Mã Sàn.',
+          },
+        };
+        const pickedErr = errByPref[paymentPreference] || errByPref.QR;
         return new Response(
           JSON.stringify({
             success: false,
-            error:
-              paymentPreference === 'MOMO'
-                ? 'Thanh toán trực tiếp MoMo Business chỉ hỗ trợ tối đa 1 Mã Gian Hàng (Shop), không áp dụng Mã Sàn.'
-                : 'Thanh toán chuyển khoản QR SePay chỉ hỗ trợ tối đa 1 Mã Gian Hàng (Shop), không áp dụng Mã Sàn.',
-            code: paymentPreference === 'MOMO' ? 'MOMO_PLATFORM_VOUCHER_NOT_ALLOWED' : 'QR_PLATFORM_VOUCHER_NOT_ALLOWED',
+            error: pickedErr.error,
+            code: pickedErr.code,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -1129,10 +1240,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const forceCoreChannel = walletEnabled && (paymentPreference === 'CORE' || Boolean(appliedPlatformVoucher));
 
-    // 4. Gom nhóm QR / MoMo theo từng Gian hàng (1 shop = 1 mã tổng hợp toàn bộ món hợp lệ của shop đó)
+    // 4. Gom nhóm QR / MoMo / Crypto / Alipay theo từng Gian hàng (1 shop = 1 mã tổng hợp toàn bộ món hợp lệ của shop đó)
     const shopGroupsMap = new Map<string, any>();
     for (const co of childOrdersToInsert) {
       if (!shopGroupsMap.has(co.seller_id)) {
+        const cCfg = sellerCryptoCache.get(co.seller_id) || null;
+        const aCfg = sellerAlipayCache.get(co.seller_id) || null;
+        const cryptoMinUsd = getCryptoMinOrderUsd(cCfg);
+        const cryptoMinVnd = Math.ceil(cryptoMinUsd * fxRates.vnd_per_usd);
+        const alipayMode = aCfg ? normalizeAlipayProviderMode(aCfg.provider_mode) : 'STRIPE_ALIPAY';
+        const alipayCurrency = aCfg
+          ? normalizeAlipaySettlementCurrency(aCfg.settlement_currency, alipayMode)
+          : 'CNY';
+        const alipayMinCny = 1;
+        const alipayMinVnd =
+          alipayCurrency === 'USD'
+            ? Math.ceil(1 * fxRates.vnd_per_usd)
+            : Math.ceil(alipayMinCny * fxRates.vnd_per_cny);
+
         shopGroupsMap.set(co.seller_id, {
           seller_id: co.seller_id,
           seller_name: co.seller_name,
@@ -1149,7 +1274,26 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           momo_ineligible_reason: forceCoreChannel
             ? 'Đơn hàng chọn thanh toán bằng Ví Core (hỗ trợ gộp Mã Sàn + Mã Shop).'
             : (null as string | null),
-          available_gateways: { core: walletEnabled, sepay: !forceCoreChannel, momo: !forceCoreChannel },
+          crypto_allowed: !forceCoreChannel,
+          crypto_ineligible_reason: forceCoreChannel
+            ? 'Đơn hàng chọn thanh toán bằng Ví Core (hỗ trợ gộp Mã Sàn + Mã Shop).'
+            : (null as string | null),
+          alipay_allowed: !forceCoreChannel,
+          alipay_ineligible_reason: forceCoreChannel
+            ? 'Đơn hàng chọn thanh toán bằng Ví Core (hỗ trợ gộp Mã Sàn + Mã Shop).'
+            : (null as string | null),
+          crypto_min_usd: cryptoMinUsd,
+          alipay_min_cny: alipayMinCny,
+          crypto_min_vnd: cryptoMinVnd,
+          alipay_min_vnd: alipayMinVnd,
+          fx_rates: fxRates,
+          available_gateways: {
+            core: walletEnabled,
+            sepay: !forceCoreChannel,
+            momo: !forceCoreChannel,
+            crypto: !forceCoreChannel,
+            alipay: !forceCoreChannel,
+          },
           bank_name: co.bank_name,
           account_number: co.account_number,
           bank_account: co.bank_account,
@@ -1174,6 +1318,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         grp.momo_allowed = false;
         grp.momo_ineligible_reason = grp.momo_ineligible_reason || co.momo_ineligible_reason;
       }
+      if (forceCoreChannel || !co.crypto_allowed) {
+        grp.crypto_allowed = false;
+        grp.crypto_ineligible_reason = grp.crypto_ineligible_reason || co.crypto_ineligible_reason;
+      }
+      if (forceCoreChannel || !co.alipay_allowed) {
+        grp.alipay_allowed = false;
+        grp.alipay_ineligible_reason = grp.alipay_ineligible_reason || co.alipay_ineligible_reason;
+      }
     }
 
     // Nếu 1 gian hàng có ít nhất 1 món không đủ điều kiện QR (VD: Affiliate thiếu vốn sỉ), đồng bộ cờ trên cả nhóm
@@ -1194,67 +1346,90 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         core: walletEnabled,
         sepay: Boolean(grp.qr_allowed),
         momo: Boolean(grp.momo_allowed),
+        crypto: Boolean(grp.crypto_allowed),
+        alipay: Boolean(grp.alipay_allowed),
       };
     }
 
     if (!walletEnabled) {
       const missingDirectGroup = Array.from(shopGroupsMap.values()).find(
-        (g) => !g.qr_allowed && !g.momo_allowed
+        (g) => !g.qr_allowed && !g.momo_allowed && !g.crypto_allowed && !g.alipay_allowed
       );
       if (missingDirectGroup) {
         return new Response(
           JSON.stringify({
             success: false,
             code: 'SELLER_DIRECT_GATEWAY_REQUIRED',
-            error: `Gian hàng "${missingDirectGroup.seller_name || missingDirectGroup.seller_id}" chưa đủ điều kiện thanh toán trực tiếp qua VietQR hoặc MoMo (Ví Sàn đang tạm tắt).`,
-            error_en: 'Seller direct VietQR or MoMo gateway is required while platform wallet is disabled.',
+            error: `Gian hàng "${missingDirectGroup.seller_name || missingDirectGroup.seller_id}" chưa đủ điều kiện thanh toán trực tiếp qua VietQR, MoMo, Crypto hoặc Alipay (Ví Sàn đang tạm tắt).`,
+            error_en: 'Seller direct VietQR, MoMo, Crypto, or Alipay gateway is required while platform wallet is disabled.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
     }
 
-    // Gán qr_payload tương ứng cho từng child_order để tương thích ngược UI
+    // Gán qr_payload & kênh mặc định tương ứng cho từng child_order
     for (const co of childOrdersToInsert) {
       const grp = shopGroupsMap.get(co.seller_id);
+      const preferMomoGrp = paymentPreference === 'MOMO' && Boolean(grp?.momo_allowed);
+      const preferCryptoGrp = paymentPreference === 'CRYPTO' && Boolean(grp?.crypto_allowed);
+      const preferAlipayGrp = paymentPreference === 'ALIPAY' && Boolean(grp?.alipay_allowed);
+      const useSepayForChild =
+        Boolean(grp?.qr_allowed) && !preferMomoGrp && !preferCryptoGrp && !preferAlipayGrp;
+
       if (!grp?.qr_allowed) {
         co.qr_allowed = false;
         co.qr_payload = null;
         co.qr_content = null;
-        const keepGroupForMomo =
-          Boolean(grp?.momo_allowed) && (paymentPreference === 'MOMO' || (!walletEnabled && !grp?.qr_allowed));
-        if (!keepGroupForMomo) {
-          co.shop_qr_group_code = grp?.momo_allowed ? co.shop_qr_group_code : null;
-          co.payment_channel = 'CORE';
-          co.payment_method = 'CORE';
-          co.affiliate_wholesale_reserved_core = 0;
-          const rItem = itemsToReserve.find((it) => it.childOrderId === co.id);
-          if (rItem) {
-            rItem.affiliateWholesaleCore = 0;
-            rItem.resellerOwnerMemberId = null;
-          }
-        } else {
-          co.payment_channel = 'DIRECT_MOMO';
-          co.payment_method = 'MOMO_DIRECT';
-        }
       } else {
         co.qr_payload = grp.qr_payload;
       }
-      if (!grp?.momo_allowed) {
-        co.momo_allowed = false;
+      if (!grp?.momo_allowed) co.momo_allowed = false;
+      if (!grp?.crypto_allowed) co.crypto_allowed = false;
+      if (!grp?.alipay_allowed) co.alipay_allowed = false;
+
+      if (useSepayForChild) {
+        co.payment_channel = 'DIRECT_SEPAY';
+        co.payment_method = 'QR_SEPAY';
+      } else if (Boolean(grp?.momo_allowed) && (preferMomoGrp || (!walletEnabled && !grp?.qr_allowed))) {
+        co.payment_channel = 'DIRECT_MOMO';
+        co.payment_method = 'MOMO_DIRECT';
+      } else if (
+        Boolean(grp?.crypto_allowed) &&
+        (preferCryptoGrp || (!walletEnabled && !grp?.qr_allowed && !grp?.momo_allowed))
+      ) {
+        co.payment_channel = 'DIRECT_CRYPTO';
+        co.payment_method = 'CRYPTO_DIRECT';
+      } else if (
+        Boolean(grp?.alipay_allowed) &&
+        (preferAlipayGrp || (!walletEnabled && !grp?.qr_allowed && !grp?.momo_allowed && !grp?.crypto_allowed))
+      ) {
+        co.payment_channel = 'DIRECT_ALIPAY';
+        co.payment_method = 'ALIPAY_DIRECT';
+      } else {
+        co.shop_qr_group_code =
+          grp?.momo_allowed || grp?.crypto_allowed || grp?.alipay_allowed ? co.shop_qr_group_code : null;
+        co.payment_channel = 'CORE';
+        co.payment_method = 'CORE';
+        co.affiliate_wholesale_reserved_core = 0;
+        const rItem = itemsToReserve.find((it) => it.childOrderId === co.id);
+        if (rItem) {
+          rItem.affiliateWholesaleCore = 0;
+          rItem.resellerOwnerMemberId = null;
+        }
       }
       if (co.is_affiliate_order === 1 && co._affCalcInput) {
         const finalCh = String(co.payment_channel || 'CORE').toUpperCase();
         const effDigFee =
           finalCh === 'DIRECT_SEPAY'
             ? getEffectiveDirectSepayFeePct(config)
-            : finalCh === 'DIRECT_MOMO'
+            : finalCh === 'DIRECT_MOMO' || finalCh === 'DIRECT_CRYPTO' || finalCh === 'DIRECT_ALIPAY'
               ? Number((config as any).direct_momo_fee_pct ?? 0)
               : config.affiliate_digital_fee_pct;
         const effPhyFee =
           finalCh === 'DIRECT_SEPAY'
             ? config.direct_sepay_fee_pct
-            : finalCh === 'DIRECT_MOMO'
+            : finalCh === 'DIRECT_MOMO' || finalCh === 'DIRECT_CRYPTO' || finalCh === 'DIRECT_ALIPAY'
               ? Number((config as any).direct_momo_fee_pct ?? 0)
               : config.affiliate_physical_fee_pct;
         const updatedSplit = calculate3WaySplit({
@@ -1403,14 +1578,34 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       throw phase1Err;
     }
 
-    const anyDirectQr = !forceCoreChannel && Array.from(shopGroupsMap.values()).some((g) => g.qr_allowed);
-    const anyDirectMomo =
-      !forceCoreChannel &&
-      Array.from(shopGroupsMap.values()).some(
-        (g) => g.momo_allowed && (paymentPreference === 'MOMO' || (!walletEnabled && !g.qr_allowed))
-      );
-    const parentChannel = anyDirectQr ? 'DIRECT_SEPAY' : anyDirectMomo ? 'DIRECT_MOMO' : 'CORE';
-    const parentMethod = anyDirectQr ? 'QR_SEPAY' : anyDirectMomo ? 'MOMO_DIRECT' : 'CORE';
+    const anyDirectQr = childOrdersToInsert.some((co) => co.payment_channel === 'DIRECT_SEPAY');
+    const anyDirectMomo = childOrdersToInsert.some((co) => co.payment_channel === 'DIRECT_MOMO');
+    const anyDirectCrypto = childOrdersToInsert.some((co) => co.payment_channel === 'DIRECT_CRYPTO');
+    const anyDirectAlipay = childOrdersToInsert.some((co) => co.payment_channel === 'DIRECT_ALIPAY');
+    const parentChannel = anyDirectQr
+      ? 'DIRECT_SEPAY'
+      : anyDirectMomo
+        ? 'DIRECT_MOMO'
+        : anyDirectCrypto
+          ? 'DIRECT_CRYPTO'
+          : anyDirectAlipay
+            ? 'DIRECT_ALIPAY'
+            : 'CORE';
+    const parentMethod = anyDirectQr
+      ? 'QR_SEPAY'
+      : anyDirectMomo
+        ? 'MOMO_DIRECT'
+        : anyDirectCrypto
+          ? 'CRYPTO_DIRECT'
+          : anyDirectAlipay
+            ? 'ALIPAY_DIRECT'
+            : 'CORE';
+    const finalExpiryMinutes = parentChannel === 'DIRECT_CRYPTO' || paymentPreference === 'CRYPTO' ? 30 : 15;
+    expiresAtMs = now + finalExpiryMinutes * 60 * 1000;
+    expiresAt = new Date(expiresAtMs).toISOString();
+    for (const co of childOrdersToInsert) {
+      co.expires_at = expiresAt;
+    }
 
     if (!walletEnabled && (parentChannel === 'CORE' || parentMethod === 'CORE')) {
       await releaseSellerVoucherRedemptionsByOrder(env.DB, parentOrderId).catch(() => {});
@@ -1419,8 +1614,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SELLER_DIRECT_GATEWAY_REQUIRED',
-          error: 'Gian hàng chưa cấu hình cổng VietQR hoặc MoMo trực tiếp (Ví Sàn đang tạm tắt).',
-          error_en: 'Seller direct VietQR or MoMo gateway is required while platform wallet is disabled.',
+          error: 'Gian hàng chưa cấu hình cổng thanh toán trực tiếp (VietQR, MoMo, Crypto, Alipay) khi Ví Sàn đang tạm tắt.',
+          error_en: 'Seller direct gateway (VietQR, MoMo, Crypto, or Alipay) is required while platform wallet is disabled.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -1766,6 +1961,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           seconds_left: Math.floor((expiresAtMs - now) / 1000),
         },
         shop_groups: Array.from(shopGroupsMap.values()),
+        fx_rates: fxRates,
         child_orders: childOrdersToInsert.map((co) => ({
           id: co.id,
           order_code: co.order_code,
@@ -1792,6 +1988,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           qr_ineligible_reason: co.qr_ineligible_reason,
           momo_allowed: Boolean(co.momo_allowed),
           momo_ineligible_reason: co.momo_ineligible_reason || null,
+          crypto_allowed: Boolean(co.crypto_allowed),
+          crypto_ineligible_reason: co.crypto_ineligible_reason || null,
+          alipay_allowed: Boolean(co.alipay_allowed),
+          alipay_ineligible_reason: co.alipay_ineligible_reason || null,
           qr_payload: co.qr_payload,
           qr_content: co.qr_content,
           bank_name: co.bank_name,
