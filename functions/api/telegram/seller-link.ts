@@ -37,9 +37,6 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
         headers: CORS_HEADERS,
       });
     }
-    const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
-    if (walletGateRes) return walletGateRes;
-    await ensureSellerTelegramBotSchema(env.DB);
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
       return new Response(
@@ -47,6 +44,9 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
         { status: 401, headers: CORS_HEADERS }
       );
     }
+    const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
+    if (walletGateRes) return walletGateRes;
+    await ensureSellerTelegramBotSchema(env.DB);
 
     const policy = await getSellerTelegramBotGlobalPolicy(env.DB);
     if (!policy.global_enabled) {

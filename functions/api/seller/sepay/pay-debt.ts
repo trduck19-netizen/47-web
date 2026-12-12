@@ -81,10 +81,6 @@ export const onRequestOptions: PagesFunction = async () =>
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
-    const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
-    if (walletGateRes) return walletGateRes;
-
-    await ensureSellerSepaySchema(env.DB);
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
@@ -92,6 +88,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
     }
+
+    const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
+    if (walletGateRes) return walletGateRes;
+
+    await ensureSellerSepaySchema(env.DB);
 
     const seller = storeAuth.seller;
     const body = (await request.json().catch(() => ({}))) as any;
