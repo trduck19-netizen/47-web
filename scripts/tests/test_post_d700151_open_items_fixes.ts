@@ -560,38 +560,43 @@ async function main() {
   });
 
   // -------------------------------------------------------------------------
-  // R54.4 [§1(b)]: LanguageContext anti-VI->EN auto-jump & passive write guard
+  // R54.4 [§1(b)]: LanguageContext URL-first EN default & passive write guard
   // -------------------------------------------------------------------------
-  await step('R54.4 [§1(b)]: LanguageContext prevents VI->EN auto-jump on /, /quang-cao, /dieu-khoan, /chinh-sach-* and stops passive storage writes', async () => {
+  await step('R54.4 [§1(b)]: LanguageContext enforces URL-first EN default on unprefixed routes, VI on /vi/*, EN on /en/* and stops passive storage writes', async () => {
     assert.equal(
-      detectInitialLanguage({ pathname: '/', search: '', savedLang: null, browserLang: 'en-US' }),
-      'vi',
-      'Root / with en-US browser and empty storage must default to vi'
+      detectInitialLanguage({ pathname: '/', search: '', savedLang: null, browserLang: 'vi-VN' }),
+      'en',
+      'Root / with vi-VN browser and empty storage must default to en'
     );
     assert.equal(
-      detectInitialLanguage({ pathname: '/quang-cao', search: '', savedLang: 'en', browserLang: 'en-US' }),
-      'vi',
-      '/quang-cao must stay vi even when savedLang=en'
+      detectInitialLanguage({ pathname: '/quang-cao', search: '', savedLang: 'vi', browserLang: 'vi-VN' }),
+      'en',
+      'Unprefixed /quang-cao must resolve en even when savedLang=vi'
     );
     assert.equal(
-      detectInitialLanguage({ pathname: '/dieu-khoan', search: '', savedLang: 'en', browserLang: 'en-US' }),
-      'vi',
-      '/dieu-khoan must stay vi even when savedLang=en'
+      detectInitialLanguage({ pathname: '/dieu-khoan', search: '', savedLang: 'vi', browserLang: 'vi-VN' }),
+      'en',
+      'Unprefixed /dieu-khoan must resolve en even when savedLang=vi'
     );
     assert.equal(
-      detectInitialLanguage({ pathname: '/chinh-sach-thanh-toan', search: '', savedLang: 'en', browserLang: 'en-US' }),
-      'vi',
-      '/chinh-sach-* must stay vi even when savedLang=en'
+      detectInitialLanguage({ pathname: '/chinh-sach-thanh-toan', search: '', savedLang: 'vi', browserLang: 'vi-VN' }),
+      'en',
+      'Unprefixed /chinh-sach-* must resolve en even when savedLang=vi'
     );
     assert.equal(
-      detectInitialLanguage({ pathname: '/tai-khoan', search: '', savedLang: 'en', browserLang: 'en-US' }),
-      'vi',
-      '/tai-khoan must stay vi even when savedLang=en'
+      detectInitialLanguage({ pathname: '/tai-khoan', search: '', savedLang: 'vi', browserLang: 'vi-VN' }),
+      'en',
+      'Unprefixed /tai-khoan must resolve en even when savedLang=vi'
     );
     assert.equal(
-      detectInitialLanguage({ pathname: '/', search: '', savedLang: 'en', browserLang: 'vi-VN' }),
+      detectInitialLanguage({ pathname: '/', search: '', savedLang: 'vi', browserLang: 'vi-VN' }),
+      'en',
+      'URL-first 100%: unprefixed / must always resolve en even when stale savedLang=vi exists in storage'
+    );
+    assert.equal(
+      detectInitialLanguage({ pathname: '/vi/dieu-khoan', search: '', savedLang: 'en', browserLang: 'en-US' }),
       'vi',
-      'URL-first 100%: unprefixed / must always resolve vi even when stale savedLang=en exists in storage'
+      '/vi/* must always resolve to vi'
     );
     assert.equal(
       detectInitialLanguage({ pathname: '/en/dieu-khoan', search: '', savedLang: 'vi', browserLang: 'vi-VN' }),

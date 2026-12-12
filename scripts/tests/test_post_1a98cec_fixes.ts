@@ -44,33 +44,37 @@ async function run() {
   console.log('\n=== Suite #56: Post-1a98cec Audit Remediation (§1–§8) ===');
 
   // -------------------------------------------------------------------------
-  // P1.1 [§1(a)] — URL-first 100% & stale pine_language='en' auto-cleanup
+  // P1.1 [§1(a)] — URL-first 100% EN default & zero passive storage mutation
   // -------------------------------------------------------------------------
-  await step('P1.1 [§1(a)]: Unprefixed URLs always init VI and auto-clean legacy pine_language="en" in storage', () => {
-    assert.equal(detectInitialLanguage({ pathname: '/', search: '', savedLang: 'en', browserLang: 'en-US' }), 'vi');
-    assert.equal(detectInitialLanguage({ pathname: '/store', search: '', savedLang: 'en', browserLang: 'en-US' }), 'vi');
-    assert.equal(detectInitialLanguage({ pathname: '/admin', search: '', savedLang: 'en', browserLang: 'en-US' }), 'vi');
+  await step('P1.1 [§1(a)]: Unprefixed URLs always init EN passively without mutating storage, while /vi/* & ?lang=vi select VI', () => {
+    assert.equal(detectInitialLanguage({ pathname: '/', search: '', savedLang: 'vi', browserLang: 'vi-VN' }), 'en');
+    assert.equal(detectInitialLanguage({ pathname: '/store', search: '', savedLang: 'vi', browserLang: 'vi-VN' }), 'en');
+    assert.equal(detectInitialLanguage({ pathname: '/admin', search: '', savedLang: 'vi', browserLang: 'vi-VN' }), 'en');
     assert.equal(detectInitialLanguage({ pathname: '/vi/admin', search: '', savedLang: 'en', browserLang: 'en-US' }), 'vi');
     assert.equal(detectInitialLanguage({ pathname: '/en/', search: '', savedLang: 'vi', browserLang: 'vi-VN' }), 'en');
-    assert.equal(detectInitialLanguage({ pathname: '/', search: '?lang=en', savedLang: 'vi', browserLang: 'vi-VN' }), 'en');
+    assert.equal(detectInitialLanguage({ pathname: '/', search: '?lang=vi', savedLang: 'en', browserLang: 'en-US' }), 'vi');
 
     const origWindow = (globalThis as any).window;
     const origLocalStorage = (globalThis as any).localStorage;
     const origDocument = (globalThis as any).document;
     try {
-      const store = new Map<string, string>([['pine_language', 'en']]);
+      const store = new Map<string, string>([['pine_language', 'vi']]);
+      let setCalls = 0;
       (globalThis as any).localStorage = {
         getItem: (k: string) => store.get(k) ?? null,
-        setItem: (k: string, v: string) => store.set(k, v),
+        setItem: (k: string, v: string) => {
+          setCalls += 1;
+          store.set(k, v);
+        },
         removeItem: (k: string) => store.delete(k),
       };
-      (globalThis as any).document = { documentElement: { lang: 'en' } };
+      (globalThis as any).document = { documentElement: { lang: 'vi' } };
       (globalThis as any).window = { location: { pathname: '/', search: '' } };
 
       const lang = detectInitialLanguage();
-      assert.equal(lang, 'vi', 'Fresh load of / with stale pine_language="en" must resolve vi');
-      assert.equal(store.get('pine_language'), undefined, 'Stale pine_language="en" must be removed from localStorage on /');
-      assert.equal((globalThis as any).document.documentElement.lang, 'vi');
+      assert.equal(lang, 'en', 'Fresh load of / with stale pine_language="vi" must resolve en');
+      assert.equal(setCalls, 0, 'Passive detectInitialLanguage on / must perform 0 localStorage.setItem mutations');
+      assert.equal((globalThis as any).document.documentElement.lang, 'en');
     } finally {
       (globalThis as any).window = origWindow;
       (globalThis as any).localStorage = origLocalStorage;

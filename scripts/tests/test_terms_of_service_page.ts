@@ -201,7 +201,7 @@ async function main() {
     assert.ok(cssSrc.includes('@media print'));
     assert.ok(cssSrc.includes('[data-terms-panel]'));
     // AuthModal clickable link
-    assert.ok(authSrc.includes("'/en/dieu-khoan'") && authSrc.includes("'/dieu-khoan'"));
+    assert.ok(authSrc.includes('${getStorefrontLangPrefix(language)}/dieu-khoan'));
     assert.ok(authSrc.includes('target="_blank"'));
   });
 

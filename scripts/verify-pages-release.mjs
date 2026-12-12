@@ -36,7 +36,8 @@ if (!/^[0-9a-f]{7,40}$/.test(expectedBuild ?? '')) {
 const expectedHeader = expectedBuild.slice(0, 7);
 
 const pageTargets = [
-  { url: 'https://universal-mall-shop.pages.dev/', allowed: [200], expectedLang: 'vi' },
+  { url: 'https://universal-mall-shop.pages.dev/', allowed: [200], expectedLang: 'en' },
+  { url: 'https://universal-mall-shop.pages.dev/vi/', allowed: [200], expectedLang: 'vi' },
   { url: 'https://universal-mall-shop.pages.dev/en/', allowed: [200], expectedLang: 'en' },
   { url: 'https://admin-universal-mall.pages.dev/', allowed: [200, 301, 302, 303, 307, 308], expectedLang: null },
 ];

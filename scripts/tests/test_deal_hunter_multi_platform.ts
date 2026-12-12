@@ -1166,7 +1166,8 @@ async function main(): Promise<void> {
     // Edge Worker SSR & API routing verification
     const mockCtx = { waitUntil() {}, passThroughOnException() {} } as any;
     const expectedBcp47: Record<string, string> = {
-      '/san-gia': 'vi-VN',
+      '/san-gia': 'en-US',
+      '/vi/san-gia': 'vi-VN',
       '/en/san-gia': 'en-US',
       '/zh/san-gia': 'zh-CN',
       '/lo/san-gia': 'lo-LA',
@@ -1573,10 +1574,14 @@ async function main(): Promise<void> {
     assert.ok(strictBlock.includes("'src/components/deal-hunter/DealHunterPageView.tsx'"));
     assert.ok(strictBlock.includes("'src/components/deal-hunter/DealHunterWorkspace.tsx'"));
 
-    // Canonical Vietnamese path /san-gia MUST default to 'vi' even if savedLang='en' or browserLang='en-US'
+    // Unprefixed /san-gia defaults to 'en', while /vi/san-gia resolves 'vi' & /en/san-gia resolves 'en'
     assert.equal(isCanonicalVietnameseOnlyPath('/san-gia'), true);
     assert.equal(
-      detectInitialLanguage({ pathname: '/san-gia', savedLang: 'en', browserLang: 'en-US' }),
+      detectInitialLanguage({ pathname: '/san-gia', savedLang: 'vi', browserLang: 'vi-VN' }),
+      'en'
+    );
+    assert.equal(
+      detectInitialLanguage({ pathname: '/vi/san-gia', savedLang: 'en', browserLang: 'en-US' }),
       'vi'
     );
     assert.equal(

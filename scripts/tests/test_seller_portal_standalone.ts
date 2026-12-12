@@ -287,7 +287,7 @@ async function main() {
   // =========================================================================
   const mallSrc = fs.readFileSync(path.resolve(root, 'src/components/mall/UniversalMallView.tsx'), 'utf8');
   check('mall_view_has_no_static_seller_center_import', !mallSrc.includes('SellerCenterView'), true);
-  check('mall_topbar_opens_seller_in_new_tab', mallSrc.includes("target=\"_blank\"") && mallSrc.includes("'/en/seller' : '/seller'"), true);
+  check('mall_topbar_opens_seller_in_new_tab', mallSrc.includes('target="_blank"') && mallSrc.includes('getSellerPortalHref(language)'), true);
   check('app_lazy_loads_seller_portal_app', appSrc.includes("import('./components/seller/SellerPortalApp')"), true);
 
   // =========================================================================

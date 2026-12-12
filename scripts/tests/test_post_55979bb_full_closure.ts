@@ -466,24 +466,26 @@ async function main() {
     };
     const fakeCtx: any = { waitUntil: () => {}, passThroughOnException: () => {} };
 
-    // 302 redirect matrix
-    const redirectCases: Array<[string, string]> = [
-      ['https://universal-mall-shop.pages.dev/zh/admin?tab=keys', '/en/admin?tab=keys'],
-      ['https://universal-mall-shop.pages.dev/lo/admin/settings', '/en/admin/settings'],
-      ['https://universal-mall-shop.pages.dev/th/seller/orders?p=1', '/en/seller/orders?p=1'],
-      ['https://universal-mall-shop.pages.dev/ru/ban-hang/products', '/en/seller/products'],
-      ['https://universal-mall-shop.pages.dev/zh/seller-center', '/en/seller'],
+    // 302/301 redirect matrix
+    const redirectCases: Array<[string, string, number]> = [
+      ['https://universal-mall-shop.pages.dev/zh/admin?tab=keys', '/admin?tab=keys', 302],
+      ['https://universal-mall-shop.pages.dev/lo/admin/settings', '/admin/settings', 302],
+      ['https://universal-mall-shop.pages.dev/th/seller/orders?p=1', '/seller/orders?p=1', 302],
+      ['https://universal-mall-shop.pages.dev/ru/ban-hang/products', '/seller/products', 302],
+      ['https://universal-mall-shop.pages.dev/zh/seller-center', '/seller', 302],
+      ['https://universal-mall-shop.pages.dev/vi/ban-hang', '/vi/seller', 301],
     ];
-    for (const [reqUrl, expectedLoc] of redirectCases) {
+    for (const [reqUrl, expectedLoc, expectedStatus] of redirectCases) {
       const res = await workerEntry.fetch(new Request(reqUrl, { method: 'GET' }), fakeEnv, fakeCtx);
-      assert.equal(res.status, 302, `${reqUrl} must return 302`);
+      assert.equal(res.status, expectedStatus, `${reqUrl} must return ${expectedStatus}`);
       const loc = res.headers.get('Location') || '';
       assert.ok(loc.endsWith(expectedLoc), `${reqUrl} Location="${loc}" must end with "${expectedLoc}"`);
     }
 
     // SSR BCP-47 Content-Language + localized title
     const ssrCases: Array<[string, string]> = [
-      ['https://universal-mall-shop.pages.dev/', 'vi-VN'],
+      ['https://universal-mall-shop.pages.dev/', 'en-US'],
+      ['https://universal-mall-shop.pages.dev/vi/', 'vi-VN'],
       ['https://universal-mall-shop.pages.dev/en/', 'en-US'],
       ['https://universal-mall-shop.pages.dev/zh/', 'zh-CN'],
       ['https://universal-mall-shop.pages.dev/lo/', 'lo-LA'],

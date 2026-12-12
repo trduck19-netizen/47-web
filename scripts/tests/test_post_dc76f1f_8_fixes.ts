@@ -319,19 +319,27 @@ async function run() {
     );
     assert.equal(
       resolveSyncedUrlForLanguage('https://admin-universal-mall.pages.dev/vi/admin#/wallet', 'en'),
-      '/en/admin#/wallet'
+      '/admin#/wallet'
     );
     assert.equal(
       resolveSyncedUrlForLanguage('https://admin-universal-mall.pages.dev/en/admin#/dashboard', 'vi'),
-      '/admin#/dashboard'
+      '/vi/admin#/dashboard'
     );
     assert.equal(
       resolveSyncedUrlForLanguage('https://universal-mall-shop.pages.dev/vi/dieu-khoan', 'vi'),
+      '/vi/dieu-khoan'
+    );
+    assert.equal(
+      resolveSyncedUrlForLanguage('https://universal-mall-shop.pages.dev/vi/dieu-khoan', 'en'),
       '/dieu-khoan'
     );
     assert.equal(
       resolveSyncedUrlForLanguage('https://universal-mall-shop.pages.dev/', 'en'),
-      '/en/'
+      '/'
+    );
+    assert.equal(
+      resolveSyncedUrlForLanguage('https://universal-mall-shop.pages.dev/', 'vi'),
+      '/vi/'
     );
     assert.ok(readRepo('index.html').includes("pathname === '/vi/admin'"), 'index.html anti-FOUC boot must recognize /vi/admin');
   });

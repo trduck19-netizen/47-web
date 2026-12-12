@@ -56,7 +56,8 @@ import {
 } from '../../src/utils/formatUtils';
 
 const REPO_ROOT = process.cwd();
-const EXPECTED_ACTIVE_CODES: readonly StorefrontActiveLang[] = ['vi', 'en', 'zh', 'lo', 'th', 'ru'];
+const EXPECTED_ACTIVE_CODES: readonly StorefrontActiveLang[] = ['en', 'zh', 'th', 'vi', 'lo', 'ru'];
+const EXPECTED_NON_DEFAULT_CODES: readonly Exclude<StorefrontActiveLang, 'en'>[] = ['zh', 'th', 'vi', 'lo', 'ru'];
 const EXPECTED_NON_VI_CODES: readonly Exclude<StorefrontActiveLang, 'vi'>[] = ['en', 'zh', 'lo', 'th', 'ru'];
 
 interface ParityLangResult {
@@ -111,8 +112,8 @@ async function main(): Promise<void> {
   await runCase(
     'src/i18n/config.ts exposes exact 6 active languages (vi, en, zh, lo, th, ru) with flags & nativeNames and keeps others coming_soon',
     () => {
-      assert.equal(DEFAULT_LANGUAGE, 'vi');
-      assert.deepEqual([...NON_DEFAULT_ACTIVE_CODES], [...EXPECTED_NON_VI_CODES]);
+      assert.equal(DEFAULT_LANGUAGE, 'en');
+      assert.deepEqual([...NON_DEFAULT_ACTIVE_CODES], [...EXPECTED_NON_DEFAULT_CODES]);
       assert.deepEqual(
         ACTIVE_LANGUAGES.map((l) => l.code),
         [...EXPECTED_ACTIVE_CODES],
@@ -200,7 +201,7 @@ async function main(): Promise<void> {
       const parityScript = path.join(REPO_ROOT, 'scripts', 'check-locale-parity.mjs');
       assert.equal(fs.existsSync(parityScript), true, 'Missing scripts/check-locale-parity.mjs');
 
-      const proc = spawnSync(process.execPath, [parityScript, '--langs=vi,en,zh,lo,th,ru'], {
+      const proc = spawnSync(process.execPath, [parityScript, '--langs=en,zh,th,vi,lo,ru'], {
         cwd: REPO_ROOT,
         encoding: 'utf8',
       });
@@ -265,18 +266,19 @@ async function main(): Promise<void> {
       assert.equal(detectInitialLanguage({ pathname: '/ru/ads' }), 'ru');
       assert.equal(detectInitialLanguage({ pathname: '/', search: '?lang=ru' }), 'ru');
       assert.equal(
-        detectInitialLanguage({ pathname: '/', savedLang: 'ru', browserLang: 'ru-RU' }),
-        'vi',
-        'Root / must strictly default to vi regardless of stale storage or browser locale'
+        detectInitialLanguage({ pathname: '/', savedLang: 'vi', browserLang: 'vi-VN' }),
+        'en',
+        'Root / must strictly default to en regardless of stale storage or browser locale'
       );
       assert.equal(isCanonicalVietnameseOnlyPath('/quang-cao'), true);
       assert.equal(
         detectInitialLanguage({ pathname: '/quang-cao', savedLang: 'zh', browserLang: 'zh-CN' }),
-        'vi',
-        '/quang-cao must strictly default to vi'
+        'en',
+        'Unprefixed /quang-cao resolves to EN default passively'
       );
+      assert.equal(detectInitialLanguage({ pathname: '/vi/quang-cao', savedLang: 'en', browserLang: 'en-US' }), 'vi');
 
-      // URL canonicalization must NEVER clobber /zh/, /lo/, /th/, /ru/ back to /
+      // URL canonicalization must NEVER clobber /vi/, /zh/, /lo/, /th/, /ru/ back to /
       const origin = 'https://universal-mall-shop.pages.dev';
       assert.equal(resolveSyncedUrlForLanguage(`${origin}/zh/`, 'zh'), '/zh/');
       assert.equal(
@@ -288,8 +290,10 @@ async function main(): Promise<void> {
       assert.equal(resolveSyncedUrlForLanguage(`${origin}/?lang=ru`, 'ru'), '/ru/');
       assert.equal(resolveSyncedUrlForLanguage(`${origin}/store?lang=zh&pkg=vip`, 'zh'), '/zh/store?pkg=vip');
       assert.equal(resolveSyncedUrlForLanguage(`${origin}/zh/store`, 'lo'), '/lo/store');
-      assert.equal(resolveSyncedUrlForLanguage(`${origin}/ru/ads`, 'vi'), '/ads');
-      assert.equal(resolveSyncedUrlForLanguage(`${origin}/zh/`, 'vi'), '/');
+      assert.equal(resolveSyncedUrlForLanguage(`${origin}/ru/ads`, 'en'), '/ads');
+      assert.equal(resolveSyncedUrlForLanguage(`${origin}/zh/`, 'en'), '/');
+      assert.equal(resolveSyncedUrlForLanguage(`${origin}/ru/ads`, 'vi'), '/vi/ads');
+      assert.equal(resolveSyncedUrlForLanguage(`${origin}/zh/`, 'vi'), '/vi/');
       assert.equal(
         resolveSyncedUrlForLanguage(`${origin}/vi/admin#/dashboard`, 'vi'),
         '/vi/admin#/dashboard',
@@ -465,19 +469,20 @@ async function main(): Promise<void> {
         assert.equal(pickStorefrontText(code, partialEntry), 'Buy now');
       }
 
-      // Seller Portal stays strictly VI/EN
-      assert.equal(getSellerPortalHref('vi'), '/seller');
-      assert.equal(getSellerPortalHref('vi', '#/orders'), '/seller#/orders');
+      // Seller Portal stays strictly EN (root) / VI (/vi/seller)
+      assert.equal(getSellerPortalHref('vi'), '/vi/seller');
+      assert.equal(getSellerPortalHref('vi', '#/orders'), '/vi/seller#/orders');
       for (const code of EXPECTED_NON_VI_CODES) {
         assert.equal(
           getSellerPortalHref(code),
-          '/en/seller',
-          `getSellerPortalHref('${code}') must route to /en/seller`
+          '/seller',
+          `getSellerPortalHref('${code}') must route to /seller`
         );
-        assert.equal(getSellerPortalHref(code, '#/products'), '/en/seller#/products');
+        assert.equal(getSellerPortalHref(code, '#/products'), '/seller#/products');
       }
 
-      assert.equal(getStorefrontLangPrefix('vi'), '');
+      assert.equal(getStorefrontLangPrefix('en'), '');
+      assert.equal(getStorefrontLangPrefix('vi'), '/vi');
       assert.equal(getStorefrontLangPrefix('zh'), '/zh');
       assert.equal(getStorefrontLangPrefix('lo'), '/lo');
       assert.equal(getStorefrontLangPrefix('th'), '/th');
@@ -501,9 +506,9 @@ async function main(): Promise<void> {
       );
       const indexHtml = readRepoUtf8('index.html');
       assert.equal(
-        indexHtml.includes('/^(en|zh|lo|th|ru)$/.test(qLang)'),
+        indexHtml.includes('/^(vi|en|zh|lo|th|ru)$/.test(qLang)'),
         true,
-        'index.html boot script must detect all 5 non-vi active language codes'
+        'index.html boot script must detect all 6 active language codes'
       );
       for (const hreflangCode of [...EXPECTED_ACTIVE_CODES, 'x-default']) {
         assert.equal(
@@ -531,9 +536,9 @@ async function main(): Promise<void> {
     async () => {
       const workerSrc = readRepoUtf8('functions/_worker.ts');
       assert.equal(
-        workerSrc.includes('const extraLangMatch = /^\\/(zh|lo|th|ru)(?:\\/(.*))?$/i.exec(pathname);'),
+        workerSrc.includes('const extraLangMatch = /^\\/(vi|en|zh|lo|th|ru)(?:\\/(.*))?$/i.exec(pathname);'),
         true,
-        '_worker.ts must match /zh, /lo, /th, /ru for dynamic shell routing'
+        '_worker.ts must match /vi, /en, /zh, /lo, /th, /ru for dynamic shell routing'
       );
       assert.equal(workerSrc.includes("extraLangSub !== '/admin'"), true);
       assert.equal(workerSrc.includes("extraLangSub !== '/seller'"), true);
@@ -583,18 +588,19 @@ async function main(): Promise<void> {
         path: string;
         lang: StorefrontActiveLang;
         ogLocale: string;
-        expectedViRel: string;
+        expectedBaseRel: string;
       }> = [
-        { path: '/', lang: 'vi', ogLocale: 'vi_VN', expectedViRel: '/' },
-        { path: '/en/', lang: 'en', ogLocale: 'en_US', expectedViRel: '/' },
-        { path: '/zh/', lang: 'zh', ogLocale: 'zh_CN', expectedViRel: '/' },
-        { path: '/lo/', lang: 'lo', ogLocale: 'lo_LA', expectedViRel: '/' },
-        { path: '/th/', lang: 'th', ogLocale: 'th_TH', expectedViRel: '/' },
-        { path: '/ru/', lang: 'ru', ogLocale: 'ru_RU', expectedViRel: '/' },
-        { path: '/zh/store', lang: 'zh', ogLocale: 'zh_CN', expectedViRel: '/store' },
-        { path: '/lo/dieu-khoan', lang: 'lo', ogLocale: 'lo_LA', expectedViRel: '/dieu-khoan' },
-        { path: '/th/ads', lang: 'th', ogLocale: 'th_TH', expectedViRel: '/ads' },
-        { path: '/ru/news', lang: 'ru', ogLocale: 'ru_RU', expectedViRel: '/news' },
+        { path: '/', lang: 'en', ogLocale: 'en_US', expectedBaseRel: '/' },
+        { path: '/vi/', lang: 'vi', ogLocale: 'vi_VN', expectedBaseRel: '/' },
+        { path: '/en/', lang: 'en', ogLocale: 'en_US', expectedBaseRel: '/' },
+        { path: '/zh/', lang: 'zh', ogLocale: 'zh_CN', expectedBaseRel: '/' },
+        { path: '/lo/', lang: 'lo', ogLocale: 'lo_LA', expectedBaseRel: '/' },
+        { path: '/th/', lang: 'th', ogLocale: 'th_TH', expectedBaseRel: '/' },
+        { path: '/ru/', lang: 'ru', ogLocale: 'ru_RU', expectedBaseRel: '/' },
+        { path: '/zh/store', lang: 'zh', ogLocale: 'zh_CN', expectedBaseRel: '/store' },
+        { path: '/lo/dieu-khoan', lang: 'lo', ogLocale: 'lo_LA', expectedBaseRel: '/dieu-khoan' },
+        { path: '/th/ads', lang: 'th', ogLocale: 'th_TH', expectedBaseRel: '/ads' },
+        { path: '/ru/news', lang: 'ru', ogLocale: 'ru_RU', expectedBaseRel: '/news' },
       ];
 
       for (const tc of ssrCases) {
@@ -631,7 +637,7 @@ async function main(): Promise<void> {
           `Expected og:locale=${tc.ogLocale} on ${tc.path}`
         );
 
-        if (['zh', 'lo', 'th', 'ru'].includes(tc.lang) && tc.expectedViRel === '/') {
+        if (['zh', 'lo', 'th', 'ru'].includes(tc.lang) && tc.expectedBaseRel === '/') {
           const titleMatch = /<title>([^<]*)<\/title>/i.exec(html);
           const titleText = titleMatch ? titleMatch[1] : '';
           assert.equal(
@@ -655,7 +661,7 @@ async function main(): Promise<void> {
           assert.equal(
             /<html\b[^>]*\btranslate="no"/i.test(html),
             false,
-            'Root VI HTML must NOT inject translate="no" (preserves Suite #48 I1.1)'
+            'VI SSR route HTML must NOT inject translate="no" (preserves Suite #48 I1.1)'
           );
         } else {
           assert.equal(
@@ -670,12 +676,12 @@ async function main(): Promise<void> {
           );
         }
 
-        // Verify all 6 hreflang tags + x-default point to exact localized URLs
+        // Verify all 6 hreflang tags + x-default point to exact localized URLs (EN unprefixed canonical root)
         for (const code of EXPECTED_ACTIVE_CODES) {
           const expectedHref =
-            code === 'vi'
-              ? `${origin}${tc.expectedViRel}`
-              : `${origin}${tc.expectedViRel === '/' ? `/${code}/` : `/${code}${tc.expectedViRel}`}`;
+            code === 'en'
+              ? `${origin}${tc.expectedBaseRel}`
+              : `${origin}${tc.expectedBaseRel === '/' ? `/${code}/` : `/${code}${tc.expectedBaseRel}`}`;
           assert.equal(
             html.includes(`<link rel="alternate" hreflang="${code}" href="${expectedHref}" />`),
             true,
@@ -683,21 +689,21 @@ async function main(): Promise<void> {
           );
         }
         assert.equal(
-          html.includes(`<link rel="alternate" hreflang="x-default" href="${origin}${tc.expectedViRel}" />`),
+          html.includes(`<link rel="alternate" hreflang="x-default" href="${origin}${tc.expectedBaseRel}" />`),
           true,
           `Missing or mismatched hreflang="x-default" on ${tc.path}`
         );
       }
 
-      // Admin & Seller Portal stay VI/EN: /{zh,lo,th,ru}/admin* and /{zh,lo,th,ru}/{seller,ban-hang,seller-center}* → 302 to /en/admin* / /en/seller* (query preserved)
+      // Admin & Seller Portal stay EN/VI: /{zh,lo,th,ru}/admin* and /{zh,lo,th,ru}/{seller,ban-hang,seller-center}* -> 302 to /admin* / /seller* (query preserved)
       const portalRedirectCases: Array<{ path: string; location: string }> = [
-        { path: '/zh/admin', location: '/en/admin' },
-        { path: '/LO/admin/', location: '/en/admin' },
-        { path: '/th/admin/settings?tab=1', location: '/en/admin/settings?tab=1' },
-        { path: '/ru/seller', location: '/en/seller' },
-        { path: '/zh/seller/orders?x=1', location: '/en/seller/orders?x=1' },
-        { path: '/th/ban-hang', location: '/en/seller' },
-        { path: '/lo/seller-center', location: '/en/seller' },
+        { path: '/zh/admin', location: '/admin' },
+        { path: '/LO/admin/', location: '/admin' },
+        { path: '/th/admin/settings?tab=1', location: '/admin/settings?tab=1' },
+        { path: '/ru/seller', location: '/seller' },
+        { path: '/zh/seller/orders?x=1', location: '/seller/orders?x=1' },
+        { path: '/th/ban-hang', location: '/seller' },
+        { path: '/lo/seller-center', location: '/seller' },
       ];
       for (const rc of portalRedirectCases) {
         directAssetHits.length = 0;

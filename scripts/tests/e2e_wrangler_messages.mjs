@@ -149,13 +149,27 @@ CREATE TABLE IF NOT EXISTS security_logs (
     await waitForServer(BASE_URL, 45000);
     console.log('PASS | wrangler_pages_dev_ready');
 
-    // 1. SSR checks for /messages and /en/messages
-    const ssrVi = await fetch(`${BASE_URL}/messages`);
+    // 1. SSR checks for /vi/messages, /messages (EN default) and /en/messages
+    const ssrVi = await fetch(`${BASE_URL}/vi/messages`);
+    const ssrRootEn = await fetch(`${BASE_URL}/messages`);
     const ssrEn = await fetch(`${BASE_URL}/en/messages`);
     const ssrViHtml = await ssrVi.text();
+    const ssrRootEnHtml = await ssrRootEn.text();
     const ssrEnHtml = await ssrEn.text();
-    assert(ssrVi.status === 200 && ssrEn.status === 200, 'ssr_messages_vi_en_200', { vi: ssrVi.status, en: ssrEn.status });
-    assert(ssrViHtml.includes('Tin Nhắn') && ssrEnHtml.includes('Messages'), 'ssr_messages_localized_titles', { hasVi: ssrViHtml.includes('Tin Nhắn'), hasEn: ssrEnHtml.includes('Messages') });
+    assert(
+      ssrVi.status === 200 && ssrRootEn.status === 200 && ssrEn.status === 200,
+      'ssr_messages_vi_en_200',
+      { vi: ssrVi.status, rootEn: ssrRootEn.status, en: ssrEn.status }
+    );
+    assert(
+      ssrViHtml.includes('Tin Nhắn') && ssrRootEnHtml.includes('Messages') && ssrEnHtml.includes('Messages'),
+      'ssr_messages_localized_titles',
+      {
+        hasVi: ssrViHtml.includes('Tin Nhắn'),
+        hasRootEn: ssrRootEnHtml.includes('Messages'),
+        hasEn: ssrEnHtml.includes('Messages'),
+      }
+    );
 
     // 2. Register Buyer & Seller Owner accounts
     const buyerEmail = `e2e_msg_buyer_${Date.now()}@example.com`;

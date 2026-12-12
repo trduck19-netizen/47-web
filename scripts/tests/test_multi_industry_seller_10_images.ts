@@ -239,8 +239,14 @@ async function main() {
     MARKETPLACE_CODE_KEY: TEST_CODE_KEY,
   } as any;
 
-  // 1. Multi-Industry Catalog Config
-  check('multi_industry_9_categories_and_max_10_images', SELLER_INDUSTRY_OPTIONS.length === 9 && MAX_PRODUCT_IMAGES === 10, true);
+  // 1. Multi-Industry Catalog Config (5 digital industries first + 6 physical industries = 11)
+  check(
+    'multi_industry_11_categories_digital_first_and_max_10_images',
+    SELLER_INDUSTRY_OPTIONS.length === 11 &&
+      SELLER_INDUSTRY_OPTIONS.slice(0, 5).every((ind) => ind.defaultProductType === 'digital') &&
+      MAX_PRODUCT_IMAGES === 10,
+    true
+  );
 
   // 2. Upload 10 distinct WebP images + SHA-256 deduplication + Edge binary serving
   const uploadedUrls: string[] = [];

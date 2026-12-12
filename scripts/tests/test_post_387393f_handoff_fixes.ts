@@ -728,7 +728,9 @@ async function main() {
         assert.equal(detectInitialLanguage(), 'en', `detectInitialLanguage must still return en on ${p} when storage throws`);
       }
       assert.equal(detectExplicitLanguageFromUrl('/dieu-khoan', ''), null);
-      assert.equal(detectInitialLanguage({ pathname: '/dieu-khoan', search: '', savedLang: null, browserLang: 'vi-VN' }), 'vi');
+      assert.equal(detectInitialLanguage({ pathname: '/dieu-khoan', search: '', savedLang: null, browserLang: 'vi-VN' }), 'en');
+      assert.equal(detectExplicitLanguageFromUrl('/vi/dieu-khoan', ''), 'vi');
+      assert.equal(detectInitialLanguage({ pathname: '/vi/dieu-khoan', search: '', savedLang: null, browserLang: 'en-US' }), 'vi');
     } finally {
       (globalThis as any).window = origWindow;
       (globalThis as any).localStorage = origStorage;

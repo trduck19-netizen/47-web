@@ -51,7 +51,7 @@ export function isSyncBridgePathname(pathname: string): boolean {
 
 export function isTelegramMiniAppStorePathname(pathname: string): boolean {
   const clean = (pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
-  return clean.startsWith('/gian-hang/') || clean.startsWith('/en/gian-hang/');
+  return clean.startsWith('/gian-hang/') || clean.startsWith('/en/gian-hang/') || clean.startsWith('/vi/gian-hang/');
 }
 
 /**

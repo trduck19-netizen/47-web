@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
+import { getStorefrontLangPrefix } from '../../i18n/storefrontMultilangText';
 import type { UserProfile } from '../../types/game';
 import {
   buildLegalOfflineHtml,
@@ -543,8 +544,9 @@ export const LegalDocumentShell: React.FC<LegalDocumentShellProps> = ({
     }
   }, [storedAcceptance, lang]);
 
-  const homeHref = lang === 'en' ? '/en/' : '/';
-  const currentHref = lang === 'en' ? `/en${canonicalPathVi}` : canonicalPathVi;
+  const langPrefix = getStorefrontLangPrefix(language);
+  const homeHref = langPrefix ? `${langPrefix}/` : '/';
+  const currentHref = `${langPrefix}${canonicalPathVi}`;
 
   const HeroBadgeIcon =
     heroIcon === 'privacy' ? Lock : heroIcon === 'rules' ? Scale : FileText;
