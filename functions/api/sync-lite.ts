@@ -11,6 +11,7 @@ import canonicalBackupState from '../data/compact_canonical_state.json';
 import { getActiveTombstonesMap, filterOutTombstones } from '../services/soft_delete_service';
 import { filterAndNormalizeNewsArticles } from '../services/news_visibility_service';
 import { projectGiveawayList } from '../services/giveaway_projection_service';
+import { readPlatformWalletEnabledStrict } from '../services/marketplace_service';
 
 declare const __BUILD_ID__: string | undefined;
 
@@ -38,7 +39,6 @@ const SYNC_LITE_SETTING_KEYS = [
   'wcg_admin_store_categories_v4',
   'wcg_admin_store_categories_v1',
   'wcg_deleted_store_products',
-  'wcg_marketplace_config_v1',
   'wcg_disable_seed_events_v1',
 ];
 
@@ -47,7 +47,6 @@ const DEFAULT_BYPASS_KEYS = [
   'wcg_admin_upcoming_games_v1',
   'wcg_marketing_config_v1',
   'wcg_game_events_v1',
-  'wcg_marketplace_config_v1',
   'wcg_disable_seed_events_v1',
 ];
 
@@ -165,6 +164,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     let d1Settings: Record<string, any> = {};
     let tombstonesMap = new Map();
     let spList: any[] = [];
+    let platformWalletEnabled = false;
     let d1DurationMs = 0;
     let tombstonesMs = 0;
     let settingsMs = 0;
@@ -184,7 +184,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           isNoCache ? new Set(SYNC_LITE_SETTING_KEYS) : new Set(DEFAULT_BYPASS_KEYS)
         )
       );
-      const [tombstonesRes, settingsRes, storeProdsRes] = await Promise.all([
+      const [tombstonesRes, settingsRes, storeProdsRes, walletGateRes] = await Promise.all([
         timed(() => getActiveTombstonesMap(env.DB)),
         settingsTimedPromise,
         timed(() =>
@@ -193,6 +193,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             preloadedMetaSettingPromise: settingsTimedPromise.then((r) => r.val?.['wcg_admin_store_products_v4']),
           })
         ),
+        timed(() => readPlatformWalletEnabledStrict(env.DB)),
       ]);
       d1DurationMs = Date.now() - d1Start;
       tombstonesMs = tombstonesRes.ms;
@@ -201,6 +202,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       tombstonesMap = tombstonesRes.val || new Map();
       d1Settings = settingsRes.val || {};
       spList = storeProdsRes.val || [];
+      platformWalletEnabled = Boolean(walletGateRes.val?.ok && walletGateRes.val?.enabled === true);
     }
 
     // 1. Games (Essential fields only: slug, name, icon, publisher, category, codes_count, rating, flags)
@@ -436,13 +438,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           { id: 'account', label: 'Tài khoản', icon: '🎮', isSystem: true },
         ];
     const deletedStoreProducts = Array.from(delStoreSet);
-    const marketplaceCfg = d1Settings['wcg_marketplace_config_v1'];
-    const platformWalletEnabled = Boolean(
-      marketplaceCfg &&
-      typeof marketplaceCfg === 'object' &&
-      !Array.isArray(marketplaceCfg) &&
-      (marketplaceCfg as Record<string, unknown>).platform_wallet_enabled === true
-    );
 
     const payload = {
       success: true,

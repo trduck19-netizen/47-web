@@ -848,7 +848,7 @@ async function runAll() {
   // =========================================================================
   // M2: Real `.github/workflows/billing-sweep-cron.yml` inline parser verification
   // =========================================================================
-  await test('M2: billing-sweep-cron.yml strictly validates all 7 phases (skipped OK, HTTP 200 missing phase FAIL, HTTP 500 phase-5 FAIL)', async () => {
+  await test('M2: billing-sweep-cron.yml strictly validates all 9 phases (skipped OK, HTTP 200 missing phase FAIL, HTTP 500 phase-5 FAIL)', async () => {
     const yml = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/billing-sweep-cron.yml'), 'utf8');
     const match = yml.match(/node -e '([\s\S]*?)' "\$HTTP_CODE" "\$RESP_FILE"/);
     assert(match && match[1], 'Must find inline node validator inside billing-sweep-cron.yml');
@@ -864,7 +864,7 @@ async function runAll() {
       }
     };
 
-    // 2a: HTTP 200 all 7 phases present, Phase 5..7 skipped=true -> PASS (exit 0)
+    // 2a: HTTP 200 all 9 phases present, Phase 5..9 skipped=true -> PASS (exit 0)
     const ok200 = runWorkflowParser(200, {
       success: true,
       failed_phases: [],
@@ -875,8 +875,10 @@ async function runAll() {
       digital_watch_sweep: { ok: true, skipped: true, reason: 'FEATURE_DISABLED', evaluated: 0, notified: 0, reset_count: 0 },
       escrow_auto_release: { ok: true, skipped: true },
       unpaid_order_expiry: { ok: true, skipped: true },
+      seller_lifecycle_sweep: { ok: true, skipped: true },
+      promo_retention_audit: { ok: true, skipped: true },
     });
-    assert(ok200.status === 0, `Expected exit 0 for 7-phase skipped OK, got ${ok200.status}: ${ok200.stderr}`);
+    assert(ok200.status === 0, `Expected exit 0 for 9-phase skipped OK, got ${ok200.status}: ${ok200.stderr}`);
     assert(ok200.stdout.includes('"digital_watch_sweep":"skipped"') && ok200.stdout.includes('"missing_phases":[]'), `Unexpected summary: ${ok200.stdout}`);
 
     // 2b: HTTP 200 missing digital_watch_sweep -> FAIL (exit 1)
@@ -889,6 +891,8 @@ async function runAll() {
       sponsored_sweep: { ok: true },
       escrow_auto_release: { ok: true, skipped: true },
       unpaid_order_expiry: { ok: true, skipped: true },
+      seller_lifecycle_sweep: { ok: true, skipped: true },
+      promo_retention_audit: { ok: true, skipped: true },
     });
     assert(missing200.status === 1, `HTTP 200 missing phase MUST fail with exit 1 (got ${missing200.status})`);
     assert(missing200.stdout.includes('"missing_phases":["digital_watch_sweep"]'), `Must flag missing digital_watch_sweep: ${missing200.stdout}`);
@@ -904,6 +908,8 @@ async function runAll() {
       digital_watch_sweep: { ok: false, error: 'Watch DB failure' },
       escrow_auto_release: { ok: true, skipped: true },
       unpaid_order_expiry: { ok: true, skipped: true },
+      seller_lifecycle_sweep: { ok: true, skipped: true },
+      promo_retention_audit: { ok: true, skipped: true },
     });
     assert(fail500.status === 1, `HTTP 500 Phase 5 failure MUST fail with exit 1 (got ${fail500.status})`);
     assert(fail500.stdout.includes('"failed_phases":["digital_watch_sweep"]'), `Must preserve phase 5 in failed_phases: ${fail500.stdout}`);

@@ -1101,7 +1101,7 @@ async function main() {
     assert.ok(/\[products,\s*language,\s*(?:t|localeRenderNonce)\]/.test(storeViewSrc), 'StoreView groupedProducts useMemo must depend on t/localeRenderNonce');
     const detailModalSrc = readRepo('src/components/ProductDetailModal.tsx');
     assert.ok(/\[product,\s*language,\s*(?:t|localeRenderNonce)\]/.test(detailModalSrc), 'ProductDetailModal packages useMemo must depend on t/localeRenderNonce');
-    assert.ok(/\[packages,\s*selectedPackageId,\s*product,\s*language,\s*(?:t|localeRenderNonce)\]/.test(detailModalSrc), 'ProductDetailModal selectedPackage useMemo must depend on t/localeRenderNonce');
+    assert.ok(/\[packages,\s*selectedPackageId,\s*product,\s*language,\s*(?:t|localeRenderNonce)(?:\s*,[^\]]+)?\]/.test(detailModalSrc), 'ProductDetailModal selectedPackage useMemo must depend on t/localeRenderNonce');
     const mallViewSrc = readRepo('src/components/mall/UniversalMallView.tsx');
     assert.ok(/\[activeBrand,\s*language,\s*(?:t|localeRenderNonce)\]/.test(mallViewSrc), 'UniversalMallView shopBrand useMemo must depend on t/localeRenderNonce');
 

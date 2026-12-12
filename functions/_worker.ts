@@ -354,7 +354,7 @@ import {
   buildDynamicManifestJson,
   serializeBrandForInlineScript,
 } from './services/brand_service';
-import { getMarketplaceConfigStrict } from './services/marketplace_service';
+import { readPlatformWalletEnabledStrict } from './services/marketplace_service';
 import { getMultipleSettingsD1 } from './services/d1_service';
 import {
   invalidateCatalogEdgeCache,
@@ -4681,8 +4681,8 @@ async function handleDynamicSitemap(
 
 async function readPlatformWalletEnabledForBootstrap(db?: D1Database): Promise<boolean> {
   if (!db) return false;
-  const cfgRes = await getMarketplaceConfigStrict(db).catch(() => null);
-  return Boolean(cfgRes && cfgRes.ok && cfgRes.status === 'OK' && (cfgRes.config as any)?.platform_wallet_enabled === true);
+  const gate = await readPlatformWalletEnabledStrict(db).catch(() => null);
+  return Boolean(gate && gate.ok && gate.enabled === true);
 }
 
 function escapeSitemapXml(value: string): string {

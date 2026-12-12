@@ -196,6 +196,13 @@ async function main() {
 
   sqlite
     .prepare(
+      `INSERT OR REPLACE INTO system_settings (key, value, updated_at)
+       VALUES ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}', ?)`
+    )
+    .run(nowIso);
+
+  sqlite
+    .prepare(
       `INSERT INTO members (id, username, email, role, status, balance, session_token, created_at, updated_at)
        VALUES (?, ?, ?, 'member', 'ACTIVE', ?, ?, ?, ?)`
     )
