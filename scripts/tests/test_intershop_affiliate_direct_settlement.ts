@@ -302,8 +302,56 @@ async function main() {
         )
         .run();
 
-      // Apply Migration 0092 onto real schema/d1_prod_schema.sql
-      rawSqlite.exec(mig0092Sql);
+      // Apply Migration 0092 idempotently onto real schema/d1_prod_schema.sql
+      for (const expectedMarker of [
+        'ALTER TABLE seller_affiliate_partnerships ADD COLUMN settlement_mode',
+        'ALTER TABLE seller_affiliate_partnerships ADD COLUMN reseller_credit_limit_vnd',
+        'ALTER TABLE seller_affiliate_partnerships ADD COLUMN open_reseller_debt_vnd',
+        'ALTER TABLE seller_affiliate_partnerships ADD COLUMN open_supplier_commission_owed_vnd',
+        'ALTER TABLE seller_affiliate_partnerships ADD COLUMN settlement_paused',
+        'ALTER TABLE seller_orders ADD COLUMN gateway_payee_seller_id',
+        'ALTER TABLE seller_orders ADD COLUMN affiliate_settlement_mode',
+        'ALTER TABLE seller_orders ADD COLUMN affiliate_credit_reserved_vnd',
+        'ALTER TABLE seller_orders ADD COLUMN affiliate_partnership_id',
+        'CREATE TABLE IF NOT EXISTS seller_affiliate_settlements',
+        'CREATE INDEX IF NOT EXISTS idx_sas_debtor_status',
+        'CREATE INDEX IF NOT EXISTS idx_sas_creditor_status',
+        'CREATE INDEX IF NOT EXISTS idx_sas_partnership',
+        'CREATE INDEX IF NOT EXISTS idx_so_gateway_payee_status',
+        '$.affiliate_direct_settlement_enabled',
+        '0092_intershop_affiliate_direct_settlement_v1',
+      ]) {
+        assert.ok(mig0092Sql.includes(expectedMarker), `Missing 0092 DDL/seed marker: ${expectedMarker}`);
+      }
+
+      const preSapCols = rawSqlite
+        .prepare('PRAGMA table_info(seller_affiliate_partnerships)')
+        .all()
+        .map((c: any) => String(c.name));
+      const preSoCols = rawSqlite
+        .prepare('PRAGMA table_info(seller_orders)')
+        .all()
+        .map((c: any) => String(c.name));
+
+      if (!preSapCols.includes('settlement_mode')) {
+        rawSqlite.exec(mig0092Sql);
+      } else {
+        // schema/d1_prod_schema.sql already reflects 92/92; skip duplicate ALTER TABLE lines
+        // while still running idempotent indexes, wcg_marketplace_config_v1 seed UPDATE, and schema_migrations insert.
+        const mig0092RemainingSql = mig0092Sql
+          .split(/\r?\n/)
+          .filter((line) => {
+            if (/^\s*ALTER\s+TABLE\s+seller_affiliate_partnerships\b/i.test(line)) {
+              return !preSapCols.includes('settlement_mode');
+            }
+            if (/^\s*ALTER\s+TABLE\s+seller_orders\b/i.test(line)) {
+              return !preSoCols.includes('gateway_payee_seller_id');
+            }
+            return true;
+          })
+          .join('\n');
+        rawSqlite.exec(mig0092RemainingSql);
+      }
 
       // Verify schema additions from 0092
       const sapCols = rawSqlite
