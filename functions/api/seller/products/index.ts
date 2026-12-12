@@ -4,6 +4,11 @@ import { verifyStoreApiAccess } from '../../../services/store_api_service';
 import { bumpCatalogEpoch } from '../../../services/cache_service';
 import { validateProductBillingConfig } from '../../../services/billing_service';
 import {
+  activateDormantSellerClockIfNeeded,
+  enforceSellerNotExpired,
+  resolveSellerEffectiveQuotas,
+} from '../../../services/seller_lifecycle_service';
+import {
   checkProductTextAgainstScamReports,
   evaluateSellerProductWithAi,
   recordDeterministicRejectIfNeeded,
@@ -137,27 +142,37 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const expCheck = await enforceSellerNotExpired(env.DB, sellerRow, env);
+    if (!expCheck.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: expCheck.code || 'SELLER_TRIAL_EXPIRED',
+          error: expCheck.error || 'Gian hàng đã hết hạn sử dụng. Vui lòng gia hạn để tiếp tục đăng sản phẩm.',
+          error_en: expCheck.error_en,
+        }),
+        { status: expCheck.httpStatus || 403, headers: CORS_HEADERS }
+      );
+    }
+
     const marketplaceConfig = await getMarketplaceConfig(env.DB);
-    if (sellerRow.status === 'TRIAL') {
-      const activeProdCount = await env.DB
-        .prepare('SELECT COUNT(*) as count FROM seller_products WHERE seller_id = ? AND deleted_at IS NULL')
-        .bind(sellerRow.id)
-        .first<{ count: number }>();
+    const activeProdCount = await env.DB
+      .prepare('SELECT COUNT(*) as count FROM seller_products WHERE seller_id = ? AND deleted_at IS NULL')
+      .bind(sellerRow.id)
+      .first<{ count: number }>();
+    const currentProductCount = Number(activeProdCount?.count || 0);
+    const effectiveQuotas = resolveSellerEffectiveQuotas(sellerRow, currentProductCount, marketplaceConfig);
 
-      const limit =
-        sellerRow.trial_product_limit !== null && sellerRow.trial_product_limit !== undefined
-          ? Number(sellerRow.trial_product_limit)
-          : marketplaceConfig.default_trial_product_limit;
-
-      if ((activeProdCount?.count || 0) >= limit) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: `Gian hàng thử việc (TRIAL) được đăng tối đa ${limit} sản phẩm.`,
-          }),
-          { status: 400, headers: CORS_HEADERS }
-        );
-      }
+    if (effectiveQuotas.max_products > 0 && currentProductCount >= effectiveQuotas.max_products) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'PRODUCT_LIMIT_REACHED',
+          error: `Gian hàng đã đạt giới hạn tối đa ${effectiveQuotas.max_products} sản phẩm theo bậc hiện tại (${currentProductCount}/${effectiveQuotas.max_products}).`,
+          effective_quotas: effectiveQuotas,
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
     }
 
     const prodName = String(body.name || body.title || '').trim();
@@ -176,12 +191,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const maxOrderPrice =
-      sellerRow.trial_order_max !== null && sellerRow.trial_order_max !== undefined
-        ? Number(sellerRow.trial_order_max)
-        : marketplaceConfig.default_trial_order_max;
-
-    if (sellerRow.status === 'TRIAL' && priceCore > maxOrderPrice) {
+    const maxOrderPrice = effectiveQuotas.max_order_price_core;
+    if (
+      (sellerRow.status === 'TRIAL' || sellerRow.status === 'DORMANT') &&
+      maxOrderPrice > 0 &&
+      priceCore > maxOrderPrice
+    ) {
       return new Response(
         JSON.stringify({
           success: false,
@@ -191,10 +206,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Xác thực danh sách tối đa 10 ảnh sản phẩm
+    // Xác thực danh sách ảnh sản phẩm theo hạn mức động của gian hàng (4 / 9 / 10 ảnh)
     const imgCheck = sanitizeProductImagesList(
       body.images !== undefined ? body.images : body.images_json,
-      body.cover_url
+      body.cover_url,
+      effectiveQuotas.max_images_per_product
     );
     if (!imgCheck.ok) {
       return new Response(
@@ -431,6 +447,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         nowIso
       )
       .run();
+
+    // Khởi động đồng hồ 7 ngày dùng thử nếu gian hàng đang ở trạng thái DORMANT
+    if (String(sellerRow.status || '').toUpperCase().trim() === 'DORMANT') {
+      await activateDormantSellerClockIfNeeded(env.DB, sellerRow.id, 'FIRST_PRODUCT').catch(() => {});
+    }
 
     // Lưu tự động bộ sưu tập shop mới vào sellers.shop_categories_json nếu chưa có
     if (shopCategory) {

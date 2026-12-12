@@ -3,6 +3,7 @@ import { ensureMarketplaceSchema, logAdminAudit } from '../../services/d1_servic
 import {
   evaluateAdminHolidayGate,
   getMarketplaceConfigStrict,
+  sanitizePromoTierDays,
   sanitizeSellerPortalThemePreset,
 } from '../../services/marketplace_service';
 import { bumpCatalogEpoch, invalidateCatalogEdgeCache } from '../../services/cache_service';
@@ -171,12 +172,78 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     }
 
     const newConfig = {
-      default_trial_product_limit: typeof body.default_trial_product_limit !== 'undefined'
-        ? Math.max(1, parseInt(body.default_trial_product_limit, 10))
-        : currentConfig.default_trial_product_limit,
-      default_trial_order_max: typeof body.default_trial_order_max !== 'undefined'
-        ? Math.max(10, parseInt(body.default_trial_order_max, 10))
-        : currentConfig.default_trial_order_max,
+      default_trial_product_limit:
+        typeof body.default_trial_product_limit !== 'undefined' && Number.isFinite(Number(body.default_trial_product_limit))
+          ? Math.min(1000, Math.max(1, parseInt(body.default_trial_product_limit, 10)))
+          : currentConfig.default_trial_product_limit,
+      default_trial_max_images:
+        typeof body.default_trial_max_images !== 'undefined' && Number.isFinite(Number(body.default_trial_max_images))
+          ? Math.min(10, Math.max(1, parseInt(body.default_trial_max_images, 10)))
+          : currentConfig.default_trial_max_images,
+      default_trial_order_max:
+        typeof body.default_trial_order_max !== 'undefined' && Number.isFinite(Number(body.default_trial_order_max))
+          ? Math.max(0, parseInt(body.default_trial_order_max, 10))
+          : currentConfig.default_trial_order_max,
+      default_trial_initial_days:
+        typeof body.default_trial_initial_days !== 'undefined' && Number.isFinite(Number(body.default_trial_initial_days))
+          ? Math.min(365, Math.max(1, parseInt(body.default_trial_initial_days, 10)))
+          : currentConfig.default_trial_initial_days,
+      trial_extended_threshold_days:
+        typeof body.trial_extended_threshold_days !== 'undefined' && Number.isFinite(Number(body.trial_extended_threshold_days))
+          ? Math.min(365, Math.max(1, parseInt(body.trial_extended_threshold_days, 10)))
+          : currentConfig.trial_extended_threshold_days,
+      trial_extended_product_limit:
+        typeof body.trial_extended_product_limit !== 'undefined' && Number.isFinite(Number(body.trial_extended_product_limit))
+          ? Math.min(5000, Math.max(1, parseInt(body.trial_extended_product_limit, 10)))
+          : currentConfig.trial_extended_product_limit,
+      trial_extended_max_images:
+        typeof body.trial_extended_max_images !== 'undefined' && Number.isFinite(Number(body.trial_extended_max_images))
+          ? Math.min(10, Math.max(1, parseInt(body.trial_extended_max_images, 10)))
+          : currentConfig.trial_extended_max_images,
+      default_active_product_limit:
+        typeof body.default_active_product_limit !== 'undefined' && Number.isFinite(Number(body.default_active_product_limit))
+          ? Math.min(10000, Math.max(0, parseInt(body.default_active_product_limit, 10)))
+          : currentConfig.default_active_product_limit,
+      default_active_max_images:
+        typeof body.default_active_max_images !== 'undefined' && Number.isFinite(Number(body.default_active_max_images))
+          ? Math.min(10, Math.max(1, parseInt(body.default_active_max_images, 10)))
+          : currentConfig.default_active_max_images,
+      promo_max_cap_days:
+        typeof body.promo_max_cap_days !== 'undefined' && Number.isFinite(Number(body.promo_max_cap_days))
+          ? Math.min(365, Math.max(7, parseInt(body.promo_max_cap_days, 10)))
+          : currentConfig.promo_max_cap_days,
+      auto_provision_default_shop_on_register:
+        typeof body.auto_provision_default_shop_on_register === 'boolean'
+          ? body.auto_provision_default_shop_on_register
+          : currentConfig.auto_provision_default_shop_on_register,
+      promo_auto_approve_enabled:
+        typeof body.promo_auto_approve_enabled === 'boolean'
+          ? body.promo_auto_approve_enabled
+          : currentConfig.promo_auto_approve_enabled,
+      promo_daily_submit_limit:
+        typeof body.promo_daily_submit_limit !== 'undefined' && Number.isFinite(Number(body.promo_daily_submit_limit))
+          ? Math.min(50, Math.max(1, parseInt(body.promo_daily_submit_limit, 10)))
+          : currentConfig.promo_daily_submit_limit,
+      promo_min_pass_score:
+        typeof body.promo_min_pass_score !== 'undefined' && Number.isFinite(Number(body.promo_min_pass_score))
+          ? Math.min(95, Math.max(10, parseInt(body.promo_min_pass_score, 10)))
+          : currentConfig.promo_min_pass_score,
+      promo_audit_hours:
+        typeof body.promo_audit_hours !== 'undefined' && Number.isFinite(Number(body.promo_audit_hours))
+          ? Math.min(720, Math.max(1, parseInt(body.promo_audit_hours, 10)))
+          : currentConfig.promo_audit_hours,
+      promo_max_strikes:
+        typeof body.promo_max_strikes !== 'undefined' && Number.isFinite(Number(body.promo_max_strikes))
+          ? Math.min(20, Math.max(1, parseInt(body.promo_max_strikes, 10)))
+          : currentConfig.promo_max_strikes,
+      promo_max_shops_per_author:
+        typeof body.promo_max_shops_per_author !== 'undefined' && Number.isFinite(Number(body.promo_max_shops_per_author))
+          ? Math.min(20, Math.max(1, parseInt(body.promo_max_shops_per_author, 10)))
+          : currentConfig.promo_max_shops_per_author,
+      promo_tier_days:
+        body.promo_tier_days !== undefined
+          ? sanitizePromoTierDays(body.promo_tier_days, currentConfig.promo_tier_days)
+          : currentConfig.promo_tier_days,
       batch_freeze_error_rate: typeof body.batch_freeze_error_rate !== 'undefined'
         ? Math.min(1, Math.max(0.05, parseFloat(body.batch_freeze_error_rate)))
         : currentConfig.batch_freeze_error_rate,

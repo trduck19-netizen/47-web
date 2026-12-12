@@ -1,6 +1,7 @@
 import { ensureSchemaUpgrades } from '../../services/d1_service';
 import { verifyTurnstileRequest, isTurnstileCheckEnabled } from '../../services/turnstile_service';
 import { createSignedToken, getSigningSecret, computeHash, hashPasswordPBKDF2 } from '../../services/auth_service';
+import { provisionDefaultSellerForNewMember } from '../../services/seller_lifecycle_service';
 
 interface Env {
   DB: D1Database;
@@ -197,6 +198,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
       throw insertErr;
     }
+
+    // Best-effort auto-provision DORMANT default shop for new member
+    await provisionDefaultSellerForNewMember(env.DB, {
+      memberId: userId,
+      username: cleanUsername,
+      displayName: finalDisplayName,
+      email: cleanEmail,
+    }).catch(() => {});
 
     // 6. Security Log
     const logId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;

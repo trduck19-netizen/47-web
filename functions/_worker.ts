@@ -346,6 +346,9 @@ import * as adminDealHunterConversionsApi from './api/admin/deal-hunter/conversi
 import * as dealHunterProviderWebhookApi from './api/webhooks/deal-hunter/[provider]';
 import * as brandPublicApi from './api/brand';
 import * as adminBrandApi from './api/admin/brand';
+import * as sellerPromoExtensionsApi from './api/seller/promo-extensions/index';
+import * as adminPromoExtensionsApi from './api/admin/promo-extensions/index';
+import * as adminSellersQuotasApi from './api/admin/sellers/[id]/quotas';
 import {
   getBrandIdentity,
   buildDynamicManifestJson,
@@ -2868,6 +2871,13 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return new Response('Method Not Allowed', { status: 405 });
       }
 
+      if (pathname === '/api/seller/promo-extensions') {
+        if (method === 'OPTIONS') return await sellerPromoExtensionsApi.onRequestOptions(context as any);
+        if (method === 'GET') return await sellerPromoExtensionsApi.onRequestGet(context);
+        if (method === 'POST') return await sellerPromoExtensionsApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
       // 20.1b. Seller Product Media Upload & Shop Vouchers
       if (pathname === '/api/seller/media/upload') {
         if (method === 'OPTIONS') return await sellerMediaUploadApi.onRequestOptions(context);
@@ -3257,6 +3267,21 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         context.params = { ...(context.params || {}), id: matchAdminSellerUnsuspend[1] };
         if (method === 'OPTIONS') return await adminSellersUnsuspendApi.onRequestOptions();
         if (method === 'POST') return await adminSellersUnsuspendApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      const matchAdminSellerQuotas = pathname.match(/^\/api\/admin\/sellers\/([^/]+)\/quotas$/);
+      if (matchAdminSellerQuotas) {
+        context.params = { ...(context.params || {}), id: matchAdminSellerQuotas[1] };
+        if (method === 'OPTIONS') return await adminSellersQuotasApi.onRequestOptions(context as any);
+        if (method === 'PUT') return await adminSellersQuotasApi.onRequestPut(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/admin/promo-extensions') {
+        if (method === 'OPTIONS') return await adminPromoExtensionsApi.onRequestOptions(context as any);
+        if (method === 'GET') return await adminPromoExtensionsApi.onRequestGet(context);
+        if (method === 'POST') return await adminPromoExtensionsApi.onRequestPost(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
 

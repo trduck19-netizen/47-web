@@ -31,6 +31,7 @@ import {
 } from '../../services/voucher_helper';
 import { recordPendingOrderAttribution, logSponsoredRoasSyncError } from '../../services/sponsored_slots_service';
 import { resolveServerEnforcedShippingFee } from '../../services/shipping_carrier_service';
+import { enforceSellerNotExpired } from '../../services/seller_lifecycle_service';
 import {
   validateDigitalBundleQuoteForOrder,
   ValidatedBundleCheckoutQuote,
@@ -339,6 +340,30 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
 
+      if (!product.seller_deleted_at) {
+        const sellerExpCheck = await enforceSellerNotExpired(
+          env.DB,
+          {
+            id: product.seller_id,
+            name: product.seller_name,
+            owner_member_id: product.owner_member_id,
+            status: product.seller_status,
+          },
+          env
+        );
+        if (!sellerExpCheck.allowed) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: sellerExpCheck.code || 'SELLER_TRIAL_EXPIRED',
+              error: sellerExpCheck.error || `Gian hàng "${product.seller_name}" đã hết hạn sử dụng.`,
+              error_en: sellerExpCheck.error_en,
+            }),
+            { status: sellerExpCheck.httpStatus || 403, headers: CORS_HEADERS }
+          );
+        }
+      }
+
       if (product.seller_deleted_at || (product.seller_status !== 'ACTIVE' && product.seller_status !== 'TRIAL')) {
         return new Response(
           JSON.stringify({ success: false, error: `Gian hàng "${product.seller_name}" hiện không mở bán.` }),
@@ -419,6 +444,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               .bind(origProd.seller_id)
               .first<any>()
           : null;
+        if (supplierSeller && !supplierSeller.deleted_at) {
+          const supExpCheck = await enforceSellerNotExpired(env.DB, supplierSeller, env);
+          if (!supExpCheck.allowed) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                code: supExpCheck.code || 'SELLER_TRIAL_EXPIRED',
+                error: `Gian hàng Nhà Cung Cấp của "${product.name}" đã hết hạn sử dụng.`,
+                error_en: supExpCheck.error_en,
+              }),
+              { status: supExpCheck.httpStatus || 403, headers: CORS_HEADERS }
+            );
+          }
+        }
         if (
           !supplierSeller ||
           supplierSeller.deleted_at ||

@@ -29,12 +29,19 @@ export interface SellerRecord {
   support_hours: string;
   warranty_policy?: string;
   refund_policy?: string;
-  status: 'PENDING' | 'TRIAL' | 'ACTIVE' | 'SUSPENDED' | 'REJECTED';
+  status: 'PENDING' | 'DORMANT' | 'TRIAL' | 'ACTIVE' | 'EXPIRED' | 'SUSPENDED' | 'REJECTED';
   reject_reason?: string;
   request_info_note?: string;
   is_vacation: number;
   trial_product_limit: number;
   trial_order_max: number;
+  is_auto_provisioned?: number;
+  trial_clock_started_at?: string | null;
+  expires_at?: string | null;
+  max_products_override?: number | null;
+  max_images_per_product_override?: number | null;
+  promo_abuse_strikes?: number;
+  promo_extension_banned?: number;
   reputation_score: number;
   pending_balance_core: number;
   banner_preset?: string | null;
@@ -248,9 +255,59 @@ export function sanitizeSellerPortalThemePreset(raw: unknown): SellerPortalTheme
   return 'shopee_orange';
 }
 
+export interface PromoTierDaysConfig {
+  tier1: number;
+  tier2: number;
+  tier3: number;
+  tier4: number;
+  tier5: number;
+}
+
+export const DEFAULT_PROMO_TIER_DAYS: PromoTierDaysConfig = {
+  tier1: 3,
+  tier2: 5,
+  tier3: 7,
+  tier4: 10,
+  tier5: 14,
+};
+
+export function sanitizePromoTierDays(raw: unknown, fallback: PromoTierDaysConfig = DEFAULT_PROMO_TIER_DAYS): PromoTierDaysConfig {
+  const src = raw && typeof raw === 'object' ? (raw as Record<string, any>) : {};
+  const pick = (key: keyof PromoTierDaysConfig): number => {
+    const val = src[key];
+    if (val !== undefined && val !== null && val !== '' && Number.isFinite(Number(val))) {
+      return Math.min(60, Math.max(1, Math.round(Number(val))));
+    }
+    return fallback[key];
+  };
+  return {
+    tier1: pick('tier1'),
+    tier2: pick('tier2'),
+    tier3: pick('tier3'),
+    tier4: pick('tier4'),
+    tier5: pick('tier5'),
+  };
+}
+
 export interface MarketplaceConfig {
   default_trial_product_limit: number;
+  default_trial_max_images: number;
   default_trial_order_max: number;
+  default_trial_initial_days: number;
+  trial_extended_threshold_days: number;
+  trial_extended_product_limit: number;
+  trial_extended_max_images: number;
+  default_active_product_limit: number;
+  default_active_max_images: number;
+  promo_max_cap_days: number;
+  auto_provision_default_shop_on_register: boolean;
+  promo_auto_approve_enabled: boolean;
+  promo_daily_submit_limit: number;
+  promo_min_pass_score: number;
+  promo_audit_hours: number;
+  promo_max_strikes: number;
+  promo_max_shops_per_author: number;
+  promo_tier_days: PromoTierDaysConfig;
   batch_freeze_error_rate: number;
   min_batch_size_for_freeze: number;
   // Giai đoạn 2
@@ -295,7 +352,23 @@ export interface MarketplaceConfig {
 
 export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
   default_trial_product_limit: 5,
-  default_trial_order_max: 200,
+  default_trial_max_images: 4,
+  default_trial_order_max: 0,
+  default_trial_initial_days: 7,
+  trial_extended_threshold_days: 30,
+  trial_extended_product_limit: 20,
+  trial_extended_max_images: 9,
+  default_active_product_limit: 0,
+  default_active_max_images: 10,
+  promo_max_cap_days: 60,
+  auto_provision_default_shop_on_register: true,
+  promo_auto_approve_enabled: true,
+  promo_daily_submit_limit: 5,
+  promo_min_pass_score: 40,
+  promo_audit_hours: 48,
+  promo_max_strikes: 3,
+  promo_max_shops_per_author: 2,
+  promo_tier_days: { ...DEFAULT_PROMO_TIER_DAYS },
   batch_freeze_error_rate: 0.25,
   min_batch_size_for_freeze: 5,
   hold_hours: 168,
@@ -414,8 +487,75 @@ function normalizeMarketplaceConfigObject(parsed: any): MarketplaceConfig {
         : DEFAULT_MARKETPLACE_CONFIG.test_seller_ids);
 
   return {
-    default_trial_product_limit: Number(parsed.default_trial_product_limit) || DEFAULT_MARKETPLACE_CONFIG.default_trial_product_limit,
-    default_trial_order_max: Number(parsed.default_trial_order_max) || DEFAULT_MARKETPLACE_CONFIG.default_trial_order_max,
+    default_trial_product_limit:
+      parsed.default_trial_product_limit !== undefined && Number.isFinite(Number(parsed.default_trial_product_limit))
+        ? Math.min(1000, Math.max(1, Math.round(Number(parsed.default_trial_product_limit))))
+        : DEFAULT_MARKETPLACE_CONFIG.default_trial_product_limit,
+    default_trial_max_images:
+      parsed.default_trial_max_images !== undefined && Number.isFinite(Number(parsed.default_trial_max_images))
+        ? Math.min(10, Math.max(1, Math.round(Number(parsed.default_trial_max_images))))
+        : DEFAULT_MARKETPLACE_CONFIG.default_trial_max_images,
+    default_trial_order_max:
+      parsed.default_trial_order_max !== undefined && Number.isFinite(Number(parsed.default_trial_order_max)) && Number(parsed.default_trial_order_max) >= 0
+        ? Math.round(Number(parsed.default_trial_order_max))
+        : DEFAULT_MARKETPLACE_CONFIG.default_trial_order_max,
+    default_trial_initial_days:
+      parsed.default_trial_initial_days !== undefined && Number.isFinite(Number(parsed.default_trial_initial_days))
+        ? Math.min(365, Math.max(1, Math.round(Number(parsed.default_trial_initial_days))))
+        : DEFAULT_MARKETPLACE_CONFIG.default_trial_initial_days,
+    trial_extended_threshold_days:
+      parsed.trial_extended_threshold_days !== undefined && Number.isFinite(Number(parsed.trial_extended_threshold_days))
+        ? Math.min(365, Math.max(1, Math.round(Number(parsed.trial_extended_threshold_days))))
+        : DEFAULT_MARKETPLACE_CONFIG.trial_extended_threshold_days,
+    trial_extended_product_limit:
+      parsed.trial_extended_product_limit !== undefined && Number.isFinite(Number(parsed.trial_extended_product_limit))
+        ? Math.min(5000, Math.max(1, Math.round(Number(parsed.trial_extended_product_limit))))
+        : DEFAULT_MARKETPLACE_CONFIG.trial_extended_product_limit,
+    trial_extended_max_images:
+      parsed.trial_extended_max_images !== undefined && Number.isFinite(Number(parsed.trial_extended_max_images))
+        ? Math.min(10, Math.max(1, Math.round(Number(parsed.trial_extended_max_images))))
+        : DEFAULT_MARKETPLACE_CONFIG.trial_extended_max_images,
+    default_active_product_limit:
+      parsed.default_active_product_limit !== undefined && Number.isFinite(Number(parsed.default_active_product_limit)) && Number(parsed.default_active_product_limit) >= 0
+        ? Math.min(10000, Math.round(Number(parsed.default_active_product_limit)))
+        : DEFAULT_MARKETPLACE_CONFIG.default_active_product_limit,
+    default_active_max_images:
+      parsed.default_active_max_images !== undefined && Number.isFinite(Number(parsed.default_active_max_images))
+        ? Math.min(10, Math.max(1, Math.round(Number(parsed.default_active_max_images))))
+        : DEFAULT_MARKETPLACE_CONFIG.default_active_max_images,
+    promo_max_cap_days:
+      parsed.promo_max_cap_days !== undefined && Number.isFinite(Number(parsed.promo_max_cap_days))
+        ? Math.min(365, Math.max(7, Math.round(Number(parsed.promo_max_cap_days))))
+        : DEFAULT_MARKETPLACE_CONFIG.promo_max_cap_days,
+    auto_provision_default_shop_on_register:
+      typeof parsed.auto_provision_default_shop_on_register === 'boolean'
+        ? parsed.auto_provision_default_shop_on_register
+        : DEFAULT_MARKETPLACE_CONFIG.auto_provision_default_shop_on_register,
+    promo_auto_approve_enabled:
+      typeof parsed.promo_auto_approve_enabled === 'boolean'
+        ? parsed.promo_auto_approve_enabled
+        : DEFAULT_MARKETPLACE_CONFIG.promo_auto_approve_enabled,
+    promo_daily_submit_limit:
+      parsed.promo_daily_submit_limit !== undefined && Number.isFinite(Number(parsed.promo_daily_submit_limit))
+        ? Math.min(50, Math.max(1, Math.round(Number(parsed.promo_daily_submit_limit))))
+        : DEFAULT_MARKETPLACE_CONFIG.promo_daily_submit_limit,
+    promo_min_pass_score:
+      parsed.promo_min_pass_score !== undefined && Number.isFinite(Number(parsed.promo_min_pass_score))
+        ? Math.min(95, Math.max(10, Math.round(Number(parsed.promo_min_pass_score))))
+        : DEFAULT_MARKETPLACE_CONFIG.promo_min_pass_score,
+    promo_audit_hours:
+      parsed.promo_audit_hours !== undefined && Number.isFinite(Number(parsed.promo_audit_hours))
+        ? Math.min(720, Math.max(1, Math.round(Number(parsed.promo_audit_hours))))
+        : DEFAULT_MARKETPLACE_CONFIG.promo_audit_hours,
+    promo_max_strikes:
+      parsed.promo_max_strikes !== undefined && Number.isFinite(Number(parsed.promo_max_strikes))
+        ? Math.min(20, Math.max(1, Math.round(Number(parsed.promo_max_strikes))))
+        : DEFAULT_MARKETPLACE_CONFIG.promo_max_strikes,
+    promo_max_shops_per_author:
+      parsed.promo_max_shops_per_author !== undefined && Number.isFinite(Number(parsed.promo_max_shops_per_author))
+        ? Math.min(20, Math.max(1, Math.round(Number(parsed.promo_max_shops_per_author))))
+        : DEFAULT_MARKETPLACE_CONFIG.promo_max_shops_per_author,
+    promo_tier_days: sanitizePromoTierDays(parsed.promo_tier_days, DEFAULT_MARKETPLACE_CONFIG.promo_tier_days),
     batch_freeze_error_rate: typeof parsed.batch_freeze_error_rate === 'number'
       ? parsed.batch_freeze_error_rate
       : (parseFloat(parsed.batch_freeze_error_rate) || DEFAULT_MARKETPLACE_CONFIG.batch_freeze_error_rate),

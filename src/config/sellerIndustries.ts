@@ -253,8 +253,13 @@ export function isSafeMediaItemUrl(raw: unknown): string | null {
 
 export function sanitizeProductImagesList(
   rawImages: unknown,
-  fallbackCoverUrl?: string | null
+  fallbackCoverUrl?: string | null,
+  maxImages: number = MAX_PRODUCT_IMAGES
 ): { ok: boolean; images: string[]; error?: string; code?: string } {
+  const effectiveMax = Math.max(
+    1,
+    Math.min(MAX_PRODUCT_IMAGES, Math.round(Number(maxImages) || MAX_PRODUCT_IMAGES))
+  );
   let arr: unknown[] = [];
   if (Array.isArray(rawImages)) {
     arr = rawImages;
@@ -267,12 +272,20 @@ export function sanitizeProductImagesList(
     }
   }
 
-  if (arr.length > MAX_PRODUCT_IMAGES) {
+  if (arr.length > effectiveMax) {
+    if (effectiveMax >= MAX_PRODUCT_IMAGES) {
+      return {
+        ok: false,
+        images: [],
+        error: `Mỗi sản phẩm chỉ được đăng tối đa ${MAX_PRODUCT_IMAGES} ảnh (hiện gửi ${arr.length} ảnh).`,
+        code: 'MAX_10_IMAGES_EXCEEDED',
+      };
+    }
     return {
       ok: false,
       images: [],
-      error: `Mỗi sản phẩm chỉ được đăng tối đa ${MAX_PRODUCT_IMAGES} ảnh (hiện gửi ${arr.length} ảnh).`,
-      code: 'MAX_10_IMAGES_EXCEEDED',
+      error: `Mỗi sản phẩm hiện chỉ được đăng tối đa ${effectiveMax} ảnh theo hạn mức gian hàng (hiện gửi ${arr.length} ảnh).`,
+      code: 'MAX_IMAGES_EXCEEDED',
     };
   }
 
@@ -289,7 +302,7 @@ export function sanitizeProductImagesList(
     if (fb) dedup.push(fb);
   }
 
-  return { ok: true, images: dedup.slice(0, MAX_PRODUCT_IMAGES) };
+  return { ok: true, images: dedup.slice(0, effectiveMax) };
 }
 
 export interface ProductSpecItem {

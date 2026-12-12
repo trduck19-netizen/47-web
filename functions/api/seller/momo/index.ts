@@ -12,6 +12,7 @@ import {
   ensureSellerMomoSchema,
   evaluateSellerMomoEligibility,
 } from '../../../services/seller_momo_service';
+import { activateDormantSellerClockIfNeeded, enforceSellerNotExpired } from '../../../services/seller_lifecycle_service';
 
 interface Env {
   DB: D1Database;
@@ -138,6 +139,24 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     const body = (await request.json().catch(() => ({}))) as any;
     const sellerId = storeAuth.seller.id;
+    const expCheck = await enforceSellerNotExpired(env.DB, storeAuth.seller, env);
+    if (!expCheck.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: expCheck.code || 'SELLER_TRIAL_EXPIRED',
+          error: expCheck.error || 'Gian hàng đã hết hạn sử dụng. Vui lòng gia hạn để cấu hình MoMo.',
+          error_en: expCheck.error_en,
+        }),
+        { status: expCheck.httpStatus || 403, headers: CORS_HEADERS }
+      );
+    }
+    if (storeAuth.seller.status === 'SUSPENDED' || storeAuth.seller.status === 'REJECTED') {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Gian hàng đang bị khóa hoặc bị từ chối.' }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
     const nowIso = new Date().toISOString();
 
     const existing = await env.DB.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1')
@@ -254,6 +273,10 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         connectionVerified
       )
       .run();
+
+    if (isActive || Boolean(partnerCode && accessKeyEncrypted && secretKeyEncrypted)) {
+      await activateDormantSellerClockIfNeeded(env.DB, sellerId, 'MOMO_CONFIGURED').catch(() => {});
+    }
 
     const [updatedCfg, mConfig] = await Promise.all([
       env.DB.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1')

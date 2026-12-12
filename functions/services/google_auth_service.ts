@@ -5,6 +5,7 @@
  */
 
 import { createSignedToken } from './auth_service';
+import { provisionDefaultSellerForNewMember } from './seller_lifecycle_service';
 
 export interface GoogleTokenPayload {
   sub: string;
@@ -354,6 +355,14 @@ export async function authenticateWithGoogle(
       code: 'ACCOUNT_BANNED',
     };
   }
+
+  // Best-effort auto-provision DORMANT default shop for new Google member
+  await provisionDefaultSellerForNewMember(db, {
+    memberId: userId,
+    username,
+    displayName,
+    email: cleanEmail,
+  }).catch(() => {});
 
   return {
     success: true,

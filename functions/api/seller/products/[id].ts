@@ -6,6 +6,11 @@ import { evaluateDigitalWatchRules } from '../../../services/digital_watch_servi
 import { bumpCatalogEpoch } from '../../../services/cache_service';
 import { validateProductBillingConfig } from '../../../services/billing_service';
 import {
+  activateDormantSellerClockIfNeeded,
+  enforceSellerNotExpired,
+  resolveSellerEffectiveQuotas,
+} from '../../../services/seller_lifecycle_service';
+import {
   checkProductTextAgainstScamReports,
   evaluateSellerProductWithAi,
   recordDeterministicRejectIfNeeded,
@@ -13,6 +18,7 @@ import {
   runDeterministicProductRules,
 } from '../../../services/gemini_ai_service';
 import {
+  MAX_PRODUCT_IMAGES,
   getSellerIndustryById,
   parseSafeJsonArray,
   sanitizeProductImagesList,
@@ -122,6 +128,20 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     const productId = params.id as string;
     const sellerId = storeAuth.seller.id;
+
+    const expCheck = await enforceSellerNotExpired(env.DB, storeAuth.seller, env);
+    if (!expCheck.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: expCheck.code || 'SELLER_TRIAL_EXPIRED',
+          error: expCheck.error || 'Gian hàng đã hết hạn sử dụng. Vui lòng gia hạn trước khi chỉnh sửa sản phẩm.',
+          error_en: expCheck.error_en,
+        }),
+        { status: expCheck.httpStatus || 403, headers: CORS_HEADERS }
+      );
+    }
+
     const body = (await request.json().catch(() => ({}))) as any;
 
     const product = await env.DB
@@ -178,6 +198,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     let newStatus = product.status;
     let newPrice = product.price_core;
+    const marketplaceConfig = await getMarketplaceConfig(env.DB);
+    const effectiveQuotas = resolveSellerEffectiveQuotas(storeAuth.seller, 0, marketplaceConfig);
 
     if (body.price_core !== undefined) {
       const parsedPrice = parseInt(body.price_core, 10);
@@ -187,13 +209,13 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           { status: 400, headers: CORS_HEADERS }
         );
       }
-      const marketplaceConfig = await getMarketplaceConfig(env.DB);
-      const maxOrderPrice =
-        product.trial_order_max !== null && product.trial_order_max !== undefined
-          ? Number(product.trial_order_max)
-          : marketplaceConfig.default_trial_order_max;
+      const maxOrderPrice = effectiveQuotas.max_order_price_core;
 
-      if (product.seller_status === 'TRIAL' && parsedPrice > maxOrderPrice) {
+      if (
+        (product.seller_status === 'TRIAL' || product.seller_status === 'DORMANT') &&
+        maxOrderPrice > 0 &&
+        parsedPrice > maxOrderPrice
+      ) {
         return new Response(
           JSON.stringify({
             success: false,
@@ -211,9 +233,16 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     let nextImagesJson: string | null = product.images_json || null;
     let nextCoverUrl: string = product.cover_url;
     if (body.images !== undefined || body.images_json !== undefined || body.cover_url !== undefined) {
+      const oldImgs = parseSafeJsonArray<string>(product.images_json).filter((u) => typeof u === 'string' && u.trim());
+      const oldImgCount = oldImgs.length > 0 ? oldImgs.length : product.cover_url ? 1 : 0;
+      const allowedMaxImagesOnEdit = Math.min(
+        MAX_PRODUCT_IMAGES,
+        Math.max(effectiveQuotas.max_images_per_product, oldImgCount)
+      );
       const check = sanitizeProductImagesList(
         body.images !== undefined ? body.images : body.images_json,
-        body.cover_url || product.cover_url
+        body.cover_url || product.cover_url,
+        allowedMaxImagesOnEdit
       );
       if (!check.ok) {
         return new Response(
@@ -417,6 +446,10 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       )
       .run();
 
+    if (String(product.seller_status || '').toUpperCase().trim() === 'DORMANT') {
+      await activateDormantSellerClockIfNeeded(env.DB, sellerId, 'PRODUCT_EDIT').catch(() => {});
+    }
+
     if (nextShopCategory) {
       const sRow = await env.DB
         .prepare('SELECT shop_categories_json FROM sellers WHERE id = ? LIMIT 1')
@@ -582,6 +615,20 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
 
     const productId = params.id as string;
     const sellerId = storeAuth.seller.id;
+
+    const expCheck = await enforceSellerNotExpired(env.DB, storeAuth.seller, env);
+    if (!expCheck.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: expCheck.code || 'SELLER_TRIAL_EXPIRED',
+          error: expCheck.error || 'Gian hàng đã hết hạn sử dụng. Vui lòng gia hạn để tiếp tục thao tác.',
+          error_en: expCheck.error_en,
+        }),
+        { status: expCheck.httpStatus || 403, headers: CORS_HEADERS }
+      );
+    }
+
     const body = (await request.json().catch(() => ({}))) as any;
 
     const product = await env.DB

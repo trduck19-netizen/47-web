@@ -13,6 +13,7 @@ import {
   normalizePaymentPrefix,
 } from '../../../services/seller_sepay_service';
 import { invalidateCatalogEdgeCache } from '../../../services/cache_service';
+import { activateDormantSellerClockIfNeeded, enforceSellerNotExpired } from '../../../services/seller_lifecycle_service';
 import { enqueueScamRiskJob, syncSellerPaymentIdentifiersAndAssess } from '../../../services/scam_risk_service';
 
 interface Env {
@@ -151,9 +152,21 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
     const seller = storeAuth.seller;
-    if (seller.status !== 'ACTIVE' && seller.status !== 'TRIAL') {
+    const expCheck = await enforceSellerNotExpired(env.DB, seller, env);
+    if (!expCheck.allowed) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Gian hàng cần ở trạng thái đang hoạt động (TRIAL hoặc ACTIVE) để cấu hình SePay riêng.' }),
+        JSON.stringify({
+          success: false,
+          code: expCheck.code || 'SELLER_TRIAL_EXPIRED',
+          error: expCheck.error || 'Gian hàng đã hết hạn sử dụng. Vui lòng gia hạn để cấu hình cổng thanh toán.',
+          error_en: expCheck.error_en,
+        }),
+        { status: expCheck.httpStatus || 403, headers: CORS_HEADERS }
+      );
+    }
+    if (seller.status !== 'ACTIVE' && seller.status !== 'TRIAL' && seller.status !== 'DORMANT') {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Gian hàng cần ở trạng thái đang hoạt động (DORMANT, TRIAL hoặc ACTIVE) để cấu hình SePay riêng.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -303,6 +316,10 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         nowIso
       )
       .run();
+
+    if (isEnabled === 1 || Boolean(bankName && accountNumber)) {
+      await activateDormantSellerClockIfNeeded(env.DB, seller.id, 'SEPAY_CONFIGURED').catch(() => {});
+    }
 
     await invalidateCatalogEdgeCache(context as any, request, env as any).catch(() => {});
 

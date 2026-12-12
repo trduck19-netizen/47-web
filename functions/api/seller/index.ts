@@ -9,6 +9,14 @@ import {
 import { verifyStoreApiAccess } from '../../services/store_api_service';
 import { parseUserAiWalletPermissions } from '../../services/user_ai_api_service';
 import { bumpCatalogEpoch } from '../../services/cache_service';
+import {
+  activateDormantSellerClockIfNeeded,
+  buildSellerLifecycleSummary,
+  enforceSellerNotExpired,
+  getSellersColumnsSafe,
+  hasLifecycle0089Columns,
+  resolveSellerEffectiveQuotas,
+} from '../../services/seller_lifecycle_service';
 import { SELLER_INITIAL_REPUTATION } from '../../services/trust_service';
 import { enqueueScamRiskJob, syncSellerPaymentIdentifiersAndAssess } from '../../services/scam_risk_service';
 import {
@@ -90,8 +98,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const seller = storeAuth.seller;
+    let seller: any = storeAuth.seller;
     const subRole = storeAuth.role || 'OWNER';
+
+    const expCheck = await enforceSellerNotExpired(env.DB, seller, env).catch(() => null);
+    if (expCheck?.flipped) {
+      const refreshedSeller = await env.DB
+        .prepare('SELECT * FROM sellers WHERE id = ? LIMIT 1')
+        .bind(seller.id)
+        .first<any>()
+        .catch(() => null);
+      if (refreshedSeller) seller = refreshedSeller;
+    }
 
     // Thống kê nhanh (§4) — gom vào 1 lượt song song/batch thay cho 5-7 RTT tuần tự
     const stmtTodayRev = env.DB
@@ -212,11 +230,17 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       }),
     };
 
+    const totalProductsCount = Number(totalProducts?.count || 0);
+    const effectiveQuotas = resolveSellerEffectiveQuotas(seller, totalProductsCount, mConfig);
+    const lifecycle = buildSellerLifecycleSummary(seller, mConfig);
+
     return new Response(
       JSON.stringify({
         success: true,
         has_seller: true,
         seller: enrichedSeller,
+        effective_quotas: effectiveQuotas,
+        lifecycle,
         is_subaccount: subRole !== 'OWNER',
         sub_role: subRole,
         portal_config: portalConfig,
@@ -233,7 +257,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           month_revenue_core: canViewWallet ? monthRevenue?.total || 0 : null,
           reported_orders_count: reportedOrdersCount?.count || 0,
           low_stock_products_count: lowStockCount?.count || 0,
-          total_products: totalProducts?.count || 0,
+          total_products: totalProductsCount,
           pending_balance_core: canViewWallet ? seller.pending_balance_core || 0 : null,
           reputation_score: seller.reputation_score ?? SELLER_INITIAL_REPUTATION,
         },
@@ -308,15 +332,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const cleanRefund = refund_policy ? String(refund_policy).trim() : null;
 
     // 1. P1-10 (H2-3): Kiểm tra 1 shop / 1 member (gồm cả bản ghi đã xóa mềm / SUSPENDED)
-    // Chỉ cho phép nộp lại khi hồ sơ trước ở trạng thái REJECTED chưa xóa mềm; mọi trạng thái khác trả 403.
+    // Cho phép nộp lại khi hồ sơ trước ở trạng thái REJECTED chưa xóa mềm, hoặc nâng cấp gian hàng mặc định DORMANT tại chỗ; mọi trạng thái khác trả 403.
     const existingOwnShop = await env.DB
       .prepare('SELECT id, status, reject_reason, deleted_at FROM sellers WHERE owner_member_id = ? LIMIT 1')
       .bind(member.id)
       .first<any>();
 
+    const ownStatus = existingOwnShop ? String(existingOwnShop.status || '').toUpperCase() : '';
+    const isDormantUpgrade = Boolean(existingOwnShop && !existingOwnShop.deleted_at && ownStatus === 'DORMANT');
+
     if (existingOwnShop) {
-      const ownStatus = String(existingOwnShop.status || '').toUpperCase();
-      if (existingOwnShop.deleted_at || ownStatus !== 'REJECTED') {
+      if (existingOwnShop.deleted_at || (ownStatus !== 'REJECTED' && ownStatus !== 'DORMANT')) {
         const reasonMsg =
           ownStatus === 'PENDING'
             ? 'Hồ sơ gian hàng của bạn đang chờ quản trị viên duyệt.'
@@ -398,14 +424,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    const isFirstTimeRegistration = !existingOwnShop;
+    const isFirstTimeRegistration = !existingOwnShop || isDormantUpgrade;
+    const sellerCols = await getSellersColumnsSafe(env.DB);
+    const has0089Cols = hasLifecycle0089Columns(sellerCols);
     const sellerId = existingOwnShop?.id || `sel_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
     const bankAccountKey = cleanBankAccount || '';
 
     // P1-10 (H2-3) & P2-2 (H2-4): Atomic db.batch() with entry/exit bad_invariant guards
     // (KNOWN_ISSUES §1.A.3) blocking concurrent duplicate owner_member_id, slug, name, or active bank_account,
-    // and clearing stale approval_mode / auto_approved_* metadata on REJECTED resubmission.
+    // and clearing stale approval_mode / auto_approved_* metadata on REJECTED/DORMANT upgrade/resubmission.
+    const lifecycleResetSql = has0089Cols
+      ? ', is_auto_provisioned = 0, trial_clock_started_at = NULL, expires_at = NULL'
+      : '';
     const registrationBatch: D1PreparedStatement[] = existingOwnShop
       ? [
           env.DB
@@ -413,7 +444,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               `SELECT CASE
                  WHEN EXISTS (
                    SELECT 1 FROM sellers
-                   WHERE id = ? AND owner_member_id = ? AND status = 'REJECTED' AND deleted_at IS NULL
+                   WHERE id = ? AND owner_member_id = ? AND status IN ('REJECTED', 'DORMANT') AND deleted_at IS NULL
                  )
                  AND NOT EXISTS (SELECT 1 FROM sellers WHERE slug = ? AND id != ?)
                  AND NOT EXISTS (SELECT 1 FROM sellers WHERE LOWER(TRIM(name)) = LOWER(?) AND deleted_at IS NULL AND id != ?)
@@ -446,9 +477,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                    auto_approved_at = NULL,
                    auto_approved_risk_score = NULL,
                    reject_reason = NULL,
-                   request_info_note = NULL,
+                   request_info_note = NULL${lifecycleResetSql},
                    updated_at = ?
-               WHERE id = ? AND owner_member_id = ? AND status = 'REJECTED' AND deleted_at IS NULL`
+               WHERE id = ? AND owner_member_id = ? AND status IN ('REJECTED', 'DORMANT') AND deleted_at IS NULL`
             )
             .bind(
               cleanName,
@@ -616,29 +647,66 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         const targetStatus: 'TRIAL' | 'ACTIVE' =
           marketplaceCfg.auto_approve_seller_target_status === 'ACTIVE' ? 'ACTIVE' : 'TRIAL';
         const approvedNowIso = new Date().toISOString();
+        const trialExpiryIso = new Date(
+          Date.now() + Math.max(1, Number(marketplaceCfg.default_trial_initial_days || 7)) * 86400 * 1000
+        ).toISOString();
         const riskScoreVal = Number(assessment!.risk_score);
         const autoRes = await env.DB
-          .prepare(`
-            UPDATE sellers
-            SET status = ?,
-                approval_mode = 'AUTO',
-                auto_approved_at = ?,
-                auto_approved_risk_score = ?,
-                trial_product_limit = CASE WHEN ? = 'TRIAL' THEN ? ELSE trial_product_limit END,
-                trial_order_max = CASE WHEN ? = 'TRIAL' THEN ? ELSE trial_order_max END,
-                updated_at = ?
-            WHERE id = ? AND status = 'PENDING' AND deleted_at IS NULL
-          `)
+          .prepare(
+            has0089Cols
+              ? `
+                UPDATE sellers
+                SET status = ?,
+                    approval_mode = 'AUTO',
+                    auto_approved_at = ?,
+                    auto_approved_risk_score = ?,
+                    trial_product_limit = CASE WHEN ? = 'TRIAL' THEN ? ELSE trial_product_limit END,
+                    trial_order_max = CASE WHEN ? = 'TRIAL' THEN ? ELSE trial_order_max END,
+                    trial_clock_started_at = CASE WHEN ? = 'TRIAL' THEN COALESCE(trial_clock_started_at, ?) ELSE trial_clock_started_at END,
+                    expires_at = CASE WHEN ? = 'TRIAL' THEN COALESCE(expires_at, ?) ELSE NULL END,
+                    updated_at = ?
+                WHERE id = ? AND status = 'PENDING' AND deleted_at IS NULL
+              `
+              : `
+                UPDATE sellers
+                SET status = ?,
+                    approval_mode = 'AUTO',
+                    auto_approved_at = ?,
+                    auto_approved_risk_score = ?,
+                    trial_product_limit = CASE WHEN ? = 'TRIAL' THEN ? ELSE trial_product_limit END,
+                    trial_order_max = CASE WHEN ? = 'TRIAL' THEN ? ELSE trial_order_max END,
+                    updated_at = ?
+                WHERE id = ? AND status = 'PENDING' AND deleted_at IS NULL
+              `
+          )
           .bind(
-            targetStatus,
-            approvedNowIso,
-            riskScoreVal,
-            targetStatus,
-            marketplaceCfg.default_trial_product_limit,
-            targetStatus,
-            marketplaceCfg.default_trial_order_max,
-            approvedNowIso,
-            sellerId
+            ...(has0089Cols
+              ? [
+                  targetStatus,
+                  approvedNowIso,
+                  riskScoreVal,
+                  targetStatus,
+                  marketplaceCfg.default_trial_product_limit,
+                  targetStatus,
+                  marketplaceCfg.default_trial_order_max,
+                  targetStatus,
+                  approvedNowIso,
+                  targetStatus,
+                  trialExpiryIso,
+                  approvedNowIso,
+                  sellerId,
+                ]
+              : [
+                  targetStatus,
+                  approvedNowIso,
+                  riskScoreVal,
+                  targetStatus,
+                  marketplaceCfg.default_trial_product_limit,
+                  targetStatus,
+                  marketplaceCfg.default_trial_order_max,
+                  approvedNowIso,
+                  sellerId,
+                ])
           )
           .run();
 
@@ -960,11 +1028,24 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const bankInfoProvided =
+      reqBankAcctTrim.length > 0 ||
+      reqBankNameTrim.length > 0 ||
+      (bank_account_name !== undefined && String(bank_account_name || '').trim().length > 0);
+    if (bankInfoProvided && String(seller.status || '').toUpperCase().trim() === 'DORMANT') {
+      await activateDormantSellerClockIfNeeded(env.DB, seller.id, 'BANK_INFO_ADDED').catch(() => {});
+    }
+
     await bumpCatalogEpoch(env.DB).catch(() => {});
 
-    const [updatedSeller, mConfig] = await Promise.all([
+    const [updatedSeller, mConfig, prodCountRow] = await Promise.all([
       env.DB.prepare('SELECT * FROM sellers WHERE id = ? LIMIT 1').bind(seller.id).first<any>().catch(() => null),
       getMarketplaceConfig(env.DB),
+      env.DB
+        .prepare('SELECT COUNT(*) AS count FROM seller_products WHERE seller_id = ? AND deleted_at IS NULL')
+        .bind(seller.id)
+        .first<{ count: number }>()
+        .catch(() => ({ count: 0 })),
     ]);
     const holidayAdminGate = evaluateAdminHolidayGate(mConfig);
     const mergedSeller = updatedSeller || seller;
@@ -1010,6 +1091,12 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           ? 'Đã cập nhật thông tin nhưng gian hàng tạm chuyển Chờ duyệt để kiểm tra an toàn thanh toán.'
           : 'Đã cập nhật thông tin và giao diện gian hàng thành công.',
         seller: enrichedUpdatedSeller,
+        effective_quotas: resolveSellerEffectiveQuotas(
+          mergedSeller,
+          Number(prodCountRow?.count || 0),
+          mConfig
+        ),
+        lifecycle: buildSellerLifecycleSummary(mergedSeller, mConfig),
         holiday_admin_gate: holidayAdminGate,
         scam_risk: riskSync?.assessment
           ? {

@@ -25,6 +25,7 @@ import {
   recordPlatformVoucherSubsidy,
 } from '../../services/voucher_helper';
 import { resolveServerEnforcedShippingFee } from '../../services/shipping_carrier_service';
+import { enforceSellerNotExpired } from '../../services/seller_lifecycle_service';
 import { enforceUserApiPaymentGuard, parseUserAiWalletPermissions } from '../../services/user_ai_api_service';
 
 interface Env {
@@ -94,6 +95,28 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({ success: false, error: 'Sản phẩm hiện chưa được mở bán.' }),
         { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const sellerExpCheck = await enforceSellerNotExpired(
+      env.DB,
+      {
+        id: product.seller_id,
+        name: product.seller_name,
+        owner_member_id: product.owner_member_id,
+        status: product.seller_status,
+      },
+      env
+    );
+    if (!sellerExpCheck.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: sellerExpCheck.code || 'SELLER_TRIAL_EXPIRED',
+          error: sellerExpCheck.error || 'Gian hàng này đã hết hạn sử dụng.',
+          error_en: sellerExpCheck.error_en,
+        }),
+        { status: sellerExpCheck.httpStatus || 403, headers: CORS_HEADERS }
       );
     }
 
@@ -223,6 +246,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const supSellerRow = origProd.seller_id
         ? await env.DB.prepare('SELECT * FROM sellers WHERE id = ? LIMIT 1').bind(origProd.seller_id).first<any>()
         : null;
+      if (supSellerRow && !supSellerRow.deleted_at) {
+        const supExpCheck = await enforceSellerNotExpired(env.DB, supSellerRow, env);
+        if (!supExpCheck.allowed) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: supExpCheck.code || 'SELLER_TRIAL_EXPIRED',
+              error: 'Gian hàng Nhà Cung Cấp đã hết hạn sử dụng.',
+              error_en: supExpCheck.error_en,
+            }),
+            { status: supExpCheck.httpStatus || 403, headers: CORS_HEADERS }
+          );
+        }
+      }
       if (
         !supSellerRow ||
         supSellerRow.deleted_at ||

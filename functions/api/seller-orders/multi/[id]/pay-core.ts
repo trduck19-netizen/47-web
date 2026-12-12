@@ -14,6 +14,7 @@ import {
   releasePlatformVoucherAtomic,
 } from '../../../../services/voucher_helper';
 import { creditOrderSponsoredAttribution, logSponsoredRoasSyncError } from '../../../../services/sponsored_slots_service';
+import { enforceSellerNotExpired } from '../../../../services/seller_lifecycle_service';
 import { enforceUserApiPaymentGuard, parseUserAiWalletPermissions } from '../../../../services/user_ai_api_service';
 
 interface Env {
@@ -468,6 +469,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       sellerCols.has('status') ? 's.status AS seller_status' : "'ACTIVE' AS seller_status",
       sellerCols.has('deleted_at') ? 's.deleted_at AS seller_deleted_at' : 'NULL AS seller_deleted_at',
       sellerCols.has('is_vacation') ? 'COALESCE(s.is_vacation, 0) AS seller_is_vacation' : '0 AS seller_is_vacation',
+      sellerCols.has('expires_at') ? 's.expires_at AS seller_expires_at' : 'NULL AS seller_expires_at',
     ].join(', ');
     const childProductColsSql = [
       `${warrantyExpr} AS warranty_hours`,
@@ -1309,6 +1311,30 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
 
       const sellerStatus = String(co.seller_status || 'ACTIVE').toUpperCase();
+      if (!co.seller_deleted_at) {
+        const expCheck = await enforceSellerNotExpired(
+          env.DB,
+          {
+            id: co.seller_id,
+            name: co.seller_name,
+            owner_member_id: co.owner_member_id,
+            status: sellerStatus,
+            expires_at: co.seller_expires_at,
+          },
+          env
+        );
+        if (!expCheck.allowed) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: expCheck.code || 'SELLER_TRIAL_EXPIRED',
+              error: expCheck.error || `Gian hàng "${co.seller_name || co.seller_id}" đã hết hạn sử dụng.`,
+              error_en: expCheck.error_en,
+            }),
+            { status: expCheck.httpStatus || 403, headers: CORS_HEADERS }
+          );
+        }
+      }
       if (co.seller_deleted_at || (sellerStatus !== 'ACTIVE' && sellerStatus !== 'TRIAL') || Number(co.seller_is_vacation || 0) === 1) {
         return new Response(
           JSON.stringify({
