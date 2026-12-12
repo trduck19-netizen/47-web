@@ -1,6 +1,7 @@
 import { verifyMemberAuth } from '../../../../services/mission_service';
 import { enforceUserApiPaymentGuard } from '../../../../services/user_ai_api_service';
 import { checkAndExpireSellerOrdersD1 } from '../../../../services/d1_service';
+import { hasOrderGatewayPayeeColumn } from '../../../../services/seller_gateway_shared';
 import {
   SellerSepayConfigError,
   SellerSepayConfigRow,
@@ -93,13 +94,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const hasPayeeCol = await hasOrderGatewayPayeeColumn(env.DB);
+    const payeeSelectExpr = hasPayeeCol ? 'COALESCE(gateway_payee_seller_id, seller_id)' : 'seller_id';
     const pendingRes = await env.DB.prepare(`
-      SELECT DISTINCT seller_id, shop_qr_group_code, order_code
+      SELECT DISTINCT ${payeeSelectExpr} AS payee_seller_id, shop_qr_group_code, order_code
       FROM seller_orders
       WHERE parent_order_id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
     `)
       .bind(parentOrder.id)
-      .all<{ seller_id: string; shop_qr_group_code: string | null; order_code: string }>();
+      .all<{ payee_seller_id: string; shop_qr_group_code: string | null; order_code: string }>();
 
     const pendingRows = pendingRes?.results || [];
     if (pendingRows.length === 0) {
@@ -111,10 +114,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const bySeller = new Map<string, string[]>();
     for (const r of pendingRows) {
-      const list = bySeller.get(r.seller_id) || [];
+      const payeeSellerId = String(r.payee_seller_id || '').trim();
+      if (!payeeSellerId) continue;
+      const list = bySeller.get(payeeSellerId) || [];
       if (r.shop_qr_group_code) list.push(r.shop_qr_group_code.toUpperCase());
       if (r.order_code) list.push(r.order_code.toUpperCase());
-      bySeller.set(r.seller_id, list);
+      bySeller.set(payeeSellerId, list);
     }
 
     let settledAny = false;
@@ -122,9 +127,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     let checkedSellers = 0;
     const details: any[] = [];
 
-    for (const [sellerId, codes] of bySeller.entries()) {
+    for (const [payeeSellerId, codes] of bySeller.entries()) {
       const cfg = await env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
-        .bind(sellerId)
+        .bind(payeeSellerId)
         .first<SellerSepayConfigRow>();
       if (!cfg || !cfg.api_token_encrypted || Number(cfg.admin_locked) === 1) {
         continue;
@@ -148,7 +153,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         if (!isMatch) continue;
 
         const settle = await settleDirectSepayTransfer(env.DB, env, cfg, {
-          sellerId,
+          sellerId: payeeSellerId,
           sepayTxId: tx.id,
           gateway: tx.gateway,
           accountNumber: tx.accountNumber,

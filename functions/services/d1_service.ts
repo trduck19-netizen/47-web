@@ -1,6 +1,7 @@
 import fallbackGiveawaysData from '../../src/data/giveaways.json';
 import { recordEscrowHold } from './escrow_service';
 import { bumpCatalogEpoch } from './cache_service';
+import { computeDirectAffiliateSplit } from './seller_affiliate_service';
 import { releasePlatformVoucherAtomic, releaseSellerVoucherRedemptionsByOrder } from './voucher_helper';
 import {
   evaluateAdminHolidayGate,
@@ -8298,10 +8299,13 @@ export async function loadAllStoreProductsD1(
         const discPct = Math.min(90, Math.max(0, Number(orig?.resell_discount_pct || 0)));
         const commPct = Math.min(90, Math.max(0, Number(orig?.resell_commission_pct || 0)));
         const wholesaleNeeded = Math.max(0, Math.round(basePrice * (1 - discPct / 100) * (1 - commPct / 100)));
-        const supplierPayoutVnd = Math.max(
-          0,
-          basePrice - Math.round(basePrice * (discPct / 100)) - Math.round(basePrice * (commPct / 100))
-        );
+        const wholesalePriceVnd = Math.max(0, Math.round(basePrice * (1 - discPct / 100)));
+        const { supplierPayoutVnd } = computeDirectAffiliateSplit({
+          sellingPriceVnd: Number(sp.price_core || 0),
+          wholesalePriceVnd,
+          commissionRatePct: commPct,
+          platformWalletEnabled: walletEnabled,
+        });
 
         if (!walletEnabled && affiliateDirectEnabled) {
           const partnership = affPartnershipMap.get(`${String(sp.origin_seller_id || '')}:${String(sp.seller_id || '')}`);

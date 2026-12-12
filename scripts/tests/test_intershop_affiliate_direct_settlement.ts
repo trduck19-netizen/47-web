@@ -172,10 +172,25 @@ async function main() {
     passThroughOnException: () => {},
   };
 
+  const sepayPollQueue: Array<{
+    id: string;
+    bank_brand_name: string;
+    account_number: string;
+    amount_in: number;
+    transaction_content: string;
+  }> = [];
+
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     const bodyText = typeof init?.body === 'string' ? init.body : '';
+
+    if (urlStr.includes('my.sepay.vn/userapi/transactions/list')) {
+      return new Response(JSON.stringify({ transactions: [...sepayPollQueue] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
 
     if (urlStr.includes('test-payment.momo.vn/v2/gateway/api/create')) {
       const parsed = JSON.parse(bodyText || '{}');
@@ -468,7 +483,7 @@ async function main() {
           )
         `)
         .run();
-      await seedVaultCodes(db, 'shop_81_a', 'prod_81_sup_a', 'S81A', 12);
+      await seedVaultCodes(db, 'shop_81_a', 'prod_81_sup_a', 'S81A', 18);
 
       // Shop B requests partnership -> Shop A approves -> Shop B lists prod_81_sup_a at +20% (120,000 VND)
       // Note: Shop B has ZERO gateways configured at this stage!
@@ -1456,7 +1471,200 @@ async function main() {
       }
     });
 
-    console.log(`\n🎉 Suite #81 PASSED (${passed}/7 checks)!`);
+    await step('7. Verifier regressions: verify-sepay, sepay/transactions/:txId/resolve (DELIVER_ORDER) on SUPPLIER_DIRECT & P2 wallet-flip / headroom parity', async () => {
+      // Ensure partnership is SUPPLIER_DIRECT, active, and starts with 0 open supplier debt
+      const resetPatch = await workerEntry.fetch(
+        makeJsonReq(
+          `${ORIGIN}/api/seller/affiliate/partners/${partnershipId}`,
+          'PATCH',
+          { settlement_mode: 'SUPPLIER_DIRECT', settlement_paused: false },
+          sellerAToken
+        ),
+        env,
+        workerCtx
+      );
+      assert.equal(resetPatch.status, 200);
+      assert.equal(
+        Number((rawSqlite.prepare('SELECT open_supplier_commission_owed_vnd FROM seller_affiliate_partnerships WHERE id = ?').get(partnershipId) as any).open_supplier_commission_owed_vnd),
+        0
+      );
+
+      // Save SePay API Token on Shop A only (Shop B has NO SePay API token)
+      const putSepayTokA = await sepayConfigApi.onRequestPut(
+        makeCtx(
+          makeJsonReq(
+            `${ORIGIN}/api/seller/sepay`,
+            'PUT',
+            {
+              bank_name: 'MBBank',
+              account_number: '0988000111',
+              account_holder: 'SHOP A SUPPLIER',
+              payment_prefix: 'SHA',
+              api_token: 'synthetic_sepay_api_tok_81a_0001',
+              is_enabled: true,
+            },
+            sellerAToken
+          ),
+          env
+        )
+      );
+      assert.equal(putSepayTokA.status, 200);
+
+      // 7A. verify-sepay routes to gateway_payee_seller_id = shop_81_a for SUPPLIER_DIRECT
+      const pollOrdRes = await multiApi.onRequestPost(
+        makeCtx(
+          makeJsonReq(`${ORIGIN}/api/seller-orders/multi`, 'POST', { items: [{ product_id: resellerProductId, quantity: 1 }], payment_preference: 'QR' }, buyerToken),
+          env
+        )
+      );
+      assert.equal(pollOrdRes.status, 200);
+      const pollOrd: any = await pollOrdRes.json();
+      const pollInit: any = await (
+        await gatewayInitApi.onRequestPost(
+          makeCtx(
+            makeJsonReq(`${ORIGIN}/api/seller-orders/multi/${pollOrd.parent_order.id}/gateway-init`, 'POST', { gateway: 'SEPAY_QR', seller_id: 'shop_81_a' }, buyerToken),
+            env,
+            { id: pollOrd.parent_order.id }
+          )
+        )
+      ).json();
+      assert.equal(pollInit.payee_seller_id, 'shop_81_a');
+
+      sepayPollQueue.length = 0;
+      sepayPollQueue.push({
+        id: 'tx_poll_81_sup_1',
+        bank_brand_name: 'MBBank',
+        account_number: '0988000111',
+        amount_in: 120000,
+        transaction_content: pollInit.qr_content,
+      });
+
+      const verifyRes = await workerEntry.fetch(
+        makeJsonReq(`${ORIGIN}/api/seller-orders/multi/${pollOrd.parent_order.id}/verify-sepay`, 'POST', {}, buyerToken),
+        env,
+        workerCtx
+      );
+      assert.equal(verifyRes.status, 200);
+      const verifyJson: any = await verifyRes.json();
+      assert.equal(verifyJson.matched, true, 'verify-sepay must match Shop A payee config for SUPPLIER_DIRECT');
+      assert.equal(verifyJson.checked_sellers, 1);
+
+      const pollChildAfter = rawSqlite.prepare('SELECT * FROM seller_orders WHERE id = ?').get(pollOrd.child_orders[0].id) as any;
+      assert.equal(pollChildAfter.status, 'PAID');
+      assert.ok(String(pollChildAfter.delivered_code || '').startsWith('S81A-CODE-'));
+      const pollSas = rawSqlite.prepare('SELECT * FROM seller_affiliate_settlements WHERE order_id = ?').get(pollChildAfter.id) as any;
+      assert.ok(pollSas, 'verify-sepay must commit seller_affiliate_settlements');
+      assert.equal(pollSas.debtor_seller_id, 'shop_81_a');
+      assert.equal(pollSas.creditor_seller_id, 'shop_81_b');
+      assert.equal(Number(pollSas.settlement_amount_vnd), 30000);
+      assert.equal(
+        Number((rawSqlite.prepare('SELECT open_supplier_commission_owed_vnd FROM seller_affiliate_partnerships WHERE id = ?').get(partnershipId) as any).open_supplier_commission_owed_vnd),
+        30000
+      );
+
+      // 7B. sepay/transactions/:txId/resolve (DELIVER_ORDER) on UNDERPAID SUPPLIER_DIRECT order
+      const exOrdRes = await multiApi.onRequestPost(
+        makeCtx(
+          makeJsonReq(`${ORIGIN}/api/seller-orders/multi`, 'POST', { items: [{ product_id: resellerProductId, quantity: 1 }], payment_preference: 'QR' }, buyerToken),
+          env
+        )
+      );
+      assert.equal(exOrdRes.status, 200);
+      const exOrd: any = await exOrdRes.json();
+      const exInit: any = await (
+        await gatewayInitApi.onRequestPost(
+          makeCtx(
+            makeJsonReq(`${ORIGIN}/api/seller-orders/multi/${exOrd.parent_order.id}/gateway-init`, 'POST', { gateway: 'SEPAY_QR', seller_id: 'shop_81_a' }, buyerToken),
+            env,
+            { id: exOrd.parent_order.id }
+          )
+        )
+      ).json();
+
+      // Underpaid SePay webhook creates UNDERPAID exception under Shop A
+      const underWh = await sellerSepayWebhookApi.onRequestPost(
+        makeCtx(
+          makeJsonReq(
+            `${ORIGIN}/api/webhooks/sepay/seller/shop_81_a`,
+            'POST',
+            {
+              id: 'tx_sepay_81_under_1',
+              gateway: 'MBBank',
+              accountNumber: '0988000111',
+              transferAmount: 90000,
+              transferType: 'in',
+              content: exInit.qr_content,
+            },
+            undefined,
+            { Authorization: `Apikey ${sepayKeyShopA}` }
+          ),
+          env,
+          { sellerId: 'shop_81_a' }
+        )
+      );
+      assert.equal(underWh.status, 200);
+      assert.equal(((await underWh.json()) as any).status, 'UNDERPAID');
+
+      const underTxRow = rawSqlite
+        .prepare("SELECT * FROM seller_sepay_transactions WHERE seller_id = 'shop_81_a' AND sepay_tx_id = 'tx_sepay_81_under_1'")
+        .get() as any;
+      assert.ok(underTxRow);
+      assert.equal(underTxRow.status, 'UNDERPAID');
+
+      // Flip platform_wallet_enabled = true mid-flight while exOrd is PENDING_PAYMENT (P2 check: direct order still settles via direct ledger!)
+      rawSqlite
+        .prepare("UPDATE system_settings SET value = json_set(value, '$.platform_wallet_enabled', json('true')) WHERE key = 'wcg_marketplace_config_v1'")
+        .run();
+
+      const resolveRes = await workerEntry.fetch(
+        makeJsonReq(
+          `${ORIGIN}/api/seller/sepay/transactions/${underTxRow.id}/resolve`,
+          'POST',
+          { action: 'DELIVER_ORDER', order_id: exOrd.child_orders[0].id, note: 'Da thu du bo sung' },
+          sellerAToken
+        ),
+        env,
+        workerCtx
+      );
+      assert.equal(resolveRes.status, 200, 'Supplier A must resolve UNDERPAID SUPPLIER_DIRECT order via payee_seller_id');
+      const resolveJson: any = await resolveRes.json();
+      assert.equal(resolveJson.status, 'RESOLVED_DELIVERED');
+
+      // Restore platform_wallet_enabled = false
+      rawSqlite
+        .prepare("UPDATE system_settings SET value = json_set(value, '$.platform_wallet_enabled', json('false')) WHERE key = 'wcg_marketplace_config_v1'")
+        .run();
+
+      const exChildAfter = rawSqlite.prepare('SELECT * FROM seller_orders WHERE id = ?').get(exOrd.child_orders[0].id) as any;
+      assert.equal(exChildAfter.status, 'PAID');
+      assert.ok(String(exChildAfter.delivered_code || '').startsWith('S81A-CODE-'), 'Must deliver origin AUTO_VAULT code from Shop A');
+      const soldCode = rawSqlite.prepare('SELECT * FROM seller_codes WHERE id = ?').get(exChildAfter.code_id) as any;
+      assert.equal(soldCode.seller_id, 'shop_81_a');
+      assert.equal(soldCode.product_id, 'prod_81_sup_a');
+      assert.equal(soldCode.status, 'SOLD');
+
+      const exSas = rawSqlite.prepare('SELECT * FROM seller_affiliate_settlements WHERE order_id = ?').get(exChildAfter.id) as any;
+      assert.ok(exSas, 'DELIVER_ORDER exception resolve must insert seller_affiliate_settlements row');
+      assert.equal(exSas.debtor_seller_id, 'shop_81_a');
+      assert.equal(exSas.creditor_seller_id, 'shop_81_b');
+      assert.equal(Number(exSas.settlement_amount_vnd), 30000);
+      assert.equal(
+        Number((rawSqlite.prepare('SELECT open_supplier_commission_owed_vnd FROM seller_affiliate_partnerships WHERE id = ?').get(partnershipId) as any).open_supplier_commission_owed_vnd),
+        60000
+      );
+
+      // 7C. P2: computeDirectAffiliateSplit parity (10% discount + 10% commission on 100,000 -> wholesale=90,000, comm=9,000, supplierPayout=81,000)
+      const splitNonZeroComm = computeDirectAffiliateSplit({
+        sellingPriceVnd: 120000,
+        wholesalePriceVnd: 90000,
+        commissionRatePct: 10,
+        platformWalletEnabled: false,
+      });
+      assert.equal(splitNonZeroComm.supplierPayoutVnd, 81000);
+      assert.equal(splitNonZeroComm.resellerPayoutVnd, 39000);
+    });
+
+    console.log(`\n🎉 Suite #81 PASSED (${passed}/8 checks)!`);
   } finally {
     globalThis.fetch = originalFetch;
     try {

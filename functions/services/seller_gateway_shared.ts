@@ -49,8 +49,11 @@ export async function resolveDirectAffiliateOrderSettlement(
   }
 
   const reservedWholesale = Math.max(0, Number(co?.affiliate_wholesale_reserved_core || 0));
-  // Core-backed affiliate orders with pre-reserved Core continue using the Core HOLD ledger path
-  if (walletEnabled || reservedWholesale > 0) {
+  const hasExplicitDirectMode =
+    co?.affiliate_settlement_mode === 'SUPPLIER_DIRECT' ||
+    co?.affiliate_settlement_mode === 'RESELLER_DIRECT';
+  // Core-backed affiliate orders (with pre-reserved Core OR without explicit direct mode while walletEnabled=true) keep Core HOLD path
+  if (reservedWholesale > 0 || (walletEnabled && !hasExplicitDirectMode)) {
     return {
       isDirectAffiliate: false,
       supplierSellerId: String(co?.supplier_seller_id || '').trim(),

@@ -1,7 +1,11 @@
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
 import { enforceUserApiPaymentGuard } from '../../../services/user_ai_api_service';
-import { decryptCode } from '../../../services/marketplace_service';
+import { decryptCode, readPlatformWalletEnabledStrict } from '../../../services/marketplace_service';
 import { ensureSellerSepaySchema } from '../../../services/seller_sepay_service';
+import {
+  hasOrderGatewayPayeeColumn,
+  resolveDirectAffiliateOrderSettlement,
+} from '../../../services/seller_gateway_shared';
 
 interface Env {
   DB: D1Database;
@@ -202,8 +206,11 @@ export const handleResolveSellerSepayTx = async (
         );
       }
 
+      const hasPayeeCol = await hasOrderGatewayPayeeColumn(env.DB);
+      const payeeOrderPredicate = hasPayeeCol ? 'COALESCE(gateway_payee_seller_id, seller_id) = ?' : 'seller_id = ?';
+
       const order = await env.DB.prepare(
-        'SELECT * FROM seller_orders WHERE id = ? AND seller_id = ? AND deleted_at IS NULL LIMIT 1'
+        `SELECT * FROM seller_orders WHERE id = ? AND ${payeeOrderPredicate} AND deleted_at IS NULL LIMIT 1`
       )
         .bind(targetOrderId, seller.id)
         .first<any>();
@@ -220,7 +227,7 @@ export const handleResolveSellerSepayTx = async (
         && Number(order.pending_manual_code) === 1
         && order.sepay_transaction_id === tx.sepay_tx_id;
       if ((tx.status === 'PENDING_MANUAL_CODE' && !isPendingManualCode)
-        || (!isPendingManualCode && ['PAID', 'COMPLETED', 'DELIVERED'].includes(order.status))) {
+        || (!isPendingManualCode && ['PAID', 'COMPLETED', 'DELIVERED', 'PROCESSING'].includes(String(order.status || '')))) {
         await resolveGuard.releaseReservation();
         return new Response(
           JSON.stringify({ success: false, error: 'Đơn hàng này đã giao mã trước đó.' }),
@@ -228,21 +235,97 @@ export const handleResolveSellerSepayTx = async (
         );
       }
 
+      const walletGateEx = await readPlatformWalletEnabledStrict(env.DB);
+      const affDirectEx =
+        order.status === 'PENDING_PAYMENT'
+          ? await resolveDirectAffiliateOrderSettlement(env.DB, order, 'DIRECT_SEPAY', walletGateEx.enabled === true)
+          : { isDirectAffiliate: false, supplierSellerId: '', partnershipId: '', settlementStatements: [] as D1PreparedStatement[] };
+
+      const buildParentSyncStmt = (parentId: string) =>
+        env.DB.prepare(`
+          UPDATE seller_parent_orders
+          SET status = CASE WHEN EXISTS (
+            SELECT 1 FROM seller_orders
+            WHERE parent_order_id = seller_parent_orders.id AND deleted_at IS NULL
+              AND status NOT IN ('PAID', 'COMPLETED', 'DELIVERED', 'PROCESSING')
+          ) THEN 'PARTIALLY_PAID' ELSE 'PAID' END,
+              updated_at = ?
+          WHERE id = ?
+        `).bind(nowIso, parentId);
+
+      const runGuardedSepayResolveBatch = async (stmts: D1PreparedStatement[]): Promise<boolean> => {
+        try {
+          await env.DB.batch(stmts);
+          return true;
+        } catch (batchErr: any) {
+          const msg = String(batchErr?.message || batchErr || '');
+          if (/malformed JSON|bad_invariant|NOT NULL constraint failed/i.test(msg)) {
+            return false;
+          }
+          throw batchErr;
+        }
+      };
+
       const isPhysical = String(order.product_type || '').toLowerCase() === 'physical';
       if (isPhysical) {
-        await env.DB.batch([
+        const physicalStmts: D1PreparedStatement[] = [
+          env.DB.prepare(`
+            SELECT CASE WHEN (
+              EXISTS (
+                SELECT 1 FROM seller_sepay_transactions
+                WHERE id = ? AND seller_id = ? AND status NOT IN ('RESOLVED_DELIVERED', 'RESOLVED_REFUNDED_BANK')
+              )
+              AND EXISTS (
+                SELECT 1 FROM seller_orders
+                WHERE id = ? AND ${payeeOrderPredicate} AND deleted_at IS NULL
+                  AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID')))
+              )
+            ) THEN 1 ELSE json('{"bad_invariant') END AS ok
+          `).bind(tx.id, seller.id, order.id, seller.id),
           env.DB.prepare(`
             UPDATE seller_orders
             SET status = 'PROCESSING', payment_method = 'QR_SEPAY', payment_channel = 'DIRECT_SEPAY',
-                sepay_transaction_id = ?, updated_at = ?
-            WHERE id = ?
-          `).bind(tx.sepay_tx_id, nowIso, order.id),
+                sepay_transaction_id = ?, pending_manual_code = 0, updated_at = ?
+            WHERE id = ? AND ${payeeOrderPredicate} AND deleted_at IS NULL
+              AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID')))
+          `).bind(tx.sepay_tx_id, nowIso, order.id, seller.id),
+          env.DB.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END AS ok`),
           env.DB.prepare(`
             UPDATE seller_sepay_transactions
             SET status = 'RESOLVED_DELIVERED', matched_order_id = ?, seller_resolution_note = ?, resolved_at = ?
-            WHERE id = ?
-          `).bind(order.id, note || 'Chủ shop đã xác nhận giao đơn vật lý bù.', nowIso, tx.id),
-        ]);
+            WHERE id = ? AND seller_id = ? AND status NOT IN ('RESOLVED_DELIVERED', 'RESOLVED_REFUNDED_BANK')
+          `).bind(order.id, note || 'Chủ shop đã xác nhận giao đơn vật lý bù.', nowIso, tx.id, seller.id),
+          ...affDirectEx.settlementStatements,
+        ];
+        if (order.parent_order_id) {
+          physicalStmts.push(buildParentSyncStmt(String(order.parent_order_id)));
+        }
+        physicalStmts.push(
+          env.DB.prepare(`
+            SELECT CASE WHEN (
+              EXISTS (
+                SELECT 1 FROM seller_sepay_transactions
+                WHERE id = ? AND seller_id = ? AND status = 'RESOLVED_DELIVERED' AND matched_order_id = ?
+              )
+              AND EXISTS (
+                SELECT 1 FROM seller_orders
+                WHERE id = ? AND ${payeeOrderPredicate} AND status = 'PROCESSING' AND COALESCE(pending_manual_code, 0) = 0
+              )
+            ) THEN 1 ELSE json('{"bad_invariant') END AS ok
+          `).bind(tx.id, seller.id, order.id, order.id, seller.id)
+        );
+        const committed = await runGuardedSepayResolveBatch(physicalStmts);
+        if (!committed) {
+          await resolveGuard.releaseReservation();
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'CONCURRENT_RESOLUTION_CONFLICT',
+              error: 'Trạng thái giao dịch hoặc đơn hàng vừa thay đổi đồng thời. Vui lòng tải lại trang.',
+            }),
+            { status: 409, headers: CORS_HEADERS }
+          );
+        }
         resolvedCommitted = true;
         return new Response(
           JSON.stringify({ success: true, message: 'Đã xác nhận giao đơn hàng vật lý cho khách.', status: 'RESOLVED_DELIVERED' }),
@@ -250,17 +333,18 @@ export const handleResolveSellerSepayTx = async (
         );
       }
 
-      // Digital item: deliver manual_code if provided, or grab an IN_STOCK code from seller's own inventory
+      // Digital item: deliver manual_code if provided, or grab RESERVED / IN_STOCK code (supporting origin_product_id for affiliate)
       let plainCode = typeof body.manual_code === 'string' ? body.manual_code.trim() : '';
-      const reservedCode = isPendingManualCode
-        ? await env.DB.prepare(`
-          SELECT id, code_encrypted FROM seller_codes
-          WHERE order_id = ? AND status = 'RESERVED' AND deleted_at IS NULL LIMIT 1
-        `).bind(order.id).first<{ id: string; code_encrypted: string }>()
-        : null;
+      const reservedCode = await env.DB.prepare(`
+        SELECT id, code_encrypted, seller_id, product_id FROM seller_codes
+        WHERE order_id = ? AND status = 'RESERVED' AND deleted_at IS NULL LIMIT 1
+      `).bind(order.id).first<{ id: string; code_encrypted: string; seller_id?: string; product_id?: string }>();
       let pickedCodeId = reservedCode?.id ?? null;
+      let effectiveCodeSellerId = reservedCode?.seller_id ? String(reservedCode.seller_id) : seller.id;
+      let effectiveCodeProductId = reservedCode?.product_id ? String(reservedCode.product_id) : String(order.product_id || '');
       if (!plainCode) {
-        if (!reservedCode && Number(order.is_affiliate_order || 0) === 1) {
+        const isAffOrd = Number(order.is_affiliate_order || 0) === 1;
+        if (!reservedCode && isAffOrd && order.status !== 'PENDING_PAYMENT') {
           await resolveGuard.releaseReservation();
           return new Response(
             JSON.stringify({
@@ -270,13 +354,29 @@ export const handleResolveSellerSepayTx = async (
             { status: 400, headers: CORS_HEADERS }
           );
         }
+        let lookupProductId = String(order.product_id || '');
+        let lookupSellerId = seller.id;
+        if (!reservedCode && isAffOrd) {
+          const prodOrigin = order.product_id
+            ? await env.DB.prepare('SELECT origin_product_id, origin_seller_id FROM seller_products WHERE id = ? LIMIT 1')
+                .bind(order.product_id)
+                .first<{ origin_product_id?: string; origin_seller_id?: string }>()
+                .catch(() => null)
+            : null;
+          if (prodOrigin?.origin_product_id) {
+            lookupProductId = String(prodOrigin.origin_product_id).trim();
+          }
+          lookupSellerId = String(
+            order.supplier_seller_id || affDirectEx.supplierSellerId || prodOrigin?.origin_seller_id || seller.id
+          ).trim();
+        }
         const stockCode = reservedCode ?? await env.DB.prepare(`
-          SELECT id, code_encrypted FROM seller_codes
+          SELECT id, code_encrypted, seller_id, product_id FROM seller_codes
           WHERE product_id = ? AND seller_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL
           ORDER BY created_at ASC LIMIT 1
         `)
-          .bind(order.product_id, seller.id)
-          .first<any>();
+          .bind(lookupProductId, lookupSellerId)
+          .first<{ id: string; code_encrypted: string; seller_id?: string; product_id?: string }>();
 
         if (!stockCode) {
           await resolveGuard.releaseReservation();
@@ -294,49 +394,133 @@ export const handleResolveSellerSepayTx = async (
         }
         plainCode = await decryptCode(stockCode.code_encrypted, env.MARKETPLACE_CODE_KEY);
         pickedCodeId = stockCode.id;
+        effectiveCodeSellerId = stockCode.seller_id ? String(stockCode.seller_id) : lookupSellerId;
+        effectiveCodeProductId = stockCode.product_id ? String(stockCode.product_id) : lookupProductId;
       }
 
       const holdUntil = new Date(Date.now() + (Number(order.warranty_hours) || 48) * 3600 * 1000).toISOString();
       const stmts: D1PreparedStatement[] = [
+        env.DB.prepare(
+          pickedCodeId
+            ? `
+            SELECT CASE WHEN (
+              EXISTS (
+                SELECT 1 FROM seller_sepay_transactions
+                WHERE id = ? AND seller_id = ? AND status NOT IN ('RESOLVED_DELIVERED', 'RESOLVED_REFUNDED_BANK')
+              )
+              AND EXISTS (
+                SELECT 1 FROM seller_orders
+                WHERE id = ? AND ${payeeOrderPredicate} AND deleted_at IS NULL
+                  AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID') AND (delivered_code IS NULL OR TRIM(delivered_code) = '')))
+              )
+              AND EXISTS (
+                SELECT 1 FROM seller_codes
+                WHERE id = ? AND seller_id = ? AND product_id = ? AND deleted_at IS NULL
+                  AND (status = 'IN_STOCK' OR (status = 'RESERVED' AND order_id = ?))
+              )
+            ) THEN 1 ELSE json('{"bad_invariant') END AS ok
+          `
+            : `
+            SELECT CASE WHEN (
+              EXISTS (
+                SELECT 1 FROM seller_sepay_transactions
+                WHERE id = ? AND seller_id = ? AND status NOT IN ('RESOLVED_DELIVERED', 'RESOLVED_REFUNDED_BANK')
+              )
+              AND EXISTS (
+                SELECT 1 FROM seller_orders
+                WHERE id = ? AND ${payeeOrderPredicate} AND deleted_at IS NULL
+                  AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID') AND (delivered_code IS NULL OR TRIM(delivered_code) = '')))
+              )
+            ) THEN 1 ELSE json('{"bad_invariant') END AS ok
+          `
+        ).bind(
+          ...(pickedCodeId
+            ? [tx.id, seller.id, order.id, seller.id, pickedCodeId, effectiveCodeSellerId, effectiveCodeProductId, order.id]
+            : [tx.id, seller.id, order.id, seller.id])
+        ),
         env.DB.prepare(`
           UPDATE seller_orders
           SET status = ${isPendingManualCode ? "CASE WHEN pending_manual_code = 1 THEN 'PAID' END" : "'PAID'"},
               code_id = COALESCE(?, code_id), delivered_code = ?,
               payment_method = 'QR_SEPAY', payment_channel = 'DIRECT_SEPAY',
               sepay_transaction_id = ?, pending_manual_code = 0, hold_until = COALESCE(?, hold_until), updated_at = ?
-          WHERE id = ?
-        `).bind(pickedCodeId, plainCode, tx.sepay_tx_id, isPendingManualCode ? holdUntil : null, nowIso, order.id),
+          WHERE id = ? AND ${payeeOrderPredicate} AND deleted_at IS NULL
+            AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID') AND (delivered_code IS NULL OR TRIM(delivered_code) = '')))
+        `).bind(pickedCodeId, plainCode, tx.sepay_tx_id, isPendingManualCode ? holdUntil : null, nowIso, order.id, seller.id),
+        env.DB.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END AS ok`),
       ];
       if (!isPendingManualCode) {
         stmts.push(env.DB.prepare(`
           UPDATE seller_sepay_transactions
           SET status = 'RESOLVED_DELIVERED', matched_order_id = ?, seller_resolution_note = ?, resolved_at = ?
-          WHERE id = ?
-        `).bind(order.id, note || 'Chủ gian hàng đã xác nhận giao mã bù thành công.', nowIso, tx.id));
+          WHERE id = ? AND seller_id = ? AND status NOT IN ('RESOLVED_DELIVERED', 'RESOLVED_REFUNDED_BANK')
+        `).bind(order.id, note || 'Chủ gian hàng đã xác nhận giao mã bù thành công.', nowIso, tx.id, seller.id));
       } else {
         stmts.push(env.DB.prepare(`
           UPDATE seller_sepay_transactions
           SET matched_order_id = COALESCE((
             SELECT id FROM seller_orders
-            WHERE seller_id = ? AND sepay_transaction_id = ? AND pending_manual_code = 1 AND deleted_at IS NULL
+            WHERE ${payeeOrderPredicate} AND sepay_transaction_id = ? AND pending_manual_code = 1 AND deleted_at IS NULL
             ORDER BY id LIMIT 1
           ), ?), seller_resolution_note = ?, resolved_at = ?
-          WHERE id = ? AND status = 'PENDING_MANUAL_CODE'
-        `).bind(seller.id, tx.sepay_tx_id, order.id, note || null, nowIso, tx.id));
+          WHERE id = ? AND seller_id = ? AND status = 'PENDING_MANUAL_CODE'
+        `).bind(seller.id, tx.sepay_tx_id, order.id, note || null, nowIso, tx.id, seller.id));
         stmts.push(env.DB.prepare(`
           UPDATE seller_sepay_transactions SET status = 'RESOLVED_DELIVERED'
-          WHERE id = ? AND status = 'PENDING_MANUAL_CODE' AND matched_order_id = ?
-        `).bind(tx.id, order.id));
+          WHERE id = ? AND seller_id = ? AND status = 'PENDING_MANUAL_CODE' AND matched_order_id = ?
+        `).bind(tx.id, seller.id, order.id));
       }
+      stmts.push(...affDirectEx.settlementStatements);
       if (pickedCodeId) {
         stmts.push(
           env.DB.prepare(`
             UPDATE seller_codes SET status = 'SOLD', order_id = ?, sold_at = ?, updated_at = ?
-            WHERE (status = 'IN_STOCK' OR (status = 'RESERVED' AND order_id = ?)) AND id = ?
-          `).bind(order.id, nowIso, nowIso, order.id, pickedCodeId)
+            WHERE id = ? AND seller_id = ? AND product_id = ? AND deleted_at IS NULL
+              AND (status = 'IN_STOCK' OR (status = 'RESERVED' AND order_id = ?))
+          `).bind(order.id, nowIso, nowIso, pickedCodeId, effectiveCodeSellerId, effectiveCodeProductId, order.id),
+          env.DB.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END AS ok`)
         );
       }
-      await env.DB.batch(stmts);
+      if (order.parent_order_id) {
+        stmts.push(buildParentSyncStmt(String(order.parent_order_id)));
+      }
+      stmts.push(
+        env.DB.prepare(
+          pickedCodeId
+            ? `
+            SELECT CASE WHEN (
+              EXISTS (
+                SELECT 1 FROM seller_orders
+                WHERE id = ? AND ${payeeOrderPredicate} AND status = 'PAID' AND COALESCE(pending_manual_code, 0) = 0
+              )
+              AND EXISTS (
+                SELECT 1 FROM seller_codes
+                WHERE id = ? AND seller_id = ? AND order_id = ? AND status = 'SOLD'
+              )
+            ) THEN 1 ELSE json('{"bad_invariant') END AS ok
+          `
+            : `
+            SELECT CASE WHEN (
+              EXISTS (
+                SELECT 1 FROM seller_orders
+                WHERE id = ? AND ${payeeOrderPredicate} AND status = 'PAID' AND COALESCE(pending_manual_code, 0) = 0
+              )
+            ) THEN 1 ELSE json('{"bad_invariant') END AS ok
+          `
+        ).bind(...(pickedCodeId ? [order.id, seller.id, pickedCodeId, effectiveCodeSellerId, order.id] : [order.id, seller.id]))
+      );
+      const committed = await runGuardedSepayResolveBatch(stmts);
+      if (!committed) {
+        await resolveGuard.releaseReservation();
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'CONCURRENT_RESOLUTION_CONFLICT',
+            error: 'Trạng thái giao dịch hoặc đơn hàng vừa thay đổi đồng thời. Vui lòng tải lại trang.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
       resolvedCommitted = true;
       const status = isPendingManualCode
         ? (await env.DB.prepare('SELECT status FROM seller_sepay_transactions WHERE id = ? AND seller_id = ?')
