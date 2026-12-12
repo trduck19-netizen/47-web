@@ -1,0 +1,80 @@
+DIRTY_PRE=0
+
+=== [deploy:all] Verify Full Every-File SHA-256 Dist Manifest ===
+DIST_DIR=dist
+DIST_MANIFEST_PATH=<EXTERNAL_MANIFEST>/wcg-deploy-848ac330-manifest.json
+[deploy:all] PASS: Verified 2601/2601 files (78688420 B) SHA=848ac330 digest=756208070960b67abcf50e709d1045ee33cc1453e832191d60a730c017d903f7
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-CsoRcC_E.js","adminAppBytes":263198,"adminAppKiB":257.03,"adminAppSha256":"5bd206da6c1b13c276a5be944dc44fa3e50e9452e400e50f6656a3e6c9bd9cad","workerBytes":8357890,"workerMiB":7.97,"workerSha256":"6280493378bb0a438095dd319f6fc596843a4b4312cc1c866dced40a586998f3","distFileCount":2601,"distBytes":78688420,"distMiB":75.04}
+
+=== [deploy:all] UTF-8 & Hygiene Release Log Guard (check:log-hygiene) ===
+
+> universal-commerce-platform@1.0.0 check:log-hygiene
+> node scripts/check-docs-logs-utf8.mjs --check-hygiene
+
+[UTF-8 Log Guard] Dir=docs
+[UTF-8 Log Guard] Scanned 259 monitored release log file(s) (hygiene=strict; hygieneChecked=15, baseMonitored=259, extraExplicit=0).
+MONITORED_TOTAL_CHECKED=259
+HYGIENE_STRICT_CHECKED=15
+SCANNED_AT_UTC=2026-12-12T18:54:07.213Z
+UTF8_LOG_GUARD_EXIT=0 (checked=259, failed=0)
+
+=== [deploy:all] Shared D1 Migration Verify & Apply ===
+
+> universal-commerce-platform@1.0.0 d1:migrate-verify:deploy
+> node scripts/verify-and-apply-d1-migrations.mjs --remote
+
+[D1-MIGRATE-VERIFY] Mode=REMOTE VerifyOnly=false UTC=2026-12-12T18:54:07.646Z
+PASS | members.trust_score=true members.trust_updated_at=true
+PASS | sellers.reputation_updated_at=true sellers.holiday_cols=true
+PASS | trust_score_logs=true platform_voucher_ledger=true seller_voucher_redemptions=true
+PASS | seller_momo_config=true seller_momo_transactions=true
+PASS | seller_vouchers.0065_cols=true
+PASS | scam_risk_dot2_prep_cols=true dot2_appeals=true has_0069=true has_0070=true has_0071=true
+PASS | seller_suspension_state=true has_0072=true has_0073=true has_0074=true expire_recompute_jobs=true has_0075=true peer_market_tables=6/6 peer_hold_idx=true has_0076=true core_pay_attempts=true shipping_wh_events=true serj_lease_cols=true has_0077=true sponsored_tables=6/6 has_0078=true sponsored_hardening_tables=3/3 sp_forfeit_col=true has_0079=true digital_tables=7/7 digital_flags=7/7 attempt_lease_owner=true so_bundle_cols=true has_0080=true seller_tg_tables=6/6 seller_tg_settings=2/2 has_0081=true seller_tg_wave2_tables=2/2 stc_rate_cols=true has_0082=true ai_0082_cols=true ai_trace_idx=true has_0083=true ai_kb_tbl=true ai_kb_idx=true ai_0083_cols=true ai_routing_idx=true has_0084=true deal_hunter_tables=6/6 deal_hunter_settings=12/11
+PASS | schema_migrations total=92 has_0063=true has_0064=true has_0065=true has_0066=true has_0069=true has_0070=true has_0071=true has_0072=true has_0073=true has_0074=true has_0075=true has_0076=true has_0077=true has_0078=true has_0079=true has_0080=true has_0081=true has_0082=true has_0083=true has_0084=true has_0085=true has_0086=true hot_idx_0086=28/28 has_0087=true hot_idx_0087=6/6 has_0088=true has_0088_state=true has_0089=true has_0089_state=true has_0090=true has_0090_state=true has_0091=true gw_0091_tables=6/6 gw_0091_idx=6/6 has_0091_state=true has_0092=true sas_0092_tbl=true sas_0092_idx=3/3 has_0092_state=true
+D1_MIGRATE_VERIFY_EXIT=0
+
+=== [deploy:all] Deploy universal-mall-shop (Client Storefront) ===
+
+ ⛅️ wrangler 4.163.0 (update available 4.173.1)
+───────────────────────────────────────────────
+Uploading... (2459/2598)
+Uploading... (2505/2598)
+Uploading... (2551/2598)
+Uploading... (2598/2598)
+✨ Success! Uploaded 139 files (2459 already uploaded) (3.26 sec)
+
+✨ Uploading _headers
+✨ Compiled Worker successfully
+✨ Uploading Worker bundle
+✨ Uploading _routes.json
+🌎 Deploying...
+✨ Deployment complete! Take a peek over at https://9411aed6.universal-mall-shop.pages.dev
+
+=== [deploy:all] Deploy admin-universal-mall (Admin Console) ===
+
+ ⛅️ wrangler 4.163.0 (update available 4.173.1)
+───────────────────────────────────────────────
+Uploading... (2459/2598)
+Uploading... (2506/2598)
+Uploading... (2552/2598)
+Uploading... (2598/2598)
+✨ Success! Uploaded 139 files (2459 already uploaded) (3.13 sec)
+
+✨ Uploading _headers
+✨ Compiled Worker successfully
+✨ Uploading Worker bundle
+✨ Uploading _routes.json
+🌎 Deploying...
+✨ Deployment complete! Take a peek over at https://62f69db9.admin-universal-mall.pages.dev
+
+=== DEPLOY_ALL_MACHINE_SUMMARY ===
+DIRTY_PRE=0
+DIST_MANIFEST_VERIFIED=true
+DIST_MANIFEST_DIGEST=756208070960b67abcf50e709d1045ee33cc1453e832191d60a730c017d903f7
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-CsoRcC_E.js","adminAppBytes":263198,"adminAppKiB":257.03,"adminAppSha256":"5bd206da6c1b13c276a5be944dc44fa3e50e9452e400e50f6656a3e6c9bd9cad","workerBytes":8357890,"workerMiB":7.97,"workerSha256":"6280493378bb0a438095dd319f6fc596843a4b4312cc1c866dced40a586998f3","distFileCount":2601,"distBytes":78688420,"distMiB":75.04}
+DIRTY_WARNINGS=0
+DEPLOY_SHOP_UPLOADED=139
+DEPLOY_ADMIN_UPLOADED=139
+DIRTY_POST=0
+DEPLOY_ALL_EXIT=0

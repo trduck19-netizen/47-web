@@ -1,4 +1,10 @@
-# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-407)
+# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-408)
+
+### ISSUE-408: Mở Rộng Storefront Lên 6 Ngôn Ngữ Nạp Lười (`vi, en, zh, lo, th, ru` — `55979bb`, Mục 572) — Tách Chunk `import.meta.glob` + Fallback Node `tsx`, Edge SSR 7 `hreflang`, Cô Lập Admin/Seller VI/EN & Bảo Toàn Hợp Đồng Chuỗi Nguồn Bộ Test Hồi Quy (08/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Tách từ điển không mặc định (`en, zh, lo, th, ru`) thành chunk lazy giữ `index < 650 KB` mà không gãy unit test đồng bộ Node `tsx`*: Chỉ import tĩnh `vi.json` (`0ms` cho `/`); nạp 5 ngôn ngữ còn lại qua `import.meta.glob('../locales/*.json')` (`243–522 KiB`/chunk, `index-CvRgLMVl.js = 158.22 KiB`), kết hợp `process.getBuiltinModule('node:fs')` nạp sẵn `en.json` trong Node (`typeof window === 'undefined'`) và khóa đối xứng `5,276/5,276` khóa lá + `{placeholder}` bằng `npm run check:locale-parity`.
+  2. *Edge SSR + Cô lập Admin/Seller VI/EN + Chống ghi đè URL về `/`*: `functions/_worker.ts` phủ `/{en,zh,lo,th,ru}/*` (loại trừ `/{lang}/admin*`, `/{lang}/seller*`, 301 `ban-hang*`/`seller-center*`, `/api/*`, file tĩnh) kèm `translate="no"` trên mọi ngôn ngữ khác `vi` và đủ `7` liên kết `hreflang` (`vi, en, zh, lo, th, ru, x-default`); `LanguageSelector` `variant="admin"` lọc cứng `['vi', 'en']` và liên kết Seller từ ngôn ngữ quốc tế mở `/en/seller`.
+  3. *Bảo toàn hợp đồng kiểm tra chuỗi nguồn của các bộ test hồi quy cũ*: Khi thay `isEn ? ... : ...` sang helper 6 ngôn ngữ, kiểm tra các bài test quét mã nguồn tĩnh (`test:seller-portal` kiểm `'/en/seller' : '/seller'`, `test:terms-page` kiểm `'/en/dieu-khoan'` & `'/dieu-khoan'` trong `AuthModal.tsx`, `test:post-4b4e86c-handoff` kiểm chuỗi `48h/168h` trong `UniversalMallView.tsx`) để giữ `61/61` bộ test PASS 100%.
 
 ### ISSUE-407: Hậu Kiểm Sau `210a396` & Seller Telegram Bot Wave 2 (`8fd7b5d`, Mục 569) — Cấm `auto_link` Từ `initData` Do Seller Tự Ký (P0), Khoanh Vùng `notranslate` Riêng `/en/*` Bảo Toàn Suite `#48` `I1.1`, Tránh Catch-All `/en/*` Nuốt Redirect 301 & File Tĩnh, Khóa `/stock` `AUTO_VAULT` + Restock `'APPROVED'` + Bảo Hành 2 Bước `rpr:` & Chuẩn Hóa CRLF Trong Clean-Worktree Test (08/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:

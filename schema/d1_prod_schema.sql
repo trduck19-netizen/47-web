@@ -1,11 +1,11 @@
 -- ============================================================================
 -- Authoritative Cloudflare D1 Production Schema Snapshot (DDL ONLY — ZERO DATA)
--- Database: 47webdanganh | Tables: 165 | Indexes: 313
+-- Database: 47webdanganh | Tables: 166 | Indexes: 317
 -- Generated via: node scripts/export-d1-schema.mjs
 -- ============================================================================
 PRAGMA foreign_keys = OFF;
 
--- [1] TABLES (165)
+-- [1] TABLES (166)
 CREATE TABLE admin_settings (
           key TEXT PRIMARY KEY,
           value_json TEXT NOT NULL,
@@ -1121,7 +1121,30 @@ CREATE TABLE seller_affiliate_partnerships (
             created_at TEXT NOT NULL DEFAULT (datetime('now')),
             updated_at TEXT NOT NULL DEFAULT (datetime('now')),
             revoked_at TEXT
-          , one_time_raw_key TEXT DEFAULT NULL);
+          , one_time_raw_key TEXT DEFAULT NULL, settlement_mode TEXT NOT NULL DEFAULT 'SUPPLIER_DIRECT', reseller_credit_limit_vnd INTEGER NOT NULL DEFAULT 0, open_reseller_debt_vnd INTEGER NOT NULL DEFAULT 0, open_supplier_commission_owed_vnd INTEGER NOT NULL DEFAULT 0, settlement_paused INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE seller_affiliate_settlements (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL UNIQUE,
+      order_code TEXT NOT NULL,
+      partnership_id TEXT NOT NULL,
+      supplier_seller_id TEXT NOT NULL,
+      reseller_seller_id TEXT NOT NULL,
+      settlement_mode TEXT NOT NULL,
+      debtor_seller_id TEXT NOT NULL,
+      creditor_seller_id TEXT NOT NULL,
+      gross_amount_vnd INTEGER NOT NULL DEFAULT 0,
+      settlement_amount_vnd INTEGER NOT NULL DEFAULT 0,
+      payment_channel TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'OWED',
+      payment_reference TEXT NOT NULL DEFAULT '',
+      payment_note TEXT NOT NULL DEFAULT '',
+      marked_paid_at TEXT,
+      marked_paid_by TEXT,
+      confirmed_at TEXT,
+      confirmed_by TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
 CREATE TABLE seller_affiliate_sync_logs (
             id TEXT PRIMARY KEY,
             supplier_product_id TEXT NOT NULL,
@@ -1131,6 +1154,74 @@ CREATE TABLE seller_affiliate_sync_logs (
             affected_resellers_count INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
           );
+CREATE TABLE seller_alipay_config (
+      seller_id TEXT PRIMARY KEY,
+      shop_id TEXT NOT NULL,
+      provider_mode TEXT NOT NULL DEFAULT 'STRIPE_ALIPAY',
+      app_id TEXT NOT NULL DEFAULT '',
+      merchant_id TEXT NOT NULL DEFAULT '',
+      private_key_encrypted TEXT DEFAULT NULL,
+      private_key_prefix TEXT DEFAULT NULL,
+      public_key_encrypted TEXT DEFAULT NULL,
+      public_key_prefix TEXT DEFAULT NULL,
+      webhook_secret_encrypted TEXT DEFAULT NULL,
+      webhook_secret_prefix TEXT DEFAULT NULL,
+      settlement_currency TEXT NOT NULL DEFAULT 'CNY',
+      environment TEXT NOT NULL DEFAULT 'sandbox',
+      is_active INTEGER NOT NULL DEFAULT 0,
+      admin_locked INTEGER NOT NULL DEFAULT 0,
+      admin_lock_reason TEXT DEFAULT NULL,
+      connection_verified INTEGER NOT NULL DEFAULT 0,
+      last_verified_at TEXT DEFAULT NULL,
+      last_webhook_at TEXT DEFAULT NULL,
+      unauth_fail_count_1h INTEGER NOT NULL DEFAULT 0,
+      unauth_fail_window_started_at TEXT DEFAULT NULL,
+      fee_debt_core INTEGER NOT NULL DEFAULT 0,
+      total_orders INTEGER NOT NULL DEFAULT 0,
+      total_volume_vnd INTEGER NOT NULL DEFAULT 0,
+      total_fee_vnd INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+CREATE TABLE seller_alipay_payment_sessions (
+      session_key TEXT PRIMARY KEY,
+      parent_order_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      provider_mode TEXT NOT NULL DEFAULT 'STRIPE_ALIPAY',
+      order_ref TEXT NOT NULL,
+      amount_vnd INTEGER NOT NULL DEFAULT 0,
+      currency_foreign TEXT NOT NULL DEFAULT 'CNY',
+      amount_minor_units INTEGER NOT NULL DEFAULT 0,
+      fx_rate_vnd REAL NOT NULL DEFAULT 3550,
+      fx_spread_pct REAL NOT NULL DEFAULT 0.5,
+      pay_url TEXT NOT NULL,
+      qr_code_url TEXT DEFAULT NULL,
+      deeplink TEXT DEFAULT NULL,
+      provider_session_id TEXT DEFAULT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+CREATE TABLE seller_alipay_transactions (
+      id TEXT PRIMARY KEY,
+      order_id TEXT DEFAULT NULL,
+      parent_order_id TEXT DEFAULT NULL,
+      shop_id TEXT NOT NULL,
+      buyer_member_id TEXT DEFAULT NULL,
+      provider_mode TEXT NOT NULL DEFAULT 'STRIPE_ALIPAY',
+      amount_vnd INTEGER NOT NULL DEFAULT 0,
+      currency_foreign TEXT NOT NULL DEFAULT 'CNY',
+      expected_minor_units INTEGER NOT NULL DEFAULT 0,
+      paid_minor_units INTEGER NOT NULL DEFAULT 0,
+      gateway_trans_id TEXT NOT NULL,
+      gateway_fee_vnd INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      exception_code TEXT DEFAULT NULL,
+      raw_payload_hash TEXT DEFAULT NULL,
+      seller_resolution_note TEXT DEFAULT NULL,
+      resolved_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(provider_mode, gateway_trans_id)
+    );
 CREATE TABLE seller_api_call_logs (
             id TEXT PRIMARY KEY,
             seller_id TEXT NOT NULL,
@@ -1173,74 +1264,6 @@ CREATE TABLE seller_app_authorizations (
             revoked_at TEXT,
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
           );
-CREATE TABLE seller_alipay_config (
-  seller_id TEXT PRIMARY KEY,
-  shop_id TEXT NOT NULL,
-  provider_mode TEXT NOT NULL DEFAULT 'STRIPE_ALIPAY',
-  app_id TEXT NOT NULL DEFAULT '',
-  merchant_id TEXT NOT NULL DEFAULT '',
-  private_key_encrypted TEXT DEFAULT NULL,
-  private_key_prefix TEXT DEFAULT NULL,
-  public_key_encrypted TEXT DEFAULT NULL,
-  public_key_prefix TEXT DEFAULT NULL,
-  webhook_secret_encrypted TEXT DEFAULT NULL,
-  webhook_secret_prefix TEXT DEFAULT NULL,
-  settlement_currency TEXT NOT NULL DEFAULT 'CNY',
-  environment TEXT NOT NULL DEFAULT 'sandbox',
-  is_active INTEGER NOT NULL DEFAULT 0,
-  admin_locked INTEGER NOT NULL DEFAULT 0,
-  admin_lock_reason TEXT DEFAULT NULL,
-  connection_verified INTEGER NOT NULL DEFAULT 0,
-  last_verified_at TEXT DEFAULT NULL,
-  last_webhook_at TEXT DEFAULT NULL,
-  unauth_fail_count_1h INTEGER NOT NULL DEFAULT 0,
-  unauth_fail_window_started_at TEXT DEFAULT NULL,
-  fee_debt_core INTEGER NOT NULL DEFAULT 0,
-  total_orders INTEGER NOT NULL DEFAULT 0,
-  total_volume_vnd INTEGER NOT NULL DEFAULT 0,
-  total_fee_vnd INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-CREATE TABLE seller_alipay_payment_sessions (
-  session_key TEXT PRIMARY KEY,
-  parent_order_id TEXT NOT NULL,
-  seller_id TEXT NOT NULL,
-  provider_mode TEXT NOT NULL DEFAULT 'STRIPE_ALIPAY',
-  order_ref TEXT NOT NULL,
-  amount_vnd INTEGER NOT NULL DEFAULT 0,
-  currency_foreign TEXT NOT NULL DEFAULT 'CNY',
-  amount_minor_units INTEGER NOT NULL DEFAULT 0,
-  fx_rate_vnd REAL NOT NULL DEFAULT 3550,
-  fx_spread_pct REAL NOT NULL DEFAULT 0.5,
-  pay_url TEXT NOT NULL,
-  qr_code_url TEXT DEFAULT NULL,
-  deeplink TEXT DEFAULT NULL,
-  provider_session_id TEXT DEFAULT NULL,
-  expires_at TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-CREATE TABLE seller_alipay_transactions (
-  id TEXT PRIMARY KEY,
-  order_id TEXT DEFAULT NULL,
-  parent_order_id TEXT DEFAULT NULL,
-  shop_id TEXT NOT NULL,
-  buyer_member_id TEXT DEFAULT NULL,
-  provider_mode TEXT NOT NULL DEFAULT 'STRIPE_ALIPAY',
-  amount_vnd INTEGER NOT NULL DEFAULT 0,
-  currency_foreign TEXT NOT NULL DEFAULT 'CNY',
-  expected_minor_units INTEGER NOT NULL DEFAULT 0,
-  paid_minor_units INTEGER NOT NULL DEFAULT 0,
-  gateway_trans_id TEXT NOT NULL,
-  gateway_fee_vnd INTEGER NOT NULL DEFAULT 0,
-  status TEXT NOT NULL DEFAULT 'PENDING',
-  exception_code TEXT DEFAULT NULL,
-  raw_payload_hash TEXT DEFAULT NULL,
-  seller_resolution_note TEXT DEFAULT NULL,
-  resolved_at TEXT DEFAULT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  UNIQUE(provider_mode, gateway_trans_id)
-);
 CREATE TABLE seller_billing_alert_logs (
           id TEXT PRIMARY KEY,
           seller_id TEXT NOT NULL,
@@ -1359,79 +1382,79 @@ CREATE TABLE seller_core_payment_attempts (
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
       , lease_owner_token TEXT DEFAULT NULL, voucher_released_at TEXT DEFAULT NULL);
 CREATE TABLE seller_crypto_config (
-  seller_id TEXT PRIMARY KEY,
-  shop_id TEXT NOT NULL,
-  provider TEXT NOT NULL DEFAULT 'NOWPAYMENTS',
-  merchant_id TEXT NOT NULL DEFAULT '',
-  api_key_encrypted TEXT DEFAULT NULL,
-  api_key_prefix TEXT DEFAULT NULL,
-  ipn_secret_encrypted TEXT DEFAULT NULL,
-  ipn_secret_prefix TEXT DEFAULT NULL,
-  public_key_encrypted TEXT DEFAULT NULL,
-  public_key_prefix TEXT DEFAULT NULL,
-  accepted_currencies TEXT NOT NULL DEFAULT 'USDTTRC20,USDTBEP20,USDTSOL,USDC,BTC',
-  settlement_currency TEXT NOT NULL DEFAULT 'USD',
-  min_order_usd REAL NOT NULL DEFAULT 2.0,
-  underpaid_tolerance_pct REAL NOT NULL DEFAULT 0.0,
-  environment TEXT NOT NULL DEFAULT 'sandbox',
-  is_active INTEGER NOT NULL DEFAULT 0,
-  admin_locked INTEGER NOT NULL DEFAULT 0,
-  admin_lock_reason TEXT DEFAULT NULL,
-  connection_verified INTEGER NOT NULL DEFAULT 0,
-  last_verified_at TEXT DEFAULT NULL,
-  last_webhook_at TEXT DEFAULT NULL,
-  unauth_fail_count_1h INTEGER NOT NULL DEFAULT 0,
-  unauth_fail_window_started_at TEXT DEFAULT NULL,
-  fee_debt_core INTEGER NOT NULL DEFAULT 0,
-  total_orders INTEGER NOT NULL DEFAULT 0,
-  total_volume_vnd INTEGER NOT NULL DEFAULT 0,
-  total_fee_vnd INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
+      seller_id TEXT PRIMARY KEY,
+      shop_id TEXT NOT NULL,
+      provider TEXT NOT NULL DEFAULT 'NOWPAYMENTS',
+      merchant_id TEXT NOT NULL DEFAULT '',
+      api_key_encrypted TEXT DEFAULT NULL,
+      api_key_prefix TEXT DEFAULT NULL,
+      ipn_secret_encrypted TEXT DEFAULT NULL,
+      ipn_secret_prefix TEXT DEFAULT NULL,
+      public_key_encrypted TEXT DEFAULT NULL,
+      public_key_prefix TEXT DEFAULT NULL,
+      accepted_currencies TEXT NOT NULL DEFAULT 'USDTTRC20,USDTBEP20,USDTSOL,USDC,BTC',
+      settlement_currency TEXT NOT NULL DEFAULT 'USD',
+      min_order_usd REAL NOT NULL DEFAULT 2.0,
+      underpaid_tolerance_pct REAL NOT NULL DEFAULT 0.0,
+      environment TEXT NOT NULL DEFAULT 'sandbox',
+      is_active INTEGER NOT NULL DEFAULT 0,
+      admin_locked INTEGER NOT NULL DEFAULT 0,
+      admin_lock_reason TEXT DEFAULT NULL,
+      connection_verified INTEGER NOT NULL DEFAULT 0,
+      last_verified_at TEXT DEFAULT NULL,
+      last_webhook_at TEXT DEFAULT NULL,
+      unauth_fail_count_1h INTEGER NOT NULL DEFAULT 0,
+      unauth_fail_window_started_at TEXT DEFAULT NULL,
+      fee_debt_core INTEGER NOT NULL DEFAULT 0,
+      total_orders INTEGER NOT NULL DEFAULT 0,
+      total_volume_vnd INTEGER NOT NULL DEFAULT 0,
+      total_fee_vnd INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
 CREATE TABLE seller_crypto_payment_sessions (
-  session_key TEXT PRIMARY KEY,
-  parent_order_id TEXT NOT NULL,
-  seller_id TEXT NOT NULL,
-  provider TEXT NOT NULL DEFAULT 'NOWPAYMENTS',
-  order_ref TEXT NOT NULL,
-  amount_vnd INTEGER NOT NULL DEFAULT 0,
-  amount_usd_cents INTEGER NOT NULL DEFAULT 0,
-  fx_rate_vnd_per_usd REAL NOT NULL DEFAULT 25500,
-  fx_spread_pct REAL NOT NULL DEFAULT 0.5,
-  pay_currency TEXT NOT NULL DEFAULT 'USDTTRC20',
-  pay_amount_crypto TEXT DEFAULT NULL,
-  pay_address TEXT DEFAULT NULL,
-  pay_url TEXT NOT NULL,
-  qr_code_url TEXT DEFAULT NULL,
-  deeplink TEXT DEFAULT NULL,
-  provider_payment_id TEXT DEFAULT NULL,
-  expires_at TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
+      session_key TEXT PRIMARY KEY,
+      parent_order_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      provider TEXT NOT NULL DEFAULT 'NOWPAYMENTS',
+      order_ref TEXT NOT NULL,
+      amount_vnd INTEGER NOT NULL DEFAULT 0,
+      amount_usd_cents INTEGER NOT NULL DEFAULT 0,
+      fx_rate_vnd_per_usd REAL NOT NULL DEFAULT 25500,
+      fx_spread_pct REAL NOT NULL DEFAULT 0.5,
+      pay_currency TEXT NOT NULL DEFAULT 'USDTTRC20',
+      pay_amount_crypto TEXT DEFAULT NULL,
+      pay_address TEXT DEFAULT NULL,
+      pay_url TEXT NOT NULL,
+      qr_code_url TEXT DEFAULT NULL,
+      deeplink TEXT DEFAULT NULL,
+      provider_payment_id TEXT DEFAULT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
 CREATE TABLE seller_crypto_transactions (
-  id TEXT PRIMARY KEY,
-  order_id TEXT DEFAULT NULL,
-  parent_order_id TEXT DEFAULT NULL,
-  shop_id TEXT NOT NULL,
-  buyer_member_id TEXT DEFAULT NULL,
-  provider TEXT NOT NULL DEFAULT 'NOWPAYMENTS',
-  amount_vnd INTEGER NOT NULL DEFAULT 0,
-  expected_usd_cents INTEGER NOT NULL DEFAULT 0,
-  paid_usd_cents INTEGER NOT NULL DEFAULT 0,
-  pay_currency TEXT DEFAULT NULL,
-  pay_amount_crypto TEXT DEFAULT NULL,
-  tx_hash TEXT DEFAULT NULL,
-  gateway_trans_id TEXT NOT NULL,
-  gateway_fee_vnd INTEGER NOT NULL DEFAULT 0,
-  status TEXT NOT NULL DEFAULT 'PENDING',
-  exception_code TEXT DEFAULT NULL,
-  raw_payload_hash TEXT DEFAULT NULL,
-  seller_resolution_note TEXT DEFAULT NULL,
-  resolved_at TEXT DEFAULT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  UNIQUE(provider, gateway_trans_id)
-);
+      id TEXT PRIMARY KEY,
+      order_id TEXT DEFAULT NULL,
+      parent_order_id TEXT DEFAULT NULL,
+      shop_id TEXT NOT NULL,
+      buyer_member_id TEXT DEFAULT NULL,
+      provider TEXT NOT NULL DEFAULT 'NOWPAYMENTS',
+      amount_vnd INTEGER NOT NULL DEFAULT 0,
+      expected_usd_cents INTEGER NOT NULL DEFAULT 0,
+      paid_usd_cents INTEGER NOT NULL DEFAULT 0,
+      pay_currency TEXT DEFAULT NULL,
+      pay_amount_crypto TEXT DEFAULT NULL,
+      tx_hash TEXT DEFAULT NULL,
+      gateway_trans_id TEXT NOT NULL,
+      gateway_fee_vnd INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      exception_code TEXT DEFAULT NULL,
+      raw_payload_hash TEXT DEFAULT NULL,
+      seller_resolution_note TEXT DEFAULT NULL,
+      resolved_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(provider, gateway_trans_id)
+    );
 CREATE TABLE seller_deal_hunter_configs (
     seller_id TEXT PRIMARY KEY,
     enabled INTEGER NOT NULL DEFAULT 0,
@@ -1592,7 +1615,7 @@ CREATE TABLE seller_orders (
         expires_at TEXT,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-      , parent_order_id TEXT, payment_method TEXT DEFAULT 'CORE', sepay_transaction_id TEXT, hold_until TEXT, released_at TEXT, fee_core REAL DEFAULT 0, refund_core REAL DEFAULT 0, deleted_at TEXT, pending_manual_code INTEGER DEFAULT 0, product_type TEXT DEFAULT 'digital', supplier_seller_id TEXT DEFAULT NULL, is_affiliate_order INTEGER DEFAULT 0, affiliate_breakdown TEXT DEFAULT NULL, payment_channel TEXT DEFAULT 'CORE', shop_qr_group_code TEXT DEFAULT NULL, affiliate_wholesale_reserved_core REAL DEFAULT 0, direct_fee_core REAL DEFAULT 0, selected_variant_json TEXT DEFAULT NULL, buyer_note TEXT DEFAULT NULL, tracking_code TEXT DEFAULT NULL, shipping_carrier TEXT DEFAULT NULL, fulfillment_note TEXT DEFAULT NULL, shipping_address TEXT DEFAULT NULL, voucher_code TEXT DEFAULT NULL, discount_core INTEGER NOT NULL DEFAULT 0, platform_voucher_code TEXT DEFAULT NULL, platform_discount_core INTEGER NOT NULL DEFAULT 0, gateway_fee_core INTEGER NOT NULL DEFAULT 0, gateway_trans_id TEXT DEFAULT NULL, bundle_campaign_id TEXT DEFAULT NULL, bundle_quote_id TEXT DEFAULT NULL);
+      , parent_order_id TEXT, payment_method TEXT DEFAULT 'CORE', sepay_transaction_id TEXT, hold_until TEXT, released_at TEXT, fee_core REAL DEFAULT 0, refund_core REAL DEFAULT 0, deleted_at TEXT, pending_manual_code INTEGER DEFAULT 0, product_type TEXT DEFAULT 'digital', supplier_seller_id TEXT DEFAULT NULL, is_affiliate_order INTEGER DEFAULT 0, affiliate_breakdown TEXT DEFAULT NULL, payment_channel TEXT DEFAULT 'CORE', shop_qr_group_code TEXT DEFAULT NULL, affiliate_wholesale_reserved_core REAL DEFAULT 0, direct_fee_core REAL DEFAULT 0, selected_variant_json TEXT DEFAULT NULL, buyer_note TEXT DEFAULT NULL, tracking_code TEXT DEFAULT NULL, shipping_carrier TEXT DEFAULT NULL, fulfillment_note TEXT DEFAULT NULL, shipping_address TEXT DEFAULT NULL, voucher_code TEXT DEFAULT NULL, discount_core INTEGER NOT NULL DEFAULT 0, platform_voucher_code TEXT DEFAULT NULL, platform_discount_core INTEGER NOT NULL DEFAULT 0, gateway_fee_core INTEGER NOT NULL DEFAULT 0, gateway_trans_id TEXT DEFAULT NULL, bundle_campaign_id TEXT DEFAULT NULL, bundle_quote_id TEXT DEFAULT NULL, gateway_payee_seller_id TEXT DEFAULT NULL, affiliate_settlement_mode TEXT DEFAULT NULL, affiliate_credit_reserved_vnd INTEGER NOT NULL DEFAULT 0, affiliate_partnership_id TEXT DEFAULT NULL);
 CREATE TABLE seller_parent_orders (
         id TEXT PRIMARY KEY,
         parent_order_code TEXT UNIQUE,
@@ -2479,7 +2502,7 @@ CREATE TABLE wcg_virtual_events (
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
 
--- [2] INDEXES (307)
+-- [2] INDEXES (317)
 CREATE INDEX idx_ai_kb_active_doc ON ai_knowledge_chunks(is_active, source_doc, priority DESC);
 CREATE INDEX idx_ai_keys_hash ON mission_ai_api_keys(api_key_hash);
 CREATE INDEX idx_ai_logs_module_created ON ai_automation_logs(module, created_at DESC);
@@ -2635,6 +2658,9 @@ CREATE INDEX idx_sap_key_hash ON seller_affiliate_partnerships(api_key_hash);
 CREATE INDEX idx_sap_reseller ON seller_affiliate_partnerships(reseller_seller_id, status);
 CREATE INDEX idx_sap_supplier ON seller_affiliate_partnerships(supplier_seller_id, status);
 CREATE INDEX idx_saps_expires ON seller_alipay_payment_sessions(expires_at);
+CREATE INDEX idx_sas_creditor_status ON seller_affiliate_settlements(creditor_seller_id, status, created_at DESC);
+CREATE INDEX idx_sas_debtor_status ON seller_affiliate_settlements(debtor_seller_id, status, created_at DESC);
+CREATE INDEX idx_sas_partnership ON seller_affiliate_settlements(partnership_id, status, created_at DESC);
 CREATE INDEX idx_sasl_supplier_prod ON seller_affiliate_sync_logs(supplier_product_id, created_at);
 CREATE INDEX idx_sat_order ON seller_alipay_transactions(order_id);
 CREATE INDEX idx_sat_shop_time ON seller_alipay_transactions(shop_id, created_at DESC);
@@ -2715,6 +2741,7 @@ CREATE INDEX idx_smps_expires ON seller_momo_payment_sessions(expires_at);
 CREATE UNIQUE INDEX idx_smt_gateway_trans_id ON seller_momo_transactions(gateway_trans_id);
 CREATE INDEX idx_smt_order ON seller_momo_transactions(order_id);
 CREATE INDEX idx_smt_shop_time ON seller_momo_transactions(shop_id, created_at DESC);
+CREATE INDEX idx_so_gateway_payee_status ON seller_orders(gateway_payee_seller_id, status, created_at DESC);
 CREATE INDEX idx_sponsored_attr_campaign ON sponsored_order_attributions(campaign_id, status);
 CREATE INDEX idx_sponsored_attr_parent ON sponsored_order_attributions(parent_order_id, status);
 CREATE INDEX idx_sponsored_bids_date_zone
