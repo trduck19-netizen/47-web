@@ -32,6 +32,8 @@ import {
   ChevronRight,
   Smartphone,
   MessageCircle,
+  Coins,
+  Globe,
 } from 'lucide-react';
 import { useBrand } from '../context/BrandContext';
 import { mapPlatformWalletErrorCode } from '../utils/brandRuntime';
@@ -143,10 +145,22 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
 
   const [sepayConfig] = useState(() => dataService.getSePayConfig());
   const minQrAmount = Number(sepayConfig?.minQrAmount || 2000);
-  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'vietqr' | 'momo'>(() =>
+  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'vietqr' | 'momo' | 'crypto' | 'alipay'>(() =>
     platformWalletEnabled ? 'wallet' : 'vietqr'
   );
   const [momoFallbackEnabled, setMomoFallbackEnabled] = useState<boolean>(false);
+  const [cryptoFallbackEnabled, setCryptoFallbackEnabled] = useState<boolean>(false);
+  const [alipayFallbackEnabled, setAlipayFallbackEnabled] = useState<boolean>(false);
+  const [storeFxRates, setStoreFxRates] = useState<{ vnd_per_usd: number; vnd_per_cny: number; fx_spread_pct: number }>({
+    vnd_per_usd: 25500,
+    vnd_per_cny: 3550,
+    fx_spread_pct: 0.5,
+  });
+  const [storeCryptoMinUsd, setStoreCryptoMinUsd] = useState<number>(2);
+  const [storeCryptoMinVnd, setStoreCryptoMinVnd] = useState<number>(0);
+  const [storeAlipayMinVnd, setStoreAlipayMinVnd] = useState<number>(0);
+  const [storeCryptoCurrencies, setStoreCryptoCurrencies] = useState<string[]>(['USDT', 'USDC', 'BTC']);
+  const [selectedCryptoCurrency, setSelectedCryptoCurrency] = useState<string>('USDT');
   const [creatingMomo, setCreatingMomo] = useState<boolean>(false);
   const [momoSession, setMomoSession] = useState<{
     parentId: string;
@@ -157,6 +171,27 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     fallbackMethods?: string[];
   } | null>(null);
   const [momoErrorMsg, setMomoErrorMsg] = useState<string>('');
+  const [creatingDirectGateway, setCreatingDirectGateway] = useState<'CRYPTO' | 'ALIPAY' | null>(null);
+  const [directGatewaySession, setDirectGatewaySession] = useState<{
+    gateway: 'CRYPTO' | 'ALIPAY';
+    parentId: string;
+    provider: string;
+    payUrl?: string | null;
+    qrCodeUrl?: string | null;
+    localQrDataUrl?: string | null;
+    deeplink?: string | null;
+    payAddress?: string | null;
+    payAmountCrypto?: string | number | null;
+    payCurrency?: string | null;
+    amountVnd: number;
+    amountForeign?: string | number | null;
+    amountMinor?: number | null;
+    currencyForeign?: string | null;
+    fxRate?: number | null;
+    expiresAtMs: number;
+    fallbackMethods: string[];
+  } | null>(null);
+  const [directGatewayErrorMsg, setDirectGatewayErrorMsg] = useState<string>('');
 
   // --- TRƯỜNG ĐA NGÀNH: HÀNG VẬT LÝ & GIAO HÀNG TOÀN QUỐC ---
   const isPhysical = Boolean(product?.product_type === 'physical' || liveProduct?.product_type === 'physical');
@@ -781,15 +816,39 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   const isSellerProduct = Boolean(sellerIdForLookup && sellerIdForLookup !== 'admin_store');
   const sellerSlugForLookup = String((liveProduct as any)?.seller_slug || (product as any)?.seller_slug || '').trim();
   const explicitMomoAvail = (liveProduct as any)?.seller_momo_available ?? (product as any)?.seller_momo_available;
+  const explicitCryptoAvail =
+    (liveProduct as any)?.seller_crypto_available ??
+    (product as any)?.seller_crypto_available ??
+    (liveProduct as any)?.available_gateways?.crypto ??
+    (product as any)?.available_gateways?.crypto;
+  const explicitAlipayAvail =
+    (liveProduct as any)?.seller_alipay_available ??
+    (product as any)?.seller_alipay_available ??
+    (liveProduct as any)?.available_gateways?.alipay ??
+    (product as any)?.available_gateways?.alipay;
   const sellerQrEligible = isSellerProduct
     ? Boolean((liveProduct as any)?.seller_qr_available ?? (product as any)?.seller_qr_available)
     : true;
   const sellerMomoEligible = isSellerProduct
     ? (explicitMomoAvail !== undefined ? Boolean(explicitMomoAvail) : momoFallbackEnabled)
     : false;
+  const sellerCryptoEligible = isSellerProduct
+    ? (explicitCryptoAvail !== undefined ? Boolean(explicitCryptoAvail) : cryptoFallbackEnabled)
+    : false;
+  const sellerAlipayEligible = isSellerProduct
+    ? (explicitAlipayAvail !== undefined ? Boolean(explicitAlipayAvail) : alipayFallbackEnabled)
+    : false;
   const isQrAvailable = isPriceValid && (totalPrice >= minQrAmount) && sellerQrEligible;
   const momoPayableAmount = isPhysical ? finalGrandTotal : Math.max(0, totalPrice - voucherStacking.productDiscount);
   const isMomoBelowMin = !isPriceValid || momoPayableAmount < 1000;
+  const effectiveUsdRate = Math.max(1, Math.round(storeFxRates.vnd_per_usd * (1 + Math.max(0, storeFxRates.fx_spread_pct) / 100)));
+  const effectiveCnyRate = Math.max(1, Math.round(storeFxRates.vnd_per_cny * (1 + Math.max(0, storeFxRates.fx_spread_pct) / 100)));
+  const cryptoMinVnd = storeCryptoMinVnd > 0 ? storeCryptoMinVnd : Math.ceil(storeCryptoMinUsd * storeFxRates.vnd_per_usd);
+  const alipayMinVnd = storeAlipayMinVnd > 0 ? storeAlipayMinVnd : Math.ceil(1 * storeFxRates.vnd_per_cny);
+  const isCryptoBelowMin = !isPriceValid || momoPayableAmount < cryptoMinVnd;
+  const isAlipayBelowMin = !isPriceValid || momoPayableAmount < alipayMinVnd;
+  const estCryptoUsdText = `$${(Math.ceil((momoPayableAmount * 100) / effectiveUsdRate) / 100).toFixed(2)}`;
+  const estAlipayCnyText = `¥${(Math.ceil((momoPayableAmount * 100) / effectiveCnyRate) / 100).toFixed(2)}`;
   const [verifyingSellerQr, setVerifyingSellerQr] = useState<boolean>(false);
   const { risks, checking, failed: riskCheckFailed, retry: retryRiskCheck } = useShopRiskCheck(
     isSellerProduct ? sellerIdForLookup : ''
@@ -811,14 +870,37 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   }, [sellerIdForLookup, shopRisk?.updated_at]);
 
   useEffect(() => {
-    if (!isSellerProduct || explicitMomoAvail !== undefined || !sellerSlugForLookup) return;
+    if (!isSellerProduct || !sellerSlugForLookup) return;
     let active = true;
     fetch(`/api/stores/${encodeURIComponent(sellerSlugForLookup)}`, { signal: AbortSignal.timeout(8000) })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: any) => {
         if (!active || !d?.store) return;
-        if (Boolean(d.store.momo_available || d.store.available_gateways?.momo)) {
+        if (explicitMomoAvail === undefined && Boolean(d.store.momo_available || d.store.available_gateways?.momo)) {
           setMomoFallbackEnabled(true);
+        }
+        if (Boolean(d.store.crypto_available || d.store.available_gateways?.crypto)) {
+          setCryptoFallbackEnabled(true);
+        }
+        if (Boolean(d.store.alipay_available || d.store.available_gateways?.alipay)) {
+          setAlipayFallbackEnabled(true);
+        }
+        if (d.store.fx_rates) {
+          setStoreFxRates({
+            vnd_per_usd: Number(d.store.fx_rates.vnd_per_usd || 25500),
+            vnd_per_cny: Number(d.store.fx_rates.vnd_per_cny || 3550),
+            fx_spread_pct: Number(d.store.fx_rates.fx_spread_pct ?? 0.5),
+          });
+        }
+        if (Number(d.store.crypto_min_usd) > 0) setStoreCryptoMinUsd(Number(d.store.crypto_min_usd));
+        if (Number(d.store.crypto_min_vnd) > 0) setStoreCryptoMinVnd(Number(d.store.crypto_min_vnd));
+        if (Number(d.store.alipay_min_vnd) > 0) setStoreAlipayMinVnd(Number(d.store.alipay_min_vnd));
+        if (Array.isArray(d.store.crypto_accepted_currencies) && d.store.crypto_accepted_currencies.length > 0) {
+          const list = d.store.crypto_accepted_currencies.map((c: any) => String(c || '').toUpperCase()).filter(Boolean);
+          if (list.length > 0) {
+            setStoreCryptoCurrencies(list);
+            setSelectedCryptoCurrency((prev) => (list.includes(prev) ? prev : list[0]));
+          }
         }
       })
       .catch(() => {});
@@ -828,26 +910,38 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   }, [isSellerProduct, explicitMomoAvail, sellerSlugForLookup]);
 
   useEffect(() => {
+    const pickDirectFallback = (): 'vietqr' | 'momo' | 'crypto' | 'alipay' | null => {
+      if (isQrAvailable) return 'vietqr';
+      if (sellerMomoEligible && !isMomoBelowMin) return 'momo';
+      if (sellerCryptoEligible && !isCryptoBelowMin) return 'crypto';
+      if (sellerAlipayEligible && !isAlipayBelowMin) return 'alipay';
+      return null;
+    };
     if (!platformWalletEnabled) {
       if (paymentMethod === 'wallet') {
-        if (isQrAvailable) {
-          setPaymentMethod('vietqr');
-        } else if (sellerMomoEligible && !isMomoBelowMin) {
-          setPaymentMethod('momo');
-        }
+        const fb = pickDirectFallback();
+        if (fb) setPaymentMethod(fb);
       } else if (!isQrAvailable && paymentMethod === 'vietqr') {
         if (pollTimerRef.current) clearInterval(pollTimerRef.current);
         if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
         setQrStatus('idle');
-        if (sellerMomoEligible && !isMomoBelowMin) {
-          setPaymentMethod('momo');
-        }
+        const fb = pickDirectFallback();
+        if (fb && fb !== 'vietqr') setPaymentMethod(fb);
       } else if ((!sellerMomoEligible || isMomoBelowMin) && paymentMethod === 'momo') {
         setMomoSession(null);
         setMomoErrorMsg('');
-        if (isQrAvailable) {
-          setPaymentMethod('vietqr');
-        }
+        const fb = pickDirectFallback();
+        if (fb && fb !== 'momo') setPaymentMethod(fb);
+      } else if ((!sellerCryptoEligible || isCryptoBelowMin) && paymentMethod === 'crypto') {
+        setDirectGatewaySession(null);
+        setDirectGatewayErrorMsg('');
+        const fb = pickDirectFallback();
+        if (fb && fb !== 'crypto') setPaymentMethod(fb);
+      } else if ((!sellerAlipayEligible || isAlipayBelowMin) && paymentMethod === 'alipay') {
+        setDirectGatewaySession(null);
+        setDirectGatewayErrorMsg('');
+        const fb = pickDirectFallback();
+        if (fb && fb !== 'alipay') setPaymentMethod(fb);
       } else if (paymentMethod === 'vietqr' && qrStatus === 'error') {
         setQrStatus('idle');
       }
@@ -862,10 +956,28 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       setPaymentMethod('wallet');
       setMomoSession(null);
       setMomoErrorMsg('');
+    } else if ((!sellerCryptoEligible || isCryptoBelowMin) && paymentMethod === 'crypto') {
+      setPaymentMethod('wallet');
+      setDirectGatewaySession(null);
+      setDirectGatewayErrorMsg('');
+    } else if ((!sellerAlipayEligible || isAlipayBelowMin) && paymentMethod === 'alipay') {
+      setPaymentMethod('wallet');
+      setDirectGatewaySession(null);
+      setDirectGatewayErrorMsg('');
     } else if (paymentMethod === 'vietqr' && qrStatus === 'error') {
       setQrStatus('idle');
     }
-  }, [platformWalletEnabled, isQrAvailable, sellerMomoEligible, isMomoBelowMin, paymentMethod]);
+  }, [
+    platformWalletEnabled,
+    isQrAvailable,
+    sellerMomoEligible,
+    isMomoBelowMin,
+    sellerCryptoEligible,
+    isCryptoBelowMin,
+    sellerAlipayEligible,
+    isAlipayBelowMin,
+    paymentMethod,
+  ]);
 
   if (!product || !liveProduct) return null;
 
@@ -958,7 +1070,14 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
               tracking_code: '',
               created_at: new Date().toISOString(),
               createdAt: new Date().toISOString(),
-              payment_method: paymentMethod === 'momo' ? 'momo_direct' : 'vietqr',
+              payment_method:
+                paymentMethod === 'momo'
+                  ? 'momo_direct'
+                  : paymentMethod === 'crypto'
+                    ? 'crypto_direct'
+                    : paymentMethod === 'alipay'
+                      ? 'alipay_direct'
+                      : 'vietqr',
             };
             if (isPhysical && resolvedPaidId) {
               const shipRes = await shippingService.requestServerWaybill(resolvedPaidId, {
@@ -1059,6 +1178,191 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
         }
       } catch {}
     }, 2500);
+  };
+
+  const handleCreateDirectGatewayOrder = async (gateway: 'CRYPTO' | 'ALIPAY') => {
+    if (!user) {
+      if (onOpenAuth) onOpenAuth();
+      onShowToast(t('checkoutModal.toastLoginRequiredTitle'), t('checkoutModal.toastLoginRequiredDesc'), 'info');
+      return;
+    }
+    if (maxStock <= 0) {
+      onShowToast(t('checkoutModal.toastOutOfStockTitle'), t('checkoutModal.toastOutOfStockDesc'), 'error');
+      return;
+    }
+    if (gateway === 'CRYPTO' && isCryptoBelowMin) {
+      setDirectGatewayErrorMsg(
+        t('sellerCrypto.minHint', { minVnd: formatCurrency(cryptoMinVnd), minUsd: storeCryptoMinUsd })
+      );
+      return;
+    }
+    if (gateway === 'ALIPAY' && isAlipayBelowMin) {
+      setDirectGatewayErrorMsg(t('sellerAlipay.minHint', { minVnd: formatCurrency(alipayMinVnd) }));
+      return;
+    }
+    if (selectedPlatformVoucher?.code) {
+      setDirectGatewayErrorMsg(
+        gateway === 'CRYPTO' ? t('sellerCrypto.platformVoucherBlocked') : t('sellerAlipay.platformVoucherBlocked')
+      );
+      return;
+    }
+    if (isPhysical) {
+      if (!shippingName.trim()) {
+        onShowToast(t('checkoutModal.toastMissingNameTitle'), t('checkoutModal.toastMissingNameDesc'), 'error');
+        return;
+      }
+      const cleanPhone = shippingPhone.trim().replace(/\s+/g, '');
+      if (!cleanPhone || !/^(0|\+84)[3|5|7|8|9][0-9]{8}$/.test(cleanPhone)) {
+        onShowToast(t('checkoutModal.toastInvalidPhoneTitle'), t('checkoutModal.toastInvalidPhoneDesc'), 'error');
+        return;
+      }
+      if (!shippingAddress.trim() || shippingAddress.trim().length < 6) {
+        onShowToast(t('checkoutModal.toastMissingAddressTitle'), t('checkoutModal.toastMissingAddressDesc'), 'error');
+        return;
+      }
+      saveShippingCache(shippingName.trim(), shippingPhone.trim(), shippingAddress.trim());
+    }
+    if (isRiskChecking) return;
+    if (isRiskBlocked) {
+      setDirectGatewayErrorMsg(t('shopRisk.blockedGenericDesc'));
+      return;
+    }
+    if (isRiskHighUnacked) {
+      setDirectGatewayErrorMsg(t('shopRisk.highAckRequiredHint'));
+      return;
+    }
+    setCreatingDirectGateway(gateway);
+    setDirectGatewayErrorMsg('');
+    try {
+      const token = user.session_token || localStorage.getItem('pine_auth_token') || '';
+      const activeKey = idempotencyKey || generateSecureIdempotencyKey();
+      if (!idempotencyKey) setIdempotencyKey(activeKey);
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        'Idempotency-Key': activeKey,
+      };
+      const orderRes = await fetch('/api/seller-orders/multi', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          items: [
+            {
+              product_id: effectiveTargetId,
+              quantity: safeQty,
+              variant_id: selectedPackage?.id,
+              variant_name: selectedPackage?.name,
+            },
+          ],
+          voucher_code: selectedShopVoucher?.code || undefined,
+          payment_preference: gateway,
+          sponsored_attributions: getActiveSponsoredAttributions(),
+          acknowledge_high_risk: riskAckChecked,
+          risk_acknowledged_seller_ids: riskAckChecked && sellerIdForLookup ? [sellerIdForLookup] : [],
+          ...(isPhysical
+            ? {
+                shipping_name: shippingName.trim(),
+                shipping_phone: shippingPhone.trim(),
+                shipping_address: shippingAddress.trim(),
+                shipping_note: shippingNote.trim(),
+                shipping_carrier: selectedCarrier,
+                shipping_fee: finalShippingFee,
+              }
+            : {}),
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const orderData: any = await orderRes.json().catch(() => ({}));
+      if (!orderRes.ok || !orderData.success || !orderData?.parent_order?.id) {
+        setDirectGatewayErrorMsg(
+          mapPlatformWalletErrorCode(
+            orderData.code || orderData.error,
+            t,
+            orderData.error ||
+              (gateway === 'CRYPTO' ? t('sellerCrypto.connectionError') : t('sellerAlipay.connectionError'))
+          )
+        );
+        return;
+      }
+      const targetSellerId =
+        sellerIdForLookup || String(orderData?.shop_groups?.[0]?.seller_id || '').trim();
+      const returnParam = gateway === 'CRYPTO' ? 'crypto' : 'alipay';
+      const initRes = await fetch(
+        `/api/seller-orders/multi/${encodeURIComponent(orderData.parent_order.id)}/gateway-init`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            gateway,
+            seller_id: targetSellerId,
+            pay_currency: gateway === 'CRYPTO' ? selectedCryptoCurrency : undefined,
+            redirect_url: `${window.location.origin}/?gateway_return=${returnParam}&order_id=${encodeURIComponent(
+              orderData.parent_order.id
+            )}&seller_id=${encodeURIComponent(targetSellerId)}`,
+          }),
+          signal: AbortSignal.timeout(15000),
+        }
+      );
+      const initData: any = await initRes.json().catch(() => ({}));
+      if (!initRes.ok || !initData.success || (!initData.pay_url && !initData.qr_code_url && !initData.pay_address)) {
+        setDirectGatewayErrorMsg(
+          initData.error ||
+            (gateway === 'CRYPTO' ? t('sellerCrypto.connectionError') : t('sellerAlipay.connectionError'))
+        );
+        return;
+      }
+      const rawQrUrl = String(initData.qr_code_url || '').trim();
+      const isQrImg =
+        /^data:image\//i.test(rawQrUrl) || /\.(png|svg|webp|jpg|jpeg)(\?|$)/i.test(rawQrUrl);
+      const qrPayloadSource = String(
+        initData.pay_address || (!isQrImg && rawQrUrl) || initData.pay_url || ''
+      ).trim();
+      let localQr: string | null = null;
+      if (qrPayloadSource) {
+        try {
+          localQr = await QRCode.toDataURL(qrPayloadSource, {
+            width: 220,
+            margin: 1,
+            color: { dark: '#0b0d19', light: '#ffffff' },
+          });
+        } catch {}
+      }
+      const defaultTtlMs = gateway === 'CRYPTO' ? 30 * 60 * 1000 : 15 * 60 * 1000;
+      const rawExp = initData.expires_at || orderData.parent_order?.expires_at;
+      const expiresAtMs = rawExp ? new Date(rawExp).getTime() : Date.now() + defaultTtlMs;
+      setQrSecondsLeft(Math.max(0, Math.floor((expiresAtMs - Date.now()) / 1000)));
+      setQrStatus('waiting');
+      setDirectGatewaySession({
+        gateway,
+        parentId: orderData.parent_order.id,
+        provider: String(initData.provider || gateway),
+        payUrl: initData.pay_url || null,
+        qrCodeUrl: isQrImg ? rawQrUrl : null,
+        localQrDataUrl: localQr,
+        deeplink: initData.deeplink || null,
+        payAddress: initData.pay_address || null,
+        payAmountCrypto: initData.pay_amount_crypto ?? null,
+        payCurrency: initData.pay_currency || selectedCryptoCurrency,
+        amountVnd: Number(initData.amount_vnd || orderData.parent_order.total_amount || momoPayableAmount),
+        amountForeign: initData.amount_foreign ?? null,
+        amountMinor: initData.amount_minor ?? null,
+        currencyForeign: initData.currency_foreign || (gateway === 'CRYPTO' ? 'USD' : 'CNY'),
+        fxRate: initData.fx_rate ? Number(initData.fx_rate) : null,
+        expiresAtMs,
+        fallbackMethods: Array.isArray(initData.fallback_methods)
+          ? initData.fallback_methods
+          : platformWalletEnabled
+            ? ['CORE']
+            : [],
+      });
+      startQrPolling(orderData.parent_order.id, expiresAtMs, true);
+    } catch {
+      setDirectGatewayErrorMsg(
+        gateway === 'CRYPTO' ? t('sellerCrypto.connectionError') : t('sellerAlipay.connectionError')
+      );
+    } finally {
+      setCreatingDirectGateway(null);
+    }
   };
 
   const handleCreateMomoOrder = async () => {
@@ -2766,7 +3070,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
 
               {/* Hide the payment selector and all payment details when checkout is blocked. */}
               {!isRiskBlocked && !isRiskChecking && (<>
-              {isSellerProduct && !sellerQrEligible && !sellerMomoEligible && (
+              {isSellerProduct && !sellerQrEligible && !sellerMomoEligible && !sellerCryptoEligible && !sellerAlipayEligible && (
                 <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-[11px] text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2 min-w-0">
                     <AlertCircle className="w-4 h-4 shrink-0" />
@@ -2793,14 +3097,21 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                 </div>
               )}
 
-              {(isQrAvailable || sellerMomoEligible) && (() => {
-                const methodCount = (platformWalletEnabled ? 1 : 0) + (isQrAvailable ? 1 : 0) + (sellerMomoEligible ? 1 : 0);
+              {(isQrAvailable || sellerMomoEligible || sellerCryptoEligible || sellerAlipayEligible) && (() => {
+                const methodCount =
+                  (platformWalletEnabled ? 1 : 0) +
+                  (isQrAvailable ? 1 : 0) +
+                  (sellerMomoEligible ? 1 : 0) +
+                  (sellerCryptoEligible ? 1 : 0) +
+                  (sellerAlipayEligible ? 1 : 0);
                 const gridColsClass =
-                  methodCount >= 3
-                    ? 'grid-cols-1 sm:grid-cols-3'
-                    : methodCount === 2
-                      ? 'grid-cols-2'
-                      : 'grid-cols-1';
+                  methodCount >= 4
+                    ? 'grid-cols-2 sm:grid-cols-3'
+                    : methodCount === 3
+                      ? 'grid-cols-1 sm:grid-cols-3'
+                      : methodCount === 2
+                        ? 'grid-cols-2'
+                        : 'grid-cols-1';
                 return (
                 <fieldset className="space-y-1.5">
                   <legend className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">
@@ -2856,17 +3167,85 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                         <span className="truncate">{t('sellerMomo.tabLabel')} ({formatCurrency(momoPayableAmount)})</span>
                       </button>
                     )}
+                    {sellerCryptoEligible && (
+                      <button
+                        type="button"
+                        disabled={isCryptoBelowMin}
+                        aria-pressed={paymentMethod === 'crypto'}
+                        onClick={() => {
+                          setDirectGatewaySession(null);
+                          setDirectGatewayErrorMsg('');
+                          setPaymentMethod('crypto');
+                        }}
+                        title={
+                          isCryptoBelowMin
+                            ? t('sellerCrypto.minHint', { minVnd: formatCurrency(cryptoMinVnd), minUsd: storeCryptoMinUsd })
+                            : t('sellerCrypto.payBtn')
+                        }
+                        className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 font-bold text-xs transition-all ${
+                          isCryptoBelowMin
+                            ? 'bg-slate-200/70 dark:bg-muted/60 text-slate-400 dark:text-muted-foreground opacity-75 cursor-not-allowed'
+                            : paymentMethod === 'crypto'
+                              ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-sm font-black cursor-pointer'
+                              : 'text-muted-foreground hover:text-foreground cursor-pointer'
+                        }`}
+                      >
+                        <Coins className={`w-4 h-4 shrink-0 ${isCryptoBelowMin ? 'text-slate-400' : paymentMethod === 'crypto' ? 'text-white' : 'text-amber-600 dark:text-amber-400'}`} />
+                        <span className="truncate">{t('sellerCrypto.checkoutLabel')} ({estCryptoUsdText})</span>
+                      </button>
+                    )}
+                    {sellerAlipayEligible && (
+                      <button
+                        type="button"
+                        disabled={isAlipayBelowMin}
+                        aria-pressed={paymentMethod === 'alipay'}
+                        onClick={() => {
+                          setDirectGatewaySession(null);
+                          setDirectGatewayErrorMsg('');
+                          setPaymentMethod('alipay');
+                        }}
+                        title={
+                          isAlipayBelowMin
+                            ? t('sellerAlipay.minHint', { minVnd: formatCurrency(alipayMinVnd) })
+                            : t('sellerAlipay.payBtn')
+                        }
+                        className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 font-bold text-xs transition-all ${
+                          isAlipayBelowMin
+                            ? 'bg-slate-200/70 dark:bg-muted/60 text-slate-400 dark:text-muted-foreground opacity-75 cursor-not-allowed'
+                            : paymentMethod === 'alipay'
+                              ? 'bg-gradient-to-r from-sky-600 to-blue-600 text-white shadow-sm font-black cursor-pointer'
+                              : 'text-muted-foreground hover:text-foreground cursor-pointer'
+                        }`}
+                      >
+                        <Globe className={`w-4 h-4 shrink-0 ${isAlipayBelowMin ? 'text-slate-400' : paymentMethod === 'alipay' ? 'text-white' : 'text-sky-600 dark:text-sky-400'}`} />
+                        <span className="truncate">{t('sellerAlipay.checkoutLabel')} ({estAlipayCnyText})</span>
+                      </button>
+                    )}
                   </div>
                   {sellerMomoEligible && isMomoBelowMin && (
                     <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium px-1">
                       {t('sellerMomo.momoMinAmountHint')}
                     </p>
                   )}
+                  {sellerCryptoEligible && isCryptoBelowMin && (
+                    <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium px-1">
+                      {t('sellerCrypto.minHint', { minVnd: formatCurrency(cryptoMinVnd), minUsd: storeCryptoMinUsd })}
+                    </p>
+                  )}
+                  {sellerAlipayEligible && isAlipayBelowMin && (
+                    <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium px-1">
+                      {t('sellerAlipay.minHint', { minVnd: formatCurrency(alipayMinVnd) })}
+                    </p>
+                  )}
                 </fieldset>
                 );
               })()}
 
-              {!platformWalletEnabled && !isQrAvailable && (!sellerMomoEligible || isMomoBelowMin) ? (
+              {!platformWalletEnabled &&
+              !isQrAvailable &&
+              (!sellerMomoEligible || isMomoBelowMin) &&
+              (!sellerCryptoEligible || isCryptoBelowMin) &&
+              (!sellerAlipayEligible || isAlipayBelowMin) ? (
                 <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 space-y-2.5 text-xs">
                   <div className="font-bold text-amber-900 dark:text-amber-300 flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0" />
@@ -3307,6 +3686,234 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                       )}
                       <span>{isPhysical ? t('shopeePhysical.nationwideShip') : t('checkoutModal.instantDelivery')}</span>
                     </div>
+                  </div>
+                </div>
+              ) : (paymentMethod === 'crypto' || paymentMethod === 'alipay') ? (
+                <div className="space-y-3.5">
+                  <div className={`p-4 rounded-2xl bg-card border space-y-3 text-xs ${
+                    paymentMethod === 'crypto' ? 'border-amber-200 dark:border-amber-500/30' : 'border-sky-200 dark:border-sky-500/30'
+                  }`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div className={`p-2 rounded-xl ${
+                          paymentMethod === 'crypto'
+                            ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                            : 'bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-400'
+                        }`}>
+                          {paymentMethod === 'crypto' ? <Coins className="w-5 h-5" /> : <Globe className="w-5 h-5" />}
+                        </div>
+                        <div>
+                          <span className="text-xs font-bold text-foreground block">
+                            {paymentMethod === 'crypto' ? t('sellerCrypto.payBtn') : t('sellerAlipay.payBtn')}
+                          </span>
+                          <span className="text-[11px] text-muted-foreground">
+                            {paymentMethod === 'crypto'
+                              ? t('sellerCrypto.fxEstimate', { foreign: estCryptoUsdText, rate: effectiveUsdRate.toLocaleString() })
+                              : t('sellerAlipay.fxEstimate', { foreign: estAlipayCnyText, rate: effectiveCnyRate.toLocaleString() })}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
+                          {t('checkoutModal.paymentAmountRow')}
+                        </span>
+                        <span className={`text-sm font-black font-mono ${
+                          paymentMethod === 'crypto' ? 'text-amber-600 dark:text-amber-400' : 'text-sky-600 dark:text-sky-400'
+                        }`}>
+                          {formatCurrency(momoPayableAmount)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {paymentMethod === 'crypto' && !directGatewaySession && storeCryptoCurrencies.length > 0 && (
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="text-[11px] font-semibold text-muted-foreground">{t('sellerCrypto.coinSelectLabel')}</span>
+                        <div className="flex flex-wrap gap-1">
+                          {storeCryptoCurrencies.slice(0, 6).map((coin) => (
+                            <button
+                              key={coin}
+                              type="button"
+                              onClick={() => setSelectedCryptoCurrency(coin)}
+                              className={`px-2 py-0.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                                selectedCryptoCurrency === coin
+                                  ? 'bg-amber-600 text-white border-amber-600'
+                                  : 'bg-background border-border text-muted-foreground'
+                              }`}
+                            >
+                              {coin}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {selectedPlatformVoucher?.code && (
+                      <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-[11px] text-amber-800 dark:text-amber-300 font-semibold">
+                        {paymentMethod === 'crypto' ? t('sellerCrypto.platformVoucherBlocked') : t('sellerAlipay.platformVoucherBlocked')}
+                      </div>
+                    )}
+
+                    {directGatewayErrorMsg && (
+                      <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-[11px] text-rose-700 dark:text-rose-300 font-semibold">
+                        {directGatewayErrorMsg}
+                      </div>
+                    )}
+
+                    {directGatewaySession && directGatewaySession.gateway === (paymentMethod === 'crypto' ? 'CRYPTO' : 'ALIPAY') ? (
+                      <div className={`p-3.5 rounded-xl border space-y-2.5 text-center ${
+                        paymentMethod === 'crypto'
+                          ? 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30'
+                          : 'bg-sky-50 dark:bg-sky-500/10 border-sky-200 dark:border-sky-500/30'
+                      }`}>
+                        <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
+                          <span>
+                            {paymentMethod === 'crypto' ? t('sellerCrypto.readyTitle') : t('sellerAlipay.readyTitle')}
+                          </span>
+                          <span className="font-mono text-[#ee4d2d]">{formatCountdown(qrSecondsLeft)}</span>
+                        </div>
+
+                        {(directGatewaySession.qrCodeUrl || directGatewaySession.localQrDataUrl) && (
+                          <div className="inline-block p-2 rounded-xl bg-white border border-slate-200">
+                            <img
+                              src={directGatewaySession.qrCodeUrl || directGatewaySession.localQrDataUrl || ''}
+                              alt={directGatewaySession.provider}
+                              className="w-40 h-40 object-contain"
+                              onError={(e) => {
+                                const img = e.currentTarget;
+                                if (directGatewaySession.localQrDataUrl && img.src !== directGatewaySession.localQrDataUrl) {
+                                  img.src = directGatewaySession.localQrDataUrl;
+                                }
+                              }}
+                            />
+                          </div>
+                        )}
+
+                        {directGatewaySession.payAmountCrypto && (
+                          <div className="p-2 rounded-lg bg-background border border-border flex items-center justify-between text-xs">
+                            <span className="text-muted-foreground">{t('sellerCrypto.amountDueLabel')}</span>
+                            <strong className="font-mono text-amber-600 dark:text-amber-400">
+                              {directGatewaySession.payAmountCrypto} {directGatewaySession.payCurrency || selectedCryptoCurrency}
+                            </strong>
+                          </div>
+                        )}
+
+                        {directGatewaySession.amountForeign && !directGatewaySession.payAmountCrypto && (
+                          <div className="p-2 rounded-lg bg-background border border-border flex items-center justify-between text-xs">
+                            <span className="text-muted-foreground">{t('checkoutModal.paymentAmountRow')}</span>
+                            <strong className="font-mono text-sky-600 dark:text-sky-400">
+                              {directGatewaySession.currencyForeign === 'USD' ? '$' : '¥'}
+                              {directGatewaySession.amountForeign} {directGatewaySession.currencyForeign}
+                            </strong>
+                          </div>
+                        )}
+
+                        {directGatewaySession.payAddress && (
+                          <div className="p-2 rounded-lg bg-background border border-border text-left space-y-1">
+                            <div className="text-[10px] text-muted-foreground">{t('sellerCrypto.addressLabel')}</div>
+                            <div className="flex items-center gap-1.5">
+                              <code className="flex-1 font-mono text-[11px] font-bold truncate select-all">
+                                {directGatewaySession.payAddress}
+                              </code>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyQrField(directGatewaySession.payAddress || '', 'crypto_addr')}
+                                className="px-2 py-1 rounded border border-border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                              >
+                                {qrCopiedField === 'crypto_addr' ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                                <span>{qrCopiedField === 'crypto_addr' ? t('sellerCrypto.copiedBtn') : t('sellerCrypto.copyBtn')}</span>
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {directGatewaySession.payUrl && (
+                          <a
+                            href={directGatewaySession.payUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`w-full py-2.5 rounded-xl text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 ${
+                              paymentMethod === 'crypto' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-sky-600 hover:bg-sky-700'
+                            }`}
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>
+                              {paymentMethod === 'crypto' ? t('sellerCrypto.openPayBtn') : t('sellerAlipay.openPayBtn')}
+                            </span>
+                          </a>
+                        )}
+
+                        {qrStatus === 'expired' ? (
+                          <button
+                            type="button"
+                            onClick={() => handleCreateDirectGatewayOrder(paymentMethod === 'crypto' ? 'CRYPTO' : 'ALIPAY')}
+                            className="w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+                          >
+                            {t('checkoutModal.createNewQrBtn')}
+                          </button>
+                        ) : (
+                          <div className="text-[11px] font-semibold flex items-center justify-center gap-1.5 text-muted-foreground">
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            <span>
+                              {paymentMethod === 'crypto' ? t('sellerCrypto.waitIpnHint') : t('sellerAlipay.waitIpnHint')}
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center justify-center gap-2 pt-1.5 border-t border-border/70">
+                          {platformWalletEnabled && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDirectGatewaySession(null);
+                                setPaymentMethod('wallet');
+                              }}
+                              className="px-2.5 py-1 rounded-lg border border-border bg-background hover:bg-muted text-[11px] font-bold cursor-pointer"
+                            >
+                              {t('sellerMomo.fallbackCoreBtn')}
+                            </button>
+                          )}
+                          {isQrAvailable && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDirectGatewaySession(null);
+                                setPaymentMethod('vietqr');
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
+                            >
+                              {t('sellerMomo.fallbackSepayBtn')}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleCreateDirectGatewayOrder(paymentMethod === 'crypto' ? 'CRYPTO' : 'ALIPAY')}
+                        disabled={
+                          Boolean(creatingDirectGateway) ||
+                          maxStock <= 0 ||
+                          (paymentMethod === 'crypto' ? isCryptoBelowMin : isAlipayBelowMin) ||
+                          isRiskGateClosed
+                        }
+                        className={`w-full py-3.5 rounded-2xl text-white font-black text-sm transition-all cursor-pointer shadow-lg flex items-center justify-center gap-2 disabled:opacity-50 ${
+                          paymentMethod === 'crypto'
+                            ? 'bg-gradient-to-r from-amber-500 to-orange-600 shadow-amber-500/20'
+                            : 'bg-gradient-to-r from-sky-600 to-blue-600 shadow-sky-500/20'
+                        }`}
+                      >
+                        {paymentMethod === 'crypto' ? <Coins className="w-4 h-4" /> : <Globe className="w-4 h-4" />}
+                        <span>
+                          {creatingDirectGateway
+                            ? paymentMethod === 'crypto'
+                              ? t('sellerCrypto.creatingBtn')
+                              : t('sellerAlipay.creatingBtn')
+                            : paymentMethod === 'crypto'
+                              ? `${t('sellerCrypto.payBtn')} (${estCryptoUsdText})`
+                              : `${t('sellerAlipay.payBtn')} (${estAlipayCnyText})`}
+                        </span>
+                      </button>
+                    )}
                   </div>
                 </div>
               ) : paymentMethod === 'momo' ? (

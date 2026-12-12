@@ -26,6 +26,8 @@ import {
   Phone,
   BookOpen,
   MessageCircle,
+  Coins,
+  Globe,
 } from 'lucide-react';
 import { useBrand } from '../../context/BrandContext';
 import { mapPlatformWalletErrorCode } from '../../utils/brandRuntime';
@@ -238,11 +240,67 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   const [qrImages, setQrImages] = useState<Record<string, string>>({});
   const [momoSessions, setMomoSessions] = useState<Record<string, { payUrl: string; qrCodeUrl?: string | null; orderRef: string; amount: number; fallbackMethods?: string[] }>>({});
   const [initingMomoSellerId, setInitingMomoSellerId] = useState<string | null>(null);
+  const [cryptoSessions, setCryptoSessions] = useState<
+    Record<
+      string,
+      {
+        provider: string;
+        payUrl?: string | null;
+        qrCodeUrl?: string | null;
+        localQrDataUrl?: string | null;
+        payAddress?: string | null;
+        payAmountCrypto?: string | number | null;
+        payCurrency?: string | null;
+        amountVnd: number;
+        amountForeign?: string | number | null;
+        currencyForeign?: string | null;
+        fxRate?: number | null;
+        fallbackMethods: string[];
+      }
+    >
+  >({});
+  const [alipaySessions, setAlipaySessions] = useState<
+    Record<
+      string,
+      {
+        provider: string;
+        payUrl?: string | null;
+        qrCodeUrl?: string | null;
+        localQrDataUrl?: string | null;
+        deeplink?: string | null;
+        amountVnd: number;
+        amountForeign?: string | number | null;
+        currencyForeign?: string | null;
+        fxRate?: number | null;
+        fallbackMethods: string[];
+      }
+    >
+  >({});
+  const [initingGatewayBySeller, setInitingGatewayBySeller] = useState<Record<string, 'CRYPTO' | 'ALIPAY' | null>>({});
+  const [selectedCryptoCoinBySeller, setSelectedCryptoCoinBySeller] = useState<Record<string, string>>({});
+  const [storeGatewayMeta, setStoreGatewayMeta] = useState<
+    Record<
+      string,
+      {
+        sepay: boolean;
+        momo: boolean;
+        crypto: boolean;
+        alipay: boolean;
+        fx_rates?: { vnd_per_usd: number; vnd_per_cny: number; fx_spread_pct: number };
+        crypto_min_usd?: number;
+        crypto_min_vnd?: number;
+        alipay_min_vnd?: number;
+        crypto_accepted_currencies?: string[];
+      }
+    >
+  >({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState<number>(900);
 
   // Two-Tier Cart Voucher & Channel State
-  const [checkoutChannel, setCheckoutChannel] = useState<'CORE' | 'QR'>(() => (platformWalletEnabled ? 'CORE' : 'QR'));
+  const [checkoutChannel, setCheckoutChannel] = useState<'CORE' | 'QR' | 'CRYPTO' | 'ALIPAY'>(() =>
+    platformWalletEnabled ? 'CORE' : 'QR'
+  );
   const [selectedShopVouchers, setSelectedShopVouchers] = useState<Record<string, string>>({});
   const [selectedPlatformCode, setSelectedPlatformCode] = useState<string>('');
   const [platformVouchersList, setPlatformVouchersList] = useState<VoucherItem[]>([]);
@@ -256,8 +314,8 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
   useEffect(() => {
     if (!platformWalletEnabled) {
-      if (checkoutChannel !== 'QR') setCheckoutChannel('QR');
-      if (paymentMode !== 'QR') setPaymentMode('QR');
+      if (checkoutChannel === 'CORE') setCheckoutChannel('QR');
+      if (paymentMode === 'CORE') setPaymentMode('QR');
       if (selectedPlatformCode) setSelectedPlatformCode('');
     }
   }, [platformWalletEnabled, checkoutChannel, paymentMode, selectedPlatformCode]);
@@ -385,6 +443,34 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       s.items.some((i) => i.productType === 'physical') && s.sellerSlug
     );
 
+    groupedStores.forEach(async (store) => {
+      if (!store.sellerSlug || storeGatewayMeta[store.sellerId]) return;
+      try {
+        const res = await fetch(`/api/stores/${encodeURIComponent(store.sellerSlug)}`, {
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!res.ok) return;
+        const d: any = await res.json().catch(() => null);
+        if (!d?.store) return;
+        setStoreGatewayMeta((prev) => ({
+          ...prev,
+          [store.sellerId]: {
+            sepay: Boolean(d.store.sepay_qr_available || d.store.available_gateways?.sepay),
+            momo: Boolean(d.store.momo_available || d.store.available_gateways?.momo),
+            crypto: Boolean(d.store.crypto_available || d.store.available_gateways?.crypto),
+            alipay: Boolean(d.store.alipay_available || d.store.available_gateways?.alipay),
+            fx_rates: d.store.fx_rates || undefined,
+            crypto_min_usd: Number(d.store.crypto_min_usd || 2),
+            crypto_min_vnd: Number(d.store.crypto_min_vnd || 0),
+            alipay_min_vnd: Number(d.store.alipay_min_vnd || 0),
+            crypto_accepted_currencies: Array.isArray(d.store.crypto_accepted_currencies)
+              ? d.store.crypto_accepted_currencies
+              : undefined,
+          },
+        }));
+      } catch {}
+    });
+
     storesWithPhysical.forEach(async (store) => {
       if (!store.sellerSlug || crossSellMap[store.sellerId]) return;
       try {
@@ -451,11 +537,12 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     });
   }, [activeShopGroups, activeChildOrders]);
 
-  // Resume active order when returning from MoMo (?gateway_return=momo&order_id=...)
+  // Resume active order when returning from MoMo / Crypto / Alipay (?gateway_return=...&order_id=...)
   useEffect(() => {
     if (!isOpen || !currentUser || activeParentOrder || typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get('gateway_return') !== 'momo') return;
+    const retGw = String(params.get('gateway_return') || '').toLowerCase();
+    if (!['momo', 'crypto', 'alipay'].includes(retGw)) return;
     const retOrderId = params.get('order_id');
     if (!retOrderId) return;
     fetch(`/api/seller-orders/multi/${encodeURIComponent(retOrderId)}`, { headers: getHeaders() })
@@ -1216,7 +1303,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
             platformWalletEnabled && checkoutChannel === 'CORE' && selectedPlatformCode.trim()
               ? selectedPlatformCode.trim().toUpperCase()
               : undefined,
-          payment_preference: platformWalletEnabled ? checkoutChannel : 'QR',
+          payment_preference: !platformWalletEnabled && checkoutChannel === 'CORE' ? 'QR' : checkoutChannel,
           sponsored_attributions: getActiveSponsoredAttributions(),
           risk_acknowledged_seller_ids: Object.keys(riskAckBySeller).filter(
             (sid) => riskAckBySeller[sid] && !blockedSellerIdSet.has(sid)
@@ -1263,11 +1350,23 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       setActiveShopGroups(Array.isArray(data.shop_groups) ? data.shop_groups : []);
       setVerifySepayMsg('');
       const hasAnyQrGroup = Array.isArray(data.shop_groups)
-        ? data.shop_groups.some((g: any) => g.qr_allowed || g.momo_allowed)
-        : (data.child_orders || []).some((c: any) => c.qr_allowed || c.momo_allowed);
+        ? data.shop_groups.some(
+            (g: any) =>
+              g.qr_allowed ||
+              g.momo_allowed ||
+              g.crypto_allowed ||
+              g.alipay_allowed ||
+              g.available_gateways?.crypto ||
+              g.available_gateways?.alipay
+          )
+        : (data.child_orders || []).some(
+            (c: any) => c.qr_allowed || c.momo_allowed || c.crypto_allowed || c.alipay_allowed
+          );
       setMomoSessions({});
-      setPaymentMode(!platformWalletEnabled ? 'QR' : (checkoutChannel === 'QR' && hasAnyQrGroup ? 'QR' : 'CORE'));
-      setSecondsLeft(data.parent_order.seconds_left || 900);
+      setCryptoSessions({});
+      setAlipaySessions({});
+      setPaymentMode(!platformWalletEnabled ? 'QR' : (checkoutChannel !== 'CORE' && hasAnyQrGroup ? 'QR' : 'CORE'));
+      setSecondsLeft(data.parent_order.seconds_left || (checkoutChannel === 'CRYPTO' ? 1800 : 900));
       // Remove only checked-out eligible items (keeping any excluded blocked items unless user deletes them)
       for (const item of eligibleItems) {
         cartService.removeFromCart(item.productId, item.variantId);
@@ -1441,6 +1540,99 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       setCorePayError(t('sellerMomo.connectionError'));
     } finally {
       setInitingMomoSellerId(null);
+    }
+  };
+
+  // 3c. Initialize Crypto / Alipay Direct Payment Session for a specific Shop Group
+  const handleInitDirectGatewayForShop = async (sellerId: string, gateway: 'CRYPTO' | 'ALIPAY') => {
+    if (!activeParentOrder?.id) return;
+    setInitingGatewayBySeller((prev) => ({ ...prev, [sellerId]: gateway }));
+    setCorePayError('');
+    try {
+      const returnParam = gateway === 'CRYPTO' ? 'crypto' : 'alipay';
+      const coin = selectedCryptoCoinBySeller[sellerId] || 'USDT';
+      const res = await fetch(`/api/seller-orders/multi/${encodeURIComponent(activeParentOrder.id)}/gateway-init`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          gateway,
+          seller_id: sellerId,
+          pay_currency: gateway === 'CRYPTO' ? coin : undefined,
+          redirect_url: `${window.location.origin}/?gateway_return=${returnParam}&order_id=${encodeURIComponent(activeParentOrder.id)}&seller_id=${encodeURIComponent(sellerId)}`,
+        }),
+      });
+      const data: any = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || (!data.pay_url && !data.qr_code_url && !data.pay_address)) {
+        setCorePayError(
+          mapPlatformWalletErrorCode(
+            data.code || data.error,
+            t,
+            data.error || (gateway === 'CRYPTO' ? t('sellerCrypto.connectionError') : t('sellerAlipay.connectionError'))
+          )
+        );
+        return;
+      }
+      const rawQrUrl = String(data.qr_code_url || '').trim();
+      const isQrImg = /^data:image\//i.test(rawQrUrl) || /\.(png|svg|webp|jpg|jpeg)(\?|$)/i.test(rawQrUrl);
+      const qrSource = String(data.pay_address || (!isQrImg && rawQrUrl) || data.pay_url || '').trim();
+      let localQr: string | null = null;
+      if (qrSource) {
+        try {
+          localQr = await QRCode.toDataURL(qrSource, {
+            width: 200,
+            margin: 1,
+            color: { dark: '#0b0d19', light: '#ffffff' },
+          });
+        } catch {}
+      }
+      if (data.expires_at) {
+        const nextSecs = Math.max(0, Math.floor((new Date(data.expires_at).getTime() - Date.now()) / 1000));
+        if (nextSecs > secondsLeft) setSecondsLeft(nextSecs);
+      }
+      const fallbackMethods = Array.isArray(data.fallback_methods)
+        ? data.fallback_methods
+        : platformWalletEnabled
+          ? ['CORE']
+          : [];
+      if (gateway === 'CRYPTO') {
+        setCryptoSessions((prev) => ({
+          ...prev,
+          [sellerId]: {
+            provider: String(data.provider || 'CRYPTO'),
+            payUrl: data.pay_url || null,
+            qrCodeUrl: isQrImg ? rawQrUrl : null,
+            localQrDataUrl: localQr,
+            payAddress: data.pay_address || null,
+            payAmountCrypto: data.pay_amount_crypto ?? null,
+            payCurrency: data.pay_currency || coin,
+            amountVnd: Number(data.amount_vnd || 0),
+            amountForeign: data.amount_foreign ?? null,
+            currencyForeign: data.currency_foreign || 'USD',
+            fxRate: data.fx_rate ? Number(data.fx_rate) : null,
+            fallbackMethods,
+          },
+        }));
+      } else {
+        setAlipaySessions((prev) => ({
+          ...prev,
+          [sellerId]: {
+            provider: String(data.provider || 'ALIPAY'),
+            payUrl: data.pay_url || null,
+            qrCodeUrl: isQrImg ? rawQrUrl : null,
+            localQrDataUrl: localQr,
+            deeplink: data.deeplink || null,
+            amountVnd: Number(data.amount_vnd || 0),
+            amountForeign: data.amount_foreign ?? null,
+            currencyForeign: data.currency_foreign || 'CNY',
+            fxRate: data.fx_rate ? Number(data.fx_rate) : null,
+            fallbackMethods,
+          },
+        }));
+      }
+    } catch {
+      setCorePayError(gateway === 'CRYPTO' ? t('sellerCrypto.connectionError') : t('sellerAlipay.connectionError'));
+    } finally {
+      setInitingGatewayBySeller((prev) => ({ ...prev, [sellerId]: null }));
     }
   };
 
@@ -1993,13 +2185,38 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                   {!grpAllPaid ? (
                                     (() => {
                                       const canUseMomo =
-                                        Boolean(grp.momo_allowed) && !activeParentOrder?.platform_voucher_code;
+                                        Boolean(grp.momo_allowed || grp.available_gateways?.momo) && !activeParentOrder?.platform_voucher_code;
+                                      const canUseCrypto =
+                                        Boolean(grp.crypto_allowed || grp.available_gateways?.crypto) && !activeParentOrder?.platform_voucher_code;
+                                      const canUseAlipay =
+                                        Boolean(grp.alipay_allowed || grp.available_gateways?.alipay) && !activeParentOrder?.platform_voucher_code;
                                       const hasSepayQr = Boolean(grp.qr_allowed && grp.qr_payload);
                                       const groupAmountVnd = Math.round(Number(grp.total_amount || 0));
                                       const isBelowMomoMin = groupAmountVnd < 1000;
+                                      const grpFx = grp.fx_rates || activeParentOrder?.fx_rates || storeGatewayMeta[grp.seller_id]?.fx_rates || {
+                                        vnd_per_usd: 25500,
+                                        vnd_per_cny: 3550,
+                                        fx_spread_pct: 0.5,
+                                      };
+                                      const grpUsdRate = Math.max(1, Math.round(Number(grpFx.vnd_per_usd || 25500) * (1 + Math.max(0, Number(grpFx.fx_spread_pct || 0)) / 100)));
+                                      const grpCnyRate = Math.max(1, Math.round(Number(grpFx.vnd_per_cny || 3550) * (1 + Math.max(0, Number(grpFx.fx_spread_pct || 0)) / 100)));
+                                      const grpCryptoMinUsd = Number(grp.crypto_min_usd || storeGatewayMeta[grp.seller_id]?.crypto_min_usd || 2);
+                                      const grpCryptoMinVnd = Number(grp.crypto_min_vnd || activeParentOrder?.crypto_min_vnd || Math.ceil(grpCryptoMinUsd * Number(grpFx.vnd_per_usd || 25500)));
+                                      const grpAlipayMinVnd = Number(grp.alipay_min_vnd || activeParentOrder?.alipay_min_vnd || Math.ceil(1 * Number(grpFx.vnd_per_cny || 3550)));
+                                      const isBelowCryptoMin = groupAmountVnd < grpCryptoMinVnd;
+                                      const isBelowAlipayMin = groupAmountVnd < grpAlipayMinVnd;
+                                      const estCryptoUsd = `$${(Math.ceil((groupAmountVnd * 100) / grpUsdRate) / 100).toFixed(2)}`;
+                                      const estAlipayCny = `¥${(Math.ceil((groupAmountVnd * 100) / grpCnyRate) / 100).toFixed(2)}`;
                                       const momoSession = momoSessions[grp.seller_id];
+                                      const cryptoSession = cryptoSessions[grp.seller_id];
+                                      const alipaySession = alipaySessions[grp.seller_id];
+                                      const coinList: string[] =
+                                        Array.isArray(grp.crypto_accepted_currencies) && grp.crypto_accepted_currencies.length > 0
+                                          ? grp.crypto_accepted_currencies
+                                          : storeGatewayMeta[grp.seller_id]?.crypto_accepted_currencies || ['USDT', 'USDC', 'BTC'];
+                                      const selectedCoin = selectedCryptoCoinBySeller[grp.seller_id] || coinList[0] || 'USDT';
 
-                                      if (!hasSepayQr && !canUseMomo) {
+                                      if (!hasSepayQr && !canUseMomo && !canUseCrypto && !canUseAlipay) {
                                         if (isSubmitting || grp.momo_allowed === undefined) {
                                           return null;
                                         }
@@ -2163,6 +2380,230 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                                       : t('sellerMomo.payWithShopMomoBtn')}
                                                   </span>
                                                 </button>
+                                              )}
+                                            </div>
+                                          )}
+
+                                          {canUseCrypto && (
+                                            <div className="pt-2 border-t border-slate-200/80 dark:border-border/70 space-y-2">
+                                              {cryptoSession ? (
+                                                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 space-y-2 text-center">
+                                                  <div className="text-xs font-extrabold text-amber-800 dark:text-amber-300 flex items-center justify-center gap-1.5">
+                                                    <Coins className="w-4 h-4" />
+                                                    <span>{t('sellerCrypto.readyTitle')}</span>
+                                                  </div>
+                                                  {(cryptoSession.qrCodeUrl || cryptoSession.localQrDataUrl) && (
+                                                    <div className="inline-block p-1.5 rounded-lg bg-white border border-slate-200">
+                                                      <img
+                                                        src={cryptoSession.qrCodeUrl || cryptoSession.localQrDataUrl || ''}
+                                                        alt={cryptoSession.provider}
+                                                        className="w-32 h-32 object-contain"
+                                                        onError={(e) => {
+                                                          const img = e.currentTarget;
+                                                          if (cryptoSession.localQrDataUrl && img.src !== cryptoSession.localQrDataUrl) {
+                                                            img.src = cryptoSession.localQrDataUrl;
+                                                          }
+                                                        }}
+                                                      />
+                                                    </div>
+                                                  )}
+                                                  {cryptoSession.payAmountCrypto && (
+                                                    <div className="text-xs font-mono font-bold text-amber-700 dark:text-amber-300">
+                                                      {cryptoSession.payAmountCrypto} {cryptoSession.payCurrency}
+                                                    </div>
+                                                  )}
+                                                  {cryptoSession.payAddress && (
+                                                    <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-left">
+                                                      <code className="flex-1 text-[10px] font-mono truncate select-all">
+                                                        {cryptoSession.payAddress}
+                                                      </code>
+                                                      <button
+                                                        type="button"
+                                                        onClick={() => handleCopy(cryptoSession.payAddress || '', `crypto_${grp.seller_id}`)}
+                                                        className="p-1 text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
+                                                      >
+                                                        {copiedKey === `crypto_${grp.seller_id}` ? (
+                                                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                                        ) : (
+                                                          <Copy className="w-3.5 h-3.5" />
+                                                        )}
+                                                      </button>
+                                                    </div>
+                                                  )}
+                                                  {cryptoSession.payUrl && (
+                                                    <a
+                                                      href={cryptoSession.payUrl}
+                                                      target="_blank"
+                                                      rel="noopener noreferrer"
+                                                      className="w-full py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5"
+                                                    >
+                                                      <ExternalLink className="w-3.5 h-3.5" />
+                                                      <span>{t('sellerCrypto.openPayBtn')}</span>
+                                                    </a>
+                                                  )}
+                                                  <div className="text-[11px] text-amber-800 dark:text-amber-300 font-semibold flex items-center justify-center gap-1.5">
+                                                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                                    <span>{t('sellerCrypto.waitIpnHint')}</span>
+                                                  </div>
+                                                  {platformWalletEnabled && (
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => setPaymentMode('CORE')}
+                                                      className="px-2.5 py-1 rounded-lg border border-border bg-background text-[11px] font-bold cursor-pointer"
+                                                    >
+                                                      {t('sellerMomo.fallbackCoreBtn')}
+                                                    </button>
+                                                  )}
+                                                </div>
+                                              ) : isBelowCryptoMin ? (
+                                                <div className="space-y-1.5">
+                                                  <button
+                                                    type="button"
+                                                    disabled
+                                                    className="w-full py-2.5 rounded-lg bg-slate-200 dark:bg-muted text-slate-500 dark:text-muted-foreground text-xs font-extrabold flex items-center justify-center gap-1.5 opacity-75 cursor-not-allowed"
+                                                  >
+                                                    <Coins className="w-4 h-4" />
+                                                    <span>{t('sellerCrypto.payBtn')}</span>
+                                                  </button>
+                                                  <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium text-center">
+                                                    {t('sellerCrypto.minHint', {
+                                                      minVnd: formatCurrency(grpCryptoMinVnd),
+                                                      minUsd: grpCryptoMinUsd,
+                                                    })}
+                                                  </p>
+                                                </div>
+                                              ) : (
+                                                <div className="space-y-1.5">
+                                                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                                                    <span className="text-muted-foreground">
+                                                      {t('sellerCrypto.fxEstimate', {
+                                                        foreign: estCryptoUsd,
+                                                        rate: grpUsdRate.toLocaleString(),
+                                                      })}
+                                                    </span>
+                                                    <select
+                                                      value={selectedCoin}
+                                                      onChange={(e) =>
+                                                        setSelectedCryptoCoinBySeller((prev) => ({
+                                                          ...prev,
+                                                          [grp.seller_id]: e.target.value,
+                                                        }))
+                                                      }
+                                                      className="px-2 py-0.5 rounded border border-border bg-background text-[11px] font-bold"
+                                                    >
+                                                      {coinList.slice(0, 6).map((c) => (
+                                                        <option key={c} value={c}>{c}</option>
+                                                      ))}
+                                                    </select>
+                                                  </div>
+                                                  <button
+                                                    type="button"
+                                                    disabled={initingGatewayBySeller[grp.seller_id] === 'CRYPTO'}
+                                                    onClick={() => handleInitDirectGatewayForShop(grp.seller_id, 'CRYPTO')}
+                                                    className="w-full py-2.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                                                  >
+                                                    <Coins className="w-4 h-4" />
+                                                    <span>
+                                                      {initingGatewayBySeller[grp.seller_id] === 'CRYPTO'
+                                                        ? t('sellerCrypto.creatingBtn')
+                                                        : `${t('sellerCrypto.payBtn')} (${estCryptoUsd})`}
+                                                    </span>
+                                                  </button>
+                                                </div>
+                                              )}
+                                            </div>
+                                          )}
+
+                                          {canUseAlipay && (
+                                            <div className="pt-2 border-t border-slate-200/80 dark:border-border/70 space-y-2">
+                                              {alipaySession ? (
+                                                <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/30 space-y-2 text-center">
+                                                  <div className="text-xs font-extrabold text-sky-800 dark:text-sky-300 flex items-center justify-center gap-1.5">
+                                                    <Globe className="w-4 h-4" />
+                                                    <span>{t('sellerAlipay.readyTitle')}</span>
+                                                  </div>
+                                                  {(alipaySession.qrCodeUrl || alipaySession.localQrDataUrl) && (
+                                                    <div className="inline-block p-1.5 rounded-lg bg-white border border-slate-200">
+                                                      <img
+                                                        src={alipaySession.qrCodeUrl || alipaySession.localQrDataUrl || ''}
+                                                        alt={alipaySession.provider}
+                                                        className="w-32 h-32 object-contain"
+                                                        onError={(e) => {
+                                                          const img = e.currentTarget;
+                                                          if (alipaySession.localQrDataUrl && img.src !== alipaySession.localQrDataUrl) {
+                                                            img.src = alipaySession.localQrDataUrl;
+                                                          }
+                                                        }}
+                                                      />
+                                                    </div>
+                                                  )}
+                                                  {alipaySession.amountForeign && (
+                                                    <div className="text-xs font-mono font-bold text-sky-700 dark:text-sky-300">
+                                                      {alipaySession.currencyForeign === 'USD' ? '$' : '¥'}
+                                                      {alipaySession.amountForeign} {alipaySession.currencyForeign}
+                                                    </div>
+                                                  )}
+                                                  {alipaySession.payUrl && (
+                                                    <a
+                                                      href={alipaySession.payUrl}
+                                                      target="_blank"
+                                                      rel="noopener noreferrer"
+                                                      className="w-full py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5"
+                                                    >
+                                                      <ExternalLink className="w-3.5 h-3.5" />
+                                                      <span>{t('sellerAlipay.openPayBtn')}</span>
+                                                    </a>
+                                                  )}
+                                                  <div className="text-[11px] text-sky-800 dark:text-sky-300 font-semibold flex items-center justify-center gap-1.5">
+                                                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                                    <span>{t('sellerAlipay.waitIpnHint')}</span>
+                                                  </div>
+                                                  {platformWalletEnabled && (
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => setPaymentMode('CORE')}
+                                                      className="px-2.5 py-1 rounded-lg border border-border bg-background text-[11px] font-bold cursor-pointer"
+                                                    >
+                                                      {t('sellerMomo.fallbackCoreBtn')}
+                                                    </button>
+                                                  )}
+                                                </div>
+                                              ) : isBelowAlipayMin ? (
+                                                <div className="space-y-1.5">
+                                                  <button
+                                                    type="button"
+                                                    disabled
+                                                    className="w-full py-2.5 rounded-lg bg-slate-200 dark:bg-muted text-slate-500 dark:text-muted-foreground text-xs font-extrabold flex items-center justify-center gap-1.5 opacity-75 cursor-not-allowed"
+                                                  >
+                                                    <Globe className="w-4 h-4" />
+                                                    <span>{t('sellerAlipay.payBtn')}</span>
+                                                  </button>
+                                                  <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium text-center">
+                                                    {t('sellerAlipay.minHint', { minVnd: formatCurrency(grpAlipayMinVnd) })}
+                                                  </p>
+                                                </div>
+                                              ) : (
+                                                <div className="space-y-1.5">
+                                                  <div className="text-[11px] text-muted-foreground">
+                                                    {t('sellerAlipay.fxEstimate', {
+                                                      foreign: estAlipayCny,
+                                                      rate: grpCnyRate.toLocaleString(),
+                                                    })}
+                                                  </div>
+                                                  <button
+                                                    type="button"
+                                                    disabled={initingGatewayBySeller[grp.seller_id] === 'ALIPAY'}
+                                                    onClick={() => handleInitDirectGatewayForShop(grp.seller_id, 'ALIPAY')}
+                                                    className="w-full py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                                                  >
+                                                    <Globe className="w-4 h-4" />
+                                                    <span>
+                                                      {initingGatewayBySeller[grp.seller_id] === 'ALIPAY'
+                                                        ? t('sellerAlipay.creatingBtn')
+                                                        : `${t('sellerAlipay.payBtn')} (${estAlipayCny})`}
+                                                    </span>
+                                                  </button>
+                                                </div>
                                               )}
                                             </div>
                                           )}
@@ -3079,93 +3520,151 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
               </div>
             )}
 
-            {/* Kênh thanh toán & Mã Sàn (Core: Gộp Sàn + Shop | QR SePay: Chỉ Mã Shop) */}
-            {platformWalletEnabled ? (
-              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2 text-[11px]">
-                <div className="font-bold text-slate-700 dark:text-slate-200">{t('cart.checkoutChannelLabel')}</div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setCheckoutChannel('CORE')}
-                    className={`py-1.5 px-2.5 rounded-lg border text-left font-bold transition cursor-pointer ${
-                      checkoutChannel === 'CORE'
-                        ? 'bg-orange-500/10 border-[#ee4d2d] text-[#ee4d2d]'
-                        : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1">
-                      <Wallet className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{t('cart.channelCoreBtn')}</span>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCheckoutChannel('QR')}
-                    className={`py-1.5 px-2.5 rounded-lg border text-left font-bold transition cursor-pointer ${
-                      checkoutChannel === 'QR'
-                        ? 'bg-emerald-500/10 border-emerald-500 text-emerald-600 dark:text-emerald-400'
-                        : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1">
-                      <QrCode className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{t('cart.channelQrBtn')}</span>
-                    </div>
-                  </button>
-                </div>
+            {/* Kênh thanh toán & Mã Sàn (Core: Gộp Sàn + Shop | Direct: QR / Crypto / Alipay) */}
+            {(() => {
+              const anyStoreCrypto = eligibleStores.some((s) => storeGatewayMeta[s.sellerId]?.crypto);
+              const anyStoreAlipay = eligibleStores.some((s) => storeGatewayMeta[s.sellerId]?.alipay);
+              const firstFx = eligibleStores.map((s) => storeGatewayMeta[s.sellerId]?.fx_rates).find(Boolean) || {
+                vnd_per_usd: 25500,
+                vnd_per_cny: 3550,
+                fx_spread_pct: 0.5,
+              };
+              const usdRate = Math.max(1, Math.round(Number(firstFx.vnd_per_usd || 25500) * (1 + Math.max(0, Number(firstFx.fx_spread_pct || 0)) / 100)));
+              const cnyRate = Math.max(1, Math.round(Number(firstFx.vnd_per_cny || 3550) * (1 + Math.max(0, Number(firstFx.fx_spread_pct || 0)) / 100)));
+              const estCartUsd = `$${(Math.ceil((voucherSummary.netTotal * 100) / usdRate) / 100).toFixed(2)}`;
+              const estCartCny = `¥${(Math.ceil((voucherSummary.netTotal * 100) / cnyRate) / 100).toFixed(2)}`;
 
-                {checkoutChannel === 'CORE' ? (
-                  <div className="space-y-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-700">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1">
-                        <Zap className="w-3.5 h-3.5 text-[#ee4d2d]" />
-                        <span>{t('cart.platformVoucherLabel')}</span>
-                      </span>
-                      {voucherSummary.platformDiscount > 0 && (
-                        <span className="font-extrabold text-[#ee4d2d]">
-                          {t('cart.platformVoucherApplied', {
-                            code: selectedPlatformCode,
-                            amount: `${voucherSummary.platformDiscount.toLocaleString()} Core`,
-                          })}
+              if (!platformWalletEnabled && !anyStoreCrypto && !anyStoreAlipay) {
+                return (
+                  <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 flex items-center gap-2 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                    <QrCode className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t('pw.directOnlyNote')}</span>
+                  </div>
+                );
+              }
+
+              return (
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2 text-[11px]">
+                  <div className="font-bold text-slate-700 dark:text-slate-200">{t('cart.checkoutChannelLabel')}</div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {platformWalletEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => setCheckoutChannel('CORE')}
+                        className={`py-1.5 px-2.5 rounded-lg border text-left font-bold transition cursor-pointer ${
+                          checkoutChannel === 'CORE'
+                            ? 'bg-orange-500/10 border-[#ee4d2d] text-[#ee4d2d]'
+                            : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1">
+                          <Wallet className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">{t('cart.channelCoreBtn')}</span>
+                        </div>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setCheckoutChannel('QR')}
+                      className={`py-1.5 px-2.5 rounded-lg border text-left font-bold transition cursor-pointer ${
+                        checkoutChannel === 'QR'
+                          ? 'bg-emerald-500/10 border-emerald-500 text-emerald-600 dark:text-emerald-400'
+                          : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1">
+                        <QrCode className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{t('cart.channelQrBtn')}</span>
+                      </div>
+                    </button>
+                    {anyStoreCrypto && (
+                      <button
+                        type="button"
+                        onClick={() => setCheckoutChannel('CRYPTO')}
+                        className={`py-1.5 px-2.5 rounded-lg border text-left font-bold transition cursor-pointer ${
+                          checkoutChannel === 'CRYPTO'
+                            ? 'bg-amber-500/10 border-amber-500 text-amber-700 dark:text-amber-300'
+                            : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="inline-flex items-center gap-1 truncate">
+                            <Coins className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{t('cart.channelCryptoBtn')}</span>
+                          </span>
+                          <span className="font-mono text-[10px] shrink-0">{estCartUsd}</span>
+                        </div>
+                      </button>
+                    )}
+                    {anyStoreAlipay && (
+                      <button
+                        type="button"
+                        onClick={() => setCheckoutChannel('ALIPAY')}
+                        className={`py-1.5 px-2.5 rounded-lg border text-left font-bold transition cursor-pointer ${
+                          checkoutChannel === 'ALIPAY'
+                            ? 'bg-sky-500/10 border-sky-500 text-sky-700 dark:text-sky-300'
+                            : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="inline-flex items-center gap-1 truncate">
+                            <Globe className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{t('cart.channelAlipayBtn')}</span>
+                          </span>
+                          <span className="font-mono text-[10px] shrink-0">{estCartCny}</span>
+                        </div>
+                      </button>
+                    )}
+                  </div>
+
+                  {platformWalletEnabled && checkoutChannel === 'CORE' ? (
+                    <div className="space-y-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-700">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1">
+                          <Zap className="w-3.5 h-3.5 text-[#ee4d2d]" />
+                          <span>{t('cart.platformVoucherLabel')}</span>
                         </span>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
-                      {platformVouchersList.length > 0 && (
-                        <select
+                        {voucherSummary.platformDiscount > 0 && (
+                          <span className="font-extrabold text-[#ee4d2d]">
+                            {t('cart.platformVoucherApplied', {
+                              code: selectedPlatformCode,
+                              amount: `${voucherSummary.platformDiscount.toLocaleString()} Core`,
+                            })}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
+                        {platformVouchersList.length > 0 && (
+                          <select
+                            value={selectedPlatformCode}
+                            onChange={(e) => setSelectedPlatformCode(e.target.value)}
+                            className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px]"
+                          >
+                            <option value="">{t('cart.platformVoucherSelectPlaceholder')}</option>
+                            {platformVouchersList.map((pv) => (
+                              <option key={pv.id} value={pv.code}>
+                                {pv.code} — {pv.title}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        <input
+                          type="text"
                           value={selectedPlatformCode}
-                          onChange={(e) => setSelectedPlatformCode(e.target.value)}
-                          className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px]"
-                        >
-                          <option value="">{t('cart.platformVoucherSelectPlaceholder')}</option>
-                          {platformVouchersList.map((pv) => (
-                            <option key={pv.id} value={pv.code}>
-                              {pv.code} — {pv.title}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                      <input
-                        type="text"
-                        value={selectedPlatformCode}
-                        onChange={(e) => setSelectedPlatformCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))}
-                        placeholder={t('cart.platformVoucherCodePlaceholder')}
-                        className="flex-1 min-w-[175px] px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono uppercase text-[11px]"
-                      />
+                          onChange={(e) => setSelectedPlatformCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))}
+                          placeholder={t('cart.platformVoucherCodePlaceholder')}
+                          className="flex-1 min-w-[175px] px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono uppercase text-[11px]"
+                        />
+                      </div>
                     </div>
-                  </div>
-                ) : (
-                  <div className="text-[10px] text-amber-700 dark:text-amber-300 font-medium pt-0.5">
-                    {t('cart.platformVoucherDisabledOnQr')}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 flex items-center gap-2 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
-                <QrCode className="w-3.5 h-3.5 shrink-0" />
-                <span>{t('pw.directOnlyNote')}</span>
-              </div>
-            )}
+                  ) : platformWalletEnabled ? (
+                    <div className="text-[10px] text-amber-700 dark:text-amber-300 font-medium pt-0.5">
+                      {t('cart.platformVoucherDisabledOnQr')}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })()}
 
             <div className="space-y-1 text-xs">
               <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">

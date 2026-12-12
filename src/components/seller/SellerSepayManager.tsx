@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import {
   QrCode,
   ShieldCheck,
@@ -16,10 +16,18 @@ import {
   Send,
   Ban,
   Smartphone,
+  Globe,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
 import { SellerMomoPanel } from './SellerMomoPanel';
+
+const SellerCryptoPanel = React.lazy(() =>
+  import('./SellerCryptoPanel').then((m) => ({ default: m.SellerCryptoPanel }))
+);
+const SellerAlipayPanel = React.lazy(() =>
+  import('./SellerAlipayPanel').then((m) => ({ default: m.SellerAlipayPanel }))
+);
 
 interface SellerSepayManagerProps {
   getHeaders: () => Record<string, string>;
@@ -53,16 +61,16 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
   const getHeadersRef = useRef(getHeaders);
   getHeadersRef.current = getHeaders;
 
-  const [activeGateway, setActiveGateway] = useState<'sepay' | 'momo'>(() => {
+  const [activeGateway, setActiveGateway] = useState<'sepay' | 'momo' | 'crypto' | 'alipay'>(() => {
     try {
-      return typeof sessionStorage !== 'undefined' && sessionStorage.getItem('wcg_seller_gw_tab') === 'momo'
-        ? 'momo'
-        : 'sepay';
+      const saved = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('wcg_seller_gw_tab') : '';
+      if (saved === 'momo' || saved === 'crypto' || saved === 'alipay') return saved;
+      return 'sepay';
     } catch {
       return 'sepay';
     }
   });
-  const selectGatewayTab = (gw: 'sepay' | 'momo') => {
+  const selectGatewayTab = (gw: 'sepay' | 'momo' | 'crypto' | 'alipay') => {
     setActiveGateway(gw);
     try {
       sessionStorage.setItem('wcg_seller_gw_tab', gw);
@@ -416,14 +424,30 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
         <Smartphone className="w-3.5 h-3.5" />
         <span>{t('sellerSepay.gatewayTabMomo')}</span>
       </button>
-      <span className="px-3 py-1.5 rounded-xl text-[11px] font-bold text-slate-500 dark:text-slate-400 bg-white/50 dark:bg-muted/40 border border-border/60 inline-flex items-center gap-1.5 select-none">
-        <span>{t('sellerSepay.gatewayTabZaloPay')}</span>
-        <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-muted text-slate-700 dark:text-slate-300 text-[9px] uppercase">{t('sellerSepay.comingSoonBadge')}</span>
-      </span>
-      <span className="px-3 py-1.5 rounded-xl text-[11px] font-bold text-slate-500 dark:text-slate-400 bg-white/50 dark:bg-muted/40 border border-border/60 inline-flex items-center gap-1.5 select-none">
-        <span>{t('sellerSepay.gatewayTabVNPay')}</span>
-        <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-muted text-slate-700 dark:text-slate-300 text-[9px] uppercase">{t('sellerSepay.comingSoonBadge')}</span>
-      </span>
+      <button
+        type="button"
+        onClick={() => selectGatewayTab('crypto')}
+        className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+          activeGateway === 'crypto'
+            ? 'bg-amber-600 text-white shadow-sm'
+            : 'bg-white/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700'
+        }`}
+      >
+        <Coins className="w-3.5 h-3.5" />
+        <span>{t('sellerCrypto.tabLabel')}</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => selectGatewayTab('alipay')}
+        className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+          activeGateway === 'alipay'
+            ? 'bg-sky-600 text-white shadow-sm'
+            : 'bg-white/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700'
+        }`}
+      >
+        <Globe className="w-3.5 h-3.5" />
+        <span>{t('sellerAlipay.tabLabel')}</span>
+      </button>
     </div>
   );
 
@@ -432,6 +456,40 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
       <div className="space-y-5">
         {gatewayTabsBar}
         <SellerMomoPanel getHeaders={getHeaders} onRefreshSeller={onRefreshSeller} />
+      </div>
+    );
+  }
+
+  if (activeGateway === 'crypto') {
+    return (
+      <div className="space-y-5">
+        {gatewayTabsBar}
+        <Suspense
+          fallback={
+            <div className="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+              {t('sellerCrypto.loading')}
+            </div>
+          }
+        >
+          <SellerCryptoPanel getHeaders={getHeaders} onRefreshSeller={onRefreshSeller} />
+        </Suspense>
+      </div>
+    );
+  }
+
+  if (activeGateway === 'alipay') {
+    return (
+      <div className="space-y-5">
+        {gatewayTabsBar}
+        <Suspense
+          fallback={
+            <div className="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+              {t('sellerAlipay.loading')}
+            </div>
+          }
+        >
+          <SellerAlipayPanel getHeaders={getHeaders} onRefreshSeller={onRefreshSeller} />
+        </Suspense>
       </div>
     );
   }
