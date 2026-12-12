@@ -1,6 +1,6 @@
 
 > universal-commerce-platform@1.0.0 test
-> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:shipping-carriers && npm run test:master-api-key && npm run test:risk-retry-hook && npm run test:cart-risk-endpoint && npm run test:post-2460494-sepay-cart && npm run test:post-2460494-auth-csp && npm run test:post-2460494-ui-polish && npm run test:pr1-security && npm run test:pr2-d1-ci && npm run test:pr3-business-ui && npm run test:hau-kiem-a3f59aa && npm run test:hau-kiem-66dfb63 && npm run test:peer-market && npm run test:cf-audit-p0-p1 && npm run test:terms-page && npm run test:footer-policy-pages && npm run test:moit-policies && npm run test:sponsored-slots && npm run test:post-audit-2981b5b && npm run test:post-audit-3aa639a && npm run test:post-fb59add-digital && npm run test:ui-sync-admin && npm run test:post-84465ed-handoff && npm run test:post-4b4e86c-handoff && npm run test:post-a199188-handoff && npm run test:post-387393f-handoff && npm run test:post-5b082f0-handoff && npm run test:post-075637c-cart && npm run test:post-65e387c-refund-shipping && npm run test:post-46b68df-cart-audit && npm run test:post-3b6b28c-adversarial && npm run test:post-d700151-open-items && npm run test:wave1-fixes && npm run test:post-1a98cec && npm run test:seller-telegram-bot && npm run test:post-dc76f1f-8-fixes && npm run test:post-210a396-wave2 && npm run test:guardrails && npm run test:admin-user-api-rbac && npm run test:6lang && npm run test:post-55979bb-closure && npm run test:ai-guardrails-w1 && npm run test:ai-wave2 && npm run test:post-802e12b && npm run test:deal-hunter && npm run test:seller-auto-approve && npm run test:d1-billing-kill-switch && npm run test:sync-ratelimit-health && npm run test:shopee-ui-facelift && npm run test:google-oauth-fail-closed && npm run test:wave1-business-logic && npm run test:wave2-business-logic && npm run test:wave3-business-logic && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
+> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:shipping-carriers && npm run test:master-api-key && npm run test:risk-retry-hook && npm run test:cart-risk-endpoint && npm run test:post-2460494-sepay-cart && npm run test:post-2460494-auth-csp && npm run test:post-2460494-ui-polish && npm run test:pr1-security && npm run test:pr2-d1-ci && npm run test:pr3-business-ui && npm run test:hau-kiem-a3f59aa && npm run test:hau-kiem-66dfb63 && npm run test:peer-market && npm run test:cf-audit-p0-p1 && npm run test:terms-page && npm run test:footer-policy-pages && npm run test:moit-policies && npm run test:sponsored-slots && npm run test:post-audit-2981b5b && npm run test:post-audit-3aa639a && npm run test:post-fb59add-digital && npm run test:ui-sync-admin && npm run test:post-84465ed-handoff && npm run test:post-4b4e86c-handoff && npm run test:post-a199188-handoff && npm run test:post-387393f-handoff && npm run test:post-5b082f0-handoff && npm run test:post-075637c-cart && npm run test:post-65e387c-refund-shipping && npm run test:post-46b68df-cart-audit && npm run test:post-3b6b28c-adversarial && npm run test:post-d700151-open-items && npm run test:wave1-fixes && npm run test:post-1a98cec && npm run test:seller-telegram-bot && npm run test:post-dc76f1f-8-fixes && npm run test:post-210a396-wave2 && npm run test:guardrails && npm run test:admin-user-api-rbac && npm run test:6lang && npm run test:post-55979bb-closure && npm run test:ai-guardrails-w1 && npm run test:ai-wave2 && npm run test:post-802e12b && npm run test:deal-hunter && npm run test:seller-auto-approve && npm run test:d1-billing-kill-switch && npm run test:sync-ratelimit-health && npm run test:shopee-ui-facelift && npm run test:google-oauth-fail-closed && npm run test:wave1-business-logic && npm run test:wave2-business-logic && npm run test:wave3-business-logic && npm run test:wave4-business-logic && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
 
 
 > universal-commerce-platform@1.0.0 test:icons
@@ -567,13 +567,13 @@ SUMMARY: 32/32 checks passed.
 > node --import tsx --test scripts/tests/test_admin_reset_password.ts
 
 ▶ admin password reset and storefront login with shared configuration
-  ✔ requires admin authorization, a non-empty string password and configured pepper (22.017ms)
-  ✔ reports no successful write for an absent member (0.6287ms)
-  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.324ms)
-  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (15.7726ms)
-  ✔ only authorized operators see no-store deployment fingerprints (9.4451ms)
-  ✔ new member bootstrap still accepts its configured initial credentials (28.1705ms)
-✔ admin password reset and storefront login with shared configuration (110.5837ms)
+  ✔ requires admin authorization, a non-empty string password and configured pepper (25.7272ms)
+  ✔ reports no successful write for an absent member (0.6131ms)
+  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (16.7011ms)
+  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (16.5366ms)
+  ✔ only authorized operators see no-store deployment fingerprints (8.5882ms)
+  ✔ new member bootstrap still accepts its configured initial credentials (33.2632ms)
+✔ admin password reset and storefront login with shared configuration (122.7967ms)
 ℹ tests 7
 ℹ suites 0
 ℹ pass 7
@@ -581,7 +581,7 @@ SUMMARY: 32/32 checks passed.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 368.7853
+ℹ duration_ms 436.124
 
 > universal-commerce-platform@1.0.0 test:scam-risk
 > node --import tsx scripts/tests/test_scam_risk_dot1.ts
@@ -1767,10 +1767,27 @@ ALL SUITE #67 CHECKS PASSED (12/12)
 
 ALL 7 WAVE 3 SUITE #74 CHECKS PASSED!
 
+> universal-commerce-platform@1.0.0 test:wave4-business-logic
+> node --import tsx scripts/tests/test_business_logic_wave4_modules.ts
+
+=== Suite #75: Wave 4 P1/P2 P2P, Deal Hunter, Giveaways, Missions, Reviews, Chat, Recon & Telegram (BL-28..BL-36) ===
+  PASS | [1] T1 (BL-28): P2P blocks SOLD reopen, clears DISPUTED on RESOLVED_CLOSED, expires by trade_code & invalidates PENDING offers on edit
+  PASS | [2] T2 (BL-29): Deal Hunter zeroes self-purchase/banned commission, honors click snapshot & blocks shortlinks in PLATFORM_POOL
+  PASS | [3] T3 (BL-30): Giveaways enforce per-user & global cooldowns atomically under concurrent claimGiveawayD1 calls
+  PASS | [4] T4 (BL-31): Missions enforce atomic quota on approve, relative clawback & REVOKED pool code on reject
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+  PASS | [5] T5 (BL-32): Reviews block refunded orders, reject rating=0, sync products rating & aggregate >100 rows
+  PASS | [6] T6 (BL-33): Messaging blocks seller self-chat, skips penalty on 0-message cold room & lets Admin unblock BUYER_ADMIN
+  PASS | [7] T7 (BL-34): Reconciliation handles DIRECT_*, post-release refund & DealHunter; resolveAdminDispute RELEASE closes DISPUTED atomically
+  PASS | [8] T8 (BL-35): Reuses lowest voucher slot, locks product_type on orders/create, aggregates bundle stock & watch rule cap
+  PASS | [9] T9 (BL-36): Telegram link token claims atomically & detaches old account; unlink with empty chat_id preserves others
+
+🎉 Suite #75 PASSED (9/9 checks)!
+
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-12T06:03:32.522Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-12T06:44:45.220Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -1797,7 +1814,7 @@ Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
 > node scripts/tests/e2e_wrangler_trust_visual.mjs
 
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-12T06:03:47.647Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-12T06:45:00.196Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -1805,6 +1822,8 @@ PASS | register_3_test_accounts
 PASS | seller_created_at_75
 PASS | ssr_storefront_vi_en_200
 PASS | chat_conv_opened
+PASS | cold_room_block_skips_penalty_70
+PASS | buyer_sends_message_before_block
 PASS | first_block_drops_70_to_67_standard
 PASS | reblock_loop_preserves_67_no_double_penalty
 PASS | sepay_lock_idempotent_flags
@@ -1829,7 +1848,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Telegram Webhook] Rejected request: invalid secret token { code: 'TELEGRAM_WEBHOOK_UNAUTHORIZED', windowCount: 1 }
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_pr1_security_hardening.ts:310:24)
-    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7908:10)
+    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at <anonymous> (<CLEAN_WORKTREE>\functions\api\sync-lite.ts:187:11)
     at timed (<CLEAN_WORKTREE>\functions\api\sync-lite.ts:173:27)
     at onRequestGet (<CLEAN_WORKTREE>\functions\api\sync-lite.ts:186:9)
@@ -1842,7 +1861,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [loadAllGiveawaysD1 error] no such table: giveaway_codes
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_pr1_security_hardening.ts:310:24)
-    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7908:10)
+    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at <anonymous> (<CLEAN_WORKTREE>\functions\api\sync-lite.ts:187:11)
     at timed (<CLEAN_WORKTREE>\functions\api\sync-lite.ts:173:27)
     at onRequestGet (<CLEAN_WORKTREE>\functions\api\sync-lite.ts:186:9)
@@ -1861,7 +1880,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:255:27)
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
-    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7908:10)
+    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
     at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:481:17)
@@ -1877,7 +1896,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:255:27)
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
-    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7908:10)
+    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
     at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:638:17)
@@ -1891,7 +1910,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:255:27)
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
-    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7908:10)
+    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
     at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:706:20)
@@ -1905,7 +1924,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Heal order error] table orders has no column named balance_before
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
-    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7908:10)
+    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
     at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:515:17)
@@ -1920,7 +1939,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Sync D1 Seller Orders Join Err, fallback simple SELECT *] no such table: seller_products
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
-    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7908:10)
+    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
     at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:529:17)
@@ -1935,7 +1954,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Sync D1 Seller Orders Fallback Err] Simulated D1 failure on table seller_orders
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
-    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7908:10)
+    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
     at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:544:17)
@@ -1952,7 +1971,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Sync D1 Seller Orders Fallback Err] Simulated D1 failure on table seller_orders
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
-    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7908:10)
+    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
     at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:561:17)
@@ -1980,10 +1999,10 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:638:19)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:605:3)
-[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797055299747
+[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797057770913
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
-    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7908:10)
+    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
     at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:863:23)
@@ -1998,7 +2017,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [loadAllGiveawaysD1 error] no such table: giveaway_codes
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
-    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7908:10)
+    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
     at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:894:24)
@@ -2012,7 +2031,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Sync D1 Seller Orders Join Err, fallback simple SELECT *] no such table: seller_products
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
-    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7908:10)
+    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
     at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:935:27)
@@ -2025,8 +2044,8 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [loadAllGiveawaysD1 error] no such table: giveaway_codes
 [Migration 0044 schema fixes error] Error: no such table: seller_disputes
     at Object.run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:284:26)
-    at <anonymous> (<CLEAN_WORKTREE>\functions\services\d1_service.ts:3029:12)
-    at async ensureSchemaUpgrades (<CLEAN_WORKTREE>\functions\services\d1_service.ts:6044:27)
+    at <anonymous> (<CLEAN_WORKTREE>\functions\services\d1_service.ts:3033:12)
+    at async ensureSchemaUpgrades (<CLEAN_WORKTREE>\functions\services\d1_service.ts:6048:27)
     at async onRequestGet (<CLEAN_WORKTREE>\functions\api\admin\orders\index.ts:610:5)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:706:23)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:48:5)
@@ -2039,7 +2058,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Heal order error] table orders has no column named balance_before
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_codes
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:275:29)
-    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7908:10)
+    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10)
     at async Promise.all (index 0)
     at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_66dfb63.ts:775:21)
@@ -2051,8 +2070,8 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 }
 [Migration 0044 schema fixes error] Error: no such table: seller_disputes
     at Object.run (<CLEAN_WORKTREE>\scripts\tests\test_cloudflare_audit_p0_p1.ts:306:28)
-    at async <anonymous> (<CLEAN_WORKTREE>\functions\services\d1_service.ts:3019:9)
-    at async ensureSchemaUpgrades (<CLEAN_WORKTREE>\functions\services\d1_service.ts:6044:27)
+    at async <anonymous> (<CLEAN_WORKTREE>\functions\services\d1_service.ts:3023:9)
+    at async ensureSchemaUpgrades (<CLEAN_WORKTREE>\functions\services\d1_service.ts:6048:27)
     at async onRequestGet (<CLEAN_WORKTREE>\functions\api\vouchers\index.ts:24:5)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_cloudflare_audit_p0_p1.ts:468:29)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_cloudflare_audit_p0_p1.ts:43:5)
@@ -2080,7 +2099,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:684:3)
 [Migration 0044 schema fixes error] Error: no such table: seller_disputes
     at Object.run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:491:26)
-    at <anonymous> (<CLEAN_WORKTREE>\functions\services\d1_service.ts:3029:12) {
+    at <anonymous> (<CLEAN_WORKTREE>\functions\services\d1_service.ts:3033:12) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -2090,7 +2109,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [loadAllStoreProductsD1 seller_products error] Error: no such column: sp.industry_id
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:485:29)
     at async Promise.all (index 2)
-    at async loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7941:104)
+    at async loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8061:104)
     at async Promise.all (index 0)
     at async onRequestGet (<CLEAN_WORKTREE>\functions\api\sync.ts:556:55)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1301:17)
@@ -2119,7 +2138,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Heal order error] table orders has no column named product_id
 [loadAllStoreProductsD1 seller_products error] Error: no such column: sp.game_slug
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_3aa639a_hardening.ts:70:29)
-    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7908:10) {
+    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -2128,7 +2147,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Heal order error] table orders has no column named product_id
 [loadAllStoreProductsD1 seller_products error] Error: no such column: sp.industry_id
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_post_fb59add_and_digital_features.ts:128:30)
-    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:7908:10) {
+    at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8028:10) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -2139,8 +2158,8 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Migration 0044 schema fixes error] Error: no such table: seller_disputes
     at runExec (<CLEAN_WORKTREE>\scripts\tests\test_post_84465ed_handoff_fixes.ts:74:25)
     at Object.run (<CLEAN_WORKTREE>\scripts\tests\test_post_84465ed_handoff_fixes.ts:122:19)
-    at <anonymous> (<CLEAN_WORKTREE>\functions\services\d1_service.ts:3029:12)
-    at async ensureSchemaUpgrades (<CLEAN_WORKTREE>\functions\services\d1_service.ts:6044:27)
+    at <anonymous> (<CLEAN_WORKTREE>\functions\services\d1_service.ts:3033:12)
+    at async ensureSchemaUpgrades (<CLEAN_WORKTREE>\functions\services\d1_service.ts:6048:27)
     at async <anonymous> (<CLEAN_WORKTREE>\functions\services\billing_service.ts:98:7)
     at async evaluateAndSweepBillingState (<CLEAN_WORKTREE>\functions\services\billing_service.ts:1223:3)
     at async onRequestPost (<CLEAN_WORKTREE>\functions\api\cron\billing-sweep.ts:80:22)
@@ -2151,7 +2170,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
   errcode: 1,
   errstr: 'SQL logic error'
 }
-[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797055312279_cd50fe6b22e4f319 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
+[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797057783290_c7c3f27169373730 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_03 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
 [DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwr_m4_03 WATCH_NOTIFY_BATCH_AND_VERIFY_READ_FAILED SQLITE_BUSY: raw_internal_stack_should_not_leak_write
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_01 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
@@ -2191,5 +2210,5 @@ Error initializing AdminDataService: ReferenceError: localStorage is not defined
 [loadAllGiveawaysD1 error] clm is not defined
 
 ---
-VERIFIED_SHA=9d28838 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T06:00:53.849Z FINISHED_AT=2026-12-12T06:04:09.122Z
+VERIFIED_SHA=2b1d126 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T06:42:05.534Z FINISHED_AT=2026-12-12T06:45:21.921Z
 FULL_SUITE_EXIT=0

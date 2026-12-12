@@ -4,7 +4,7 @@
 
 🛡️ 0. Scanning UI code for hardcoded Vietnamese strings (i18n Guard)...
 🛡️  [I18N GUARD SCANNER] Khởi chạy máy kiểm tự động chuỗi tiếng Việt ghi cứng...
-   Timestamp: 2026-12-12T06:00:04.017Z
+   Timestamp: 2026-12-12T06:41:15.892Z
    [LOCALE_KEY_PARITY] vi=5900 en=5900 matched=5900/5900 missingInEn=0 missingInVi=0
    [PHẠM VI ĐA NGÔN NGỮ CHUẨN] Đang quét 89 file giao diện cốt lõi (Web Khách & Bảng Quản Trị)...
    [DANH SÁCH FILE QUÉT]: src/App.tsx, src/components/FloatingAnnouncement.tsx, src/components/MarketingNotificationToast.tsx, src/components/mall/UniversalMallView.tsx, src/components/seller/SellerCenterView.tsx, src/admin/AdminApp.tsx, src/admin/components/AdminSidebar.tsx, src/admin/components/AdminTopbar.tsx, src/admin/components/MultiLineAnalyticsChart.tsx, src/admin/components/RecentBalanceChangesWidget.tsx, src/admin/components/ui/DataTable.tsx, src/admin/modules/DashboardModule.tsx, src/admin/modules/OrdersModule.tsx, src/admin/modules/MembersModule.tsx, src/admin/modules/HomepageSectionsModule.tsx, src/components/ProductDetailModal.tsx, src/components/ProductCheckoutModal.tsx, src/components/shipping/ShippingTrackingModal.tsx, src/components/voucher/ShopeeCouponModal.tsx, src/components/PackageShareModal.tsx, src/components/ProductReviewsSection.tsx, src/components/AuthModal.tsx, src/admin/modules/SupplierConnectorsModule.tsx, src/admin/modules/InterShopAffiliateModule.tsx, src/admin/modules/SellerSepayGatewayModule.tsx, src/admin/modules/BrandIdentityModule.tsx, src/components/seller/SellerAffiliateManager.tsx, src/components/seller/SellerSepayManager.tsx, src/components/seller/SellerPortalApp.tsx, src/components/seller/SellerPortalSidebar.tsx, src/components/seller/SellerPortalTopbar.tsx, src/components/seller/SellerOnboardingLanding.tsx, src/components/seller/PublicStoreView.tsx, src/components/seller/SellerStorefrontStudio.tsx, src/components/seller/SellerProductGalleryUploader.tsx, src/components/seller/SellerProductEditorModal.tsx, src/components/seller/SellerVouchersManager.tsx, src/components/cart/CartDrawerModal.tsx, src/components/chat/ChatThreadPane.tsx, src/components/chat/ChatSettingsPopover.tsx, src/components/chat/ConversationContextPanel.tsx, src/components/chat/MessagesCenterView.tsx, src/components/chat/QuickChatWidget.tsx, src/components/seller/SellerMessagesTab.tsx, src/components/seller/SellerDailyBillingManager.tsx, src/admin/modules/MessagesModule.tsx, src/admin/modules/AdminDailyBillingSubPanel.tsx, src/admin/modules/ScamRiskModule.tsx, src/admin/modules/AdminMomoGatewayPanel.tsx, src/components/seller/SellerMomoPanel.tsx, src/admin/components/AdminTrustDrawer.tsx, src/components/ShopRiskBanner.tsx, src/components/peer-market/PeerMarketView.tsx, src/components/peer-market/PeerOfferChatCard.tsx, src/admin/modules/PeerMarketModule.tsx, src/components/legal/TermsOfServiceView.tsx, src/components/legal/LegalDocumentShell.tsx, src/components/legal/SellerRulesView.tsx, src/components/legal/PrivacyPolicyView.tsx, src/components/legal/SupportCenterView.tsx, src/components/legal/LegalEntityIdentityBlock.tsx, src/components/legal/CommercePolicyView.tsx, src/components/sponsored/ExternalSponsoredLeaveDialog.tsx, src/components/sponsored/FeaturedStoresStrip.tsx, src/components/sponsored/SponsoredSlotCard.tsx, src/components/sponsored/SponsoredAdsPortalView.tsx, src/admin/modules/SponsoredSlotsModule.tsx, src/components/seller/SellerSponsoredManager.tsx, src/components/mall/MallFooter.tsx, src/components/mall/SafeShoppingStepsStrip.tsx, src/admin/modules/DigitalFeaturesModule.tsx, src/components/digital/OfferComparePanel.tsx, src/components/digital/DigitalWatchModal.tsx, src/components/digital/PickBundleModal.tsx, src/components/seller/SellerDigitalBundlesPanel.tsx, src/components/seller/SellerTelegramBotManager.tsx, src/admin/modules/AdminSellerTelegramBotsModule.tsx, src/admin/components/AiTraceLogsModal.tsx, src/admin/modules/AiControlCenterModule.tsx, src/admin/modules/AutomationCenterModule.tsx, src/admin/modules/D1BillingGuardCard.tsx, src/components/deal-hunter/DealHunterPageView.tsx, src/components/deal-hunter/DealHunterWorkspace.tsx, src/components/seller/SellerDealHunterManager.tsx, src/admin/modules/AdminDealHunterModule.tsx, src/components/StoreView.tsx, src/components/ProductCard.tsx, src/admin/modules/SellerMarketplaceConfigPanel.tsx, src/components/UserProfileModal.tsx
@@ -200,9 +200,9 @@ dist/assets/UniversalMallView-xoT2jvV6.js              547.59 kB │ gzip: 124.2
 dist/assets/games-catalog-fallback-DcEoXQue.js         790.41 kB │ gzip: 123.00 kB
 dist/assets/seed-news-fallback-CyezkEkv.js             884.33 kB │ gzip: 185.96 kB
 dist/assets/CrawlerModule-CGvOls5x.js                  972.56 kB │ gzip: 180.18 kB
-✓ built in 10.62s
+✓ built in 10.35s
 ⚡ 2. Compiling Cloudflare Pages Edge Worker bundle...
-   🏷️ Injected Build ID: 9d28838 (2026-12-12T06:00:01.442Z)
+   🏷️ Injected Build ID: 2b1d126 (2026-12-12T06:41:13.361Z)
 📄 3. Ensuring _routes.json in dist/ ...
    _routes.json copied to dist/_routes.json
 🛡️ 4. Running Post-build Chunk & Worker Budget Check (Lean Guard)...
@@ -223,10 +223,10 @@ dist/assets/CrawlerModule-CGvOls5x.js                  972.56 kB │ gzip: 180.1
       - lo: lo-Dw-taAz5.js | 566719 B | 553.44 KiB | sha256=56647e8dce8d74bd1e92ea8c2e0b7619401488fb0b95cf9384e425173be8563f
       - th: th-BJ8UzmX_.js | 592414 B | 578.53 KiB | sha256=2adf67027e7d3aa6a31874def4f2e94408d3a678ed3d050cf94372917f9eb65b
       - ru: ru-NkmI8NTi.js | 490565 B | 479.07 KiB | sha256=5999c8a4a19360827f0c384677767bf18de35098f17478091e9f8b94dc918130
-   ⚡ Edge Worker Bundle (dist/_worker.js): 8.14 MB
-   📦 Tổng dung lượng thư mục phân phối dist/: 74.70 MB
-   ✅ [Check 8 PASS] Thư mục dist/ (74.70 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
-CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-DJC8dxwu.js","adminAppBytes":263309,"adminAppKiB":257.14,"adminAppMarginBytes":351091,"adminAppMarginKiB":342.86,"adminAppSha256":"b3c3675b9fa1fbc0e1c207adbbc0c31aa42c9c38f1242f513a3cb02650328ff8","workerBytes":8534310,"workerMiB":8.14,"workerSha256":"d33c35f103256858611c949d790cb062756b8b0a6a83a3b8373258cf288deea5","distFileCount":2595,"distBytes":78326330,"distMiB":74.7,"trackedChunks":{"index":{"name":"index-Bbh2J1To.js","bytes":163913,"kib":160.07,"sha256":"40b3e406a13c5b496861cdb5c3ebf825242de4d12619fe37d8f9e4a81e988656"},"AdminApp":{"name":"AdminApp-DJC8dxwu.js","bytes":263309,"kib":257.14,"sha256":"b3c3675b9fa1fbc0e1c207adbbc0c31aa42c9c38f1242f513a3cb02650328ff8"},"locale-vi":{"name":"locale-vi-DyUtIzqw.js","bytes":337351,"kib":329.44,"sha256":"7a684f8399a95df2be4291302673ca0010c69cb07088e5a5de71a16016c46d51"},"locale-en":{"name":"locale-en-CLgqj5C3.js","bytes":282620,"kib":276,"sha256":"0b3c07990ab0df2687c6f3e80fdac436b5bb852f3e56e6b233ef085bf2bcd53a"},"zh":{"name":"zh-BBijr-QQ.js","bytes":278967,"kib":272.43,"sha256":"4570e0e81b86f94114ef46ceb26824c6b290d5dca1b1d7ee9406a8491c4fc87e"},"lo":{"name":"lo-Dw-taAz5.js","bytes":566719,"kib":553.44,"sha256":"56647e8dce8d74bd1e92ea8c2e0b7619401488fb0b95cf9384e425173be8563f"},"th":{"name":"th-BJ8UzmX_.js","bytes":592414,"kib":578.53,"sha256":"2adf67027e7d3aa6a31874def4f2e94408d3a678ed3d050cf94372917f9eb65b"},"ru":{"name":"ru-NkmI8NTi.js","bytes":490565,"kib":479.07,"sha256":"5999c8a4a19360827f0c384677767bf18de35098f17478091e9f8b94dc918130"}}}
+   ⚡ Edge Worker Bundle (dist/_worker.js): 8.16 MB
+   📦 Tổng dung lượng thư mục phân phối dist/: 74.72 MB
+   ✅ [Check 8 PASS] Thư mục dist/ (74.72 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-DJC8dxwu.js","adminAppBytes":263309,"adminAppKiB":257.14,"adminAppMarginBytes":351091,"adminAppMarginKiB":342.86,"adminAppSha256":"b3c3675b9fa1fbc0e1c207adbbc0c31aa42c9c38f1242f513a3cb02650328ff8","workerBytes":8560307,"workerMiB":8.16,"workerSha256":"ba40478eeefbc705d1a4d7dee0a2b7bf92935966bde95ae69c6efef7aa178e2d","distFileCount":2595,"distBytes":78352327,"distMiB":74.72,"trackedChunks":{"index":{"name":"index-Bbh2J1To.js","bytes":163913,"kib":160.07,"sha256":"40b3e406a13c5b496861cdb5c3ebf825242de4d12619fe37d8f9e4a81e988656"},"AdminApp":{"name":"AdminApp-DJC8dxwu.js","bytes":263309,"kib":257.14,"sha256":"b3c3675b9fa1fbc0e1c207adbbc0c31aa42c9c38f1242f513a3cb02650328ff8"},"locale-vi":{"name":"locale-vi-DyUtIzqw.js","bytes":337351,"kib":329.44,"sha256":"7a684f8399a95df2be4291302673ca0010c69cb07088e5a5de71a16016c46d51"},"locale-en":{"name":"locale-en-CLgqj5C3.js","bytes":282620,"kib":276,"sha256":"0b3c07990ab0df2687c6f3e80fdac436b5bb852f3e56e6b233ef085bf2bcd53a"},"zh":{"name":"zh-BBijr-QQ.js","bytes":278967,"kib":272.43,"sha256":"4570e0e81b86f94114ef46ceb26824c6b290d5dca1b1d7ee9406a8491c4fc87e"},"lo":{"name":"lo-Dw-taAz5.js","bytes":566719,"kib":553.44,"sha256":"56647e8dce8d74bd1e92ea8c2e0b7619401488fb0b95cf9384e425173be8563f"},"th":{"name":"th-BJ8UzmX_.js","bytes":592414,"kib":578.53,"sha256":"2adf67027e7d3aa6a31874def4f2e94408d3a678ed3d050cf94372917f9eb65b"},"ru":{"name":"ru-NkmI8NTi.js","bytes":490565,"kib":479.07,"sha256":"5999c8a4a19360827f0c384677767bf18de35098f17478091e9f8b94dc918130"}}}
 
 --------------------------------------------------------------------------------
 📊 BÁO CÁO KẾT QUẢ KIỂM TRA LEAN GUARD:
@@ -235,7 +235,7 @@ CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppC
    - Vi phạm chặn (FAILURES): 0
 
 ⚠️  DANH SÁCH CẢNH BÁO:
-   [Check 7 WARN] dist/_worker.js (8.14 MB) tiệm cận ngưỡng 8 MB.
+   [Check 7 WARN] dist/_worker.js (8.16 MB) tiệm cận ngưỡng 8 MB.
 
 🎉 [LEAN GUARD PASSED] Toàn bộ ngân sách kích thước hệ thống đạt chuẩn 100%!
 ================================================================================
@@ -244,9 +244,9 @@ CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppC
 (!) <CLEAN_WORKTREE>/src/services/growthService.ts is dynamically imported by <CLEAN_WORKTREE>/src/services/dataService.ts but also statically imported by <CLEAN_WORKTREE>/src/admin/components/LuckyWheelAdminManager.tsx, <CLEAN_WORKTREE>/src/admin/modules/GrowthModule.tsx, <CLEAN_WORKTREE>/src/components/GrowthCenterModal.tsx, <CLEAN_WORKTREE>/src/components/LuckyWheelSection.tsx, <CLEAN_WORKTREE>/src/components/UserWalletModal.tsx, <CLEAN_WORKTREE>/src/services/authService.ts, dynamic import will not move module into another chunk.
 
 
-  dist\_worker.js  8.1mb
+  dist\_worker.js  8.2mb
 
-Done in 1573ms
+Done in 1483ms
 
 ---
-VERIFIED_SHA=9d28838 DIRTY_FILES=0 PUBLIC_ENV_KEYS=VITE_TURNSTILE_SITE_KEY BUILD_TIME=2026-12-12T06:00:01.442Z BUILD_EXIT=0
+VERIFIED_SHA=2b1d126 DIRTY_FILES=0 PUBLIC_ENV_KEYS=VITE_TURNSTILE_SITE_KEY BUILD_TIME=2026-12-12T06:41:13.361Z BUILD_EXIT=0

@@ -1,0 +1,8 @@
+# Live Browser Verification — Wave 4 (SHA=2b1d126)
+TIMESTAMP_UTC=2026-12-12T06:49:01.320Z
+METHOD=Headless_Chrome_CDP_Fallback (chrome-devtools MCP server unavailable in active session per GEMINI.md §1)
+[PASS] VI_PC_1366x768 | url=https://universal-mall-shop.pages.dev/ (+F5) | lang=vi | overflowPx=0 | imgs=12 | broken=0 | textLen=4084 | consoleErrors=0 | badResponses=0
+[PASS] VI_MOBILE_390x844 | url=https://universal-mall-shop.pages.dev/ | lang=vi | overflowPx=0 | imgs=12 | broken=0 | textLen=3704 | consoleErrors=0 | badResponses=0
+[PASS] EN_PC_1366x768 | url=https://universal-mall-shop.pages.dev/en/ (+F5) | lang=en | overflowPx=0 | imgs=12 | broken=0 | textLen=4086 | consoleErrors=0 | badResponses=0
+[PASS] EN_MOBILE_390x844 | url=https://universal-mall-shop.pages.dev/en/ | lang=en | overflowPx=0 | imgs=12 | broken=0 | textLen=3695 | consoleErrors=0 | badResponses=0
+WAVE4_CDP_CHECK_EXIT=0

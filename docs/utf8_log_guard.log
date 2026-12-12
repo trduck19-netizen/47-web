@@ -1,5 +1,5 @@
-[UTF-8 Log Guard] Dir=docs
-[UTF-8 Log Guard] Scanned 215 monitored release log file(s) (excluding self log while writing, hygiene=strict).
+[UTF-8 Log Guard] Dir=<SCRATCH_VERIFY>/verify_wave4_2b1d126
+[UTF-8 Log Guard] Scanned 11 monitored release log file(s) (excluding self log while writing, hygiene=strict).
 ---
-VERIFIED_SHA=9d28838 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T06:04:18.288Z FINISHED_AT=2026-12-12T06:04:18.380Z
-UTF8_LOG_GUARD_EXIT=0 (checked=215, failed=0)
+VERIFIED_SHA=2b1d126 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T06:45:30.358Z FINISHED_AT=2026-12-12T06:45:30.370Z
+UTF8_LOG_GUARD_EXIT=0 (checked=11, failed=0)

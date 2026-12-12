@@ -1,0 +1,10 @@
+# Wave 4 Live HTTP Probes & Remote D1 Pine Game Store Check (SHA=2b1d126)
+TIMESTAMP_UTC=2026-12-12T06:48:57.849Z
+[PASS] HEALTH_SHOP | GET https://universal-mall-shop.pages.dev/api/health | status=200 | build=2b1d126 | snippet={"ok":true,"status":"healthy","service":"universal-mall-shop","build_id":"2b1d126","d1_ok":true,"d1_ms":9,"d1_skipped_by_kill_switch":false,"d1_cached":false,"kv_ok":true,"kv_ms":4
+[PASS] HEALTH_ADMIN | GET https://admin-universal-mall.pages.dev/api/health | status=200 | build=2b1d126 | snippet={"ok":true,"status":"healthy","service":"admin-universal-mall","build_id":"2b1d126","d1_ok":true,"d1_ms":9,"d1_skipped_by_kill_switch":false,"d1_cached":false,"kv_ok":true,"kv_ms":
+[PASS] DEAL_HUNTER_CONFIG_200 | GET https://universal-mall-shop.pages.dev/api/deal-hunter/config | status=200 | build=2b1d126 | snippet={"success":true,"master_enabled":true,"public_page_enabled":true,"surface_enabled":true,"disabled_reason":null,"credential_mode":"PLATFORM_POOL","seller":null,"effective_mechanisms
+[PASS] PRODUCT_REVIEWS_200 | GET https://universal-mall-shop.pages.dev/api/products/probe/reviews | status=200 | build=2b1d126 | snippet={"success":true,"averageRating":null,"totalReviews":0,"starDistribution":{"1":0,"2":0,"3":0,"4":0,"5":0},"reviews":[],"canReview":false,"hasPurchased":false,"hasReviewed":false}
+[PASS] GIVEAWAY_CLAIM_UNAUTH_401 | POST https://universal-mall-shop.pages.dev/api/giveaways/claim | status=401 | build=2b1d126 | snippet={"success":false,"message":"Vui lòng đăng nhập tài khoản để nhận quà tặng."}
+[PASS] MISSION_SUBMIT_UNAUTH_401 | POST https://universal-mall-shop.pages.dev/api/missions/submit | status=401 | build=2b1d126 | snippet={"success":false,"message":"Vui lòng đăng nhập tài khoản để thực hiện chức năng này."}
+[PASS] PINE_GAME_STORE={"id":"sel_1796908804351_w5l85","name":"Pine Game Store","status":"ACTIVE"}
+WAVE4_LIVE_PROBES_EXIT=0
