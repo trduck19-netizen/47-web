@@ -1,0 +1,10 @@
+LIVE_GATEWAY_PROBES UTC=2026-12-12T14:39:16.910Z SHA=0a7fadb
+PASS | GET https://universal-mall-shop.pages.dev/api/webhooks/crypto/seller/test_check -> HTTP 200 | body={"success":true,"status":"ready","gateway":"crypto","provider":"NOWPAYMENTS","seller_id":"test_check","configured":false,"active":false,"admin_locked":false,"en
+PASS | GET https://universal-mall-shop.pages.dev/api/webhooks/alipay/seller/test_check -> HTTP 200 | body={"success":true,"status":"ready","gateway":"alipay","provider_mode":"STRIPE_ALIPAY","seller_id":"test_check","configured":false,"active":false,"admin_locked":fa
+PASS | POST https://universal-mall-shop.pages.dev/api/webhooks/crypto/seller/nonexistent_probe_seller -> HTTP 404 | body={"success":false,"error":"Gian hàng chưa khởi tạo cổng thanh toán Crypto."}
+PASS | POST https://universal-mall-shop.pages.dev/api/webhooks/alipay/seller/nonexistent_probe_seller -> HTTP 404 | body={"success":false,"error":"Gian hàng chưa khởi tạo cổng thanh toán Alipay."}
+PASS | GET https://admin-universal-mall.pages.dev/api/admin/seller-crypto -> HTTP 401 | body={"success":false,"error":"Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>)."}
+PASS | GET https://admin-universal-mall.pages.dev/api/admin/seller-alipay -> HTTP 401 | body={"success":false,"error":"Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>)."}
+PASS | GET https://universal-mall-shop.pages.dev/api/admin/seller-crypto -> HTTP 401 | body={"success":false,"error":"Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>)."}
+PASS | GET https://universal-mall-shop.pages.dev/api/admin/seller-alipay -> HTTP 401 | body={"success":false,"error":"Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>)."}
+LIVE_GATEWAY_PROBES_EXIT=0

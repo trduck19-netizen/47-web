@@ -1,105 +1,105 @@
 {
-  "sha": "521633e",
-  "fullSha": "521633e6ca975fa48cf2caa6220bfa923b03b263",
+  "sha": "0a7fadb",
+  "fullSha": "0a7fadb33361213b1af5e444155c91fd04f0602d",
   "dirtyFiles": 0,
   "cleanWorktree": true,
   "publicEnvKeys": [
     "VITE_TURNSTILE_SITE_KEY"
   ],
-  "buildTime": "2026-12-12T12:45:44.964Z",
+  "buildTime": "2026-12-12T14:22:28.512Z",
   "totalGates": 10,
   "executedGatesCount": 10,
   "passedGatesCount": 10,
   "failedGatesCount": 0,
   "skippedGatesCount": 0,
-  "totalTestSuites": 78,
-  "executedSuitesCount": 78,
-  "startedAt": "2026-12-12T12:45:44.962Z",
-  "finishedAt": "2026-12-12T12:50:23.525Z",
-  "timestamp": "2026-12-12T12:50:23.525Z",
+  "totalTestSuites": 79,
+  "executedSuitesCount": 79,
+  "startedAt": "2026-12-12T14:22:28.506Z",
+  "finishedAt": "2026-12-12T14:35:31.928Z",
+  "timestamp": "2026-12-12T14:35:31.928Z",
   "canonicalLeanMetrics": {
     "unit": "KiB/MiB (1024-byte disk fs.statSync)",
-    "adminAppChunk": "AdminApp-WF1pVBRA.js",
+    "adminAppChunk": "AdminApp-CHrw6J2D.js",
     "adminAppBytes": 263195,
     "adminAppKiB": 257.03,
-    "adminAppSha256": "a81f75b4ffc9d66dbb61da30e05e2e7ed77dc0a90d63529e7a7133bd6af7235b",
-    "workerBytes": 8055104,
-    "workerMiB": 7.68,
-    "workerSha256": "5c015f2bf2780e1c09528edbc8b5e7f3dbd875387022c9510cbec69ab55e5e16",
-    "distFileCount": 2597,
-    "distBytes": 78054273,
-    "distMiB": 74.44,
+    "adminAppSha256": "3b8213c0dc48d3143cae10c07aba3c1d7ab1735514b29cec5f5cb949bc801754",
+    "workerBytes": 8263198,
+    "workerMiB": 7.88,
+    "workerSha256": "e747e7f836d78843048511ba19dfa6e5c33e900aa6d7c5b146243e128047b9bc",
+    "distFileCount": 2601,
+    "distBytes": 78470237,
+    "distMiB": 74.84,
     "adminAppMarginBytes": 351205,
     "adminAppMarginKiB": 342.97,
     "trackedChunks": {
       "index": {
-        "name": "index-CY0DZyUU.js",
+        "name": "index-96pWooB0.js",
         "bytes": 177428,
         "kib": 173.27,
-        "sha256": "627307ec200ec4f49d34ba13a59023661b38c5aa0d7aa51d8d46867f220f6951"
+        "sha256": "d667051c03ce871eaa75afdc7cda76833a7b8c6968f4593a07009c7a8b9d819a"
       },
       "AdminApp": {
-        "name": "AdminApp-WF1pVBRA.js",
+        "name": "AdminApp-CHrw6J2D.js",
         "bytes": 263195,
         "kib": 257.03,
-        "sha256": "a81f75b4ffc9d66dbb61da30e05e2e7ed77dc0a90d63529e7a7133bd6af7235b"
+        "sha256": "3b8213c0dc48d3143cae10c07aba3c1d7ab1735514b29cec5f5cb949bc801754"
       },
       "locale-vi": {
-        "name": "locale-vi-D8Eq9dfn.js",
-        "bytes": 349360,
-        "kib": 341.17,
-        "sha256": "dbe943b5fec5956d95bcf4c17417a25ba80d38cdb6239473eb6c435b40320caa"
+        "name": "locale-vi-DfqfAIx_.js",
+        "bytes": 360997,
+        "kib": 352.54,
+        "sha256": "60dbe2d99a3141a263517fa38b8202ea98bbeda0305fee9ace80ee2ef969105c"
       },
       "locale-en": {
-        "name": "locale-en-DOj_BuNK.js",
-        "bytes": 292699,
-        "kib": 285.84,
-        "sha256": "6201546e28c0c671a5fe444e153681128bd8bd40a08c19bf195cd9497ba7016f"
+        "name": "locale-en-DtMMcivt.js",
+        "bytes": 302689,
+        "kib": 295.59,
+        "sha256": "be584d5544de5ed1572f974cd04308275d1e0ad420d874fc281445c6a4c292a0"
       },
       "zh": {
-        "name": "zh-CTY6nHsj.js",
-        "bytes": 289073,
-        "kib": 282.3,
-        "sha256": "156232d8ad19b1cda968ebafbf01039361065ce55ae0007174742e243aee586d"
+        "name": "zh-B9JtQDDc.js",
+        "bytes": 299404,
+        "kib": 292.39,
+        "sha256": "44b7c50ed46d4c04559032ba88919789562530df55f72bac3aaca6e245cbcbd0"
       },
       "lo": {
-        "name": "lo-CazZA79m.js",
-        "bytes": 585880,
-        "kib": 572.15,
-        "sha256": "7b843a0d4fc524c97f1020e481cb6cbb9c14fff3878aaa2cebb580d4e4878898"
+        "name": "lo-B5GL_Hnx.js",
+        "bytes": 601490,
+        "kib": 587.39,
+        "sha256": "d2b1313eeb07ad2d45977ad3b77a9ede52bb06dba1d3ee661e6394f6abf4251e"
       },
       "th": {
-        "name": "th-BQK-zq3F.js",
-        "bytes": 611870,
-        "kib": 597.53,
-        "sha256": "e2125ba88e126effbdc9968dabcf650009a238ed5c81cdd1e8b716636b599ab7"
+        "name": "th-BAU4ex-k.js",
+        "bytes": 628425,
+        "kib": 613.7,
+        "sha256": "b08fc889a3febe06d5dd80430d153611278f8d6cdfdab295d2cd719837830622"
       },
       "ru": {
-        "name": "ru-D6SqQztu.js",
-        "bytes": 505559,
-        "kib": 493.71,
-        "sha256": "3298a14a91130d0e299464aebc4bebe8422ee5e5e0bce871dcee9007e5ea8cd9"
+        "name": "ru-DjWu-vuy.js",
+        "bytes": 518850,
+        "kib": 506.69,
+        "sha256": "47bf0f7f56ceb23aae64ab15eeeaa4560894fafacf0c1942d16441e90247db73"
       }
     }
   },
   "verifiedArtifact": {
     "distDir": "dist",
     "manifestPath": ".verified-dist-manifest.json",
-    "totalFiles": 2597,
-    "totalBytes": 78054273,
-    "manifestDigestSha256": "7c7c7ae3325b19b63b5abb1a1e5368ce67a0c357284b16c0050159731b7718dc",
+    "totalFiles": 2601,
+    "totalBytes": 78470237,
+    "manifestDigestSha256": "6c2f720c4e865ebfa9d81a06d94e843353c6056bb8d179f17d41f0b4b9520899",
     "canonicalLeanMetrics": {
       "unit": "KiB/MiB (1024-byte disk fs.statSync)",
-      "adminAppChunk": "AdminApp-WF1pVBRA.js",
+      "adminAppChunk": "AdminApp-CHrw6J2D.js",
       "adminAppBytes": 263195,
       "adminAppKiB": 257.03,
-      "adminAppSha256": "a81f75b4ffc9d66dbb61da30e05e2e7ed77dc0a90d63529e7a7133bd6af7235b",
-      "workerBytes": 8055104,
-      "workerMiB": 7.68,
-      "workerSha256": "5c015f2bf2780e1c09528edbc8b5e7f3dbd875387022c9510cbec69ab55e5e16",
-      "distFileCount": 2597,
-      "distBytes": 78054273,
-      "distMiB": 74.44
+      "adminAppSha256": "3b8213c0dc48d3143cae10c07aba3c1d7ab1735514b29cec5f5cb949bc801754",
+      "workerBytes": 8263198,
+      "workerMiB": 7.88,
+      "workerSha256": "e747e7f836d78843048511ba19dfa6e5c33e900aa6d7c5b146243e128047b9bc",
+      "distFileCount": 2601,
+      "distBytes": 78470237,
+      "distMiB": 74.84
     }
   },
   "checks": {
@@ -108,7 +108,7 @@
       "exitCode": 0,
       "logFile": "docs/tsc_check_success.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-12T12:46:09.280Z"
+      "finishedAt": "2026-12-12T14:23:36.590Z"
     },
     "tscPass2": {
       "status": "passed",
@@ -116,7 +116,7 @@
       "exitCode": 2,
       "logFile": "docs/tsc_full_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-12T12:46:36.198Z",
+      "finishedAt": "2026-12-12T14:25:22.852Z",
       "totalErrors": 1543,
       "baselineCurrent": 1601,
       "baselineCurrentSha": "4b4e86c",
@@ -216,14 +216,43 @@
         "diffBaseMode": "baselineSha",
         "diffBaseSha": "b404318",
         "scopeLimited": false,
-        "checkedChangedTsFiles": 42,
+        "checkedChangedTsFiles": 82,
         "checkedChangedTsFileList": [
           "functions/_worker.ts",
+          "functions/api/admin/orders/index.ts",
+          "functions/api/admin/seller-alipay/index.ts",
+          "functions/api/admin/seller-crypto/index.ts",
+          "functions/api/seller-orders/multi.ts",
+          "functions/api/seller-orders/multi/[id].ts",
+          "functions/api/seller-orders/multi/[id]/gateway-init.ts",
+          "functions/api/seller-orders/multi/[id]/pay-core.ts",
+          "functions/api/seller/alipay/index.ts",
+          "functions/api/seller/alipay/test-connection.ts",
+          "functions/api/seller/alipay/transactions.ts",
+          "functions/api/seller/crypto/index.ts",
+          "functions/api/seller/crypto/test-connection.ts",
+          "functions/api/seller/crypto/transactions.ts",
+          "functions/api/seller/orders/[id]/resolve-report.ts",
           "functions/api/seller/sepay/pay-debt.ts",
+          "functions/api/stores/[slug]/index.ts",
           "functions/api/sync-lite.ts",
           "functions/api/telegram/seller-link.ts",
+          "functions/api/webhooks/alipay/seller/[sellerId].ts",
+          "functions/api/webhooks/crypto/seller/[sellerId].ts",
+          "functions/services/d1_billing_guard_service.ts",
+          "functions/services/d1_service.ts",
+          "functions/services/escrow_service.ts",
+          "functions/services/fx_rate_service.ts",
           "functions/services/geo_language_service.ts",
           "functions/services/html_security_headers.ts",
+          "functions/services/marketplace_service.ts",
+          "functions/services/order_refund_service.ts",
+          "functions/services/order_status_service.ts",
+          "functions/services/pay_core_reaper_service.ts",
+          "functions/services/seller_alipay_service.ts",
+          "functions/services/seller_crypto_service.ts",
+          "functions/services/seller_gateway_shared.ts",
+          "functions/services/user_ai_api_service.ts",
           "scripts/tests/test_deal_hunter_multi_platform.ts",
           "scripts/tests/test_digital_subsections_en_default_geo_ip.ts",
           "scripts/tests/test_multi_industry_seller_10_images.ts",
@@ -234,21 +263,31 @@
           "scripts/tests/test_post_84465ed_handoff_fixes.ts",
           "scripts/tests/test_post_d700151_open_items_fixes.ts",
           "scripts/tests/test_post_dc76f1f_8_fixes.ts",
+          "scripts/tests/test_seller_crypto_and_alipay_gateways.ts",
           "scripts/tests/test_seller_portal_standalone.ts",
           "scripts/tests/test_storefront_6_languages.ts",
           "scripts/tests/test_terms_of_service_page.ts",
           "src/App.tsx",
           "src/admin/AdminApp.tsx",
+          "src/admin/modules/AdminAlipayGatewayPanel.tsx",
+          "src/admin/modules/AdminCryptoGatewayPanel.tsx",
           "src/admin/modules/AdminDealHunterModule.tsx",
+          "src/admin/modules/SellerSepayGatewayModule.tsx",
           "src/components/AuthModal.tsx",
           "src/components/LanguageSelector.tsx",
+          "src/components/ProductCheckoutModal.tsx",
           "src/components/UserProfileModal.tsx",
+          "src/components/cart/CartDrawerModal.tsx",
           "src/components/legal/LegalDocumentShell.tsx",
           "src/components/mall/MallFooter.tsx",
           "src/components/mall/UniversalMallView.tsx",
+          "src/components/seller/SellerAlipayPanel.tsx",
+          "src/components/seller/SellerCenterView.tsx",
+          "src/components/seller/SellerCryptoPanel.tsx",
           "src/components/seller/SellerPortalApp.tsx",
           "src/components/seller/SellerPortalTopbar.tsx",
           "src/components/seller/SellerProductEditorModal.tsx",
+          "src/components/seller/SellerSepayManager.tsx",
           "src/components/seller/SellerTelegramBotManager.tsx",
           "src/components/seller/sellerPortalTheme.ts",
           "src/components/seo/LanguageSeoHead.tsx",
@@ -259,7 +298,8 @@
           "src/data/industryPresets.ts",
           "src/i18n/config.ts",
           "src/i18n/storefrontMultilangText.ts",
-          "src/utils/formatUtils.ts"
+          "src/utils/formatUtils.ts",
+          "src/utils/fulfillmentAndEscrowPolicy.ts"
         ],
         "perFileDiffZeroPassed": true,
         "perFileRegressions": [],
@@ -272,22 +312,22 @@
       "exitCode": 0,
       "logFile": "docs/rule10_secrets_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-12T12:46:38.155Z"
+      "finishedAt": "2026-12-12T14:25:27.721Z"
     },
     "i18n": {
       "status": "passed",
       "exitCode": 0,
       "logFile": "docs/i18n_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-12T12:46:38.786Z"
+      "finishedAt": "2026-12-12T14:25:29.405Z"
     },
     "localeParity": {
       "status": "passed",
       "exitCode": 0,
       "logFile": "docs/locale_parity_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-12T12:46:39.367Z",
-      "referenceLeafCount": 6082,
+      "finishedAt": "2026-12-12T14:25:30.938Z",
+      "referenceLeafCount": 6354,
       "checkedLanguages": [
         "vi",
         "en",
@@ -302,69 +342,69 @@
       "exitCode": 0,
       "logFile": "docs/lean_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-12T12:46:39.998Z",
+      "finishedAt": "2026-12-12T14:25:32.843Z",
       "canonicalLeanMetrics": {
         "unit": "KiB/MiB (1024-byte disk fs.statSync)",
-        "adminAppChunk": "AdminApp-WF1pVBRA.js",
+        "adminAppChunk": "AdminApp-CHrw6J2D.js",
         "adminAppBytes": 263195,
         "adminAppKiB": 257.03,
         "adminAppMarginBytes": 351205,
         "adminAppMarginKiB": 342.97,
-        "adminAppSha256": "a81f75b4ffc9d66dbb61da30e05e2e7ed77dc0a90d63529e7a7133bd6af7235b",
-        "workerBytes": 8055104,
-        "workerMiB": 7.68,
-        "workerSha256": "5c015f2bf2780e1c09528edbc8b5e7f3dbd875387022c9510cbec69ab55e5e16",
-        "distFileCount": 2597,
-        "distBytes": 78054273,
-        "distMiB": 74.44,
+        "adminAppSha256": "3b8213c0dc48d3143cae10c07aba3c1d7ab1735514b29cec5f5cb949bc801754",
+        "workerBytes": 8263198,
+        "workerMiB": 7.88,
+        "workerSha256": "e747e7f836d78843048511ba19dfa6e5c33e900aa6d7c5b146243e128047b9bc",
+        "distFileCount": 2601,
+        "distBytes": 78470237,
+        "distMiB": 74.84,
         "trackedChunks": {
           "index": {
-            "name": "index-CY0DZyUU.js",
+            "name": "index-96pWooB0.js",
             "bytes": 177428,
             "kib": 173.27,
-            "sha256": "627307ec200ec4f49d34ba13a59023661b38c5aa0d7aa51d8d46867f220f6951"
+            "sha256": "d667051c03ce871eaa75afdc7cda76833a7b8c6968f4593a07009c7a8b9d819a"
           },
           "AdminApp": {
-            "name": "AdminApp-WF1pVBRA.js",
+            "name": "AdminApp-CHrw6J2D.js",
             "bytes": 263195,
             "kib": 257.03,
-            "sha256": "a81f75b4ffc9d66dbb61da30e05e2e7ed77dc0a90d63529e7a7133bd6af7235b"
+            "sha256": "3b8213c0dc48d3143cae10c07aba3c1d7ab1735514b29cec5f5cb949bc801754"
           },
           "locale-vi": {
-            "name": "locale-vi-D8Eq9dfn.js",
-            "bytes": 349360,
-            "kib": 341.17,
-            "sha256": "dbe943b5fec5956d95bcf4c17417a25ba80d38cdb6239473eb6c435b40320caa"
+            "name": "locale-vi-DfqfAIx_.js",
+            "bytes": 360997,
+            "kib": 352.54,
+            "sha256": "60dbe2d99a3141a263517fa38b8202ea98bbeda0305fee9ace80ee2ef969105c"
           },
           "locale-en": {
-            "name": "locale-en-DOj_BuNK.js",
-            "bytes": 292699,
-            "kib": 285.84,
-            "sha256": "6201546e28c0c671a5fe444e153681128bd8bd40a08c19bf195cd9497ba7016f"
+            "name": "locale-en-DtMMcivt.js",
+            "bytes": 302689,
+            "kib": 295.59,
+            "sha256": "be584d5544de5ed1572f974cd04308275d1e0ad420d874fc281445c6a4c292a0"
           },
           "zh": {
-            "name": "zh-CTY6nHsj.js",
-            "bytes": 289073,
-            "kib": 282.3,
-            "sha256": "156232d8ad19b1cda968ebafbf01039361065ce55ae0007174742e243aee586d"
+            "name": "zh-B9JtQDDc.js",
+            "bytes": 299404,
+            "kib": 292.39,
+            "sha256": "44b7c50ed46d4c04559032ba88919789562530df55f72bac3aaca6e245cbcbd0"
           },
           "lo": {
-            "name": "lo-CazZA79m.js",
-            "bytes": 585880,
-            "kib": 572.15,
-            "sha256": "7b843a0d4fc524c97f1020e481cb6cbb9c14fff3878aaa2cebb580d4e4878898"
+            "name": "lo-B5GL_Hnx.js",
+            "bytes": 601490,
+            "kib": 587.39,
+            "sha256": "d2b1313eeb07ad2d45977ad3b77a9ede52bb06dba1d3ee661e6394f6abf4251e"
           },
           "th": {
-            "name": "th-BQK-zq3F.js",
-            "bytes": 611870,
-            "kib": 597.53,
-            "sha256": "e2125ba88e126effbdc9968dabcf650009a238ed5c81cdd1e8b716636b599ab7"
+            "name": "th-BAU4ex-k.js",
+            "bytes": 628425,
+            "kib": 613.7,
+            "sha256": "b08fc889a3febe06d5dd80430d153611278f8d6cdfdab295d2cd719837830622"
           },
           "ru": {
-            "name": "ru-D6SqQztu.js",
-            "bytes": 505559,
-            "kib": 493.71,
-            "sha256": "3298a14a91130d0e299464aebc4bebe8422ee5e5e0bce871dcee9007e5ea8cd9"
+            "name": "ru-DjWu-vuy.js",
+            "bytes": 518850,
+            "kib": 506.69,
+            "sha256": "47bf0f7f56ceb23aae64ab15eeeaa4560894fafacf0c1942d16441e90247db73"
           }
         }
       }
@@ -374,12 +414,12 @@
       "exitCode": 0,
       "logFile": "docs/test_suite_full.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-12T12:50:05.982Z",
-      "suitesCount": 78,
-      "executedSuitesCount": 78,
-      "checkmarksPassed": 431,
+      "finishedAt": "2026-12-12T14:34:46.847Z",
+      "suitesCount": 79,
+      "executedSuitesCount": 79,
+      "checkmarksPassed": 443,
       "subCheckmarksPassed": 22,
-      "totalPassMarkers": 453,
+      "totalPassMarkers": 465,
       "checkmarksFailed": 0
     },
     "cartRiskBrowser": {
@@ -387,24 +427,24 @@
       "exitCode": 0,
       "logFile": "docs/cart_risk_browser.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-12T12:50:19.100Z"
+      "finishedAt": "2026-12-12T14:35:17.553Z"
     },
     "reportIntegrity": {
       "status": "passed",
       "exitCode": 0,
       "logFile": "docs/report_integrity_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-12T12:50:19.704Z"
+      "finishedAt": "2026-12-12T14:35:19.161Z"
     },
     "utf8LogGuard": {
       "status": "passed",
       "exitCode": 0,
       "logFile": "docs/utf8_log_guard.log",
       "dirtyFiles": 0,
-      "checkedFiles": 243,
+      "checkedFiles": 249,
       "failedFiles": 0,
       "selfLogEncoding": "UTF-8",
-      "finishedAt": "2026-12-12T12:50:19.803Z"
+      "finishedAt": "2026-12-12T14:35:19.645Z"
     }
   }
 }

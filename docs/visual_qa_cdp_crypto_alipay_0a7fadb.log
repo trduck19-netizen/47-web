@@ -1,0 +1,11 @@
+CDP_VISUAL_QA UTC=2026-12-12T14:42:55.354Z SHA=0a7fadb
+MCP_FALLBACK_NOTE=chrome-devtools MCP not connected in session; executed native headless Chrome CDP directly (GEMINI.md §1).
+PASS | shop_en_desktop_1366x768 | 1366x768 | lang=en | overflowPx=0 | brokenImgs=0/12 | errs=0 | net4xx5xx=0 | webpBytes=73230
+PASS | shop_en_mobile_390x844 | 390x844 | lang=en | overflowPx=0 | brokenImgs=0/12 | errs=0 | net4xx5xx=0 | webpBytes=36866
+PASS | shop_vi_desktop_1366x768 | 1366x768 | lang=vi | overflowPx=0 | brokenImgs=0/12 | errs=0 | net4xx5xx=0 | webpBytes=75390
+PASS | shop_vi_mobile_390x844 | 390x844 | lang=vi | overflowPx=0 | brokenImgs=0/12 | errs=0 | net4xx5xx=0 | webpBytes=37882
+PASS | shop_zh_desktop_1366x768 | 1366x768 | lang=zh | overflowPx=0 | brokenImgs=0/12 | errs=0 | net4xx5xx=0 | webpBytes=64224
+PASS | shop_zh_mobile_390x844 | 390x844 | lang=zh | overflowPx=0 | brokenImgs=0/12 | errs=0 | net4xx5xx=0 | webpBytes=34832
+PASS | admin_portal_desktop_1366x768 | 1366x768 | lang=en | overflowPx=0 | brokenImgs=0/0 | errs=0 | net4xx5xx=0 | webpBytes=18520
+BRAIN_COPIES=["<HOST_PATH>/shop_en_desktop_1366x768.webp (71.5 KiB)","<HOST_PATH>/shop_vi_desktop_1366x768.webp (73.6 KiB)","<HOST_PATH>/shop_zh_mobile_390x844.webp (34.0 KiB)","<HOST_PATH>/admin_portal_desktop_1366x768.webp (18.1 KiB)"]
+CDP_VISUAL_QA_EXIT=0

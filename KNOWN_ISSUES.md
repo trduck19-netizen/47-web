@@ -2,7 +2,7 @@
 
 > **CẢNH BÁO BẮT BUỘC DÀNH CHO AI AGENT & DEVELOPER**:
 > 1. **ĐỌC MỤC 1 TRƯỚC TIÊN**: Mục 1 cô đọng toàn bộ quy chuẩn bất biến theo 4 mảng kỹ thuật rút ra từ hơn 390 đợt sửa lỗi thực chiến.
-> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-403` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-406` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -37,7 +37,12 @@
 
 ---
 
-## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-425 → ISSUE-406)
+## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-426 → ISSUE-407)
+
+### ISSUE-426: Cổng Thanh Toán Crypto & Alipay Trực Tiếp Cho Người Bán (`0091`, `3aa9601` → `0a7fadb`, Mục 594) — Khớp Tên Cột Session & `paid_minor_units`, `switchedProvider` Xóa Bí Mật Cũ, FX Spread Ceiling + `alipay_settlement_currency` & Rào `db.batch()` Đối Soát Ngoại Lệ (12/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Khớp schema `0091` (`amount_usd_cents`, `fx_rate_vnd_per_usd`, `paid_minor_units`) & xóa bí mật khi đổi provider*: `gateway-init.ts` từng truy vấn nhầm `quoted_usd_cents`/`quoted_fx_rate` thay cho tên cột thật của `seller_crypto_payment_sessions`, và `AdminAlipayGatewayPanel`/`SellerAlipayPanel` đọc thiếu `tx.paid_minor_units ?? tx.paid_minor`; đồng thời `PUT /api/seller/crypto` khi đổi `provider` (`NOWPAYMENTS` ↔ `BINANCE_PAY` ↔ `DIRECT_CRYPTO`) PHẢI reset các trường bí mật cũ (`nowpayments_ipn_secret_enc`, `binance_api_key_enc`, `binance_api_secret_enc`) tránh tồn dư cấu hình chéo.
+  2. *Đồng bộ FX Spread Ceiling, `alipay_settlement_currency`, Crypto coin options & `db.batch()` đối soát ngoại lệ*: Phép tính trần USD/CNY (`gateway-init.ts`, `multi.ts`, `multi/[id].ts`, `ProductCheckoutModal.tsx`, `CartDrawerModal.tsx`) PHẢI khớp công thức `Math.ceil((cleanVnd * 100 * (10000 + spreadBps)) / (baseRate * 10000))`; các helper đối soát thủ công ngoại lệ Crypto/Alipay PHẢI dùng chung `resolveDirectGatewayExceptionTransaction` bọc `SELECT CASE WHEN (...) THEN 1 ELSE json('{"bad_invariant') END` ở đầu/cuối `db.batch()` (`409 CONCURRENT_RESOLUTION_CONFLICT`), CAS `MARK_REFUNDED`, hạ `pending_manual_code = 0` và cập nhật `seller_parent_orders.status`. Danh sách coin Checkout (`USDTTRC20`, `USDTBEP20`, `USDTSOL`, `USDC`, `BTC`) phải khớp validator backend (`USDT` chỉ giữ trên `SellerCryptoPanel` cho Binance Pay).
 
 ### ISSUE-425: Storefront Digital-First, Tiếng Anh Mặc Định + Edge Geo-IP (`CF-IPCountry`), `vi` Tại `#4` & 3 Điểm Kiểm Toán Hydration/Seller (`9b1ce09` → `521633e`, Mục 593) (12/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
@@ -154,13 +159,6 @@
   2. *Khóa `/en/*` chống Chrome Auto-Translate mà không phá Suite `#48` `I1.1` & redirect 301*: Không đặt `translate="no"` hay `<meta name="google" content="notranslate">` toàn cục trong `index.html` tĩnh; chỉ tiêm khi `isEnglishPath` (SSR `_worker.ts`) và `nextLang === 'en'` (`applyDocumentLocaleGuard` + `if (isEnBoot)`). Khi phủ `/en/*` trong `isDynamicShellPath`, PHẢI loại trừ tường minh `/en/admin*`, 301 `/en/ban-hang*`, `/en/seller-center*` và file tĩnh `/\.[a-zA-Z0-9]+$/`.
   3. *Nghiệp vụ Bot Wave 2 & Rate Limit bền vững trên D1*: `notifySellerTelegramRestockWatchers` PHẢI lọc `status IN ('APPROVED', 'ACTIVE') AND COALESCE(is_paused, 0) = 0` (sản phẩm live có `status='APPROVED'`); `/stock` & `/stock_block` PHẢI khóa chặt `product_type='digital' AND fulfillment_mode='AUTO_VAULT' AND is_affiliate=0` để không xóa `stock_quantity` của sản phẩm `MANUAL`; bước 2 `rpr:` PHẢI join `seller_products` kiểm tra lại `warranty_hours` (mặc định `24h`); rate limit theo chat (`20/60s`) dùng 1 lệnh SQL `UPDATE ... RETURNING` nguyên tử (chỉ phát tối đa 1 thông báo ở mốc `21`), `test_owner_notify` (`5/10p`) đọc/ghi D1 `security_logs` thay cho `Map` trong isolate; và mọi bộ giới hạn ghi vào bảng dùng chung `ip_rate_limits` (như `TG_MINIAPP_AUTH` `30/60s`) PHẢI thống nhất đơn vị **mili-giây** (khớp `login.ts`/`reset-password.ts`) + câu dọn `DELETE` PHẢI lọc đúng `action_type = '...'` để không xóa nhầm action khác.
   4. *Build-Once `leanMatchesDeployExact=true` & Windows CRLF*: Luôn chạy `run-release-verification.mjs --clean-worktree --out-dir <scratch> --export-dist dist --manifest-out <scratch>/manifest.json` (giữ `DIRTY_PRE=0`) → `deploy-all.mjs --use-verified-dist dist --manifest ...` → `extract-release-metrics.mjs <sha> --write --require-exact`; mọi bài test đọc source text so khớp chuỗi nhiều dòng phải `.replace(/\r\n/g, '\n')` để tương thích detached worktree trên Windows.
-
-### ISSUE-406: Sửa 8 Lỗi Hậu Kiểm Sau `dc76f1f` (`210a396`, Mục 568) — Cô Lập `<Suspense>` Cho Từng Lazy Modal Chống Đóng Dialog Cha, Chốt WHATWG Async `'close'`, 1 Nguồn D1 Duy Nhất Cho Ví Admin, Prefetch Rủi Ro `?pkg=`, `tStatic` URL-First & Debounce `120ms` Khi Test `Escape` Kép (08/12/2026)
-- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
-  1. *Không gộp nhiều `React.lazy()` modal dùng chung 1 `<Suspense fallback={null}>` trong `src/App.tsx`*: Khi mở modal con (`SimilarProductsModal`) từ bên trong modal cha (`ProductDetailModal`), lần tải chunk đầu tiên khiến React suspend và unmount toàn bộ nhánh sibling, làm đóng dialog cha trên cú bấm đầu tiên. **Quy chuẩn bắt buộc**: Bọc `<Suspense fallback={null}>` cô lập cho từng lazy modal độc lập, đồng thời trong `AccessibleModalShell.tsx` phải giữ `isProgrammaticCloseRef` + chốt `if (dialog.open) return;` ở listener `'close'` (phòng sự kiện `'close'` bất đồng bộ của WHATWG sau remount).
-  2. *Admin KPI tài chính (`DashboardModule` & `WalletModule`) cấm rơi về cache local hay trộn endpoint thứ hai*: Cả 2 màn hình phải đọc duy nhất `GET /api/admin/wallets/transactions` (`data-wallet-source="d1.wallets.transactions"`, kèm `summary.sepayReceivedVnd` lọc theo email thành viên khớp `summaryConditions`/`summaryParams`), giữ rõ cảnh báo `· lỗi đồng bộ`/`· sync error` khi refresh thất bại thay vì im lặng hiện số cũ từ localStorage.
-  3. *Deep-link `?pkg=` & `tStatic()` đa ngôn ngữ*: Cần `prefetchShopRisk` có timeout giới hạn + đối chiếu `findMatchingPackage` không phân biệt hoa-thường + bảo toàn `fetchedDetail` qua `prevFetchedProductIdRef` để nút `"Thêm vào giỏ"` mở khóa ngay không cần bấm lại ô gói; `tStatic()` trong `LanguageContext.tsx` phải đọc URL-first (`window.location?.pathname`) trước `<html lang>` (kèm guard an toàn cho mock Node thiếu `window.location`) để toast dịch vụ ngoài React không rò tiếng Việt ở `/en/`.
-  4. *Kiểm thử `Escape` đóng 2 dialog xếp chồng trong CDP*: `AccessibleModalShell.tsx` có chốt debounce `120ms` chống `CloseWatcher` đóng lan từ dialog con sang dialog cha; mọi script E2E/CDP gửi 2 phím `Escape` liên tiếp phải chèn `delay >= 200ms` giữa 2 lần bấm.
 
 ---
 
