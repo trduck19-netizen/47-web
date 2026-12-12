@@ -1,131 +1,131 @@
 functions/_worker.ts(12,30): error TS6133: 'authenticateAdmin' is declared but its value is never read.
-functions/_worker.ts(32,1): error TS6133: 'adminMigrateApi' is declared but its value is never read.
-functions/_worker.ts(1822,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1847,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1853,62): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1901,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1909,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2139,62): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2146,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2155,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2193,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2202,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2206,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2215,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2224,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2229,72): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2236,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2261,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2266,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2280,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2287,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2295,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2301,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2306,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2314,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2319,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2327,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2337,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2342,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2352,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2360,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2369,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2378,72): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2384,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2391,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2399,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2405,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2412,81): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2418,79): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2423,78): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2431,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2439,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2447,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2455,79): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2462,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2469,83): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2476,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2481,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2486,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2547,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2561,61): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2603,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2610,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2618,62): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2625,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2630,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2635,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2641,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2648,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2653,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2658,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2666,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2672,61): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2680,58): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2688,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2696,60): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2704,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2718,61): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2776,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2782,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2790,75): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2799,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2808,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2815,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2823,72): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2831,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2838,62): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2855,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2891,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2900,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2917,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2929,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2937,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2944,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2952,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2960,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2968,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2977,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(33,1): error TS6133: 'adminMigrateApi' is declared but its value is never read.
+functions/_worker.ts(1830,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1855,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1861,62): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1909,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1917,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2147,62): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2154,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2163,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2201,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2210,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2214,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2223,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2232,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2237,72): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2244,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2269,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2274,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2288,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2295,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2303,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2309,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2314,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2322,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2327,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2335,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2345,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2350,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2360,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2368,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2377,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2386,72): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2392,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2399,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2407,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2413,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2420,81): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2426,79): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2431,78): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2439,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2447,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2455,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2463,79): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2470,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2477,83): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2484,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2489,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2494,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2555,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2569,61): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2611,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2618,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2626,62): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2633,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2638,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2643,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2649,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2656,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2661,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2666,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2674,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2680,61): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2688,58): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2696,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2704,60): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2712,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2726,61): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2784,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2790,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2798,75): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2807,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2816,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2823,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2831,72): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2839,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2846,62): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2863,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2899,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2908,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2925,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2937,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2945,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2952,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2960,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2968,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2976,70): error TS2554: Expected 1 arguments, but got 0.
 functions/_worker.ts(2985,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3040,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3049,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2993,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3048,67): error TS2554: Expected 1 arguments, but got 0.
 functions/_worker.ts(3057,64): error TS2554: Expected 1 arguments, but got 0.
 functions/_worker.ts(3065,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3154,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3163,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3173,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3181,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3188,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3073,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3162,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3171,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3181,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3189,67): error TS2554: Expected 1 arguments, but got 0.
 functions/_worker.ts(3196,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3203,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3210,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3218,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3226,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3234,75): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3242,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3250,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3256,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3264,78): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3272,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3457,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3472,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3480,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3490,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3498,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3522,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3531,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3537,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3543,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3723,75): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3729,81): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3738,87): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3744,84): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3754,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3762,75): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3770,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3778,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(4641,26): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
-functions/_worker.ts(4954,24): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
+functions/_worker.ts(3204,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3211,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3218,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3226,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3234,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3242,75): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3250,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3258,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3264,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3272,78): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3280,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3473,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3488,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3496,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3506,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3514,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3538,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3547,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3553,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3559,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3739,75): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3745,81): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3754,87): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3760,84): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3770,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3778,75): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3786,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3794,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(4657,26): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
+functions/_worker.ts(4970,24): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
 functions/api/admin/audit-log.ts(63,11): error TS6133: 'bindings' is declared but its value is never read.
 functions/api/admin/automation/status.ts(67,16): error TS6133: 'readSystemSettingJson' is declared but its value is never read.
 functions/api/admin/free-codes/index.ts(163,11): error TS6133: 'isHot' is declared but its value is never read.
@@ -300,71 +300,71 @@ functions/api/stores/[slug]/ratings.ts(57,25): error TS2347: Untyped function ca
 functions/api/stores/[slug]/ratings.ts(72,24): error TS2347: Untyped function calls may not accept type arguments.
 functions/api/stores/[slug]/ratings.ts(86,48): error TS7006: Parameter 'r' implicitly has an 'any' type.
 functions/api/sync.ts(21,3): error TS6133: 'syncProductStockCounter' is declared but its value is never read.
-functions/api/sync.ts(2223,32): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2230,34): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2230,103): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2231,34): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2231,120): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2232,34): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2232,120): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2233,34): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2233,120): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2234,34): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2234,125): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2235,20): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2235,106): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(2243,29): error TS2339: Property 'gamesCount' does not exist on type 'never'.
-functions/api/sync.ts(2244,36): error TS2339: Property 'pendingGamesCount' does not exist on type 'never'.
-functions/api/sync.ts(2245,36): error TS2339: Property 'pendingCodesCount' does not exist on type 'never'.
-functions/api/sync.ts(2246,37): error TS2339: Property 'upcomingGamesCount' does not exist on type 'never'.
-functions/api/sync.ts(2433,15): error TS6133: 'mRes' is declared but its value is never read.
-functions/api/sync.ts(2476,22): error TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.
+functions/api/sync.ts(2228,32): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2235,34): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2235,103): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2236,34): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2236,120): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2237,34): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2237,120): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2238,34): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2238,120): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2239,34): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2239,125): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2240,20): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2240,106): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(2248,29): error TS2339: Property 'gamesCount' does not exist on type 'never'.
+functions/api/sync.ts(2249,36): error TS2339: Property 'pendingGamesCount' does not exist on type 'never'.
+functions/api/sync.ts(2250,36): error TS2339: Property 'pendingCodesCount' does not exist on type 'never'.
+functions/api/sync.ts(2251,37): error TS2339: Property 'upcomingGamesCount' does not exist on type 'never'.
+functions/api/sync.ts(2438,15): error TS6133: 'mRes' is declared but its value is never read.
+functions/api/sync.ts(2481,22): error TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.
   No index signature with a parameter of type 'string' was found on type '{}'.
-functions/api/sync.ts(2654,46): error TS2339: Property 'publisher' does not exist on type 'never'.
-functions/api/sync.ts(2681,13): error TS2322: Type 'any' is not assignable to type 'never'.
-functions/api/sync.ts(2681,37): error TS2698: Spread types may only be created from object types.
-functions/api/sync.ts(2683,34): error TS2345: Argument of type '{ id: string; slug: string; name: string; publisher: string; category: string; rating: number; icon_url: string; cover_image_url: string; banner_url: string; description: string; instructions: string; ... 9 more ...; source: string; }' is not assignable to parameter of type 'never'.
-functions/api/sync.ts(2688,28): error TS2339: Property 'codes_count' does not exist on type 'never'.
-functions/api/sync.ts(2689,28): error TS2339: Property 'free_codes_count' does not exist on type 'never'.
-functions/api/sync.ts(2709,24): error TS2339: Property 'url' does not exist on type 'never'.
-functions/api/sync.ts(2709,33): error TS2339: Property 'url' does not exist on type 'never'.
-functions/api/sync.ts(2710,17): error TS2339: Property 'id' does not exist on type 'never'.
-functions/api/sync.ts(2711,17): error TS2339: Property 'name' does not exist on type 'never'.
-functions/api/sync.ts(2712,17): error TS2339: Property 'targetGameSlug' does not exist on type 'never'.
-functions/api/sync.ts(2713,17): error TS2339: Property 'description' does not exist on type 'never'.
-functions/api/sync.ts(3174,31): error TS2345: Argument of type '{ id: string; gameSlug: string; slug: string; gameId: string; code: string; codeValue: string; rewards: string; status: string; is_active: boolean; is_verified: boolean; expiresAt: string; expires_at: string; source: string; added_at: string; }' is not assignable to parameter of type 'never'.
-functions/api/sync.ts(3261,35): error TS2339: Property 'gameSlug' does not exist on type 'never'.
-functions/api/sync.ts(3261,49): error TS2339: Property 'slug' does not exist on type 'never'.
-functions/api/sync.ts(3261,59): error TS2339: Property 'gameId' does not exist on type 'never'.
-functions/api/sync.ts(3262,38): error TS2339: Property 'code' does not exist on type 'never'.
-functions/api/sync.ts(3262,48): error TS2339: Property 'codeValue' does not exist on type 'never'.
-functions/api/sync.ts(3264,26): error TS2339: Property 'id' does not exist on type 'never'.
-functions/api/sync.ts(3265,50): error TS2339: Property 'rewards' does not exist on type 'never'.
-functions/api/sync.ts(3265,63): error TS2339: Property 'description' does not exist on type 'never'.
-functions/api/sync.ts(3267,30): error TS2339: Property 'status' does not exist on type 'never'.
-functions/api/sync.ts(3267,56): error TS2339: Property 'status' does not exist on type 'never'.
-functions/api/sync.ts(3268,33): error TS2339: Property 'expires_at' does not exist on type 'never'.
-functions/api/sync.ts(3268,49): error TS2339: Property 'expiresAt' does not exist on type 'never'.
-functions/api/sync.ts(3268,64): error TS2339: Property 'expiry' does not exist on type 'never'.
-functions/api/sync.ts(3269,30): error TS2339: Property 'source' does not exist on type 'never'.
-functions/api/sync.ts(3270,31): error TS2339: Property 'added_at' does not exist on type 'never'.
-functions/api/sync.ts(3270,45): error TS2339: Property 'updated_at' does not exist on type 'never'.
-functions/api/sync.ts(3270,61): error TS2339: Property 'created_at' does not exist on type 'never'.
-functions/api/sync.ts(4245,17): error TS6133: 'isWhitelisted' is declared but its value is never read.
-functions/api/sync.ts(4247,17): error TS6133: 'autoPublishWhenHasCodes' is declared but its value is never read.
-functions/api/sync.ts(4491,17): error TS6133: 'isWhitelisted' is declared but its value is never read.
-functions/api/sync.ts(4494,17): error TS6133: 'autoPublishWhenHasCodes' is declared but its value is never read.
-functions/api/sync.ts(5169,50): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
+functions/api/sync.ts(2659,46): error TS2339: Property 'publisher' does not exist on type 'never'.
+functions/api/sync.ts(2686,13): error TS2322: Type 'any' is not assignable to type 'never'.
+functions/api/sync.ts(2686,37): error TS2698: Spread types may only be created from object types.
+functions/api/sync.ts(2688,34): error TS2345: Argument of type '{ id: string; slug: string; name: string; publisher: string; category: string; rating: number; icon_url: string; cover_image_url: string; banner_url: string; description: string; instructions: string; ... 9 more ...; source: string; }' is not assignable to parameter of type 'never'.
+functions/api/sync.ts(2693,28): error TS2339: Property 'codes_count' does not exist on type 'never'.
+functions/api/sync.ts(2694,28): error TS2339: Property 'free_codes_count' does not exist on type 'never'.
+functions/api/sync.ts(2714,24): error TS2339: Property 'url' does not exist on type 'never'.
+functions/api/sync.ts(2714,33): error TS2339: Property 'url' does not exist on type 'never'.
+functions/api/sync.ts(2715,17): error TS2339: Property 'id' does not exist on type 'never'.
+functions/api/sync.ts(2716,17): error TS2339: Property 'name' does not exist on type 'never'.
+functions/api/sync.ts(2717,17): error TS2339: Property 'targetGameSlug' does not exist on type 'never'.
+functions/api/sync.ts(2718,17): error TS2339: Property 'description' does not exist on type 'never'.
+functions/api/sync.ts(3179,31): error TS2345: Argument of type '{ id: string; gameSlug: string; slug: string; gameId: string; code: string; codeValue: string; rewards: string; status: string; is_active: boolean; is_verified: boolean; expiresAt: string; expires_at: string; source: string; added_at: string; }' is not assignable to parameter of type 'never'.
+functions/api/sync.ts(3266,35): error TS2339: Property 'gameSlug' does not exist on type 'never'.
+functions/api/sync.ts(3266,49): error TS2339: Property 'slug' does not exist on type 'never'.
+functions/api/sync.ts(3266,59): error TS2339: Property 'gameId' does not exist on type 'never'.
+functions/api/sync.ts(3267,38): error TS2339: Property 'code' does not exist on type 'never'.
+functions/api/sync.ts(3267,48): error TS2339: Property 'codeValue' does not exist on type 'never'.
+functions/api/sync.ts(3269,26): error TS2339: Property 'id' does not exist on type 'never'.
+functions/api/sync.ts(3270,50): error TS2339: Property 'rewards' does not exist on type 'never'.
+functions/api/sync.ts(3270,63): error TS2339: Property 'description' does not exist on type 'never'.
+functions/api/sync.ts(3272,30): error TS2339: Property 'status' does not exist on type 'never'.
+functions/api/sync.ts(3272,56): error TS2339: Property 'status' does not exist on type 'never'.
+functions/api/sync.ts(3273,33): error TS2339: Property 'expires_at' does not exist on type 'never'.
+functions/api/sync.ts(3273,49): error TS2339: Property 'expiresAt' does not exist on type 'never'.
+functions/api/sync.ts(3273,64): error TS2339: Property 'expiry' does not exist on type 'never'.
+functions/api/sync.ts(3274,30): error TS2339: Property 'source' does not exist on type 'never'.
+functions/api/sync.ts(3275,31): error TS2339: Property 'added_at' does not exist on type 'never'.
+functions/api/sync.ts(3275,45): error TS2339: Property 'updated_at' does not exist on type 'never'.
+functions/api/sync.ts(3275,61): error TS2339: Property 'created_at' does not exist on type 'never'.
+functions/api/sync.ts(4250,17): error TS6133: 'isWhitelisted' is declared but its value is never read.
+functions/api/sync.ts(4252,17): error TS6133: 'autoPublishWhenHasCodes' is declared but its value is never read.
+functions/api/sync.ts(4496,17): error TS6133: 'isWhitelisted' is declared but its value is never read.
+functions/api/sync.ts(4499,17): error TS6133: 'autoPublishWhenHasCodes' is declared but its value is never read.
+functions/api/sync.ts(5174,50): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
   Property 'giveaways' does not exist on type '{}'.
-functions/api/sync.ts(5170,21): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
+functions/api/sync.ts(5175,21): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
   Property 'giveaways' does not exist on type '{}'.
-functions/api/sync.ts(5170,43): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
+functions/api/sync.ts(5175,43): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
   Property 'giveaways' does not exist on type '{}'.
-functions/api/sync.ts(5302,50): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
+functions/api/sync.ts(5307,50): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
   Property 'giveaways' does not exist on type '{}'.
-functions/api/sync.ts(5303,21): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
+functions/api/sync.ts(5308,21): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
   Property 'giveaways' does not exist on type '{}'.
-functions/api/sync.ts(5303,43): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
+functions/api/sync.ts(5308,43): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
   Property 'giveaways' does not exist on type '{}'.
 functions/api/telegram/notify-followers.ts(265,21): error TS2339: Property 'expiry' does not exist on type 'NotifyCodeItem'.
 functions/api/telegram/user.ts(11,10): error TS6133: 'verifyToken' is declared but its value is never read.
@@ -398,7 +398,7 @@ functions/services/giveaway_simulation_service.ts(1,28): error TS2307: Cannot fi
 functions/services/giveaway_simulation_service.ts(265,112): error TS7006: Parameter 'e' implicitly has an 'any' type.
 functions/services/image_converter_service.ts(1,18): error TS6133: 'Image' is declared but its value is never read.
 functions/services/marketingAuditService.ts(12,1): error TS6133: 'getOrRefreshSnapshot' is declared but its value is never read.
-functions/services/marketplace_service.ts(1589,3): error TS6133: 'actor' is declared but its value is never read.
+functions/services/marketplace_service.ts(1595,3): error TS6133: 'actor' is declared but its value is never read.
 functions/services/realEventsHub.ts(229,21): error TS18048: 'hub.lowestProductStock' is possibly 'undefined'.
 functions/services/realEventsHub.ts(230,19): error TS18048: 'hub.lowestProductStock' is possibly 'undefined'.
 functions/services/realEventsHub.ts(236,21): error TS18048: 'hub.lowestGiveawayRemaining' is possibly 'undefined'.
@@ -853,26 +853,26 @@ src/admin/services/adminDataService.ts(1584,189): error TS2339: Property 'status
 src/admin/services/adminDataService.ts(1604,52): error TS2339: Property 'updated_at' does not exist on type 'GiveawayCampaign'.
 src/admin/services/adminDataService.ts(1604,95): error TS2339: Property 'updated_at' does not exist on type 'GiveawayCampaign'.
 src/admin/services/adminDataService.ts(2665,34): error TS2551: Property 'iconUrl' does not exist on type 'GameAdminRecord'. Did you mean 'icon_url'?
-src/admin/services/adminDataService.ts(4541,38): error TS2339: Property 'created_at' does not exist on type 'GiveawayCampaign'.
-src/admin/services/adminDataService.ts(4541,88): error TS2339: Property 'created_at' does not exist on type 'Omit<GiveawayCampaign, "id"> & { id?: string | undefined; }'.
-src/admin/services/adminDataService.ts(4576,28): error TS2339: Property 'created_at' does not exist on type 'Omit<GiveawayCampaign, "id"> & { id?: string | undefined; }'.
-src/admin/services/adminDataService.ts(4588,7): error TS2353: Object literal may only specify known properties, and 'created_at' does not exist in type 'GiveawayCampaign'.
-src/admin/services/adminDataService.ts(4656,10): error TS2339: Property 'updated_at' does not exist on type 'GiveawayCampaign'.
-src/admin/services/adminDataService.ts(4658,12): error TS2339: Property 'clear_pool' does not exist on type 'GiveawayCampaign'.
-src/admin/services/adminDataService.ts(4680,10): error TS2339: Property 'updated_at' does not exist on type 'GiveawayCampaign'.
-src/admin/services/adminDataService.ts(4682,12): error TS2339: Property 'clear_pool' does not exist on type 'GiveawayCampaign'.
-src/admin/services/adminDataService.ts(4706,38): error TS2339: Property 'created_at' does not exist on type 'StoreProduct'.
-src/admin/services/adminDataService.ts(4706,88): error TS2339: Property 'created_at' does not exist on type 'Omit<StoreProduct, "id"> & { id?: string | undefined; }'.
-src/admin/services/adminDataService.ts(4730,28): error TS2339: Property 'created_at' does not exist on type 'Omit<StoreProduct, "id"> & { id?: string | undefined; }'.
-src/admin/services/adminDataService.ts(4734,7): error TS2353: Object literal may only specify known properties, and 'created_at' does not exist in type 'StoreProduct'.
-src/admin/services/adminDataService.ts(4853,38): error TS2339: Property 'created_at' does not exist on type 'UtilityProduct'.
-src/admin/services/adminDataService.ts(4853,88): error TS2339: Property 'created_at' does not exist on type 'Omit<UtilityProduct, "id"> & { id?: string | undefined; }'.
-src/admin/services/adminDataService.ts(4877,28): error TS2339: Property 'created_at' does not exist on type 'Omit<UtilityProduct, "id"> & { id?: string | undefined; }'.
-src/admin/services/adminDataService.ts(4881,7): error TS2353: Object literal may only specify known properties, and 'created_at' does not exist in type 'UtilityProduct'.
-src/admin/services/adminDataService.ts(5172,51): error TS2367: This comparison appears to be unintentional because the types '"AVAILABLE" | "SOLD" | "RESERVED"' and '"HOLD"' have no overlap.
-src/admin/services/adminDataService.ts(5181,11): error TS2322: Type '"HOLD"' is not assignable to type '"AVAILABLE" | "SOLD" | "RESERVED"'.
-src/admin/services/adminDataService.ts(5641,42): error TS6133: 'forceReset' is declared but its value is never read.
-src/admin/services/adminDataService.ts(6608,18): error TS2551: Property 'saveGame' does not exist on type 'AdminDataService'. Did you mean 'saveGames'?
+src/admin/services/adminDataService.ts(4609,38): error TS2339: Property 'created_at' does not exist on type 'GiveawayCampaign'.
+src/admin/services/adminDataService.ts(4609,88): error TS2339: Property 'created_at' does not exist on type 'Omit<GiveawayCampaign, "id"> & { id?: string | undefined; }'.
+src/admin/services/adminDataService.ts(4644,28): error TS2339: Property 'created_at' does not exist on type 'Omit<GiveawayCampaign, "id"> & { id?: string | undefined; }'.
+src/admin/services/adminDataService.ts(4656,7): error TS2353: Object literal may only specify known properties, and 'created_at' does not exist in type 'GiveawayCampaign'.
+src/admin/services/adminDataService.ts(4724,10): error TS2339: Property 'updated_at' does not exist on type 'GiveawayCampaign'.
+src/admin/services/adminDataService.ts(4726,12): error TS2339: Property 'clear_pool' does not exist on type 'GiveawayCampaign'.
+src/admin/services/adminDataService.ts(4748,10): error TS2339: Property 'updated_at' does not exist on type 'GiveawayCampaign'.
+src/admin/services/adminDataService.ts(4750,12): error TS2339: Property 'clear_pool' does not exist on type 'GiveawayCampaign'.
+src/admin/services/adminDataService.ts(4774,38): error TS2339: Property 'created_at' does not exist on type 'StoreProduct'.
+src/admin/services/adminDataService.ts(4774,88): error TS2339: Property 'created_at' does not exist on type 'Omit<StoreProduct, "id"> & { id?: string | undefined; }'.
+src/admin/services/adminDataService.ts(4798,28): error TS2339: Property 'created_at' does not exist on type 'Omit<StoreProduct, "id"> & { id?: string | undefined; }'.
+src/admin/services/adminDataService.ts(4802,7): error TS2353: Object literal may only specify known properties, and 'created_at' does not exist in type 'StoreProduct'.
+src/admin/services/adminDataService.ts(4921,38): error TS2339: Property 'created_at' does not exist on type 'UtilityProduct'.
+src/admin/services/adminDataService.ts(4921,88): error TS2339: Property 'created_at' does not exist on type 'Omit<UtilityProduct, "id"> & { id?: string | undefined; }'.
+src/admin/services/adminDataService.ts(4945,28): error TS2339: Property 'created_at' does not exist on type 'Omit<UtilityProduct, "id"> & { id?: string | undefined; }'.
+src/admin/services/adminDataService.ts(4949,7): error TS2353: Object literal may only specify known properties, and 'created_at' does not exist in type 'UtilityProduct'.
+src/admin/services/adminDataService.ts(5240,51): error TS2367: This comparison appears to be unintentional because the types '"AVAILABLE" | "SOLD" | "RESERVED"' and '"HOLD"' have no overlap.
+src/admin/services/adminDataService.ts(5249,11): error TS2322: Type '"HOLD"' is not assignable to type '"AVAILABLE" | "SOLD" | "RESERVED"'.
+src/admin/services/adminDataService.ts(5709,42): error TS6133: 'forceReset' is declared but its value is never read.
+src/admin/services/adminDataService.ts(6676,18): error TS2551: Property 'saveGame' does not exist on type 'AdminDataService'. Did you mean 'saveGames'?
 src/App.tsx(1828,29): error TS2339: Property 'image_url' does not exist on type 'UtilityProduct'.
 src/App.tsx(1828,50): error TS2339: Property 'icon' does not exist on type 'UtilityProduct'.
 src/App.tsx(2059,33): error TS7006: Parameter 'prod' implicitly has an 'any' type.
@@ -1049,7 +1049,7 @@ src/components/notification/EmailSubscriptionModal.tsx(191,9): error TS2322: Typ
   Type 'null' is not assignable to type 'string | undefined'.
 src/components/ProductCheckoutModal.tsx(612,9): error TS6133: 'effectiveOriginalPrice' is declared but its value is never read.
 src/components/ProductCheckoutModal.tsx(687,23): error TS2339: Property 'max_original_price' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; escalating?: any; }'.
-src/components/ProductCheckoutModal.tsx(1539,9): error TS2353: Object literal may only specify known properties, and 'productFallback' does not exist in type '{ expectedPrice?: number | undefined; paymentMethod?: "wallet" | "vietqr" | undefined; orderType?: "physical" | "digital" | undefined; shippingInfo?: { name: string; phone: string; address: string; note?: string | undefined; } | undefined; ... 7 more ...; voucherDiscount?: number | undefined; }'.
+src/components/ProductCheckoutModal.tsx(1543,9): error TS2353: Object literal may only specify known properties, and 'productFallback' does not exist in type '{ expectedPrice?: number | undefined; expectedTotalPrice?: number | undefined; paymentMethod?: "wallet" | "vietqr" | undefined; orderType?: "physical" | "digital" | undefined; shippingInfo?: { ...; } | undefined; ... 7 more ...; voucherDiscount?: number | undefined; }'.
 src/components/ProductDetailModal.tsx(38,3): error TS6133: 'Lock' is declared but its value is never read.
 src/components/ProductDetailModal.tsx(39,3): error TS6133: 'TrendingUp' is declared but its value is never read.
 src/components/ProductDetailModal.tsx(674,101): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
@@ -1205,15 +1205,15 @@ src/components/UserProfileModal.tsx(166,14): error TS2367: This comparison appea
 src/components/UserProfileModal.tsx(166,44): error TS2367: This comparison appears to be unintentional because the types 'MissionRewardType' and '"WALLET_CORE"' have no overlap.
 src/components/UserProfileModal.tsx(169,42): error TS2367: This comparison appears to be unintentional because the types '"WALLET_BALANCE"' and '"GIFTCODE"' have no overlap.
 src/components/UserProfileModal.tsx(323,11): error TS2353: Object literal may only specify known properties, and 'link_url' does not exist in type '{ token: string; bot_username: string; expires_in: number; deep_link: string; } | ((prevState: { token: string; bot_username: string; expires_in: number; deep_link: string; } | null) => { ...; } | null)'.
-src/components/UserProfileModal.tsx(491,9): error TS2722: Cannot invoke an object which is possibly 'undefined'.
-src/components/UserProfileModal.tsx(1253,38): error TS2367: This comparison appears to be unintentional because the types 'MissionRewardType' and '"WALLET"' have no overlap.
-src/components/UserProfileModal.tsx(1253,68): error TS2367: This comparison appears to be unintentional because the types 'MissionRewardType' and '"WALLET_CORE"' have no overlap.
-src/components/UserProfileModal.tsx(1265,47): error TS2339: Property 'reward_amount' does not exist on type 'Mission'.
-src/components/UserProfileModal.tsx(1274,36): error TS2339: Property 'category' does not exist on type 'Mission'.
-src/components/UserProfileModal.tsx(1292,111): error TS2339: Property 'max_participants' does not exist on type 'Mission'.
-src/components/UserProfileModal.tsx(1514,78): error TS2339: Property 'link_url' does not exist on type '{ token: string; bot_username: string; expires_in: number; deep_link: string; }'.
-src/components/UserProfileModal.tsx(1703,44): error TS2339: Property 'is_expired' does not exist on type 'GiftCode'.
-src/components/UserProfileModal.tsx(1704,46): error TS2339: Property 'date' does not exist on type 'GiftCode'.
+src/components/UserProfileModal.tsx(498,9): error TS2722: Cannot invoke an object which is possibly 'undefined'.
+src/components/UserProfileModal.tsx(1260,38): error TS2367: This comparison appears to be unintentional because the types 'MissionRewardType' and '"WALLET"' have no overlap.
+src/components/UserProfileModal.tsx(1260,68): error TS2367: This comparison appears to be unintentional because the types 'MissionRewardType' and '"WALLET_CORE"' have no overlap.
+src/components/UserProfileModal.tsx(1272,47): error TS2339: Property 'reward_amount' does not exist on type 'Mission'.
+src/components/UserProfileModal.tsx(1281,36): error TS2339: Property 'category' does not exist on type 'Mission'.
+src/components/UserProfileModal.tsx(1299,111): error TS2339: Property 'max_participants' does not exist on type 'Mission'.
+src/components/UserProfileModal.tsx(1521,78): error TS2339: Property 'link_url' does not exist on type '{ token: string; bot_username: string; expires_in: number; deep_link: string; }'.
+src/components/UserProfileModal.tsx(1710,44): error TS2339: Property 'is_expired' does not exist on type 'GiftCode'.
+src/components/UserProfileModal.tsx(1711,46): error TS2339: Property 'date' does not exist on type 'GiftCode'.
 src/components/UserWalletModal.tsx(16,3): error TS6133: 'Plus' is declared but its value is never read.
 src/components/UserWalletModal.tsx(195,9): error TS6133: 'rawUserId' is declared but its value is never read.
 src/components/UserWalletModal.tsx(652,86): error TS2322: Type '{ className: string; title: string; }' is not assignable to type 'IntrinsicAttributes & Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>'.
@@ -1618,11 +1618,11 @@ src/services/dataService.ts(3163,23): error TS2339: Property 'created_at' does n
 src/services/dataService.ts(3163,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; game_icon_url: string; cover_image_url: string; id: string; sku?: string | undefined; title: string; game_slug: string; game_name: string; product_images?: string[] | undefined; ... 49 more ...; resell_map_price?: number | undefined; }'.
 src/services/dataService.ts(3164,23): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; game_icon_url: string; cover_image_url: string; id: string; sku?: string | undefined; title: string; game_slug: string; game_name: string; product_images?: string[] | undefined; ... 49 more ...; resell_map_price?: number | undefined; }'.
 src/services/dataService.ts(3164,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; game_icon_url: string; cover_image_url: string; id: string; sku?: string | undefined; title: string; game_slug: string; game_name: string; product_images?: string[] | undefined; ... 49 more ...; resell_map_price?: number | undefined; }'.
-src/services/dataService.ts(3464,38): error TS2339: Property 'orderCode' does not exist on type 'OrderRecord'.
-src/services/dataService.ts(3537,23): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
-src/services/dataService.ts(3537,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
-src/services/dataService.ts(3538,23): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
-src/services/dataService.ts(3538,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
+src/services/dataService.ts(3476,38): error TS2339: Property 'orderCode' does not exist on type 'OrderRecord'.
+src/services/dataService.ts(3549,23): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
+src/services/dataService.ts(3549,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
+src/services/dataService.ts(3550,23): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
+src/services/dataService.ts(3550,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
 src/services/gameEventService.ts(1,30): error TS6196: 'GameEventStatus' is declared but never used.
 src/services/growthService.ts(6,3): error TS6196: 'MilestoneTier' is declared but never used.
 src/services/growthService.ts(232,9): error TS2322: Type 'GrowthConfig | null' is not assignable to type 'GrowthConfig'.
@@ -1689,7 +1689,6 @@ src/services/newsService.ts(662,11): error TS6133: 'initialLen' is declared but 
 src/services/newsService.ts(954,21): error TS2339: Property 'cover_image_url' does not exist on type 'Partial<GameItem>'.
 src/services/templateService.ts(289,13): error TS2322: Type 'UniversalTemplatesConfig | null' is not assignable to type 'UniversalTemplatesConfig'.
   Type 'null' is not assignable to type 'UniversalTemplatesConfig'.
-src/services/voucherService.ts(175,34): error TS2552: Cannot find name 'buildVoucherAuthHeaders'. Did you mean 'getVoucherAuthHeaders'?
 src/shared/deterministicEngine.ts(83,7): error TS6133: 'ANCHOR_MS' is declared but its value is never read.
 src/shared/deterministicEngine.ts(133,3): error TS6133: 'id' is declared but its value is never read.
 src/shared/deterministicEngine.ts(134,3): error TS6133: 'timestampMs' is declared but its value is never read.
@@ -1715,6 +1714,6 @@ src/utils/productPackageUtils.ts(571,113): error TS2339: Property 'status' does 
 src/utils/productPackageUtils.ts(580,9): error TS2353: Object literal may only specify known properties, and 'status' does not exist in type 'GiveawayCampaign'.
 
 ---
-VERIFIED_SHA=8277ded DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T04:16:09.154Z FINISHED_AT=2026-12-12T04:16:34.784Z
+VERIFIED_SHA=b4b1a49 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T05:10:12.254Z FINISHED_AT=2026-12-12T05:10:38.521Z
 PASS2_EXIT=2
-TSC_FULL_SUMMARY={"tscFullExitCode":2,"totalErrors":1552,"baselineCurrent":1601,"baselineCurrentSha":"4b4e86c","deltaVsCurrentBaseline":-49,"baselineGatePassed":true,"baselineA3f59aa":1612,"deltaVsA3f59aa":-60,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/data/seedNews.ts",291],["functions/_worker.ts",128],["src/components/seller/SellerCenterView.tsx",85],["functions/api/sync.ts",60],["src/services/marketingService.ts",51],["src/admin/modules/NewsModule.tsx",39],["src/services/dataService.ts",37],["src/admin/services/adminDataService.ts",36],["src/components/GiveawaysView.tsx",36],["src/data/defaultUpcomingGames.ts",35]],"topCodes":[["TS6133",395],["TS2353",285],["TS2339",275],["TS2554",127],["TS2322",120],["TS2345",99],["TS2367",46],["TS7006",40],["TS2304",30],["TS2551",29]],"perFileRatchet":{"effectiveMaxTotal":1557,"totalCeilingPassed":true,"diffBaseMode":"baselineSha","diffBaseSha":"34d0b7c","scopeLimited":false,"checkedChangedTsFiles":49,"checkedChangedTsFileList":["functions/api/admin/members/[id]/ban.ts","functions/api/admin/members/[id]/reset-password.ts","functions/api/admin/seller-disputes/[id]/resolve.ts","functions/api/admin/withdrawals/[id]/approve.ts","functions/api/admin/withdrawals/[id]/mark-paid.ts","functions/api/admin/withdrawals/[id]/reject.ts","functions/api/auth/me.ts","functions/api/auth/reset-password.ts","functions/api/auth/verify-email.ts","functions/api/giveaways/claim.ts","functions/api/missions/ai/review.ts","functions/api/missions/submit.ts","functions/api/orders/create-qr.ts","functions/api/orders/create.ts","functions/api/seller-orders/index.ts","functions/api/seller-orders/multi.ts","functions/api/seller-orders/multi/[id]/gateway-init.ts","functions/api/seller/affiliate/inventory-push.ts","functions/api/seller/affiliate/listings/[id].ts","functions/api/seller/affiliate/listings/index.ts","functions/api/seller/apps/index.ts","functions/api/seller/finance/withdraw.ts","functions/api/seller/orders/[id].ts","functions/api/seller/orders/[id]/resolve-report.ts","functions/api/seller/products/[id].ts","functions/api/sponsored/_router.ts","functions/api/store/my-offer.ts","functions/api/sync.ts","functions/api/webhooks/deal-hunter/[provider].ts","functions/api/webhooks/sepay.ts","functions/api/webhooks/shipping/[carrier].ts","functions/services/auth_service.ts","functions/services/d1_service.ts","functions/services/deal_hunter_service.ts","functions/services/escrow_service.ts","functions/services/marketplace_service.ts","functions/services/order_shipping_service.ts","functions/services/pay_core_reaper_service.ts","functions/services/seller_telegram_bot_service.ts","functions/services/sponsored_slots_service.ts","functions/services/store_api_service.ts","functions/services/voucher_helper.ts","scripts/tests/test_admin_and_user_api_rbac.ts","scripts/tests/test_business_logic_wave1_p0.ts","scripts/tests/test_intershop_affiliate.ts","scripts/tests/test_post_55979bb_full_closure.ts","scripts/tests/test_seller_direct_sepay.ts","src/shared/apiScopeTiers.ts","src/shared/tier0Scopes.ts"],"perFileDiffZeroPassed":true,"perFileRegressions":[],"ratchetGatePassed":true,"canRatchetDown":true,"ratchetedTo":1552}}
+TSC_FULL_SUMMARY={"tscFullExitCode":2,"totalErrors":1551,"baselineCurrent":1601,"baselineCurrentSha":"4b4e86c","deltaVsCurrentBaseline":-50,"baselineGatePassed":true,"baselineA3f59aa":1612,"deltaVsA3f59aa":-61,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/data/seedNews.ts",291],["functions/_worker.ts",128],["src/components/seller/SellerCenterView.tsx",85],["functions/api/sync.ts",60],["src/services/marketingService.ts",51],["src/admin/modules/NewsModule.tsx",39],["src/services/dataService.ts",37],["src/admin/services/adminDataService.ts",36],["src/components/GiveawaysView.tsx",36],["src/data/defaultUpcomingGames.ts",35]],"topCodes":[["TS6133",395],["TS2353",285],["TS2339",275],["TS2554",127],["TS2322",120],["TS2345",99],["TS2367",46],["TS7006",40],["TS2304",30],["TS2551",29]],"perFileRatchet":{"effectiveMaxTotal":1552,"totalCeilingPassed":true,"diffBaseMode":"baselineSha","diffBaseSha":"8277ded","scopeLimited":false,"checkedChangedTsFiles":34,"checkedChangedTsFileList":["functions/_worker.ts","functions/api/admin/history.ts","functions/api/auth/verify-email.ts","functions/api/cron/billing-sweep.ts","functions/api/seller-orders/index.ts","functions/api/seller-orders/multi.ts","functions/api/seller-orders/multi/[id]/pay-core.ts","functions/api/seller/affiliate/listings/[id].ts","functions/api/seller/affiliate/listings/index.ts","functions/api/seller/affiliate/partners/[id].ts","functions/api/seller/affiliate/requests.ts","functions/api/seller/affiliate/requests/[id]/reject.ts","functions/api/seller/index.ts","functions/api/seller/sepay/index.ts","functions/api/sync.ts","functions/api/vouchers/redeem.ts","functions/services/d1_service.ts","functions/services/escrow_service.ts","functions/services/marketplace_service.ts","functions/services/pay_core_reaper_service.ts","functions/services/scam_risk_service.ts","functions/services/seller_affiliate_service.ts","functions/services/soft_delete_service.ts","functions/services/trust_service.ts","functions/services/voucher_helper.ts","scripts/tests/test_business_logic_wave2_contracts_cron.ts","scripts/tests/test_post_84465ed_handoff_fixes.ts","src/admin/modules/MembersModule.tsx","src/admin/services/adminDataService.ts","src/components/ProductCheckoutModal.tsx","src/components/UserProfileModal.tsx","src/services/authService.ts","src/services/dataService.ts","src/services/voucherService.ts"],"perFileDiffZeroPassed":true,"perFileRegressions":[],"ratchetGatePassed":true,"canRatchetDown":true,"ratchetedTo":1551}}

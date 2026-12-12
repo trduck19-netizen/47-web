@@ -1,8 +1,8 @@
 {
-  "maxTotalErrors": 1552,
-  "baselineSha": "8277ded",
-  "updatedAt": "2026-12-12T04:16:34.963Z",
-  "filesWithDebtCount": 166,
+  "maxTotalErrors": 1551,
+  "baselineSha": "b4b1a49",
+  "updatedAt": "2026-12-12T05:10:38.698Z",
+  "filesWithDebtCount": 165,
   "byFile": {
     "functions/_worker.ts": 128,
     "functions/api/admin/audit-log.ts": 1,
@@ -166,7 +166,6 @@
     "src/services/marketingService.ts": 51,
     "src/services/newsService.ts": 6,
     "src/services/templateService.ts": 1,
-    "src/services/voucherService.ts": 1,
     "src/shared/deterministicEngine.ts": 11,
     "src/utils/newsImageUtils.tsx": 2,
     "src/utils/productPackageUtils.ts": 10
