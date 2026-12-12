@@ -38,6 +38,10 @@ interface SellerProductEditorModalProps {
 
 type FulfillmentModeUi = 'SHIPPING' | 'AUTO_VAULT' | 'MANUAL_SERVICE' | 'WEBHOOK';
 
+export function resolveDefaultFulfillmentModeForIndustry(defaultProductType?: string): FulfillmentModeUi {
+  return defaultProductType === 'physical' ? 'SHIPPING' : 'MANUAL_SERVICE';
+}
+
 export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> = ({
   isOpen,
   editingProduct,
@@ -56,7 +60,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
   const isEditMode = Boolean(editingProduct?.id);
 
   const [name, setName] = useState<string>('');
-  const [industryId, setIndustryId] = useState<string>('fashion');
+  const [industryId, setIndustryId] = useState<string>(SELLER_INDUSTRY_OPTIONS[0]?.id || 'software_ai');
   const [categoryName, setCategoryName] = useState<string>('');
   const [shopCategory, setShopCategory] = useState<string>('');
   const [sku, setSku] = useState<string>('');
@@ -67,7 +71,9 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
   const [description, setDescription] = useState<string>('');
   const [isFeatured, setIsFeatured] = useState<boolean>(false);
 
-  const [fulfillmentMode, setFulfillmentMode] = useState<FulfillmentModeUi>('SHIPPING');
+  const [fulfillmentMode, setFulfillmentMode] = useState<FulfillmentModeUi>(
+    resolveDefaultFulfillmentModeForIndustry(SELLER_INDUSTRY_OPTIONS[0]?.defaultProductType)
+  );
   const [weightGrams, setWeightGrams] = useState<string>('500');
   const [lengthCm, setLengthCm] = useState<string>('20');
   const [widthCm, setWidthCm] = useState<string>('15');
@@ -176,7 +182,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       setStockQuantity('20');
       setDescription('');
       setIsFeatured(false);
-      setFulfillmentMode('SHIPPING');
+      setFulfillmentMode(resolveDefaultFulfillmentModeForIndustry(defInd.defaultProductType));
       setWeightGrams('500');
       setLengthCm('20');
       setWidthCm('15');
@@ -221,7 +227,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
     setIndustryId(opt.id);
     setCategoryName(isEn ? opt.labelEn : opt.labelVi);
     if (!isEditMode) {
-      setFulfillmentMode(opt.defaultProductType === 'physical' ? 'SHIPPING' : 'MANUAL_SERVICE');
+      setFulfillmentMode(resolveDefaultFulfillmentModeForIndustry(opt.defaultProductType));
     }
   };
 

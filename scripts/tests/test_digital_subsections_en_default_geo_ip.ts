@@ -38,6 +38,8 @@ import {
   normalizeStorefrontLang,
 } from '../../src/i18n/storefrontMultilangText';
 import { resolveExtraLangPortalPathname } from '../../src/components/seller/sellerPortalTheme';
+import { SEO_HREFLANG_CODES, buildLanguageSeoUrls } from '../../src/components/seo/LanguageSeoHead';
+import { resolveDefaultFulfillmentModeForIndustry } from '../../src/components/seller/SellerProductEditorModal';
 import {
   HOMEPAGE_SUBSECTIONS_REGISTRY,
   VALID_HOMEPAGE_SUBSECTION_IDS,
@@ -520,6 +522,63 @@ async function main() {
     assert.ok(mallViewSrc.includes("t('mall.hero.digitalSlide2Title')"), 'Uses digitalSlide2Title when wallet off');
     assert.ok(mallViewSrc.includes("t('mall.hero.digitalSide1Title')"), 'Uses digitalSide1Title when wallet off');
     assert.ok(mallViewSrc.includes("t('mall.hero.digitalSide2Title')"), 'Uses digitalSide2Title when wallet off');
+
+    // SellerProductEditorModal starts on digital industry & non-SHIPPING fulfillment (R2.4 / ISSUE-423)
+    assert.equal(
+      resolveDefaultFulfillmentModeForIndustry(SELLER_INDUSTRY_OPTIONS[0].defaultProductType),
+      'MANUAL_SERVICE'
+    );
+    assert.equal(resolveDefaultFulfillmentModeForIndustry('physical'), 'SHIPPING');
+    const editorSrc = readRepo('src/components/seller/SellerProductEditorModal.tsx');
+    assert.equal(editorSrc.includes("useState<string>('fashion')"), false, 'SellerProductEditorModal must not initialize industryId to fashion');
+    assert.equal(editorSrc.includes("setFulfillmentMode('SHIPPING');"), false, 'SellerProductEditorModal create reset must not force SHIPPING');
+
+    // LanguageSeoHead runtime parity with SSR hreflang/canonical (en unprefixed, vi=/vi/*, x-default=unprefixed)
+    assert.deepEqual([...SEO_HREFLANG_CODES], ['en', 'zh', 'th', 'vi', 'lo', 'ru']);
+    const rootEnSeo = buildLanguageSeoUrls({
+      language: 'en',
+      origin: 'https://universal-mall-shop.pages.dev',
+      currentPathname: '/',
+    });
+    assert.equal(rootEnSeo.canonicalHref, 'https://universal-mall-shop.pages.dev/');
+    assert.equal(
+      rootEnSeo.alternates.find((a) => a.hreflang === 'en')?.href,
+      'https://universal-mall-shop.pages.dev/'
+    );
+    assert.equal(
+      rootEnSeo.alternates.find((a) => a.hreflang === 'vi')?.href,
+      'https://universal-mall-shop.pages.dev/vi/'
+    );
+    assert.equal(
+      rootEnSeo.alternates.find((a) => a.hreflang === 'x-default')?.href,
+      'https://universal-mall-shop.pages.dev/'
+    );
+    assert.equal(new Set(rootEnSeo.alternates.map((a) => a.hreflang)).size, 7);
+
+    const viSeo = buildLanguageSeoUrls({
+      language: 'vi',
+      origin: 'https://universal-mall-shop.pages.dev',
+      currentPathname: '/vi/store',
+    });
+    assert.equal(viSeo.canonicalHref, 'https://universal-mall-shop.pages.dev/vi/store');
+    assert.equal(
+      viSeo.alternates.find((a) => a.hreflang === 'en')?.href,
+      'https://universal-mall-shop.pages.dev/store'
+    );
+    assert.equal(
+      viSeo.alternates.find((a) => a.hreflang === 'x-default')?.href,
+      'https://universal-mall-shop.pages.dev/store'
+    );
+
+    const explicitEnSeo = buildLanguageSeoUrls({
+      language: 'en',
+      origin: 'https://universal-mall-shop.pages.dev',
+      currentPathname: '/en/store',
+    });
+    assert.equal(explicitEnSeo.canonicalHref, 'https://universal-mall-shop.pages.dev/en/store');
+
+    // UniversalMallView maps Lucide fallback icon identifiers (Cpu/KeyRound/Ticket) to crisp emojis
+    assert.ok(mallViewSrc.includes('CATEGORY_EMOJI_FALLBACK') && mallViewSrc.includes('resolveCategoryEmoji'));
 
     // First 5 seller industries are digital
     assert.equal(SELLER_INDUSTRY_OPTIONS.length, 11);

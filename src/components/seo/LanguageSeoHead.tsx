@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
-import { NON_DEFAULT_ACTIVE_CODES } from '../../i18n/config';
+import { DEFAULT_LANGUAGE, NON_DEFAULT_ACTIVE_CODES } from '../../i18n/config';
 
 interface LanguageSeoHeadProps {
   title?: string;
@@ -9,7 +9,47 @@ interface LanguageSeoHeadProps {
   path?: string;
 }
 
-const SEO_HREFLANG_CODES = ['vi', ...NON_DEFAULT_ACTIVE_CODES] as const;
+export const SEO_HREFLANG_CODES = [DEFAULT_LANGUAGE, ...NON_DEFAULT_ACTIVE_CODES] as const;
+
+export function buildLanguageSeoUrls(params: {
+  language: string;
+  origin: string;
+  path?: string;
+  currentPathname?: string;
+}): {
+  cleanPath: string;
+  canonicalHref: string;
+  alternates: Array<{ hreflang: string; href: string }>;
+} {
+  const { language, origin, path = '', currentPathname = '' } = params;
+  const rawPath = path || currentPathname || '/';
+  const stripped = rawPath.replace(/^\/(?:vi|en|zh|lo|th|ru)(?=\/|$)/i, '');
+  const cleanPath = stripped ? (stripped.startsWith('/') ? stripped : `/${stripped}`) : '/';
+
+  const buildLocalizedPath = (code: string): string => {
+    if (!code || code === DEFAULT_LANGUAGE) return cleanPath;
+    return cleanPath === '/' ? `/${code}/` : `/${code}${cleanPath}`;
+  };
+
+  const activeCode = /^(vi|en|zh|lo|th|ru)$/i.test(language) ? language.toLowerCase() : DEFAULT_LANGUAGE;
+  const hasExplicitEnPrefix = /^\/en(?:\/|$)/i.test(currentPathname || rawPath);
+  const canonicalPath =
+    activeCode === 'en' && hasExplicitEnPrefix
+      ? (cleanPath === '/' ? '/en/' : `/en${cleanPath}`)
+      : buildLocalizedPath(activeCode);
+
+  const alternates: Array<{ hreflang: string; href: string }> = SEO_HREFLANG_CODES.map((code) => ({
+    hreflang: code,
+    href: `${origin}${buildLocalizedPath(code)}`,
+  }));
+  alternates.push({ hreflang: 'x-default', href: `${origin}${cleanPath}` });
+
+  return {
+    cleanPath,
+    canonicalHref: `${origin}${canonicalPath}`,
+    alternates,
+  };
+}
 
 export const LanguageSeoHead: React.FC<LanguageSeoHeadProps> = ({
   title,
@@ -56,16 +96,13 @@ export const LanguageSeoHead: React.FC<LanguageSeoHeadProps> = ({
     }
     metaDesc.setAttribute('content', finalDesc);
 
-    // 3. Quản lý thẻ hreflang và canonical cho cả 6 ngôn ngữ (vi, en, zh, lo, th, ru) + x-default
-    const origin = window.location.origin;
-    const rawPath = path || window.location.pathname || '/';
-    const stripped = rawPath.replace(/^\/(?:vi|en|zh|lo|th|ru)(?=\/|$)/i, '');
-    const cleanPath = stripped ? (stripped.startsWith('/') ? stripped : `/${stripped}`) : '/';
-
-    const buildLocalizedPath = (code: string): string => {
-      if (!code || code === 'vi') return cleanPath;
-      return cleanPath === '/' ? `/${code}/` : `/${code}${cleanPath}`;
-    };
+    // 3. Quản lý thẻ hreflang và canonical cho cả 6 ngôn ngữ (en, zh, th, vi, lo, ru + x-default)
+    const { canonicalHref, alternates } = buildLanguageSeoUrls({
+      language,
+      origin: window.location.origin,
+      path,
+      currentPathname: window.location.pathname,
+    });
 
     const updateLinkTag = (rel: string, hreflang: string | null, href: string) => {
       const selector = hreflang
@@ -82,15 +119,12 @@ export const LanguageSeoHead: React.FC<LanguageSeoHeadProps> = ({
     };
 
     // Canonical
-    const activeCode = /^(en|zh|lo|th|ru)$/i.test(language) ? language.toLowerCase() : 'vi';
-    const currentLangPath = buildLocalizedPath(activeCode);
-    updateLinkTag('canonical', null, `${origin}${currentLangPath}`);
+    updateLinkTag('canonical', null, canonicalHref);
 
-    // Hreflang alternates (vi, en, zh, lo, th, ru + x-default)
-    for (const code of SEO_HREFLANG_CODES) {
-      updateLinkTag('alternate', code, `${origin}${buildLocalizedPath(code)}`);
+    // Hreflang alternates (en, zh, th, vi, lo, ru + x-default)
+    for (const alt of alternates) {
+      updateLinkTag('alternate', alt.hreflang, alt.href);
     }
-    updateLinkTag('alternate', 'x-default', `${origin}${cleanPath}`);
   }, [language, isNonVi, t, title, description, path, brand.brandName, brand.taglineVi, brand.taglineEn]);
 
   return null;

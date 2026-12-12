@@ -2033,6 +2033,24 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
 
         const isSortBarEnabled = isSubsectionEnabled('categories_grid', 'sort_bar');
 
+        const CATEGORY_EMOJI_FALLBACK: Record<string, string> = {
+          all: '🛍️',
+          software_ai: '🤖',
+          accounts_keys: '🔑',
+          evouchers: '🎫',
+          services: '⚡',
+          gaming: '🎮',
+          fashion: '👗',
+          beauty: '✨',
+          tech: '💻',
+        };
+        const resolveCategoryEmoji = (catId: string, iconCandidate?: string): string => {
+          if (iconCandidate && !/^[a-z0-9_-]+$/i.test(iconCandidate.trim())) {
+            return iconCandidate;
+          }
+          return CATEGORY_EMOJI_FALLBACK[catId] || '📦';
+        };
+
         const visibleCategories = activeCategorySubsections
           .map((sub) => {
             const rawId = sub.id.replace(/^cat_/, '');
@@ -2041,7 +2059,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             return {
               id: rawId,
               label: pickBilingualRecordField(language, sub.nameVi, sub.nameEn) || rawId,
-              icon: sub.icon || '📦',
+              icon: resolveCategoryEmoji(rawId, sub.icon),
               description: pickBilingualRecordField(language, sub.descriptionVi, sub.descriptionEn),
             };
           })
@@ -2139,7 +2157,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                         title={catDisplayLabel}
                       >
                         <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-base sm:text-lg mb-0.5 sm:mb-1 shadow-inner">
-                          {cat.icon || '📦'}
+                          {resolveCategoryEmoji(cat.id, cat.icon)}
                         </div>
                         <div className="text-[10.5px] sm:text-[11px] leading-tight font-medium truncate w-full px-0.5">
                           {catDisplayLabel}
