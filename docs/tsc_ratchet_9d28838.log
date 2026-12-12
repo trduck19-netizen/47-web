@@ -1,0 +1,53 @@
+# TypeScript Per-File Diff-Zero & Ratchet Audit Log
+TIMESTAMP_UTC=2026-12-12T06:05:04.252Z
+MODE=verify-only
+HEAD_SHA=9d28838
+PREV_BASELINE_SHA=b4b1a49
+COMMIT_RANGE=b4b1a49..9d28838
+COMMITS_IN_RANGE=2
+  - 9d28838 fix(business-logic): Wave 3 P1 gateways, billing, shipping, suppliers, auctions & auth (BL-21..BL-27, Suite #74)
+  - ef77b94 docs(release): record Wave 2 contracts, cron & affiliate report & TSC ratchet (b4b1a49) [skip ci]
+PREV_MAX_TOTAL=1551
+CURRENT_TOTAL=1551
+NEW_MAX_TOTAL=1551
+DELTA_VS_PREV=0
+CHECKED_CHANGED_TS_FILES=33
+PER_FILE_DIFF_ZERO_PASSED=true
+RATCHET_GATE_PASSED=true
+CAN_RATCHET_DOWN=false
+PER_FILE_BREAKDOWN:
+  - functions/api/admin/members/[id].ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/admin/members/adjust-balance.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/admin/seller-momo/index.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/admin/suppliers/[id].ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/auth/login.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/auth/register.ts: 1 -> 1 (delta=+0, inBaseline=true)
+  - functions/api/auth/reset-password.ts: 1 -> 1 (delta=+0, inBaseline=true)
+  - functions/api/auth/verify-email.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/games/upload-icon.ts: 1 -> 1 (delta=+0, inBaseline=true)
+  - functions/api/seller-orders/[id]/dispute.ts: 7 -> 7 (delta=+0, inBaseline=true)
+  - functions/api/seller-orders/[id]/report.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/seller/momo/transactions.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/seller/sepay/transactions.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/shipping/[id].ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/shipping/index.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/user/ai-keys/[id].ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/user/ai-keys/index.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/webhooks/shipping/[carrier].ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/auth_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/billing_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/escrow_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/marketplace_service.ts: 1 -> 1 (delta=+0, inBaseline=true)
+  - functions/services/order_shipping_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/seller_gateway_shared.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/seller_momo_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/seller_sepay_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/sponsored_slots_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/supplier_connector_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/user_ai_api_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_business_logic_wave3_gateways_ops.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_post_audit_3aa639a_hardening.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_seller_momo_phase1.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_seller_portal_standalone.ts: 0 -> 0 (delta=+0, inBaseline=false)
+NOTE=verify-only mode: scripts/tsc-baseline.json unchanged
+TSC_RATCHET_EXIT=0

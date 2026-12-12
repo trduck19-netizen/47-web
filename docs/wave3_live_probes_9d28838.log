@@ -1,0 +1,11 @@
+# Wave 3 Live HTTP Probes & Remote D1 Pine Game Store Check (SHA=9d28838)
+TIMESTAMP_UTC=2026-12-12T06:05:53.424Z
+[PASS] HEALTH_SHOP | GET https://universal-mall-shop.pages.dev/api/health | status=200 | build=9d28838 | snippet={"ok":true,"status":"healthy","service":"universal-mall-shop","build_id":"9d28838","d1_ok":true,"d1_ms":5,"d1_skipped_by_kill_switch":false,"d1_cached":false,"kv_ok":true,"kv_ms":0,"checks":{"d1":{"ok
+[PASS] HEALTH_ADMIN | GET https://admin-universal-mall.pages.dev/api/health | status=200 | build=9d28838 | snippet={"ok":true,"status":"healthy","service":"admin-universal-mall","build_id":"9d28838","d1_ok":true,"d1_ms":0,"d1_skipped_by_kill_switch":false,"d1_cached":true,"kv_ok":true,"kv_ms":0,"checks":{"d1":{"ok
+[PASS] ADJUST_BALANCE_UNAUTH_401 | POST https://admin-universal-mall.pages.dev/api/admin/members/adjust-balance | status=401 | build=9d28838 | snippet={"success":false,"error":"Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>)."}
+[PASS] SHIPPING_CREATE_UNAUTH_401 | POST https://universal-mall-shop.pages.dev/api/shipping | status=401 | build=9d28838 | snippet={"success":false,"message":"Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>)."}
+[PASS] MOMO_REFUND_UNAUTH_401_403 | POST https://universal-mall-shop.pages.dev/api/seller/momo/transactions/probe_unauth/refund | status=401 | build=9d28838 | snippet={"success":false,"error":"Vui lòng đăng nhập tài khoản để thực hiện chức năng này."}
+[PASS] RESET_PASSWORD_INVALID_400 | POST https://universal-mall-shop.pages.dev/api/auth/reset-password | status=400 | build=9d28838 | snippet={"success":false,"message":"Vui lòng nhập tên đăng nhập hoặc email."}
+[PASS] SPONSORED_ACTIVE_200 | GET https://universal-mall-shop.pages.dev/api/sponsored/active | status=200 | build=9d28838 | snippet={"success":true,"enabled":true,"zones":{"FLASH_SALE_TOP":[],"CATEGORY_SEARCH_TOP":[],"FEATURED_STORES_STRIP":[]}}
+[PASS] PINE_GAME_STORE={"id":"sel_1796908804351_w5l85","name":"Pine Game Store","status":"ACTIVE"}
+WAVE3_LIVE_PROBES_EXIT=0
