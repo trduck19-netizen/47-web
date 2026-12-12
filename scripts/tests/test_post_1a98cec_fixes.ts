@@ -395,10 +395,11 @@ async function run() {
   // -------------------------------------------------------------------------
   // P1.8 [§8(a–c)] — Mobile FloatingAnnouncement clearance, /messages Bottom Nav, 360px header & i18n parity
   // -------------------------------------------------------------------------
-  await step('P1.8 [§8(a–c)]: Mobile FloatingAnnouncement bottom-[132px]+8s auto-dismiss, persistent /messages bottom nav, 360px topbar & VI/EN parity', () => {
+  await step('P1.8 [§8(a–c)]: Mobile FloatingAnnouncement bottom-[66px]+right-16 FAB clearance+8s auto-dismiss, persistent /messages bottom nav, 360px topbar & VI/EN parity', () => {
     const floatSrc = readRepo('src/components/FloatingAnnouncement.tsx');
     assert.ok(floatSrc.includes('data-testid="floating-announcement-card"'));
-    assert.ok(floatSrc.includes('bottom-[calc(132px+env(safe-area-inset-bottom,0px))] sm:bottom-[72px]'));
+    assert.ok(floatSrc.includes('bottom-[calc(66px+env(safe-area-inset-bottom,0px))] sm:bottom-[72px]'));
+    assert.ok(floatSrc.includes('left-2.5 right-16'));
     assert.ok(floatSrc.includes('isCompactViewport ? 8000 : 0'));
     assert.ok(floatSrc.includes('if (!isVisible || !config.enabled || isTopLayerModalOpen'));
     assert.ok(floatSrc.includes('onPointerEnter={() => setUserInteracted(true)}'));
