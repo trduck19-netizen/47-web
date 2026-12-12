@@ -584,12 +584,12 @@ export async function handleSponsoredRequest(
       if (!camp || String(camp.owner_member_id) !== memberId) {
         return jsonRes({ success: false, error: 'Không tìm thấy chiến dịch của bạn.' }, 404);
       }
-      if (camp.status === 'ACTIVE') {
+      if (camp.status === 'ACTIVE' || camp.status === 'PAUSED_OOS') {
         return jsonRes(
           {
             success: false,
             code: 'CANNOT_SELF_CANCEL_ACTIVE',
-            error: 'Chiến dịch đang hiển thị không thể tự hủy trực tiếp; vui lòng liên hệ Quản trị viên để hỗ trợ hoàn Pro-rata nếu cần.',
+            error: 'Chiến dịch đang chạy hoặc tạm dừng hết hàng không thể tự hủy trực tiếp; vui lòng liên hệ Quản trị viên để hỗ trợ hoàn Pro-rata nếu cần.',
           },
           400
         );

@@ -555,6 +555,9 @@ export async function ensureSponsoredHardeningTables(db: D1Database): Promise<vo
     if (cols.size > 0 && !cols.has('needs_manual_forfeit')) {
       await db.prepare('ALTER TABLE sponsored_campaigns ADD COLUMN needs_manual_forfeit INTEGER NOT NULL DEFAULT 0').run();
     }
+    if (cols.size > 0 && !cols.has('current_term_paid_core')) {
+      await db.prepare('ALTER TABLE sponsored_campaigns ADD COLUMN current_term_paid_core INTEGER DEFAULT NULL').run();
+    }
   } catch {
     // Column already exists or table not yet created
   }
@@ -1953,10 +1956,10 @@ export async function purchaseFixedSponsoredSlot(params: {
         `INSERT INTO sponsored_campaigns (
           id, advertiser_type, owner_member_id, seller_id, zone_id, target_industry_id, product_id,
           ext_title_vi, ext_title_en, ext_desc_vi, ext_desc_en, ext_image_url, ext_target_url, ext_domain,
-          purchase_mode, wallet_source, duration_days, daily_rate_core, total_paid_core,
+          purchase_mode, wallet_source, duration_days, daily_rate_core, total_paid_core, current_term_paid_core,
           voucher_code, discount_core, moderation_status, ai_safety_score, ai_review_note,
           status, auto_renew, starts_at, ends_at, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'FIXED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'FIXED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         campaignId,
@@ -1976,6 +1979,7 @@ export async function purchaseFixedSponsoredSlot(params: {
         walletSource,
         days,
         effectiveDailyRate,
+        finalCore,
         finalCore,
         voucherCodeUsed,
         voucherDiscountCore,
@@ -2184,8 +2188,8 @@ export async function placeOrRaiseAuctionBid(params: {
             .prepare("UPDATE sponsored_auction_bids SET bid_amount_core = ?, updated_at = ? WHERE id = ? AND hold_status = 'HELD' AND bid_amount_core = ?")
             .bind(bidAmount, nowIso, existing.id, oldBid),
           params.db
-            .prepare('UPDATE sponsored_campaigns SET daily_rate_core = ?, total_paid_core = ?, updated_at = ? WHERE id = ?')
-            .bind(bidAmount, bidAmount, nowIso, existing.campaign_id),
+            .prepare('UPDATE sponsored_campaigns SET daily_rate_core = ?, total_paid_core = ?, current_term_paid_core = ?, updated_at = ? WHERE id = ?')
+            .bind(bidAmount, bidAmount, bidAmount, nowIso, existing.campaign_id),
           params.db
             .prepare("UPDATE sponsored_financial_ops SET status = 'COMPLETED', updated_at = ? WHERE id = ?")
             .bind(nowIso, raiseOpId),
@@ -2328,10 +2332,10 @@ export async function placeOrRaiseAuctionBid(params: {
           `INSERT INTO sponsored_campaigns (
             id, advertiser_type, owner_member_id, seller_id, zone_id, target_industry_id, product_id,
             ext_title_vi, ext_title_en, ext_desc_vi, ext_desc_en, ext_image_url, ext_target_url, ext_domain,
-            purchase_mode, wallet_source, duration_days, daily_rate_core, total_paid_core,
+            purchase_mode, wallet_source, duration_days, daily_rate_core, total_paid_core, current_term_paid_core,
             moderation_status, ai_safety_score, ai_review_note,
             status, auto_renew, starts_at, ends_at, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AUCTION', ?, 1, ?, ?, ?, ?, ?, 'SCHEDULED', 0, ?, ?, ?, ?)`
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AUCTION', ?, 1, ?, ?, ?, ?, ?, ?, 'SCHEDULED', 0, ?, ?, ?, ?)`
         )
         .bind(
           campaignId,
@@ -2349,6 +2353,7 @@ export async function placeOrRaiseAuctionBid(params: {
           extTargetUrl,
           extDomain,
           walletSource,
+          bidAmount,
           bidAmount,
           bidAmount,
           mod.moderationStatus,
@@ -2753,6 +2758,7 @@ export async function syncOosPauseAndAutoRenew(db: D1Database): Promise<{
   auto_renewed: number;
   pruned_dedup: number;
 }> {
+  await ensureSponsoredHardeningTables(db);
   const nowIso = new Date().toISOString();
   const config = await getSponsoredGlobalConfig(db);
 
@@ -2862,11 +2868,11 @@ export async function syncOosPauseAndAutoRenew(db: D1Database): Promise<{
                 db
                   .prepare(
                     `UPDATE sponsored_campaigns
-                     SET starts_at = ?, ends_at = ?, total_paid_core = total_paid_core + ?,
+                     SET starts_at = ?, ends_at = ?, total_paid_core = total_paid_core + ?, current_term_paid_core = ?,
                          daily_rate_core = ?, status = 'ACTIVE', updated_at = ?
                      WHERE id = ? AND ends_at <= ?`
                   )
-                  .bind(nowIso, newEnd, renewCost, Math.max(1, Math.round(renewCost / days)), nowIso, camp.id, nowIso),
+                  .bind(nowIso, newEnd, renewCost, renewCost, Math.max(1, Math.round(renewCost / days)), nowIso, camp.id, nowIso),
                 db
                   .prepare("UPDATE sponsored_financial_ops SET status = 'COMPLETED', updated_at = ? WHERE id = ?")
                   .bind(nowIso, renewOpId),
@@ -2985,6 +2991,7 @@ export async function adminReviewCampaign(params: {
   actor: string;
   addDomainToAllowlist?: boolean;
 }): Promise<{ ok: true; campaign: any; refunded: number } | { ok: false; error: string }> {
+  await ensureSponsoredHardeningTables(params.db);
   const camp = await params.db
     .prepare('SELECT * FROM sponsored_campaigns WHERE id = ? LIMIT 1')
     .bind(params.campaignId)
@@ -3039,7 +3046,7 @@ export async function adminReviewCampaign(params: {
       walletSource: camp.wallet_source as SponsoredWalletSource,
       memberId: String(camp.owner_member_id),
       sellerId: camp.seller_id ? String(camp.seller_id) : null,
-      amountCore: Number(camp.total_paid_core || 0),
+      amountCore: Number(camp.current_term_paid_core ?? camp.total_paid_core ?? 0),
       refId: String(camp.id),
       reason: `Hoàn trả 100% Core do từ chối duyệt quảng cáo (${cleanNote || 'Không đạt tiêu chuẩn'})`,
       actor: params.actor,
@@ -3092,7 +3099,7 @@ export async function adminCancelCampaignProRata(params: {
 
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
-  const totalPaid = Number(camp.total_paid_core || 0);
+  const totalPaid = Number(camp.current_term_paid_core ?? camp.total_paid_core ?? 0);
   let refundCore = totalPaid;
 
   if (camp.status === 'ACTIVE' || camp.status === 'PAUSED_OOS') {
@@ -3210,6 +3217,7 @@ export async function adminGrantFreeSlot(params: {
   extImageUrl?: string;
   extTargetUrl?: string;
 }): Promise<{ ok: true; campaign: any } | { ok: false; error: string }> {
+  await ensureSponsoredHardeningTables(params.db);
   const days = Math.max(1, Math.min(90, Math.round(Number(params.durationDays) || 3)));
   const industry = params.zoneId === 'CATEGORY_SEARCH_TOP' ? sanitizeText(params.targetIndustryId || '', 60) : '';
   const now = new Date();
@@ -3269,10 +3277,10 @@ export async function adminGrantFreeSlot(params: {
       `INSERT INTO sponsored_campaigns (
         id, advertiser_type, owner_member_id, seller_id, zone_id, target_industry_id, product_id,
         ext_title_vi, ext_title_en, ext_desc_vi, ext_desc_en, ext_image_url, ext_target_url, ext_domain,
-        purchase_mode, wallet_source, duration_days, daily_rate_core, total_paid_core,
+        purchase_mode, wallet_source, duration_days, daily_rate_core, total_paid_core, current_term_paid_core,
         moderation_status, ai_safety_score, ai_review_note,
         status, auto_renew, starts_at, ends_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ADMIN_GRANT', 'ADMIN_GRANT', ?, 0, 0, 'APPROVED', 100, ?, 'ACTIVE', 0, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ADMIN_GRANT', 'ADMIN_GRANT', ?, 0, 0, 0, 'APPROVED', 100, ?, 'ACTIVE', 0, ?, ?, ?, ?)`
     )
     .bind(
       campaignId,

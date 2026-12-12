@@ -4,7 +4,6 @@ import { getMarketplaceConfig } from '../../../services/marketplace_service';
 import {
   calculate3WaySplit,
   logAffiliateCall,
-  verifyPairShopAccess,
 } from '../../../services/seller_affiliate_service';
 
 interface Env {
@@ -51,24 +50,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     let keyPrefix = '';
 
     if (cleanToken.startsWith('wcg_shop_')) {
-      const pairAuth = await verifyPairShopAccess(env.DB, cleanToken);
-      if (!pairAuth.authorized || !pairAuth.partnership) {
-        await logAffiliateCall(env.DB, {
-          endpoint: '/api/seller/affiliate/inventory-push',
-          method: 'POST',
-          statusCode: pairAuth.status || 401,
-          responseTimeMs: Date.now() - startMs,
-        }).catch(() => {});
-        return new Response(
-          JSON.stringify({ success: false, error: pairAuth.error || 'Khóa cặp gian hàng không hợp lệ.' }),
-          { status: pairAuth.status || 401, headers: CORS_HEADERS }
-        );
-      }
-      supplierSellerId = pairAuth.partnership.supplier_seller_id;
-      partnerId = pairAuth.partnership.id;
-      keyPrefix = pairAuth.partnership.api_key_prefix;
+      await logAffiliateCall(env.DB, {
+        endpoint: '/api/seller/affiliate/inventory-push',
+        method: 'POST',
+        statusCode: 403,
+        responseTimeMs: Date.now() - startMs,
+      }).catch(() => {});
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'PAIR_KEY_CANNOT_MUTATE_SUPPLIER_INVENTORY',
+          error: 'Khóa cặp gian hàng (wcg_shop_*) chỉ dùng đọc dữ liệu / đối chiếu, không được phép sửa giá gốc hoặc tồn kho Nhà Cung Cấp.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
     } else {
-      const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'ANY' });
+      const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'MANAGE_STOCK' });
       if (!storeAuth.authorized || !storeAuth.seller) {
         return new Response(
           JSON.stringify({ success: false, error: storeAuth.error || 'Yêu cầu xác thực Gian hàng hoặc khóa API hợp lệ.' }),

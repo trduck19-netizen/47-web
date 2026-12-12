@@ -159,6 +159,8 @@ export async function resolveOrderForShipping(
       Boolean(String(pRow.shipping_address || '').trim());
     const isPaid =
       rawUpperNotRefunded(rawStatusUpper, rawPayUpper) &&
+      !['REPORTED', 'DISPUTED', 'RETURNED'].includes(rawStatusUpper) &&
+      String(pRow.escrow_status || '').toUpperCase().trim() !== 'DISPUTED' &&
       (rawPayUpper === 'PAID' ||
         ['PROCESSING', 'HOLDING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'PAID'].includes(rawStatusUpper));
     const carrierRaw = String(pRow.shipping_carrier || 'GHTK').trim();
@@ -308,8 +310,8 @@ export async function resolveOrderForShipping(
     String(sRow.product_type || '').toLowerCase() === 'physical' ||
     Boolean(String(sRow.shipping_address || '').trim());
   const isPaid =
-    !['PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED'].includes(rawStatusUpper) &&
-    ['PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'REPORTED', 'DISPUTED'].includes(rawStatusUpper);
+    !['PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'REPORTED', 'DISPUTED', 'RETURNED'].includes(rawStatusUpper) &&
+    ['PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED'].includes(rawStatusUpper);
 
   const carrierRaw = String(sRow.shipping_carrier || 'GHTK').trim();
   const carrierCode = normalizeCarrierCode(carrierRaw);
@@ -1092,12 +1094,12 @@ export async function createOrderCarrierShipmentAuthoritative(
            SET tracking_code = COALESCE(NULLIF(tracking_code, ''), ?),
                shipping_carrier = ?,
                shipping_status = CASE
-                 WHEN COALESCE(UPPER(shipping_status), '') = 'DELIVERED' THEN 'DELIVERED'
+                 WHEN COALESCE(UPPER(shipping_status), '') IN ('DELIVERED', 'RETURNED') THEN shipping_status
                  ELSE 'SHIPPING'
                END,
                status = CASE
-                 WHEN COALESCE(UPPER(status), '') IN ('DELIVERED', 'COMPLETED', 'REFUNDED') THEN status
-                 ELSE 'SHIPPING'
+                 WHEN COALESCE(UPPER(status), '') IN ('PAID', 'PROCESSING') THEN 'SHIPPING'
+                 ELSE status
                END,
                updated_at = ?
            WHERE id = ?`
@@ -1112,8 +1114,8 @@ export async function createOrderCarrierShipmentAuthoritative(
            SET tracking_code = COALESCE(NULLIF(tracking_code, ''), ?),
                shipping_carrier = ?,
                status = CASE
-                 WHEN COALESCE(UPPER(status), '') IN ('DELIVERED', 'COMPLETED', 'REFUNDED') THEN status
-                 ELSE 'SHIPPING'
+                 WHEN COALESCE(UPPER(status), '') IN ('PAID', 'PROCESSING') THEN 'SHIPPING'
+                 ELSE status
                END,
                updated_at = ?
            WHERE id = ?`
@@ -1629,7 +1631,8 @@ export async function updateAdminOrderShippingAuthoritative(
                updated_at = ?
            WHERE id = ?
              AND COALESCE(tracking_code, '') = ?
-             AND COALESCE(UPPER(status), '') != 'REFUNDED'
+             AND COALESCE(UPPER(status), '') NOT IN ('REFUNDED', 'COMPLETED', 'REPORTED', 'DISPUTED')
+             AND COALESCE(UPPER(escrow_status), '') NOT IN ('DISPUTED', 'REFUNDED')
              AND NOT (? != 'DELIVERED' AND COALESCE(UPPER(shipping_status), '') = 'DELIVERED')`
         )
         .bind(
@@ -1670,7 +1673,7 @@ export async function updateAdminOrderShippingAuthoritative(
            WHERE id = ?
              AND deleted_at IS NULL
              AND COALESCE(tracking_code, '') = ?
-             AND COALESCE(UPPER(status), '') NOT IN ('REFUNDED', 'COMPLETED')
+             AND COALESCE(UPPER(status), '') NOT IN ('REFUNDED', 'COMPLETED', 'REPORTED', 'DISPUTED')
              AND NOT (? != 'DELIVERED' AND COALESCE(UPPER(status), '') = 'DELIVERED')`
         )
         .bind(

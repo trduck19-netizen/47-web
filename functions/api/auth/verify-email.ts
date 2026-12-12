@@ -1,5 +1,5 @@
 import { ensureSchemaUpgrades, getSettingD1 } from '../../services/d1_service';
-import { verifyToken, hashOtp } from '../../services/auth_service';
+import { verifyToken, hashOtp, isEdgeTokenRevoked } from '../../services/auth_service';
 import { extractUserAiKeyFromRequest } from '../../services/user_ai_api_service';
 import { getBrandIdentity, DEFAULT_BRAND_IDENTITY } from '../../services/brand_service';
 
@@ -169,6 +169,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       member = await env.DB.prepare(
         'SELECT * FROM members WHERE id = ? OR username = ? OR email = ? LIMIT 1'
       ).bind(tokenUserId, tokenUserId, tokenUserId).first<any>();
+      if (member && isEdgeTokenRevoked(token, member.session_revoked_at, member.session_token)) {
+        member = null;
+      }
     }
 
     if (!member) {

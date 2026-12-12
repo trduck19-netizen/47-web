@@ -79,23 +79,55 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const nowIso = new Date().toISOString();
     const amountToRefund = Number(item.amount_core) || 0;
 
-    // Hoàn trả số tiền tạm khóa về lại available_balance_core của gian hàng (§8)
-    await env.DB.batch([
-      env.DB.prepare(`
-        UPDATE sellers
-        SET available_balance_core = available_balance_core + ?, updated_at = ?
-        WHERE id = ?
-      `).bind(amountToRefund, nowIso, item.seller_id),
+    // Hoàn trả nguyên tử số tiền tạm khóa về lại available_balance_core của gian hàng (§8)
+    try {
+      await env.DB.batch([
+        env.DB.prepare(`
+          SELECT CASE
+            WHEN EXISTS (
+              SELECT 1 FROM seller_withdrawals
+              WHERE id = ? AND status IN ('PENDING', 'APPROVED') AND deleted_at IS NULL
+            )
+            THEN 1
+            ELSE json('{"bad_withdraw_reject_invariant')
+          END
+        `).bind(withdrawalId),
 
-      env.DB.prepare(`
-        UPDATE seller_withdrawals
-        SET status = 'REJECTED',
-            reviewed_by = ?,
-            review_note = ?,
-            updated_at = ?
-        WHERE id = ?
-      `).bind(adminName, rejectReason, nowIso, withdrawalId),
-    ]);
+        env.DB.prepare(`
+          UPDATE seller_withdrawals
+          SET status = 'REJECTED',
+              reviewed_by = ?,
+              review_note = ?,
+              updated_at = ?
+          WHERE id = ? AND status IN ('PENDING', 'APPROVED') AND deleted_at IS NULL
+        `).bind(adminName, rejectReason, nowIso, withdrawalId),
+
+        env.DB.prepare(`
+          UPDATE sellers
+          SET available_balance_core = COALESCE(available_balance_core, 0) + ?, updated_at = ?
+          WHERE id = ?
+        `).bind(amountToRefund, nowIso, item.seller_id),
+
+        env.DB.prepare(`
+          SELECT CASE
+            WHEN EXISTS (
+              SELECT 1 FROM seller_withdrawals
+              WHERE id = ? AND status = 'REJECTED'
+            )
+            THEN 1
+            ELSE json('{"bad_withdraw_reject_invariant')
+          END
+        `).bind(withdrawalId),
+      ]);
+    } catch (batchErr: any) {
+      if (/malformed JSON/i.test(String(batchErr?.message || batchErr || ''))) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'Yêu cầu rút tiền này đã được xử lý hoặc từ chối đồng thời trước đó.' }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      throw batchErr;
+    }
 
     await logAdminAudit(env.DB, {
       actorName: adminName,

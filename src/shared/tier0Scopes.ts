@@ -31,6 +31,7 @@ export const TIER0_RESTRICTED_SCOPE_LIST = [
   'SEPAY_FULL',
   'BUNDLE_FINANCE_WALLET',
   'UNIVERSAL_MALL_FULL',
+  'SYNC_FULL',
 ] as const;
 
 export const TIER0_RESTRICTED_SCOPES: ReadonlySet<string> = new Set<string>(TIER0_RESTRICTED_SCOPE_LIST);

@@ -369,17 +369,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         const targetGw = Array.isArray(storedGiveaways) ? storedGiveaways.find((g: any) => g.id === campaign.id) : null;
         const pool = Array.isArray(targetGw?.codes_pool) ? targetGw.codes_pool : [];
         if (pool.length > 0) {
-          // Clear any stale available rows and re-seed strictly from real admin pool with unique IDs
-          await env.DB.prepare("DELETE FROM giveaway_codes WHERE giveaway_id = ? AND status = 'AVAILABLE'").bind(campaign.id).run().catch(() => {});
+          // Preserve existing CLAIMED/AVAILABLE rows and re-seed only missing codes idempotently
+          const existingRowsRes = await env.DB
+            .prepare('SELECT code_content FROM giveaway_codes WHERE giveaway_id = ?')
+            .bind(campaign.id)
+            .all<{ code_content?: string }>();
+          const existingContentSet = new Set(
+            (existingRowsRes?.results || []).map((r) => String(r?.code_content || '').trim())
+          );
           const insertStmts: D1PreparedStatement[] = [];
           for (let i = 0; i < pool.length; i++) {
             const codeStr = pool[i];
             if (!codeStr || !codeStr.trim()) continue;
             const codeVal = codeStr.trim();
+            if (existingContentSet.has(codeVal)) continue;
+            existingContentSet.add(codeVal);
             const codeId = `gwc_${campaign.id}_${Date.now()}_${i}_${Math.random().toString(36).substring(2, 7)}`;
             insertStmts.push(
               env.DB.prepare(`
-                INSERT INTO giveaway_codes (id, giveaway_id, code_content, status, created_at)
+                INSERT OR IGNORE INTO giveaway_codes (id, giveaway_id, code_content, status, created_at)
                 VALUES (?, ?, ?, 'AVAILABLE', datetime('now'))
               `).bind(codeId, campaign.id, codeVal)
             );

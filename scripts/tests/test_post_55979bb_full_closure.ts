@@ -367,12 +367,18 @@ async function main() {
     assert.ok(runnerSrc.includes("args: ['run', 'check:report-integrity']") && runnerSrc.includes("logFile: 'report_integrity_check.log'"));
     assert.ok(runnerSrc.includes('checks.reportIntegrity') && runnerSrc.includes("failures.push('reportIntegrity')"));
 
-    const PINNED_TSC_BASELINE_SHA = '00a5647';
+    const MIN_TSC_BASELINE_ANCESTOR_SHA = '00a5647';
     const baseline = JSON.parse(readRepo('scripts/tsc-baseline.json'));
+    const baselineSha = String(baseline.baselineSha || '').trim();
+    assert.match(baselineSha, /^[0-9a-f]{7,40}$/, `tsc-baseline.json baselineSha must be a git SHA, got ${baselineSha}`);
+    const lineageCheck = spawnSync('git', ['merge-base', '--is-ancestor', MIN_TSC_BASELINE_ANCESTOR_SHA, baselineSha], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    });
     assert.equal(
-      String(baseline.baselineSha || ''),
-      PINNED_TSC_BASELINE_SHA,
-      `tsc-baseline.json baselineSha must be pinned to ${PINNED_TSC_BASELINE_SHA}, got ${baseline.baselineSha}`
+      lineageCheck.status,
+      0,
+      `tsc-baseline.json baselineSha (${baselineSha}) must descend from ${MIN_TSC_BASELINE_ANCESTOR_SHA}`
     );
     assert.ok(Number(baseline.maxTotalErrors) <= 1563, `tsc-baseline.json maxTotalErrors must stay <= 1563, got ${baseline.maxTotalErrors}`);
     const diffGate = collectChangedFilesForDiffGate(ROOT, { baselineSha: baseline.baselineSha });

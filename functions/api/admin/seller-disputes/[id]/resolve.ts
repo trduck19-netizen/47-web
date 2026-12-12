@@ -1,7 +1,7 @@
 import { PagesFunction } from '@cloudflare/workers-types';
 import { verifyAdminAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
-import { recordLedgerTransaction } from '../../../../services/marketplace_service';
+import { resolveAdminDispute } from '../../../../services/escrow_service';
 import { applyTrustScoreChange, logTrustHookFailure } from '../../../../services/trust_service';
 import { reverseOrderSponsoredAttribution, logSponsoredRoasSyncError } from '../../../../services/sponsored_slots_service';
 
@@ -91,11 +91,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    if (['RESOLVED_REFUNDED', 'RESOLVED_REPLACED', 'REJECTED'].includes(dispute.status)) {
+    if (
+      ['RESOLVED_REFUNDED', 'RESOLVED_BUYER_REFUND', 'RESOLVED_REPLACED', 'REJECTED', 'RESOLVED_SELLER_RELEASE'].includes(dispute.status) ||
+      ['REFUNDED', 'CANCELLED', 'CANCELED', 'COMPLETED'].includes(String(dispute.order_status || '').toUpperCase())
+    ) {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Khiếu nại này đã được giải quyết trước đó với trạng thái: ${dispute.status}.`,
+          error: `Khiếu nại này đã được giải quyết trước đó (trạng thái khiếu nại: ${dispute.status}, trạng thái đơn: ${dispute.order_status}).`,
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -106,8 +109,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     // 2. Phân rẽ nhánh xử lý theo quyết định
     if (decision === 'REFUND') {
-      // ===== NHÁNH 1: HOÀN TIỀN (REFUND) =====
-      // Kiểm tra khách đã xem mã chưa
+      // ===== NHÁNH 1: HOÀN TIỀN (REFUND) — ỦY QUYỀN NGUYÊN TỬ QUA resolveAdminDispute =====
       const codeViewRow = dispute.code_id
         ? await env.DB
             .prepare('SELECT id FROM seller_code_views WHERE code_id = ? LIMIT 1')
@@ -116,19 +118,45 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         : null;
 
       const hasViewedCode = Boolean(codeViewRow);
-      let finalResolutionNote = note;
+      const finalResolutionNote = hasViewedCode
+        ? `[Khách đã xem mã - Mở ngoại lệ đối soát CODE_VIEWED_REFUND] ${note}`
+        : note;
+
+      const refundRes = await resolveAdminDispute(env.DB, {
+        orderId: String(dispute.order_id),
+        resolution: 'REFUND',
+        adminId: adminActor,
+        note: finalResolutionNote,
+        disputeFinalStatus: 'RESOLVED_REFUNDED',
+      });
+
+      if (!refundRes.success) {
+        const isInsufficientOrBlocked =
+          refundRes.code === 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND' ||
+          refundRes.code === 'TELEGRAM_BUYER_CANNOT_RECEIVE_CORE_REFUND' ||
+          refundRes.code === 'BUYER_MEMBER_NOT_FOUND' ||
+          refundRes.code === 'DISPUTE_REFUND_CONFLICT_OR_INSUFFICIENT_ESCROW';
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: refundRes.code,
+            error: refundRes.message,
+          }),
+          { status: isInsufficientOrBlocked ? 400 : 500, headers: CORS_HEADERS }
+        );
+      }
+
+      const refundedCore = Number(refundRes.amountRefundedCore ?? dispute.price_core ?? 0);
 
       if (!hasViewedCode) {
-        // Khách chưa xem mã: thu hồi mã về trạng thái RECALLED trong kho
         if (dispute.code_id) {
           await env.DB
             .prepare("UPDATE seller_codes SET status = 'RECALLED', updated_at = ? WHERE id = ?")
             .bind(nowIso, dispute.code_id)
-            .run();
+            .run()
+            .catch(() => {});
         }
       } else {
-        // Khách đã xem mã: hoàn tiền nhưng ghi rõ vào biên bản và mở ngoại lệ đối soát
-        finalResolutionNote = `[Khách đã xem mã - Mở ngoại lệ đối soát CODE_VIEWED_REFUND] ${note}`;
         const exId = `ex_viewed_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
         await env.DB
           .prepare(`
@@ -140,7 +168,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           .bind(
             exId,
             dispute.order_code || dispute.order_id,
-            Number(dispute.price_core) || 0,
+            refundedCore,
             `Hoàn tiền khiếu nại ${dispute.id} cho đơn ${dispute.order_code} dù khách đã bấm xem mã code trước đó. Ghi chú: ${note}`,
             adminActor,
             note,
@@ -151,105 +179,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           .catch(() => {});
       }
 
-      // Hoàn tiền Core vào ví của khách hàng
-      const priceCore = Number(dispute.price_core) || 0;
-      const paymentChannelUpper = String(dispute.payment_channel || '').toUpperCase();
-      const isDirectGateway = paymentChannelUpper === 'DIRECT_SEPAY' || paymentChannelUpper === 'DIRECT_MOMO';
-
-      if (isDirectGateway) {
-        // CHỐNG RÚT RUỘT QUỸ SÀN (DIRECT_SEPAY / DIRECT_MOMO): Chỉ cho phép hoàn khi trừ thành công từ Ví Core thật của Chủ Shop.
-        const sellerOwnerId = String(dispute.seller_owner_member_id || '');
-        if (!sellerOwnerId) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
-              error: `Đơn thu qua cổng riêng (${paymentChannelUpper}) không thể trích từ quỹ Sàn. Không xác định được Ví Core của chủ gian hàng.`,
-            }),
-            { status: 400, headers: CORS_HEADERS }
-          );
-        }
-        const deductRes: any = await env.DB.prepare(`
-          UPDATE members
-          SET balance = balance - ?, updated_at = ?
-          WHERE id = ? AND balance >= ?
-        `)
-          .bind(priceCore, nowIso, sellerOwnerId, priceCore)
-          .run();
-
-        const deducted = Number(deductRes?.meta?.changes ?? deductRes?.changes ?? 0);
-        if (deducted !== 1) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
-              error: `Đơn ${paymentChannelUpper} không có tiền giữ trên Sàn và Ví Core của chủ gian hàng không đủ ${priceCore.toLocaleString('vi-VN')} Core. Vui lòng chọn Đổi mã mới (REPLACE) hoặc khóa cổng thanh toán riêng của shop vi phạm.`,
-            }),
-            { status: 400, headers: CORS_HEADERS }
-          );
-        }
-
-        await env.DB
-          .prepare('UPDATE members SET balance = balance + ?, updated_at = ? WHERE id = ?')
-          .bind(priceCore, nowIso, dispute.buyer_member_id)
-          .run();
-      } else {
-        await env.DB
-          .prepare('UPDATE members SET balance = balance + ? WHERE id = ?')
-          .bind(priceCore, dispute.buyer_member_id)
-          .run();
-
-        // Ghi dòng sổ cái REFUND (trừ ngăn đang giữ nếu chưa giải ngân, trừ ngăn khả dụng nếu đã giải ngân)
-        const isOrderAlreadyReleased = Boolean(dispute.released_at || dispute.order_status === 'COMPLETED');
-        const ledgerResult = await recordLedgerTransaction(env.DB, {
-          sellerId: dispute.seller_id,
-          orderId: dispute.order_id,
-          type: 'REFUND',
-          amountCore: priceCore,
-          actor: adminActor,
-          reason: `Hoàn tiền khiếu nại ${dispute.id} (Đơn ${dispute.order_code}): ${finalResolutionNote}`,
-          isOrderAlreadyReleased,
-        });
-
-        if (!ledgerResult.success) {
-          return new Response(
-            JSON.stringify({ success: false, error: ledgerResult.error || 'Lỗi khi ghi nhận sổ cái tài chính.' }),
-            { status: 500, headers: CORS_HEADERS }
-          );
-        }
-      }
-
-      // Cập nhật đơn con sang REFUNDED
-      await env.DB
-        .prepare(`
-          UPDATE seller_orders
-          SET status = 'REFUNDED',
-              resolution_type = 'REFUND',
-              resolution_note = ?,
-              resolved_at = ?,
-              updated_at = ?
-          WHERE id = ?
-        `)
-        .bind(finalResolutionNote, nowIso, nowIso, dispute.order_id)
-        .run();
-
       await reverseOrderSponsoredAttribution(env.DB, String(dispute.order_id)).catch((err) =>
         logSponsoredRoasSyncError(env.DB, { operation: 'reverse', source: 'admin_dispute_resolve', orderId: String(dispute.order_id) }, err)
       );
 
-      // Cập nhật khiếu nại sang RESOLVED_REFUNDED
-      await env.DB
-        .prepare(`
-          UPDATE seller_disputes
-          SET status = 'RESOLVED_REFUNDED',
-              resolved_by = ?,
-              resolution_note = ?,
-              updated_at = ?
-          WHERE id = ?
-        `)
-        .bind(adminActor, finalResolutionNote, nowIso, disputeId)
-        .run();
-
+      const sellerTargetId = String(dispute.order_seller_id || dispute.seller_id || '').trim();
       await logAdminAudit(env.DB, {
         adminEmail: adminActor,
         action: 'RESOLVE_DISPUTE_REFUND',
@@ -258,15 +192,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         details: {
           order_id: dispute.order_id,
           order_code: dispute.order_code,
-          seller_id: dispute.seller_id,
+          seller_id: sellerTargetId,
           buyer_member_id: dispute.buyer_member_id,
-          amount_refunded_core: priceCore,
+          amount_refunded_core: refundedCore,
           has_viewed_code: hasViewedCode,
           note: finalResolutionNote,
         },
       });
 
-      const sellerTargetId = String(dispute.seller_id || dispute.order_seller_id || '').trim();
       if (sellerTargetId) {
         await applyTrustScoreChange(env.DB, {
           entityType: 'SELLER',
@@ -300,11 +233,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Đã hoàn tiền ${priceCore} Core vào ví của khách hàng thành công. Trạng thái đơn đã chuyển sang REFUNDED.`,
+          message: `Đã hoàn tiền ${refundedCore} Core vào ví của khách hàng thành công. Trạng thái đơn đã chuyển sang REFUNDED.`,
           decision: 'REFUND',
           status: 'RESOLVED_REFUNDED',
           resolution_note: finalResolutionNote,
-          amount_refunded_core: priceCore,
+          amount_refunded_core: refundedCore,
         }),
         { status: 200, headers: CORS_HEADERS }
       );
@@ -321,35 +254,53 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
 
-      // Cập nhật đơn con: giao mã thay thế, đưa đơn về lại PAID, giữ nguyên hold_until cũ (không gia hạn giữ)
-      await env.DB
-        .prepare(`
-          UPDATE seller_orders
-          SET replacement_code = ?,
-              status = 'PAID',
-              resolution_type = 'REPLACE',
-              resolution_note = ?,
-              resolved_at = ?,
-              updated_at = ?
-          WHERE id = ?
-        `)
-        .bind(finalCode, note, nowIso, nowIso, dispute.order_id)
-        .run();
+      // Cập nhật nguyên tử đơn con & toàn bộ khiếu nại mở của đơn
+      try {
+        await env.DB.batch([
+          env.DB.prepare(`
+            SELECT CASE
+              WHEN EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status NOT IN ('REFUNDED', 'COMPLETED'))
+               AND EXISTS (
+                 SELECT 1 FROM seller_disputes
+                 WHERE id = ?
+                   AND status NOT IN ('RESOLVED_REFUNDED', 'RESOLVED_BUYER_REFUND', 'RESOLVED_REPLACED', 'REJECTED', 'RESOLVED_SELLER_RELEASE')
+               )
+              THEN 1
+              ELSE json('{"bad_invariant')
+            END
+          `).bind(dispute.order_id, disputeId),
+          env.DB.prepare(`
+            UPDATE seller_orders
+            SET replacement_code = ?,
+                status = 'PAID',
+                resolution_type = 'REPLACE',
+                resolution_note = ?,
+                resolved_at = ?,
+                updated_at = ?
+            WHERE id = ? AND status NOT IN ('REFUNDED', 'COMPLETED')
+          `).bind(finalCode, note, nowIso, nowIso, dispute.order_id),
+          env.DB.prepare(`
+            UPDATE seller_disputes
+            SET status = 'RESOLVED_REPLACED',
+                seller_replacement_code = ?,
+                resolved_by = ?,
+                resolution_note = ?,
+                updated_at = ?
+            WHERE order_id = ?
+              AND status NOT IN ('RESOLVED_REFUNDED', 'RESOLVED_BUYER_REFUND', 'RESOLVED_REPLACED', 'REJECTED', 'RESOLVED_SELLER_RELEASE')
+          `).bind(finalCode, adminActor, note, nowIso, dispute.order_id),
+        ]);
+      } catch {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: 'Khiếu nại hoặc trạng thái đơn hàng đã thay đổi đồng thời, không thể đổi mã.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
 
-      // Cập nhật khiếu nại sang RESOLVED_REPLACED
-      await env.DB
-        .prepare(`
-          UPDATE seller_disputes
-          SET status = 'RESOLVED_REPLACED',
-              seller_replacement_code = ?,
-              resolved_by = ?,
-              resolution_note = ?,
-              updated_at = ?
-          WHERE id = ?
-        `)
-        .bind(finalCode, adminActor, note, nowIso, disputeId)
-        .run();
-
+      const sellerTargetId = String(dispute.order_seller_id || dispute.seller_id || '').trim();
       await logAdminAudit(env.DB, {
         adminEmail: adminActor,
         action: 'RESOLVE_DISPUTE_REPLACE',
@@ -358,13 +309,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         details: {
           order_id: dispute.order_id,
           order_code: dispute.order_code,
-          seller_id: dispute.seller_id,
+          seller_id: sellerTargetId,
           buyer_member_id: dispute.buyer_member_id,
           note,
         },
       });
 
-      const sellerTargetId = String(dispute.seller_id || dispute.order_seller_id || '').trim();
       if (sellerTargetId) {
         await applyTrustScoreChange(env.DB, {
           entityType: 'SELLER',
@@ -393,33 +343,50 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     } else {
       // ===== NHÁNH 3: TỪ CHỐI KHIẾU NẠI (REJECT) =====
-      // Đơn con về lại PAID, giữ nguyên hold_until cũ, tiền tiếp tục quy trình giải ngân bình thường
-      await env.DB
-        .prepare(`
-          UPDATE seller_orders
-          SET status = 'PAID',
-              resolution_type = 'REJECT',
-              resolution_note = ?,
-              resolved_at = ?,
-              updated_at = ?
-          WHERE id = ?
-        `)
-        .bind(note, nowIso, nowIso, dispute.order_id)
-        .run();
+      try {
+        await env.DB.batch([
+          env.DB.prepare(`
+            SELECT CASE
+              WHEN EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status NOT IN ('REFUNDED', 'COMPLETED'))
+               AND EXISTS (
+                 SELECT 1 FROM seller_disputes
+                 WHERE id = ?
+                   AND status NOT IN ('RESOLVED_REFUNDED', 'RESOLVED_BUYER_REFUND', 'RESOLVED_REPLACED', 'REJECTED', 'RESOLVED_SELLER_RELEASE')
+               )
+              THEN 1
+              ELSE json('{"bad_invariant')
+            END
+          `).bind(dispute.order_id, disputeId),
+          env.DB.prepare(`
+            UPDATE seller_orders
+            SET status = 'PAID',
+                resolution_type = 'REJECT',
+                resolution_note = ?,
+                resolved_at = ?,
+                updated_at = ?
+            WHERE id = ? AND status NOT IN ('REFUNDED', 'COMPLETED')
+          `).bind(note, nowIso, nowIso, dispute.order_id),
+          env.DB.prepare(`
+            UPDATE seller_disputes
+            SET status = 'REJECTED',
+                resolved_by = ?,
+                resolution_note = ?,
+                updated_at = ?
+            WHERE order_id = ?
+              AND status NOT IN ('RESOLVED_REFUNDED', 'RESOLVED_BUYER_REFUND', 'RESOLVED_REPLACED', 'REJECTED', 'RESOLVED_SELLER_RELEASE')
+          `).bind(adminActor, note, nowIso, dispute.order_id),
+        ]);
+      } catch {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: 'Khiếu nại hoặc trạng thái đơn hàng đã thay đổi đồng thời, không thể từ chối.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
 
-      // Cập nhật khiếu nại sang REJECTED
-      await env.DB
-        .prepare(`
-          UPDATE seller_disputes
-          SET status = 'REJECTED',
-              resolved_by = ?,
-              resolution_note = ?,
-              updated_at = ?
-          WHERE id = ?
-        `)
-        .bind(adminActor, note, nowIso, disputeId)
-        .run();
-
+      const sellerTargetId = String(dispute.order_seller_id || dispute.seller_id || '').trim();
       await logAdminAudit(env.DB, {
         adminEmail: adminActor,
         action: 'RESOLVE_DISPUTE_REJECT',
@@ -428,7 +395,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         details: {
           order_id: dispute.order_id,
           order_code: dispute.order_code,
-          seller_id: dispute.seller_id,
+          seller_id: sellerTargetId,
           buyer_member_id: dispute.buyer_member_id,
           note,
         },
@@ -441,7 +408,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           delta: -5,
           reasonCode: 'DISPUTE_FALSE_CLAIM',
           reasonText: `Khiếu nại bị từ chối sau đối soát (#${dispute.order_code || dispute.order_id})`,
-          counterpartyId: String(dispute.seller_id || dispute.order_seller_id || ''),
+          counterpartyId: sellerTargetId,
           refType: 'SELLER_DISPUTE',
           refId: disputeId,
           actorId: adminActor,

@@ -3206,6 +3206,9 @@ export async function processSellerTelegramUpdate(params: {
         await telegramSendMessage(botToken, tgChatId, lang === 'en' ? '❌ Product unavailable.' : '❌ Sản phẩm không khả dụng.', undefined, fetchImpl);
         return { handled: true, action: 'cb_core_missing' };
       }
+      const tapNonce = Array.from(crypto.getRandomValues(new Uint8Array(3)))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
       await telegramSendMessage(
         botToken,
         tgChatId,
@@ -3214,7 +3217,7 @@ export async function processSellerTelegramUpdate(params: {
           : `💎 <b>Xác nhận thanh toán bằng Ví Core</b>\n\n📦 Sản phẩm: <b>${escapeTelegramHtml(prod.name)}</b>\n💰 Số tiền trừ ví: <b>${escapeTelegramHtml(formatCoreLabel(prod.price_core))}</b>\n\nBấm Xác nhận để trừ ví và nhận mã ngay lập tức.`,
         {
           inline_keyboard: [
-            [{ text: lang === 'en' ? `✅ Confirm (-${formatCoreLabel(prod.price_core)})` : `✅ Xác nhận trừ ${formatCoreLabel(prod.price_core)}`, callback_data: `c:core:${prod.id}:${prod.price_core}` }],
+            [{ text: lang === 'en' ? `✅ Confirm (-${formatCoreLabel(prod.price_core)})` : `✅ Xác nhận trừ ${formatCoreLabel(prod.price_core)}`, callback_data: `c:core:${prod.id}:${prod.price_core}:${tapNonce}` }],
             [{ text: lang === 'en' ? '❌ Cancel' : '❌ Hủy bỏ', callback_data: `i:${prod.id}` }],
           ],
         },
@@ -3227,18 +3230,56 @@ export async function processSellerTelegramUpdate(params: {
       const isMomo = data.startsWith('b:momo:');
       let prodId = '';
       let expectedCorePrice: number | null = null;
+      let coreTapNonce = '';
       if (isCore) {
-        const rest = data.slice(7);
+        let rest = data.slice(7);
         const lastColon = rest.lastIndexOf(':');
-        if (lastColon > 0 && /^\d+$/.test(rest.slice(lastColon + 1))) {
+        const tail = lastColon > 0 ? rest.slice(lastColon + 1) : '';
+        if (lastColon > 0 && /^[a-f0-9]{6}$/i.test(tail)) {
+          const prevColon = rest.slice(0, lastColon).lastIndexOf(':');
+          if (prevColon > 0 && /^\d+$/.test(rest.slice(prevColon + 1, lastColon))) {
+            coreTapNonce = tail.toLowerCase();
+            expectedCorePrice = Number(rest.slice(prevColon + 1, lastColon));
+            prodId = rest.slice(0, prevColon);
+          } else {
+            prodId = rest;
+          }
+        } else if (lastColon > 0 && /^\d+$/.test(tail)) {
           prodId = rest.slice(0, lastColon);
-          expectedCorePrice = Number(rest.slice(lastColon + 1));
+          expectedCorePrice = Number(tail);
         } else {
           prodId = rest;
         }
       } else {
         prodId = isMomo ? data.slice(7) : data.slice(8);
       }
+
+      if (isCore) {
+        const cbMsgId = callback.message?.message_id;
+        const lockSuffix = coreTapNonce
+          ? `n_${coreTapNonce}`
+          : cbMsgId
+            ? `m_${cbMsgId}_${prodId}`
+            : `c_${cbId || Date.now()}`;
+        const tapLockKey = `tg_ccore_once_${bot.seller_id}_${tgUserId}_${lockSuffix}`;
+        const tapClaimRes = await db
+          .prepare(`INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES (?, '1', ?)`)
+          .bind(tapLockKey, nowIso)
+          .run()
+          .catch(() => null);
+        if (tapClaimRes && Number((tapClaimRes as any)?.meta?.changes ?? (tapClaimRes as any)?.changes ?? 0) !== 1) {
+          return { handled: true, action: 'cb_core_duplicate_tap' };
+        }
+        if (cbMsgId) {
+          await callSellerTelegramApi(
+            botToken,
+            'editMessageReplyMarkup',
+            { chat_id: tgChatId, message_id: cbMsgId, reply_markup: { inline_keyboard: [] } },
+            fetchImpl
+          ).catch(() => {});
+        }
+      }
+
       const products = await listSellerProductsWithTelegramChannels(db, seller.id);
       const prod = products.find((p) => p.id === prodId);
       if (!prod) {
@@ -3246,6 +3287,9 @@ export async function processSellerTelegramUpdate(params: {
         return { handled: true, action: 'cb_buy_missing' };
       }
       if (isCore && expectedCorePrice !== null && prod.price_core !== expectedCorePrice) {
+        const freshNonce = Array.from(crypto.getRandomValues(new Uint8Array(3)))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
         await telegramSendMessage(
           botToken,
           tgChatId,
@@ -3254,7 +3298,7 @@ export async function processSellerTelegramUpdate(params: {
             : `⚠️ <b>Giá sản phẩm vừa thay đổi!</b>\n📦 <b>${escapeTelegramHtml(prod.name)}</b>\nGiá mới: <b>${escapeTelegramHtml(formatCoreLabel(prod.price_core))}</b> (trước đó: ${escapeTelegramHtml(formatCoreLabel(expectedCorePrice))}).\nVui lòng xác nhận lại nếu bạn vẫn muốn mua.`,
           {
             inline_keyboard: [
-              [{ text: lang === 'en' ? `✅ Confirm New Price (-${formatCoreLabel(prod.price_core)})` : `✅ Xác nhận giá mới (${formatCoreLabel(prod.price_core)})`, callback_data: `c:core:${prod.id}:${prod.price_core}` }],
+              [{ text: lang === 'en' ? `✅ Confirm New Price (-${formatCoreLabel(prod.price_core)})` : `✅ Xác nhận giá mới (${formatCoreLabel(prod.price_core)})`, callback_data: `c:core:${prod.id}:${prod.price_core}:${freshNonce}` }],
               [{ text: lang === 'en' ? '❌ Cancel' : '❌ Hủy bỏ', callback_data: `i:${prod.id}` }],
             ],
           },
@@ -3393,7 +3437,7 @@ export async function processSellerTelegramUpdate(params: {
       await checkAndExpireSellerOrdersD1(db, orderId).catch(() => {});
       const row = await db
         .prepare(
-          `SELECT so.id, so.order_code, so.product_name, so.status, so.delivered_code, so.price_core
+          `SELECT so.id, so.order_code, so.product_name, so.status, so.delivered_code, so.replacement_code, so.price_core
            FROM seller_telegram_bot_orders stbo
            JOIN seller_orders so ON so.id = stbo.order_id
            WHERE stbo.order_id = ? AND stbo.seller_id = ? AND stbo.telegram_user_id = ? AND so.deleted_at IS NULL
@@ -3407,7 +3451,8 @@ export async function processSellerTelegramUpdate(params: {
         return { handled: true, action: 'cb_recheck_missing' };
       }
 
-      if ((row.status === 'PAID' || row.status === 'DELIVERED' || row.status === 'COMPLETED') && row.delivered_code) {
+      const displayCode = String(row.replacement_code || row.delivered_code || '').trim();
+      if ((row.status === 'PAID' || row.status === 'DELIVERED' || row.status === 'COMPLETED') && displayCode) {
         try {
           await db.batch([
             db
@@ -3456,8 +3501,8 @@ export async function processSellerTelegramUpdate(params: {
           botToken,
           tgChatId,
           lang === 'en'
-            ? `🔑 <b>Order ${escapeTelegramHtml(row.order_code)}</b>\n📦 ${escapeTelegramHtml(row.product_name)}\n\n<code>${escapeTelegramHtml(row.delivered_code)}</code>`
-            : `🔑 <b>Đơn hàng ${escapeTelegramHtml(row.order_code)}</b>\n📦 ${escapeTelegramHtml(row.product_name)}\n\n<code>${escapeTelegramHtml(row.delivered_code)}</code>`,
+            ? `🔑 <b>Order ${escapeTelegramHtml(row.order_code)}</b>${row.replacement_code ? ' (Replacement Code)' : ''}\n📦 ${escapeTelegramHtml(row.product_name)}\n\n<code>${escapeTelegramHtml(displayCode)}</code>`
+            : `🔑 <b>Đơn hàng ${escapeTelegramHtml(row.order_code)}</b>${row.replacement_code ? ' (Mã đổi mới)' : ''}\n📦 ${escapeTelegramHtml(row.product_name)}\n\n<code>${escapeTelegramHtml(displayCode)}</code>`,
           recallMarkup,
           fetchImpl
         );

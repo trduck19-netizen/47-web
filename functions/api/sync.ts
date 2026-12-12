@@ -24,7 +24,7 @@ import {
   invalidateSettingMemoryCache,
   deduplicatePoolCodes,
 } from '../services/d1_service';
-import { verifyToken, computeHash, verifyTemporaryAuditToken } from '../services/auth_service';
+import { verifyToken, computeHash, verifyTemporaryAuditToken, isEdgeTokenRevoked } from '../services/auth_service';
 import { invalidateGamesCatalogCache, SQL_JUNK_CODE_CONDITION } from './games';
 import { invalidateCatalogEdgeCache } from '../services/cache_service';
 import { recordSoftDelete, isRecordTombstoned, getActiveTombstonesMap, filterOutTombstones } from '../services/soft_delete_service';
@@ -124,6 +124,7 @@ interface AuthResult {
   authorized: boolean;
   status: 200 | 401 | 403 | 500;
   error?: string;
+  isSuperAdmin?: boolean;
 }
 
 /**
@@ -154,15 +155,15 @@ async function isAuthorized(request: Request, env: Env): Promise<AuthResult> {
   // 1. Env Secret Key Authentication (SYNC_SECRET & ADMIN_API_KEY parity — constant-time)
   if (configuredSecret && configuredSecret.length >= 16) {
     if (syncKeyHeader && timingSafeEqualStr(syncKeyHeader.trim(), configuredSecret)) {
-      return { authorized: true, status: 200 };
+      return { authorized: true, status: 200, isSuperAdmin: true };
     }
     if (cleanBearer && timingSafeEqualStr(cleanBearer, configuredSecret)) {
-      return { authorized: true, status: 200 };
+      return { authorized: true, status: 200, isSuperAdmin: true };
     }
   }
   if (configuredAdminApiKey && configuredAdminApiKey.length >= 16 && incomingAuthToken) {
     if (timingSafeEqualStr(incomingAuthToken, configuredAdminApiKey)) {
-      return { authorized: true, status: 200 };
+      return { authorized: true, status: 200, isSuperAdmin: true };
     }
   }
 
@@ -178,7 +179,7 @@ async function isAuthorized(request: Request, env: Env): Promise<AuthResult> {
           error: 'Khóa kiểm toán tạm thời chỉ có quyền ĐỌC (GET). Mọi thao tác ghi/sửa dữ liệu đều bị nghiêm cấm.',
         };
       }
-      return { authorized: true, status: 200 };
+      return { authorized: true, status: 200, isSuperAdmin: false };
     } else if (auditCheck.expired) {
       return {
         authorized: false,
@@ -188,7 +189,7 @@ async function isAuthorized(request: Request, env: Env): Promise<AuthResult> {
     }
   }
 
-  // 1.8. Dynamic Admin API Keys from D1 (Bảng mission_ai_api_keys có scope ADMIN_FULL hoặc FULL)
+  // 1.8. Dynamic Admin API Keys from D1 (Bảng mission_ai_api_keys có scope SYNC_FULL hoặc ADMIN_FULL)
   if (incomingAuthToken && env.DB) {
     try {
       const hash = await computeSha256(incomingAuthToken);
@@ -208,7 +209,7 @@ async function isAuthorized(request: Request, env: Env): Promise<AuthResult> {
         }
         if (hasScope(keyRow.scope, 'SYNC_FULL')) {
           env.DB.prepare("UPDATE mission_ai_api_keys SET last_used_at = datetime('now') WHERE id = ?").bind(keyRow.id).run().catch(() => {});
-          return { authorized: true, status: 200 };
+          return { authorized: true, status: 200, isSuperAdmin: hasScope(keyRow.scope, 'ADMIN_FULL') };
         }
       }
     } catch {}
@@ -224,8 +225,18 @@ async function isAuthorized(request: Request, env: Env): Promise<AuthResult> {
         const { valid, userId } = await verifyToken(token, candidateSecrets);
         if (valid && userId) {
           member = await env.DB.prepare(
-            'SELECT id, role, status FROM members WHERE id = ? LIMIT 1'
-          ).bind(userId).first<any>();
+            'SELECT id, role, status, session_token, session_revoked_at FROM members WHERE id = ? LIMIT 1'
+          )
+            .bind(userId)
+            .first<any>()
+            .catch(() =>
+              env.DB.prepare('SELECT id, role, status, session_token FROM members WHERE id = ? LIMIT 1')
+                .bind(userId)
+                .first<any>()
+            );
+          if (member && isEdgeTokenRevoked(token, member.session_revoked_at, member.session_token)) {
+            return { authorized: false, status: 401, error: 'Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại.' };
+          }
         }
       }
       if (!member) {
@@ -246,7 +257,7 @@ async function isAuthorized(request: Request, env: Env): Promise<AuthResult> {
     // Role check: Only ADMIN or SUPER_ADMIN can manage sync data
     const roleUpper = String(member.role || '').toUpperCase();
     if (roleUpper === 'ADMIN' || roleUpper === 'SUPER_ADMIN') {
-      return { authorized: true, status: 200 };
+      return { authorized: true, status: 200, isSuperAdmin: roleUpper === 'SUPER_ADMIN' };
     }
 
     return {
@@ -5535,8 +5546,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // Handle Reset Wallets and Revenue command
+    // Handle Reset Wallets and Revenue command — SUPER_ADMIN / Master Secret only
     if (body.action === 'RESET_WALLET_AND_REVENUE' || body.resetWalletAndRevenue === true) {
+      if (!authResult.isSuperAdmin) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'SUPER_ADMIN_REQUIRED',
+            error: 'Lệnh reset toàn bộ ví và doanh thu chỉ dành cho SUPER_ADMIN hoặc khóa Master.',
+          }),
+          { status: 403, headers: CORS_HEADERS }
+        );
+      }
       if (env.DB) {
         await resetAllWalletsAndRevenueD1(env.DB);
       }
@@ -5563,10 +5584,30 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (body.key && body.data !== undefined) {
       const vKey = body.key.replace('_v3', '_v4');
       if (vKey === 'wcg_admin_transactions_v4' && Array.isArray(body.data) && body.data.length === 0) {
+        if (!authResult.isSuperAdmin) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'SUPER_ADMIN_REQUIRED',
+              error: 'Thao tác xóa sạch bảng giao dịch ví chỉ dành cho SUPER_ADMIN hoặc khóa Master.',
+            }),
+            { status: 403, headers: CORS_HEADERS }
+          );
+        }
         if (env.DB) await env.DB.prepare('DELETE FROM wallet_transactions').run().catch(() => {});
       }
       if (vKey === 'wcg_admin_orders_v4' && Array.isArray(body.data)) {
         if (body.data.length === 0) {
+          if (!authResult.isSuperAdmin) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                code: 'SUPER_ADMIN_REQUIRED',
+                error: 'Thao tác xóa sạch bảng đơn hàng chỉ dành cho SUPER_ADMIN hoặc khóa Master.',
+              }),
+              { status: 403, headers: CORS_HEADERS }
+            );
+          }
           if (env.DB) await env.DB.prepare('DELETE FROM orders').run().catch(() => {});
         } else if (env.DB) {
           await env.DB.prepare("INSERT INTO system_settings (key, value, updated_at) VALUES ('wcg_admin_orders_v4', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(JSON.stringify(body.data.slice(0, 100))).run().catch(() => {});

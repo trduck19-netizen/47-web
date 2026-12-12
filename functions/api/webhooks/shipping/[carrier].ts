@@ -711,7 +711,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                      updated_at = ?
                  WHERE (id = ? OR order_code = ?)
                    AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
-                   AND COALESCE(UPPER(status), '') NOT IN ('REFUNDED', 'DISPUTED', 'REPORTED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'PENDING', 'PENDING_PAYMENT', 'FAILED')
+                   AND COALESCE(UPPER(status), '') NOT IN ('REFUNDED', 'RETURNED', 'DISPUTED', 'REPORTED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'PENDING', 'PENDING_PAYMENT', 'FAILED')
                    AND (COALESCE(UPPER(payment_status), '') = 'PAID' OR COALESCE(UPPER(status), '') IN ('PAID', 'PROCESSING', 'SHIPPING', 'HOLDING', 'DELIVERED', 'COMPLETED'))`
               ).bind(
                 nowIso,
@@ -734,7 +734,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                  WHERE (id = ? OR order_code = ?)
                    AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
                    AND COALESCE(UPPER(shipping_status), '') != 'DELIVERED'
-                   AND COALESCE(UPPER(status), '') NOT IN ('REFUNDED', 'COMPLETED', 'DELIVERED', 'DISPUTED', 'REPORTED')`
+                   AND COALESCE(UPPER(status), '') NOT IN ('REFUNDED', 'RETURNED', 'COMPLETED', 'DELIVERED', 'DISPUTED', 'REPORTED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'PENDING', 'PENDING_PAYMENT', 'FAILED')`
               ).bind(parsed.trackingCode, nowIso, currentRow.order_id, currentRow.order_id, parsed.trackingCode)
             );
           } else {
@@ -747,12 +747,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                        WHEN ? = 'RETURNED' AND COALESCE(UPPER(status), '') IN ('PAID', 'PROCESSING', 'SHIPPING') THEN 'RETURNED'
                        ELSE status
                      END,
+                     escrow_status = CASE
+                       WHEN ? = 'RETURNED' AND UPPER(COALESCE(escrow_status, '')) IN ('HOLDING', 'HELD') THEN 'DISPUTED'
+                       ELSE escrow_status
+                     END,
+                     hold_until = CASE
+                       WHEN ? = 'RETURNED' THEN NULL
+                       ELSE hold_until
+                     END,
                      updated_at = ?
                  WHERE (id = ? OR order_code = ?)
                    AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
                    AND COALESCE(UPPER(shipping_status), '') != 'DELIVERED'
                    AND COALESCE(UPPER(status), '') NOT IN ('REFUNDED', 'COMPLETED', 'DELIVERED', 'DISPUTED', 'REPORTED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'PENDING', 'PENDING_PAYMENT', 'FAILED')`
               ).bind(
+                mappedOrderShippingStatus,
+                mappedOrderShippingStatus,
                 mappedOrderShippingStatus,
                 mappedOrderShippingStatus,
                 mappedOrderShippingStatus,
@@ -813,12 +823,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           batchStmts.push(
             env.DB.prepare(
               `UPDATE seller_orders
-               SET status = ?, updated_at = ?
+               SET status = ?,
+                   hold_until = CASE WHEN ? = 'DISPUTED' THEN NULL ELSE hold_until END,
+                   updated_at = ?
                WHERE product_type = 'physical'
                  AND status IN ('PAID', 'PROCESSING', 'SHIPPING')
                  AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
                  AND (tracking_code = ? OR (? != '' AND (id = ? OR order_code = ?)))`
             ).bind(
+              nextSellerStatus,
               nextSellerStatus,
               nowIso,
               parsed.trackingCode,

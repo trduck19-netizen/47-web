@@ -1,4 +1,4 @@
-import { getMarketplaceConfig, recordLedgerTransaction, releaseDirectGatewayOrderAtomic } from './marketplace_service';
+import { getMarketplaceConfig, recordLedgerTransaction, releaseDirectGatewayOrderAtomic, releaseEscrowOrderAtomic } from './marketplace_service';
 import { getBrandIdentity } from './brand_service';
 import { applyPairCappedPositiveTrust, logTrustHookFailure } from './trust_service';
 
@@ -176,6 +176,23 @@ export async function confirmReceivedAndRelease(
       return { success: false, message: 'Đơn hàng này đã được giải ngân hoàn tất trước đó.' };
     }
 
+    const upperStatus = String(order.status || '').toUpperCase().trim();
+    const upperEscrowStatus = String(order.escrow_status || '').toUpperCase().trim();
+
+    if (!isSellerOrderTable) {
+      if (
+        !['HOLDING', 'HELD'].includes(upperEscrowStatus) ||
+        String(order.shipping_status || '').toUpperCase().trim() === 'RETURNED' ||
+        ['PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'RETURNED', 'COMPLETED'].includes(upperStatus)
+      ) {
+        return { success: false, message: `Đơn hàng ở trạng thái (${order.status || 'UNKNOWN'} / ${order.escrow_status || 'NONE'}) không hợp lệ để giải ngân.` };
+      }
+    } else if (
+      ['COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'REPORTED', 'DISPUTED', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED'].includes(upperStatus)
+    ) {
+      return { success: false, message: `Đơn hàng ở trạng thái ${order.status || 'UNKNOWN'} không hợp lệ để giải ngân.` };
+    }
+
     const paymentChannelUpper = String(order.payment_channel || '').toUpperCase();
     const isDirectGateway = paymentChannelUpper === 'DIRECT_SEPAY' || paymentChannelUpper === 'DIRECT_MOMO';
 
@@ -192,8 +209,6 @@ export async function confirmReceivedAndRelease(
     const isPhysical = String(order.product_type || '').toLowerCase() === 'physical' || Boolean(order.shipping_address);
     const mConfig = await getMarketplaceConfig(db);
     const feeRatePct = isPhysical ? mConfig.affiliate_physical_fee_pct : mConfig.affiliate_digital_fee_pct;
-    const feeRate = feeRatePct / 100;
-    const feeCore = Math.round(amount * feeRate);
     const nowIso = new Date().toISOString();
 
     // Cô lập tuyệt đối với Ví Sàn cho đơn thu trực tiếp qua cổng riêng của Chủ Shop (DIRECT_SEPAY / DIRECT_MOMO):
@@ -233,277 +248,25 @@ export async function confirmReceivedAndRelease(
       };
     }
 
-    // 1. Cập nhật trạng thái đơn hàng sang COMPLETED & RELEASED (State-guarded FIRST để chống race condition)
-    let changes = 0;
-    if (isSellerOrderTable) {
-      const updateRes: any = await db
-        .prepare(`
-          UPDATE seller_orders
-          SET status = 'COMPLETED',
-              released_at = ?,
-              updated_at = ?
-          WHERE id = ?
-            AND COALESCE(UPPER(status), '') NOT IN ('COMPLETED', 'REFUNDED', 'REPORTED', 'DISPUTED', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED')
-            AND released_at IS NULL
-            AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)
-        `)
-        .bind(nowIso, nowIso, order.id)
-        .run();
-      changes = updateRes?.meta?.changes ?? updateRes?.changes ?? 0;
-    } else {
-      const updateRes: any = await db
-        .prepare(`
-          UPDATE orders
-          SET status = 'COMPLETED',
-              escrow_status = 'RELEASED',
-              released_at = ?,
-              updated_at = ?
-          WHERE id = ?
-            AND escrow_status != 'RELEASED'
-            AND escrow_status != 'REFUNDED'
-        `)
-        .bind(nowIso, nowIso, order.id)
-        .run();
-      changes = updateRes?.meta?.changes ?? updateRes?.changes ?? 0;
-    }
-
-    if (changes === 0) {
-      return { success: false, message: 'Đơn hàng này đã được giải ngân hoặc hoàn tiền trước đó.' };
-    }
-
-    // Bảo vệ bổ sung nếu bảng orders (non-seller_orders) có cờ direct gateway
-    if (isDirectGateway) {
-      const isAff = Number(order.is_affiliate_order || 0) === 1 && Boolean(order.supplier_seller_id);
-      const wholesaleCore = Math.max(0, Number(order.affiliate_wholesale_reserved_core || 0));
-      if (isAff && wholesaleCore > 0 && order.supplier_seller_id) {
-        const directRelRes = await recordLedgerTransaction(db, {
-          sellerId: String(order.supplier_seller_id),
-          orderId: order.id,
-          type: 'RELEASE',
-          amountCore: wholesaleCore,
-          actor,
-          idempotencyId: `rel_aff_direct_${order.id}`,
-          reason: `Giải ngân vốn sỉ đơn Liên Shop ${paymentChannelUpper} ${order.order_code || order.id} (đã đối ứng 100% từ Ví Core chủ shop bán lại)`,
-        });
-        if (!directRelRes.success) {
-          await db.prepare(`
-            UPDATE orders
-            SET status = ?,
-                escrow_status = ?,
-                released_at = NULL,
-                updated_at = ?
-            WHERE id = ?
-          `).bind(order.status || 'PROCESSING', order.escrow_status || 'HELD', nowIso, order.id).run();
-          return {
-            success: false,
-            message: `Lỗi ghi sổ cái giải ngân NCC (${directRelRes.error || 'D1_ERROR'}). Đã khôi phục đơn hàng về HELD.`,
-          };
-        }
-      }
-      // QUY TẮC BẤT BIẾN (Point #4): Ngưỡng uy tín 10.000 Core luôn tính trên GIÁ GỐC TRƯỚC KHI TRỪ MÃ GIẢM
-      const grossOrderAmountCore =
-        Math.max(0, Number(amount || 0)) +
-        Math.max(0, Number(order.discount_core ?? order.discount_amount ?? 0));
-      await awardOrderCompletionTrust(
-        db,
-        String(order.id),
-        sellerId,
-        orderBuyerId ? String(orderBuyerId) : undefined,
-        grossOrderAmountCore
-      );
-      return {
-        success: true,
-        message: `Đã hoàn tất xác nhận nhận hàng đơn ${paymentChannelUpper} ${order.order_code || order.id} (0 Core cộng thêm vào Ví Sàn).`,
-        releasedAmount: isAff ? wholesaleCore : 0,
-      };
-    }
-
-    // Nhóm 4: Động cơ chia tiền 3 bên cho đơn liên shop (Affiliate / Reseller)
-    if (order.is_affiliate_order === 1 && order.affiliate_breakdown) {
-      let breakdown: any = {};
-      try {
-        breakdown = JSON.parse(order.affiliate_breakdown);
-      } catch {}
-
-      const supplierId = order.supplier_seller_id;
-      const resellerId = order.seller_id;
-      const supplierPayout = Number(breakdown.supplierPayout) || 0;
-      const resellerPayout = Number(breakdown.resellerPayout) || 0;
-      const platformFee = Number(breakdown.platformFee) || 0;
-      const shippingFee = Number(breakdown.shippingFee) || 0;
-
-      // 1. Giải ngân tiền hoa hồng & mức tăng cho Shop Gán (Shop B): resellerPayout
-      // Đồng thời khấu trừ toàn bộ amount khỏi pending_balance_core của Shop Gán
-      if (resellerId) {
-        const reseller = await db.prepare("SELECT * FROM sellers WHERE id = ?").bind(resellerId).first<any>();
-        const curResHeld = Number(reseller?.pending_balance_core) || 0;
-        const curResAvail = Number(reseller?.available_balance_core) || 0;
-        const newResHeld = Math.max(0, curResHeld - amount);
-        const newResAvail = curResAvail + resellerPayout;
-
-        await db.prepare(`
-          UPDATE sellers
-          SET pending_balance_core = ?, available_balance_core = ?, updated_at = ?
-          WHERE id = ?
-        `).bind(newResHeld, newResAvail, nowIso, resellerId).run();
-
-        const ledgResId = `ledg_${Date.now()}_res_${Math.random().toString(36).slice(2, 6)}`;
-        await db.prepare(`
-          INSERT INTO seller_ledger (
-            id, seller_id, order_id, type, amount_core,
-            balance_held_after, balance_available_after, balance_withdrawn_after,
-            actor, reason, created_at
-          ) VALUES (?, ?, ?, 'RELEASE', ?, ?, ?, ?, ?, ?, ?)
-        `).bind(
-          ledgResId, resellerId, order.id, resellerPayout,
-          newResHeld, newResAvail, Number(reseller?.withdrawn_balance_core) || 0,
-          actor, `Giải ngân doanh thu Shop Gán đơn liên shop ${order.order_code || order.id} (Mức tăng + Hoa hồng + Chiết khấu)`, nowIso
-        ).run();
-      }
-
-      // 2. Giải ngân tiền hàng cho NCC (Shop A): supplierPayout + shippingFee vào available_balance_core
-      if (supplierId && supplierPayout + shippingFee > 0) {
-        const supplier = await db.prepare("SELECT * FROM sellers WHERE id = ?").bind(supplierId).first<any>();
-        const curSupHeld = Number(supplier?.pending_balance_core) || 0;
-        const curSupAvail = Number(supplier?.available_balance_core) || 0;
-        const newSupAvail = curSupAvail + supplierPayout + shippingFee;
-
-        await db.prepare(`
-          UPDATE sellers
-          SET available_balance_core = ?, updated_at = ?
-          WHERE id = ?
-        `).bind(newSupAvail, nowIso, supplierId).run();
-
-        const ledgSupId = `ledg_${Date.now()}_sup_${Math.random().toString(36).slice(2, 6)}`;
-        await db.prepare(`
-          INSERT INTO seller_ledger (
-            id, seller_id, order_id, type, amount_core,
-            balance_held_after, balance_available_after, balance_withdrawn_after,
-            actor, reason, created_at
-          ) VALUES (?, ?, ?, 'RELEASE', ?, ?, ?, ?, ?, ?, ?)
-        `).bind(
-          ledgSupId, supplierId, order.id, supplierPayout + shippingFee,
-          curSupHeld, newSupAvail, Number(supplier?.withdrawn_balance_core) || 0,
-          actor, `Giải ngân tiền hàng NCC đơn liên shop ${order.order_code || order.id} (Giá gốc - Chiết khấu - Phí sàn - Hoa hồng + Ship)`, nowIso
-        ).run();
-      }
-
-      // 3. Ghi nhận phí sàn
-      if (platformFee > 0) {
-        const ledgFeeId = `ledg_${Date.now()}_fee_${Math.random().toString(36).slice(2, 6)}`;
-        await db.prepare(`
-          INSERT INTO seller_ledger (
-            id, seller_id, order_id, type, amount_core,
-            balance_held_after, balance_available_after, balance_withdrawn_after,
-            actor, reason, created_at
-          ) VALUES (?, ?, ?, 'FEE', ?, 0, 0, 0, 'platform_fee', ?, ?)
-        `).bind(
-          ledgFeeId, supplierId || resellerId, order.id, platformFee,
-          `Thu phí sàn ${breakdown.feeRatePct ?? feeRatePct}% trên giá gốc cho đơn liên shop ${order.order_code || order.id}`, nowIso
-        ).run();
-      }
-
-      if (isSellerOrderTable) {
-        await db.prepare("UPDATE seller_orders SET fee_core = ? WHERE id = ?").bind(platformFee, order.id).run().catch(() => {});
-      }
-
-      // QUY TẮC BẤT BIẾN (Point #4): Ngưỡng uy tín 10.000 Core luôn tính trên GIÁ GỐC TRƯỚC KHI TRỪ MÃ GIẢM
-      const grossOrderAmountCore =
-        Math.max(0, Number(amount || 0)) +
-        Math.max(0, Number(order.discount_core ?? order.discount_amount ?? 0));
-      await awardOrderCompletionTrust(
-        db,
-        String(order.id),
-        sellerId,
-        orderBuyerId ? String(orderBuyerId) : undefined,
-        grossOrderAmountCore
-      );
-
-      return {
-        success: true,
-        message: `Đã giải ngân thành công đơn liên shop ${order.id}: NCC nhận ${(supplierPayout + shippingFee).toLocaleString('vi-VN')} Core, Shop gán nhận ${resellerPayout.toLocaleString('vi-VN')} Core, Sàn thu ${platformFee.toLocaleString('vi-VN')} Core.`,
-      };
-    }
-
-    // 2. Ghi dòng RELEASE sau khi đã xác nhận state guard thành công (Đơn thông thường)
-    const relRes = await recordLedgerTransaction(db, {
+    // Thực thi 100% nguyên tử 1 db.batch() cho cả đơn thường lẫn đơn Affiliate (giải ngân + phí sàn + đổi COMPLETED)
+    const atomicRelease = await releaseEscrowOrderAtomic(db, order, {
+      isSellerOrderTable,
       sellerId,
-      orderId: order.id,
-      type: 'RELEASE',
-      amountCore: amount,
       actor,
-      reason: `Khách hàng xác nhận đã nhận hàng - Giải ngân thành công cho đơn ${order.id} (${isPhysical ? 'Hàng vật lý' : 'Hàng số'})`,
+      nowIso,
+      isPhysical,
+      feeRatePct,
+      requirePaidOrDeliveredOnly: false,
     });
 
-    if (!relRes.success) {
-      console.warn('[Escrow Warning] Ghi sổ cái giải ngân gặp lỗi sau khi đã cập nhật trạng thái đơn:', relRes.error);
-      await db.prepare(`
-        UPDATE orders
-        SET status = 'PROCESSING',
-            escrow_status = 'HELD',
-            released_at = NULL,
-            updated_at = ?
-        WHERE id = ?
-      `).bind(nowIso, order.id).run();
+    if (!atomicRelease.success) {
       return {
         success: false,
-        message: `Lỗi khi ghi sổ cái giải ngân (${relRes.error}). Đã khôi phục trạng thái đơn hàng về HELD để bảo vệ số dư.`,
+        message: atomicRelease.message,
       };
     }
 
-    // 3. Ghi dòng FEE
-    if (feeCore > 0) {
-      const feeRes = await recordLedgerTransaction(db, {
-        sellerId,
-        orderId: order.id,
-        type: 'FEE',
-        amountCore: feeCore,
-        actor: 'platform_fee',
-        reason: `Thu phí hoa hồng sàn ${feeRatePct}% cho đơn ${order.id}`,
-      });
-
-      if (!feeRes.success) {
-        console.warn('[Escrow Warning] Ghi sổ cái phí sàn gặp lỗi:', feeRes.error);
-        const rollbackRes = await recordLedgerTransaction(db, {
-          sellerId,
-          orderId: order.id,
-          type: 'HOLD',
-          amountCore: amount,
-          actor: 'escrow_rollback',
-          reason: `Hoàn tác giải ngân do lỗi ghi nhận phí sàn đơn ${order.id}: ${feeRes.error}`,
-        });
-
-        await db.prepare(`
-          UPDATE orders
-          SET status = 'PROCESSING',
-              escrow_status = 'HELD',
-              released_at = NULL,
-              updated_at = ?
-          WHERE id = ?
-        `).bind(nowIso, order.id).run();
-
-        if (!rollbackRes.success) {
-          console.error('[Escrow Critical Error] Lỗi nghiêm trọng: Ghi entry HOLD bù trừ thất bại:', rollbackRes.error);
-          return {
-            success: false,
-            message: `Lỗi nghiêm trọng: Ghi phí sàn lỗi (${feeRes.error}) và ghi entry HOLD bù trừ thất bại (${rollbackRes.error}). Yêu cầu kiểm toán can thiệp.`,
-          };
-        }
-
-        return {
-          success: false,
-          message: `Lỗi khi ghi nhận phí sàn (${feeRes.error}). Đã hoàn tác giải ngân và khôi phục đơn hàng về HELD.`,
-        };
-      }
-      if (isSellerOrderTable) {
-        await db
-          .prepare('UPDATE seller_orders SET fee_core = ?, updated_at = ? WHERE id = ? AND COALESCE(fee_core, 0) = 0')
-          .bind(feeCore, nowIso, order.id)
-          .run()
-          .catch(() => {});
-      }
-    }
-
+    const feeCore = atomicRelease.feeCore;
     const logId1 = 'sec_' + Date.now().toString(36) + '_' + generateSecureIdSuffix(4);
     await db.prepare(`
       INSERT INTO security_logs (id, actor_name, action, target_id, severity, details, created_at)
@@ -526,8 +289,8 @@ export async function confirmReceivedAndRelease(
 
     return {
       success: true,
-      message: `Xác nhận thành công! Đã giải ngân ${amount.toLocaleString('vi-VN')} Core cho người bán (phí sàn ${feeCore.toLocaleString('vi-VN')} Core).`,
-      releasedAmount: amount,
+      message: atomicRelease.message,
+      releasedAmount: atomicRelease.releasedAmount,
     };
   } catch (err: any) {
     return { success: false, message: err?.message || 'Lỗi hệ thống khi giải ngân đơn hàng.' };
@@ -545,10 +308,16 @@ export async function autoReleaseDueEscrow(
     const dueOrdersRes = await db
       .prepare(`
         SELECT * FROM orders
-        WHERE escrow_status = 'HOLDING'
+        WHERE UPPER(COALESCE(escrow_status, '')) IN ('HOLDING', 'HELD')
           AND hold_until IS NOT NULL
           AND datetime(hold_until) <= datetime('now')
-          AND escrow_status != 'DISPUTED'
+          AND UPPER(COALESCE(status, '')) NOT IN ('PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'RESOLVED_REFUNDED', 'RETURNED', 'REPORTED', 'DISPUTED', 'COMPLETED')
+          AND UPPER(COALESCE(shipping_status, '')) NOT IN ('RETURNED', 'CANCELLED', 'CANCELED')
+          AND NOT EXISTS (
+            SELECT 1 FROM seller_disputes sd
+            WHERE sd.order_id = orders.id
+              AND UPPER(COALESCE(sd.status, '')) IN ('OPEN', 'IN_REVIEW', 'ESCALATED')
+          )
         LIMIT 50
       `)
       .all<any>();
@@ -570,13 +339,17 @@ export async function autoReleaseDueEscrow(
     const dueSellerOrdersRes = await db
       .prepare(`
         SELECT id FROM seller_orders
-        WHERE status = 'PAID'
+        WHERE UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED')
           AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)
           AND hold_until IS NOT NULL
           AND datetime(hold_until) <= datetime('now')
           AND released_at IS NULL
-          AND (report_reason IS NULL OR status != 'REPORTED')
           AND deleted_at IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM seller_disputes sd
+            WHERE sd.order_id = seller_orders.id
+              AND UPPER(COALESCE(sd.status, '')) IN ('OPEN', 'IN_REVIEW', 'ESCALATED')
+          )
         LIMIT 50
       `)
       .all<any>();
@@ -646,84 +419,113 @@ export async function fileOrderDispute(
       return { success: false, message: 'Đơn hàng này đã có khiếu nại đang được xử lý.' };
     }
 
+    const upperDisputeOrderStatus = String(order.status || '').toUpperCase().trim();
+    const upperDisputeEscrow = String(order.escrow_status || '').toUpperCase().trim();
+    if (
+      ['REFUNDED', 'RESOLVED_REFUNDED', 'REFUNDED_SUPPLIER_ERROR', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'PENDING', 'PENDING_PAYMENT'].includes(upperDisputeOrderStatus) ||
+      upperDisputeEscrow === 'REFUNDED'
+    ) {
+      return { success: false, message: `Đơn hàng đang ở trạng thái "${order.status || upperDisputeEscrow}", không thể mở khiếu nại bảo chứng.` };
+    }
+
     const nowIso = new Date().toISOString();
     const disputeId = `dsp_${Date.now().toString(36)}_${generateSecureIdSuffix(4)}`;
     const sellerId = order.seller_id || (await ensureOfficialSeller(db));
-
-    // Cập nhật trạng thái đơn sang DISPUTED (đóng băng giải ngân)
-    let updateOrderRes: any;
-    if (isSellerOrderTable) {
-      updateOrderRes = await db
-        .prepare(`
-          UPDATE seller_orders
-          SET status = 'REPORTED',
-              report_reason = ?,
-              report_note = ?,
-              reported_at = ?,
-              updated_at = ?
-          WHERE id = ? AND status != 'REPORTED'
-        `)
-        .bind(reason, detail || '', nowIso, nowIso, order.id)
-        .run();
-    } else {
-      updateOrderRes = await db
-        .prepare(`
-          UPDATE orders
-          SET escrow_status = 'DISPUTED',
-              dispute_reason = ?,
-              dispute_detail = ?,
-              updated_at = ?
-          WHERE id = ? AND escrow_status != 'DISPUTED'
-        `)
-        .bind(reason, detail || '', nowIso, order.id)
-        .run();
-    }
-
-    if (!updateOrderRes.success || (updateOrderRes.meta?.changes ?? 0) === 0) {
-      return { success: false, message: 'Không thể chuyển trạng thái đơn hàng sang khiếu nại hoặc đơn hàng đã bị khiếu nại trước đó.' };
-    }
 
     // Nếu là đơn liên shop (Affiliate), bổ sung thông tin NCC vào chi tiết khiếu nại để giải quyết 3 bên
     const finalDetail = order.is_affiliate_order === 1 && order.supplier_seller_id
       ? `[Affiliate 3-Way Dispute: NCC ${order.supplier_seller_id} & Shop Gán ${order.seller_id}] ${detail || ''}`
       : (detail || '');
 
-    // Ghi vào bảng seller_disputes (Hard error nếu thất bại, không nuốt lỗi)
-    const insertDisputeRes = await db
-      .prepare(`
-        INSERT INTO seller_disputes (
-          id, order_id, buyer_member_id, seller_id, reason, detail, status, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 'OPEN', ?, ?)
-      `)
-      .bind(disputeId, order.id, userId, sellerId, reason, finalDetail, nowIso, nowIso)
-      .run();
-
-    if (!insertDisputeRes.success) {
-      // Rollback trạng thái đơn hàng để đảm bảo toàn vẹn dữ liệu
+    // Thực thi nguyên tử 1 db.batch(): kiểm tra trạng thái hợp lệ + không trùng dispute mở + cập nhật đơn + tạo khiếu nại
+    try {
       if (isSellerOrderTable) {
-        await db.prepare(`
-          UPDATE seller_orders
-          SET status = 'PAID',
-              report_reason = NULL,
-              report_note = NULL,
-              reported_at = NULL,
-              updated_at = ?
-          WHERE id = ? AND status = 'REPORTED'
-        `).bind(nowIso, order.id).run().catch(() => {});
+        await db.batch([
+          db
+            .prepare(`
+              SELECT CASE
+                WHEN EXISTS (
+                  SELECT 1 FROM seller_orders
+                  WHERE id = ?
+                    AND released_at IS NULL
+                    AND UPPER(COALESCE(status, '')) IN ('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'RETURNED')
+                )
+                AND NOT EXISTS (
+                  SELECT 1 FROM seller_disputes sd
+                  WHERE sd.order_id = ?
+                    AND UPPER(COALESCE(sd.status, '')) IN ('OPEN', 'IN_REVIEW', 'ESCALATED')
+                )
+                THEN 1
+                ELSE json('{"bad_invariant')
+              END
+            `)
+            .bind(order.id, order.id),
+          db
+            .prepare(`
+              UPDATE seller_orders
+              SET status = 'REPORTED',
+                  report_reason = ?,
+                  report_note = ?,
+                  reported_at = ?,
+                  updated_at = ?
+              WHERE id = ?
+                AND released_at IS NULL
+                AND UPPER(COALESCE(status, '')) IN ('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'RETURNED')
+            `)
+            .bind(reason, detail || '', nowIso, nowIso, order.id),
+          db
+            .prepare(`
+              INSERT INTO seller_disputes (
+                id, order_id, buyer_member_id, seller_id, reason, detail, status, created_at, updated_at
+              ) VALUES (?, ?, ?, ?, ?, ?, 'OPEN', ?, ?)
+            `)
+            .bind(disputeId, order.id, userId, sellerId, reason, finalDetail, nowIso, nowIso),
+        ]);
       } else {
-        await db.prepare(`
-          UPDATE orders
-          SET escrow_status = 'HELD',
-              dispute_reason = NULL,
-              dispute_detail = NULL,
-              updated_at = ?
-          WHERE id = ? AND escrow_status = 'DISPUTED'
-        `).bind(nowIso, order.id).run().catch(() => {});
+        await db.batch([
+          db
+            .prepare(`
+              SELECT CASE
+                WHEN EXISTS (
+                  SELECT 1 FROM orders
+                  WHERE id = ?
+                    AND UPPER(COALESCE(escrow_status, '')) IN ('HOLDING', 'HELD')
+                    AND UPPER(COALESCE(status, '')) NOT IN ('REFUNDED', 'RESOLVED_REFUNDED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'PENDING', 'PENDING_PAYMENT', 'COMPLETED')
+                )
+                AND NOT EXISTS (
+                  SELECT 1 FROM seller_disputes sd
+                  WHERE sd.order_id = ?
+                    AND UPPER(COALESCE(sd.status, '')) IN ('OPEN', 'IN_REVIEW', 'ESCALATED')
+                )
+                THEN 1
+                ELSE json('{"bad_invariant')
+              END
+            `)
+            .bind(order.id, order.id),
+          db
+            .prepare(`
+              UPDATE orders
+              SET escrow_status = 'DISPUTED',
+                  dispute_reason = ?,
+                  dispute_detail = ?,
+                  updated_at = ?
+              WHERE id = ?
+                AND UPPER(COALESCE(escrow_status, '')) IN ('HOLDING', 'HELD')
+            `)
+            .bind(reason, detail || '', nowIso, order.id),
+          db
+            .prepare(`
+              INSERT INTO seller_disputes (
+                id, order_id, buyer_member_id, seller_id, reason, detail, status, created_at, updated_at
+              ) VALUES (?, ?, ?, ?, ?, ?, 'OPEN', ?, ?)
+            `)
+            .bind(disputeId, order.id, userId, sellerId, reason, finalDetail, nowIso, nowIso),
+        ]);
       }
-
+    } catch {
       return {
         success: false,
-        message: 'Lỗi ghi nhận khiếu nại vào cơ sở dữ liệu. Yêu cầu khiếu nại không thành công.',
+        message: 'Không thể chuyển trạng thái đơn hàng sang khiếu nại hoặc đơn hàng đã có khiếu nại đang xử lý.',
       };
     }
 
@@ -792,8 +594,9 @@ export async function resolveAdminDispute(
     resolution: 'RELEASE' | 'REFUND';
     adminId: string;
     note?: string;
+    disputeFinalStatus?: 'RESOLVED_BUYER_REFUND' | 'RESOLVED_REFUNDED';
   }
-): Promise<{ success: boolean; message: string }> {
+): Promise<{ success: boolean; code?: string; message: string; amountRefundedCore?: number }> {
   try {
     const { orderId, resolution, adminId, note } = params;
     let isSellerOrder = false;
@@ -816,6 +619,9 @@ export async function resolveAdminDispute(
 
     const sellerId = order.seller_id || (await ensureOfficialSeller(db));
     const amount = Number(order.total_amount || order.price_core || 0);
+    const platformDiscountCore = Math.max(0, Number(order.platform_discount_core || 0));
+    const buyerPaidCore = Math.max(0, amount - platformDiscountCore);
+    const disputeStatusOnRefund = params.disputeFinalStatus || 'RESOLVED_BUYER_REFUND';
     const buyerMemberId = order.buyer_member_id || order.member_id;
     const nowIso = new Date().toISOString();
 
@@ -850,13 +656,34 @@ export async function resolveAdminDispute(
         return { success: false, message: 'Đơn hàng này đã được giải ngân hoàn tất, không thể hoàn tiền.' };
       }
 
+      if (buyerPaidCore > 0) {
+        const cleanBuyerId = String(buyerMemberId || '').trim();
+        if (!cleanBuyerId || cleanBuyerId.startsWith('tg:')) {
+          return {
+            success: false,
+            code: 'TELEGRAM_BUYER_CANNOT_RECEIVE_CORE_REFUND',
+            message: 'Không thể hoàn Core vào tài khoản khách Telegram chưa liên kết ví Sàn.',
+          };
+        }
+        const buyerRow = await db
+          .prepare('SELECT id FROM members WHERE id = ? LIMIT 1')
+          .bind(cleanBuyerId)
+          .first<{ id?: string }>();
+        if (!buyerRow?.id) {
+          return {
+            success: false,
+            code: 'BUYER_MEMBER_NOT_FOUND',
+            message: `Không tìm thấy ví thành viên của người mua (${cleanBuyerId}) để hoàn Core.`,
+          };
+        }
+      }
+
       // Cô lập tuyệt đối cho đơn DIRECT_SEPAY / DIRECT_MOMO: 0 Core giữ trên Sàn -> BẮT BUỘC trừ nguyên tử từ Ví Core thật của chủ gian hàng!
       const disputePayChannel = String(order.payment_channel || '').toUpperCase();
       const isDirectGatewayDispute =
         isSellerOrder && (disputePayChannel === 'DIRECT_SEPAY' || disputePayChannel === 'DIRECT_MOMO');
 
       if (isDirectGatewayDispute) {
-        const buyerPaidCore = Math.max(0, amount - Math.max(0, Number(order.platform_discount_core || 0)));
         const isAffDirect = Number(order.is_affiliate_order || 0) === 1 && Boolean(order.supplier_seller_id);
         const supplierIdDirect = isAffDirect ? String(order.supplier_seller_id || '').trim() : '';
         const directSupplierClawback = isAffDirect
@@ -873,6 +700,7 @@ export async function resolveAdminDispute(
           if (!sellerOwnerId) {
             return {
               success: false,
+              code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
               message: `Đơn thu qua cổng riêng (${disputePayChannel}) không có tiền giữ trên Sàn và không xác định được Ví Core của chủ gian hàng.`,
             };
           }
@@ -883,6 +711,7 @@ export async function resolveAdminDispute(
           if (Number(ownerWallet?.balance || 0) < directSellerDebit) {
             return {
               success: false,
+              code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
               message: `Đơn ${disputePayChannel} không có tiền giữ trên Sàn và Ví Core của chủ gian hàng không đủ ${directSellerDebit.toLocaleString('vi-VN')} Core để hoàn tiền cho khách.`,
             };
           }
@@ -895,6 +724,7 @@ export async function resolveAdminDispute(
           if (Number(supRow?.pending_balance_core || 0) < directSupplierClawback) {
             return {
               success: false,
+              code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
               message: `Số dư bảo chứng giá sỉ của gian hàng nguồn (${supplierIdDirect}) không đủ ${directSupplierClawback.toLocaleString('vi-VN')} Core để hoàn đơn liên shop ${disputePayChannel}.`,
             };
           }
@@ -924,8 +754,8 @@ export async function resolveAdminDispute(
             )
             .bind(...guardBinds),
           db
-            .prepare(`UPDATE seller_orders SET status = 'REFUNDED', updated_at = ? WHERE id = ? AND status NOT IN ('REFUNDED', 'COMPLETED')`)
-            .bind(nowIso, order.id),
+            .prepare(`UPDATE seller_orders SET status = 'REFUNDED', resolution_type = 'REFUND', resolution_note = ?, resolved_at = ?, updated_at = ? WHERE id = ? AND status NOT IN ('REFUNDED', 'COMPLETED')`)
+            .bind(note || `Hoàn tiền cho khách theo khiếu nại (đơn ${disputePayChannel})`, nowIso, nowIso, order.id),
         ];
 
         if (directSellerDebit > 0 && sellerOwnerId) {
@@ -1014,151 +844,207 @@ export async function resolveAdminDispute(
               )
           );
         }
+        directBatch.push(
+          db
+            .prepare(`
+              UPDATE seller_disputes
+              SET status = ?,
+                  resolved_by = ?,
+                  resolution_note = ?,
+                  updated_at = ?
+              WHERE order_id = ?
+                AND status NOT IN ('RESOLVED_REFUNDED', 'RESOLVED_BUYER_REFUND', 'RESOLVED_REPLACED', 'REJECTED', 'RESOLVED_SELLER_RELEASE')
+            `)
+            .bind(
+              disputeStatusOnRefund,
+              adminId,
+              note || `Hoàn tiền cho khách theo khiếu nại (đơn ${disputePayChannel})`,
+              nowIso,
+              order.id
+            )
+        );
         try {
           await db.batch(directBatch);
         } catch {
           return {
             success: false,
+            code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
             message: `Không thể hoàn đối ứng ${buyerPaidCore.toLocaleString('vi-VN')} Core cho đơn ${disputePayChannel} (số dư đối ứng không đủ hoặc đơn đã được xử lý đồng thời). Giao dịch đã được hủy an toàn.`,
           };
         }
 
-        await db
+        return {
+          success: true,
+          message: `Đã xử lý khiếu nại đơn ${disputePayChannel}: Khấu trừ đối ứng và hoàn trả ${buyerPaidCore.toLocaleString('vi-VN')} Core cho khách hàng.`,
+          amountRefundedCore: buyerPaidCore,
+        };
+      }
+
+      // Đơn qua Ví Sàn / Escrow truyền thống: Thực thi 100% nguyên tử 1 db.batch()
+      const isOrderAlreadyReleased = Boolean(order.released_at);
+      const escrowCol = isOrderAlreadyReleased ? 'available_balance_core' : 'pending_balance_core';
+      const isAffEscrow =
+        isSellerOrder &&
+        Number(order.is_affiliate_order || 0) === 1 &&
+        Boolean(order.supplier_seller_id) &&
+        String(order.supplier_seller_id) !== String(sellerId);
+      const supplierIdEscrow = isAffEscrow ? String(order.supplier_seller_id || '').trim() : '';
+      const feeDeducted = isOrderAlreadyReleased ? Math.max(0, Number(order.fee_core || 0)) : 0;
+      const supplierClawback = isAffEscrow
+        ? Math.max(0, Math.min(amount, Number(order.affiliate_wholesale_reserved_core ?? 0)))
+        : 0;
+      const resellerClawback = Math.max(0, amount - supplierClawback - feeDeducted);
+      const refundReasonText = `Hoàn tiền cho khách theo phán quyết khiếu nại đơn ${order.id}. Ghi chú: ${note || 'Hàng lỗi/không nhận được hàng'}`;
+
+      const escrowGuards: string[] = [
+        isSellerOrder
+          ? `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status NOT IN ('REFUNDED', 'COMPLETED'))`
+          : `EXISTS (SELECT 1 FROM orders WHERE id = ? AND COALESCE(escrow_status, '') NOT IN ('REFUNDED', 'RELEASED') AND status != 'COMPLETED')`,
+      ];
+      const escrowGuardBinds: any[] = [order.id];
+      if (resellerClawback > 0) {
+        escrowGuards.push(`EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(${escrowCol}, 0) >= ?)`);
+        escrowGuardBinds.push(sellerId, resellerClawback);
+      }
+      if (supplierClawback > 0 && supplierIdEscrow) {
+        escrowGuards.push(`EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(${escrowCol}, 0) >= ?)`);
+        escrowGuardBinds.push(supplierIdEscrow, supplierClawback);
+      }
+
+      const escrowBatch: D1PreparedStatement[] = [
+        db
+          .prepare(`
+            SELECT CASE
+              WHEN ${escrowGuards.join('\n             AND ')}
+              THEN 1
+              ELSE json('{"bad_invariant')
+            END
+          `)
+          .bind(...escrowGuardBinds),
+        isSellerOrder
+          ? db
+              .prepare(`
+                UPDATE seller_orders
+                SET status = 'REFUNDED',
+                    resolution_type = 'REFUND',
+                    resolution_note = ?,
+                    resolved_at = ?,
+                    updated_at = ?
+                WHERE id = ?
+                  AND status NOT IN ('REFUNDED', 'COMPLETED')
+              `)
+              .bind(note || 'Hoàn tiền cho khách theo khiếu nại', nowIso, nowIso, order.id)
+          : db
+              .prepare(`
+                UPDATE orders
+                SET status = 'REFUNDED',
+                    escrow_status = 'REFUNDED',
+                    updated_at = ?
+                WHERE id = ?
+                  AND COALESCE(escrow_status, '') NOT IN ('REFUNDED', 'RELEASED')
+                  AND status != 'COMPLETED'
+              `)
+              .bind(nowIso, order.id),
+      ];
+
+      if (resellerClawback > 0) {
+        const ledId = `led_admdisp_${Date.now()}_${generateSecureIdSuffix(4)}`;
+        escrowBatch.push(
+          db
+            .prepare(`
+              UPDATE sellers
+              SET ${escrowCol} = COALESCE(${escrowCol}, 0) - ?, updated_at = ?
+              WHERE id = ? AND COALESCE(${escrowCol}, 0) >= ?
+            `)
+            .bind(resellerClawback, nowIso, sellerId, resellerClawback),
+          db
+            .prepare(`
+              INSERT INTO seller_ledger (
+                id, seller_id, order_id, type, amount_core,
+                balance_held_after, balance_available_after, balance_withdrawn_after,
+                actor, reason, created_at
+              )
+              SELECT ?, s.id, ?, 'REFUND', -?, COALESCE(s.pending_balance_core, 0), COALESCE(s.available_balance_core, 0), COALESCE(s.withdrawn_balance_core, 0), ?, ?, ?
+              FROM sellers s WHERE s.id = ?
+            `)
+            .bind(ledId, order.id, resellerClawback, `admin_resolve_${adminId}`, refundReasonText, nowIso, sellerId)
+        );
+      }
+
+      if (supplierClawback > 0 && supplierIdEscrow) {
+        const supLedId = `led_admsup_${Date.now()}_${generateSecureIdSuffix(4)}`;
+        escrowBatch.push(
+          db
+            .prepare(`
+              UPDATE sellers
+              SET ${escrowCol} = COALESCE(${escrowCol}, 0) - ?, updated_at = ?
+              WHERE id = ? AND COALESCE(${escrowCol}, 0) >= ?
+            `)
+            .bind(supplierClawback, nowIso, supplierIdEscrow, supplierClawback),
+          db
+            .prepare(`
+              INSERT INTO seller_ledger (
+                id, seller_id, order_id, type, amount_core,
+                balance_held_after, balance_available_after, balance_withdrawn_after,
+                actor, reason, created_at
+              )
+              SELECT ?, s.id, ?, 'REFUND', -?, COALESCE(s.pending_balance_core, 0), COALESCE(s.available_balance_core, 0), COALESCE(s.withdrawn_balance_core, 0), ?, ?, ?
+              FROM sellers s WHERE s.id = ?
+            `)
+            .bind(supLedId, order.id, supplierClawback, `admin_resolve_${adminId}`, refundReasonText, nowIso, supplierIdEscrow)
+        );
+      }
+
+      if (buyerMemberId && buyerPaidCore > 0) {
+        const txId = `tx_refund_${Date.now()}_${generateSecureIdSuffix(4)}`;
+        escrowBatch.push(
+          db
+            .prepare(`
+              UPDATE members
+              SET balance = balance + ?, updated_at = ?
+              WHERE id = ?
+            `)
+            .bind(buyerPaidCore, nowIso, buyerMemberId),
+          db
+            .prepare(`
+              INSERT INTO wallet_transactions (
+                id, member_id, member_email, type, amount, balance_before, balance_after, description, status, order_id, created_at
+              )
+              SELECT ?, id, email, 'REFUND', ?, balance - ?, balance, ?, 'COMPLETED', ?, ?
+              FROM members WHERE id = ?
+            `)
+            .bind(txId, buyerPaidCore, buyerPaidCore, `Hoàn tiền khiếu nại bảo chứng đơn ${order.id}`, order.id, nowIso, buyerMemberId)
+        );
+      }
+
+      escrowBatch.push(
+        db
           .prepare(`
             UPDATE seller_disputes
-            SET status = 'RESOLVED_BUYER_REFUND',
+            SET status = ?,
                 resolved_by = ?,
                 resolution_note = ?,
                 updated_at = ?
             WHERE order_id = ?
+              AND status NOT IN ('RESOLVED_REFUNDED', 'RESOLVED_BUYER_REFUND', 'RESOLVED_REPLACED', 'REJECTED', 'RESOLVED_SELLER_RELEASE')
           `)
-          .bind(adminId, note || `Hoàn tiền cho khách theo khiếu nại (đơn ${disputePayChannel})`, nowIso, order.id)
-          .run()
-          .catch(() => {});
+          .bind(disputeStatusOnRefund, adminId, note || 'Hoàn tiền cho khách theo khiếu nại', nowIso, order.id)
+      );
 
-        return {
-          success: true,
-          message: `Đã xử lý khiếu nại đơn ${disputePayChannel}: Khấu trừ đối ứng và hoàn trả ${buyerPaidCore.toLocaleString('vi-VN')} Core cho khách hàng.`,
-        };
-      }
-
-      // Cập nhật trạng thái đơn sang REFUNDED (State-guarded update first để chống hoàn trùng lặp)
-      let updateRes: any;
-      if (isSellerOrder) {
-        updateRes = await db
-          .prepare(`
-            UPDATE seller_orders
-            SET status = 'REFUNDED',
-                updated_at = ?
-            WHERE id = ?
-              AND status != 'REFUNDED'
-              AND status != 'COMPLETED'
-          `)
-          .bind(nowIso, order.id)
-          .run();
-      } else {
-        updateRes = await db
-          .prepare(`
-            UPDATE orders
-            SET status = 'REFUNDED',
-                escrow_status = 'REFUNDED',
-                updated_at = ?
-            WHERE id = ?
-              AND escrow_status != 'REFUNDED'
-              AND escrow_status != 'RELEASED'
-              AND status != 'COMPLETED'
-          `)
-          .bind(nowIso, order.id)
-          .run();
-      }
-
-      if (!updateRes || updateRes.meta?.changes === 0) {
-        return { success: false, message: 'Đơn hàng này đã được xử lý hoàn tiền hoặc giải ngân trước đó.' };
-      }
-
-      const refRes = await recordLedgerTransaction(db, {
-        sellerId,
-        orderId: order.id,
-        type: 'REFUND',
-        amountCore: amount,
-        actor: `admin_resolve_${adminId}`,
-        reason: `Hoàn tiền cho khách theo phán quyết khiếu nại đơn ${order.id}. Ghi chú: ${note || 'Hàng lỗi/không nhận được hàng'}`,
-      });
-
-      if (!refRes.success) {
-        console.warn('[Escrow] Error recording ledger refund:', refRes.error);
-        if (isSellerOrder) {
-          await db.prepare(`
-            UPDATE seller_orders
-            SET status = 'REPORTED',
-                updated_at = ?
-            WHERE id = ?
-          `).bind(nowIso, order.id).run().catch(() => {});
-        } else {
-          await db.prepare(`
-            UPDATE orders
-            SET status = 'PROCESSING',
-                escrow_status = 'DISPUTED',
-                updated_at = ?
-            WHERE id = ?
-          `).bind(nowIso, order.id).run().catch(() => {});
-        }
+      try {
+        await db.batch(escrowBatch);
+      } catch {
         return {
           success: false,
-          message: `Lỗi khi ghi sổ cái hoàn tiền (${refRes.error}). Đã khôi phục trạng thái khiếu nại.`,
+          code: 'DISPUTE_REFUND_CONFLICT_OR_INSUFFICIENT_ESCROW',
+          message: 'Không thể hoàn tiền khiếu nại: đơn hàng đã xử lý trước đó hoặc số dư bảo chứng của gian hàng không đủ.',
         };
       }
-
-      // Hoàn tiền vào ví thành viên
-      if (buyerMemberId) {
-        await db
-          .prepare(`
-            UPDATE members
-            SET balance = balance + ?,
-                updated_at = ?
-            WHERE id = ?
-          `)
-          .bind(amount, nowIso, buyerMemberId)
-          .run();
-
-        const txId = `tx_refund_${Date.now()}_${generateSecureIdSuffix(4)}`;
-        await db
-          .prepare(`
-            INSERT INTO wallet_transactions (
-              id, member_id, member_email, type, amount, balance_before, balance_after, description, status, order_id, created_at
-            )
-            SELECT ?, id, email, 'REFUND', ?, balance - ?, balance, ?, 'COMPLETED', ?, ?
-            FROM members WHERE id = ?
-          `)
-          .bind(
-            txId,
-            amount,
-            amount,
-            `Hoàn tiền khiếu nại bảo chứng đơn ${order.id}`,
-            order.id,
-            nowIso,
-            buyerMemberId
-          )
-          .run()
-          .catch(() => {});
-      }
-
-      await db
-        .prepare(`
-          UPDATE seller_disputes
-          SET status = 'RESOLVED_BUYER_REFUND',
-              resolved_by = ?,
-              resolution_note = ?,
-              updated_at = ?
-          WHERE order_id = ?
-        `)
-        .bind(adminId, note || 'Hoàn tiền cho khách theo khiếu nại', nowIso, order.id)
-        .run()
-        .catch(() => {});
 
       return {
         success: true,
-        message: `Đã xử lý khiếu nại: Hoàn trả ${amount.toLocaleString('vi-VN')} Core vào ví khách hàng thành công.`,
+        message: `Đã xử lý khiếu nại: Hoàn trả ${buyerPaidCore.toLocaleString('vi-VN')} Core vào ví khách hàng thành công.`,
+        amountRefundedCore: buyerPaidCore,
       };
     }
   } catch (err: any) {

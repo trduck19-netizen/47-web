@@ -82,6 +82,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const reviewModeUpper = String(mission.review_mode || 'AI_AUTO').toUpperCase().trim();
+    if ((reviewModeUpper === 'MANUAL_ONLY' || reviewModeUpper === 'MANUAL') && recommendation !== 'NEEDS_HUMAN') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'MANUAL_REVIEW_REQUIRED',
+          message: 'Nhiệm vụ này đang cấu hình duyệt thủ công (MANUAL_ONLY); AI không được phép tự động duyệt hoặc từ chối.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
     const aiActor = `AI:${aiAuth.keyRecord?.key_name || 'AI Reviewer'}`;
     const nowIso = new Date().toISOString();
 

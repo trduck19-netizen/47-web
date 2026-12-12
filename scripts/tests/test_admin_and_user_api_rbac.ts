@@ -2038,9 +2038,9 @@ async function main() {
   // 16. Tier-0 SSOT (24/24 Backend == UI) + Atomic pay-debt db.batch() & Idempotency-Key
   // ---------------------------------------------------------------------------
   await step('Tier-0 SSOT 24/24 parity (mission_service == ApiKeysModule) + Deal Hunter Tier-0/Tier-1 RBAC + pay-debt atomic db.batch() & Idempotency-Key', async () => {
-    // 16a. Exact 24/24 SSOT parity between src/shared/tier0Scopes.ts, mission_service.ts, and ApiKeysModule.tsx
-    assert.equal(TIER0_RESTRICTED_SCOPE_LIST.length, 25, 'TIER0_RESTRICTED_SCOPE_LIST must contain all 25 canonical+legacy scopes');
-    assert.equal(SHARED_TIER0_SCOPES.size, 25);
+    // 16a. Exact SSOT parity between src/shared/tier0Scopes.ts, mission_service.ts, and ApiKeysModule.tsx (now includes SYNC_FULL)
+    assert.equal(TIER0_RESTRICTED_SCOPE_LIST.length, 26, 'TIER0_RESTRICTED_SCOPE_LIST must contain all 26 canonical+legacy scopes');
+    assert.equal(SHARED_TIER0_SCOPES.size, 26);
     assert.equal(SHARED_TIER0_SCOPES.has('D1_GUARD_MANAGE'), true, 'D1_GUARD_MANAGE must be strictly Tier-0');
     assert.equal(hasScope('UNIVERSAL_MALL_FULL', 'D1_GUARD_MANAGE'), false, 'UNIVERSAL_MALL_FULL must NOT grant D1_GUARD_MANAGE');
     assert.equal(hasScope('D1_GUARD_MANAGE', 'D1_GUARD_MANAGE'), true);

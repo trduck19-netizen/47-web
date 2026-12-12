@@ -484,17 +484,36 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const finalSalt = 'wcg_salt_' + Array.from(saltBytes).map(b => b.toString(16).padStart(2, '0')).join('');
       const finalPasswordHash = await hashPasswordPBKDF2(newPassword, finalSalt, pepper);
 
-      await env.DB.prepare(`
-        UPDATE members
-        SET password_hash = ?,
-            salt = ?,
-            session_token = NULL,
-            recovery_otp = NULL,
-            recovery_otp_hash = NULL,
-            otp_expires_at = NULL,
-            otp_attempts = 0
-        WHERE id = ?
-      `).bind(finalPasswordHash, finalSalt, member.id).run();
+      const revokedAtMs = Date.now();
+      try {
+        await env.DB.prepare(`
+          UPDATE members
+          SET password_hash = ?,
+              salt = ?,
+              session_token = NULL,
+              session_revoked_at = ?,
+              recovery_otp = NULL,
+              recovery_otp_hash = NULL,
+              otp_expires_at = NULL,
+              otp_attempts = 0
+          WHERE id = ?
+        `).bind(finalPasswordHash, finalSalt, revokedAtMs, member.id).run();
+      } catch (revErr: any) {
+        if (!String(revErr?.message || revErr || '').toLowerCase().includes('session_revoked_at')) {
+          throw revErr;
+        }
+        await env.DB.prepare(`
+          UPDATE members
+          SET password_hash = ?,
+              salt = ?,
+              session_token = NULL,
+              recovery_otp = NULL,
+              recovery_otp_hash = NULL,
+              otp_expires_at = NULL,
+              otp_attempts = 0
+          WHERE id = ?
+        `).bind(finalPasswordHash, finalSalt, member.id).run();
+      }
 
       const randBytes2 = new Uint8Array(4);
       if (typeof crypto === 'undefined' || !crypto.getRandomValues) {

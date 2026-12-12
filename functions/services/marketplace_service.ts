@@ -599,8 +599,11 @@ export async function recordLedgerTransaction(
 }> {
   try {
     const { sellerId, orderId, type, amountCore, actor, reason, isOrderAlreadyReleased, idempotencyId } = params;
+    const nowIso = new Date().toISOString();
+    const absAmount = Math.abs(Math.round(Number(amountCore) || 0));
+    const signedAdjust = Math.round(Number(amountCore) || 0);
 
-    // 0. Idempotency guard (đặc biệt bảo vệ ghi HOLD không bao giờ lặp 2 lần khi retry pay-core)
+    // 0. Fast-path idempotency guard (đặc biệt bảo vệ HOLD/idempotencyId không bao giờ lặp 2 lần)
     if (idempotencyId || (type === 'HOLD' && orderId)) {
       const existing = idempotencyId && orderId
         ? await db
@@ -647,11 +650,21 @@ export async function recordLedgerTransaction(
       }
     }
 
-    // 1. Đọc số dư hiện tại của seller
+    if (!['HOLD', 'RELEASE', 'FEE', 'WITHDRAW', 'REFUND', 'ADJUST'].includes(type)) {
+      return {
+        success: false,
+        error: `Loại giao dịch sổ cái ${type} không hợp lệ.`,
+        balance_held_after: 0,
+        balance_available_after: 0,
+        balance_withdrawn_after: 0,
+      };
+    }
+
+    // 1. Pre-check sự tồn tại của gian hàng (để báo lỗi rõ ràng)
     const seller = await db
       .prepare(`
-        SELECT id, pending_balance_core, available_balance_core, withdrawn_balance_core 
-        FROM sellers 
+        SELECT id, pending_balance_core, available_balance_core, withdrawn_balance_core
+        FROM sellers
         WHERE id = ? LIMIT 1
       `)
       .bind(sellerId)
@@ -667,98 +680,215 @@ export async function recordLedgerTransaction(
       };
     }
 
-    const currentHeld = Number(seller.pending_balance_core) || 0;
-    const currentAvailable = Number(seller.available_balance_core) || 0;
-    const currentWithdrawn = Number(seller.withdrawn_balance_core) || 0;
-
-    let newHeld = currentHeld;
-    let newAvailable = currentAvailable;
-    let newWithdrawn = currentWithdrawn;
-    const absAmount = Math.abs(amountCore);
-
-    switch (type) {
-      case 'HOLD':
-        newHeld = currentHeld + absAmount;
-        break;
-      case 'RELEASE':
-        newHeld = Math.max(0, currentHeld - absAmount);
-        newAvailable = currentAvailable + absAmount;
-        break;
-      case 'FEE':
-        newAvailable = Math.max(0, currentAvailable - absAmount);
-        break;
-      case 'WITHDRAW':
-        newAvailable = Math.max(0, currentAvailable - absAmount);
-        newWithdrawn = currentWithdrawn + absAmount;
-        break;
-      case 'REFUND':
-        if (isOrderAlreadyReleased) {
-          newAvailable = Math.max(0, currentAvailable - absAmount);
-        } else {
-          newHeld = Math.max(0, currentHeld - absAmount);
-        }
-        break;
-      case 'ADJUST':
-        // Nếu amountCore > 0 thì cộng vào available, ngược lại trừ
-        if (amountCore >= 0) {
-          newAvailable = currentAvailable + amountCore;
-        } else {
-          newAvailable = Math.max(0, currentAvailable + amountCore);
-        }
-        break;
-      default:
-        return {
-          success: false,
-          error: `Loại giao dịch sổ cái ${type} không hợp lệ.`,
-          balance_held_after: currentHeld,
-          balance_available_after: currentAvailable,
-          balance_withdrawn_after: currentWithdrawn,
-        };
-    }
-
     const randBytes = new Uint8Array(6);
     crypto.getRandomValues(randBytes);
     const randHex = Array.from(randBytes, (b) => b.toString(16).padStart(2, '0')).join('');
     const ledgerId = idempotencyId || `ledg_${Date.now()}_${randHex}`;
-    const nowIso = new Date().toISOString();
 
-    // Thực thi nguyên tử ghi sổ cái APPEND-ONLY và cập nhật số dư seller
-    await db.batch([
-      db.prepare(`
+    // 2. Xây dựng giao dịch nguyên tử 1 db.batch(): rào tiền điều kiện -> cập nhật tương đối -> INSERT SELECT số dư -> rào hậu điều kiện
+    const guardConds: string[] = [`EXISTS (SELECT 1 FROM sellers WHERE id = ?)`];
+    const guardBinds: any[] = [sellerId];
+
+    if (idempotencyId) {
+      guardConds.push(`NOT EXISTS (SELECT 1 FROM seller_ledger WHERE id = ?)`);
+      guardBinds.push(idempotencyId);
+    }
+    if (type === 'HOLD' && orderId) {
+      guardConds.push(`NOT EXISTS (SELECT 1 FROM seller_ledger WHERE seller_id = ? AND order_id = ? AND type = 'HOLD')`);
+      guardBinds.push(sellerId, orderId);
+    }
+    if (type === 'RELEASE') {
+      guardConds.push(`EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?)`);
+      guardBinds.push(sellerId, absAmount);
+    } else if (type === 'FEE' || type === 'WITHDRAW') {
+      guardConds.push(`EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(available_balance_core, 0) >= ?)`);
+      guardBinds.push(sellerId, absAmount);
+    } else if (type === 'REFUND' && !isOrderAlreadyReleased) {
+      guardConds.push(`EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?)`);
+      guardBinds.push(sellerId, absAmount);
+    }
+
+    let updateSellerStmt: D1PreparedStatement;
+    switch (type) {
+      case 'HOLD':
+        updateSellerStmt = db
+          .prepare(`
+            UPDATE sellers
+            SET pending_balance_core = COALESCE(pending_balance_core, 0) + ?,
+                updated_at = ?
+            WHERE id = ?
+          `)
+          .bind(absAmount, nowIso, sellerId);
+        break;
+      case 'RELEASE':
+        updateSellerStmt = db
+          .prepare(`
+            UPDATE sellers
+            SET pending_balance_core = COALESCE(pending_balance_core, 0) - ?,
+                available_balance_core = COALESCE(available_balance_core, 0) + ?,
+                updated_at = ?
+            WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?
+          `)
+          .bind(absAmount, absAmount, nowIso, sellerId, absAmount);
+        break;
+      case 'FEE':
+        updateSellerStmt = db
+          .prepare(`
+            UPDATE sellers
+            SET available_balance_core = COALESCE(available_balance_core, 0) - ?,
+                updated_at = ?
+            WHERE id = ? AND COALESCE(available_balance_core, 0) >= ?
+          `)
+          .bind(absAmount, nowIso, sellerId, absAmount);
+        break;
+      case 'WITHDRAW':
+        updateSellerStmt = db
+          .prepare(`
+            UPDATE sellers
+            SET available_balance_core = COALESCE(available_balance_core, 0) - ?,
+                withdrawn_balance_core = COALESCE(withdrawn_balance_core, 0) + ?,
+                updated_at = ?
+            WHERE id = ? AND COALESCE(available_balance_core, 0) >= ?
+          `)
+          .bind(absAmount, absAmount, nowIso, sellerId, absAmount);
+        break;
+      case 'REFUND':
+        updateSellerStmt = isOrderAlreadyReleased
+          ? db
+              .prepare(`
+                UPDATE sellers
+                SET available_balance_core = MAX(0, COALESCE(available_balance_core, 0) - ?),
+                    updated_at = ?
+                WHERE id = ?
+              `)
+              .bind(absAmount, nowIso, sellerId)
+          : db
+              .prepare(`
+                UPDATE sellers
+                SET pending_balance_core = COALESCE(pending_balance_core, 0) - ?,
+                    updated_at = ?
+                WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?
+              `)
+              .bind(absAmount, nowIso, sellerId, absAmount);
+        break;
+      case 'ADJUST':
+        updateSellerStmt = db
+          .prepare(`
+            UPDATE sellers
+            SET available_balance_core = MAX(0, COALESCE(available_balance_core, 0) + ?),
+                updated_at = ?
+            WHERE id = ?
+          `)
+          .bind(signedAdjust, nowIso, sellerId);
+        break;
+    }
+
+    const insertLedgerStmt = db
+      .prepare(`
         INSERT INTO seller_ledger (
           id, seller_id, order_id, type, amount_core,
           balance_held_after, balance_available_after, balance_withdrawn_after,
           actor, reason, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).bind(
+        )
+        SELECT ?, s.id, ?, ?, ?,
+               COALESCE(s.pending_balance_core, 0),
+               COALESCE(s.available_balance_core, 0),
+               COALESCE(s.withdrawn_balance_core, 0),
+               ?, ?, ?
+        FROM sellers s
+        WHERE s.id = ?
+      `)
+      .bind(
         ledgerId,
-        sellerId,
         orderId || null,
         type,
         amountCore,
-        newHeld,
-        newAvailable,
-        newWithdrawn,
         actor,
         reason,
-        nowIso
-      ),
-      db.prepare(`
-        UPDATE sellers
-        SET pending_balance_core = ?,
-            available_balance_core = ?,
-            withdrawn_balance_core = ?,
-            updated_at = ?
-        WHERE id = ?
-      `).bind(newHeld, newAvailable, newWithdrawn, nowIso, sellerId),
-    ]);
+        nowIso,
+        sellerId
+      );
+
+    try {
+      await db.batch([
+        db
+          .prepare(
+            `SELECT CASE
+               WHEN ${guardConds.join('\n                 AND ')}
+               THEN 1
+               ELSE json('{"bad_ledger_invariant')
+             END`
+          )
+          .bind(...guardBinds),
+        updateSellerStmt,
+        insertLedgerStmt,
+        db
+          .prepare(
+            `SELECT CASE
+               WHEN EXISTS (SELECT 1 FROM seller_ledger WHERE id = ?)
+               THEN 1
+               ELSE json('{"bad_ledger_invariant')
+             END`
+          )
+          .bind(ledgerId),
+      ]);
+    } catch (batchErr: any) {
+      const msg = String(batchErr?.message || batchErr || '');
+      if (idempotencyId || (type === 'HOLD' && orderId)) {
+        const dupRow = idempotencyId
+          ? await db
+              .prepare(
+                `SELECT id, balance_held_after, balance_available_after, balance_withdrawn_after
+                 FROM seller_ledger WHERE id = ? LIMIT 1`
+              )
+              .bind(idempotencyId)
+              .first<any>()
+              .catch(() => null)
+          : await db
+              .prepare(
+                `SELECT id, balance_held_after, balance_available_after, balance_withdrawn_after
+                 FROM seller_ledger WHERE seller_id = ? AND order_id = ? AND type = 'HOLD' LIMIT 1`
+              )
+              .bind(sellerId, orderId)
+              .first<any>()
+              .catch(() => null);
+        if (dupRow?.id) {
+          return {
+            success: true,
+            ledgerId: String(dupRow.id),
+            alreadyRecorded: true,
+            balance_held_after: Number(dupRow.balance_held_after) || 0,
+            balance_available_after: Number(dupRow.balance_available_after) || 0,
+            balance_withdrawn_after: Number(dupRow.balance_withdrawn_after) || 0,
+          };
+        }
+      }
+      return {
+        success: false,
+        error: /malformed JSON/i.test(msg)
+          ? `Số dư bảo chứng/khả dụng của gian hàng ${sellerId} không đủ cho bút toán ${type} (${absAmount} Core).`
+          : msg || 'Lỗi khi ghi sổ cái.',
+        balance_held_after: Number(seller.pending_balance_core) || 0,
+        balance_available_after: Number(seller.available_balance_core) || 0,
+        balance_withdrawn_after: Number(seller.withdrawn_balance_core) || 0,
+      };
+    }
+
+    const committedLedger = await db
+      .prepare(
+        `SELECT balance_held_after, balance_available_after, balance_withdrawn_after
+         FROM seller_ledger WHERE id = ? LIMIT 1`
+      )
+      .bind(ledgerId)
+      .first<any>()
+      .catch(() => null);
 
     return {
       success: true,
       ledgerId,
-      balance_held_after: newHeld,
-      balance_available_after: newAvailable,
-      balance_withdrawn_after: newWithdrawn,
+      balance_held_after: Number(committedLedger?.balance_held_after ?? seller.pending_balance_core) || 0,
+      balance_available_after: Number(committedLedger?.balance_available_after ?? seller.available_balance_core) || 0,
+      balance_withdrawn_after: Number(committedLedger?.balance_withdrawn_after ?? seller.withdrawn_balance_core) || 0,
     };
   } catch (err: any) {
     console.error('[recordLedgerTransaction error]', err);
@@ -998,6 +1128,382 @@ export async function releaseDirectGatewayOrderAtomic(
   }
 }
 
+export async function releaseEscrowOrderAtomic(
+  db: D1Database,
+  order: any,
+  params: {
+    isSellerOrderTable: boolean;
+    sellerId: string;
+    actor: string;
+    nowIso: string;
+    isPhysical: boolean;
+    feeRatePct: number;
+    requirePaidOrDeliveredOnly?: boolean;
+  }
+): Promise<{
+  success: boolean;
+  alreadySettledOrIneligible?: boolean;
+  releasedAmount: number;
+  feeCore: number;
+  message: string;
+  error?: string;
+}> {
+  const amount = Math.max(0, Math.round(Number(order.total_amount ?? order.price_core ?? 0)));
+  const actor = String(params.actor || 'system').trim() || 'system';
+  const nowIso = params.nowIso;
+
+  // Nhánh 1: Đơn liên shop (Affiliate / Reseller) chia 3 bên nguyên tử trong 1 db.batch()
+  if (Number(order.is_affiliate_order || 0) === 1 && order.affiliate_breakdown) {
+    let breakdown: any = {};
+    try {
+      breakdown = JSON.parse(order.affiliate_breakdown);
+    } catch {}
+
+    const supplierId = String(order.supplier_seller_id || '').trim();
+    const resellerId = String(order.seller_id || '').trim();
+    const supplierPayout = Math.max(0, Math.round(Number(breakdown.supplierPayout) || 0));
+    const resellerPayout = Math.max(0, Math.round(Number(breakdown.resellerPayout) || 0));
+    const platformFee = Math.max(0, Math.round(Number(breakdown.platformFee) || 0));
+    const shippingFee = Math.max(0, Math.round(Number(breakdown.shippingFee) || 0));
+    const supplierCredit = supplierPayout + shippingFee;
+
+    const statusGuard = params.requirePaidOrDeliveredOnly
+      ? `UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED')`
+      : `UPPER(COALESCE(status, '')) NOT IN ('COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'REPORTED', 'DISPUTED', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED')`;
+    const orderWhere = `id = ? AND ${statusGuard} AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)`;
+
+    const resLedgerId = `ledg_rel_res_${order.id}`;
+    const supLedgerId = `ledg_rel_sup_${order.id}`;
+    const feeLedgerId = `ledg_fee_aff_${order.id}`;
+
+    const entryConds: string[] = [
+      `EXISTS (SELECT 1 FROM seller_orders WHERE ${orderWhere})`,
+      `NOT EXISTS (SELECT 1 FROM seller_ledger WHERE id IN (?, ?, ?))`,
+    ];
+    const entryBinds: any[] = [order.id, resLedgerId, supLedgerId, feeLedgerId];
+    if (resellerId) {
+      entryConds.push(`EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?)`);
+      entryBinds.push(resellerId, amount);
+    }
+    if (supplierId && supplierCredit > 0) {
+      entryConds.push(`EXISTS (SELECT 1 FROM sellers WHERE id = ?)`);
+      entryBinds.push(supplierId);
+    }
+
+    const batchStmts: D1PreparedStatement[] = [
+      db
+        .prepare(
+          `SELECT CASE
+             WHEN ${entryConds.join('\n               AND ')}
+             THEN 1
+             ELSE json('{"bad_escrow_aff_invariant')
+           END`
+        )
+        .bind(...entryBinds),
+      db
+        .prepare(
+          `UPDATE seller_orders
+           SET status = 'COMPLETED',
+               released_at = ?,
+               fee_core = ?,
+               updated_at = ?
+           WHERE ${orderWhere}`
+        )
+        .bind(nowIso, platformFee, nowIso, order.id),
+    ];
+
+    if (resellerId) {
+      batchStmts.push(
+        db
+          .prepare(
+            `UPDATE sellers
+             SET pending_balance_core = COALESCE(pending_balance_core, 0) - ?,
+                 available_balance_core = COALESCE(available_balance_core, 0) + ?,
+                 updated_at = ?
+             WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?`
+          )
+          .bind(amount, resellerPayout, nowIso, resellerId, amount),
+        db
+          .prepare(
+            `INSERT INTO seller_ledger (
+               id, seller_id, order_id, type, amount_core,
+               balance_held_after, balance_available_after, balance_withdrawn_after,
+               actor, reason, created_at
+             )
+             SELECT ?, s.id, ?, 'RELEASE', ?,
+                    COALESCE(s.pending_balance_core, 0),
+                    COALESCE(s.available_balance_core, 0),
+                    COALESCE(s.withdrawn_balance_core, 0),
+                    ?, ?, ?
+             FROM sellers s WHERE s.id = ?`
+          )
+          .bind(
+            resLedgerId,
+            order.id,
+            resellerPayout,
+            actor,
+            `Giải ngân doanh thu Shop Gán đơn liên shop ${order.order_code || order.id} (Mức tăng + Hoa hồng + Chiết khấu)`,
+            nowIso,
+            resellerId
+          )
+      );
+    }
+
+    if (supplierId && supplierCredit > 0) {
+      batchStmts.push(
+        db
+          .prepare(
+            `UPDATE sellers
+             SET available_balance_core = COALESCE(available_balance_core, 0) + ?,
+                 updated_at = ?
+             WHERE id = ?`
+          )
+          .bind(supplierCredit, nowIso, supplierId),
+        db
+          .prepare(
+            `INSERT INTO seller_ledger (
+               id, seller_id, order_id, type, amount_core,
+               balance_held_after, balance_available_after, balance_withdrawn_after,
+               actor, reason, created_at
+             )
+             SELECT ?, s.id, ?, 'RELEASE', ?,
+                    COALESCE(s.pending_balance_core, 0),
+                    COALESCE(s.available_balance_core, 0),
+                    COALESCE(s.withdrawn_balance_core, 0),
+                    ?, ?, ?
+             FROM sellers s WHERE s.id = ?`
+          )
+          .bind(
+            supLedgerId,
+            order.id,
+            supplierCredit,
+            actor,
+            `Giải ngân tiền hàng NCC đơn liên shop ${order.order_code || order.id} (Giá gốc - Chiết khấu - Phí sàn - Hoa hồng + Ship)`,
+            nowIso,
+            supplierId
+          )
+      );
+    }
+
+    if (platformFee > 0) {
+      batchStmts.push(
+        db
+          .prepare(
+            `INSERT INTO seller_ledger (
+               id, seller_id, order_id, type, amount_core,
+               balance_held_after, balance_available_after, balance_withdrawn_after,
+               actor, reason, created_at
+             ) VALUES (?, ?, ?, 'FEE', ?, 0, 0, 0, 'platform_fee', ?, ?)`
+          )
+          .bind(
+            feeLedgerId,
+            supplierId || resellerId,
+            order.id,
+            platformFee,
+            `Thu phí sàn ${breakdown.feeRatePct ?? params.feeRatePct}% trên giá gốc cho đơn liên shop ${order.order_code || order.id}`,
+            nowIso
+          )
+      );
+    }
+
+    batchStmts.push(
+      db
+        .prepare(
+          `SELECT CASE
+             WHEN EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'COMPLETED' AND released_at IS NOT NULL)
+             THEN 1
+             ELSE json('{"bad_escrow_aff_invariant')
+           END`
+        )
+        .bind(order.id)
+    );
+
+    try {
+      await db.batch(batchStmts);
+      return {
+        success: true,
+        releasedAmount: amount,
+        feeCore: platformFee,
+        message: `Đã giải ngân thành công đơn liên shop ${order.id}: NCC nhận ${supplierCredit.toLocaleString('vi-VN')} Core, Shop gán nhận ${resellerPayout.toLocaleString('vi-VN')} Core, Sàn thu ${platformFee.toLocaleString('vi-VN')} Core.`,
+      };
+    } catch (err: any) {
+      const msg = String(err?.message || err || 'AFFILIATE_RELEASE_FAILED');
+      return {
+        success: false,
+        alreadySettledOrIneligible: /malformed JSON/i.test(msg),
+        releasedAmount: 0,
+        feeCore: 0,
+        message: /malformed JSON/i.test(msg)
+          ? 'Đơn hàng này đã được giải ngân, hoàn tiền hoặc số dư bảo chứng không đủ để giải ngân liên shop.'
+          : `Lỗi khi giải ngân nguyên tử đơn liên shop: ${msg}`,
+        error: msg,
+      };
+    }
+  }
+
+  // Nhánh 2: Đơn thường (seller_orders hoặc orders) — 100% nguyên tử trạng thái + RELEASE + FEE trong 1 db.batch()
+  const sellerId = params.sellerId;
+  const feeRate = params.feeRatePct / 100;
+  const feeCore = Math.min(amount, Math.max(0, Math.round(amount * feeRate)));
+  const relLedgerId = `ledg_rel_${order.id}`;
+  const feeLedgerId = `ledg_fee_${order.id}`;
+
+  const tableGuardSql = params.isSellerOrderTable
+    ? params.requirePaidOrDeliveredOnly
+      ? `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED') AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1))`
+      : `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND UPPER(COALESCE(status, '')) NOT IN ('COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'REPORTED', 'DISPUTED', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED') AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1))`
+    : `EXISTS (SELECT 1 FROM orders WHERE id = ? AND UPPER(COALESCE(escrow_status, '')) IN ('HOLDING', 'HELD') AND UPPER(COALESCE(status, '')) NOT IN ('PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'RETURNED', 'COMPLETED') AND released_at IS NULL)`;
+
+  const updateOrderStmt = params.isSellerOrderTable
+    ? db
+        .prepare(
+          `UPDATE seller_orders
+           SET status = 'COMPLETED',
+               released_at = ?,
+               fee_core = ?,
+               updated_at = ?
+           WHERE id = ?
+             AND released_at IS NULL
+             AND UPPER(COALESCE(status, '')) NOT IN ('COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'REPORTED', 'DISPUTED', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED')
+             AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)`
+        )
+        .bind(nowIso, feeCore, nowIso, order.id)
+    : db
+        .prepare(
+          `UPDATE orders
+           SET status = 'COMPLETED',
+               escrow_status = 'RELEASED',
+               released_at = ?,
+               updated_at = ?
+           WHERE id = ?
+             AND UPPER(COALESCE(escrow_status, '')) IN ('HOLDING', 'HELD')
+             AND UPPER(COALESCE(status, '')) NOT IN ('PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'RETURNED', 'COMPLETED')
+             AND released_at IS NULL`
+        )
+        .bind(nowIso, nowIso, order.id);
+
+  const postOrderGuardSql = params.isSellerOrderTable
+    ? `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'COMPLETED' AND released_at IS NOT NULL)`
+    : `EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = 'COMPLETED' AND escrow_status = 'RELEASED' AND released_at IS NOT NULL)`;
+
+  const batchStmts: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `SELECT CASE
+           WHEN ${tableGuardSql}
+             AND EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?)
+             AND NOT EXISTS (SELECT 1 FROM seller_ledger WHERE id IN (?, ?))
+           THEN 1
+           ELSE json('{"bad_escrow_invariant')
+         END`
+      )
+      .bind(order.id, sellerId, amount, relLedgerId, feeLedgerId),
+    updateOrderStmt,
+    db
+      .prepare(
+        `UPDATE sellers
+         SET pending_balance_core = COALESCE(pending_balance_core, 0) - ?,
+             available_balance_core = COALESCE(available_balance_core, 0) + ?,
+             updated_at = ?
+         WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?`
+      )
+      .bind(amount, amount, nowIso, sellerId, amount),
+    db
+      .prepare(
+        `INSERT INTO seller_ledger (
+           id, seller_id, order_id, type, amount_core,
+           balance_held_after, balance_available_after, balance_withdrawn_after,
+           actor, reason, created_at
+         )
+         SELECT ?, s.id, ?, 'RELEASE', ?,
+                COALESCE(s.pending_balance_core, 0),
+                COALESCE(s.available_balance_core, 0),
+                COALESCE(s.withdrawn_balance_core, 0),
+                ?, ?, ?
+         FROM sellers s WHERE s.id = ?`
+      )
+      .bind(
+        relLedgerId,
+        order.id,
+        amount,
+        actor,
+        `Xác nhận đã nhận hàng - Giải ngân cho đơn ${order.order_code || order.id} (${params.isPhysical ? 'Hàng vật lý' : 'Hàng số'})`,
+        nowIso,
+        sellerId
+      ),
+  ];
+
+  if (feeCore > 0) {
+    batchStmts.push(
+      db
+        .prepare(
+          `UPDATE sellers
+           SET available_balance_core = COALESCE(available_balance_core, 0) - ?,
+               updated_at = ?
+           WHERE id = ? AND COALESCE(available_balance_core, 0) >= ?`
+        )
+        .bind(feeCore, nowIso, sellerId, feeCore),
+      db
+        .prepare(
+          `INSERT INTO seller_ledger (
+             id, seller_id, order_id, type, amount_core,
+             balance_held_after, balance_available_after, balance_withdrawn_after,
+             actor, reason, created_at
+           )
+           SELECT ?, s.id, ?, 'FEE', ?,
+                  COALESCE(s.pending_balance_core, 0),
+                  COALESCE(s.available_balance_core, 0),
+                  COALESCE(s.withdrawn_balance_core, 0),
+                  'platform_fee', ?, ?
+           FROM sellers s WHERE s.id = ?`
+        )
+        .bind(
+          feeLedgerId,
+          order.id,
+          feeCore,
+          `Thu phí hoa hồng sàn ${params.feeRatePct}% cho đơn ${order.order_code || order.id}`,
+          nowIso,
+          sellerId
+        )
+    );
+  }
+
+  batchStmts.push(
+    db
+      .prepare(
+        `SELECT CASE
+           WHEN ${postOrderGuardSql}
+             AND EXISTS (SELECT 1 FROM seller_ledger WHERE id = ?)
+           THEN 1
+           ELSE json('{"bad_escrow_invariant')
+         END`
+      )
+      .bind(order.id, relLedgerId)
+  );
+
+  try {
+    await db.batch(batchStmts);
+    return {
+      success: true,
+      releasedAmount: amount,
+      feeCore,
+      message: `Xác nhận thành công! Đã giải ngân ${amount.toLocaleString('vi-VN')} Core cho người bán (phí sàn ${feeCore.toLocaleString('vi-VN')} Core).`,
+    };
+  } catch (err: any) {
+    const msg = String(err?.message || err || 'ESCROW_RELEASE_FAILED');
+    return {
+      success: false,
+      alreadySettledOrIneligible: /malformed JSON/i.test(msg),
+      releasedAmount: 0,
+      feeCore: 0,
+      message: /malformed JSON/i.test(msg)
+        ? 'Đơn hàng này đã được giải ngân, hoàn tiền hoặc số dư bảo chứng chờ giải ngân không đủ.'
+        : `Lỗi khi ghi sổ cái giải ngân nguyên tử: ${msg}`,
+      error: msg,
+    };
+  }
+}
+
 // Quét và tự động giải ngân các đơn hàng sàn đã hết thời gian giữ tiền (§6.1)
 export async function releaseDueSellerOrders(
   db: D1Database,
@@ -1006,15 +1512,15 @@ export async function releaseDueSellerOrders(
   const config = await getMarketplaceConfig(db);
   const nowIso = new Date().toISOString();
 
-  // Tìm các đơn con PAID, đã qua hold_until, không bị khiếu nại/báo cáo, chưa giải ngân
+  // Tìm các đơn con PAID hoặc DELIVERED, đã qua hold_until, không bị khiếu nại/báo cáo, chưa giải ngân
   const dueOrdersRes = await db
     .prepare(`
       SELECT * FROM seller_orders
-      WHERE status = 'PAID'
+      WHERE status IN ('PAID', 'DELIVERED')
         AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)
         AND hold_until IS NOT NULL
         AND datetime(hold_until) <= datetime('now')
-        AND (report_reason IS NULL OR status != 'REPORTED')
+        AND released_at IS NULL
         AND deleted_at IS NULL
       LIMIT 100
     `)
@@ -1026,8 +1532,6 @@ export async function releaseDueSellerOrders(
 
   for (const order of dueOrders) {
     try {
-      const priceCore = Number(order.price_core) || 0;
-
       // Cô lập tuyệt đối với Ví Sàn cho đơn DIRECT_SEPAY / DIRECT_MOMO (chủ shop đã nhận 100% tiền thật ngoài ngân hàng/MoMo)
       const paymentChannelUpper = String((order as any).payment_channel || '').toUpperCase();
       if (paymentChannelUpper === 'DIRECT_SEPAY' || paymentChannelUpper === 'DIRECT_MOMO') {
@@ -1035,7 +1539,7 @@ export async function releaseDueSellerOrders(
           actor,
           nowIso,
           paymentChannelUpper,
-          requirePaidStatusOnly: true,
+          requirePaidStatusOnly: false,
           reasonPrefix: 'Giải ngân tự động vốn sỉ đơn Liên Shop',
         });
         if (!directRes.success) {
@@ -1048,150 +1552,23 @@ export async function releaseDueSellerOrders(
         continue;
       }
 
-      // Xử lý đơn liên shop (Affiliate / Reseller) theo breakdown 3 bên
-      if (order.is_affiliate_order === 1 && order.affiliate_breakdown) {
-        let breakdown: any = {};
-        try {
-          breakdown = JSON.parse(order.affiliate_breakdown);
-        } catch {}
-
-        const supplierId = order.supplier_seller_id;
-        const resellerId = order.seller_id;
-        const supplierPayout = Number(breakdown.supplierPayout) || 0;
-        const resellerPayout = Number(breakdown.resellerPayout) || 0;
-        const platformFee = Number(breakdown.platformFee) || 0;
-        const shippingFee = Number(breakdown.shippingFee) || 0;
-
-        // 1. Trừ pending_balance_core của shop gán (toàn bộ priceCore giữ lúc mua), cộng available_balance_core = resellerPayout
-        if (resellerId) {
-          const reseller = await db.prepare("SELECT * FROM sellers WHERE id = ?").bind(resellerId).first<any>();
-          const curResHeld = Number(reseller?.pending_balance_core) || 0;
-          const curResAvail = Number(reseller?.available_balance_core) || 0;
-          const newResHeld = Math.max(0, curResHeld - priceCore);
-          const newResAvail = curResAvail + resellerPayout;
-
-          await db.prepare(`
-            UPDATE sellers
-            SET pending_balance_core = ?, available_balance_core = ?, updated_at = ?
-            WHERE id = ?
-          `).bind(newResHeld, newResAvail, nowIso, resellerId).run();
-
-          const ledgResId = `ledg_${Date.now()}_res_${Math.random().toString(36).slice(2, 6)}`;
-          await db.prepare(`
-            INSERT INTO seller_ledger (
-              id, seller_id, order_id, type, amount_core,
-              balance_held_after, balance_available_after, balance_withdrawn_after,
-              actor, reason, created_at
-            ) VALUES (?, ?, ?, 'RELEASE', ?, ?, ?, ?, ?, ?, ?)
-          `).bind(
-            ledgResId, resellerId, order.id, resellerPayout,
-            newResHeld, newResAvail, Number(reseller?.withdrawn_balance_core) || 0,
-            actor, `Giải ngân tự động Shop Gán đơn liên shop ${order.order_code || order.id} (Mức tăng + Hoa hồng + Chiết khấu)`, nowIso
-          ).run();
-        }
-
-        // 2. Cộng available_balance_core của NCC = supplierPayout + shippingFee
-        if (supplierId && supplierPayout + shippingFee > 0) {
-          const supplier = await db.prepare("SELECT * FROM sellers WHERE id = ?").bind(supplierId).first<any>();
-          const curSupHeld = Number(supplier?.pending_balance_core) || 0;
-          const curSupAvail = Number(supplier?.available_balance_core) || 0;
-          const newSupAvail = curSupAvail + supplierPayout + shippingFee;
-
-          await db.prepare(`
-            UPDATE sellers
-            SET available_balance_core = ?, updated_at = ?
-            WHERE id = ?
-          `).bind(newSupAvail, nowIso, supplierId).run();
-
-          const ledgSupId = `ledg_${Date.now()}_sup_${Math.random().toString(36).slice(2, 6)}`;
-          await db.prepare(`
-            INSERT INTO seller_ledger (
-              id, seller_id, order_id, type, amount_core,
-              balance_held_after, balance_available_after, balance_withdrawn_after,
-              actor, reason, created_at
-            ) VALUES (?, ?, ?, 'RELEASE', ?, ?, ?, ?, ?, ?, ?)
-          `).bind(
-            ledgSupId, supplierId, order.id, supplierPayout + shippingFee,
-            curSupHeld, newSupAvail, Number(supplier?.withdrawn_balance_core) || 0,
-            actor, `Giải ngân tự động NCC đơn liên shop ${order.order_code || order.id} (Giá gốc - Chiết khấu - Phí sàn - Hoa hồng + Ship)`, nowIso
-          ).run();
-        }
-
-        // 3. Phí sàn tính trên giá gốc
-        if (platformFee > 0) {
-          const ledgFeeId = `ledg_${Date.now()}_fee_${Math.random().toString(36).slice(2, 6)}`;
-          await db.prepare(`
-            INSERT INTO seller_ledger (
-              id, seller_id, order_id, type, amount_core,
-              balance_held_after, balance_available_after, balance_withdrawn_after,
-              actor, reason, created_at
-            ) VALUES (?, ?, ?, 'FEE', ?, 0, 0, 0, 'platform_fee', ?, ?)
-          `).bind(
-            ledgFeeId, supplierId || resellerId, order.id, platformFee,
-            `Thu phí sàn trên giá gốc cho đơn liên shop ${order.order_code || order.id}`, nowIso
-          ).run();
-        }
-
-        // 4. Cập nhật trạng thái seller_orders sang COMPLETED
-        await db
-          .prepare(`
-            UPDATE seller_orders
-            SET status = 'COMPLETED',
-                released_at = ?,
-                fee_core = ?,
-                updated_at = ?
-            WHERE id = ? AND status = 'PAID'
-          `)
-          .bind(nowIso, platformFee, nowIso, order.id)
-          .run();
-
-        successCount++;
-        continue;
-      }
-
-      const feeRate = config.fee_rate || 0.05;
-      const feeCore = Math.round(priceCore * feeRate);
-
-      // 1. Ghi dòng RELEASE (giải ngân toàn bộ tiền đơn từ pending sang available)
-      const releaseRes = await recordLedgerTransaction(db, {
+      const isPhysical = String((order as any).product_type || '').toLowerCase() === 'physical' || Boolean((order as any).shipping_address);
+      const feeRatePct = isPhysical ? config.affiliate_physical_fee_pct : config.affiliate_digital_fee_pct;
+      const relRes = await releaseEscrowOrderAtomic(db, order, {
+        isSellerOrderTable: true,
         sellerId: order.seller_id,
-        orderId: order.id,
-        type: 'RELEASE',
-        amountCore: priceCore,
         actor,
-        reason: `Giải ngân tự động sau khi hết ${config.hold_hours}h giữ tiền (Đơn ${order.order_code})`,
+        nowIso,
+        isPhysical,
+        feeRatePct,
+        requirePaidOrDeliveredOnly: true,
       });
-
-      if (!releaseRes.success) {
-        errors.push(`Đơn ${order.id}: ${releaseRes.error}`);
+      if (!relRes.success) {
+        if (!relRes.alreadySettledOrIneligible) {
+          errors.push(`Đơn ${order.id}: ${relRes.error || relRes.message}`);
+        }
         continue;
       }
-
-      // 2. Ghi dòng FEE (khấu trừ phí sàn từ ngăn available)
-      if (feeCore > 0) {
-        await recordLedgerTransaction(db, {
-          sellerId: order.seller_id,
-          orderId: order.id,
-          type: 'FEE',
-          amountCore: feeCore,
-          actor,
-          reason: `Thu phí sàn ${feeRate * 100}% cho đơn ${order.order_code}`,
-        });
-      }
-
-      // 3. Cập nhật trạng thái đơn sang COMPLETED
-      await db
-        .prepare(`
-          UPDATE seller_orders
-          SET status = 'COMPLETED',
-              released_at = ?,
-              fee_core = ?,
-              updated_at = ?
-          WHERE id = ? AND status = 'PAID'
-        `)
-        .bind(nowIso, feeCore, nowIso, order.id)
-        .run();
-
       successCount++;
     } catch (err: any) {
       errors.push(`Đơn ${order.id}: ${err?.message || 'Lỗi xử lý giải ngân'}`);

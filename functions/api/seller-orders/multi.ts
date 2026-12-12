@@ -435,7 +435,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           physicalFeePct: config.direct_sepay_fee_pct,
         });
 
-        if (config.affiliate_auto_pause_on_loss && (split.resellerPayout < 0 || Number(product.price_core) < Number(origProd.price_core))) {
+        if (config.affiliate_auto_pause_on_loss && (split.resellerPayout < 0 || split.sellingPrice < Number(origProd.price_core))) {
           return new Response(
             JSON.stringify({
               success: false,
@@ -448,6 +448,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
         affiliateWholesaleNeeded = Math.max(0, Math.round(Number(split.supplierPayout || 0)));
         affiliateBreakdownJson = JSON.stringify(split);
+        (product as any).__liveAffiliateSellingPrice = split.sellingPrice;
       }
 
       // Kiểm tra điều kiện sinh QR SePay & MoMo trực tiếp riêng của đúng Gian hàng này
@@ -493,7 +494,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           { status: 400, headers: CORS_HEADERS }
         );
       }
-      const affiliateWholesaleToReserve = qrAllowedForItem && isAffiliate ? eligibility.wholesaleReserveCore : 0;
+      const willUseCoreExplicitOrPlatform =
+        paymentPreference === 'CORE' || Boolean(String(body?.platform_voucher_code || '').trim());
+      const willUseDirectSepay = !willUseCoreExplicitOrPlatform && qrAllowedForItem;
+      const willUseDirectMomo =
+        !willUseCoreExplicitOrPlatform && !qrAllowedForItem && momoAllowedForItem && paymentPreference === 'MOMO';
+      const affiliateWholesaleToReserve =
+        (willUseDirectSepay || willUseDirectMomo) && isAffiliate
+          ? willUseDirectSepay
+            ? eligibility.wholesaleReserveCore
+            : affiliateWholesaleNeeded
+          : 0;
       if (affiliateWholesaleToReserve > 0) {
         sellerOwnerBalanceRemaining.set(product.owner_member_id, ownerBal - affiliateWholesaleToReserve);
       }
@@ -547,7 +558,56 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       const childOrderId = `sord_${now}_${childOrdersToInsert.length}_${Math.random().toString(36).substring(2, 6)}`;
       const childOrderCode = `ORD-QR-S-${now.toString().slice(-6)}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
-      const grossPriceCore = Number(product.price_core) || 0;
+      let variantResolvedPrice: number | null = null;
+      let variantResolvedName: string | undefined = item.variant_name;
+      if (!isAffiliate && item.bundle_allocated_price_core === undefined && product.variants_json) {
+        let parsedVars: any = null;
+        try {
+          parsedVars = JSON.parse(String(product.variants_json));
+        } catch {}
+        if (Array.isArray(parsedVars) && parsedVars.length > 0) {
+          const reqVarKey = String(item.variant_id || item.variant_name || '').trim();
+          const matchedVar = reqVarKey
+            ? parsedVars.find((v: any) => String(v?.id || '') === reqVarKey || String(v?.name || '').trim() === reqVarKey)
+            : null;
+          if (!matchedVar) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                code: 'INVALID_PRODUCT_VARIANT',
+                error: `Vui lòng chọn phân loại hợp lệ cho sản phẩm "${product.name}".`,
+              }),
+              { status: 400, headers: CORS_HEADERS }
+            );
+          }
+          if (
+            matchedVar.stock_quantity !== undefined &&
+            matchedVar.stock_quantity !== null &&
+            Number(matchedVar.stock_quantity) < 1
+          ) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                code: 'VARIANT_OUT_OF_STOCK',
+                error: `Phân loại "${matchedVar.name || reqVarKey}" của "${product.name}" đã tạm hết hàng.`,
+              }),
+              { status: 400, headers: CORS_HEADERS }
+            );
+          }
+          if (Number(matchedVar.price_core) > 0) {
+            variantResolvedPrice = Number(matchedVar.price_core);
+          }
+          if (matchedVar.name) {
+            variantResolvedName = String(matchedVar.name);
+          }
+        }
+      }
+      const grossPriceCore =
+        isAffiliate && Number.isFinite(Number((product as any).__liveAffiliateSellingPrice))
+          ? Number((product as any).__liveAffiliateSellingPrice)
+          : variantResolvedPrice !== null
+            ? variantResolvedPrice
+            : Number(product.price_core) || 0;
       const isBundleItem = item.bundle_allocated_price_core !== undefined;
       const priceCore = isBundleItem ? Number(item.bundle_allocated_price_core) : grossPriceCore;
       const bundleDiscountCore = isBundleItem ? Math.max(0, Number(item.bundle_allocated_discount_core || 0)) : 0;
@@ -596,7 +656,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         bundle_campaign_id: item.bundle_campaign_id || null,
         bundle_quote_id: item.bundle_quote_id || null,
         variant_id: item.variant_id || null,
-        variant_name: item.variant_name || null,
+        variant_name: variantResolvedName || null,
         unit_price_before_ship_core: priceCore,
         shipping_fee_allocated: 0,
         shipping_address: null as string | null,
@@ -712,7 +772,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         memberId: buyer.id,
         items: eligibleOrders.map((co) => ({
           product_id: co.product_id,
-          price_core: co.gross_price_core,
+          price_core: co.price_core,
           quantity: 1,
           shop_category: co.shop_category || co.game_slug || '',
         })),
@@ -726,23 +786,26 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       const matchedSet = new Set(shopVal.matchedProductIds || []);
       const targetOrders = eligibleOrders.filter((co) => matchedSet.size === 0 || matchedSet.has(co.product_id));
-      const sumTargetGross = targetOrders.reduce((s, co) => s + Number(co.gross_price_core || 0), 0);
-      const maxAllowableDiscount = Math.max(0, sumTargetGross - targetOrders.length);
+      const sumTargetPostBundle = targetOrders.reduce((s, co) => s + Number(co.price_core || 0), 0);
+      const maxAllowableDiscount = Math.max(0, sumTargetPostBundle - targetOrders.length);
       const totalShopDiscount = Math.max(0, Math.min(maxAllowableDiscount, shopVal.discountCore));
+      const shopDiscountAdded = new Map<string, number>();
 
-      if (totalShopDiscount > 0 && targetOrders.length > 0 && sumTargetGross > 0) {
+      if (totalShopDiscount > 0 && targetOrders.length > 0 && sumTargetPostBundle > 0) {
         let remaining = totalShopDiscount;
         for (let i = 0; i < targetOrders.length; i++) {
           const co = targetOrders[i];
-          const maxForUnit = Math.max(0, co.gross_price_core - 1);
+          const basePostBundle = Number(co.price_core || 0);
+          const maxForUnit = Math.max(0, basePostBundle - 1);
           let share =
             i === targetOrders.length - 1
               ? remaining
-              : Math.min(remaining, Math.floor((totalShopDiscount * co.gross_price_core) / sumTargetGross));
+              : Math.min(remaining, Math.floor((totalShopDiscount * basePostBundle) / sumTargetPostBundle));
           share = Math.max(0, Math.min(maxForUnit, share));
-          co.discount_core = share;
-          co.price_core = Math.max(1, co.gross_price_core - share);
+          co.discount_core = Math.max(0, Number(co.discount_core || 0)) + share;
+          co.price_core = Math.max(1, basePostBundle - share);
           co.voucher_code = shopVal.voucher.code;
+          shopDiscountAdded.set(co.id, (shopDiscountAdded.get(co.id) || 0) + share);
           remaining -= share;
         }
         // Reconcile rounding dust if any
@@ -752,15 +815,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             const headroom = Math.max(0, co.price_core - 1);
             const add = Math.min(remaining, headroom);
             if (add > 0) {
-              co.discount_core += add;
+              co.discount_core = Math.max(0, Number(co.discount_core || 0)) + add;
               co.price_core -= add;
+              shopDiscountAdded.set(co.id, (shopDiscountAdded.get(co.id) || 0) + add);
               remaining -= add;
             }
           }
         }
       }
 
-      const actualDiscountSum = targetOrders.reduce((s, co) => s + Number(co.discount_core || 0), 0);
+      const actualDiscountSum = targetOrders.reduce((s, co) => s + (shopDiscountAdded.get(co.id) || 0), 0);
       appliedShopVouchersToClaim.push({
         sellerId,
         voucher: shopVal.voucher,

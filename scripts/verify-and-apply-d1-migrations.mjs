@@ -134,7 +134,8 @@ function main() {
         MAX(CASE WHEN id = '0065_digital_voucher_ecosystem_v1' THEN 1 ELSE 0 END) AS has_0065,
         MAX(CASE WHEN id = '${MIGRATION_0073_ID}' THEN 1 ELSE 0 END) AS has_0073,
         MAX(CASE WHEN id = '0086_hot_query_composite_indexes' THEN 1 ELSE 0 END) AS has_0086,
-        MAX(CASE WHEN id = '0087_audit_hot_indexes_v1' THEN 1 ELSE 0 END) AS has_0087
+        MAX(CASE WHEN id = '0087_audit_hot_indexes_v1' THEN 1 ELSE 0 END) AS has_0087,
+        MAX(CASE WHEN id = '0088_business_logic_hardening_v1' THEN 1 ELSE 0 END) AS has_0088
       FROM schema_migrations;
       PRAGMA table_info(scam_identifier_reports);
       PRAGMA table_info(scam_sync_state);
@@ -161,6 +162,7 @@ function main() {
       PRAGMA table_info(deal_hunter_curated_offers);
       PRAGMA table_info(deal_hunter_clicks);
       PRAGMA table_info(deal_hunter_conversions);
+      PRAGMA table_info(seller_momo_transactions);
     `,
   });
 
@@ -180,6 +182,7 @@ function main() {
   const alreadyHas0073 = Number(inspectRes[9]?.results?.[0]?.has_0073 || 0) === 1;
   const alreadyHas0086 = Number(inspectRes[9]?.results?.[0]?.has_0086 || 0) === 1;
   const alreadyHas0087 = Number(inspectRes[9]?.results?.[0]?.has_0087 || 0) === 1;
+  const alreadyHas0088 = Number(inspectRes[9]?.results?.[0]?.has_0088 || 0) === 1;
   const sirCols = new Set((inspectRes[10]?.results || []).map((r) => String(r.name || '')));
   const sssCols = new Set((inspectRes[11]?.results || []).map((r) => String(r.name || '')));
   const raoCols = new Set((inspectRes[12]?.results || []).map((r) => String(r.name || '')));
@@ -209,6 +212,7 @@ function main() {
     deal_hunter_clicks: new Set((inspectRes[33]?.results || []).map((r) => String(r.name || ''))),
     deal_hunter_conversions: new Set((inspectRes[34]?.results || []).map((r) => String(r.name || ''))),
   };
+  const smtCols = new Set((inspectRes[35]?.results || []).map((r) => String(r.name || '')));
   const statementsToApply = [];
 
   if (!memberCols.has('trust_score')) {
@@ -1689,6 +1693,35 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0087_audit_hot_indexes_v1');`);
   }
 
+  // Migration 0088: Business Logic Hardening v1 (Wave 1 P0: BL-01..BL-12)
+  if (!memberCols.has('session_revoked_at')) {
+    statementsToApply.push('ALTER TABLE members ADD COLUMN session_revoked_at INTEGER DEFAULT NULL;');
+  }
+  if (projectedTableSet.has('sponsored_campaigns') && !spCampCols.has('current_term_paid_core')) {
+    statementsToApply.push('ALTER TABLE sponsored_campaigns ADD COLUMN current_term_paid_core INTEGER DEFAULT NULL;');
+  }
+  if (projectedTableSet.has('seller_momo_transactions') && !smtCols.has('refund_request_id')) {
+    statementsToApply.push('ALTER TABLE seller_momo_transactions ADD COLUMN refund_request_id TEXT DEFAULT NULL;');
+  }
+  if (memberCols.has('username') && !existingIndexSet.has('idx_members_username_lower_unique')) {
+    statementsToApply.push(
+      `CREATE UNIQUE INDEX IF NOT EXISTS idx_members_username_lower_unique ON members(LOWER(TRIM(username))) WHERE username IS NOT NULL AND TRIM(username) != '';`
+    );
+  }
+  if (projectedTableSet.has('giveaway_codes') && !existingIndexSet.has('idx_giveaway_codes_unique_content')) {
+    statementsToApply.push(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_giveaway_codes_unique_content ON giveaway_codes(giveaway_id, code_content);'
+    );
+  }
+  if (projectedTableSet.has('mission_submissions') && !existingIndexSet.has('idx_mission_sub_user_mission_created')) {
+    statementsToApply.push(
+      'CREATE INDEX IF NOT EXISTS idx_mission_sub_user_mission_created ON mission_submissions(mission_id, user_id, created_at DESC);'
+    );
+  }
+  if (!alreadyHas0088) {
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0088_business_logic_hardening_v1');`);
+  }
+
   // 2. Apply all missing DDL cleanly via temporary SQL file (skipped in --verify-only mode or when nothing to apply)
   if (!isVerifyOnly && statementsToApply.length > 0) {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcg-mig-apply-'));
@@ -1737,7 +1770,8 @@ function main() {
         MAX(CASE WHEN id = '0084_deal_hunter_multi_platform_v1' THEN 1 ELSE 0 END) AS has_0084,
         MAX(CASE WHEN id = '0085_seller_auto_approve_metadata' THEN 1 ELSE 0 END) AS has_0085,
         MAX(CASE WHEN id = '0086_hot_query_composite_indexes' THEN 1 ELSE 0 END) AS has_0086,
-        MAX(CASE WHEN id = '0087_audit_hot_indexes_v1' THEN 1 ELSE 0 END) AS has_0087
+        MAX(CASE WHEN id = '0087_audit_hot_indexes_v1' THEN 1 ELSE 0 END) AS has_0087,
+        MAX(CASE WHEN id = '0088_business_logic_hardening_v1' THEN 1 ELSE 0 END) AS has_0088
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
@@ -1780,6 +1814,9 @@ function main() {
         AND name IN ('deal_hunter_providers', 'seller_deal_hunter_configs', 'deal_hunter_curated_offers', 'deal_hunter_vouchers', 'deal_hunter_clicks', 'deal_hunter_conversions');
       SELECT COUNT(*) AS cnt FROM system_settings WHERE key LIKE 'deal_hunter_%';
       SELECT name FROM sqlite_master WHERE type = 'index';
+      PRAGMA table_info(seller_momo_transactions);
+      SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'giveaway_codes';
+      SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'mission_submissions';
     `,
   });
 
@@ -1813,6 +1850,7 @@ function main() {
   const has0085 = Number(verifyRes[6]?.results?.[0]?.has_0085 || 0) === 1;
   const has0086 = Number(verifyRes[6]?.results?.[0]?.has_0086 || 0) === 1;
   const has0087 = Number(verifyRes[6]?.results?.[0]?.has_0087 || 0) === 1;
+  const has0088 = Number(verifyRes[6]?.results?.[0]?.has_0088 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
   const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
@@ -1846,6 +1884,9 @@ function main() {
   const dealHunterTablesCount = Number(verifyRes[37]?.results?.[0]?.cnt || 0);
   const dealHunterSettingsCount = Number(verifyRes[38]?.results?.[0]?.cnt || 0);
   const postIndexSet = new Set((verifyRes[39]?.results || []).map((r) => String(r.name || '')));
+  const postSmtCols = new Set((verifyRes[40]?.results || []).map((r) => String(r.name || '')));
+  const hasGiveawayCodesTable = (verifyRes[41]?.results || []).length === 1;
+  const hasMissionSubmissionsTable = (verifyRes[42]?.results || []).length === 1;
   const hotIdx0086Count = applicable0086Indexes.filter(([, idxName]) => postIndexSet.has(idxName)).length;
   const hotIdx0087Count = applicable0087Indexes.filter(([, idxName]) => postIndexSet.has(idxName)).length;
   const has0084State = dealHunterTablesCount === 6 && dealHunterSettingsCount >= 11 && has0084;
@@ -1913,6 +1954,14 @@ function main() {
   const has0087State =
     hotIdx0087Count === applicable0087Indexes.length &&
     (!all0087IndexesPresentOrScheduled || has0087);
+  const has0088State =
+    postMemberCols.has('session_revoked_at') &&
+    (!postMemberCols.has('username') || postIndexSet.has('idx_members_username_lower_unique')) &&
+    (!tableSet.has('sponsored_campaigns') || postSpCampCols.has('current_term_paid_core')) &&
+    (!hasSellerMomoTx || postSmtCols.has('refund_request_id')) &&
+    (!hasGiveawayCodesTable || postIndexSet.has('idx_giveaway_codes_unique_content')) &&
+    (!hasMissionSubmissionsTable || postIndexSet.has('idx_mission_sub_user_mission_created')) &&
+    has0088;
 
   const hasMemberTrustScore = postMemberCols.has('trust_score');
   const hasMemberTrustUpdatedAt = postMemberCols.has('trust_updated_at');
@@ -1943,7 +1992,7 @@ function main() {
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
   log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} dot2_appeals=${hasDot2AppealsCols} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
   log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols} has_0077=${has0077} sponsored_tables=${sponsoredTablesCount}/6 has_0078=${has0078} sponsored_hardening_tables=${sponsoredHardeningTablesCount}/3 sp_forfeit_col=${hasSpForfeitCol} has_0079=${has0079} digital_tables=${digitalTablesCount}/7 digital_flags=${digitalFlagsCount}/7 attempt_lease_owner=${hasAttemptLeaseOwnerCol} so_bundle_cols=${hasSoBundleCols} has_0080=${has0080} seller_tg_tables=${sellerTgTablesCount}/6 seller_tg_settings=${sellerTgSettingsCount}/2 has_0081=${has0081} seller_tg_wave2_tables=${sellerTgWave2TablesCount}/2 stc_rate_cols=${hasStcRateCols} has_0082=${has0082} ai_0082_cols=${hasAi0082Cols} ai_trace_idx=${hasAiTraceIdIndex} has_0083=${has0083} ai_kb_tbl=${hasAiKbTable} ai_kb_idx=${hasAiKbIndex} ai_0083_cols=${hasAi0083Cols} ai_routing_idx=${hasAiRoutingIdx} has_0084=${has0084} deal_hunter_tables=${dealHunterTablesCount}/6 deal_hunter_settings=${dealHunterSettingsCount}/11`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081} has_0082=${has0082} has_0083=${has0083} has_0084=${has0084} has_0085=${has0085} has_0086=${has0086} hot_idx_0086=${hotIdx0086Count}/${applicable0086Indexes.length} has_0087=${has0087} hot_idx_0087=${hotIdx0087Count}/${applicable0087Indexes.length}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081} has_0082=${has0082} has_0083=${has0083} has_0084=${has0084} has_0085=${has0085} has_0086=${has0086} hot_idx_0086=${hotIdx0086Count}/${applicable0086Indexes.length} has_0087=${has0087} hot_idx_0087=${hotIdx0087Count}/${applicable0087Indexes.length} has_0088=${has0088} has_0088_state=${has0088State}`);
 
   if (
     !hasMemberTrustScore ||
@@ -1973,9 +2022,10 @@ function main() {
     !has0085State ||
     !has0086State ||
     !has0087State ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081 || !has0082 || !has0083 || !has0084 || !has0085 || (all0086IndexesPresentOrScheduled && !has0086) || (all0087IndexesPresentOrScheduled && !has0087)))
+    !has0088State ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081 || !has0082 || !has0083 || !has0084 || !has0085 || (all0086IndexesPresentOrScheduled && !has0086) || (all0087IndexesPresentOrScheduled && !has0087) || !has0088))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0087 columns/table/trigger/index/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0088 columns/table/trigger/index/record missing.');
   }
 
   log(`D1_MIGRATE_VERIFY_EXIT=0`);

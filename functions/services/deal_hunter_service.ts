@@ -2372,6 +2372,101 @@ export async function createPendingDealHunterConversion(params: {
   return { ok: true, statusCode: 201, conversion: created };
 }
 
+export async function refreshPendingDealHunterConversionAmounts(
+  db: D1Database,
+  existing: any,
+  incomingOrderAmountVnd: number,
+  incomingGrossCommissionVnd: number
+): Promise<any> {
+  if (!existing || String(existing.status || '').toUpperCase() !== 'PENDING') {
+    return existing;
+  }
+  const finalOrderAmountVnd =
+    incomingOrderAmountVnd > 0 ? toSafeNonNegInt(incomingOrderAmountVnd, 0) : toSafeNonNegInt(existing.order_amount_vnd, 0);
+  const finalGrossCommissionVnd =
+    incomingGrossCommissionVnd > 0
+      ? toSafeNonNegInt(incomingGrossCommissionVnd, 0)
+      : toSafeNonNegInt(existing.gross_commission_vnd, 0);
+  if (
+    finalOrderAmountVnd === toSafeNonNegInt(existing.order_amount_vnd, 0) &&
+    finalGrossCommissionVnd === toSafeNonNegInt(existing.gross_commission_vnd, 0)
+  ) {
+    return existing;
+  }
+
+  const policy = await getDealHunterGlobalPolicy(db);
+  const clickCode = String(existing.click_code || '').trim();
+  const clickRow = clickCode
+    ? await db.prepare('SELECT * FROM deal_hunter_clicks WHERE click_code = ? LIMIT 1').bind(clickCode).first<any>()
+    : null;
+  const buyerMemberId = String(existing.buyer_member_id || clickRow?.buyer_member_id || '').trim() || null;
+  const contextSellerId = String(existing.context_seller_id || clickRow?.context_seller_id || '').trim() || null;
+  let credentialMode: DealCredentialMode = existing.credential_mode === 'SELLER_CUSTOM' ? 'SELLER_CUSTOM' : 'PLATFORM_POOL';
+  let coreCashbackEnabled = Boolean(buyerMemberId && credentialMode !== 'SELLER_CUSTOM' && policy.mechanisms.core_cashback);
+  let fallbackSplitPct = policy.split_pct;
+
+  if (contextSellerId) {
+    const [sellerRow, sellerConfigRow] = await Promise.all([
+      db
+        .prepare('SELECT id, name, slug, status FROM sellers WHERE id = ? AND deleted_at IS NULL AND COALESCE(fraud_banned, 0) = 0 LIMIT 1')
+        .bind(contextSellerId)
+        .first<{ id: string; name: string; slug: string; status: string }>(),
+      db.prepare('SELECT * FROM seller_deal_hunter_configs WHERE seller_id = ? LIMIT 1').bind(contextSellerId).first<SellerDealHunterConfigRow>(),
+    ]);
+    const surfaceState = computeEffectiveSurfaceState({
+      policy,
+      seller: sellerRow || null,
+      sellerConfig: sellerConfigRow || null,
+      isSubShopSurface: true,
+    });
+    if (surfaceState.credential_mode === 'SELLER_CUSTOM' || sellerConfigRow?.credential_mode === 'SELLER_CUSTOM') {
+      credentialMode = 'SELLER_CUSTOM';
+    }
+    coreCashbackEnabled = Boolean(
+      buyerMemberId && credentialMode !== 'SELLER_CUSTOM' && surfaceState.effective_mechanisms.core_cashback
+    );
+    fallbackSplitPct = surfaceState.effective_split_pct;
+  }
+
+  const splitPct = clickRow?.snapshot_split_json
+    ? parseDealHunterSplitJson(clickRow.snapshot_split_json, fallbackSplitPct)
+    : fallbackSplitPct;
+  const shares = computeConversionSplitShares({
+    grossCommissionVnd: finalGrossCommissionVnd,
+    splitPct,
+    credentialMode,
+    hasContextSeller: Boolean(contextSellerId),
+    coreCashbackEnabled,
+  });
+
+  const nowIso = new Date().toISOString();
+  await db
+    .prepare(`
+      UPDATE deal_hunter_conversions
+      SET order_amount_vnd = ?,
+          gross_commission_vnd = ?,
+          platform_share_core = ?,
+          seller_commission_core = ?,
+          buyer_cashback_core = ?,
+          updated_at = ?
+      WHERE id = ? AND status = 'PENDING'
+    `)
+    .bind(
+      finalOrderAmountVnd,
+      finalGrossCommissionVnd,
+      shares.platform_share_core,
+      shares.seller_commission_core,
+      buyerMemberId ? shares.buyer_cashback_core : 0,
+      nowIso,
+      existing.id
+    )
+    .run();
+
+  return (
+    (await db.prepare('SELECT * FROM deal_hunter_conversions WHERE id = ? LIMIT 1').bind(existing.id).first<any>()) || existing
+  );
+}
+
 export async function settleDealHunterConversionAtomic(
   db: D1Database,
   conversionId: string,

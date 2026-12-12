@@ -6,6 +6,7 @@ import {
   createPendingDealHunterConversion,
   decryptCredentialsMap,
   ensureDealHunterSchema,
+  refreshPendingDealHunterConversionAmounts,
   settleDealHunterConversionAtomic,
   timingSafeEqualStr,
 } from '../../../services/deal_hunter_service';
@@ -407,10 +408,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               );
             }
 
+            let workingConversion = existing;
+            if (isApproveStatus && (orderAmountVnd > 0 || grossCommissionVnd > 0)) {
+              workingConversion = await refreshPendingDealHunterConversionAmounts(
+                env.DB,
+                existing,
+                orderAmountVnd,
+                grossCommissionVnd
+              );
+            }
+
             if (isApproveStatus && autoSettleEnabled) {
               const settled = await settleDealHunterConversionAtomic(
                 env.DB,
-                existing.id,
+                workingConversion.id,
                 'APPROVE',
                 webhookActor
               );
@@ -441,7 +452,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 success: true,
                 pending_manual_settle: true,
                 provider: providerId,
-                conversion: existing,
+                conversion: workingConversion,
               }),
               { status: 200, headers: HEADERS }
             );

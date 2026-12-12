@@ -68,14 +68,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const adminName = auth.adminName || 'Admin';
     const nowIso = new Date().toISOString();
 
-    await env.DB.prepare(`
+    const updRes: any = await env.DB.prepare(`
       UPDATE seller_withdrawals
       SET status = 'APPROVED',
           reviewed_by = ?,
           review_note = 'Quản trị viên đã duyệt yêu cầu rút tiền. Chờ chuyển khoản.',
           updated_at = ?
-      WHERE id = ?
+      WHERE id = ? AND status = 'PENDING' AND deleted_at IS NULL
     `).bind(adminName, nowIso, withdrawalId).run();
+
+    if (Number(updRes?.meta?.changes ?? 0) !== 1) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Yêu cầu rút tiền đã được xử lý đồng thời trước đó.' }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
 
     await logAdminAudit(env.DB, {
       actorName: adminName,

@@ -172,16 +172,44 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 8. Check Existing User Submission for this Mission
+    const recUpper = String(mission.recurrence_type || 'ONCE').toUpperCase().trim();
+    const recurrenceCutoffIso =
+      recUpper === 'DAILY'
+        ? new Date(nowMs - 86400 * 1000).toISOString()
+        : recUpper === 'WEEKLY'
+          ? new Date(nowMs - 7 * 86400 * 1000).toISOString()
+          : '1970-01-01T00:00:00.000Z';
+
+    // 8. Check Existing User Submission for this Mission (ONCE / DAILY / WEEKLY)
     if (existingUserSub) {
-      if (existingUserSub.status === 'APPROVED' && mission.recurrence_type === 'ONCE') {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            message: 'Bạn đã hoàn thành và nhận phần thưởng của nhiệm vụ này rồi!',
-          }),
-          { status: 400, headers: CORS_HEADERS }
-        );
+      if (existingUserSub.status === 'APPROVED') {
+        if (recUpper === 'ONCE') {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              message: 'Bạn đã hoàn thành và nhận phần thưởng của nhiệm vụ này rồi!',
+            }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
+        if (recUpper === 'DAILY' || recUpper === 'WEEKLY') {
+          const lastDoneIso = String(existingUserSub.reviewed_at || existingUserSub.updated_at || existingUserSub.created_at || '');
+          const lastDoneMs = new Date(lastDoneIso).getTime();
+          const windowMs = recUpper === 'DAILY' ? 86400 * 1000 : 7 * 86400 * 1000;
+          if (Number.isFinite(lastDoneMs) && nowMs - lastDoneMs < windowMs) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                code: 'MISSION_RECURRENCE_COOLDOWN',
+                message:
+                  recUpper === 'DAILY'
+                    ? 'Bạn đã hoàn thành nhiệm vụ hàng ngày này trong 24 giờ qua. Vui lòng quay lại vào chu kỳ tiếp theo!'
+                    : 'Bạn đã hoàn thành nhiệm vụ hàng tuần này trong 7 ngày qua. Vui lòng quay lại vào tuần sau!',
+              }),
+              { status: 429, headers: CORS_HEADERS }
+            );
+          }
+        }
       }
 
       if (existingUserSub.status === 'PENDING') {
@@ -272,48 +300,95 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 9. Create brand new submission
+    // 9. Create brand new submission atomically with race-guard invariant
     const submissionId = `sub_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
     const nowIso = new Date().toISOString();
 
-    await env.DB.batch([
-      env.DB.prepare(`
-        INSERT INTO mission_submissions (
-          id, mission_id, user_id, user_name, user_email, proof_link, proof_note,
-          status, rejection_reason, resubmission_count, reward_delivered,
-          reviewed_by, reviewed_at, ai_recommendation, ai_reason, ai_reviewed_at,
-          created_at, updated_at
-        ) VALUES (
-          ?, ?, ?, ?, ?, ?, ?,
-          'PENDING', '', 0, '',
-          '', '', '', '', '',
-          ?, ?
-        )
-      `).bind(
-        submissionId,
-        mission.id,
-        member.id,
-        member.display_name || member.username || 'Thành viên',
-        member.email || '',
-        cleanUrl,
-        String(proof_note || '').trim(),
-        nowIso,
-        nowIso
-      ),
-      env.DB.prepare(`
-        INSERT INTO mission_audit_logs (id, mission_id, mission_title, submission_id, user_id, action, actor, details, created_at)
-        VALUES (?, ?, ?, ?, ?, 'SUBMIT', ?, ?, ?)
-      `).bind(
-        `log_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-        mission.id,
-        mission.title || '',
-        submissionId,
-        member.id,
-        member.display_name || member.username || member.id,
-        `Nộp bằng chứng mới: ${cleanUrl}`,
-        nowIso
-      ),
-    ]);
+    try {
+      await env.DB.batch([
+        env.DB.prepare(`
+          SELECT CASE
+            WHEN NOT EXISTS (
+              SELECT 1 FROM mission_submissions
+              WHERE mission_id = ? AND proof_link = ? AND status != 'REJECTED'
+            )
+             AND NOT EXISTS (
+              SELECT 1 FROM mission_submissions
+              WHERE mission_id = ? AND user_id = ? AND status = 'PENDING'
+            )
+             AND NOT EXISTS (
+              SELECT 1 FROM mission_submissions
+              WHERE mission_id = ? AND user_id = ? AND status = 'APPROVED'
+                AND (
+                  ? = 'ONCE'
+                  OR ((? = 'DAILY' OR ? = 'WEEKLY') AND COALESCE(NULLIF(reviewed_at, ''), NULLIF(updated_at, ''), created_at) > ?)
+                )
+            )
+            THEN 1
+            ELSE json('{"bad_mission_submit_invariant')
+          END
+        `).bind(
+          mission.id,
+          cleanUrl,
+          mission.id,
+          member.id,
+          mission.id,
+          member.id,
+          recUpper,
+          recUpper,
+          recUpper,
+          recurrenceCutoffIso
+        ),
+        env.DB.prepare(`
+          INSERT INTO mission_submissions (
+            id, mission_id, user_id, user_name, user_email, proof_link, proof_note,
+            status, rejection_reason, resubmission_count, reward_delivered,
+            reviewed_by, reviewed_at, ai_recommendation, ai_reason, ai_reviewed_at,
+            created_at, updated_at
+          ) VALUES (
+            ?, ?, ?, ?, ?, ?, ?,
+            'PENDING', '', 0, '',
+            '', '', '', '', '',
+            ?, ?
+          )
+        `).bind(
+          submissionId,
+          mission.id,
+          member.id,
+          member.display_name || member.username || 'Thành viên',
+          member.email || '',
+          cleanUrl,
+          String(proof_note || '').trim(),
+          nowIso,
+          nowIso
+        ),
+        env.DB.prepare(`
+          INSERT INTO mission_audit_logs (id, mission_id, mission_title, submission_id, user_id, action, actor, details, created_at)
+          VALUES (?, ?, ?, ?, ?, 'SUBMIT', ?, ?, ?)
+        `).bind(
+          `log_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+          mission.id,
+          mission.title || '',
+          submissionId,
+          member.id,
+          member.display_name || member.username || member.id,
+          `Nộp bằng chứng mới: ${cleanUrl}`,
+          nowIso
+        ),
+      ]);
+    } catch (subErr: any) {
+      if (/bad_mission_submit_invariant|malformed JSON/i.test(String(subErr?.message || ''))) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'MISSION_SUBMIT_CONFLICT',
+            message: 'Bài nộp bị trùng lặp hoặc chưa qua chu kỳ làm lại của nhiệm vụ.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      throw subErr;
+    }
 
     await invalidateMissionEdgeCache(request);
 

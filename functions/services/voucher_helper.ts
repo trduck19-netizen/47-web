@@ -416,6 +416,50 @@ export async function claimPlatformVoucherSlot(
   return { ok: true, usageCount: Number(vRow?.usage_count || 1) };
 }
 
+export async function releasePlatformVoucherSlot(
+  db: D1Database,
+  input: { orderId: string; voucherId?: string | null; code: string }
+): Promise<boolean> {
+  const cleanCode = String(input.code || '').trim().toUpperCase();
+  const cleanOrderId = String(input.orderId || '').trim();
+  if (!cleanCode || !cleanOrderId) return false;
+  try {
+    const redRowsRes = await db
+      .prepare('SELECT id, voucher_id FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ?')
+      .bind(cleanOrderId, cleanCode)
+      .all<{ id: string; voucher_id?: string | null }>();
+    const redRows = redRowsRes?.results || [];
+    if (redRows.length === 0) return false;
+
+    const targetVoucherId = String(input.voucherId || redRows[0]?.voucher_id || '').trim();
+    const batchStmts: D1PreparedStatement[] = [
+      db
+        .prepare(`
+          SELECT CASE
+            WHEN EXISTS (SELECT 1 FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ?)
+            THEN 1
+            ELSE json('{"bad_release_slot')
+          END
+        `)
+        .bind(cleanOrderId, cleanCode),
+      db
+        .prepare('DELETE FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ?')
+        .bind(cleanOrderId, cleanCode),
+    ];
+    if (targetVoucherId) {
+      batchStmts.push(
+        db
+          .prepare('UPDATE vouchers SET usage_count = MAX(0, usage_count - ?) WHERE id = ?')
+          .bind(redRows.length, targetVoucherId)
+      );
+    }
+    await db.batch(batchStmts);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export interface ReleasePlatformVoucherAtomicParams {
   parentOrderId: string;
   voucherCode?: string | null;

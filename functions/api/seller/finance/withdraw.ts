@@ -87,6 +87,26 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const sellerStatusUpper = String(seller.status || '').toUpperCase().trim();
+    const isFraudBanned = Number((seller as any).fraud_banned || 0) === 1;
+    const riskAssessment = await env.DB
+      .prepare('SELECT risk_tier FROM shop_risk_assessments WHERE seller_id = ? LIMIT 1')
+      .bind(seller.id)
+      .first<{ risk_tier?: string }>()
+      .catch(() => null);
+    const riskTierUpper = String(riskAssessment?.risk_tier || 'SAFE').toUpperCase().trim();
+
+    if (sellerStatusUpper !== 'ACTIVE' || isFraudBanned || riskTierUpper === 'BLOCKED') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'SELLER_WITHDRAW_BLOCKED',
+          error: 'Gian hàng chưa kích hoạt đầy đủ hoặc đang bị khóa/cảnh báo rủi ro cao (BLOCKED), không thể rút tiền.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
     // 3. Kiểm tra thông tin tài khoản ngân hàng
     if (!seller.bank_name || !seller.bank_account || !seller.bank_account_name) {
       return new Response(
@@ -172,16 +192,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 5. Kiểm tra ngưỡng duyệt tự động vs duyệt tay (§8)
+    // 5. Kiểm tra ngưỡng duyệt tự động vs duyệt tay (§8) — gian hàng HIGH risk luôn ép duyệt tay
     const config = await getMarketplaceConfig(env.DB);
     const threshold = config.withdraw_approval_threshold_core || 500;
-    const isAutoApproved = amount <= threshold;
+    const isAutoApproved = riskTierUpper !== 'HIGH' && amount <= threshold;
     const initialStatus = isAutoApproved ? 'APPROVED' : 'PENDING';
     const initialNote = isAutoApproved
       ? `Tự động duyệt (số tiền ${amount} Core <= ngưỡng ${threshold} Core). Chờ chuyển khoản.`
+      : riskTierUpper === 'HIGH'
+      ? `Chờ duyệt thủ công (gian hàng đang ở mức cảnh báo rủi ro HIGH).`
       : `Chờ duyệt (số tiền ${amount} Core > ngưỡng ${threshold} Core).`;
 
-    const withdrawalId = `wdr_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const randHex = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('');
+    const withdrawalId = `wdr_${Date.now()}_${randHex}`;
     const nowIso = new Date().toISOString();
 
     // 5.5. Personal User API Payment Guard (sau khi parse & validate amount, chống TDZ & đua tranh hạn mức rút ngày)
@@ -201,16 +224,33 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 6. Thực thi nguyên tử:
+    // 6. Thực thi nguyên tử với rào vào/ra json('{"bad_invariant') (chống double-withdraw race & âm số dư):
     // Tạm khóa số tiền trong ngăn khả dụng (available_balance_core -= amount)
     // Tạo bản ghi seller_withdrawals
     let batchRes: any[];
     try {
       batchRes = await env.DB.batch([
         env.DB.prepare(`
+          SELECT CASE
+            WHEN EXISTS (
+              SELECT 1 FROM sellers
+              WHERE id = ? AND status = 'ACTIVE' AND COALESCE(fraud_banned, 0) = 0
+                AND deleted_at IS NULL AND COALESCE(available_balance_core, 0) >= ?
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM seller_withdrawals
+              WHERE seller_id = ? AND status = 'PENDING' AND deleted_at IS NULL
+            )
+            THEN 1
+            ELSE json('{"bad_withdraw_invariant')
+          END
+        `).bind(seller.id, amount, seller.id),
+
+        env.DB.prepare(`
           UPDATE sellers
-          SET available_balance_core = available_balance_core - ?, updated_at = ?
-          WHERE id = ? AND available_balance_core >= ?
+          SET available_balance_core = COALESCE(available_balance_core, 0) - ?, updated_at = ?
+          WHERE id = ? AND status = 'ACTIVE' AND COALESCE(fraud_banned, 0) = 0
+            AND COALESCE(available_balance_core, 0) >= ?
         `).bind(amount, nowIso, seller.id, amount),
 
         env.DB.prepare(`
@@ -233,12 +273,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           nowIso
         ),
       ]);
-    } catch (batchErr) {
+    } catch (batchErr: any) {
       await withdrawGuard.releaseReservation();
+      if (/malformed JSON/i.test(String(batchErr?.message || batchErr || ''))) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'Số dư khả dụng không đủ hoặc có giao dịch khác thực hiện song song.' }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
       throw batchErr;
     }
 
-    const updateSellerMeta = (batchRes[0] as any)?.meta;
+    const updateSellerMeta = (batchRes[1] as any)?.meta;
     if (updateSellerMeta && updateSellerMeta.changes === 0) {
       await withdrawGuard.releaseReservation();
       return new Response(

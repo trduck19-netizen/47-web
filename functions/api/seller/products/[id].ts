@@ -142,6 +142,40 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
+    if (body.moderation_status !== undefined || body.is_approved !== undefined) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'MODERATION_ADMIN_ONLY',
+          error: 'Không được phép tự duyệt hoặc thay đổi trạng thái kiểm duyệt sản phẩm.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
+    const isAffiliateListing = Number(product.is_affiliate || 0) === 1 || Boolean(product.origin_product_id);
+    if (isAffiliateListing) {
+      const priceChanged = body.price_core !== undefined && Number(body.price_core) !== Number(product.price_core);
+      const stockEdited = body.stock_quantity !== undefined && body.stock_quantity !== null && body.stock_quantity !== '';
+      const typeChanged =
+        body.product_type !== undefined &&
+        String(body.product_type).toLowerCase() !== String(product.product_type || 'digital').toLowerCase();
+      const modeChanged =
+        body.fulfillment_mode !== undefined &&
+        String(body.fulfillment_mode).toUpperCase() !== String(product.fulfillment_mode || 'AUTO_VAULT').toUpperCase();
+      const variantsEdited = body.variants !== undefined || body.variants_json !== undefined;
+      if (priceChanged || stockEdited || typeChanged || modeChanged || variantsEdited) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'AFFILIATE_LISTING_LOCKED_FIELDS',
+            error: 'Không thể tự sửa giá, tồn kho, biến thể hoặc loại giao hàng của sản phẩm liên kết (Affiliate). Vui lòng chỉnh qua cấu hình Affiliate.',
+          }),
+          { status: 403, headers: CORS_HEADERS }
+        );
+      }
+    }
+
     let newStatus = product.status;
     let newPrice = product.price_core;
 
@@ -562,6 +596,35 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       );
     }
 
+    if (body.moderation_status !== undefined || body.is_approved !== undefined) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'MODERATION_ADMIN_ONLY',
+          error: 'Không được phép tự duyệt hoặc thay đổi trạng thái kiểm duyệt sản phẩm.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
+    const isAffiliateListing = Number(product.is_affiliate || 0) === 1 || Boolean(product.origin_product_id);
+    if (
+      isAffiliateListing &&
+      (body.price_core !== undefined ||
+        body.stock_quantity !== undefined ||
+        body.product_type !== undefined ||
+        body.fulfillment_mode !== undefined)
+    ) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'AFFILIATE_LISTING_LOCKED_FIELDS',
+          error: 'Không thể tự sửa giá, tồn kho hoặc loại giao hàng của sản phẩm liên kết (Affiliate). Vui lòng chỉnh qua cấu hình Affiliate.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
     let targetStatus = product.status;
     let nextPaused = Number(product.is_paused || 0);
     let nextFeatured = Number(product.is_featured || 0);
@@ -574,10 +637,32 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       nextFeatured = body.is_featured ? 1 : 0;
     } else if (body.status !== undefined) {
       const s = String(body.status).toUpperCase().trim();
+      const curStatusUpper = String(product.status || '').toUpperCase().trim();
+      if (s === 'APPROVED' && curStatusUpper !== 'APPROVED') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'CANNOT_SELF_APPROVE_PRODUCT',
+            error: 'Sản phẩm đang chờ duyệt, nháp hoặc bị từ chối không thể tự chuyển sang Đang bán (APPROVED).',
+          }),
+          { status: 403, headers: CORS_HEADERS }
+        );
+      }
       if (['DRAFT', 'APPROVED', 'PENDING_REVIEW'].includes(s)) {
         targetStatus = s;
       }
     } else if (body.is_active !== undefined) {
+      const curStatusUpper = String(product.status || '').toUpperCase().trim();
+      if (body.is_active && curStatusUpper !== 'APPROVED') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'CANNOT_SELF_APPROVE_PRODUCT',
+            error: 'Sản phẩm đang chờ duyệt, nháp hoặc bị từ chối không thể tự kích hoạt bán.',
+          }),
+          { status: 403, headers: CORS_HEADERS }
+        );
+      }
       targetStatus = body.is_active ? 'APPROVED' : 'DRAFT';
     } else if (body.price_core === undefined && body.stock_quantity === undefined) {
       nextPaused = nextPaused === 1 ? 0 : 1;

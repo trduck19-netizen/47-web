@@ -7,6 +7,7 @@ import {
 import {
   authenticateCaller,
   verifyToken,
+  isEdgeTokenRevoked,
   computeHash,
   createSignedToken,
   getSigningSecret,
@@ -87,6 +88,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         member = await env.DB.prepare(
           'SELECT * FROM members WHERE id = ? LIMIT 1'
         ).bind(jwtResult.userId).first<any>();
+        if (member && isEdgeTokenRevoked(token, member.session_revoked_at, member.session_token)) {
+          member = null;
+          valid = false;
+        }
       }
     }
 
@@ -393,6 +398,12 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
         );
       }
       member = await env.DB.prepare('SELECT * FROM members WHERE id = ? LIMIT 1').bind(tokenUserId).first<any>();
+      if (member && isEdgeTokenRevoked(token, member.session_revoked_at, member.session_token)) {
+        return new Response(
+          JSON.stringify({ success: false, message: 'Phiên đăng nhập đã bị thu hồi hoặc không còn hiệu lực. Vui lòng đăng nhập lại.' }),
+          { status: 401, headers: CORS_HEADERS }
+        );
+      }
     }
 
     if (!member) {
@@ -530,26 +541,55 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
       isPasswordChanged = true;
     }
 
-    // Execute update in D1 (thu hồi toàn bộ session_token = NULL nếu đổi mật khẩu)
-    await env.DB.prepare(`
-      UPDATE members
-      SET display_name = ?,
-          avatar_url = ?,
-          phone = ?,
-          password_hash = ?,
-          salt = ?,
-          session_token = CASE WHEN ? = 1 THEN NULL ELSE session_token END,
-          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-      WHERE id = ?
-    `).bind(
-      targetDisplayName,
-      targetAvatarUrl,
-      targetPhone,
-      targetPasswordHash,
-      targetSalt,
-      isPasswordChanged ? 1 : 0,
-      member.id
-    ).run();
+    // Execute update in D1 (thu hồi toàn bộ session_token = NULL & đặt session_revoked_at nếu đổi mật khẩu)
+    const revokedAtMs = Date.now();
+    try {
+      await env.DB.prepare(`
+        UPDATE members
+        SET display_name = ?,
+            avatar_url = ?,
+            phone = ?,
+            password_hash = ?,
+            salt = ?,
+            session_token = CASE WHEN ? = 1 THEN NULL ELSE session_token END,
+            session_revoked_at = CASE WHEN ? = 1 THEN ? ELSE session_revoked_at END,
+            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        WHERE id = ?
+      `).bind(
+        targetDisplayName,
+        targetAvatarUrl,
+        targetPhone,
+        targetPasswordHash,
+        targetSalt,
+        isPasswordChanged ? 1 : 0,
+        isPasswordChanged ? 1 : 0,
+        revokedAtMs,
+        member.id
+      ).run();
+    } catch (revErr: any) {
+      if (!String(revErr?.message || revErr || '').toLowerCase().includes('session_revoked_at')) {
+        throw revErr;
+      }
+      await env.DB.prepare(`
+        UPDATE members
+        SET display_name = ?,
+            avatar_url = ?,
+            phone = ?,
+            password_hash = ?,
+            salt = ?,
+            session_token = CASE WHEN ? = 1 THEN NULL ELSE session_token END,
+            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        WHERE id = ?
+      `).bind(
+        targetDisplayName,
+        targetAvatarUrl,
+        targetPhone,
+        targetPasswordHash,
+        targetSalt,
+        isPasswordChanged ? 1 : 0,
+        member.id
+      ).run();
+    }
 
     const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '127.0.0.1';
 

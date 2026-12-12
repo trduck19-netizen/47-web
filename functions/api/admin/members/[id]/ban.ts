@@ -101,11 +101,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    await env.DB.prepare(`
-      UPDATE members
-      SET status = 'BANNED', session_token = NULL
-      WHERE id = ?
-    `).bind(member.id).run();
+    const revokedAtMs = Date.now();
+    try {
+      await env.DB.prepare(`
+        UPDATE members
+        SET status = 'BANNED', session_token = NULL, session_revoked_at = ?
+        WHERE id = ?
+      `).bind(revokedAtMs, member.id).run();
+    } catch (revErr: any) {
+      if (!String(revErr?.message || revErr || '').toLowerCase().includes('session_revoked_at')) {
+        throw revErr;
+      }
+      await env.DB.prepare(`
+        UPDATE members
+        SET status = 'BANNED', session_token = NULL
+        WHERE id = ?
+      `).bind(member.id).run();
+    }
 
     await logAdminAudit(env.DB, {
       actorName: auth.adminName || 'Admin',

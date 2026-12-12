@@ -182,6 +182,20 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
     });
 
     const finalSellingPrice = split.sellingPrice;
+    const maxAllowedSellingPrice =
+      basePrice > 0
+        ? Math.max(mapPrice, Math.round(basePrice * (1 + mConfig.affiliate_max_markup_pct / 100)))
+        : Infinity;
+    if (finalSellingPrice > maxAllowedSellingPrice) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: `Giá bán lại (${finalSellingPrice.toLocaleString('vi-VN')}đ) vượt trần cho phép (${maxAllowedSellingPrice.toLocaleString('vi-VN')}đ theo biên lợi nhuận tối đa ${mConfig.affiliate_max_markup_pct}%).`,
+          code: 'MAX_MARKUP_EXCEEDED',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
     const lockedPrice = priceMode === 'LOCKED' ? finalSellingPrice : null;
 
     // 4. Tạo bản ghi sản phẩm hiển thị trên gian hàng của Shop B (seller_products)

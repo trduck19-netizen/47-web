@@ -6,7 +6,7 @@ import {
   isMemberEmailVerified,
   getEscalatingPriceD1,
 } from '../../services/d1_service';
-import { authenticateCaller, verifyToken } from '../../services/auth_service';
+import { authenticateCaller, verifyToken, isEdgeTokenRevoked } from '../../services/auth_service';
 import { extractUserAiKeyFromRequest } from '../../services/user_ai_api_service';
 
 interface Env {
@@ -61,6 +61,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           member = await env.DB.prepare(
             'SELECT * FROM members WHERE id = ? OR username = ? OR email = ? LIMIT 1'
           ).bind(tokenUserId, tokenUserId, tokenUserId).first<any>();
+          if (member && isEdgeTokenRevoked(token, member.session_revoked_at, member.session_token)) {
+            member = null;
+          }
         }
       }
     }

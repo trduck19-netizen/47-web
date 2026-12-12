@@ -261,7 +261,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         physicalFeePct: mConfig.affiliate_physical_fee_pct,
       });
 
-      if (mConfig.affiliate_auto_pause_on_loss && (split.resellerPayout < 0 || Number(product.price_core) < Number(origProd.price_core))) {
+      if (mConfig.affiliate_auto_pause_on_loss && (split.resellerPayout < 0 || split.sellingPrice < Number(origProd.price_core))) {
         return new Response(
           JSON.stringify({
             success: false,
@@ -273,6 +273,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
 
       affiliateBreakdownJson = JSON.stringify(split);
+      (product as any).__liveAffiliateSellingPrice = split.sellingPrice;
     }
 
     const effectiveProductType = String((isAffiliate ? origProd?.product_type : product.product_type) || product.product_type || 'digital').toLowerCase();
@@ -283,7 +284,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     // Xác thực phân loại biến thể (nếu sản phẩm có variants_json)
     let selectedVariantObj: any = null;
-    let unitPriceCore = Number(product.price_core) || 0;
+    let unitPriceCore =
+      isAffiliate && Number.isFinite(Number((product as any).__liveAffiliateSellingPrice))
+        ? Number((product as any).__liveAffiliateSellingPrice)
+        : Number(product.price_core) || 0;
     if (!isAffiliate && product.variants_json) {
       try {
         const parsedVars = JSON.parse(product.variants_json);

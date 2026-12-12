@@ -7,7 +7,7 @@ import {
   isMemberEmailVerified,
   getEscalatingPriceD1,
 } from '../../services/d1_service';
-import { authenticateCaller, verifyToken } from '../../services/auth_service';
+import { authenticateCaller, verifyToken, isEdgeTokenRevoked } from '../../services/auth_service';
 import {
   extractUserAiKeyFromRequest,
   enforceUserApiPaymentGuard,
@@ -18,6 +18,7 @@ import { sendOutOfStockAlert, sendNewOrderAlert } from '../../services/telegram_
 import {
   validatePlatformVoucher,
   claimPlatformVoucherSlot,
+  releasePlatformVoucherSlot,
   recordPlatformVoucherSubsidy,
 } from '../../services/voucher_helper';
 import { resolveServerEnforcedShippingFee } from '../../services/shipping_carrier_service';
@@ -118,6 +119,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         member = await env.DB.prepare(
           'SELECT * FROM members WHERE id = ? OR username = ? OR email = ? LIMIT 1'
         ).bind(tokenUserId, tokenUserId, tokenUserId).first<any>();
+        if (member && isEdgeTokenRevoked(token, member.session_revoked_at, member.session_token)) {
+          member = null;
+        }
       }
     }
 
@@ -283,6 +287,47 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const reqVariantId = body?.variantId || body?.variant_id || body?.variantInfo?.id || null;
+    const reqVariantName = body?.variantName || body?.variant_name || body?.variantInfo?.name || '';
+
+    // 1.9. Xác thực biến thể product_variants (nếu sản phẩm có danh sách biến thể đang kích hoạt)
+    const variantsRes = await env.DB
+      .prepare('SELECT id, variant_name, price, stock_quantity FROM product_variants WHERE product_id = ? AND is_active = 1')
+      .bind(product.id)
+      .all<any>()
+      .catch(() => ({ results: [] }));
+    const activeVariants = variantsRes?.results || [];
+    if (activeVariants.length > 0) {
+      const cleanVarId = String(reqVariantId || '').trim();
+      const cleanVarName = String(reqVariantName || '').trim();
+      const matchedVariant = activeVariants.find(
+        (v: any) =>
+          (cleanVarId && String(v.id) === cleanVarId) ||
+          (cleanVarName && String(v.variant_name || '').trim() === cleanVarName)
+      );
+      if (!matchedVariant) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'INVALID_VARIANT',
+            message: 'Vui lòng chọn phân loại sản phẩm (biến thể) hợp lệ.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      if (Number(matchedVariant.stock_quantity || 0) < qty) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'VARIANT_OUT_OF_STOCK',
+            message: `Phân loại "${matchedVariant.variant_name}" hiện không đủ số lượng tồn kho.`,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      product = { ...product, current_price: Number(matchedVariant.price) };
+    }
+
     // 2. Server-Authoritative Price Calculation
     const isEscalating = String(product.sale_mode || '').toLowerCase() === 'escalating';
 
@@ -349,12 +394,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         (perProductOffer.max_original_price === null || baseUnitPrice <= perProductOffer.max_original_price) &&
         (!fpConfig.require_verified_email || isMemberEmailVerified(member))
       ) {
-        // Đếm số đơn đã thanh toán của tài khoản này cho đúng gói này (sau lần reset gần nhất)
+        // Đếm số đơn đang giữ suất / đã thanh toán của tài khoản này cho đúng gói này (sau lần reset gần nhất)
         const pastOrdersRow = await env.DB.prepare(`
           SELECT COUNT(*) as cnt FROM orders 
           WHERE (member_id = ? OR buyer_email = ?) 
             AND product_id = ? 
-            AND status = 'COMPLETED'
+            AND UPPER(COALESCE(status, '')) IN ('PENDING', 'PENDING_PAYMENT', 'PAID', 'HOLDING', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'REPORTED', 'DISPUTED')
             AND created_at > (
               SELECT COALESCE(MAX(reset_at), '1970-01-01T00:00:00.000Z') 
               FROM first_purchase_resets 
@@ -384,7 +429,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const requestedVoucherCode = String(body?.voucherCode || body?.voucher_code || '').trim().toUpperCase();
     let appliedPlatformVoucher: any = null;
     let platformVoucherDiscount = 0;
-    if (requestedVoucherCode && discountAmount === 0) {
+    if (requestedVoucherCode) {
+      if (isEscalating || discountAmount > 0) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'VOUCHER_STACKING_NOT_ALLOWED',
+            message: 'Không thể áp dụng đồng thời mã giảm giá sàn cho sản phẩm Nâng Giá hoặc Mua Lần Đầu.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
       const vCheck = await validatePlatformVoucher(env.DB, {
         code: requestedVoucherCode,
         memberId: member.id,
@@ -424,8 +479,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const reqShipCarrier = String(body?.carrier ?? body?.shippingCarrier ?? body?.shipping_carrier ?? 'GHTK')
       .trim()
       .toUpperCase();
-    const reqVariantId = body?.variantId || body?.variant_id || body?.variantInfo?.id || null;
-    const reqVariantName = body?.variantName || body?.variant_name || body?.variantInfo?.name || '';
     let resolvedShippingFee = 0;
     let resolvedShippingCarrier = 'GHTK';
 
@@ -578,6 +631,30 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const effectiveTitleForOrder =
       product.title || product.name || productTitle || 'Sản phẩm';
 
+    let claimedVoucherPreOrder = false;
+    if (appliedPlatformVoucher && platformVoucherDiscount > 0) {
+      const claimRes = await claimPlatformVoucherSlot(env.DB, {
+        voucherId: appliedPlatformVoucher.id,
+        code: appliedPlatformVoucher.code,
+        orderId: newOrderId,
+        memberId: member.id,
+        discountAmount: platformVoucherDiscount,
+        perUserLimit: Number(appliedPlatformVoucher.per_user_limit || 1),
+      });
+      if (!claimRes.ok) {
+        await payGuard.releaseReservation();
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'VOUCHER_CLAIM_CONFLICT',
+            message: claimRes.error || 'Không thể giữ lượt sử dụng mã giảm giá sàn.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      claimedVoucherPreOrder = true;
+    }
+
     let d1Result: any;
     try {
       d1Result = await purchaseOrderD1(env.DB, {
@@ -610,11 +687,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         voucherCode: appliedPlatformVoucher?.code || null,
       });
     } catch (purchaseErr) {
+      if (claimedVoucherPreOrder && appliedPlatformVoucher) {
+        await releasePlatformVoucherSlot(env.DB, {
+          orderId: newOrderId,
+          voucherId: appliedPlatformVoucher.id,
+          code: appliedPlatformVoucher.code,
+        });
+      }
       await payGuard.releaseReservation();
       throw purchaseErr;
     }
 
     if (!d1Result.success) {
+      if (claimedVoucherPreOrder && appliedPlatformVoucher) {
+        await releasePlatformVoucherSlot(env.DB, {
+          orderId: newOrderId,
+          voucherId: appliedPlatformVoucher.id,
+          code: appliedPlatformVoucher.code,
+        });
+      }
       await payGuard.releaseReservation();
       return new Response(
         JSON.stringify({
@@ -627,6 +718,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     if (d1Result.isIdempotentReplay && d1Result.order) {
+      if (claimedVoucherPreOrder && appliedPlatformVoucher) {
+        await releasePlatformVoucherSlot(env.DB, {
+          orderId: newOrderId,
+          voucherId: appliedPlatformVoucher.id,
+          code: appliedPlatformVoucher.code,
+        });
+      }
       await payGuard.releaseReservation();
       const existingOrder = d1Result.order;
       const replayCodesList = d1Result.deliveredCodes || [];
@@ -679,14 +777,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (appliedPlatformVoucher && platformVoucherDiscount > 0) {
       try {
-        await claimPlatformVoucherSlot(env.DB, {
-          voucherId: appliedPlatformVoucher.id,
-          code: appliedPlatformVoucher.code,
-          orderId: newOrderId,
-          memberId: member.id,
-          discountAmount: platformVoucherDiscount,
-          perUserLimit: Number(appliedPlatformVoucher.per_user_limit || 1),
-        });
         await recordPlatformVoucherSubsidy(env.DB, {
           voucherId: appliedPlatformVoucher.id,
           voucherCode: appliedPlatformVoucher.code,

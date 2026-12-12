@@ -103,10 +103,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
 
-      await env.DB
-        .prepare("UPDATE seller_orders SET status = 'DELIVERED', updated_at = ? WHERE id = ?")
+      const confirmRes = await env.DB
+        .prepare("UPDATE seller_orders SET status = 'DELIVERED', updated_at = ? WHERE id = ? AND status = 'PAID'")
         .bind(nowIso, orderId)
         .run();
+
+      if ((confirmRes.meta?.changes ?? 0) === 0) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'Đơn hàng đã thay đổi trạng thái, không thể xác nhận lại.' }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
 
       return new Response(
         JSON.stringify({
@@ -119,6 +126,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     if (action === 'SHIPPING' || action === 'DELIVER_MANUAL') {
+      const currentStatusUpper = String(order.status || '').toUpperCase().trim();
+      if (!['PAID', 'PROCESSING', 'SHIPPING'].includes(currentStatusUpper)) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: `Không thể chuyển trạng thái vận chuyển / bàn giao cho đơn đang ở trạng thái "${order.status}".`,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+
       const trackingCode = String(body.tracking_code || '').trim();
       const carrier = String(body.carrier || body.shipping_carrier || '').trim();
       const shippingNote = String(body.note || body.fulfillment_note || '').trim();
@@ -138,7 +156,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             ? 'SHIPPING'
             : order.status;
 
-      await env.DB
+      const updateRes = await env.DB
         .prepare(`
           UPDATE seller_orders
           SET status = ?,
@@ -149,6 +167,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               resolution_note = ?,
               updated_at = ?
           WHERE id = ?
+            AND UPPER(COALESCE(status, '')) IN ('PAID', 'PROCESSING', 'SHIPPING')
         `)
         .bind(
           nextOrderStatus,
@@ -161,6 +180,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           orderId
         )
         .run();
+
+      if ((updateRes.meta?.changes ?? 0) === 0) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: 'Trạng thái đơn hàng đã thay đổi đồng thời, không thể cập nhật vận chuyển / bàn giao.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
 
       return new Response(
         JSON.stringify({

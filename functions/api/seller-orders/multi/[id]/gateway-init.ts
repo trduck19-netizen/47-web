@@ -195,6 +195,41 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       getMarketplaceConfig(env.DB),
     ]);
 
+    const affiliateReservesToAdd: Array<{ childId: string; addReserve: number; totalReserve: number }> = [];
+    let missingWholesaleTotal = 0;
+    let hasAffiliateChildren = false;
+    for (const c of pendingChildren) {
+      if (Number(c.is_affiliate_order || 0) === 1) {
+        hasAffiliateChildren = true;
+        let needed = 0;
+        if (c.affiliate_breakdown) {
+          try {
+            const parsedSplit = JSON.parse(String(c.affiliate_breakdown));
+            needed = Math.max(0, Math.round(Number(parsedSplit?.supplierPayout || 0)));
+          } catch {}
+        }
+        const alreadyReserved = Math.max(0, Math.round(Number(c.affiliate_wholesale_reserved_core || 0)));
+        const delta = Math.max(0, needed - alreadyReserved);
+        if (delta > 0) {
+          missingWholesaleTotal += delta;
+          affiliateReservesToAdd.push({
+            childId: String(c.id),
+            addReserve: delta,
+            totalReserve: alreadyReserved + delta,
+          });
+        }
+      }
+    }
+
+    const sellerOwnerMemberId = String(pendingChildren[0]?.owner_member_id || '').trim();
+    const ownerRow =
+      hasAffiliateChildren && missingWholesaleTotal > 0 && sellerOwnerMemberId
+        ? await env.DB.prepare('SELECT balance FROM members WHERE id = ? LIMIT 1')
+            .bind(sellerOwnerMemberId)
+            .first<{ balance?: number }>()
+        : null;
+    const resellerOwnerBalance = Number(ownerRow?.balance || 0);
+
     const fallbackMethods: Array<'CORE' | 'QR_SEPAY'> = ['CORE'];
     if (evaluateSellerQrEligibility({ sepayConfig: sepayCfg || null, marketplaceConfig: mConfig }).eligible) {
       fallbackMethods.push('QR_SEPAY');
@@ -203,6 +238,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const momoElig = evaluateSellerMomoEligibility({
       momoConfig: momoCfg || null,
       marketplaceConfig: mConfig,
+      isAffiliate: hasAffiliateChildren,
+      wholesaleNeededCore: missingWholesaleTotal,
+      sellerOwnerCoreBalance: resellerOwnerBalance,
     });
 
     if (!momoElig.eligible || !momoCfg) {
@@ -273,16 +311,78 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .trim()
       .toUpperCase();
 
-    await env.DB.prepare(`
-      UPDATE seller_orders
-      SET shop_qr_group_code = ?,
-          payment_method = 'MOMO_DIRECT',
-          payment_channel = 'DIRECT_MOMO',
-          updated_at = ?
-      WHERE parent_order_id = ? AND seller_id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
-    `)
-      .bind(groupRef, nowIso, parentOrder.id, sellerId)
-      .run();
+    if (missingWholesaleTotal > 0) {
+      if (!sellerOwnerMemberId) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'MOMO_INELIGIBLE',
+            error: 'Không xác định được Ví Core chủ shop để tạm giữ vốn sỉ đơn liên kết.',
+            fallback_methods: fallbackMethods,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const reserveBatch: D1PreparedStatement[] = [
+        env.DB.prepare(`
+          SELECT CASE
+            WHEN EXISTS (SELECT 1 FROM members WHERE id = ? AND balance >= ?)
+             AND NOT EXISTS (
+               SELECT 1 FROM seller_orders
+               WHERE parent_order_id = ? AND seller_id = ? AND status != 'PENDING_PAYMENT' AND deleted_at IS NULL
+             )
+            THEN 1
+            ELSE json('{"bad_momo_reserve_invariant')
+          END
+        `).bind(sellerOwnerMemberId, missingWholesaleTotal, parentOrder.id, sellerId),
+        env.DB.prepare(`
+          UPDATE members
+          SET balance = balance - ?, updated_at = ?
+          WHERE id = ? AND balance >= ?
+        `).bind(missingWholesaleTotal, nowIso, sellerOwnerMemberId, missingWholesaleTotal),
+        env.DB.prepare(`
+          UPDATE seller_orders
+          SET shop_qr_group_code = ?,
+              payment_method = 'MOMO_DIRECT',
+              payment_channel = 'DIRECT_MOMO',
+              updated_at = ?
+          WHERE parent_order_id = ? AND seller_id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
+        `).bind(groupRef, nowIso, parentOrder.id, sellerId),
+      ];
+      for (const itemRes of affiliateReservesToAdd) {
+        reserveBatch.push(
+          env.DB.prepare(`
+            UPDATE seller_orders
+            SET affiliate_wholesale_reserved_core = ?, updated_at = ?
+            WHERE id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
+          `).bind(itemRes.totalReserve, nowIso, itemRes.childId)
+        );
+      }
+      try {
+        await env.DB.batch(reserveBatch);
+      } catch {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'AFFILIATE_WHOLESALE_RACE_CONFLICT',
+            error: 'Ví Core chủ gian hàng không đủ hạn mức ứng vốn sỉ khi chuyển sang cổng MoMo.',
+            fallback_methods: fallbackMethods,
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+    } else {
+      await env.DB.prepare(`
+        UPDATE seller_orders
+        SET shop_qr_group_code = ?,
+            payment_method = 'MOMO_DIRECT',
+            payment_channel = 'DIRECT_MOMO',
+            updated_at = ?
+        WHERE parent_order_id = ? AND seller_id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
+      `)
+        .bind(groupRef, nowIso, parentOrder.id, sellerId)
+        .run();
+    }
 
     const origin = new URL(request.url).origin;
     const rawRedirect = typeof body.redirect_url === 'string' && body.redirect_url.startsWith(origin)
@@ -303,6 +403,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     });
 
     if (!session.success || !session.payUrl) {
+      if (missingWholesaleTotal > 0 && sellerOwnerMemberId) {
+        const rbBatch: D1PreparedStatement[] = [
+          env.DB.prepare('UPDATE members SET balance = balance + ?, updated_at = ? WHERE id = ?')
+            .bind(missingWholesaleTotal, nowIso, sellerOwnerMemberId),
+        ];
+        for (const itemRes of affiliateReservesToAdd) {
+          rbBatch.push(
+            env.DB.prepare(`
+              UPDATE seller_orders
+              SET affiliate_wholesale_reserved_core = MAX(0, affiliate_wholesale_reserved_core - ?),
+                  payment_method = 'CORE',
+                  payment_channel = 'CORE',
+                  updated_at = ?
+              WHERE id = ? AND status = 'PENDING_PAYMENT'
+            `).bind(itemRes.addReserve, nowIso, itemRes.childId)
+          );
+        }
+        await env.DB.batch(rbBatch).catch(() => {});
+      }
       return new Response(
         JSON.stringify({
           success: false,

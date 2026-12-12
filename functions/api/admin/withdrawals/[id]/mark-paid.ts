@@ -86,56 +86,83 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // 1. Cập nhật trạng thái withdrawal sang PAID
     // 2. Ghi 1 dòng WITHDRAW vào seller_ledger
     // 3. Cộng withdrawn_balance_core của gian hàng
-    const ledgerId = `ledg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const ledgerId = `ledg_wdr_${withdrawalId}`;
 
-    // Đọc số dư hiện tại của seller
-    const seller = await env.DB.prepare(`
-      SELECT pending_balance_core, available_balance_core, withdrawn_balance_core
-      FROM sellers WHERE id = ? LIMIT 1
-    `).bind(item.seller_id).first<any>();
+    // Bảo vệ nguyên tử: chỉ xác nhận chi trả đúng 1 lần khi status còn trong ('PENDING', 'APPROVED')
+    try {
+      await env.DB.batch([
+        env.DB.prepare(`
+          SELECT CASE
+            WHEN EXISTS (
+              SELECT 1 FROM seller_withdrawals
+              WHERE id = ? AND status IN ('PENDING', 'APPROVED') AND deleted_at IS NULL
+            )
+            AND EXISTS (SELECT 1 FROM sellers WHERE id = ?)
+            AND NOT EXISTS (SELECT 1 FROM seller_ledger WHERE id = ?)
+            THEN 1
+            ELSE json('{"bad_withdraw_mark_paid_invariant')
+          END
+        `).bind(withdrawalId, item.seller_id, ledgerId),
 
-    const heldAfter = Number(seller?.pending_balance_core) || 0;
-    const availAfter = Number(seller?.available_balance_core) || 0;
-    const withdrawnAfter = (Number(seller?.withdrawn_balance_core) || 0) + amount;
+        // 1. Cập nhật withdrawal sang PAID có rào trạng thái
+        env.DB.prepare(`
+          UPDATE seller_withdrawals
+          SET status = 'PAID',
+              reviewed_by = ?,
+              review_note = ?,
+              updated_at = ?
+          WHERE id = ? AND status IN ('PENDING', 'APPROVED') AND deleted_at IS NULL
+        `).bind(adminName, note, nowIso, withdrawalId),
 
-    await env.DB.batch([
-      // 1. Cập nhật withdrawal
-      env.DB.prepare(`
-        UPDATE seller_withdrawals
-        SET status = 'PAID',
-            reviewed_by = ?,
-            review_note = ?,
-            updated_at = ?
-        WHERE id = ?
-      `).bind(adminName, note, nowIso, withdrawalId),
+        // 2. Cập nhật withdrawn_balance_core cho gian hàng bằng phép cộng SQL tương đối
+        env.DB.prepare(`
+          UPDATE sellers
+          SET withdrawn_balance_core = COALESCE(withdrawn_balance_core, 0) + ?, updated_at = ?
+          WHERE id = ?
+        `).bind(amount, nowIso, item.seller_id),
 
-      // 2. Ghi sổ cái WITHDRAW
-      env.DB.prepare(`
-        INSERT INTO seller_ledger (
-          id, seller_id, order_id, type, amount_core,
-          balance_held_after, balance_available_after, balance_withdrawn_after,
-          actor, reason, created_at
-        ) VALUES (?, ?, ?, 'WITHDRAW', ?, ?, ?, ?, ?, ?, ?)
-      `).bind(
-        ledgerId,
-        item.seller_id,
-        withdrawalId,
-        -amount,
-        heldAfter,
-        availAfter,
-        withdrawnAfter,
-        adminName,
-        `Xác nhận chuyển khoản ngân hàng thành công: ${amount.toLocaleString('vi-VN')} Core đến ${item.bank_name} - ${item.bank_account} (${item.bank_account_name})`,
-        nowIso
-      ),
+        // 3. Ghi sổ cái WITHDRAW đọc số dư trực tiếp sau khi cập nhật sellers
+        env.DB.prepare(`
+          INSERT INTO seller_ledger (
+            id, seller_id, order_id, type, amount_core,
+            balance_held_after, balance_available_after, balance_withdrawn_after,
+            actor, reason, created_at
+          )
+          SELECT ?, s.id, ?, 'WITHDRAW', ?,
+                 COALESCE(s.pending_balance_core, 0),
+                 COALESCE(s.available_balance_core, 0),
+                 COALESCE(s.withdrawn_balance_core, 0),
+                 ?, ?, ?
+          FROM sellers s
+          WHERE s.id = ?
+        `).bind(
+          ledgerId,
+          withdrawalId,
+          -amount,
+          adminName,
+          `Xác nhận chuyển khoản ngân hàng thành công: ${amount.toLocaleString('vi-VN')} Core đến ${item.bank_name} - ${item.bank_account} (${item.bank_account_name})`,
+          nowIso,
+          item.seller_id
+        ),
 
-      // 3. Cập nhật withdrawn_balance_core cho gian hàng
-      env.DB.prepare(`
-        UPDATE sellers
-        SET withdrawn_balance_core = withdrawn_balance_core + ?, updated_at = ?
-        WHERE id = ?
-      `).bind(amount, nowIso, item.seller_id),
-    ]);
+        env.DB.prepare(`
+          SELECT CASE
+            WHEN EXISTS (SELECT 1 FROM seller_withdrawals WHERE id = ? AND status = 'PAID')
+              AND EXISTS (SELECT 1 FROM seller_ledger WHERE id = ?)
+            THEN 1
+            ELSE json('{"bad_withdraw_mark_paid_invariant')
+          END
+        `).bind(withdrawalId, ledgerId),
+      ]);
+    } catch (batchErr: any) {
+      if (/malformed JSON/i.test(String(batchErr?.message || batchErr || ''))) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'Yêu cầu rút tiền đã được xác nhận chi trả hoặc bị từ chối đồng thời trước đó.' }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      throw batchErr;
+    }
 
     await logAdminAudit(env.DB, {
       actorName: adminName,

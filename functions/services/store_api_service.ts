@@ -1,5 +1,5 @@
 import { computeSha256, verifyMemberAuth } from './mission_service';
-import { getSigningSecret, verifyToken } from './auth_service';
+import { getSigningSecret, verifyToken, isEdgeTokenRevoked } from './auth_service';
 import { SellerRecord } from './marketplace_service';
 
 export interface SellerApiKeyRecord {
@@ -203,7 +203,13 @@ export async function verifyStoreApiAccess(
     }
 
     // Scope check: Scoped keys can never manage API keys, finance/withdraw, or staff/subaccounts
-    if (apiKey.scope !== 'FULL' && (pathname.includes('/api/seller/api-keys') || pathname.includes('/api/seller/finance') || pathname.includes('/api/seller/staff'))) {
+    if (
+      apiKey.scope !== 'FULL' &&
+      (pathname.includes('/api/seller/api-keys') ||
+        pathname.includes('/api/seller/finance') ||
+        pathname.includes('/api/seller/staff') ||
+        pathname.includes('/api/seller/subaccounts'))
+    ) {
       await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
       return {
         authorized: false,
@@ -252,6 +258,31 @@ export async function verifyStoreApiAccess(
       };
     }
 
+    const mappedKeyRole: 'OWNER' | 'MANAGE_STOCK' | 'VIEW_ORDERS' =
+      apiKey.scope === 'FULL'
+        ? 'OWNER'
+        : apiKey.scope === 'READ_ONLY'
+          ? 'VIEW_ORDERS'
+          : 'MANAGE_STOCK';
+
+    if (requiredRole === 'OWNER' && mappedKeyRole !== 'OWNER') {
+      await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
+      return {
+        authorized: false,
+        status: 403,
+        error: `Khóa API phân quyền (${apiKey.scope}) không đủ quyền Chủ gian hàng (OWNER) cho thao tác này.`,
+      };
+    }
+
+    if (requiredRole === 'MANAGE_STOCK' && mappedKeyRole === 'VIEW_ORDERS') {
+      await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
+      return {
+        authorized: false,
+        status: 403,
+        error: 'Khóa API chỉ đọc (READ_ONLY) không đủ quyền Quản lý kho (MANAGE_STOCK).',
+      };
+    }
+
     // Asynchronous usage update
     const nowIso = new Date().toISOString();
     env.DB.prepare(`
@@ -273,7 +304,7 @@ export async function verifyStoreApiAccess(
       keyId: apiKey.id,
       keyName: apiKey.name,
       scope: apiKey.scope,
-      role: apiKey.scope === 'FULL' ? 'OWNER' : 'MANAGE_STOCK',
+      role: mappedKeyRole,
     };
   }
 
@@ -379,6 +410,46 @@ export async function verifyStoreApiAccess(
       };
     }
 
+    if (
+      appAuth.scope !== 'FULL' &&
+      (pathname.includes('/api/seller/api-keys') ||
+        pathname.includes('/api/seller/finance') ||
+        pathname.includes('/api/seller/staff') ||
+        pathname.includes('/api/seller/subaccounts'))
+    ) {
+      await logStoreApiCall(env.DB, appAuth.seller_id, appAuth.id, 'THIRD_PARTY_TOKEN', pathname, method, 403, clientIp);
+      return {
+        authorized: false,
+        status: 403,
+        error: `Token ứng dụng (${appAuth.scope}) không được phép thao tác trên tài chính, nhân sự hoặc quản lý khóa API.`,
+      };
+    }
+
+    const mappedAppRole: 'OWNER' | 'MANAGE_STOCK' | 'VIEW_ORDERS' =
+      appAuth.scope === 'FULL'
+        ? 'OWNER'
+        : appAuth.scope === 'READ_ONLY'
+          ? 'VIEW_ORDERS'
+          : 'MANAGE_STOCK';
+
+    if (requiredRole === 'OWNER' && mappedAppRole !== 'OWNER') {
+      await logStoreApiCall(env.DB, appAuth.seller_id, appAuth.id, 'THIRD_PARTY_TOKEN', pathname, method, 403, clientIp);
+      return {
+        authorized: false,
+        status: 403,
+        error: `Token ứng dụng (${appAuth.scope}) không đủ quyền Chủ gian hàng (OWNER) cho thao tác này.`,
+      };
+    }
+
+    if (requiredRole === 'MANAGE_STOCK' && mappedAppRole === 'VIEW_ORDERS') {
+      await logStoreApiCall(env.DB, appAuth.seller_id, appAuth.id, 'THIRD_PARTY_TOKEN', pathname, method, 403, clientIp);
+      return {
+        authorized: false,
+        status: 403,
+        error: 'Token ứng dụng chỉ đọc (READ_ONLY) không đủ quyền Quản lý kho (MANAGE_STOCK).',
+      };
+    }
+
     // Asynchronous usage update
     const nowIso = new Date().toISOString();
     env.DB.prepare(`
@@ -399,7 +470,7 @@ export async function verifyStoreApiAccess(
       keyId: appAuth.id,
       keyName: appAuth.app_name,
       scope: appAuth.scope,
-      role: 'OWNER',
+      role: mappedAppRole,
     };
   }
 
@@ -439,6 +510,13 @@ export async function verifyStoreApiAccess(
                 authorized: false,
                 status: 401,
                 error: 'Tài khoản của bạn đã bị khóa bởi Quản trị viên.',
+              };
+            }
+            if (isEdgeTokenRevoked(bearerClean, memRow.session_revoked_at, memRow.session_token)) {
+              return {
+                authorized: false,
+                status: 401,
+                error: 'Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại.',
               };
             }
             resolvedMember = memRow;

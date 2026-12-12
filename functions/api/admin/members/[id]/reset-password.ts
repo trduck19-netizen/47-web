@@ -128,19 +128,45 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const authPepperFingerprint = await computeAuthPepperFingerprint(pepper);
     // Only the selected member ID can be updated. RETURNING confirms the
     // write in the same statement rather than reporting success for no row.
-    const member = await env.DB.prepare(`
-      UPDATE members
-      SET password_hash = ?,
-          salt = ?,
-          session_token = NULL,
-          updated_at = datetime('now')
-      WHERE id = ?
-      RETURNING id, username, display_name
-    `).bind(finalPasswordHash, finalSalt, targetId).first<{
+    const revokedAtMs = Date.now();
+    let member: {
       id: string;
       username: string;
       display_name: string | null;
-    }>();
+    } | null = null;
+    try {
+      member = await env.DB.prepare(`
+        UPDATE members
+        SET password_hash = ?,
+            salt = ?,
+            session_token = NULL,
+            session_revoked_at = ?,
+            updated_at = datetime('now')
+        WHERE id = ?
+        RETURNING id, username, display_name
+      `).bind(finalPasswordHash, finalSalt, revokedAtMs, targetId).first<{
+        id: string;
+        username: string;
+        display_name: string | null;
+      }>();
+    } catch (revErr: any) {
+      if (!String(revErr?.message || revErr || '').toLowerCase().includes('session_revoked_at')) {
+        throw revErr;
+      }
+      member = await env.DB.prepare(`
+        UPDATE members
+        SET password_hash = ?,
+            salt = ?,
+            session_token = NULL,
+            updated_at = datetime('now')
+        WHERE id = ?
+        RETURNING id, username, display_name
+      `).bind(finalPasswordHash, finalSalt, targetId).first<{
+        id: string;
+        username: string;
+        display_name: string | null;
+      }>();
+    }
 
     if (!member) {
       return new Response(

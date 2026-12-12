@@ -97,12 +97,13 @@ function createDirectSepayMockDb() {
         return row ? { ...row } : null;
       }
       if (u.includes('FROM SELLER_LEDGER') && u.includes('WHERE ID = ?')) {
+        const expectedType = boundArgs.length >= 4 ? String(boundArgs[3]) : 'RELEASE';
         const row = state.ledger.find(
           (l) =>
             l.id === boundArgs[0] ||
-            (boundArgs.length >= 3 && l.seller_id === boundArgs[1] && l.order_id === boundArgs[2] && l.type === 'RELEASE')
+            (boundArgs.length >= 3 && l.seller_id === boundArgs[1] && l.order_id === boundArgs[2] && l.type === expectedType)
         );
-        return row ? { id: row.id } : null;
+        return row ? { ...row } : null;
       }
       if (u.includes('FROM SELLERS WHERE ID = ?')) {
         const row = state.sellers.find((sel) => sel.id === boundArgs[0]);
@@ -143,6 +144,10 @@ function createDirectSepayMockDb() {
       }
       if (u.includes('FROM SELLER_ORDERS WHERE ID = ? AND SELLER_ID = ?')) {
         const ord = state.orders.find((o) => o.id === boundArgs[0] && o.seller_id === boundArgs[1]);
+        return ord ? { ...ord } : null;
+      }
+      if (u.includes('FROM SELLER_ORDERS WHERE ID = ?')) {
+        const ord = state.orders.find((o) => String(o.id).toLowerCase() === String(boundArgs[0]).toLowerCase());
         return ord ? { ...ord } : null;
       }
       if (u.includes('FROM SELLER_ORDERS WHERE (ID = ? OR ORDER_CODE = ?)')) {
@@ -402,6 +407,16 @@ function createDirectSepayMockDb() {
         }
         return { success: true, meta: { changes: 0 } };
       }
+      if (u.startsWith('UPDATE SELLERS SET PENDING_BALANCE_CORE = COALESCE(PENDING_BALANCE_CORE, 0) + ?')) {
+        const credit = Number(boundArgs[0]);
+        const sId = boundArgs[2];
+        const sel = state.sellers.find((x) => x.id === sId);
+        if (sel) {
+          sel.pending_balance_core = Number(sel.pending_balance_core || 0) + credit;
+          return { success: true, meta: { changes: 1 } };
+        }
+        return { success: true, meta: { changes: 0 } };
+      }
       if (u.startsWith('UPDATE SELLERS SET PENDING_BALANCE_CORE = COALESCE(PENDING_BALANCE_CORE, 0) - ?')) {
         const debit = Number(boundArgs[0]);
         const credit = Number(boundArgs[1]);
@@ -428,13 +443,24 @@ function createDirectSepayMockDb() {
       }
       if (u.startsWith('INSERT INTO SELLER_LEDGER')) {
         if (u.includes('SELECT ?, S.ID,')) {
-          state.ledger.push({
-            id: boundArgs[0],
-            seller_id: boundArgs[6],
-            order_id: boundArgs[1],
-            type: 'RELEASE',
-            amount_core: boundArgs[2],
-          });
+          if (u.includes("'RELEASE'") || u.includes("'FEE'") || u.includes("'REFUND'")) {
+            const typeLiteral = u.includes("'FEE'") ? 'FEE' : u.includes("'REFUND'") ? 'REFUND' : 'RELEASE';
+            state.ledger.push({
+              id: boundArgs[0],
+              seller_id: boundArgs[boundArgs.length - 1],
+              order_id: boundArgs[1],
+              type: typeLiteral,
+              amount_core: boundArgs[2],
+            });
+          } else {
+            state.ledger.push({
+              id: boundArgs[0],
+              seller_id: boundArgs[boundArgs.length - 1],
+              order_id: boundArgs[1],
+              type: boundArgs[2],
+              amount_core: boundArgs[3],
+            });
+          }
         } else {
           state.ledger.push({ id: boundArgs[0], seller_id: boundArgs[1], order_id: boundArgs[2], type: boundArgs[3], amount_core: boundArgs[4] });
         }

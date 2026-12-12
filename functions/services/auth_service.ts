@@ -161,17 +161,52 @@ export async function createSignedToken(userId: string, secret: string): Promise
   return `pine_edge_tok_${userId}_${timestamp}_${random}_${sig}`;
 }
 
+export function extractEdgeTokenIssuedAtMs(token: string): number | null {
+  if (!token || typeof token !== 'string') return null;
+  const clean = token.trim();
+  if (!clean.startsWith('pine_edge_tok_') && !clean.startsWith('wcg_edge_tok_')) return null;
+  const raw = clean.startsWith('pine_edge_tok_')
+    ? clean.slice('pine_edge_tok_'.length)
+    : clean.slice('wcg_edge_tok_'.length);
+  const parts = raw.split('_');
+  if (parts.length < 4) return null;
+  parts.pop(); // sig
+  parts.pop(); // random
+  const timestampStr = parts.pop() || '';
+  const issuedMs = parseInt(timestampStr, 36);
+  if (!Number.isFinite(issuedMs) || issuedMs <= 0) return null;
+  return issuedMs;
+}
+
+export function isEdgeTokenRevoked(
+  token: string,
+  sessionRevokedAt?: unknown,
+  activeSessionToken?: unknown
+): boolean {
+  const issuedMs = extractEdgeTokenIssuedAtMs(token);
+  if (issuedMs === null) return false;
+  if (typeof activeSessionToken === 'string' && activeSessionToken.length > 0 && token.trim() === activeSessionToken.trim()) {
+    return false;
+  }
+  if (sessionRevokedAt === null || sessionRevokedAt === undefined || sessionRevokedAt === '') {
+    return false;
+  }
+  const revokedMs = Number(sessionRevokedAt);
+  if (!Number.isFinite(revokedMs) || revokedMs <= 0) return false;
+  return issuedMs <= revokedMs;
+}
+
 export async function verifyToken(
   token: string,
   secrets: (string | undefined)[] | string
-): Promise<{ valid: boolean; userId: string | null }> {
-  if (!token || typeof token !== 'string') return { valid: false, userId: null };
+): Promise<{ valid: boolean; userId: string | null; issuedAtMs?: number | null }> {
+  if (!token || typeof token !== 'string') return { valid: false, userId: null, issuedAtMs: null };
 
   const candidateSecrets = (Array.isArray(secrets) ? secrets : [secrets])
     .filter((s): s is string => typeof s === 'string' && s.length >= 16);
 
   if (candidateSecrets.length === 0) {
-    return { valid: false, userId: null };
+    return { valid: false, userId: null, issuedAtMs: null };
   }
 
   if (token.startsWith('pine_edge_tok_') || token.startsWith('wcg_edge_tok_')) {
@@ -186,7 +221,7 @@ export async function verifyToken(
       // Verify token lifetime (max 30 days, clock skew tolerance 1 min)
       const tokenTimeMs = parseInt(timestamp, 36);
       if (isNaN(tokenTimeMs) || tokenTimeMs <= 0 || Date.now() - tokenTimeMs > 30 * 24 * 3600 * 1000 || tokenTimeMs > Date.now() + 60000) {
-        return { valid: false, userId: null };
+        return { valid: false, userId: null, issuedAtMs: null };
       }
 
       const payload = `${userId}.${timestamp}.${random}`;
@@ -200,7 +235,7 @@ export async function verifyToken(
           const expectedSig = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('').substring(0, 16);
 
           if (sig === expectedSig) {
-            return { valid: true, userId };
+            return { valid: true, userId, issuedAtMs: tokenTimeMs };
           }
         } catch {}
       }
@@ -208,7 +243,7 @@ export async function verifyToken(
   }
 
   // FAIL CLOSED: Never accept unsigned or forged tokens
-  return { valid: false, userId: null };
+  return { valid: false, userId: null, issuedAtMs: null };
 }
 
 /**
@@ -316,19 +351,26 @@ export async function verifyTemporaryAuditToken(
       const expectedSig = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('').substring(0, 20);
 
       if (sig === expectedSig) {
-        // Kiểm tra trạng thái thu hồi trong D1 nếu có kết nối DB
+        // Kiểm tra fail-closed trạng thái active & thu hồi trong D1 khi có kết nối DB
         if (db) {
           try {
             const activeData = await getSettingD1<any>(db, 'wcg_active_temp_audit_token_v1');
-            if (activeData && activeData.token === clean && activeData.isRevoked) {
+            if (!activeData || activeData.token !== clean || activeData.isRevoked) {
               return {
                 valid: false,
                 expired: false,
                 remainingSeconds: 0,
-                error: 'Khóa kiểm toán này đã bị Quản trị viên thu hồi/vô hiệu hóa.',
+                error: 'Khóa kiểm toán này đã bị Quản trị viên thu hồi hoặc không còn hiệu lực.',
               };
             }
-          } catch {}
+          } catch {
+            return {
+              valid: false,
+              expired: false,
+              remainingSeconds: 0,
+              error: 'Không thể xác thực trạng thái khóa kiểm toán trên D1.',
+            };
+          }
         }
 
         return {
@@ -449,6 +491,9 @@ export async function authenticateCaller(
           if (memberById.status === 'BANNED') {
             return { authenticated: false, member: null };
           }
+          if (isEdgeTokenRevoked(clean, memberById.session_revoked_at, memberById.session_token)) {
+            return { authenticated: false, member: null };
+          }
           return { authenticated: true, member: memberById };
         }
       }
@@ -476,7 +521,11 @@ export async function authenticateCaller(
           .prepare('SELECT * FROM members WHERE id = ? OR username = ? LIMIT 1')
           .bind(userId, userId)
           .first<any>();
-        if (memberById && memberById.status !== 'BANNED') {
+        if (
+          memberById &&
+          memberById.status !== 'BANNED' &&
+          !isEdgeTokenRevoked(clean, memberById.session_revoked_at, memberById.session_token)
+        ) {
           return { authenticated: true, member: memberById };
         }
       }

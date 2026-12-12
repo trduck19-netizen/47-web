@@ -8,7 +8,6 @@ import {
 } from '../../services/d1_service';
 import {
   decryptCode,
-  recordLedgerTransaction,
   getMarketplaceConfig,
 } from '../../services/marketplace_service';
 import {
@@ -551,38 +550,89 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           keyMissingOrFailed = true;
         }
 
-        // 1. Luôn ghi nhận dòng tiền HOLD vào sổ cái của gian hàng
-        await recordLedgerTransaction(env.DB, {
-          sellerId: matchedSellerOrder.seller_id,
-          orderId: matchedSellerOrder.id,
-          type: 'HOLD',
-          amountCore: requiredAmount,
-          actor: 'sepay_webhook',
-          reason: `Nhận thanh toán tiền thật qua QR SePay (Đơn sàn ${orderCode})${keyMissingOrFailed ? ' - Chờ giải mã thủ công do thiếu key' : ''}`,
-        });
-
         const mConfig = await getMarketplaceConfig(env.DB);
         const holdHours = mConfig.hold_hours || 168;
         const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
 
         if (keyMissingOrFailed) {
           // Trường hợp thiếu key hoặc giải mã thất bại:
-          // Đơn con chuyển sang trạng thái PENDING_PAYMENT kèm cờ pending_manual_code = 1 (§4.5).
-          // Tiền vẫn giữ trong sổ cái, không tự hoàn tiền, quản trị xử lý tay.
-          await env.DB.prepare(`
-            UPDATE seller_orders
-            SET sepay_transaction_id = ?,
-                pending_manual_code = 1,
-                updated_at = ?
-            WHERE id = ?
-          `).bind(transactionId, nowIso, matchedSellerOrder.id).run();
-
+          // Thực thi 100% nguyên tử 1 db.batch(): pre-guard -> HOLD ledger -> seller_orders pending_manual_code -> sepay_transactions -> post-guard
+          const manualLedId = `led_sepaym_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
           const manualNote = `PAID_WAITING_MANUAL_CODE: Đã nhận ${amount}đ cho đơn sàn ${orderCode}. Chưa có khóa MARKETPLACE_CODE_KEY để giải mã tự động. Tiền đã vào ngăn đang giữ, quản trị cần giao mã thủ công.`;
-          await env.DB.prepare(`
-            INSERT INTO sepay_transactions (
-              transaction_id, gateway, account_number, amount_in, transaction_content, member_id, status, note, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, 'SUCCESS', ?, datetime('now'))
-          `).bind(transactionId, gateway, accountNumber, amount, content, buyerId, manualNote).run();
+          try {
+            await env.DB.batch([
+              env.DB.prepare(`
+                SELECT CASE
+                  WHEN EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT' AND COALESCE(pending_manual_code, 0) = 0)
+                   AND NOT EXISTS (SELECT 1 FROM sepay_transactions WHERE transaction_id = ? AND status = 'SUCCESS')
+                  THEN 1
+                  ELSE json('{"bad_sepay_seller_invariant')
+                END
+              `).bind(matchedSellerOrder.id, transactionId),
+              env.DB.prepare(`
+                UPDATE sellers
+                SET pending_balance_core = COALESCE(pending_balance_core, 0) + ?, updated_at = ?
+                WHERE id = ?
+              `).bind(requiredAmount, nowIso, matchedSellerOrder.seller_id),
+              env.DB.prepare(`
+                INSERT INTO seller_ledger (
+                  id, seller_id, order_id, type, amount_core,
+                  balance_held_after, balance_available_after, balance_withdrawn_after,
+                  actor, reason, created_at
+                )
+                SELECT ?, s.id, ?, 'HOLD', ?, COALESCE(s.pending_balance_core, 0), COALESCE(s.available_balance_core, 0), COALESCE(s.withdrawn_balance_core, 0), 'sepay_webhook', ?, ?
+                FROM sellers s WHERE s.id = ?
+              `).bind(
+                manualLedId,
+                matchedSellerOrder.id,
+                requiredAmount,
+                `Nhận thanh toán tiền thật qua QR SePay (Đơn sàn ${orderCode}) - Chờ giải mã thủ công do thiếu key`,
+                nowIso,
+                matchedSellerOrder.seller_id
+              ),
+              env.DB.prepare(`
+                UPDATE seller_orders
+                SET sepay_transaction_id = ?,
+                    pending_manual_code = 1,
+                    updated_at = ?
+                WHERE id = ? AND status = 'PENDING_PAYMENT'
+              `).bind(transactionId, nowIso, matchedSellerOrder.id),
+              env.DB.prepare(`
+                INSERT INTO sepay_transactions (
+                  transaction_id, gateway, account_number, amount_in, transaction_content, member_id, status, note, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, 'SUCCESS', ?, datetime('now'))
+                ON CONFLICT(transaction_id) DO UPDATE SET
+                  status = 'SUCCESS',
+                  member_id = excluded.member_id,
+                  amount_in = excluded.amount_in,
+                  note = excluded.note
+                WHERE sepay_transactions.status != 'SUCCESS'
+              `).bind(transactionId, gateway, accountNumber, amount, content, buyerId, manualNote),
+              env.DB.prepare(`
+                SELECT CASE
+                  WHEN EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND sepay_transaction_id = ? AND pending_manual_code = 1)
+                   AND EXISTS (SELECT 1 FROM sepay_transactions WHERE transaction_id = ? AND status = 'SUCCESS')
+                  THEN 1
+                  ELSE json('{"bad_sepay_seller_invariant')
+                END
+              `).bind(matchedSellerOrder.id, transactionId, transactionId),
+            ]);
+          } catch (sellerManualErr: any) {
+            const msg = String(sellerManualErr?.message || '');
+            if (/UNIQUE|bad_sepay_seller_invariant|malformed JSON/i.test(msg)) {
+              return new Response(
+                JSON.stringify({
+                  success: true,
+                  status: 'DUPLICATE_IDEMPOTENT',
+                  message: `Giao dịch ${transactionId} hoặc đơn sàn ${orderCode} đã được xử lý trước đó.`,
+                  transactionId,
+                  orderId: matchedSellerOrder.id,
+                }),
+                { status: 200, headers: CORS_HEADERS }
+              );
+            }
+            throw sellerManualErr;
+          }
 
           // Mở 1 ngoại lệ đối soát để quản trị giao mã thủ công
           await env.DB.prepare(`
@@ -610,8 +660,51 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           );
         }
 
-        // Nếu giải mã thành công: Hoàn tất đơn con, đổi mã sang SOLD, cập nhật PAID
-        const batchStatements = [
+        // Nếu giải mã thành công: Hoàn tất đơn con nguyên tử trong 1 db.batch() gồm cả HOLD ledger, đổi mã sang SOLD, cập nhật PAID và sepay_transactions
+        const paidLedId = `led_sepay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        const successNote = isOverpaid
+          ? `OVERPAID: Đã nhận ${amount}đ (thừa ${excessAmount}đ) cho đơn sàn ${orderCode}. Đã giao mã, mở ngoại lệ để admin xử lý số tiền thừa.`
+          : `COMPLETED: Đã nhận đủ ${amount}đ cho đơn sàn ${orderCode}. Đã giao mã cho khách, tiền vào ngăn đang giữ ${holdHours}h.`;
+
+        const sellerPreConds = [
+          `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT')`,
+          `NOT EXISTS (SELECT 1 FROM sepay_transactions WHERE transaction_id = ? AND status = 'SUCCESS')`,
+        ];
+        const sellerPreBinds: any[] = [matchedSellerOrder.id, transactionId];
+        if (reservedCode?.id) {
+          sellerPreConds.push(`EXISTS (SELECT 1 FROM seller_codes WHERE id = ? AND status IN ('RESERVED', 'IN_STOCK'))`);
+          sellerPreBinds.push(reservedCode.id);
+        }
+
+        const batchStatements: D1PreparedStatement[] = [
+          env.DB.prepare(`
+            SELECT CASE
+              WHEN ${sellerPreConds.join('\n               AND ')}
+              THEN 1
+              ELSE json('{"bad_sepay_seller_invariant')
+            END
+          `).bind(...sellerPreBinds),
+          env.DB.prepare(`
+            UPDATE sellers
+            SET pending_balance_core = COALESCE(pending_balance_core, 0) + ?, updated_at = ?
+            WHERE id = ?
+          `).bind(requiredAmount, nowIso, matchedSellerOrder.seller_id),
+          env.DB.prepare(`
+            INSERT INTO seller_ledger (
+              id, seller_id, order_id, type, amount_core,
+              balance_held_after, balance_available_after, balance_withdrawn_after,
+              actor, reason, created_at
+            )
+            SELECT ?, s.id, ?, 'HOLD', ?, COALESCE(s.pending_balance_core, 0), COALESCE(s.available_balance_core, 0), COALESCE(s.withdrawn_balance_core, 0), 'sepay_webhook', ?, ?
+            FROM sellers s WHERE s.id = ?
+          `).bind(
+            paidLedId,
+            matchedSellerOrder.id,
+            requiredAmount,
+            `Nhận thanh toán tiền thật qua QR SePay (Đơn sàn ${orderCode})`,
+            nowIso,
+            matchedSellerOrder.seller_id
+          ),
           env.DB.prepare(`
             UPDATE seller_orders
             SET status = 'PAID',
@@ -621,7 +714,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 payment_method = 'QR_SEPAY',
                 hold_until = ?,
                 updated_at = ?
-            WHERE id = ?
+            WHERE id = ? AND status = 'PENDING_PAYMENT'
           `).bind(
             reservedCode?.id || matchedSellerOrder.code_id,
             plainDeliveredCode,
@@ -640,23 +733,51 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                   order_id = ?,
                   sold_at = ?,
                   updated_at = ?
-              WHERE id = ?
+              WHERE id = ? AND status IN ('RESERVED', 'IN_STOCK')
             `).bind(matchedSellerOrder.id, nowIso, nowIso, reservedCode.id)
           );
         }
 
-        await env.DB.batch(batchStatements);
+        batchStatements.push(
+          env.DB.prepare(`
+            INSERT INTO sepay_transactions (
+              transaction_id, gateway, account_number, amount_in, transaction_content, member_id, status, note, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, 'SUCCESS', ?, datetime('now'))
+            ON CONFLICT(transaction_id) DO UPDATE SET
+              status = 'SUCCESS',
+              member_id = excluded.member_id,
+              amount_in = excluded.amount_in,
+              note = excluded.note
+            WHERE sepay_transactions.status != 'SUCCESS'
+          `).bind(transactionId, gateway, accountNumber, amount, content, buyerId, successNote),
+          env.DB.prepare(`
+            SELECT CASE
+              WHEN EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PAID' AND sepay_transaction_id = ?)
+               AND EXISTS (SELECT 1 FROM sepay_transactions WHERE transaction_id = ? AND status = 'SUCCESS')
+              THEN 1
+              ELSE json('{"bad_sepay_seller_invariant')
+            END
+          `).bind(matchedSellerOrder.id, transactionId, transactionId)
+        );
 
-        // Ghi transaction SePay
-        const successNote = isOverpaid
-          ? `OVERPAID: Đã nhận ${amount}đ (thừa ${excessAmount}đ) cho đơn sàn ${orderCode}. Đã giao mã, mở ngoại lệ để admin xử lý số tiền thừa.`
-          : `COMPLETED: Đã nhận đủ ${amount}đ cho đơn sàn ${orderCode}. Đã giao mã cho khách, tiền vào ngăn đang giữ ${holdHours}h.`;
-
-        await env.DB.prepare(`
-          INSERT INTO sepay_transactions (
-            transaction_id, gateway, account_number, amount_in, transaction_content, member_id, status, note, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, 'SUCCESS', ?, datetime('now'))
-        `).bind(transactionId, gateway, accountNumber, amount, content, buyerId, successNote).run();
+        try {
+          await env.DB.batch(batchStatements);
+        } catch (sellerPaidErr: any) {
+          const msg = String(sellerPaidErr?.message || '');
+          if (/UNIQUE|bad_sepay_seller_invariant|malformed JSON/i.test(msg)) {
+            return new Response(
+              JSON.stringify({
+                success: true,
+                status: 'DUPLICATE_IDEMPOTENT',
+                message: `Giao dịch ${transactionId} hoặc đơn sàn ${orderCode} đã được xử lý trước đó.`,
+                transactionId,
+                orderId: matchedSellerOrder.id,
+              }),
+              { status: 200, headers: CORS_HEADERS }
+            );
+          }
+          throw sellerPaidErr;
+        }
 
         // Nếu thừa tiền, mở ngoại lệ đối soát để admin xử lý số tiền thừa (§5 tình huống 3)
         if (isOverpaid) {
@@ -898,30 +1019,37 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // 6. Tính toán số tiền quy đổi (1 VND = 1 Core hoặc theo tỷ lệ cấu hình admin)
     const creditedCore = Math.round(amount * autoCreditRatio);
     const txId = `TX-DEP-${transactionId}`;
-    const balanceBefore = Math.max(0, Number(matchedMember.balance) || 0);
-    const balanceAfter = balanceBefore + creditedCore;
+    const manualOverrideTxId = `TX-MANUAL-${transactionId}`;
 
-    // 7. Thực thi ACID Transaction Batch trên Cloudflare D1
+    // 7. Thực thi ACID Transaction Batch chuẩn fail-closed trên Cloudflare D1 (giống admin/sepay-credit.ts)
     try {
-      const existingTx = await env.DB.prepare(
-        "SELECT id FROM sepay_transactions WHERE transaction_id = ? LIMIT 1"
-      ).bind(transactionId).first<any>();
+      const stmtGuard = env.DB.prepare(`
+        SELECT CASE
+          WHEN NOT EXISTS (SELECT 1 FROM sepay_transactions WHERE transaction_id = ? AND status = 'SUCCESS')
+           AND NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE id IN (?, ?))
+          THEN 1
+          ELSE json('{"bad_sepay_dup_invariant')
+        END
+      `).bind(transactionId, txId, manualOverrideTxId);
 
-      const stmt1 = existingTx
-        ? env.DB.prepare(`
-            UPDATE sepay_transactions
-            SET status = 'SUCCESS', member_id = ?, amount_in = ?, transaction_content = ?, gateway = ?, account_number = ?, note = NULL
-            WHERE transaction_id = ? AND status != 'SUCCESS'
-          `).bind(matchedMember.id, amount, content, gateway, accountNumber, transactionId)
-        : env.DB.prepare(`
-            INSERT INTO sepay_transactions (
-              transaction_id, gateway, account_number, amount_in, transaction_content, member_id, status, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, 'SUCCESS', datetime('now'))
-          `).bind(transactionId, gateway, accountNumber, amount, content, matchedMember.id);
+      const stmt1 = env.DB.prepare(`
+        INSERT INTO sepay_transactions (
+          transaction_id, gateway, account_number, amount_in, transaction_content, member_id, status, note, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 'SUCCESS', NULL, datetime('now'))
+        ON CONFLICT(transaction_id) DO UPDATE SET
+          status = 'SUCCESS',
+          member_id = excluded.member_id,
+          amount_in = excluded.amount_in,
+          transaction_content = excluded.transaction_content,
+          gateway = excluded.gateway,
+          account_number = excluded.account_number,
+          note = NULL
+        WHERE sepay_transactions.status != 'SUCCESS'
+      `).bind(transactionId, gateway, accountNumber, amount, content, matchedMember.id);
 
       const stmt2 = env.DB.prepare(`
         UPDATE members
-        SET balance = balance + ?
+        SET balance = COALESCE(balance, 0) + ?
         WHERE id = ?
       `).bind(creditedCore, matchedMember.id);
 
@@ -929,18 +1057,29 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         INSERT INTO wallet_transactions (
           id, member_id, member_email, type, amount,
           balance_before, balance_after, description, status, order_id, created_at
-        ) VALUES (?, ?, ?, 'DEPOSIT', ?, ?, ?, ?, 'COMPLETED', NULL, datetime('now'))
+        )
+        SELECT ?, m.id, ?, 'DEPOSIT', ?, COALESCE(m.balance, 0) - ?, COALESCE(m.balance, 0), ?, 'COMPLETED', NULL, datetime('now')
+        FROM members m
+        WHERE m.id = ?
       `).bind(
         txId,
-        matchedMember.id,
         matchedMember.email || `${matchedMember.id}@member.pine-mall.internal`,
         creditedCore,
-        balanceBefore,
-        balanceAfter,
-        `Nạp tiền tự động SePay #${transactionId}`
+        creditedCore,
+        `Nạp tiền tự động SePay #${transactionId}`,
+        matchedMember.id
       );
 
-      await env.DB.batch([stmt1, stmt2, stmt3]);
+      const stmtPostGuard = env.DB.prepare(`
+        SELECT CASE
+          WHEN EXISTS (SELECT 1 FROM sepay_transactions WHERE transaction_id = ? AND status = 'SUCCESS')
+           AND EXISTS (SELECT 1 FROM wallet_transactions WHERE id = ?)
+          THEN 1
+          ELSE json('{"bad_sepay_dup_invariant')
+        END
+      `).bind(transactionId, txId);
+
+      await env.DB.batch([stmtGuard, stmt1, stmt2, stmt3, stmtPostGuard]);
 
       // Lấy số dư mới sau khi cộng
       const updatedMem = await env.DB.prepare('SELECT balance FROM members WHERE id = ?').bind(matchedMember.id).first<any>();
@@ -963,10 +1102,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     } catch (batchErr: any) {
       const msg = batchErr?.message || String(batchErr);
 
-      // Bắt chính xác mã lỗi UNIQUE constraint để đảm bảo Idempotency chuẩn cấp sản xuất
+      // Bắt chính xác mã lỗi UNIQUE constraint hoặc invariant để đảm bảo Idempotency chuẩn cấp sản xuất
       if (
-        msg.includes('UNIQUE constraint failed: sepay_transactions.transaction_id') ||
-        msg.includes('SQLITE_CONSTRAINT_UNIQUE') ||
+        /bad_sepay_dup_invariant|malformed JSON|SQLITE_CONSTRAINT_UNIQUE|UNIQUE constraint failed: sepay_transactions\.transaction_id|UNIQUE constraint failed: wallet_transactions\.id/i.test(msg) ||
         (msg.includes('UNIQUE') && msg.includes('sepay_transactions'))
       ) {
         return new Response(

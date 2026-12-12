@@ -251,6 +251,7 @@ CREATE TABLE IF NOT EXISTS members (
   admin_scopes TEXT NOT NULL DEFAULT '',
   trust_score INTEGER NOT NULL DEFAULT 70,
   trust_updated_at TEXT NOT NULL DEFAULT '',
+  session_revoked_at INTEGER DEFAULT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -3099,6 +3100,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         total_spent INTEGER NOT NULL DEFAULT 0 CHECK (total_spent >= 0),
         status TEXT NOT NULL DEFAULT 'ACTIVE',
         session_token TEXT,
+        session_revoked_at INTEGER DEFAULT NULL,
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
     `).run().catch(() => {});
@@ -3206,6 +3208,9 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
   } catch {}
   try {
     await db.prepare('ALTER TABLE members ADD COLUMN session_token TEXT;').run().catch(() => {});
+  } catch {}
+  try {
+    await db.prepare('ALTER TABLE members ADD COLUMN session_revoked_at INTEGER DEFAULT NULL;').run().catch(() => {});
   } catch {}
   try {
     await db.prepare('ALTER TABLE members ADD COLUMN last_login TEXT;').run().catch(() => {});
@@ -7671,27 +7676,32 @@ export async function syncMembersToD1(db: D1Database, members: any[]): Promise<v
     const stmts: D1PreparedStatement[] = [];
     for (const m of slice) {
       if (!m || !m.id) continue;
-      const role = ['MEMBER', 'VIP', 'ADMIN', 'SUPER_ADMIN'].includes(String(m.role || '').toUpperCase())
+      const rawRole = ['MEMBER', 'VIP', 'ADMIN', 'SUPER_ADMIN'].includes(String(m.role || '').toUpperCase())
         ? String(m.role).toUpperCase()
         : 'MEMBER';
+      // Sync snapshot must NEVER elevate/inject privileged ADMIN or SUPER_ADMIN roles on new inserts,
+      // overwrite privileged DB roles on conflict, unban BANNED accounts, or restore session tokens.
+      const safeInsertRole = rawRole === 'VIP' ? 'VIP' : 'MEMBER';
       const balance = Math.max(0, Number(m.balance) || 0);
       const totalSpent = Math.max(0, Number(m.totalSpent || m.total_spent || 0));
       const status = m.status === 'BANNED' ? 'BANNED' : 'ACTIVE';
       const displayName = m.displayName || m.username || m.id;
       const fullName = m.fullName || m.full_name || displayName;
-      // Snapshot synchronization must never overwrite stored credentials or
-      // bring back a session revoked by an authentication endpoint.
       stmts.push(
         db.prepare(`
           INSERT INTO members (id, username, display_name, full_name, email, phone, role, balance, total_spent, status, salt, password_hash, session_token, last_login, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)
           ON CONFLICT(id) DO UPDATE SET
             username = excluded.username,
             display_name = excluded.display_name,
             full_name = excluded.full_name,
             email = excluded.email,
             phone = excluded.phone,
-            role = excluded.role,
+            role = CASE
+              WHEN UPPER(members.role) IN ('ADMIN', 'SUPER_ADMIN') OR UPPER(?) IN ('ADMIN', 'SUPER_ADMIN')
+              THEN members.role
+              ELSE excluded.role
+            END,
             balance = CASE 
               WHEN (SELECT COUNT(*) FROM wallet_transactions WHERE member_id = members.id) > 0 
               THEN members.balance 
@@ -7702,7 +7712,10 @@ export async function syncMembersToD1(db: D1Database, members: any[]): Promise<v
               THEN members.total_spent 
               ELSE excluded.total_spent 
             END,
-            status = excluded.status,
+            status = CASE
+              WHEN members.status = 'BANNED' THEN 'BANNED'
+              ELSE excluded.status
+            END,
             last_login = COALESCE(excluded.last_login, members.last_login)
         `).bind(
           m.id,
@@ -7711,15 +7724,15 @@ export async function syncMembersToD1(db: D1Database, members: any[]): Promise<v
           fullName,
           m.email || `${m.id}@member.pine-mall.internal`,
           m.phone || '',
-          role,
+          safeInsertRole,
           balance,
           totalSpent,
           status,
           m.salt || '',
           m.passwordHash || m.password_hash || '',
-          m.sessionToken || m.session_token || null,
           m.lastLogin || m.last_login || null,
-          m.createdAt || m.created_at || new Date().toISOString()
+          m.createdAt || m.created_at || new Date().toISOString(),
+          rawRole
         )
       );
     }
@@ -9183,7 +9196,7 @@ export async function getEscalatingPriceD1(db: D1Database, product: any): Promis
     SELECT COUNT(*) as cnt
     FROM orders
     WHERE product_id = ?
-      AND status = 'COMPLETED'
+      AND UPPER(COALESCE(status, '')) IN ('PENDING', 'PENDING_PAYMENT', 'PAID', 'HOLDING', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'REPORTED', 'DISPUTED')
       AND created_at > (
         SELECT COALESCE(MAX(reset_at), '1970-01-01T00:00:00.000Z')
         FROM escalating_price_resets

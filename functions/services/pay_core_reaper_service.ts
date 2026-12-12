@@ -151,7 +151,8 @@ async function ensureHoldLedgersForParentOwned(
 ): Promise<{ ok: boolean; lostLease?: boolean }> {
   try {
     for (const co of childOrders) {
-      if (Number(co.seller_receive_core || 0) <= 0) continue;
+      if (Number(co.price_core || 0) <= 0) continue;
+      if (['DIRECT_SEPAY', 'DIRECT_MOMO'].includes(String(co.payment_channel || '').toUpperCase())) continue;
       // Verify we still hold the lease before writing each HOLD ledger
       const owned = await db
         .prepare("SELECT id FROM seller_core_payment_attempts WHERE id = ? AND lease_owner_token = ? AND status IN ('FULFILLED', 'DEBITED', 'COMPENSATING') LIMIT 1")
@@ -170,7 +171,7 @@ async function ensureHoldLedgersForParentOwned(
         sellerId: String(co.seller_id),
         orderId: String(co.id),
         type: 'HOLD',
-        amountCore: Number(co.seller_receive_core || 0),
+        amountCore: Number(co.price_core || 0),
         actor: 'PAY_CORE_REAPER',
         reason: `Reaper đối soát HOLD đơn hàng ${co.order_code || co.id}`,
       });
@@ -234,6 +235,15 @@ export async function reapOrphanPayCoreAndSoldCodes(
     }
 
     const walletTxCols = await getTableColumnsSafe(db, 'wallet_transactions');
+    const sellerOrderCols = await getTableColumnsSafe(db, 'seller_orders');
+    const childOrderColsSql = [
+      'id',
+      'seller_id',
+      'order_code',
+      'status',
+      sellerOrderCols.has('price_core') ? 'price_core' : '0 AS price_core',
+      sellerOrderCols.has('payment_channel') ? 'payment_channel' : "'CORE' AS payment_channel",
+    ].join(', ');
 
     // =========================================================================
     // PHASE 1: Stale `seller_core_payment_attempts` past `lease_expires_at`
@@ -321,7 +331,7 @@ export async function reapOrphanPayCoreAndSoldCodes(
         }
 
         const childRes = await db
-          .prepare('SELECT id, seller_id, order_code, status, seller_receive_core FROM seller_orders WHERE parent_order_id = ?')
+          .prepare(`SELECT ${childOrderColsSql} FROM seller_orders WHERE parent_order_id = ?`)
           .bind(parentOrderId)
           .all<any>();
         const childOrders = childRes.results || [];
@@ -339,10 +349,14 @@ export async function reapOrphanPayCoreAndSoldCodes(
         }
 
         // Branch C: DEBITED or COMPENSATING (already claimed as status='COMPENSATING', lease_owner_token=ownerToken)
-        // Re-check whether child orders actually committed PAID before compensating!
+        // Re-check whether child orders actually committed PAID/PROCESSING/SHIPPING/REPORTED/DISPUTED before compensating!
         const allPaid =
           childOrders.length > 0 &&
-          childOrders.every((co: any) => co.status === 'PAID' || co.status === 'DELIVERED' || co.status === 'COMPLETED');
+          childOrders.every((co: any) =>
+            ['PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'REPORTED', 'DISPUTED'].includes(
+              String(co.status || '').toUpperCase()
+            )
+          );
         if (allPaid) {
           await db
             .prepare(

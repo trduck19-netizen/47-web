@@ -213,6 +213,23 @@ function createMockDb(seed?: Partial<MockState>) {
       s.updated_at = updatedAt;
       return { rows: [], changes: 1 };
     }
+    if (sql.startsWith('UPDATE sellers SET pending_balance_core = COALESCE(pending_balance_core, 0) - ?')) {
+      const [debit, credit, updatedAt, sellerId, minPending] = args;
+      const s = state.sellers.get(sellerId);
+      if (!s || (Number(s.pending_balance_core) || 0) < Number(minPending)) return { rows: [], changes: 0 };
+      s.pending_balance_core = (Number(s.pending_balance_core) || 0) - Number(debit);
+      s.available_balance_core = (Number(s.available_balance_core) || 0) + Number(credit);
+      s.updated_at = updatedAt;
+      return { rows: [], changes: 1 };
+    }
+    if (sql.startsWith('UPDATE sellers SET available_balance_core = COALESCE(available_balance_core, 0) - ?')) {
+      const [fee, updatedAt, sellerId, minAvail] = args;
+      const s = state.sellers.get(sellerId);
+      if (!s || (Number(s.available_balance_core) || 0) < Number(minAvail)) return { rows: [], changes: 0 };
+      s.available_balance_core = (Number(s.available_balance_core) || 0) - Number(fee);
+      s.updated_at = updatedAt;
+      return { rows: [], changes: 1 };
+    }
 
     // seller_products queries
     if (sql.includes('FROM seller_products sp JOIN sellers s ON sp.seller_id = s.id WHERE sp.id = ?')) {
@@ -954,7 +971,16 @@ function createMockDb(seed?: Partial<MockState>) {
       return { rows: [], changes: 1 };
     }
     if (sql.startsWith('INSERT INTO seller_ledger')) {
-      if (sql.includes("'HOLD'")) {
+      if (sql.includes('SELECT ?, s.id,')) {
+        const type = sql.includes("'FEE'") ? 'FEE' : sql.includes("'RELEASE'") ? 'RELEASE' : 'HOLD';
+        const hasActorArg = sql.includes("'platform_fee'") ? false : true;
+        const id = args[0];
+        const order_id = args[1];
+        const amount_core = args[2];
+        const reason = hasActorArg ? args[4] : args[3];
+        const seller_id = args[args.length - 1];
+        state.ledger.push({ id, seller_id, order_id, type, amount_core, reason });
+      } else if (sql.includes("'HOLD'")) {
         state.ledger.push({ id: args[0], seller_id: args[1], order_id: args[2], type: 'HOLD', amount_core: args[3], reason: args[8] });
       } else {
         state.ledger.push({ id: args[0], seller_id: args[1], order_id: args[2], type: args[3], amount_core: args[4], reason: args[9] });

@@ -7,7 +7,7 @@ import {
   isMemberEmailVerified,
   getEscalatingPriceD1,
 } from '../../services/d1_service';
-import { authenticateCaller, verifyToken } from '../../services/auth_service';
+import { authenticateCaller, verifyToken, isEdgeTokenRevoked } from '../../services/auth_service';
 import {
   extractUserAiKeyFromRequest,
   enforceUserApiPaymentGuard,
@@ -16,6 +16,7 @@ import { getBrandIdentity } from '../../services/brand_service';
 import {
   validatePlatformVoucher,
   claimPlatformVoucherSlot,
+  releasePlatformVoucherSlot,
   recordPlatformVoucherSubsidy,
 } from '../../services/voucher_helper';
 import { resolveServerEnforcedShippingFee } from '../../services/shipping_carrier_service';
@@ -197,6 +198,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         member = await env.DB.prepare(
           'SELECT * FROM members WHERE id = ? OR username = ? OR email = ? LIMIT 1'
         ).bind(tokenUserId, tokenUserId, tokenUserId).first<any>();
+        if (member && isEdgeTokenRevoked(token, member.session_revoked_at, member.session_token)) {
+          member = null;
+        }
       }
     }
 
@@ -273,6 +277,45 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const reqQrVariantId = body?.variantId || body?.variant_id || body?.variantInfo?.id || null;
+    const reqQrVariantName = body?.variantName || body?.variant_name || body?.variantInfo?.name || '';
+    const qrVariantsRes = await env.DB
+      .prepare('SELECT id, variant_name, price, stock_quantity FROM product_variants WHERE product_id = ? AND is_active = 1')
+      .bind(product.id)
+      .all<any>()
+      .catch(() => ({ results: [] }));
+    const qrActiveVariants = qrVariantsRes?.results || [];
+    if (qrActiveVariants.length > 0) {
+      const cleanVarId = String(reqQrVariantId || '').trim();
+      const cleanVarName = String(reqQrVariantName || '').trim();
+      const matchedVariant = qrActiveVariants.find(
+        (v: any) =>
+          (cleanVarId && String(v.id) === cleanVarId) ||
+          (cleanVarName && String(v.variant_name || '').trim() === cleanVarName)
+      );
+      if (!matchedVariant) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'INVALID_VARIANT',
+            message: 'Vui lòng chọn phân loại sản phẩm (biến thể) hợp lệ.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      if (Number(matchedVariant.stock_quantity || 0) < qty) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'VARIANT_OUT_OF_STOCK',
+            message: `Phân loại "${matchedVariant.variant_name}" hiện không đủ số lượng tồn kho.`,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      product = { ...product, current_price: Number(matchedVariant.price) };
+    }
+
     // 3. Tính toán giá sản phẩm chuẩn xác từ máy chủ (Server-Authoritative Price Engine)
     const isEscalating = String(product.sale_mode || '').toLowerCase() === 'escalating';
 
@@ -335,7 +378,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const campaignConfig = await getFirstPurchaseConfigD1(env.DB);
       const pkgOffer = getProductFirstPurchaseOffer(product, campaignConfig);
 
-      if (pkgOffer.enabled) {
+      if (
+        pkgOffer.enabled &&
+        (pkgOffer.max_original_price === null || regularUnitPrice <= pkgOffer.max_original_price)
+      ) {
         const isExcluded = isProductExcludedFromFirstPurchase(product, campaignConfig.excluded_products);
         let emailVerifiedOk = true;
         if (campaignConfig.require_verified_email) {
@@ -343,11 +389,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         }
 
         if (!isExcluded && emailVerifiedOk) {
-          // Kiểm tra xem thành viên đã từng mua gói này hay chưa
+          // Kiểm tra xem thành viên đã từng mua/giữ suất gói này hay chưa
           const priorCount = await env.DB.prepare(`
             SELECT COUNT(*) as count FROM orders 
             WHERE (member_id = ? OR buyer_email = ?) 
-              AND product_id = ? AND status = 'COMPLETED'
+              AND product_id = ?
+              AND UPPER(COALESCE(status, '')) IN ('PENDING', 'PENDING_PAYMENT', 'PAID', 'HOLDING', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'REPORTED', 'DISPUTED')
               AND created_at > (
                 SELECT COALESCE(MAX(reset_at), '1970-01-01T00:00:00.000Z') 
                 FROM first_purchase_resets 
@@ -378,29 +425,46 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     let appliedVoucherCode: string | null = null;
     let appliedVoucherDiscount = 0;
     if (effectiveVoucherCode) {
-      try {
-        const vCheck = await validatePlatformVoucher(env.DB, {
-          code: effectiveVoucherCode,
-          memberId: member.id,
-          grossAmountCore: originalPriceTotal,
-          isPhysical: String(product.product_type || '').toLowerCase() === 'physical',
-          productCategory: product.category || product.category_label || null,
-        });
+      if (isEscalating || discountAmount > 0) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'VOUCHER_STACKING_NOT_ALLOWED',
+            message: 'Không thể áp dụng đồng thời mã giảm giá sàn cho sản phẩm Nâng Giá hoặc Mua Lần Đầu.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const vCheck = await validatePlatformVoucher(env.DB, {
+        code: effectiveVoucherCode,
+        memberId: member.id,
+        grossAmountCore: originalPriceTotal,
+        isPhysical: String(product.product_type || '').toLowerCase() === 'physical',
+        productCategory: product.category || product.category_label || null,
+      });
 
-        if (vCheck.valid && vCheck.voucher && vCheck.discountCore > 0) {
-          const cappedDiscount = Math.min(vCheck.discountCore, Math.max(0, finalTotalAmount - 2000));
-          if (cappedDiscount > 0) {
-            discountAmount += cappedDiscount;
-            finalTotalAmount = Math.max(2000, finalTotalAmount - cappedDiscount);
-            pricePaidTotal = finalTotalAmount;
-            discountType = `voucher:${vCheck.voucher.code}`;
-            appliedPlatformVoucher = vCheck.voucher;
-            appliedVoucherCode = vCheck.voucher.code;
-            appliedVoucherDiscount = cappedDiscount;
-          }
+      if (!vCheck.valid || !vCheck.voucher) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'INVALID_VOUCHER',
+            message: vCheck.error || `Mã giảm giá "${effectiveVoucherCode}" không hợp lệ.`,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+
+      if (vCheck.discountCore > 0) {
+        const cappedDiscount = Math.min(vCheck.discountCore, Math.max(0, finalTotalAmount - 2000));
+        if (cappedDiscount > 0) {
+          discountAmount += cappedDiscount;
+          finalTotalAmount = Math.max(2000, finalTotalAmount - cappedDiscount);
+          pricePaidTotal = finalTotalAmount;
+          discountType = `voucher:${vCheck.voucher.code}`;
+          appliedPlatformVoucher = vCheck.voucher;
+          appliedVoucherCode = vCheck.voucher.code;
+          appliedVoucherDiscount = cappedDiscount;
         }
-      } catch (e) {
-        console.warn('[Voucher application warning]', e);
       }
     }
 
@@ -528,37 +592,79 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 6. Khởi tạo mã đơn hàng duy nhất và tạo đơn chờ thanh toán trong D1
+    // 6. Khởi tạo mã đơn hàng duy nhất, giữ slot voucher trước khi tạo đơn, và tạo đơn chờ thanh toán trong D1
     const orderId = `ORD-QR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
 
-    const qrResult = await createQrOrderD1(env.DB, {
-      orderId,
-      userId: member.id,
-      buyerEmail: member.email,
-      productId: product.id,
-      productTitle: product.title,
-      quantity: qty,
-      unitPrice: effectiveUnitPrice,
-      totalAmount: finalTotalAmount,
-      expiryMinutes: qrOrderExpiryMinutes,
-      idempotencyKey: idempotencyKey || undefined,
-      originalPrice: originalPriceTotal,
-      pricePaid: pricePaidTotal,
-      discountType,
-      discountAmount,
-      priceRule,
-      customerName: isPhysicalQrOrder ? qrShipName : (member.display_name || member.username || 'Khách hàng'),
-      customerPhone: isPhysicalQrOrder ? qrShipPhone : (member.phone || ''),
-      voucherCode: effectiveVoucherCode || undefined,
-      productType: isPhysicalQrOrder ? 'physical' : 'digital',
-      shippingFee: qrShippingFee,
-      shippingCarrier: isPhysicalQrOrder ? resolvedQrShippingCarrier : null,
-      shippingAddress: isPhysicalQrOrder ? qrShipAddress : null,
-      shippingNotes: isPhysicalQrOrder ? qrShipNote : null,
-      variantId: body?.variantId || body?.variant_id || body?.variantInfo?.id || null,
-    });
+    let claimedQrVoucher = false;
+    if (appliedPlatformVoucher && appliedVoucherCode && appliedVoucherDiscount > 0) {
+      const claimRes = await claimPlatformVoucherSlot(env.DB, {
+        voucherId: appliedPlatformVoucher.id,
+        code: appliedVoucherCode,
+        orderId,
+        memberId: member.id,
+        discountAmount: appliedVoucherDiscount,
+        perUserLimit: Number(appliedPlatformVoucher.per_user_limit || 1),
+      });
+      if (!claimRes.ok) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'VOUCHER_CLAIM_CONFLICT',
+            message: claimRes.error || 'Không thể giữ lượt sử dụng mã giảm giá sàn.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      claimedQrVoucher = true;
+    }
+
+    let qrResult: any;
+    try {
+      qrResult = await createQrOrderD1(env.DB, {
+        orderId,
+        userId: member.id,
+        buyerEmail: member.email,
+        productId: product.id,
+        productTitle: product.title,
+        quantity: qty,
+        unitPrice: effectiveUnitPrice,
+        totalAmount: finalTotalAmount,
+        expiryMinutes: qrOrderExpiryMinutes,
+        idempotencyKey: idempotencyKey || undefined,
+        originalPrice: originalPriceTotal,
+        pricePaid: pricePaidTotal,
+        discountType,
+        discountAmount,
+        priceRule,
+        customerName: isPhysicalQrOrder ? qrShipName : (member.display_name || member.username || 'Khách hàng'),
+        customerPhone: isPhysicalQrOrder ? qrShipPhone : (member.phone || ''),
+        voucherCode: effectiveVoucherCode || undefined,
+        productType: isPhysicalQrOrder ? 'physical' : 'digital',
+        shippingFee: qrShippingFee,
+        shippingCarrier: isPhysicalQrOrder ? resolvedQrShippingCarrier : null,
+        shippingAddress: isPhysicalQrOrder ? qrShipAddress : null,
+        shippingNotes: isPhysicalQrOrder ? qrShipNote : null,
+        variantId: reqQrVariantId ? String(reqQrVariantId) : null,
+      });
+    } catch (qrErr) {
+      if (claimedQrVoucher && appliedPlatformVoucher && appliedVoucherCode) {
+        await releasePlatformVoucherSlot(env.DB, {
+          orderId,
+          voucherId: appliedPlatformVoucher.id,
+          code: appliedVoucherCode,
+        });
+      }
+      throw qrErr;
+    }
 
     if (!qrResult.success) {
+      if (claimedQrVoucher && appliedPlatformVoucher && appliedVoucherCode) {
+        await releasePlatformVoucherSlot(env.DB, {
+          orderId,
+          voucherId: appliedPlatformVoucher.id,
+          code: appliedVoucherCode,
+        });
+      }
       return new Response(
         JSON.stringify({
           success: false,
@@ -569,30 +675,30 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Ghi nhận trừ lượt dùng Mã Sàn + sổ cái trợ giá Sàn trong D1 nếu có áp dụng
+    // Ghi nhận sổ cái trợ giá Sàn trong D1 nếu có áp dụng (slot đã claim trước khi tạo đơn)
     if (appliedPlatformVoucher && appliedVoucherCode && appliedVoucherDiscount > 0) {
-      try {
-        await claimPlatformVoucherSlot(env.DB, {
+      if ((qrResult as any).isIdempotentReplay) {
+        await releasePlatformVoucherSlot(env.DB, {
+          orderId,
           voucherId: appliedPlatformVoucher.id,
           code: appliedVoucherCode,
-          orderId,
-          memberId: member.id,
-          discountAmount: appliedVoucherDiscount,
-          perUserLimit: Number(appliedPlatformVoucher.per_user_limit || 1),
         });
-        await recordPlatformVoucherSubsidy(env.DB, {
-          voucherId: appliedPlatformVoucher.id,
-          voucherCode: appliedVoucherCode,
-          orderId,
-          orderTable: 'orders',
-          buyerMemberId: member.id,
-          platformDiscountCore: appliedVoucherDiscount,
-          grossAmountCore: originalPriceTotal,
-          netAmountCore: finalTotalAmount,
-          note: `Trợ giá Mã Sàn ${appliedVoucherCode} (QR Sàn) cho đơn ${orderId}`,
-        });
-      } catch (e) {
-        console.warn('[Voucher redemption error]', e);
+      } else {
+        try {
+          await recordPlatformVoucherSubsidy(env.DB, {
+            voucherId: appliedPlatformVoucher.id,
+            voucherCode: appliedVoucherCode,
+            orderId,
+            orderTable: 'orders',
+            buyerMemberId: member.id,
+            platformDiscountCore: appliedVoucherDiscount,
+            grossAmountCore: originalPriceTotal,
+            netAmountCore: finalTotalAmount,
+            note: `Trợ giá Mã Sàn ${appliedVoucherCode} (QR Sàn) cho đơn ${orderId}`,
+          });
+        } catch (e) {
+          console.warn('[Voucher redemption error]', e);
+        }
       }
     }
 
