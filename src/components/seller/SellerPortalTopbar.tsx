@@ -37,6 +37,8 @@ interface SellerPortalTopbarProps {
   subRole: SellerSubRole;
   sepaySummary: SellerSepayTopbarSummary | null;
   momoActive?: boolean;
+  cryptoActive?: boolean;
+  alipayActive?: boolean;
   platformWalletEnabled?: boolean;
   palette: ThemePresetPalette;
   isDarkMode: boolean;
@@ -56,6 +58,8 @@ export const SellerPortalTopbar: React.FC<SellerPortalTopbarProps> = ({
   subRole,
   sepaySummary,
   momoActive = false,
+  cryptoActive = false,
+  alipayActive = false,
   platformWalletEnabled: platformWalletProp,
   palette,
   isDarkMode,
@@ -109,6 +113,24 @@ export const SellerPortalTopbar: React.FC<SellerPortalTopbarProps> = ({
         label: t('sellerMomo.tabLabel'),
         cls: 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200 dark:bg-fuchsia-500/15 dark:text-fuchsia-300 dark:border-fuchsia-500/30',
         dot: 'bg-fuchsia-500',
+      }
+    : !isPlatformWalletOn && cryptoActive && alipayActive
+    ? {
+        label: `${t('sellerCrypto.tabLabel')} & ${t('sellerAlipay.tabLabel')}`,
+        cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30',
+        dot: 'bg-emerald-500',
+      }
+    : !isPlatformWalletOn && cryptoActive
+    ? {
+        label: t('sellerCrypto.tabLabel'),
+        cls: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
+        dot: 'bg-amber-500',
+      }
+    : !isPlatformWalletOn && alipayActive
+    ? {
+        label: t('sellerAlipay.tabLabel'),
+        cls: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30',
+        dot: 'bg-sky-500',
       }
     : !isPlatformWalletOn
     ? {

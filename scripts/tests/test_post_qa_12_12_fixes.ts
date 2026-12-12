@@ -139,6 +139,28 @@ runCheck('T4: All 6 locales carry updated P1/P2 keys (digital landing, 5 admin g
       `${lang}: sellerTelegramBot.subtitleNoWallet must not mention Core`
     );
     assert.ok(
+      json.mall?.hero?.digitalSlide1Badge && json.mall?.hero?.digitalSlide1Desc,
+      `${lang}: missing mall.hero.digitalSlide1Badge or digitalSlide1Desc`
+    );
+    assert.ok(
+      !/Core/i.test(json.mall.hero.digitalSlide1Badge) && !/Core/i.test(json.mall.hero.digitalSlide1Desc),
+      `${lang}: mall.hero.digitalSlide1* must not mention Core`
+    );
+    assert.ok(
+      json.adminMarketplace?.quotasPromo?.trialOrderMaxVnd?.includes('VND'),
+      `${lang}: missing adminMarketplace.quotasPromo.trialOrderMaxVnd (VND)`
+    );
+    assert.ok(
+      json.sellerConfigPanel?.trialOrderMaxHint?.includes('{unit}'),
+      `${lang}: sellerConfigPanel.trialOrderMaxHint must parameterize {unit}`
+    );
+    assert.ok(
+      !/Physical|Hàng vật lý|物理|Физический|ทางกายภาพ|ທາງດ້ານຮ່າງກາຍ/i.test(
+        String(json.sellerTelegramBot?.kpiMiniAppProductsSub || '')
+      ),
+      `${lang}: sellerTelegramBot.kpiMiniAppProductsSub must not mention Physical`
+    );
+    assert.ok(
       json.sellerTelegramBot?.noDirectPaymentWarningNoWallet,
       `${lang}: missing sellerTelegramBot.noDirectPaymentWarningNoWallet`
     );
@@ -209,6 +231,39 @@ runCheck('T5: UI components wire platformWalletEnabled, mobile overlap spacing &
     umv.includes('platformWalletEnabled={platformWalletEnabled}') &&
       /<MallFooter[\s\S]*platformWalletEnabled=\{platformWalletEnabled\}/.test(umv),
     'UniversalMallView must pass platformWalletEnabled to MallFooter'
+  );
+  assert.ok(
+    umv.includes("t('mall.hero.digitalSlide1Badge')") && umv.includes("t('mall.hero.digitalSlide1Desc')"),
+    'UniversalMallView must switch Hero Slide 1 badge & desc when Wallet OFF'
+  );
+
+  const scv = readRepo('src/components/seller/SellerCenterView.tsx');
+  assert.ok(
+    scv.includes('formatSellerAmount(stats.today_revenue_core)') &&
+      scv.includes('formatSellerAmount(stats.month_revenue_core)') &&
+      scv.includes('formatSellerAmount(stats.pending_balance_core)') &&
+      scv.includes("unit: platformWalletEnabled ? 'Core' : 'VND'"),
+    'SellerCenterView must format KPIs & TRIAL hint as VND when Wallet OFF'
+  );
+  assert.ok(
+    scv.includes('!cryptoActive') && scv.includes('!alipayActive'),
+    'SellerCenterView blocker banner must stay hidden when Crypto or Alipay is active'
+  );
+
+  const spa = readRepo('src/components/seller/SellerPortalApp.tsx');
+  const spt = readRepo('src/components/seller/SellerPortalTopbar.tsx');
+  assert.ok(
+    spa.includes("fetch('/api/seller/crypto'") &&
+      spa.includes("fetch('/api/seller/alipay'") &&
+      spt.includes('cryptoActive') &&
+      spt.includes('alipayActive'),
+    'SellerPortalApp & Topbar must recognize active Crypto / Alipay payout gateways'
+  );
+
+  const smcp = readRepo('src/admin/modules/SellerMarketplaceConfigPanel.tsx');
+  assert.ok(
+    smcp.includes("t('adminMarketplace.quotasPromo.trialOrderMaxVnd')"),
+    'SellerMarketplaceConfigPanel must use trialOrderMaxVnd when Platform Wallet is OFF'
   );
 });
 

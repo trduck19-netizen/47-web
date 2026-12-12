@@ -75,6 +75,8 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
   const isEn = language === 'en';
   const currentUserId = currentUser?.id ? String(currentUser.id) : '';
   const [momoActive, setMomoActive] = useState<boolean>(false);
+  const [cryptoActive, setCryptoActive] = useState<boolean>(false);
+  const [alipayActive, setAlipayActive] = useState<boolean>(false);
 
   const [activeTab, setActiveTab] = useState<SellerPortalTabId>(() => {
     if (typeof window !== 'undefined') {
@@ -510,25 +512,35 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     sellerSnapshot.seller.status !== 'PENDING' &&
     sellerSnapshot.seller.status !== 'REJECTED';
 
-  // Fetch MoMo status cleanly above all early returns so React Hook order stays invariant across renders
+  // Fetch direct gateway status cleanly above all early returns so React Hook order stays invariant across renders
   useEffect(() => {
     if (!currentUserId || !sellerSnapshot.hasSeller || !isApprovedWorkspace) {
       setMomoActive(false);
+      setCryptoActive(false);
+      setAlipayActive(false);
       return;
     }
     let active = true;
     const tok = getAuthTokenSafe(currentUser?.session_token);
     if (!tok) return;
-    fetch('/api/seller/momo', {
+    const reqInit: RequestInit = {
       headers: { Authorization: `Bearer ${tok}` },
       cache: 'no-store',
       signal: AbortSignal.timeout(8000),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: any) => {
-        if (active && d?.success) {
-          setMomoActive(Boolean(d?.config?.is_active));
-        }
+    };
+    Promise.allSettled([
+      fetch('/api/seller/momo', reqInit).then((r) => (r.ok ? r.json() : null)),
+      fetch('/api/seller/crypto', reqInit).then((r) => (r.ok ? r.json() : null)),
+      fetch('/api/seller/alipay', reqInit).then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([momoRes, cryptoRes, alipayRes]) => {
+        if (!active) return;
+        const m: any = momoRes.status === 'fulfilled' ? momoRes.value : null;
+        const c: any = cryptoRes.status === 'fulfilled' ? cryptoRes.value : null;
+        const a: any = alipayRes.status === 'fulfilled' ? alipayRes.value : null;
+        if (m?.success) setMomoActive(Boolean(m?.config?.is_active));
+        if (c?.success) setCryptoActive(Boolean(c?.config?.is_active && !c?.config?.admin_locked));
+        if (a?.success) setAlipayActive(Boolean(a?.config?.is_active && !a?.config?.admin_locked));
       })
       .catch(() => {});
     return () => {
@@ -713,6 +725,8 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
           subRole={subRole}
           sepaySummary={sepaySummary}
           momoActive={momoActive}
+          cryptoActive={cryptoActive}
+          alipayActive={alipayActive}
           platformWalletEnabled={platformWalletEnabled}
           palette={palette}
           isDarkMode={effectiveDarkMode}

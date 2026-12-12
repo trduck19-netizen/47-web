@@ -49,7 +49,7 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
 import { getActiveBrandIdentity, mapPlatformWalletErrorCode } from '../../utils/brandRuntime';
-import { formatCore } from '../../utils/textUtils';
+import { formatCore, formatCurrencyVND } from '../../utils/textUtils';
 import { resolveProductCoverImage, PHYSICAL_DEFAULT_IMAGE_URL } from '../../utils/safeImageUrl';
 import { Game } from '../../types/game';
 import { parseSafeJsonArray, resolveSellerProductStockCount } from '../../config/sellerIndustries';
@@ -115,8 +115,12 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const { t, language } = useLanguage();
   const { platformWalletEnabled } = useBrand();
   const isEn = language === 'en';
+  const formatSellerAmount = (amount: number) =>
+    platformWalletEnabled ? formatCore(amount, language) : formatCurrencyVND(amount, language);
   const currentUserId = currentUser?.id ? String(currentUser.id) : '';
   const [momoActive, setMomoActive] = useState<boolean>(false);
+  const [cryptoActive, setCryptoActive] = useState<boolean>(false);
+  const [alipayActive, setAlipayActive] = useState<boolean>(false);
   const [momoStatusChecked, setMomoStatusChecked] = useState<boolean>(false);
   const hasBootstrap = Boolean(initialBootstrap && !initialBootstrap.loading);
   const [loading, setLoading] = useState<boolean>(() => (hasBootstrap ? false : true));
@@ -458,21 +462,30 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   useEffect(() => {
     if (!currentUserId || !sellerData?.id) {
       setMomoActive(false);
+      setCryptoActive(false);
+      setAlipayActive(false);
       setMomoStatusChecked(false);
       return;
     }
     let active = true;
-    fetch('/api/seller/momo', {
+    const reqInit: RequestInit = {
       headers: getHeaders(),
       cache: 'no-store',
       signal: AbortSignal.timeout(8000),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: any) => {
+    };
+    Promise.allSettled([
+      fetch('/api/seller/momo', reqInit).then((r) => (r.ok ? r.json() : null)),
+      fetch('/api/seller/crypto', reqInit).then((r) => (r.ok ? r.json() : null)),
+      fetch('/api/seller/alipay', reqInit).then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([momoRes, cryptoRes, alipayRes]) => {
         if (!active) return;
-        if (d?.success) {
-          setMomoActive(Boolean(d?.config?.is_active));
-        }
+        const m: any = momoRes.status === 'fulfilled' ? momoRes.value : null;
+        const c: any = cryptoRes.status === 'fulfilled' ? cryptoRes.value : null;
+        const a: any = alipayRes.status === 'fulfilled' ? alipayRes.value : null;
+        if (m?.success) setMomoActive(Boolean(m?.config?.is_active));
+        if (c?.success) setCryptoActive(Boolean(c?.config?.is_active && !c?.config?.admin_locked));
+        if (a?.success) setAlipayActive(Boolean(a?.config?.is_active && !a?.config?.admin_locked));
         setMomoStatusChecked(true);
       })
       .catch(() => {
@@ -1783,7 +1796,9 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             sepaySummary &&
             !sepaySummary.is_enabled &&
             momoStatusChecked &&
-            !momoActive && (
+            !momoActive &&
+            !cryptoActive &&
+            !alipayActive && (
               <div
                 data-testid="seller-no-gateway-blocker"
                 className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/35 border-2 border-rose-300 dark:border-rose-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -1898,7 +1913,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             )}
           </div>
 
-          {/* 4 KPI Cards (Dynamic formatCore) */}
+          {/* 4 KPI Cards (Dynamic formatSellerAmount: VND when Wallet OFF, Core when Wallet ON) */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
             <div className="p-4 rounded-2xl bg-card border border-border shadow-xs hover:border-primary/40 transition">
               <div className="flex items-center justify-between gap-2 mb-2">
@@ -1908,7 +1923,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 </span>
               </div>
               <div className="text-xl sm:text-2xl font-black text-foreground tracking-tight">
-                {formatCore(stats.today_revenue_core, language)}
+                {formatSellerAmount(stats.today_revenue_core)}
               </div>
             </div>
 
@@ -1920,7 +1935,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 </span>
               </div>
               <div className="text-xl sm:text-2xl font-black text-foreground tracking-tight">
-                {formatCore(stats.month_revenue_core, language)}
+                {formatSellerAmount(stats.month_revenue_core)}
               </div>
             </div>
 
@@ -1932,7 +1947,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 </span>
               </div>
               <div className="text-xl sm:text-2xl font-black text-emerald-500 tracking-tight">
-                {formatCore(stats.pending_balance_core, language)}
+                {formatSellerAmount(stats.pending_balance_core)}
               </div>
             </div>
 
@@ -2239,6 +2254,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 <p className="text-muted-foreground">
                   {t('sellerConfigPanel.trialOrderMaxHint', {
                     value: Number(resolvedQuotas.max_order_price_core).toLocaleString(),
+                    unit: platformWalletEnabled ? 'Core' : 'VND',
                   })}
                 </p>
               )}
@@ -2500,10 +2516,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                           </div>
                         </td>
                         <td className="p-3 text-right font-bold text-foreground">
-                          <div>{formatCore(p.price_core, language)}</div>
+                          <div>{formatSellerAmount(p.price_core)}</div>
                           {p.original_price_core && (
                             <div className="text-[10px] text-muted-foreground line-through">
-                              {formatCore(p.original_price_core, language)}
+                              {formatSellerAmount(p.original_price_core)}
                             </div>
                           )}
                           {varList.length > 0 && (
@@ -2860,10 +2876,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                         )}
                       </td>
                       <td className="p-3 text-right font-bold text-foreground">
-                        <div>{formatCore(Number(o.price_core || 0), language)}</div>
+                        <div>{formatSellerAmount(Number(o.price_core || 0))}</div>
                         {Number(o.voucher_discount_core || 0) > 0 && (
                           <div className="text-[10px] text-emerald-500 font-semibold">
-                            -{formatCore(Number(o.voucher_discount_core), language)} ({o.voucher_code})
+                            -{formatSellerAmount(Number(o.voucher_discount_core))} ({o.voucher_code})
                           </div>
                         )}
                       </td>

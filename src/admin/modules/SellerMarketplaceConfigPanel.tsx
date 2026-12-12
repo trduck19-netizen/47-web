@@ -941,7 +941,9 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
 
                 <div>
                   <label htmlFor="cfg-trial-order-max" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                    {t('adminMarketplace.quotasPromo.trialOrderMax')}
+                    {walletEnabledState
+                      ? t('adminMarketplace.quotasPromo.trialOrderMax')
+                      : t('adminMarketplace.quotasPromo.trialOrderMaxVnd')}
                   </label>
                   <input
                     id="cfg-trial-order-max"

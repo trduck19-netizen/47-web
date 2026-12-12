@@ -1846,13 +1846,15 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   {heroSlide === 1 && (
                     <>
                       <div className="inline-flex items-center gap-1.5 bg-white/20 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider mb-1 max-w-full break-words">
-                        {t('mall.hero.slide1Badge')}
+                        {platformWalletEnabled ? t('mall.hero.slide1Badge') : t('mall.hero.digitalSlide1Badge')}
                       </div>
                       <h2 className="text-base sm:text-xl lg:text-2xl font-extrabold tracking-tight leading-snug line-clamp-2 break-words">
                         {t('mall.hero.slide1Title')}
                       </h2>
                       <p className="text-[11px] sm:text-xs text-white/90 mt-0.5 max-w-md line-clamp-2 break-words">
-                        {t('mall.hero.slide1Desc')}
+                        {platformWalletEnabled
+                          ? t('mall.hero.slide1Desc', { coreUnit: shopBrand.coreUnitName || 'Core' })
+                          : t('mall.hero.digitalSlide1Desc')}
                       </p>
                     </>
                   )}
