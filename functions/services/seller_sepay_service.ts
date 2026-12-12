@@ -10,10 +10,12 @@ import {
   getEffectiveDirectSepayFeePct,
   getMarketplaceConfig,
   MarketplaceConfig,
+  readPlatformWalletEnabledStrict,
 } from './marketplace_service';
 import { checkAndExpireSellerOrdersD1, ensureMarketplaceSchema } from './d1_service';
 import { dispatchSupplierFulfillmentWebhook } from './supplier_connector_service';
 import { creditOrderSponsoredAttribution, logSponsoredRoasSyncError } from './sponsored_slots_service';
+import { hasOrderGatewayPayeeColumn, resolveDirectAffiliateOrderSettlement } from './seller_gateway_shared';
 
 export class SellerSepayConfigError extends Error {
   code: string;
@@ -284,6 +286,8 @@ export function evaluateSellerQrEligibility(params: {
   isAffiliate?: boolean;
   wholesaleNeededCore?: number;
   sellerOwnerCoreBalance?: number;
+  skipCoreWholesaleCheck?: boolean;
+  directSettlementMode?: 'SUPPLIER_DIRECT' | 'RESELLER_DIRECT' | null;
 }): {
   eligible: boolean;
   reason?: string;
@@ -308,7 +312,13 @@ export function evaluateSellerQrEligibility(params: {
   if (walletEnabled && debtLimit > 0 && currentDebt >= debtLimit) {
     return { eligible: false, reason: 'SELLER_FEE_DEBT_LIMIT_REACHED', wholesaleReserveCore: 0 };
   }
-  if (isAffiliate) {
+  const bypassCoreWholesaleCheck = Boolean(
+    params.skipCoreWholesaleCheck ||
+      (params.directSettlementMode &&
+        !walletEnabled &&
+        marketplaceConfig.affiliate_direct_settlement_enabled !== false)
+  );
+  if (isAffiliate && !bypassCoreWholesaleCheck) {
     const needed = Math.max(0, Math.round(Number(wholesaleNeededCore) || 0));
     if (needed > 0 && Number(sellerOwnerCoreBalance || 0) < needed) {
       return { eligible: false, reason: 'AFFILIATE_WHOLESALE_CORE_INSUFFICIENT', wholesaleReserveCore: needed };
@@ -569,6 +579,8 @@ export async function settleDirectSepayTransfer(
   // 3b. Parse Shop Group Code (SHP-QR-...) or individual Child Order Code (ORD-QR-S-...)
   const groupMatch = cleanContent.match(/\b(SHP-QR-[A-Za-z0-9_-]+)\b/i);
   const childMatch = cleanContent.match(/\b(ORD-QR-S-[A-Za-z0-9_-]+)\b/i);
+  const hasPayeeCol = await hasOrderGatewayPayeeColumn(db);
+  const payeeFilterSql = hasPayeeCol ? 'COALESCE(gateway_payee_seller_id, seller_id) = ?' : 'seller_id = ?';
 
   let matchedOrders: any[] = [];
   if (groupMatch) {
@@ -576,7 +588,7 @@ export async function settleDirectSepayTransfer(
     const res = await db
       .prepare(`
         SELECT * FROM seller_orders
-        WHERE seller_id = ? AND UPPER(COALESCE(shop_qr_group_code, '')) = ? AND deleted_at IS NULL
+        WHERE ${payeeFilterSql} AND UPPER(COALESCE(shop_qr_group_code, '')) = ? AND deleted_at IS NULL
         ORDER BY created_at ASC
       `)
       .bind(sellerId, groupCode)
@@ -589,7 +601,7 @@ export async function settleDirectSepayTransfer(
     const res = await db
       .prepare(`
         SELECT * FROM seller_orders
-        WHERE seller_id = ? AND UPPER(order_code) = ? AND deleted_at IS NULL
+        WHERE ${payeeFilterSql} AND UPPER(order_code) = ? AND deleted_at IS NULL
         LIMIT 1
       `)
       .bind(sellerId, orderCode)
@@ -606,7 +618,7 @@ export async function settleDirectSepayTransfer(
       const res = await db
         .prepare(`
           SELECT * FROM seller_orders
-          WHERE seller_id = ?
+          WHERE ${payeeFilterSql}
             AND REPLACE(REPLACE(UPPER(COALESCE(shop_qr_group_code, '')), '-', ''), ' ', '') = ?
             AND deleted_at IS NULL
           ORDER BY created_at ASC
@@ -618,7 +630,7 @@ export async function settleDirectSepayTransfer(
       const res = await db
         .prepare(`
           SELECT * FROM seller_orders
-          WHERE seller_id = ?
+          WHERE ${payeeFilterSql}
             AND REPLACE(REPLACE(UPPER(order_code), '-', ''), ' ', '') = ?
             AND deleted_at IS NULL
           LIMIT 1
@@ -790,7 +802,11 @@ export async function settleDirectSepayTransfer(
   }
 
   // 7. Exact or overpaid within expiry window -> Atomic settlement (ZERO Platform Core minting!)
-  const mConfig = await getMarketplaceConfig(db);
+  const [mConfig, walletGate] = await Promise.all([
+    getMarketplaceConfig(db),
+    readPlatformWalletEnabledStrict(db),
+  ]);
+  const walletEnabled = walletGate.enabled === true;
   const feePct = getEffectiveDirectSepayFeePct(mConfig);
   const totalFeeCore = feePct > 0 ? Math.round((requiredAmount * feePct) / 100) : 0;
   const isOverpaid = amount > requiredAmount;
@@ -800,32 +816,49 @@ export async function settleDirectSepayTransfer(
   let firstManualOrderId: string | undefined;
   const settlementStatements: D1PreparedStatement[] = [];
   const deliveredCodes: Array<{ orderId: string; orderCode: string; deliveredCode: string | null; productType: string }> = [];
+  const directAffOrderSet = new Set<string>();
 
   for (let i = 0; i < pendingOrders.length; i++) {
     const co = pendingOrders[i];
+    const affDirect = await resolveDirectAffiliateOrderSettlement(db, co, 'DIRECT_SEPAY', walletEnabled);
+    if (affDirect.isDirectAffiliate) {
+      directAffOrderSet.add(String(co.id));
+    }
     const isPhysical = String(co.product_type || '').toLowerCase() === 'physical';
     const orderFeeCore =
-      feePct > 0
-        ? i === pendingOrders.length - 1
-          ? Math.max(0, totalFeeCore - Math.round(((requiredAmount - Number(co.price_core || 0)) * feePct) / 100))
-          : Math.round(((Number(co.price_core || 0)) * feePct) / 100)
-        : 0;
+      affDirect.isDirectAffiliate
+        ? 0
+        : feePct > 0
+          ? i === pendingOrders.length - 1
+            ? Math.max(0, totalFeeCore - Math.round(((requiredAmount - Number(co.price_core || 0)) * feePct) / 100))
+            : Math.round(((Number(co.price_core || 0)) * feePct) / 100)
+          : 0;
 
     if (isPhysical) {
       const holdUntil = new Date(Date.now() + 168 * 3600 * 1000).toISOString();
-      settlementStatements.push(db
-        .prepare(`
-          UPDATE seller_orders
-          SET status = CASE WHEN status = 'PENDING_PAYMENT' THEN 'PROCESSING' END,
-              payment_method = 'QR_SEPAY',
-              payment_channel = 'DIRECT_SEPAY',
-              sepay_transaction_id = ?,
-              direct_fee_core = ?,
-              hold_until = ?,
-              updated_at = ?
-          WHERE id = ?
-        `)
-        .bind(sepayTxId, orderFeeCore, holdUntil, nowIso, co.id)
+      settlementStatements.push(
+        db
+          .prepare(`
+            UPDATE seller_orders
+            SET status = CASE WHEN status = 'PENDING_PAYMENT' THEN 'PROCESSING' END,
+                payment_method = 'QR_SEPAY',
+                payment_channel = 'DIRECT_SEPAY',
+                sepay_transaction_id = ?,
+                direct_fee_core = ?,
+                hold_until = ?,
+                updated_at = ?
+            WHERE id = ?
+          `)
+          .bind(sepayTxId, orderFeeCore, holdUntil, nowIso, co.id),
+        db
+          .prepare(`
+            SELECT CASE
+              WHEN changes() = 1 AND EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PROCESSING')
+              THEN 1
+              ELSE json('{"bad_invariant')
+            END
+          `)
+          .bind(co.id)
       );
 
       deliveredCodes.push({
@@ -849,34 +882,64 @@ export async function settleDirectSepayTransfer(
       let plainDeliveredCode = '';
       let keyMissingOrFailed = false;
       let isManualService = false;
+      let originProductId = '';
 
-      if (!reservedCode && co.product_id) {
+      if (co.product_id) {
         const prodModeRow = await db
-          .prepare('SELECT fulfillment_mode FROM seller_products WHERE id = ? LIMIT 1')
+          .prepare(`
+            SELECT sp.fulfillment_mode, sp.origin_product_id, sp_orig.fulfillment_mode AS orig_fulfillment_mode
+            FROM seller_products sp
+            LEFT JOIN seller_products sp_orig ON sp_orig.id = sp.origin_product_id
+            WHERE sp.id = ? LIMIT 1
+          `)
           .bind(co.product_id)
-          .first<{ fulfillment_mode?: string }>()
+          .first<{ fulfillment_mode?: string; origin_product_id?: string; orig_fulfillment_mode?: string }>()
           .catch(() => null);
-        isManualService = String(prodModeRow?.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
+        isManualService =
+          String(prodModeRow?.orig_fulfillment_mode || prodModeRow?.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
+        originProductId = String(prodModeRow?.origin_product_id || '').trim();
+      }
+      if (!reservedCode && !isManualService && affDirect.isDirectAffiliate && originProductId) {
+        const originSellerForCode = affDirect.supplierSellerId || String(co.supplier_seller_id || '').trim();
+        if (originSellerForCode) {
+          reservedCode = await db
+            .prepare(
+              "SELECT * FROM seller_codes WHERE product_id = ? AND seller_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1"
+            )
+            .bind(originProductId, originSellerForCode)
+            .first<any>()
+            .catch(() => null);
+        }
       }
 
       if (isManualService) {
         const holdHours = Number(co.warranty_hours) || 48;
         const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
-        settlementStatements.push(db
-          .prepare(`
-            UPDATE seller_orders
-            SET status = CASE WHEN status = 'PENDING_PAYMENT' THEN 'PAID' END,
-                delivered_code = NULL,
-                sepay_transaction_id = ?,
-                payment_method = 'QR_SEPAY',
-                payment_channel = 'DIRECT_SEPAY',
-                direct_fee_core = ?,
-                pending_manual_code = 0,
-                hold_until = ?,
-                updated_at = ?
-            WHERE id = ?
-          `)
-          .bind(sepayTxId, orderFeeCore, holdUntil, nowIso, co.id)
+        settlementStatements.push(
+          db
+            .prepare(`
+              UPDATE seller_orders
+              SET status = CASE WHEN status = 'PENDING_PAYMENT' THEN 'PAID' END,
+                  delivered_code = NULL,
+                  sepay_transaction_id = ?,
+                  payment_method = 'QR_SEPAY',
+                  payment_channel = 'DIRECT_SEPAY',
+                  direct_fee_core = ?,
+                  pending_manual_code = 0,
+                  hold_until = ?,
+                  updated_at = ?
+              WHERE id = ?
+            `)
+            .bind(sepayTxId, orderFeeCore, holdUntil, nowIso, co.id),
+          db
+            .prepare(`
+              SELECT CASE
+                WHEN changes() = 1 AND EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PAID')
+                THEN 1
+                ELSE json('{"bad_invariant')
+              END
+            `)
+            .bind(co.id)
         );
         deliveredCodes.push({
           orderId: co.id,
@@ -900,19 +963,29 @@ export async function settleDirectSepayTransfer(
         if (keyMissingOrFailed) {
           anyManualCode = true;
           firstManualOrderId ??= co.id;
-          settlementStatements.push(db
-            .prepare(`
-              UPDATE seller_orders
-              SET status = CASE WHEN status = 'PENDING_PAYMENT' THEN 'PAID' END,
-                  sepay_transaction_id = ?,
-                  payment_method = 'QR_SEPAY',
-                  payment_channel = 'DIRECT_SEPAY',
-                  direct_fee_core = ?,
-                  pending_manual_code = 1,
-                  updated_at = ?
-              WHERE id = ?
-            `)
-            .bind(sepayTxId, orderFeeCore, nowIso, co.id)
+          settlementStatements.push(
+            db
+              .prepare(`
+                UPDATE seller_orders
+                SET status = CASE WHEN status = 'PENDING_PAYMENT' THEN 'PAID' END,
+                    sepay_transaction_id = ?,
+                    payment_method = 'QR_SEPAY',
+                    payment_channel = 'DIRECT_SEPAY',
+                    direct_fee_core = ?,
+                    pending_manual_code = 1,
+                    updated_at = ?
+                WHERE id = ?
+              `)
+              .bind(sepayTxId, orderFeeCore, nowIso, co.id),
+            db
+              .prepare(`
+                SELECT CASE
+                  WHEN changes() = 1 AND EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PAID')
+                  THEN 1
+                  ELSE json('{"bad_invariant')
+                END
+              `)
+              .bind(co.id)
           );
         } else {
           const holdHours = Number(co.warranty_hours) || 48;
@@ -941,25 +1014,38 @@ export async function settleDirectSepayTransfer(
                 nowIso,
                 co.id
               ),
+            db
+              .prepare(`
+                SELECT CASE
+                  WHEN changes() = 1 AND EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PAID')
+                  THEN 1
+                  ELSE json('{"bad_invariant')
+                END
+              `)
+              .bind(co.id)
           );
           if (reservedCode?.id) {
+            const isInStockOrigin = reservedCode.status === 'IN_STOCK';
             settlementStatements.push(
               db
                 .prepare(`
                   SELECT CASE
-                    WHEN EXISTS (SELECT 1 FROM seller_codes WHERE id = ? AND status = 'RESERVED' AND (order_id IS NULL OR order_id = ?))
+                    WHEN EXISTS (
+                      SELECT 1 FROM seller_codes
+                      WHERE id = ? AND ${isInStockOrigin ? "status = 'IN_STOCK' AND deleted_at IS NULL" : "status = 'RESERVED' AND (order_id IS NULL OR order_id = ?)"}
+                    )
                     THEN 1
                     ELSE json('{"bad_invariant')
                   END
                 `)
-                .bind(reservedCode.id, co.id),
+                .bind(...(isInStockOrigin ? [reservedCode.id] : [reservedCode.id, co.id])),
               db
                 .prepare(`
                   UPDATE seller_codes
                   SET status = 'SOLD', order_id = ?, sold_at = ?, updated_at = ?
-                  WHERE status = 'RESERVED' AND (order_id IS NULL OR order_id = ?) AND id = ?
+                  WHERE ${isInStockOrigin ? "status = 'IN_STOCK' AND deleted_at IS NULL" : "status = 'RESERVED' AND (order_id IS NULL OR order_id = ?)"} AND id = ?
                 `)
-                .bind(co.id, nowIso, nowIso, co.id, reservedCode.id)
+                .bind(...(isInStockOrigin ? [co.id, nowIso, nowIso, reservedCode.id] : [co.id, nowIso, nowIso, co.id, reservedCode.id]))
             );
           }
           deliveredCodes.push({
@@ -972,10 +1058,12 @@ export async function settleDirectSepayTransfer(
       }
     }
 
-    // 8a. Affiliate wholesale HOLD inside the SAME atomic settlement batch (zero phantom HOLD on batch failure!)
+    // 8a. Affiliate direct settlement OR Core wholesale HOLD inside the SAME atomic settlement batch
     const isAff = Number(co.is_affiliate_order || 0) === 1 && Boolean(co.supplier_seller_id);
     const reservedWholesale = Math.max(0, Number(co.affiliate_wholesale_reserved_core || 0));
-    if (isAff && reservedWholesale > 0 && co.supplier_seller_id) {
+    if (affDirect.isDirectAffiliate) {
+      settlementStatements.push(...affDirect.settlementStatements);
+    } else if (isAff && reservedWholesale > 0 && co.supplier_seller_id) {
       const supplierId = String(co.supplier_seller_id);
       const holdLedgerId = `ledg_hold_sp_${co.id}`;
       const holdReason = `Thanh toán giá sỉ đơn Liên Shop ${co.order_code} (nguồn trích từ Ví Core chủ shop bán lại ${sellerId}, 0% phí Sàn)`;
@@ -1093,10 +1181,10 @@ export async function settleDirectSepayTransfer(
       await enrollPaidOrderIntoDailyBillingIfApplicable(db, co, sepayTxId);
     } catch {}
 
-    // 8b. Dispatch Affiliate supplier webhook (ledger HOLD already committed inside settlementStatements batch!)
+    // 8b. Dispatch Affiliate supplier webhook (ledger HOLD or 2-way direct settlement already committed inside batch!)
     const isAff = Number(co.is_affiliate_order || 0) === 1 && Boolean(co.supplier_seller_id);
     const reservedWholesale = Math.max(0, Number(co.affiliate_wholesale_reserved_core || 0));
-    if (isAff && reservedWholesale > 0 && co.supplier_seller_id) {
+    if (isAff && co.supplier_seller_id && (reservedWholesale > 0 || directAffOrderSet.has(String(co.id)))) {
       await dispatchSupplierFulfillmentWebhook(db, env as any, {
         sellerIds: [String(co.supplier_seller_id)],
         orderId: co.id,
@@ -1105,7 +1193,7 @@ export async function settleDirectSepayTransfer(
         payloadData: {
           order_id: co.id,
           order_code: co.order_code,
-          reseller_seller_id: sellerId,
+          reseller_seller_id: String(co.seller_id || sellerId),
           supplier_seller_id: co.supplier_seller_id,
           product_id: co.product_id,
           wholesale_core: reservedWholesale,

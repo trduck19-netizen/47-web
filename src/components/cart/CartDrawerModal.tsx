@@ -511,8 +511,9 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   useEffect(() => {
     const entries: Array<{ key: string; payload: string }> = [];
     (activeShopGroups || []).forEach((grp) => {
-      if (grp?.qr_payload && grp?.seller_id) {
-        entries.push({ key: `shop_${grp.seller_id}`, payload: grp.qr_payload });
+      const groupPayeeKey = String(grp?.payee_seller_id || grp?.seller_id || '').trim();
+      if (grp?.qr_payload && groupPayeeKey) {
+        entries.push({ key: `shop_${groupPayeeKey}`, payload: grp.qr_payload });
       }
     });
     (activeChildOrders || []).forEach((co) => {
@@ -1552,7 +1553,10 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     setCorePayError('');
     try {
       const returnParam = gateway === 'CRYPTO' ? 'crypto' : 'alipay';
-      const fallbackCoins = storeGatewayMeta[sellerId]?.crypto_accepted_currencies;
+      const activeGroupCoins = activeShopGroups.find(
+        (g) => String(g?.payee_seller_id || g?.seller_id || '').trim() === sellerId
+      )?.crypto_accepted_currencies;
+      const fallbackCoins = activeGroupCoins || storeGatewayMeta[sellerId]?.crypto_accepted_currencies;
       const coin = selectedCryptoCoinBySeller[sellerId] || (fallbackCoins && fallbackCoins[0]) || 'USDTTRC20';
       const res = await fetch(`/api/seller-orders/multi/${encodeURIComponent(activeParentOrder.id)}/gateway-init`, {
         method: 'POST',
@@ -2155,21 +2159,51 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                       <div className="space-y-3">
                         {activeShopGroups.length > 0
                           ? activeShopGroups.map((grp) => {
-                              const grpChildren = activeChildOrders.filter((c) => c.seller_id === grp.seller_id);
+                              const groupSellerId = String(grp.seller_id || '').trim();
+                              const payeeSellerId = String(grp.payee_seller_id || groupSellerId).trim();
+                              const hasDistinctPayee = Boolean(
+                                grp.payee_seller_id && groupSellerId && grp.payee_seller_id !== groupSellerId
+                              );
+                              const displayShopName = String(
+                                grp.display_seller_name || grp.seller_name || payeeSellerId || ''
+                              );
+                              const payeeShopName = String(
+                                grp.payee_seller_name || grp.seller_name || grp.payee_seller_id || ''
+                              );
+                              const groupOrderIds = Array.isArray(grp.order_ids)
+                                ? grp.order_ids.map((id: any) => String(id))
+                                : [];
+                              const grpChildren = activeChildOrders.filter((c) => {
+                                if (groupOrderIds.length > 0) {
+                                  return groupOrderIds.includes(getChildOrderId(c));
+                                }
+                                const childPayee = String(c.gateway_payee_seller_id || c.seller_id || '').trim();
+                                return (payeeSellerId && childPayee === payeeSellerId) || c.seller_id === groupSellerId;
+                              });
                               const grpAllPaid =
                                 grpChildren.length > 0 &&
                                 grpChildren.every((c) => isChildOrderPaid(c.status));
-                              const qrKey = `shop_${grp.seller_id}`;
+                              const qrKey = `shop_${payeeSellerId}`;
                               return (
                                 <div
-                                  key={grp.seller_id}
+                                  key={`${payeeSellerId}_${groupSellerId}`}
                                   className="p-4 rounded-xl bg-white dark:bg-card border border-slate-200 dark:border-border space-y-3"
                                 >
                                   <div className="flex items-center justify-between border-b border-slate-200 dark:border-border/60 pb-2 gap-2">
                                     <div className="min-w-0">
                                       <div className="text-xs font-bold text-slate-900 dark:text-foreground truncate">
-                                        {t('cart.shopPrefix')} {grp.seller_name} ({grpChildren.length})
+                                        {t('cart.shopPrefix')} {displayShopName} ({grpChildren.length})
                                       </div>
+                                      {hasDistinctPayee && (
+                                        <div className="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 max-w-full">
+                                          <ShieldCheck className="w-3 h-3 shrink-0" />
+                                          <span className="truncate">
+                                            {t('checkout.direct_supplier_payee', {
+                                              payee_seller_name: payeeShopName,
+                                            })}
+                                          </span>
+                                        </div>
+                                      )}
                                       <div className="text-[10px] text-slate-500 dark:text-muted-foreground truncate">
                                         {grpChildren.map((c) => c.product_name).join(' • ')}
                                       </div>
@@ -2187,6 +2221,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
                                   {!grpAllPaid ? (
                                     (() => {
+                                      const gwMeta = storeGatewayMeta[payeeSellerId] || storeGatewayMeta[groupSellerId];
                                       const canUseMomo =
                                         Boolean(grp.momo_allowed || grp.available_gateways?.momo) && !activeParentOrder?.platform_voucher_code;
                                       const canUseCrypto =
@@ -2196,7 +2231,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                       const hasSepayQr = Boolean(grp.qr_allowed && grp.qr_payload);
                                       const groupAmountVnd = Math.round(Number(grp.total_amount || 0));
                                       const isBelowMomoMin = groupAmountVnd < 1000;
-                                      const grpFx = grp.fx_rates || activeParentOrder?.fx_rates || storeGatewayMeta[grp.seller_id]?.fx_rates || {
+                                      const grpFx = grp.fx_rates || activeParentOrder?.fx_rates || gwMeta?.fx_rates || {
                                         vnd_per_usd: 25500,
                                         vnd_per_cny: 3550,
                                         fx_spread_pct: 0.5,
@@ -2207,7 +2242,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                       const grpUsdRate = Math.max(1, Math.round(grpUsdBase / (1 + grpSpreadBps / 10000)));
                                       const grpCnyRate = Math.max(1, Math.round(grpCnyBase / (1 + grpSpreadBps / 10000)));
                                       const grpAlipayCurr: 'CNY' | 'USD' =
-                                        (grp.alipay_settlement_currency || storeGatewayMeta[grp.seller_id]?.alipay_settlement_currency) === 'USD'
+                                        (grp.alipay_settlement_currency || gwMeta?.alipay_settlement_currency) === 'USD'
                                           ? 'USD'
                                           : 'CNY';
                                       const grpAlipayBase = grpAlipayCurr === 'USD' ? grpUsdBase : grpCnyBase;
@@ -2215,21 +2250,21 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                       const grpAlipaySym = grpAlipayCurr === 'USD' ? '$' : '¥';
                                       const calcGrpFx = (vndAmt: number, baseRate: number) =>
                                         (Math.ceil((Math.max(0, Math.round(vndAmt)) * 100 * (10000 + grpSpreadBps)) / (baseRate * 10000)) / 100).toFixed(2);
-                                      const grpCryptoMinUsd = Number(grp.crypto_min_usd || storeGatewayMeta[grp.seller_id]?.crypto_min_usd || 2);
+                                      const grpCryptoMinUsd = Number(grp.crypto_min_usd || gwMeta?.crypto_min_usd || 2);
                                       const grpCryptoMinVnd = Number(grp.crypto_min_vnd || activeParentOrder?.crypto_min_vnd || Math.ceil(grpCryptoMinUsd * grpUsdBase));
                                       const grpAlipayMinVnd = Number(grp.alipay_min_vnd || activeParentOrder?.alipay_min_vnd || Math.ceil(1 * grpAlipayBase));
                                       const isBelowCryptoMin = groupAmountVnd < grpCryptoMinVnd;
                                       const isBelowAlipayMin = groupAmountVnd < grpAlipayMinVnd;
                                       const estCryptoUsd = `$${calcGrpFx(groupAmountVnd, grpUsdBase)}`;
                                       const estAlipayCny = `${grpAlipaySym}${calcGrpFx(groupAmountVnd, grpAlipayBase)}`;
-                                      const momoSession = momoSessions[grp.seller_id];
-                                      const cryptoSession = cryptoSessions[grp.seller_id];
-                                      const alipaySession = alipaySessions[grp.seller_id];
+                                      const momoSession = momoSessions[payeeSellerId];
+                                      const cryptoSession = cryptoSessions[payeeSellerId];
+                                      const alipaySession = alipaySessions[payeeSellerId];
                                       const coinList: string[] =
                                         Array.isArray(grp.crypto_accepted_currencies) && grp.crypto_accepted_currencies.length > 0
                                           ? grp.crypto_accepted_currencies
-                                          : storeGatewayMeta[grp.seller_id]?.crypto_accepted_currencies || ['USDTTRC20', 'USDTBEP20', 'USDTSOL', 'USDC', 'BTC'];
-                                      const selectedCoin = selectedCryptoCoinBySeller[grp.seller_id] || coinList[0] || 'USDTTRC20';
+                                          : gwMeta?.crypto_accepted_currencies || ['USDTTRC20', 'USDTBEP20', 'USDTSOL', 'USDC', 'BTC'];
+                                      const selectedCoin = selectedCryptoCoinBySeller[payeeSellerId] || coinList[0] || 'USDTTRC20';
 
                                       if (!hasSepayQr && !canUseMomo && !canUseCrypto && !canUseAlipay) {
                                         if (isSubmitting || grp.momo_allowed === undefined) {
@@ -2243,14 +2278,14 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                             </div>
                                             <p className="text-[11px] text-slate-600 dark:text-muted-foreground leading-relaxed">
                                               {platformWalletEnabled
-                                                ? t('cart.onlyCoreSupportedDesc', { shop: grp.seller_name })
+                                                ? t('cart.onlyCoreSupportedDesc', { shop: displayShopName })
                                                 : t('pw.noGatewayDesc')}
                                             </p>
-                                            {!platformWalletEnabled && grp.seller_id && (
+                                            {!platformWalletEnabled && (groupSellerId || payeeSellerId) && (
                                               <button
                                                 type="button"
                                                 onClick={() => {
-                                                  dispatchOpenChatIntent({ sellerId: String(grp.seller_id), openFullPage: true });
+                                                  dispatchOpenChatIntent({ sellerId: String(groupSellerId || payeeSellerId), openFullPage: true });
                                                   onClose();
                                                 }}
                                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[11px] font-bold cursor-pointer"
@@ -2306,12 +2341,12 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                                       </span>
                                                       <button
                                                         type="button"
-                                                        onClick={() => handleCopy(grp.qr_content, `qr_${grp.seller_id}`)}
+                                                        onClick={() => handleCopy(grp.qr_content, `qr_${payeeSellerId}`)}
                                                         className="p-1.5 rounded text-slate-500 hover:text-slate-900 dark:hover:text-foreground cursor-pointer"
                                                         title={t('cart.copyMemo')}
                                                         aria-label={t('cart.copyMemo')}
                                                       >
-                                                        {copiedKey === `qr_${grp.seller_id}` ? (
+                                                        {copiedKey === `qr_${payeeSellerId}` ? (
                                                           <Check className="w-4 h-4 text-emerald-600" />
                                                         ) : (
                                                           <Copy className="w-4 h-4" />
@@ -2384,13 +2419,13 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                               ) : (
                                                 <button
                                                   type="button"
-                                                  disabled={initingMomoSellerId === grp.seller_id}
-                                                  onClick={() => handleInitMomoForShop(grp.seller_id)}
+                                                  disabled={initingMomoSellerId === payeeSellerId}
+                                                  onClick={() => handleInitMomoForShop(payeeSellerId)}
                                                   className="w-full py-2.5 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                                                 >
                                                   <Smartphone className="w-4 h-4" />
                                                   <span>
-                                                    {initingMomoSellerId === grp.seller_id
+                                                    {initingMomoSellerId === payeeSellerId
                                                       ? t('sellerMomo.momoCreatingBtn')
                                                       : t('sellerMomo.payWithShopMomoBtn')}
                                                   </span>
@@ -2434,10 +2469,10 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                                       </code>
                                                       <button
                                                         type="button"
-                                                        onClick={() => handleCopy(cryptoSession.payAddress || '', `crypto_${grp.seller_id}`)}
+                                                        onClick={() => handleCopy(cryptoSession.payAddress || '', `crypto_${payeeSellerId}`)}
                                                         className="p-1 text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
                                                       >
-                                                        {copiedKey === `crypto_${grp.seller_id}` ? (
+                                                        {copiedKey === `crypto_${payeeSellerId}` ? (
                                                           <Check className="w-3.5 h-3.5 text-emerald-600" />
                                                         ) : (
                                                           <Copy className="w-3.5 h-3.5" />
@@ -2501,7 +2536,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                                       onChange={(e) =>
                                                         setSelectedCryptoCoinBySeller((prev) => ({
                                                           ...prev,
-                                                          [grp.seller_id]: e.target.value,
+                                                          [payeeSellerId]: e.target.value,
                                                         }))
                                                       }
                                                       className="px-2 py-0.5 rounded border border-border bg-background text-[11px] font-bold"
@@ -2513,13 +2548,13 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                                   </div>
                                                   <button
                                                     type="button"
-                                                    disabled={initingGatewayBySeller[grp.seller_id] === 'CRYPTO'}
-                                                    onClick={() => handleInitDirectGatewayForShop(grp.seller_id, 'CRYPTO')}
+                                                    disabled={initingGatewayBySeller[payeeSellerId] === 'CRYPTO'}
+                                                    onClick={() => handleInitDirectGatewayForShop(payeeSellerId, 'CRYPTO')}
                                                     className="w-full py-2.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                                                   >
                                                     <Coins className="w-4 h-4" />
                                                     <span>
-                                                      {initingGatewayBySeller[grp.seller_id] === 'CRYPTO'
+                                                      {initingGatewayBySeller[payeeSellerId] === 'CRYPTO'
                                                         ? t('sellerCrypto.creatingBtn')
                                                         : `${t('sellerCrypto.payBtn')} (${estCryptoUsd})`}
                                                     </span>
@@ -2607,13 +2642,13 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                                   </div>
                                                   <button
                                                     type="button"
-                                                    disabled={initingGatewayBySeller[grp.seller_id] === 'ALIPAY'}
-                                                    onClick={() => handleInitDirectGatewayForShop(grp.seller_id, 'ALIPAY')}
+                                                    disabled={initingGatewayBySeller[payeeSellerId] === 'ALIPAY'}
+                                                    onClick={() => handleInitDirectGatewayForShop(payeeSellerId, 'ALIPAY')}
                                                     className="w-full py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                                                   >
                                                     <Globe className="w-4 h-4" />
                                                     <span>
-                                                      {initingGatewayBySeller[grp.seller_id] === 'ALIPAY'
+                                                      {initingGatewayBySeller[payeeSellerId] === 'ALIPAY'
                                                         ? t('sellerAlipay.creatingBtn')
                                                         : `${t('sellerAlipay.payBtn')} (${estAlipayCny})`}
                                                     </span>

@@ -25,8 +25,10 @@ import { createSignedToken, hashPasswordPBKDF2 } from '../../functions/services/
 import { computeSha256, executeApproveReward } from '../../functions/services/mission_service';
 import {
   DEFAULT_MARKETPLACE_CONFIG,
+  assertAffiliateOperational,
   assertPlatformWalletEnabled,
   getEffectiveDirectSepayFeePct,
+  isAffiliateDirectSettlementEnabled,
   readPlatformWalletEnabledStrict,
 } from '../../functions/services/marketplace_service';
 import { getCatalogEpoch } from '../../functions/services/cache_service';
@@ -736,17 +738,41 @@ async function main() {
     assert.ok(momoDetailMsg, 'MoMo seller detail must expose b:momo: button when Wallet OFF');
   });
 
-  // ── T4: Affiliate Blocked, 0% SePay Fee (No Debt Lockout), REFUND_CORE & pay-debt Blocked ──
-  await step('T4: Affiliate blocked (400/503), SePay fee clamped 0% without debt lock, REFUND_CORE & pay-debt blocked (503)', async () => {
+  // ── T4: Affiliate Direct Default-ON vs Dual Kill-Switch (403), 0% SePay Fee (No Debt Lockout), REFUND_CORE & pay-debt Blocked ──
+  await step('T4: Affiliate direct default-ON / dual kill-switch blocked (403), SePay fee clamped 0% without debt lock, REFUND_CORE & pay-debt blocked (503)', async () => {
     sqlite.prepare("UPDATE seller_parent_orders SET status = 'CANCELLED' WHERE buyer_member_id = 'usr_wg_buyer' AND status = 'PENDING_PAYMENT'").run();
+
+    // Default affiliate_direct_settlement_enabled (true) allows affiliate operations even when platform_wallet_enabled = false
+    assert.equal(await isAffiliateDirectSettlementEnabled(db), true);
+    const affOpDefault = await assertAffiliateOperational(db, { 'Access-Control-Allow-Origin': '*' });
+    assert.equal(affOpDefault.allowed, true);
+    if (affOpDefault.allowed) {
+      assert.equal(affOpDefault.walletEnabled, false);
+      assert.equal(affOpDefault.directEnabled, true);
+    }
+    const affDefaultListingsPost = await affListingsApi.onRequestPost({
+      params: { id: 'id_1' },
+      request: makeReq('https://universal-mall-shop.pages.dev/api/seller/affiliate/listings', 'POST', seller1Token, {}),
+      env,
+    } as any);
+    assert.equal(affDefaultListingsPost.status, 400);
+
+    // Explicit dual kill-switch: platform_wallet_enabled=false AND affiliate_direct_settlement_enabled=false -> 403 fail-closed
+    setPlatformWalletFlag(sqlite, false, {
+      direct_sepay_fee_pct: 4,
+      direct_sepay_debt_limit_core: 500000,
+      affiliate_direct_settlement_enabled: false,
+    });
     const mAff = await sellerOrdersMultiApi.onRequestPost({
       request: makeReq('https://universal-mall-shop.pages.dev/api/seller-orders/multi', 'POST', buyerToken, {
         items: [{ product_id: 'prod_aff' }],
       }),
       env,
     } as any);
-    assert.equal(mAff.status, 400);
-    assert.equal(((await mAff.json()) as any).code, 'AFFILIATE_REQUIRES_PLATFORM_WALLET');
+    assert.equal(mAff.status, 403);
+    const mAffJson = (await mAff.json()) as any;
+    assert.equal(mAffJson.code, 'AFFILIATE_REQUIRES_PLATFORM_WALLET');
+    assert.equal(mAffJson.error_code, 'PLATFORM_WALLET_DISABLED');
 
     for (const [fn, req] of [
       [affListingsApi.onRequestPost, makeReq('https://universal-mall-shop.pages.dev/api/seller/affiliate/listings', 'POST', seller1Token, {})],
@@ -755,14 +781,23 @@ async function main() {
       [affApproveApi.onRequestPost, makeReq('https://universal-mall-shop.pages.dev/api/seller/affiliate/requests/r_1/approve', 'POST', seller1Token, {})],
     ] as const) {
       const r = await (fn as any)({ params: { id: 'id_1' }, request: req, env });
-      assert.equal(r.status, 503);
-      assert.equal(((await r.json()) as any).code, 'PLATFORM_WALLET_DISABLED');
+      assert.equal(r.status, 403);
+      const rJson = (await r.json()) as any;
+      assert.equal(rJson.code, 'AFFILIATE_REQUIRES_PLATFORM_WALLET');
+      assert.equal(rJson.error_code, 'PLATFORM_WALLET_DISABLED');
     }
     const affGetRes = await affListingsApi.onRequestGet({
       request: makeReq('https://universal-mall-shop.pages.dev/api/seller/affiliate/listings', 'GET', seller1Token),
       env,
     } as any);
     assert.equal(affGetRes.status, 200);
+
+    // Restore default direct settlement flag for subsequent tests
+    setPlatformWalletFlag(sqlite, false, {
+      direct_sepay_fee_pct: 4,
+      direct_sepay_debt_limit_core: 500000,
+      affiliate_direct_settlement_enabled: true,
+    });
 
     // Direct SePay debt lockout bypassed & settleDirectSepayTransfer charges 0% fee even when direct_sepay_fee_pct=4
     const sepayCfg = sqlite.prepare("SELECT * FROM seller_sepay_configs WHERE seller_id = 'sel_qr'").get() as any;

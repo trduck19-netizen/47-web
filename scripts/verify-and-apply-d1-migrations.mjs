@@ -138,7 +138,8 @@ function main() {
         MAX(CASE WHEN id = '0088_business_logic_hardening_v1' THEN 1 ELSE 0 END) AS has_0088,
         MAX(CASE WHEN id = '0089_seller_quotas_and_promo_extension_v1' THEN 1 ELSE 0 END) AS has_0089,
         MAX(CASE WHEN id = '0090_platform_wallet_kill_switch_v1' THEN 1 ELSE 0 END) AS has_0090,
-        MAX(CASE WHEN id = '0091_seller_crypto_and_alipay_gateways_v1' THEN 1 ELSE 0 END) AS has_0091
+        MAX(CASE WHEN id = '0091_seller_crypto_and_alipay_gateways_v1' THEN 1 ELSE 0 END) AS has_0091,
+        MAX(CASE WHEN id = '0092_intershop_affiliate_direct_settlement_v1' THEN 1 ELSE 0 END) AS has_0092
       FROM schema_migrations;
       PRAGMA table_info(scam_identifier_reports);
       PRAGMA table_info(scam_sync_state);
@@ -166,6 +167,8 @@ function main() {
       PRAGMA table_info(deal_hunter_clicks);
       PRAGMA table_info(deal_hunter_conversions);
       PRAGMA table_info(seller_momo_transactions);
+      PRAGMA table_info(seller_affiliate_partnerships);
+      PRAGMA table_info(seller_affiliate_settlements);
     `,
   });
 
@@ -189,6 +192,7 @@ function main() {
   const alreadyHas0089 = Number(inspectRes[9]?.results?.[0]?.has_0089 || 0) === 1;
   const alreadyHas0090 = Number(inspectRes[9]?.results?.[0]?.has_0090 || 0) === 1;
   const alreadyHas0091 = Number(inspectRes[9]?.results?.[0]?.has_0091 || 0) === 1;
+  const alreadyHas0092 = Number(inspectRes[9]?.results?.[0]?.has_0092 || 0) === 1;
   const sirCols = new Set((inspectRes[10]?.results || []).map((r) => String(r.name || '')));
   const sssCols = new Set((inspectRes[11]?.results || []).map((r) => String(r.name || '')));
   const raoCols = new Set((inspectRes[12]?.results || []).map((r) => String(r.name || '')));
@@ -219,6 +223,8 @@ function main() {
     deal_hunter_conversions: new Set((inspectRes[34]?.results || []).map((r) => String(r.name || ''))),
   };
   const smtCols = new Set((inspectRes[35]?.results || []).map((r) => String(r.name || '')));
+  const sapCols = new Set((inspectRes[36]?.results || []).map((r) => String(r.name || '')));
+  const sasCols = new Set((inspectRes[37]?.results || []).map((r) => String(r.name || '')));
   const statementsToApply = [];
 
   if (!memberCols.has('trust_score')) {
@@ -2044,6 +2050,78 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0091_seller_crypto_and_alipay_gateways_v1');`);
   }
 
+  // ── 0092_intershop_affiliate_direct_settlement_v1 (Inter-Shop Affiliate Direct-to-Shop Settlement) ──
+  if (projectedTableSet.has('seller_affiliate_partnerships')) {
+    const sap0092Cols = [
+      ['settlement_mode', "ALTER TABLE seller_affiliate_partnerships ADD COLUMN settlement_mode TEXT NOT NULL DEFAULT 'SUPPLIER_DIRECT';"],
+      ['reseller_credit_limit_vnd', 'ALTER TABLE seller_affiliate_partnerships ADD COLUMN reseller_credit_limit_vnd INTEGER NOT NULL DEFAULT 0;'],
+      ['open_reseller_debt_vnd', 'ALTER TABLE seller_affiliate_partnerships ADD COLUMN open_reseller_debt_vnd INTEGER NOT NULL DEFAULT 0;'],
+      ['open_supplier_commission_owed_vnd', 'ALTER TABLE seller_affiliate_partnerships ADD COLUMN open_supplier_commission_owed_vnd INTEGER NOT NULL DEFAULT 0;'],
+      ['settlement_paused', 'ALTER TABLE seller_affiliate_partnerships ADD COLUMN settlement_paused INTEGER NOT NULL DEFAULT 0;'],
+    ];
+    for (const [colName, ddlSql] of sap0092Cols) {
+      if (!sapCols.has(colName)) {
+        statementsToApply.push(ddlSql);
+      }
+    }
+  }
+  if (projectedTableSet.has('seller_orders')) {
+    const so0092Cols = [
+      ['gateway_payee_seller_id', 'ALTER TABLE seller_orders ADD COLUMN gateway_payee_seller_id TEXT DEFAULT NULL;'],
+      ['affiliate_settlement_mode', 'ALTER TABLE seller_orders ADD COLUMN affiliate_settlement_mode TEXT DEFAULT NULL;'],
+      ['affiliate_credit_reserved_vnd', 'ALTER TABLE seller_orders ADD COLUMN affiliate_credit_reserved_vnd INTEGER NOT NULL DEFAULT 0;'],
+      ['affiliate_partnership_id', 'ALTER TABLE seller_orders ADD COLUMN affiliate_partnership_id TEXT DEFAULT NULL;'],
+    ];
+    for (const [colName, ddlSql] of so0092Cols) {
+      if (!soCols.has(colName)) {
+        statementsToApply.push(ddlSql);
+      }
+    }
+    if (!existingIndexSet.has('idx_so_gateway_payee_status')) {
+      statementsToApply.push(
+        'CREATE INDEX IF NOT EXISTS idx_so_gateway_payee_status ON seller_orders(gateway_payee_seller_id, status, created_at DESC);'
+      );
+    }
+  }
+  if (sasCols.size === 0) {
+    statementsToApply.push(`CREATE TABLE IF NOT EXISTS seller_affiliate_settlements (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL UNIQUE,
+      order_code TEXT NOT NULL,
+      partnership_id TEXT NOT NULL,
+      supplier_seller_id TEXT NOT NULL,
+      reseller_seller_id TEXT NOT NULL,
+      settlement_mode TEXT NOT NULL,
+      debtor_seller_id TEXT NOT NULL,
+      creditor_seller_id TEXT NOT NULL,
+      gross_amount_vnd INTEGER NOT NULL DEFAULT 0,
+      settlement_amount_vnd INTEGER NOT NULL DEFAULT 0,
+      payment_channel TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'OWED',
+      payment_reference TEXT NOT NULL DEFAULT '',
+      payment_note TEXT NOT NULL DEFAULT '',
+      marked_paid_at TEXT,
+      marked_paid_by TEXT,
+      confirmed_at TEXT,
+      confirmed_by TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );`);
+  }
+  statementsToApply.push(
+    'CREATE INDEX IF NOT EXISTS idx_sas_debtor_status ON seller_affiliate_settlements(debtor_seller_id, status, created_at DESC);',
+    'CREATE INDEX IF NOT EXISTS idx_sas_creditor_status ON seller_affiliate_settlements(creditor_seller_id, status, created_at DESC);',
+    'CREATE INDEX IF NOT EXISTS idx_sas_partnership ON seller_affiliate_settlements(partnership_id, status, created_at DESC);'
+  );
+  if (!isVerifyOnly && !alreadyHas0092 && projectedTableSet.has('system_settings')) {
+    statementsToApply.push(
+      `UPDATE system_settings SET value = json_set(value, '$.affiliate_direct_settlement_enabled', json('true')), updated_at = datetime('now') WHERE key = 'wcg_marketplace_config_v1' AND json_valid(value) = 1 AND json_type(value) = 'object' AND COALESCE(json_type(value, '$.affiliate_direct_settlement_enabled'), '') NOT IN ('true', 'false');`
+    );
+  }
+  if (!alreadyHas0092) {
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0092_intershop_affiliate_direct_settlement_v1');`);
+  }
+
   // 2. Apply all missing DDL cleanly via temporary SQL file (skipped in --verify-only mode or when nothing to apply)
   if (!isVerifyOnly && statementsToApply.length > 0) {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcg-mig-apply-'));
@@ -2096,7 +2174,8 @@ function main() {
         MAX(CASE WHEN id = '0088_business_logic_hardening_v1' THEN 1 ELSE 0 END) AS has_0088,
         MAX(CASE WHEN id = '0089_seller_quotas_and_promo_extension_v1' THEN 1 ELSE 0 END) AS has_0089,
         MAX(CASE WHEN id = '0090_platform_wallet_kill_switch_v1' THEN 1 ELSE 0 END) AS has_0090,
-        MAX(CASE WHEN id = '0091_seller_crypto_and_alipay_gateways_v1' THEN 1 ELSE 0 END) AS has_0091
+        MAX(CASE WHEN id = '0091_seller_crypto_and_alipay_gateways_v1' THEN 1 ELSE 0 END) AS has_0091,
+        MAX(CASE WHEN id = '0092_intershop_affiliate_direct_settlement_v1' THEN 1 ELSE 0 END) AS has_0092
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
@@ -2147,6 +2226,9 @@ function main() {
       SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table' AND name IN ('seller_crypto_config', 'seller_crypto_payment_sessions', 'seller_crypto_transactions', 'seller_alipay_config', 'seller_alipay_payment_sessions', 'seller_alipay_transactions');
       SELECT value FROM system_settings WHERE key = 'wcg_fx_rates_v1' LIMIT 1;
       SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'index' AND name IN ('idx_scps_expires', 'idx_sct_shop_time', 'idx_sct_order', 'idx_saps_expires', 'idx_sat_shop_time', 'idx_sat_order');
+      PRAGMA table_info(seller_affiliate_partnerships);
+      SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_affiliate_settlements';
+      SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'index' AND name IN ('idx_sas_debtor_status', 'idx_sas_creditor_status', 'idx_sas_partnership');
     `,
   });
 
@@ -2184,6 +2266,7 @@ function main() {
   const has0089 = Number(verifyRes[6]?.results?.[0]?.has_0089 || 0) === 1;
   const has0090 = Number(verifyRes[6]?.results?.[0]?.has_0090 || 0) === 1;
   const has0091 = Number(verifyRes[6]?.results?.[0]?.has_0091 || 0) === 1;
+  const has0092 = Number(verifyRes[6]?.results?.[0]?.has_0092 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
   const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
@@ -2347,6 +2430,43 @@ function main() {
   }
   const gw0091IdxCount = Number(verifyRes[47]?.results?.[0]?.cnt || 0);
   const has0091State = gw0091TablesCount === 6 && gw0091IdxCount === 6 && has0091FxState && has0091;
+  const postSapCols = new Set((verifyRes[48]?.results || []).map((r) => String(r.name || '')));
+  const has0092SettlementsTable = (verifyRes[49]?.results || []).length === 1;
+  const sas0092IdxCount = Number(verifyRes[50]?.results?.[0]?.cnt || 0);
+  const has0092SapCols =
+    !tableSet.has('seller_affiliate_partnerships') ||
+    (postSapCols.has('settlement_mode') &&
+      postSapCols.has('reseller_credit_limit_vnd') &&
+      postSapCols.has('open_reseller_debt_vnd') &&
+      postSapCols.has('open_supplier_commission_owed_vnd') &&
+      postSapCols.has('settlement_paused'));
+  const has0092SoCols =
+    !tableSet.has('seller_orders') ||
+    (postSoCols.has('gateway_payee_seller_id') &&
+      postSoCols.has('affiliate_settlement_mode') &&
+      postSoCols.has('affiliate_credit_reserved_vnd') &&
+      postSoCols.has('affiliate_partnership_id') &&
+      postIndexSet.has('idx_so_gateway_payee_status'));
+  let has0092ConfigState = true;
+  if (typeof marketplaceCfgRaw0090 === 'string' && marketplaceCfgRaw0090.trim()) {
+    try {
+      const parsedCfg0092 = JSON.parse(marketplaceCfgRaw0090);
+      has0092ConfigState =
+        Boolean(parsedCfg0092) &&
+        typeof parsedCfg0092 === 'object' &&
+        !Array.isArray(parsedCfg0092) &&
+        typeof parsedCfg0092.affiliate_direct_settlement_enabled === 'boolean';
+    } catch {
+      has0092ConfigState = false;
+    }
+  }
+  const has0092State =
+    has0092SapCols &&
+    has0092SoCols &&
+    has0092SettlementsTable &&
+    sas0092IdxCount === 3 &&
+    has0092ConfigState &&
+    has0092;
 
   const hasMemberTrustScore = postMemberCols.has('trust_score');
   const hasMemberTrustUpdatedAt = postMemberCols.has('trust_updated_at');
@@ -2377,7 +2497,7 @@ function main() {
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
   log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} dot2_appeals=${hasDot2AppealsCols} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
   log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols} has_0077=${has0077} sponsored_tables=${sponsoredTablesCount}/6 has_0078=${has0078} sponsored_hardening_tables=${sponsoredHardeningTablesCount}/3 sp_forfeit_col=${hasSpForfeitCol} has_0079=${has0079} digital_tables=${digitalTablesCount}/7 digital_flags=${digitalFlagsCount}/7 attempt_lease_owner=${hasAttemptLeaseOwnerCol} so_bundle_cols=${hasSoBundleCols} has_0080=${has0080} seller_tg_tables=${sellerTgTablesCount}/6 seller_tg_settings=${sellerTgSettingsCount}/2 has_0081=${has0081} seller_tg_wave2_tables=${sellerTgWave2TablesCount}/2 stc_rate_cols=${hasStcRateCols} has_0082=${has0082} ai_0082_cols=${hasAi0082Cols} ai_trace_idx=${hasAiTraceIdIndex} has_0083=${has0083} ai_kb_tbl=${hasAiKbTable} ai_kb_idx=${hasAiKbIndex} ai_0083_cols=${hasAi0083Cols} ai_routing_idx=${hasAiRoutingIdx} has_0084=${has0084} deal_hunter_tables=${dealHunterTablesCount}/6 deal_hunter_settings=${dealHunterSettingsCount}/11`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081} has_0082=${has0082} has_0083=${has0083} has_0084=${has0084} has_0085=${has0085} has_0086=${has0086} hot_idx_0086=${hotIdx0086Count}/${applicable0086Indexes.length} has_0087=${has0087} hot_idx_0087=${hotIdx0087Count}/${applicable0087Indexes.length} has_0088=${has0088} has_0088_state=${has0088State} has_0089=${has0089} has_0089_state=${has0089State} has_0090=${has0090} has_0090_state=${has0090State} has_0091=${has0091} gw_0091_tables=${gw0091TablesCount}/6 gw_0091_idx=${gw0091IdxCount}/6 has_0091_state=${has0091State}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081} has_0082=${has0082} has_0083=${has0083} has_0084=${has0084} has_0085=${has0085} has_0086=${has0086} hot_idx_0086=${hotIdx0086Count}/${applicable0086Indexes.length} has_0087=${has0087} hot_idx_0087=${hotIdx0087Count}/${applicable0087Indexes.length} has_0088=${has0088} has_0088_state=${has0088State} has_0089=${has0089} has_0089_state=${has0089State} has_0090=${has0090} has_0090_state=${has0090State} has_0091=${has0091} gw_0091_tables=${gw0091TablesCount}/6 gw_0091_idx=${gw0091IdxCount}/6 has_0091_state=${has0091State} has_0092=${has0092} sas_0092_tbl=${has0092SettlementsTable} sas_0092_idx=${sas0092IdxCount}/3 has_0092_state=${has0092State}`);
 
   if (
     !hasMemberTrustScore ||
@@ -2411,9 +2531,10 @@ function main() {
     !has0089State ||
     !has0090State ||
     !has0091State ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081 || !has0082 || !has0083 || !has0084 || !has0085 || (all0086IndexesPresentOrScheduled && !has0086) || (all0087IndexesPresentOrScheduled && !has0087) || !has0088 || !has0089 || !has0090 || !has0091))
+    !has0092State ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081 || !has0082 || !has0083 || !has0084 || !has0085 || (all0086IndexesPresentOrScheduled && !has0086) || (all0087IndexesPresentOrScheduled && !has0087) || !has0088 || !has0089 || !has0090 || !has0091 || !has0092))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0091 columns/table/trigger/index/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0092 columns/table/trigger/index/record missing.');
   }
 
   log(`D1_MIGRATE_VERIFY_EXIT=0`);

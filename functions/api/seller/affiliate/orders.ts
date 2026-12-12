@@ -74,12 +74,22 @@ export async function onRequestGet(context: { request: Request; env: Env }): Pro
              so.product_id, so.product_name, COALESCE(so.product_type, 'digital') AS product_type,
              so.price_core, so.payment_method, so.status,
              so.hold_until, so.released_at, so.fee_core, so.refund_core,
-             so.affiliate_breakdown, so.created_at, so.updated_at,
+             so.affiliate_breakdown, so.affiliate_settlement_mode, so.gateway_payee_seller_id,
+             so.affiliate_partnership_id, so.affiliate_credit_reserved_vnd,
+             so.created_at, so.updated_at,
              s_sup.name AS supplier_name,
-             s_res.name AS reseller_name
+             s_res.name AS reseller_name,
+             s_payee.name AS payee_seller_name,
+             sas.id AS settlement_id,
+             sas.status AS settlement_status,
+             sas.settlement_amount_vnd,
+             sas.debtor_seller_id,
+             sas.creditor_seller_id
       FROM seller_orders so
       LEFT JOIN sellers s_sup ON so.supplier_seller_id = s_sup.id
       LEFT JOIN sellers s_res ON so.seller_id = s_res.id
+      LEFT JOIN sellers s_payee ON COALESCE(so.gateway_payee_seller_id, so.seller_id) = s_payee.id
+      LEFT JOIN seller_affiliate_settlements sas ON sas.order_id = so.id
       WHERE so.is_affiliate_order = 1
         AND so.deleted_at IS NULL
     `;
@@ -122,15 +132,15 @@ export async function onRequestGet(context: { request: Request; env: Env }): Pro
             : row.affiliate_breakdown;
           if (parsed && typeof parsed === 'object') {
             split = {
-              basePrice: Number(parsed.basePrice) || 0,
-              sellingPrice: Number(parsed.sellingPrice) || Number(row.price_core) || 0,
+              basePrice: Number(parsed.basePrice ?? parsed.wholesalePriceVnd) || 0,
+              sellingPrice: Number(parsed.sellingPrice ?? parsed.sellingPriceVnd) || Number(row.price_core) || 0,
               markupAmount: Number(parsed.markupAmount) || 0,
               discountAmount: Number(parsed.discountAmount) || 0,
-              commissionAmount: Number(parsed.commissionAmount) || 0,
-              platformFee: Number(parsed.platformFee) || 0,
+              commissionAmount: Number(parsed.commissionAmount ?? parsed.commissionVnd) || 0,
+              platformFee: Number(parsed.platformFee ?? parsed.platformFeeVnd) || 0,
               feeRatePct: parsed.feeRatePct !== undefined ? Number(parsed.feeRatePct) : undefined,
-              supplierPayout: Number(parsed.supplierPayout) || 0,
-              resellerPayout: Number(parsed.resellerPayout) || 0,
+              supplierPayout: Number(parsed.supplierPayout ?? parsed.supplierPayoutVnd) || 0,
+              resellerPayout: Number(parsed.resellerPayout ?? parsed.resellerPayoutVnd) || 0,
               shippingFee: Number(parsed.shippingFee) || 0,
             };
           }
@@ -173,6 +183,19 @@ export async function onRequestGet(context: { request: Request; env: Env }): Pro
         refund_core: Number(row.refund_core) || 0,
         my_role: myRole,
         my_payout_core: myPayoutCore,
+        affiliate_settlement_mode: row.affiliate_settlement_mode || null,
+        gateway_payee_seller_id: row.gateway_payee_seller_id || null,
+        payee_seller_name: row.payee_seller_name || null,
+        affiliate_partnership_id: row.affiliate_partnership_id || null,
+        affiliate_credit_reserved_vnd: Number(row.affiliate_credit_reserved_vnd || 0),
+        settlement_id: row.settlement_id || null,
+        settlement_status: row.settlement_status || null,
+        settlement_amount_vnd:
+          row.settlement_amount_vnd !== null && row.settlement_amount_vnd !== undefined
+            ? Number(row.settlement_amount_vnd)
+            : null,
+        debtor_seller_id: row.debtor_seller_id || null,
+        creditor_seller_id: row.creditor_seller_id || null,
         split,
         created_at: row.created_at,
         updated_at: row.updated_at,

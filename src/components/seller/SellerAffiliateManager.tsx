@@ -21,9 +21,14 @@ import {
   Trash2,
   RotateCcw,
   Power,
+  Scale,
+  SlidersHorizontal,
+  ShieldCheck,
+  PauseCircle,
 } from 'lucide-react';
 import { useBrand } from '../../context/BrandContext';
 import { mapPlatformWalletErrorCode } from '../../utils/brandRuntime';
+import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 
 interface SellerAffiliateManagerProps {
   getHeaders: () => Record<string, string>;
@@ -33,7 +38,7 @@ interface SellerAffiliateManagerProps {
   fetchProducts: () => void;
 }
 
-type AffiliateSubTab = 'supplier' | 'reseller' | 'webhooks' | 'orders';
+type AffiliateSubTab = 'supplier' | 'reseller' | 'webhooks' | 'orders' | 'settlements';
 
 type PrefetchedAffiliatePayload = {
   ts: number;
@@ -99,8 +104,53 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
   const getHeadersRef = useRef(getHeaders);
   getHeadersRef.current = getHeaders;
 
-  // Navigation
+  // Navigation & Direct-to-Shop feature flags
   const [affiliateSubTab, setAffiliateSubTab] = useState<AffiliateSubTab>('supplier');
+  const [affiliateDirectSettlementEnabled, setAffiliateDirectSettlementEnabled] = useState<boolean>(true);
+  const [mySellerId, setMySellerId] = useState<string>('');
+
+  // In-app Top-Layer confirmation dialog (0 window.confirm)
+  const [pendingConfirmAction, setPendingConfirmAction] = useState<{
+    title: string;
+    message: string;
+    danger?: boolean;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [confirmActionBusy, setConfirmActionBusy] = useState<boolean>(false);
+
+  // Partner Direct Settlement Policy modal state (Supplier edits partnership settlement policy)
+  const [policyPartner, setPolicyPartner] = useState<any | null>(null);
+  const [policyMode, setPolicyMode] = useState<'SUPPLIER_DIRECT' | 'RESELLER_DIRECT'>('SUPPLIER_DIRECT');
+  const [policyCreditLimit, setPolicyCreditLimit] = useState<string>('0');
+  const [policyPaused, setPolicyPaused] = useState<boolean>(false);
+  const [savingPartnerPolicy, setSavingPartnerPolicy] = useState<boolean>(false);
+  const [partnerPolicyError, setPartnerPolicyError] = useState<string>('');
+
+  // 2-Way Settlements Ledger state (Sub-tab 5)
+  const [settlements, setSettlements] = useState<any[]>([]);
+  const [settlementSummary, setSettlementSummary] = useState<{
+    total_owed_to_me_vnd: number;
+    total_i_owe_vnd: number;
+    pending_confirm_count: number;
+    confirmed_total_vnd: number;
+  }>({
+    total_owed_to_me_vnd: 0,
+    total_i_owe_vnd: 0,
+    pending_confirm_count: 0,
+    confirmed_total_vnd: 0,
+  });
+  const [settlementRoleFilter, setSettlementRoleFilter] = useState<'all' | 'creditor' | 'debtor'>('all');
+  const [settlementStatusFilter, setSettlementStatusFilter] = useState<string>('ALL');
+  const [loadingSettlements, setLoadingSettlements] = useState<boolean>(false);
+  const [settlementActionModal, setSettlementActionModal] = useState<{
+    mode: 'mark-paid' | 'confirm' | 'dispute';
+    item: any;
+  } | null>(null);
+  const [settlementRefInput, setSettlementRefInput] = useState<string>('');
+  const [settlementNoteInput, setSettlementNoteInput] = useState<string>('');
+  const [settlementReasonInput, setSettlementReasonInput] = useState<string>('');
+  const [submittingSettlementAction, setSubmittingSettlementAction] = useState<boolean>(false);
+  const [settlementActionError, setSettlementActionError] = useState<string>('');
 
   // Supplier state
   const [incomingRequests, setIncomingRequests] = useState<any[]>([]);
@@ -185,7 +235,11 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [successMsg, setSuccessMsg] = useState<string>('');
 
+  const amountUnitLabel = platformWalletEnabled
+    ? 'Core'
+    : t('seller_affiliate.direct.currencyVndUnit');
   const fmtNum = (val: unknown) => Number(val || 0).toLocaleString(locale);
+  const fmtVnd = (val: unknown) => `${fmtNum(val)} ${t('seller_affiliate.direct.currencyVndUnit')}`;
   const fmtDate = (iso?: string | null) => {
     if (!iso) return '—';
     const d = new Date(iso);
@@ -234,6 +288,9 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
         ? await prefetched
         : await (await fetch('/api/seller/affiliate/partners', { headers })).json().catch(() => ({}));
       if (data?.success) {
+        if (data.supplier_id || data.seller_id || data.my_seller_id) {
+          setMySellerId(String(data.supplier_id || data.seller_id || data.my_seller_id));
+        }
         setPartners(Array.isArray(data.partners) ? data.partners : []);
       }
     } catch {}
@@ -316,106 +373,298 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
       });
       const data = await res.json().catch(() => ({}));
       if (data?.success) {
-        setOrders(Array.isArray(data.orders) ? data.orders : []);
+        const orderList = Array.isArray(data.orders) ? data.orders : [];
+        setOrders(orderList);
         if (data.summary) setOrdersSummary(data.summary);
+        if (!mySellerId && orderList.length > 0) {
+          const sample = orderList[0];
+          const inferredId = sample.my_role === 'SUPPLIER' ? sample.supplier_seller_id : sample.seller_id;
+          if (inferredId) setMySellerId(String(inferredId));
+        }
       }
     } catch {}
     setLoadingOrders(false);
-  }, [ordersRoleFilter, ordersStatusFilter]);
+  }, [ordersRoleFilter, ordersStatusFilter, mySellerId]);
+
+  const fetchSettlements = useCallback(async () => {
+    setLoadingSettlements(true);
+    try {
+      const params = new URLSearchParams();
+      params.set('role', settlementRoleFilter);
+      if (settlementStatusFilter && settlementStatusFilter !== 'ALL') {
+        params.set('status', settlementStatusFilter);
+      }
+      const res = await fetch(`/api/seller/affiliate/settlements?${params.toString()}`, {
+        headers: getHeadersRef.current(),
+      });
+      const data: any = await res.json().catch(() => ({}));
+      if (res.ok && data?.success) {
+        setSettlements(Array.isArray(data.items) ? data.items : []);
+        if (data.summary) {
+          setSettlementSummary({
+            total_owed_to_me_vnd: Number(data.summary.total_owed_to_me_vnd || 0),
+            total_i_owe_vnd: Number(data.summary.total_i_owe_vnd || 0),
+            pending_confirm_count: Number(data.summary.pending_confirm_count || 0),
+            confirmed_total_vnd: Number(data.summary.confirmed_total_vnd || 0),
+          });
+        }
+        if (data.seller_id || data.my_seller_id) {
+          setMySellerId(String(data.seller_id || data.my_seller_id));
+        }
+      }
+    } catch {}
+    setLoadingSettlements(false);
+  }, [settlementRoleFilter, settlementStatusFilter]);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/seller/portal-config', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: any) => {
+        if (!active || !data?.success) return;
+        const flag =
+          typeof data?.affiliate_direct_settlement_enabled === 'boolean'
+            ? data.affiliate_direct_settlement_enabled
+            : typeof data?.portal_config?.affiliate_direct_settlement_enabled === 'boolean'
+              ? data.portal_config.affiliate_direct_settlement_enabled
+              : typeof data?.highlights?.affiliate_direct_settlement_enabled === 'boolean'
+                ? data.highlights.affiliate_direct_settlement_enabled
+                : true;
+        setAffiliateDirectSettlementEnabled(flag);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     fetchRequestsAll();
     fetchPartners();
     fetchListings();
     fetchWebhooks();
-  }, [fetchRequestsAll, fetchPartners, fetchListings, fetchWebhooks]);
+    fetchSettlements();
+  }, [fetchRequestsAll, fetchPartners, fetchListings, fetchWebhooks, fetchSettlements]);
 
   useEffect(() => {
     if (affiliateSubTab === 'orders') {
       fetchAffiliateOrders();
+    } else if (affiliateSubTab === 'settlements') {
+      fetchSettlements();
     }
-  }, [affiliateSubTab, fetchAffiliateOrders]);
+  }, [affiliateSubTab, fetchAffiliateOrders, fetchSettlements]);
 
   // --- Handlers: Partnerships ---
-  const handleApproveRequest = async (id: string, shopName: string) => {
-    if (!window.confirm(t('sellerAffiliate.approveConfirm'))) return;
-    setIsApprovingId(id);
-    setErrorMsg('');
-    setSuccessMsg('');
-    try {
-      const res = await fetch(`/api/seller/affiliate/requests/${encodeURIComponent(id)}/approve`, {
-        method: 'POST',
-        headers: getHeadersRef.current(),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data?.success) {
-        setSuccessMsg(data.message || t('sellerAffiliate.statusApproved'));
-        if (data.status === 'APPROVED' && data.rawKey) {
-          setRevealedPairKeyData({ partnerShopName: shopName, rawKey: data.rawKey });
+  const handleApproveRequest = (id: string, shopName: string) => {
+    setPendingConfirmAction({
+      title: t('seller_affiliate.direct.confirmActionTitle'),
+      message: t('sellerAffiliate.approveConfirm'),
+      onConfirm: async () => {
+        setIsApprovingId(id);
+        setErrorMsg('');
+        setSuccessMsg('');
+        try {
+          const res = await fetch(`/api/seller/affiliate/requests/${encodeURIComponent(id)}/approve`, {
+            method: 'POST',
+            headers: getHeadersRef.current(),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data?.success) {
+            setSuccessMsg(data.message || t('sellerAffiliate.statusApproved'));
+            if (data.status === 'APPROVED' && data.rawKey) {
+              setRevealedPairKeyData({ partnerShopName: shopName, rawKey: data.rawKey });
+            }
+            await fetchRequestsAll();
+            await fetchPartners();
+          } else {
+            setErrorMsg(
+              mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || t('sellerAffiliate.actionFailed'))
+            );
+          }
+        } catch {
+          setErrorMsg(t('sellerAffiliate.networkError'));
         }
-        await fetchRequestsAll();
-        await fetchPartners();
-      } else {
-        setErrorMsg(
-          mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || t('sellerAffiliate.actionFailed'))
-        );
-      }
-    } catch {
-      setErrorMsg(t('sellerAffiliate.networkError'));
-    }
-    setIsApprovingId(null);
+        setIsApprovingId(null);
+      },
+    });
   };
 
-  const handleRejectRequest = async (id: string) => {
-    if (!window.confirm(t('sellerAffiliate.rejectConfirm'))) return;
-    setIsRejectingId(id);
+  const handleRejectRequest = (id: string) => {
+    setPendingConfirmAction({
+      title: t('seller_affiliate.direct.confirmActionTitle'),
+      message: t('sellerAffiliate.rejectConfirm'),
+      danger: true,
+      onConfirm: async () => {
+        setIsRejectingId(id);
+        setErrorMsg('');
+        setSuccessMsg('');
+        try {
+          const res = await fetch(`/api/seller/affiliate/requests/${encodeURIComponent(id)}/reject`, {
+            method: 'POST',
+            headers: getHeadersRef.current(),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data?.success) {
+            setSuccessMsg(data.message || t('sellerAffiliate.statusRejected'));
+            await fetchRequestsAll();
+          } else {
+            setErrorMsg(
+              mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || t('sellerAffiliate.actionFailed'))
+            );
+          }
+        } catch {
+          setErrorMsg(t('sellerAffiliate.networkError'));
+        }
+        setIsRejectingId(null);
+      },
+    });
+  };
+
+  const handleRevokePartner = (partnershipId: string) => {
+    if (!partnershipId) return;
+    setPendingConfirmAction({
+      title: t('seller_affiliate.direct.confirmActionTitle'),
+      message: t('sellerAffiliate.revokePartnerConfirm'),
+      danger: true,
+      onConfirm: async () => {
+        setIsRevokingId(partnershipId);
+        setErrorMsg('');
+        setSuccessMsg('');
+        try {
+          const res = await fetch(`/api/seller/affiliate/partners/${encodeURIComponent(partnershipId)}`, {
+            method: 'DELETE',
+            headers: getHeadersRef.current(),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data?.success) {
+            setSuccessMsg(data.message || t('sellerAffiliate.statusRevoked'));
+            await fetchPartners();
+            await fetchRequestsAll();
+          } else {
+            setErrorMsg(
+              mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || t('sellerAffiliate.actionFailed'))
+            );
+          }
+        } catch {
+          setErrorMsg(t('sellerAffiliate.networkError'));
+        }
+        setIsRevokingId(null);
+      },
+    });
+  };
+
+  const openPartnerPolicyModal = (partner: any) => {
+    setPolicyPartner(partner);
+    setPolicyMode(
+      String(partner?.settlement_mode || '').toUpperCase() === 'RESELLER_DIRECT'
+        ? 'RESELLER_DIRECT'
+        : 'SUPPLIER_DIRECT'
+    );
+    setPolicyCreditLimit(String(Math.max(0, Math.round(Number(partner?.reseller_credit_limit_vnd || 0)))));
+    setPolicyPaused(Number(partner?.settlement_paused || 0) === 1 || Boolean(partner?.settlement_paused));
+    setPartnerPolicyError('');
+  };
+
+  const handleSubmitPartnerPolicy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!policyPartner) return;
+    const pid = String(policyPartner.partnership_id || policyPartner.id || '').trim();
+    if (!pid) return;
+    setSavingPartnerPolicy(true);
+    setPartnerPolicyError('');
     setErrorMsg('');
     setSuccessMsg('');
     try {
-      const res = await fetch(`/api/seller/affiliate/requests/${encodeURIComponent(id)}/reject`, {
+      const limitNum = Math.max(0, Math.round(Number(policyCreditLimit) || 0));
+      const res = await fetch(`/api/seller/affiliate/partners/${encodeURIComponent(pid)}`, {
+        method: 'PATCH',
+        headers: getHeadersRef.current(),
+        body: JSON.stringify({
+          settlement_mode: policyMode,
+          reseller_credit_limit_vnd: limitNum,
+          settlement_paused: policyPaused,
+        }),
+      });
+      const data: any = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        setPartnerPolicyError(
+          mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || t('sellerAffiliate.actionFailed'))
+        );
+      } else {
+        setPolicyPartner(null);
+        setSuccessMsg(t('seller_affiliate.direct.policySavedToast'));
+        await fetchPartners();
+        await fetchRequestsAll();
+      }
+    } catch {
+      setPartnerPolicyError(t('sellerAffiliate.networkError'));
+    }
+    setSavingPartnerPolicy(false);
+  };
+
+  const openSettlementModal = (mode: 'mark-paid' | 'confirm' | 'dispute', item: any) => {
+    setSettlementActionModal({ mode, item });
+    setSettlementRefInput(String(item?.payment_reference || ''));
+    setSettlementNoteInput('');
+    setSettlementReasonInput('');
+    setSettlementActionError('');
+  };
+
+  const handleSubmitSettlementAction = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!settlementActionModal) return;
+    const { mode, item } = settlementActionModal;
+    const id = String(item?.id || '').trim();
+    if (!id) return;
+
+    setSubmittingSettlementAction(true);
+    setSettlementActionError('');
+    setErrorMsg('');
+    setSuccessMsg('');
+
+    try {
+      let endpoint = '';
+      let payload: Record<string, any> = {};
+      if (mode === 'mark-paid') {
+        endpoint = `/api/seller/affiliate/settlements/${encodeURIComponent(id)}/mark-paid`;
+        payload = {
+          payment_reference: settlementRefInput.trim(),
+          payment_note: settlementNoteInput.trim(),
+        };
+      } else if (mode === 'confirm') {
+        endpoint = `/api/seller/affiliate/settlements/${encodeURIComponent(id)}/confirm`;
+        payload = { note: settlementNoteInput.trim() };
+      } else {
+        endpoint = `/api/seller/affiliate/settlements/${encodeURIComponent(id)}/dispute`;
+        payload = { reason: settlementReasonInput.trim() };
+      }
+
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: getHeadersRef.current(),
+        body: JSON.stringify(payload),
       });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data?.success) {
-        setSuccessMsg(data.message || t('sellerAffiliate.statusRejected'));
-        await fetchRequestsAll();
-      } else {
-        setErrorMsg(
+      const data: any = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        setSettlementActionError(
           mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || t('sellerAffiliate.actionFailed'))
         );
-      }
-    } catch {
-      setErrorMsg(t('sellerAffiliate.networkError'));
-    }
-    setIsRejectingId(null);
-  };
-
-  const handleRevokePartner = async (partnershipId: string) => {
-    if (!partnershipId) return;
-    if (!window.confirm(t('sellerAffiliate.revokePartnerConfirm'))) return;
-    setIsRevokingId(partnershipId);
-    setErrorMsg('');
-    setSuccessMsg('');
-    try {
-      const res = await fetch(`/api/seller/affiliate/partners/${encodeURIComponent(partnershipId)}`, {
-        method: 'DELETE',
-        headers: getHeadersRef.current(),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data?.success) {
-        setSuccessMsg(data.message || t('sellerAffiliate.statusRevoked'));
+      } else {
+        setSettlementActionModal(null);
+        setSuccessMsg(
+          mode === 'mark-paid'
+            ? t('seller_affiliate.direct.markPaidSuccess')
+            : mode === 'confirm'
+              ? t('seller_affiliate.direct.confirmSuccess')
+              : t('seller_affiliate.direct.disputeSuccess')
+        );
+        await fetchSettlements();
         await fetchPartners();
-        await fetchRequestsAll();
-      } else {
-        setErrorMsg(
-          mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || t('sellerAffiliate.actionFailed'))
-        );
       }
     } catch {
-      setErrorMsg(t('sellerAffiliate.networkError'));
+      setSettlementActionError(t('sellerAffiliate.networkError'));
     }
-    setIsRevokingId(null);
+    setSubmittingSettlementAction(false);
   };
 
   const handleSendAffiliateRequest = async (e: React.FormEvent) => {
@@ -550,28 +799,34 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
     setIsSavingListing(false);
   };
 
-  const handleRemoveListing = async (listingId: string) => {
-    if (!window.confirm(t('sellerAffiliate.removeListingConfirm'))) return;
-    setErrorMsg('');
-    setSuccessMsg('');
-    try {
-      const res = await fetch(`/api/seller/affiliate/listings/${encodeURIComponent(listingId)}`, {
-        method: 'DELETE',
-        headers: getHeadersRef.current(),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data?.success) {
-        setSuccessMsg(data.message || t('sellerAffiliate.removeListingBtn'));
-        await fetchListings();
-        fetchProducts();
-      } else {
-        setErrorMsg(
-          mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || t('sellerAffiliate.actionFailed'))
-        );
-      }
-    } catch {
-      setErrorMsg(t('sellerAffiliate.networkError'));
-    }
+  const handleRemoveListing = (listingId: string) => {
+    setPendingConfirmAction({
+      title: t('seller_affiliate.direct.confirmActionTitle'),
+      message: t('sellerAffiliate.removeListingConfirm'),
+      danger: true,
+      onConfirm: async () => {
+        setErrorMsg('');
+        setSuccessMsg('');
+        try {
+          const res = await fetch(`/api/seller/affiliate/listings/${encodeURIComponent(listingId)}`, {
+            method: 'DELETE',
+            headers: getHeadersRef.current(),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data?.success) {
+            setSuccessMsg(data.message || t('sellerAffiliate.removeListingBtn'));
+            await fetchListings();
+            fetchProducts();
+          } else {
+            setErrorMsg(
+              mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || t('sellerAffiliate.actionFailed'))
+            );
+          }
+        } catch {
+          setErrorMsg(t('sellerAffiliate.networkError'));
+        }
+      },
+    });
   };
 
   // --- Handlers: Webhooks ---
@@ -655,31 +910,37 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
     setWebhookBusyId(null);
   };
 
-  const handleRotateWebhookSecret = async (hook: any) => {
-    if (!window.confirm(t('sellerAffiliate.whRotateConfirm', { name: hook.name }))) return;
-    setWebhookBusyId(`rotate:${hook.id}`);
-    setErrorMsg('');
-    try {
-      const res = await fetch(`/api/seller/webhooks/${encodeURIComponent(hook.id)}`, {
-        method: 'PATCH',
-        headers: getHeadersRef.current(),
-        body: JSON.stringify({ rotate_secret: true }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data?.success) {
-        if (data.raw_hmac_secret) {
-          setOneTimeWebhookSecret(String(data.raw_hmac_secret));
+  const handleRotateWebhookSecret = (hook: any) => {
+    setPendingConfirmAction({
+      title: t('seller_affiliate.direct.confirmActionTitle'),
+      message: t('sellerAffiliate.whRotateConfirm', { name: hook.name }),
+      danger: true,
+      onConfirm: async () => {
+        setWebhookBusyId(`rotate:${hook.id}`);
+        setErrorMsg('');
+        try {
+          const res = await fetch(`/api/seller/webhooks/${encodeURIComponent(hook.id)}`, {
+            method: 'PATCH',
+            headers: getHeadersRef.current(),
+            body: JSON.stringify({ rotate_secret: true }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data?.success) {
+            if (data.raw_hmac_secret) {
+              setOneTimeWebhookSecret(String(data.raw_hmac_secret));
+            }
+            await fetchWebhooks();
+          } else {
+            setErrorMsg(
+              mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || t('sellerAffiliate.actionFailed'))
+            );
+          }
+        } catch {
+          setErrorMsg(t('sellerAffiliate.networkError'));
         }
-        await fetchWebhooks();
-      } else {
-        setErrorMsg(
-          mapPlatformWalletErrorCode(data?.code || data?.error, t, data?.error || t('sellerAffiliate.actionFailed'))
-        );
-      }
-    } catch {
-      setErrorMsg(t('sellerAffiliate.networkError'));
-    }
-    setWebhookBusyId(null);
+        setWebhookBusyId(null);
+      },
+    });
   };
 
   const handleDeleteWebhook = (hook: any) => {
@@ -814,6 +1075,61 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
     return warn;
   };
 
+  const renderSettlementModeBadge = (mode?: string | null) => {
+    const m = String(mode || '').toUpperCase();
+    if (!m) return null;
+    if (m === 'RESELLER_DIRECT') {
+      return (
+        <span className="inline-flex px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30">
+          {t('seller_affiliate.direct.modeResellerDirect')}
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+        {t('seller_affiliate.direct.modeSupplierDirect')}
+      </span>
+    );
+  };
+
+  const renderSettlementStatusBadge = (status?: string | null) => {
+    const st = String(status || '').toUpperCase();
+    if (!st) return null;
+    if (st === 'CONFIRMED') {
+      return (
+        <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+          {t('seller_affiliate.direct.statusConfirmed')}
+        </span>
+      );
+    }
+    if (st === 'MARKED_PAID') {
+      return (
+        <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30">
+          {t('seller_affiliate.direct.statusMarkedPaid')}
+        </span>
+      );
+    }
+    if (st === 'DISPUTED') {
+      return (
+        <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
+          {t('seller_affiliate.direct.statusDisputed')}
+        </span>
+      );
+    }
+    if (st === 'VOIDED') {
+      return (
+        <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-500/15 text-slate-600 dark:text-slate-300 border border-slate-500/30">
+          {t('seller_affiliate.direct.statusVoided')}
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+        {t('seller_affiliate.direct.statusOwed')}
+      </span>
+    );
+  };
+
   const renderEscrowLabel = (status: string) => {
     switch (String(status || '').toUpperCase()) {
       case 'RELEASED':
@@ -883,7 +1199,20 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
         </div>
       )}
 
-      {!platformWalletEnabled && (
+      {!platformWalletEnabled && affiliateDirectSettlementEnabled && (
+        <div
+          data-testid="affiliate-direct-settlement-banner"
+          className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-500/35 text-emerald-900 dark:text-emerald-200 text-xs flex items-start gap-2.5"
+        >
+          <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+          <div className="space-y-0.5">
+            <div className="font-extrabold">{t('seller_affiliate.direct.bannerTitle')}</div>
+            <p className="text-[11px] leading-relaxed">{t('seller_affiliate.direct.bannerDesc')}</p>
+          </div>
+        </div>
+      )}
+
+      {!platformWalletEnabled && !affiliateDirectSettlementEnabled && (
         <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-500/35 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
           <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
           <div className="space-y-0.5">
@@ -967,6 +1296,24 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
             <Receipt className="w-3.5 h-3.5" />
             <span>{t('sellerAffiliate.ordersTab')}</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setAffiliateSubTab('settlements')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+              affiliateSubTab === 'settlements'
+                ? 'bg-card text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Scale className="w-3.5 h-3.5" />
+            <span>{t('seller_affiliate.direct.tabSettlements')}</span>
+            {settlementSummary.pending_confirm_count > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 text-[10px]">
+                {settlementSummary.pending_confirm_count}
+              </span>
+            )}
+          </button>
         </div>
       </div>
 
@@ -1026,7 +1373,15 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
                           {req.api_key_prefix || req.reseller_slug || '—'}
                         </td>
                         <td className="py-3 px-2.5 text-center">
-                          {renderPartnershipBadge(req.status)}
+                          <div className="flex flex-col items-center gap-1">
+                            {renderPartnershipBadge(req.status)}
+                            {req.settlement_mode && renderSettlementModeBadge(req.settlement_mode)}
+                            {(Number(req.settlement_paused || 0) === 1 || Boolean(req.settlement_paused)) && (
+                              <span className="inline-flex px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                                {t('seller_affiliate.direct.pausedBadge')}
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="py-3 px-2.5 text-right">
                           {req.status === 'PENDING' ? (
@@ -1095,12 +1450,11 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
               <table className="table-fixed w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-border text-muted-foreground">
-                    <th className="py-2.5 px-2.5 w-[26%] font-semibold">{t('sellerAffiliate.colPartnerName')}</th>
-                    <th className="py-2.5 px-2.5 w-[18%] font-semibold">{t('sellerAffiliate.colKeyPrefix')}</th>
-                    <th className="py-2.5 px-2 w-[10%] font-semibold text-center">{t('sellerAffiliate.colActiveListings')}</th>
+                    <th className="py-2.5 px-2.5 w-[22%] font-semibold">{t('sellerAffiliate.colPartnerName')}</th>
+                    <th className="py-2.5 px-2.5 w-[20%] font-semibold">{t('seller_affiliate.direct.colSettlementMode')}</th>
+                    <th className="py-2.5 px-2.5 w-[22%] font-semibold">{t('seller_affiliate.direct.creditLimitLabel')}</th>
                     <th className="py-2.5 px-2.5 w-[16%] font-semibold text-right">{t('sellerAffiliate.colTotalRevenue')}</th>
-                    <th className="py-2.5 px-2.5 w-[14%] font-semibold text-center">{t('sellerAffiliate.colConnectedAt')}</th>
-                    <th className="py-2.5 px-2.5 w-[16%] font-semibold text-right">{t('sellerAffiliate.colActions')}</th>
+                    <th className="py-2.5 px-2.5 w-[20%] font-semibold text-right">{t('sellerAffiliate.colActions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
@@ -1109,40 +1463,89 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
                     const pName = partner.reseller_name || partner.reseller_seller_id;
                     const pStatus = String(partner.partnership_status || partner.status || '').toUpperCase();
                     const prefix = partner.api_key_prefix || '—';
+                    const sMode = String(partner.settlement_mode || 'SUPPLIER_DIRECT').toUpperCase();
+                    const creditLimit = Number(partner.reseller_credit_limit_vnd || 0);
+                    const openResellerDebt = Number(partner.open_reseller_debt_vnd || 0);
+                    const openSupCommOwed = Number(partner.open_supplier_commission_owed_vnd || 0);
+                    const isSettlementPaused =
+                      Number(partner.settlement_paused || 0) === 1 || Boolean(partner.settlement_paused);
+                    const isSupplierRole =
+                      !partner.my_role || String(partner.my_role).toUpperCase() === 'SUPPLIER';
 
                     return (
                       <tr key={pid} className="hover:bg-muted/40 transition-colors">
-                        <td className="py-3 px-2.5 truncate" title={pName}>
+                        <td className="py-3 px-2.5 truncate" title={`${pName} (${prefix})`}>
                           <div className="font-bold text-foreground truncate">{pName}</div>
-                          <div className="mt-0.5">{renderPartnershipBadge(pStatus)}</div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                            {renderPartnershipBadge(pStatus)}
+                            <code className="px-1.5 py-0.5 rounded bg-muted font-mono font-bold text-primary text-[10px] truncate max-w-[96px]">
+                              {prefix}
+                            </code>
+                          </div>
+                          <div className="text-[10px] text-muted-foreground mt-0.5 truncate">
+                            {fmtDate(partner.connected_at || partner.created_at)}
+                          </div>
                         </td>
-                        <td className="py-3 px-2.5 truncate" title={prefix}>
-                          <code className="px-1.5 py-0.5 rounded bg-muted font-mono font-bold text-primary text-[10px] truncate block">
-                            {prefix}
-                          </code>
+                        <td className="py-3 px-2.5 truncate">
+                          <div className="flex flex-col items-start gap-1">
+                            {renderSettlementModeBadge(sMode)}
+                            {isSettlementPaused && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">
+                                <PauseCircle className="w-3 h-3 shrink-0" />
+                                {t('seller_affiliate.direct.pausedBadge')}
+                              </span>
+                            )}
+                          </div>
                         </td>
-                        <td className="py-3 px-2 text-center font-bold text-foreground">
-                          {fmtNum(partner.active_listings_count)}
+                        <td
+                          className="py-3 px-2.5 truncate"
+                          title={`${t('seller_affiliate.direct.creditLimitLabel')}: ${fmtVnd(creditLimit)} | ${t('seller_affiliate.direct.openDebtLabel')}: ${fmtVnd(openResellerDebt)} | ${t('seller_affiliate.direct.openCommissionOwedLabel')}: ${fmtVnd(openSupCommOwed)}`}
+                        >
+                          <div className="font-semibold text-foreground truncate">
+                            {t('seller_affiliate.direct.creditLimitLabel')}: {fmtVnd(creditLimit)}
+                          </div>
+                          <div className="text-[10px] text-muted-foreground truncate">
+                            {t('seller_affiliate.direct.openDebtLabel')}:{' '}
+                            <span className="font-semibold text-foreground">{fmtVnd(openResellerDebt)}</span>
+                          </div>
+                          <div className="text-[10px] text-muted-foreground truncate">
+                            {t('seller_affiliate.direct.openCommissionOwedLabel')}:{' '}
+                            <span className="font-semibold text-foreground">{fmtVnd(openSupCommOwed)}</span>
+                          </div>
                         </td>
-                        <td className="py-3 px-2.5 text-right font-bold text-foreground truncate">
-                          {fmtNum(partner.total_revenue_core)} Core
-                        </td>
-                        <td className="py-3 px-2.5 text-center text-muted-foreground truncate">
-                          {fmtDate(partner.connected_at || partner.created_at)}
+                        <td className="py-3 px-2.5 text-right truncate">
+                          <div className="font-bold text-foreground truncate">
+                            {fmtNum(partner.total_revenue_core)} {amountUnitLabel}
+                          </div>
+                          <div className="text-[10px] text-muted-foreground truncate">
+                            {t('sellerAffiliate.colActiveListings')}: {fmtNum(partner.active_listings_count)}
+                          </div>
                         </td>
                         <td className="py-3 px-2.5 text-right">
-                          {(pStatus === 'APPROVED' || pStatus === 'SUSPENDED') ? (
-                            <button
-                              type="button"
-                              onClick={() => handleRevokePartner(pid)}
-                              disabled={isRevokingId === pid}
-                              className="px-2.5 py-1 rounded-lg bg-destructive/15 text-destructive hover:bg-destructive/25 font-bold text-[11px] disabled:opacity-50 cursor-pointer"
-                            >
-                              {isRevokingId === pid ? '...' : t('sellerAffiliate.revokePartnerBtn')}
-                            </button>
-                          ) : (
-                            <span className="text-[11px] text-muted-foreground">—</span>
-                          )}
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1">
+                            {isSupplierRole && (pStatus === 'APPROVED' || pStatus === 'SUSPENDED') && (
+                              <button
+                                type="button"
+                                onClick={() => openPartnerPolicyModal(partner)}
+                                className="px-2 py-1 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <SlidersHorizontal className="w-3 h-3 shrink-0" />
+                                <span>{t('seller_affiliate.direct.policyBtn')}</span>
+                              </button>
+                            )}
+                            {(pStatus === 'APPROVED' || pStatus === 'SUSPENDED') ? (
+                              <button
+                                type="button"
+                                onClick={() => handleRevokePartner(pid)}
+                                disabled={isRevokingId === pid}
+                                className="px-2 py-1 rounded-lg bg-destructive/15 text-destructive hover:bg-destructive/25 font-bold text-[11px] disabled:opacity-50 cursor-pointer"
+                              >
+                                {isRevokingId === pid ? '...' : t('sellerAffiliate.revokePartnerBtn')}
+                              </button>
+                            ) : !isSupplierRole ? (
+                              <span className="text-[11px] text-muted-foreground">—</span>
+                            ) : null}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -1261,7 +1664,15 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
                           {fmtDate(req.created_at)}
                         </td>
                         <td className="py-3 px-2.5 text-center">
-                          {renderPartnershipBadge(req.status)}
+                          <div className="flex flex-col items-center gap-1">
+                            {renderPartnershipBadge(req.status)}
+                            {req.settlement_mode && renderSettlementModeBadge(req.settlement_mode)}
+                            {(Number(req.settlement_paused || 0) === 1 || Boolean(req.settlement_paused)) && (
+                              <span className="inline-flex px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                                {t('seller_affiliate.direct.pausedBadge')}
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="py-3 px-2.5 text-right">
                           {req.status === 'APPROVED' ? (
@@ -1847,7 +2258,7 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
                 {t('sellerAffiliate.ordersSumSupplier')}
               </div>
               <div className="text-xl font-bold text-foreground mt-0.5">
-                {fmtNum(ordersSummary.supplier_payout_total)} Core
+                {fmtNum(ordersSummary.supplier_payout_total)} {amountUnitLabel}
               </div>
             </div>
 
@@ -1856,7 +2267,7 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
                 {t('sellerAffiliate.ordersSumReseller')}
               </div>
               <div className="text-xl font-bold text-foreground mt-0.5">
-                {fmtNum(ordersSummary.reseller_payout_total)} Core
+                {fmtNum(ordersSummary.reseller_payout_total)} {amountUnitLabel}
               </div>
             </div>
 
@@ -1865,12 +2276,12 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
                 {t('sellerAffiliate.ordersSumPlatformFee')}
               </div>
               <div className="text-xl font-bold text-foreground mt-0.5">
-                {fmtNum(ordersSummary.platform_fee_total)} Core
+                {fmtNum(ordersSummary.platform_fee_total)} {amountUnitLabel}
               </div>
             </div>
           </div>
 
-          {/* Orders Filter & Table (18 + 22 + 12 + 14 + 20 + 14 = 100%) */}
+          {/* Orders Filter & Table (17 + 21 + 12 + 13 + 19 + 18 = 100%) */}
           <div className="p-5 rounded-2xl bg-card border border-border space-y-4 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -1931,12 +2342,12 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
               <table className="table-fixed w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-border text-muted-foreground">
-                    <th className="py-2.5 px-2.5 w-[18%] font-semibold">{t('sellerAffiliate.ordersColCodeDate')}</th>
-                    <th className="py-2.5 px-2.5 w-[22%] font-semibold">{t('sellerAffiliate.ordersColProductPartner')}</th>
+                    <th className="py-2.5 px-2.5 w-[17%] font-semibold">{t('sellerAffiliate.ordersColCodeDate')}</th>
+                    <th className="py-2.5 px-2.5 w-[21%] font-semibold">{t('sellerAffiliate.ordersColProductPartner')}</th>
                     <th className="py-2.5 px-2 w-[12%] font-semibold text-center">{t('sellerAffiliate.ordersColMyRole')}</th>
-                    <th className="py-2.5 px-2.5 w-[14%] font-semibold text-right">{t('sellerAffiliate.ordersColMyPayout')}</th>
-                    <th className="py-2.5 px-2 w-[20%] font-semibold">{t('sellerAffiliate.ordersColBreakdown')}</th>
-                    <th className="py-2.5 px-2.5 w-[14%] font-semibold text-right">{t('sellerAffiliate.ordersColEscrow')}</th>
+                    <th className="py-2.5 px-2.5 w-[13%] font-semibold text-right">{t('sellerAffiliate.ordersColMyPayout')}</th>
+                    <th className="py-2.5 px-2 w-[19%] font-semibold">{t('sellerAffiliate.ordersColBreakdown')}</th>
+                    <th className="py-2.5 px-2.5 w-[18%] font-semibold text-right">{t('sellerAffiliate.ordersColEscrow')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
@@ -1984,12 +2395,12 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
                               : t('sellerAffiliate.ordersRoleReseller')}
                           </span>
                           <div className="text-[10px] text-muted-foreground mt-0.5 truncate">
-                            {fmtNum(ord.price_core)} Core
+                            {fmtNum(ord.price_core)} {amountUnitLabel}
                           </div>
                         </td>
 
                         <td className="py-3 px-2.5 text-right font-bold text-foreground truncate">
-                          {fmtNum(ord.my_payout_core)} Core
+                          {fmtNum(ord.my_payout_core)} {amountUnitLabel}
                         </td>
 
                         <td
@@ -2008,9 +2419,13 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
                         </td>
 
                         <td className="py-3 px-2.5 text-right">
-                          <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${esc.cls}`}>
-                            {esc.label}
-                          </span>
+                          <div className="flex flex-col items-end gap-1">
+                            <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${esc.cls}`}>
+                              {esc.label}
+                            </span>
+                            {ord.affiliate_settlement_mode && renderSettlementModeBadge(ord.affiliate_settlement_mode)}
+                            {ord.settlement_status && renderSettlementStatusBadge(ord.settlement_status)}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -2022,12 +2437,246 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
         </div>
       )}
 
-      {/* MODAL: ASSIGN OR EDIT LISTING */}
-      {listingModalMode && modalTargetItem && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card border border-border rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
+      {/* SUB-TAB 5: 2-WAY SETTLEMENTS LEDGER */}
+      {affiliateSubTab === 'settlements' && (
+        <div className="space-y-5">
+          {/* 4 Compact KPI Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="p-4 rounded-2xl bg-card border border-border">
+              <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium truncate">
+                {t('seller_affiliate.direct.kpiOwedToMe')}
+              </div>
+              <div className="text-xl font-bold text-foreground mt-0.5 truncate">
+                {fmtVnd(settlementSummary.total_owed_to_me_vnd)}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-card border border-border">
+              <div className="text-[11px] text-rose-600 dark:text-rose-400 font-medium truncate">
+                {t('seller_affiliate.direct.kpiIOwe')}
+              </div>
+              <div className="text-xl font-bold text-foreground mt-0.5 truncate">
+                {fmtVnd(settlementSummary.total_i_owe_vnd)}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-card border border-border">
+              <div className="text-[11px] text-amber-600 dark:text-amber-400 font-medium truncate">
+                {t('seller_affiliate.direct.kpiPendingConfirm')}
+              </div>
+              <div className="text-xl font-bold text-foreground mt-0.5 truncate">
+                {fmtNum(settlementSummary.pending_confirm_count)}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-card border border-border">
+              <div className="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium truncate">
+                {t('seller_affiliate.direct.kpiConfirmedTotal')}
+              </div>
+              <div className="text-xl font-bold text-foreground mt-0.5 truncate">
+                {fmtVnd(settlementSummary.confirmed_total_vnd)}
+              </div>
+            </div>
+          </div>
+
+          {/* Settlements Filters & Table (16 + 20 + 16 + 14 + 14 + 20 = 100%) */}
+          <div className="p-5 rounded-2xl bg-card border border-border space-y-4 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
+                  <Scale className="w-4 h-4 text-primary" />
+                  <span>{t('seller_affiliate.direct.tabSettlements')}</span>
+                </h4>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={settlementRoleFilter}
+                  onChange={(e) => setSettlementRoleFilter(e.target.value as 'all' | 'creditor' | 'debtor')}
+                  className="px-2.5 py-1.5 rounded-lg border border-border bg-background text-xs"
+                >
+                  <option value="all">{t('seller_affiliate.direct.filterRoleAll')}</option>
+                  <option value="creditor">{t('seller_affiliate.direct.filterRoleCreditor')}</option>
+                  <option value="debtor">{t('seller_affiliate.direct.filterRoleDebtor')}</option>
+                </select>
+                <select
+                  value={settlementStatusFilter}
+                  onChange={(e) => setSettlementStatusFilter(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-lg border border-border bg-background text-xs"
+                >
+                  <option value="ALL">{t('seller_affiliate.direct.filterStatusAll')}</option>
+                  <option value="OWED">{t('seller_affiliate.direct.statusOwed')}</option>
+                  <option value="MARKED_PAID">{t('seller_affiliate.direct.statusMarkedPaid')}</option>
+                  <option value="CONFIRMED">{t('seller_affiliate.direct.statusConfirmed')}</option>
+                  <option value="DISPUTED">{t('seller_affiliate.direct.statusDisputed')}</option>
+                  <option value="VOIDED">{t('seller_affiliate.direct.statusVoided')}</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={fetchSettlements}
+                  className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingSettlements ? 'animate-spin' : ''}`} />
+                </button>
+              </div>
+            </div>
+
+            {loadingSettlements ? (
+              <div className="py-8 text-center text-xs text-muted-foreground animate-pulse">
+                {t('sellerAffiliate.loadingText')}
+              </div>
+            ) : settlements.length === 0 ? (
+              <div className="py-8 text-center text-xs text-muted-foreground">
+                {t('seller_affiliate.direct.noSettlements')}
+              </div>
+            ) : (
+              <table className="table-fixed w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-border text-muted-foreground">
+                    <th className="py-2.5 px-2 w-[16%] font-semibold">{t('seller_affiliate.direct.colOrder')}</th>
+                    <th className="py-2.5 px-2 w-[20%] font-semibold">{t('seller_affiliate.direct.colPartner')}</th>
+                    <th className="py-2.5 px-2 w-[16%] font-semibold">{t('seller_affiliate.direct.colRoleMode')}</th>
+                    <th className="py-2.5 px-2 w-[14%] font-semibold text-right">{t('seller_affiliate.direct.colAmount')}</th>
+                    <th className="py-2.5 px-2 w-[14%] font-semibold text-center">{t('seller_affiliate.direct.colStatus')}</th>
+                    <th className="py-2.5 px-2 w-[20%] font-semibold text-right">{t('seller_affiliate.direct.colActions')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/60">
+                  {settlements.map((item) => {
+                    const st = String(item.status || '').toUpperCase();
+                    const isDebtor = Boolean(
+                      (mySellerId && item.debtor_seller_id === mySellerId) ||
+                        String(item.my_role || '').toUpperCase() === 'DEBTOR'
+                    );
+                    const isCreditor = Boolean(
+                      (mySellerId && item.creditor_seller_id === mySellerId) ||
+                        String(item.my_role || '').toUpperCase() === 'CREDITOR'
+                    );
+                    const creditorLabel = item.creditor_name || item.creditor_seller_id || '—';
+                    const debtorLabel = item.debtor_name || item.debtor_seller_id || '—';
+                    const partnerName = isCreditor ? debtorLabel : creditorLabel;
+                    const canMarkPaid = isDebtor && (st === 'OWED' || st === 'DISPUTED');
+                    const canConfirm = isCreditor && (st === 'OWED' || st === 'MARKED_PAID' || st === 'DISPUTED');
+                    const canDispute = (isDebtor || isCreditor) && (st === 'OWED' || st === 'MARKED_PAID');
+
+                    return (
+                      <tr key={item.id} className="hover:bg-muted/40 transition-colors">
+                        <td className="py-3 px-2 truncate">
+                          <div className="font-mono font-bold text-foreground truncate" title={item.order_code}>
+                            {item.order_code}
+                          </div>
+                          <div className="text-[10px] text-muted-foreground truncate">
+                            {fmtDate(item.created_at)}
+                            {item.payment_channel ? ` · ${item.payment_channel}` : ''}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-2 truncate" title={`${creditorLabel} <- ${debtorLabel}`}>
+                          <div className="font-bold text-foreground truncate">{partnerName}</div>
+                          <div className="text-[10px] text-muted-foreground truncate">
+                            {item.supplier_name || item.supplier_seller_id} →{' '}
+                            {item.reseller_name || item.reseller_seller_id}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-2 truncate">
+                          <div className="flex flex-col items-start gap-1">
+                            <span
+                              className={`inline-flex px-2 py-0.5 rounded text-[10px] font-bold ${
+                                isCreditor
+                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              }`}
+                            >
+                              {isCreditor
+                                ? t('seller_affiliate.direct.roleCreditor')
+                                : t('seller_affiliate.direct.roleDebtor')}
+                            </span>
+                            {renderSettlementModeBadge(item.settlement_mode)}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-2 text-right truncate">
+                          <div className="font-bold text-foreground truncate">
+                            {fmtVnd(item.settlement_amount_vnd)}
+                          </div>
+                          <div className="text-[10px] text-muted-foreground truncate">
+                            {t('seller_affiliate.direct.grossAmountLine', {
+                              amount: fmtVnd(item.gross_amount_vnd),
+                            })}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-2 text-center">
+                          <div className="flex flex-col items-center gap-1">
+                            {renderSettlementStatusBadge(st)}
+                            {item.payment_reference && (
+                              <span
+                                className="text-[10px] font-mono text-muted-foreground truncate max-w-full"
+                                title={item.payment_reference}
+                              >
+                                {t('seller_affiliate.direct.refLine', { ref: item.payment_reference })}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-2 text-right">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1">
+                            {canMarkPaid && (
+                              <button
+                                type="button"
+                                onClick={() => openSettlementModal('mark-paid', item)}
+                                className="px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-[11px] cursor-pointer"
+                              >
+                                {t('seller_affiliate.direct.markPaidBtn')}
+                              </button>
+                            )}
+                            {canConfirm && (
+                              <button
+                                type="button"
+                                onClick={() => openSettlementModal('confirm', item)}
+                                className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] cursor-pointer"
+                              >
+                                {t('seller_affiliate.direct.confirmBtn')}
+                              </button>
+                            )}
+                            {canDispute && (
+                              <button
+                                type="button"
+                                onClick={() => openSettlementModal('dispute', item)}
+                                className="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-500/25 font-bold text-[11px] cursor-pointer"
+                              >
+                                {t('seller_affiliate.direct.disputeBtn')}
+                              </button>
+                            )}
+                            {!canMarkPaid && !canConfirm && !canDispute && (
+                              <span className="text-[11px] text-muted-foreground">—</span>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: ASSIGN OR EDIT LISTING (Top-Layer native <dialog>) */}
+      <AccessibleModalShell
+        isOpen={Boolean(listingModalMode && modalTargetItem)}
+        onClose={() => !isSavingListing && setListingModalMode(null)}
+        disableDismiss={isSavingListing}
+        labelledBy="aff-listing-modal-title"
+        panelClassName="w-full max-w-md rounded-2xl bg-card text-foreground border border-border p-6 shadow-xl space-y-4"
+      >
+        {modalTargetItem && (
+          <>
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold flex items-center gap-2">
+              <h3 id="aff-listing-modal-title" className="text-base font-bold flex items-center gap-2">
                 <Package className="w-5 h-5 text-primary" />
                 <span>
                   {listingModalMode === 'edit'
@@ -2037,8 +2686,9 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
               </h3>
               <button
                 type="button"
+                disabled={isSavingListing}
                 onClick={() => setListingModalMode(null)}
-                className="cursor-pointer"
+                className="cursor-pointer disabled:opacity-50"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2064,7 +2714,7 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
                         modalTargetItem.origin_price ??
                         modalTargetItem.price_core
                     )}{' '}
-                    Core
+                    {amountUnitLabel}
                   </strong>
                 </div>
               </div>
@@ -2103,7 +2753,7 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
 
               <div className="space-y-1">
                 <label className="text-[11px] font-semibold text-muted-foreground">
-                  {t('sellerAffiliate.markupValueLabel')} ({formMarkupType === 'PERCENT' ? '%' : 'Core'})
+                  {t('sellerAffiliate.markupValueLabel')} ({formMarkupType === 'PERCENT' ? '%' : amountUnitLabel})
                 </label>
                 <input
                   type="number"
@@ -2170,6 +2820,7 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
+                  disabled={isSavingListing}
                   onClick={() => setListingModalMode(null)}
                   className="px-4 py-2 rounded-xl border border-border text-xs font-semibold hover:bg-muted cursor-pointer"
                 >
@@ -2188,23 +2839,28 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AccessibleModalShell>
 
-      {/* MODAL: CREATE STORE WEBHOOK */}
-      {showWebhookModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card border border-border rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
+      {/* MODAL: CREATE STORE WEBHOOK (Top-Layer native <dialog>) */}
+      <AccessibleModalShell
+        isOpen={showWebhookModal}
+        onClose={() => !savingWebhook && setShowWebhookModal(false)}
+        disableDismiss={savingWebhook}
+        labelledBy="aff-webhook-modal-title"
+        panelClassName="w-full max-w-md rounded-2xl bg-card text-foreground border border-border p-6 shadow-xl space-y-4"
+      >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold flex items-center gap-2">
+              <h3 id="aff-webhook-modal-title" className="text-base font-bold flex items-center gap-2">
                 <Webhook className="w-5 h-5 text-primary" />
                 <span>{t('sellerAffiliate.whModalTitle')}</span>
               </h3>
               <button
                 type="button"
+                disabled={savingWebhook}
                 onClick={() => setShowWebhookModal(false)}
-                className="cursor-pointer"
+                className="cursor-pointer disabled:opacity-50"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2290,6 +2946,7 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
+                  disabled={savingWebhook}
                   onClick={() => setShowWebhookModal(false)}
                   className="px-4 py-2 rounded-xl border border-border font-semibold hover:bg-muted cursor-pointer"
                 >
@@ -2304,17 +2961,20 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </AccessibleModalShell>
 
-      {/* MODAL: ONE-TIME PAIR API KEY */}
-      {revealedPairKeyData && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card border border-primary/40 rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4">
+      {/* MODAL: ONE-TIME PAIR API KEY (Top-Layer native <dialog>) */}
+      <AccessibleModalShell
+        isOpen={Boolean(revealedPairKeyData)}
+        onClose={() => setRevealedPairKeyData(null)}
+        labelledBy="aff-pair-key-modal-title"
+        panelClassName="w-full max-w-lg rounded-2xl bg-card text-foreground border border-primary/40 p-6 shadow-2xl space-y-4"
+      >
+        {revealedPairKeyData && (
+          <>
             <div className="flex items-center gap-3 text-emerald-500">
               <CheckCircle2 className="w-6 h-6 shrink-0" />
-              <h3 className="text-base font-bold text-foreground">
+              <h3 id="aff-pair-key-modal-title" className="text-base font-bold text-foreground">
                 {t('sellerAffiliate.approvedModalTitle')}
               </h3>
             </div>
@@ -2368,24 +3028,24 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
                 {t('sellerAffiliate.closeModalBtn')}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AccessibleModalShell>
 
-      {/* MODAL: CONFIRM DELETE WEBHOOK */}
-      {pendingDeleteWebhook && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="wh-delete-modal-title"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' && webhookBusyId !== `del:${pendingDeleteWebhook.id}`) {
-              setPendingDeleteWebhook(null);
-            }
-          }}
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-          <div className="bg-card border border-border rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
+      {/* MODAL: CONFIRM DELETE WEBHOOK (Top-Layer native <dialog>) */}
+      <AccessibleModalShell
+        isOpen={Boolean(pendingDeleteWebhook)}
+        onClose={() => {
+          if (pendingDeleteWebhook && webhookBusyId !== `del:${pendingDeleteWebhook.id}`) {
+            setPendingDeleteWebhook(null);
+          }
+        }}
+        disableDismiss={Boolean(pendingDeleteWebhook && webhookBusyId === `del:${pendingDeleteWebhook.id}`)}
+        labelledBy="wh-delete-modal-title"
+        panelClassName="w-full max-w-md rounded-2xl bg-card text-foreground border border-border p-6 shadow-xl space-y-4"
+      >
+        {pendingDeleteWebhook && (
+          <>
             <div className="flex items-start justify-between gap-3">
               <h3 id="wh-delete-modal-title" className="text-base font-bold flex items-center gap-2 text-foreground">
                 <AlertTriangle className="w-5 h-5 text-destructive shrink-0" />
@@ -2426,9 +3086,390 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
                   : t('sellerAffiliate.whDeleteBtn')}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AccessibleModalShell>
+
+      {/* MODAL: SUPPLIER PARTNER SETTLEMENT POLICY (Top-Layer native <dialog>) */}
+      <AccessibleModalShell
+        isOpen={Boolean(policyPartner)}
+        onClose={() => !savingPartnerPolicy && setPolicyPartner(null)}
+        disableDismiss={savingPartnerPolicy}
+        labelledBy="aff-partner-policy-modal-title"
+        panelClassName="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4"
+      >
+        {policyPartner && (
+          <>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h3 id="aff-partner-policy-modal-title" className="text-base font-bold flex items-center gap-2">
+                  <SlidersHorizontal className="w-4 h-4 text-primary shrink-0" />
+                  <span className="truncate">{t('seller_affiliate.direct.policyModalTitle')}</span>
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  {policyPartner.reseller_name || policyPartner.reseller_seller_id}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={savingPartnerPolicy}
+                onClick={() => setPolicyPartner(null)}
+                className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              {t('seller_affiliate.direct.policyModalDesc')}
+            </p>
+
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200">
+              {t('seller_affiliate.direct.policyCurrentDebtSummary', {
+                resellerDebt: fmtVnd(policyPartner.open_reseller_debt_vnd),
+                supplierOwed: fmtVnd(policyPartner.open_supplier_commission_owed_vnd),
+              })}
+            </div>
+
+            {partnerPolicyError && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-300 dark:border-rose-500/40 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+                {partnerPolicyError}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmitPartnerPolicy} className="space-y-4 text-xs">
+              <div className="space-y-2">
+                <label className="block font-semibold text-slate-700 dark:text-slate-200">
+                  {t('seller_affiliate.direct.modeLabel')}
+                </label>
+                <div className="space-y-2">
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/40 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="settlement_mode"
+                      checked={policyMode === 'SUPPLIER_DIRECT'}
+                      onChange={() => setPolicyMode('SUPPLIER_DIRECT')}
+                      className="mt-0.5 text-primary"
+                    />
+                    <div className="space-y-0.5">
+                      <div className="font-bold text-slate-900 dark:text-white">
+                        {t('seller_affiliate.direct.modeSupplierDirectOpt')}
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {t('seller_affiliate.direct.policySupplierDirectDesc')}
+                      </p>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/40 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="settlement_mode"
+                      checked={policyMode === 'RESELLER_DIRECT'}
+                      onChange={() => setPolicyMode('RESELLER_DIRECT')}
+                      className="mt-0.5 text-primary"
+                    />
+                    <div className="space-y-0.5">
+                      <div className="font-bold text-slate-900 dark:text-white">
+                        {t('seller_affiliate.direct.modeResellerDirectOpt')}
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {t('seller_affiliate.direct.policyResellerDirectDesc')}
+                      </p>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block font-semibold text-slate-700 dark:text-slate-200">
+                  {t('seller_affiliate.direct.policyCreditLimitField')}
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="1000"
+                  value={policyCreditLimit}
+                  onChange={(e) => setPolicyCreditLimit(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono font-bold text-xs"
+                />
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {t('seller_affiliate.direct.policyCreditLimitHint')}
+                </p>
+              </div>
+
+              <label className="flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/40 cursor-pointer">
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  {t('seller_affiliate.direct.policyPausedToggle')}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={policyPaused}
+                  onChange={(e) => setPolicyPaused(e.target.checked)}
+                  className="w-4 h-4 rounded text-rose-600"
+                />
+              </label>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={savingPartnerPolicy}
+                  onClick={() => setPolicyPartner(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  {t('sellerAffiliate.cancelBtn')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingPartnerPolicy}
+                  className="px-5 py-2 rounded-xl bg-primary text-primary-foreground font-bold disabled:opacity-50 cursor-pointer"
+                >
+                  {savingPartnerPolicy ? t('sellerAffiliate.savingText') : t('seller_affiliate.direct.policySaveBtn')}
+                </button>
+              </div>
+            </form>
+          </>
+        )}
+      </AccessibleModalShell>
+
+      {/* MODAL: SETTLEMENT ACTION (MARK PAID / CONFIRM / DISPUTE) (Top-Layer native <dialog>) */}
+      <AccessibleModalShell
+        isOpen={Boolean(settlementActionModal)}
+        onClose={() => !submittingSettlementAction && setSettlementActionModal(null)}
+        disableDismiss={submittingSettlementAction}
+        labelledBy="aff-settlement-action-modal-title"
+        panelClassName="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4"
+      >
+        {settlementActionModal && (() => {
+          const { mode, item } = settlementActionModal;
+          const partnerLabel =
+            mode === 'mark-paid'
+              ? item.creditor_name || item.creditor_seller_id
+              : item.debtor_name || item.debtor_seller_id;
+          const amountLabel = fmtVnd(item.settlement_amount_vnd);
+
+          return (
+            <>
+              <div className="flex items-start justify-between gap-2">
+                <h3 id="aff-settlement-action-modal-title" className="text-base font-bold">
+                  {mode === 'mark-paid'
+                    ? t('seller_affiliate.direct.markPaidModalTitle')
+                    : mode === 'confirm'
+                      ? t('seller_affiliate.direct.confirmModalTitle')
+                      : t('seller_affiliate.direct.disputeModalTitle')}
+                </h3>
+                <button
+                  type="button"
+                  disabled={submittingSettlementAction}
+                  onClick={() => setSettlementActionModal(null)}
+                  className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                {mode === 'mark-paid'
+                  ? t('seller_affiliate.direct.markPaidModalDesc', {
+                      partner: partnerLabel,
+                      amount: amountLabel,
+                    })
+                  : mode === 'confirm'
+                    ? t('seller_affiliate.direct.confirmModalDesc', {
+                        partner: partnerLabel,
+                        amount: amountLabel,
+                      })
+                    : t('seller_affiliate.direct.disputeModalDesc', {
+                        orderCode: item.order_code,
+                        amount: amountLabel,
+                      })}
+              </p>
+
+              {mode === 'confirm' && item.payment_reference && (
+                <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/40 text-xs space-y-1">
+                  <div className="font-mono font-bold text-sky-800 dark:text-sky-300">
+                    {t('seller_affiliate.direct.confirmRefPreview', { ref: item.payment_reference })}
+                  </div>
+                  {item.payment_note && (
+                    <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                      {t('seller_affiliate.direct.noteLine', { note: item.payment_note })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {settlementActionError && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-300 dark:border-rose-500/40 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+                  {settlementActionError}
+                </div>
+              )}
+
+              <form onSubmit={handleSubmitSettlementAction} className="space-y-3 text-xs">
+                {mode === 'mark-paid' && (
+                  <>
+                    <div>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                        {t('seller_affiliate.direct.paymentRefLabel')}
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        minLength={2}
+                        maxLength={120}
+                        value={settlementRefInput}
+                        onChange={(e) => setSettlementRefInput(e.target.value)}
+                        placeholder={t('seller_affiliate.direct.paymentRefPlaceholder')}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                        {t('seller_affiliate.direct.paymentNoteLabel')}
+                      </label>
+                      <textarea
+                        rows={2}
+                        maxLength={500}
+                        value={settlementNoteInput}
+                        onChange={(e) => setSettlementNoteInput(e.target.value)}
+                        placeholder={t('seller_affiliate.direct.paymentNotePlaceholder')}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      />
+                    </div>
+                  </>
+                )}
+
+                {mode === 'confirm' && (
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                      {t('seller_affiliate.direct.confirmNoteLabel')}
+                    </label>
+                    <textarea
+                      rows={2}
+                      maxLength={500}
+                      value={settlementNoteInput}
+                      onChange={(e) => setSettlementNoteInput(e.target.value)}
+                      placeholder={t('seller_affiliate.direct.confirmNotePlaceholder')}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+                )}
+
+                {mode === 'dispute' && (
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                      {t('seller_affiliate.direct.disputeReasonLabel')}
+                    </label>
+                    <textarea
+                      rows={3}
+                      required
+                      minLength={3}
+                      maxLength={500}
+                      value={settlementReasonInput}
+                      onChange={(e) => setSettlementReasonInput(e.target.value)}
+                      placeholder={t('seller_affiliate.direct.disputeReasonPlaceholder')}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    disabled={submittingSettlementAction}
+                    onClick={() => setSettlementActionModal(null)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    {t('sellerAffiliate.cancelBtn')}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submittingSettlementAction}
+                    className={`px-5 py-2 rounded-xl font-bold text-white disabled:opacity-50 cursor-pointer ${
+                      mode === 'dispute'
+                        ? 'bg-rose-600 hover:bg-rose-700'
+                        : mode === 'confirm'
+                          ? 'bg-emerald-600 hover:bg-emerald-700'
+                          : 'bg-sky-600 hover:bg-sky-700'
+                    }`}
+                  >
+                    {submittingSettlementAction
+                      ? t('sellerAffiliate.savingText')
+                      : mode === 'mark-paid'
+                        ? t('seller_affiliate.direct.submitMarkPaidBtn')
+                        : mode === 'confirm'
+                          ? t('seller_affiliate.direct.submitConfirmBtn')
+                          : t('seller_affiliate.direct.submitDisputeBtn')}
+                  </button>
+                </div>
+              </form>
+            </>
+          );
+        })()}
+      </AccessibleModalShell>
+
+      {/* MODAL: GENERIC IN-APP CONFIRMATION (Top-Layer native <dialog>, 0 window.confirm) */}
+      <AccessibleModalShell
+        isOpen={Boolean(pendingConfirmAction)}
+        onClose={() => !confirmActionBusy && setPendingConfirmAction(null)}
+        disableDismiss={confirmActionBusy}
+        labelledBy="aff-confirm-action-title"
+        panelClassName="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4"
+      >
+        {pendingConfirmAction && (
+          <>
+            <div className="flex items-start justify-between gap-2">
+              <h3 id="aff-confirm-action-title" className="text-base font-bold flex items-center gap-2">
+                <AlertTriangle
+                  className={`w-5 h-5 shrink-0 ${pendingConfirmAction.danger ? 'text-rose-500' : 'text-amber-500'}`}
+                />
+                <span>{pendingConfirmAction.title}</span>
+              </h3>
+              <button
+                type="button"
+                disabled={confirmActionBusy}
+                onClick={() => setPendingConfirmAction(null)}
+                className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              {pendingConfirmAction.message}
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={confirmActionBusy}
+                onClick={() => setPendingConfirmAction(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                {t('sellerAffiliate.cancelBtn')}
+              </button>
+              <button
+                type="button"
+                disabled={confirmActionBusy}
+                onClick={async () => {
+                  if (!pendingConfirmAction || confirmActionBusy) return;
+                  setConfirmActionBusy(true);
+                  try {
+                    await pendingConfirmAction.onConfirm();
+                    setPendingConfirmAction(null);
+                  } finally {
+                    setConfirmActionBusy(false);
+                  }
+                }}
+                className={`px-5 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-50 cursor-pointer ${
+                  pendingConfirmAction.danger
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
+              >
+                {confirmActionBusy ? t('sellerAffiliate.savingText') : t('seller_affiliate.direct.confirmActionBtn')}
+              </button>
+            </div>
+          </>
+        )}
+      </AccessibleModalShell>
     </div>
   );
 };
@@ -2460,10 +3501,9 @@ export const ResellSettingsModal: React.FC<{
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
 
-  if (!isOpen || !product) return null;
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!product) return;
     setIsSaving(true);
     setErrorMsg('');
     try {
@@ -2493,14 +3533,21 @@ export const ResellSettingsModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-card border border-border rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
+    <AccessibleModalShell
+      isOpen={Boolean(isOpen && product)}
+      onClose={() => !isSaving && onClose()}
+      disableDismiss={isSaving}
+      labelledBy="aff-resell-settings-title"
+      panelClassName="w-full max-w-md rounded-2xl bg-card text-foreground border border-border p-6 shadow-xl space-y-4"
+    >
+      {product && (
+        <>
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold flex items-center gap-2">
+          <h3 id="aff-resell-settings-title" className="text-base font-bold flex items-center gap-2">
             <Share2 className="w-5 h-5 text-primary" />
             <span>{t('sellerAffiliate.resellSettingsTitle')}</span>
           </h3>
-          <button type="button" onClick={onClose} className="cursor-pointer">
+          <button type="button" disabled={isSaving} onClick={onClose} className="cursor-pointer disabled:opacity-50">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -2588,6 +3635,7 @@ export const ResellSettingsModal: React.FC<{
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
+              disabled={isSaving}
               onClick={onClose}
               className="px-4 py-2 rounded-xl border border-border text-xs font-semibold hover:bg-muted cursor-pointer"
             >
@@ -2602,7 +3650,8 @@ export const ResellSettingsModal: React.FC<{
             </button>
           </div>
         </form>
-      </div>
-    </div>
+        </>
+      )}
+    </AccessibleModalShell>
   );
 };

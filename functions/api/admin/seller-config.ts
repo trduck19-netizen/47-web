@@ -3,6 +3,7 @@ import { ensureMarketplaceSchema, logAdminAudit } from '../../services/d1_servic
 import {
   evaluateAdminHolidayGate,
   getMarketplaceConfigStrict,
+  isAffiliateDirectSettlementEnabled,
   sanitizePromoTierDays,
   sanitizeSellerPortalThemePreset,
 } from '../../services/marketplace_service';
@@ -66,12 +67,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
     const config = configRead.config;
+    const directSettlementEnabled = await isAffiliateDirectSettlementEnabled(env.DB);
+    const configWithAffiliateDirect = {
+      ...config,
+      affiliate_direct_settlement_enabled: directSettlementEnabled,
+    };
     const holidayGate = evaluateAdminHolidayGate(config);
 
     return new Response(
       JSON.stringify({
         success: true,
-        config: sanitizeSellerConfigForActor(config, isSuperAdminActor),
+        affiliate_direct_settlement_enabled: directSettlementEnabled,
+        config: sanitizeSellerConfigForActor(configWithAffiliateDirect, isSuperAdminActor),
         holiday_gate: holidayGate,
         can_manage_auto_approve_seller: isSuperAdminActor,
         can_manage_platform_wallet: isSuperAdminActor,
@@ -173,6 +180,22 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       nextAutoApproveTarget = normalizedTarget;
     }
 
+    const touchesDirectAffiliate = Object.prototype.hasOwnProperty.call(body, 'affiliate_direct_settlement_enabled');
+    let nextAffiliateDirectSettlementEnabled: boolean | undefined;
+    if (touchesDirectAffiliate) {
+      if (typeof body.affiliate_direct_settlement_enabled !== 'boolean') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'INVALID_AFFILIATE_DIRECT_SETTLEMENT_ENABLED',
+            error: 'Giá trị affiliate_direct_settlement_enabled phải là boolean.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      nextAffiliateDirectSettlementEnabled = body.affiliate_direct_settlement_enabled;
+    }
+
     const currentConfigRead = await getMarketplaceConfigStrict(env.DB);
     if (!currentConfigRead.ok) {
       return new Response(
@@ -188,6 +211,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
     const currentConfig = currentConfigRead.config;
+    const currentDirectSettlementEnabled = await isAffiliateDirectSettlementEnabled(env.DB);
     let testIds: string[];
     if (Array.isArray(body.test_seller_ids)) {
       testIds = body.test_seller_ids.map((s: any) => String(s).trim()).filter(Boolean);
@@ -373,6 +397,10 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         isSuperAdminActor && typeof nextPlatformWalletEnabled === 'boolean'
           ? nextPlatformWalletEnabled
           : currentConfig.platform_wallet_enabled,
+      affiliate_direct_settlement_enabled:
+        typeof nextAffiliateDirectSettlementEnabled === 'boolean'
+          ? nextAffiliateDirectSettlementEnabled
+          : currentDirectSettlementEnabled,
     };
 
     if (newConfig.holiday_schedule_mode === 'scheduled') {
@@ -459,6 +487,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         message: 'Đã cập nhật cấu hình sàn TMĐT thành công.',
+        affiliate_direct_settlement_enabled: newConfig.affiliate_direct_settlement_enabled,
         config: sanitizeSellerConfigForActor(newConfig, isSuperAdminActor),
         holiday_gate: holidayGate,
         can_manage_auto_approve_seller: isSuperAdminActor,

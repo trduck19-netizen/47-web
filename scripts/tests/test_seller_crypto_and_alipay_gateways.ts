@@ -5,7 +5,7 @@
  * and real Web Crypto (`crypto.subtle` HMAC-SHA512 canonical sort & raw, RSA-2048 SPKI/PKCS#8 SHA-512 & RSA2 SHA-256,
  * Stripe HMAC-SHA256 + >300s timestamp replay rejection):
  * 1. Crypto 3 providers (`NOWPAYMENTS`, `OXAPAY`, `BINANCE_PAY`) checkout + 30m TTL + FX USD cents lock + session reuse + IPN -> atomic 0s code delivery + Zero Custody (`pending_balance_core = 0`, `available_balance_core = 0`) + idempotent replay
- * 2. Crypto `partially_paid` -> `UNDERPAID` (no delivery) -> manual exception resolution (`DELIVER_ORDER`, `MARK_REFUNDED`), `expired` -> `EXPIRED_PAYMENT`, 10 invalid signatures -> `429 Retry-After`, missing `MARKETPLACE_CODE_KEY` -> `500`, platform voucher rejected `400`, affiliate with wallet disabled -> `400 AFFILIATE_REQUIRES_PLATFORM_WALLET`
+ * 2. Crypto `partially_paid` -> `UNDERPAID` (no delivery) -> manual exception resolution (`DELIVER_ORDER`, `MARK_REFUNDED`), `expired` -> `EXPIRED_PAYMENT`, 10 invalid signatures -> `429 Retry-After`, missing `MARKETPLACE_CODE_KEY` -> `500`, platform voucher rejected `400`, affiliate direct default-ON when wallet disabled & dual kill-switch -> `403 AFFILIATE_REQUIRES_PLATFORM_WALLET`
  * 3. Alipay 3 modes (`ALIPAY_CN` form-urlencoded RSA2 -> HTTP 200 `'success'`, `ANTOM` RSA2 JSON -> Antom SUCCESS JSON, `STRIPE_ALIPAY` -> `{ received: true }` & stale `>300s` replay rejected `401`), `AMOUNT_MISMATCH` rejection, SSRF host allowlist rejection
  * 4. `d1_billing_guard_service` + `_worker.ts` (spoofed POST without signature -> `503` with `0` D1 prepares; signed Crypto & Alipay webhooks -> bypass & execute)
  * 5. `DORMANT -> TRIAL` activation on first valid Crypto/Alipay config save, FX out-of-bounds `400 FX_RATE_OUT_OF_BOUNDS`, Admin lock/unlock, `user_ai_api_service` RBAC, shared seam invariants (`checkAndExpireSellerOrdersD1`, `resolvePaymentMethodGroup`, `resolveSpecificSellerPaymentMethod`, `loadAllStoreProductsD1`)
@@ -16,7 +16,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createProdSchemaD1Harness } from '../lib/d1-schema-test-helper.mjs';
 import { createSignedToken, hashPasswordPBKDF2 } from '../../functions/services/auth_service';
-import { encryptCode } from '../../functions/services/marketplace_service';
+import {
+  assertAffiliateOperational,
+  encryptCode,
+  isAffiliateDirectSettlementEnabled,
+} from '../../functions/services/marketplace_service';
 import { computeSha256 } from '../../functions/services/mission_service';
 import { FX_RATE_BOUNDS, convertVndToMinorUnits, saveFxRates } from '../../functions/services/fx_rate_service';
 import { SellerGatewayConfigError } from '../../functions/services/seller_gateway_shared';
@@ -972,7 +976,40 @@ async function main() {
       assert.equal(pvDisabledRes.status, 400);
       assert.equal((await pvDisabledRes.json<any>()).code, 'PLATFORM_VOUCHER_REQUIRES_WALLET');
 
-      // 2) Affiliate rejected while platform_wallet_enabled = false -> 400 AFFILIATE_REQUIRES_PLATFORM_WALLET
+      // 2) Affiliate direct settlement defaults to enabled when platform_wallet_enabled = false;
+      //    when affiliate_direct_settlement_enabled = false explicitly, checkout fails closed with 403 AFFILIATE_REQUIRES_PLATFORM_WALLET
+      assert.equal(await isAffiliateDirectSettlementEnabled(db), true);
+      const affOpDefault = await assertAffiliateOperational(db, {});
+      assert.equal(affOpDefault.allowed, true);
+      const affDefaultRes = await multiApi.onRequestPost(
+        makeCtx(
+          makeJsonReq(
+            `${origin}/api/seller-orders/multi`,
+            'POST',
+            { items: [{ product_id: 'prod_79_aff', quantity: 1 }], payment_preference: 'CRYPTO' },
+            buyerToken
+          ),
+          env
+        )
+      );
+      assert.notEqual(affDefaultRes.status, 403);
+      assert.notEqual((await affDefaultRes.json<any>()).code, 'AFFILIATE_REQUIRES_PLATFORM_WALLET');
+
+      await db
+        .prepare("UPDATE system_settings SET value = ? WHERE key = 'wcg_marketplace_config_v1'")
+        .bind(
+          JSON.stringify({
+            platform_wallet_enabled: false,
+            affiliate_direct_settlement_enabled: false,
+            direct_sepay_global_enabled: true,
+            direct_momo_global_enabled: true,
+            direct_crypto_global_enabled: true,
+            direct_alipay_global_enabled: true,
+            crypto_estimated_fee_pct: 0.5,
+            alipay_estimated_fee_pct: 1.5,
+          })
+        )
+        .run();
       const affRes = await multiApi.onRequestPost(
         makeCtx(
           makeJsonReq(
@@ -984,8 +1021,10 @@ async function main() {
           env
         )
       );
-      assert.equal(affRes.status, 400);
-      assert.equal((await affRes.json<any>()).code, 'AFFILIATE_REQUIRES_PLATFORM_WALLET');
+      assert.equal(affRes.status, 403);
+      const affResJson = await affRes.json<any>();
+      assert.equal(affResJson.code, 'AFFILIATE_REQUIRES_PLATFORM_WALLET');
+      assert.equal(affResJson.error_code, 'PLATFORM_WALLET_DISABLED');
 
       // Also verify CRYPTO_PLATFORM_VOUCHER_NOT_ALLOWED if wallet enabled temporarily
       await db

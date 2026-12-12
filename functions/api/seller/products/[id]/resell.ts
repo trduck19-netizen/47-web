@@ -1,6 +1,6 @@
 import { verifyStoreApiAccess } from '../../../../services/store_api_service';
 import { ensureSchemaUpgrades } from '../../../../services/d1_service';
-import { getMarketplaceConfig } from '../../../../services/marketplace_service';
+import { assertAffiliateOperational, getMarketplaceConfig } from '../../../../services/marketplace_service';
 import { syncAffiliatePriceAndStock } from '../../../../services/seller_affiliate_service';
 
 const CORS_HEADERS = {
@@ -66,17 +66,18 @@ export async function onRequestPut(context: { request: Request; params: any; env
     const mapPrice = Math.max(0, Math.round(Number(body.resell_map_price) || 0));
 
     const mConfig = await getMarketplaceConfig(env.DB);
-    if (resellEnabled && !mConfig.affiliate_enabled) {
-      return new Response(JSON.stringify({
-        success: false,
-        error: 'Tính năng bán lại liên gian hàng hiện đang tạm tắt bởi Quản trị viên.',
-        code: 'AFFILIATE_DISABLED'
-      }), { status: 403, headers: CORS_HEADERS });
+    let walletEnabledForFee = mConfig.platform_wallet_enabled === true;
+    if (resellEnabled) {
+      const affOp = await assertAffiliateOperational(env.DB, CORS_HEADERS);
+      if (!affOp.allowed) return affOp.response;
+      walletEnabledForFee = affOp.walletEnabled;
     }
 
     // Ràng buộc kiểm tra tổng tỷ lệ chiết khấu + hoa hồng + phí sàn động <= 100% (Nhóm 5)
     const isPhysical = String(existing.product_type || '').toLowerCase() === 'physical';
-    const feeRatePct = isPhysical ? mConfig.affiliate_physical_fee_pct : mConfig.affiliate_digital_fee_pct;
+    const feeRatePct = walletEnabledForFee
+      ? (isPhysical ? mConfig.affiliate_physical_fee_pct : mConfig.affiliate_digital_fee_pct)
+      : 0;
     if (resellEnabled && (discountPct + commissionPct + feeRatePct > 100)) {
       return new Response(JSON.stringify({
         success: false,
@@ -104,8 +105,8 @@ export async function onRequestPut(context: { request: Request; params: any; env
         newBasePrice: existing.price_core,
         newMapPrice: mapPrice,
         autoPauseOnLoss: mConfig.affiliate_auto_pause_on_loss,
-        digitalFeePct: mConfig.affiliate_digital_fee_pct,
-        physicalFeePct: mConfig.affiliate_physical_fee_pct,
+        digitalFeePct: walletEnabledForFee ? mConfig.affiliate_digital_fee_pct : 0,
+        physicalFeePct: walletEnabledForFee ? mConfig.affiliate_physical_fee_pct : 0,
       });
     } else {
       await syncAffiliatePriceAndStock(env.DB, productId, 'STATUS_CHANGE', { isDisabled: true });

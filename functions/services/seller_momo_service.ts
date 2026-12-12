@@ -12,6 +12,7 @@ import {
   decryptGatewaySecret,
   expireMatchedPendingOrders,
   hashSecretSha256,
+  hasOrderGatewayPayeeColumn,
   settleDirectGatewayOrders,
   timingSafeEqualStr,
 } from './seller_gateway_shared';
@@ -190,6 +191,8 @@ export function evaluateSellerMomoEligibility(params: {
   isAffiliate?: boolean;
   wholesaleNeededCore?: number;
   sellerOwnerCoreBalance?: number;
+  skipCoreWholesaleCheck?: boolean;
+  directSettlementMode?: 'SUPPLIER_DIRECT' | 'RESELLER_DIRECT' | null;
 }): { eligible: boolean; reason?: string } {
   const {
     momoConfig,
@@ -210,7 +213,13 @@ export function evaluateSellerMomoEligibility(params: {
   if (!momoConfig.partner_code || !momoConfig.access_key_encrypted || !momoConfig.secret_key_encrypted) {
     return { eligible: false, reason: 'SELLER_MOMO_INCOMPLETE_CREDENTIALS' };
   }
-  if (isAffiliate && wholesaleNeededCore > 0 && sellerOwnerCoreBalance < wholesaleNeededCore) {
+  const bypassCoreWholesaleCheck = Boolean(
+    params.skipCoreWholesaleCheck ||
+      (params.directSettlementMode &&
+        marketplaceConfig.platform_wallet_enabled !== true &&
+        marketplaceConfig.affiliate_direct_settlement_enabled !== false)
+  );
+  if (isAffiliate && !bypassCoreWholesaleCheck && wholesaleNeededCore > 0 && sellerOwnerCoreBalance < wholesaleNeededCore) {
     return { eligible: false, reason: 'SELLER_INSUFFICIENT_CORE_WHOLESALE_RESERVE' };
   }
   return { eligible: true };
@@ -613,13 +622,15 @@ export async function processMomoIpnWebhook(params: {
     };
   }
 
-  // 3. Match pending/existing orders of this exact seller
+  // 3. Match pending/existing orders of this exact payee seller
+  const hasPayeeCol = await hasOrderGatewayPayeeColumn(db);
+  const payeeFilterSql = hasPayeeCol ? 'COALESCE(gateway_payee_seller_id, seller_id) = ?' : 'seller_id = ?';
   let matchedOrders: any[] = [];
   if (orderRef) {
     const res = await db
       .prepare(`
         SELECT * FROM seller_orders
-        WHERE seller_id = ?
+        WHERE ${payeeFilterSql}
           AND (UPPER(COALESCE(shop_qr_group_code, '')) = ? OR UPPER(order_code) = ? OR UPPER(COALESCE(parent_order_id, '')) = ?)
           AND deleted_at IS NULL
         ORDER BY created_at ASC

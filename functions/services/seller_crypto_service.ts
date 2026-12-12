@@ -14,6 +14,7 @@ import {
   decryptGatewaySecret,
   expireMatchedPendingOrders,
   hashSecretSha256,
+  hasOrderGatewayPayeeColumn,
   resolveDirectGatewayExceptionTransaction,
   settleDirectGatewayOrders,
   timingSafeEqualStr,
@@ -400,6 +401,8 @@ export function evaluateSellerCryptoEligibility(params: {
   isAffiliate?: boolean;
   wholesaleNeededCore?: number;
   sellerOwnerCoreBalance?: number;
+  skipCoreWholesaleCheck?: boolean;
+  directSettlementMode?: 'SUPPLIER_DIRECT' | 'RESELLER_DIRECT' | null;
 }): { eligible: boolean; reason?: string } {
   const {
     cryptoConfig,
@@ -427,7 +430,13 @@ export function evaluateSellerCryptoEligibility(params: {
   if (provider === 'BINANCE_PAY' && (!cryptoConfig.ipn_secret_encrypted || !cryptoConfig.public_key_encrypted)) {
     return { eligible: false, reason: 'SELLER_CRYPTO_MISSING_BINANCE_KEYS' };
   }
-  if (isAffiliate && wholesaleNeededCore > 0 && sellerOwnerCoreBalance < wholesaleNeededCore) {
+  const bypassCoreWholesaleCheck = Boolean(
+    params.skipCoreWholesaleCheck ||
+      (params.directSettlementMode &&
+        marketplaceConfig.platform_wallet_enabled !== true &&
+        marketplaceConfig.affiliate_direct_settlement_enabled !== false)
+  );
+  if (isAffiliate && !bypassCoreWholesaleCheck && wholesaleNeededCore > 0 && sellerOwnerCoreBalance < wholesaleNeededCore) {
     return { eligible: false, reason: 'SELLER_INSUFFICIENT_CORE_WHOLESALE_RESERVE' };
   }
   return { eligible: true };
@@ -1137,13 +1146,15 @@ export async function processCryptoIpnWebhook(params: {
     };
   }
 
-  // Match seller_orders for this shop
+  // Match seller_orders for this payee shop
+  const hasPayeeCol = await hasOrderGatewayPayeeColumn(db);
+  const payeeFilterSql = hasPayeeCol ? 'COALESCE(gateway_payee_seller_id, seller_id) = ?' : 'seller_id = ?';
   let matchedOrders: any[] = [];
   if (orderRef) {
     const res = await db
       .prepare(`
         SELECT * FROM seller_orders
-        WHERE seller_id = ?
+        WHERE ${payeeFilterSql}
           AND (
             UPPER(COALESCE(shop_qr_group_code, '')) = ?
             OR UPPER(order_code) = ?

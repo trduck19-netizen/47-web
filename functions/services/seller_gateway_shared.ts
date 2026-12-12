@@ -5,9 +5,14 @@
  * - Zero Platform Custody: Tiền về thẳng tài khoản merchant của từng shop, Sàn không giữ tiền
  * - Quyết toán nguyên tử: Giao mã số 0 giây / hàng vật lý PROCESSING 168h / Affiliate 3 bên
  */
-import { decryptCode } from './marketplace_service';
+import { decryptCode, readPlatformWalletEnabledStrict } from './marketplace_service';
 import { checkAndExpireSellerOrdersD1 } from './d1_service';
 import { dispatchSupplierFulfillmentWebhook } from './supplier_connector_service';
+import {
+  AffiliateSettlementMode,
+  buildDirectAffiliateSettlementStatements,
+  computeDirectAffiliateSplit,
+} from './seller_affiliate_service';
 import {
   SEPAY_WEBHOOK_FAIL_LIMIT_1H,
   SEPAY_WEBHOOK_FAIL_WINDOW_MS,
@@ -15,6 +20,150 @@ import {
   maskSecretPrefix,
   timingSafeEqualStr,
 } from './seller_sepay_service';
+
+export async function hasOrderGatewayPayeeColumn(db: D1Database): Promise<boolean> {
+  try {
+    const info = await db.prepare('PRAGMA table_info(seller_orders)').all<{ name?: string }>();
+    return (info?.results || []).some((c) => String(c?.name || '').toLowerCase() === 'gateway_payee_seller_id');
+  } catch {
+    return false;
+  }
+}
+
+export async function resolveDirectAffiliateOrderSettlement(
+  db: D1Database,
+  co: any,
+  paymentChannel: string,
+  walletEnabled: boolean
+): Promise<{
+  isDirectAffiliate: boolean;
+  supplierSellerId: string;
+  partnershipId: string;
+  settlementStatements: D1PreparedStatement[];
+}> {
+  const isAff =
+    Number(co?.is_affiliate_order || 0) === 1 &&
+    Boolean(co?.supplier_seller_id || co?.affiliate_partnership_id || co?.affiliate_settlement_mode);
+  if (!isAff) {
+    return { isDirectAffiliate: false, supplierSellerId: '', partnershipId: '', settlementStatements: [] };
+  }
+
+  const reservedWholesale = Math.max(0, Number(co?.affiliate_wholesale_reserved_core || 0));
+  // Core-backed affiliate orders with pre-reserved Core continue using the Core HOLD ledger path
+  if (walletEnabled || reservedWholesale > 0) {
+    return {
+      isDirectAffiliate: false,
+      supplierSellerId: String(co?.supplier_seller_id || '').trim(),
+      partnershipId: String(co?.affiliate_partnership_id || '').trim(),
+      settlementStatements: [],
+    };
+  }
+
+  let parsedSplit: any = null;
+  if (co?.affiliate_breakdown) {
+    try {
+      parsedSplit =
+        typeof co.affiliate_breakdown === 'string'
+          ? JSON.parse(co.affiliate_breakdown)
+          : co.affiliate_breakdown;
+    } catch {}
+  }
+
+  let supplierSellerId = String(co?.supplier_seller_id || '').trim();
+  const resellerSellerId = String(co?.seller_id || '').trim();
+  let partnershipId = String(
+    co?.affiliate_partnership_id || parsedSplit?.partnership_id || parsedSplit?.partnershipId || ''
+  ).trim();
+
+  if ((!partnershipId || !supplierSellerId) && co?.product_id) {
+    const listingRow = await db
+      .prepare('SELECT partnership_id, supplier_seller_id FROM seller_affiliate_listings WHERE reseller_product_id = ? LIMIT 1')
+      .bind(co.product_id)
+      .first<{ partnership_id?: string; supplier_seller_id?: string }>()
+      .catch(() => null);
+    if (!partnershipId && listingRow?.partnership_id) {
+      partnershipId = String(listingRow.partnership_id).trim();
+    }
+    if (!supplierSellerId && listingRow?.supplier_seller_id) {
+      supplierSellerId = String(listingRow.supplier_seller_id).trim();
+    }
+  }
+
+  if (!partnershipId && supplierSellerId && resellerSellerId) {
+    const partRow = await db
+      .prepare(
+        "SELECT id FROM seller_affiliate_partnerships WHERE supplier_seller_id = ? AND reseller_seller_id = ? AND status = 'APPROVED' ORDER BY created_at DESC LIMIT 1"
+      )
+      .bind(supplierSellerId, resellerSellerId)
+      .first<{ id?: string }>()
+      .catch(() => null);
+    if (partRow?.id) {
+      partnershipId = String(partRow.id).trim();
+    }
+  }
+
+  const rawMode = String(co?.affiliate_settlement_mode || parsedSplit?.settlement_mode || '').trim().toUpperCase();
+  const settlementMode: AffiliateSettlementMode =
+    rawMode === 'RESELLER_DIRECT' ||
+    (rawMode !== 'SUPPLIER_DIRECT' && String(co?.gateway_payee_seller_id || '').trim() === resellerSellerId && resellerSellerId !== supplierSellerId)
+      ? 'RESELLER_DIRECT'
+      : 'SUPPLIER_DIRECT';
+
+  const grossAmountVnd = Math.max(0, Math.round(Number(co?.price_core || 0)));
+  let supplierPayoutVnd = 0;
+  let resellerPayoutVnd = 0;
+  if (parsedSplit && (parsedSplit.supplierPayoutVnd !== undefined || parsedSplit.supplierPayout !== undefined)) {
+    supplierPayoutVnd = Math.round(Number(parsedSplit.supplierPayoutVnd ?? parsedSplit.supplierPayout ?? 0));
+    resellerPayoutVnd = Math.round(
+      Number(parsedSplit.resellerPayoutVnd ?? parsedSplit.resellerPayout ?? (grossAmountVnd - supplierPayoutVnd))
+    );
+  } else {
+    const origProd = co?.product_id
+      ? await db
+          .prepare(`
+            SELECT sp_orig.price_core, sp_orig.resell_discount_pct, sp_orig.resell_commission_pct
+            FROM seller_products sp
+            JOIN seller_products sp_orig ON sp_orig.id = sp.origin_product_id
+            WHERE sp.id = ? LIMIT 1
+          `)
+          .bind(co.product_id)
+          .first<{ price_core?: number; resell_discount_pct?: number; resell_commission_pct?: number }>()
+          .catch(() => null)
+      : null;
+    const basePrice = Number(origProd?.price_core || grossAmountVnd);
+    const discPct = Math.max(0, Math.min(90, Number(origProd?.resell_discount_pct || 0)));
+    const commPct = Math.max(0, Math.min(90, Number(origProd?.resell_commission_pct || 0)));
+    const wholesaleAfterDisc = Math.round(basePrice * (1 - discPct / 100));
+    const computed = computeDirectAffiliateSplit({
+      sellingPriceVnd: grossAmountVnd,
+      wholesalePriceVnd: wholesaleAfterDisc,
+      commissionRatePct: commPct,
+      platformWalletEnabled: false,
+    });
+    supplierPayoutVnd = computed.supplierPayoutVnd;
+    resellerPayoutVnd = computed.resellerPayoutVnd;
+  }
+
+  const settlementStatements = buildDirectAffiliateSettlementStatements(db, {
+    orderId: String(co.id),
+    orderCode: String(co.order_code || ''),
+    partnershipId,
+    supplierSellerId,
+    resellerSellerId,
+    settlementMode,
+    grossAmountVnd,
+    supplierPayoutVnd,
+    resellerPayoutVnd,
+    paymentChannel,
+  }) as D1PreparedStatement[];
+
+  return {
+    isDirectAffiliate: true,
+    supplierSellerId,
+    partnershipId,
+    settlementStatements,
+  };
+}
 
 export {
   SEPAY_WEBHOOK_FAIL_LIMIT_1H as GATEWAY_WEBHOOK_FAIL_LIMIT_1H,
@@ -240,6 +389,8 @@ export async function settleDirectGatewayOrders(
   } = input;
 
   const nowIso = new Date().toISOString();
+  const walletGate = await readPlatformWalletEnabledStrict(db);
+  const walletEnabled = walletGate.enabled === true;
   const totalOrderAmount = pendingOrders.reduce((s, o) => s + Math.max(0, Number(o.price_core || 0)), 0);
   const deliveredCodes: Array<{ orderId: string; orderCode: string; deliveredCode: string | null; productType: string }> = [];
   let anyManualCode = false;
@@ -249,16 +400,21 @@ export async function settleDirectGatewayOrders(
 
   for (let i = 0; i < pendingOrders.length; i++) {
     const co = pendingOrders[i];
+    const affDirect = await resolveDirectAffiliateOrderSettlement(db, co, paymentChannel, walletEnabled);
     const orderFee =
-      remainingFee > 0 && totalOrderAmount > 0
-        ? i === pendingOrders.length - 1
-          ? remainingFee
-          : Math.min(remainingFee, Math.round((remainingFee * Number(co.price_core || 0)) / totalOrderAmount))
-        : 0;
+      affDirect.isDirectAffiliate
+        ? 0
+        : remainingFee > 0 && totalOrderAmount > 0
+          ? i === pendingOrders.length - 1
+            ? remainingFee
+            : Math.min(remainingFee, Math.round((remainingFee * Number(co.price_core || 0)) / totalOrderAmount))
+          : 0;
     remainingFee = Math.max(0, remainingFee - orderFee);
 
     const isPhysical = String(co.product_type || '').toLowerCase() === 'physical';
-    const affHoldStmts = buildDirectAffiliateHoldStmts(db, co, sellerId, paymentMethod, actorTag, nowIso);
+    const affHoldStmts = affDirect.isDirectAffiliate
+      ? affDirect.settlementStatements
+      : buildDirectAffiliateHoldStmts(db, co, sellerId, paymentMethod, actorTag, nowIso);
     let orderSettled = false;
 
     const runOrderBatch = async (stmts: D1PreparedStatement[]): Promise<boolean> => {
@@ -299,6 +455,7 @@ export async function settleDirectGatewayOrders(
             WHERE id = ? AND status = 'PENDING_PAYMENT'
           `)
           .bind(paymentMethod, paymentChannel, gatewayTransId, orderFee, holdUntil, nowIso, co.id),
+        db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`),
         ...affHoldStmts,
       ]);
 
@@ -324,13 +481,33 @@ export async function settleDirectGatewayOrders(
       }
 
       let isManualService = false;
-      if (!reservedCode && co.product_id) {
+      let originProductId = '';
+      if (co.product_id) {
         const prodModeRow = await db
-          .prepare('SELECT fulfillment_mode FROM seller_products WHERE id = ? LIMIT 1')
+          .prepare(`
+            SELECT sp.fulfillment_mode, sp.origin_product_id, sp_orig.fulfillment_mode AS orig_fulfillment_mode
+            FROM seller_products sp
+            LEFT JOIN seller_products sp_orig ON sp_orig.id = sp.origin_product_id
+            WHERE sp.id = ? LIMIT 1
+          `)
           .bind(co.product_id)
-          .first<{ fulfillment_mode?: string }>()
+          .first<{ fulfillment_mode?: string; origin_product_id?: string; orig_fulfillment_mode?: string }>()
           .catch(() => null);
-        isManualService = String(prodModeRow?.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
+        isManualService =
+          String(prodModeRow?.orig_fulfillment_mode || prodModeRow?.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
+        originProductId = String(prodModeRow?.origin_product_id || '').trim();
+      }
+      if (!reservedCode && !isManualService && affDirect.isDirectAffiliate && originProductId) {
+        const originSellerForCode = affDirect.supplierSellerId || String(co.supplier_seller_id || '').trim();
+        if (originSellerForCode) {
+          reservedCode = await db
+            .prepare(
+              "SELECT * FROM seller_codes WHERE product_id = ? AND seller_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1"
+            )
+            .bind(originProductId, originSellerForCode)
+            .first<any>()
+            .catch(() => null);
+        }
       }
 
       if (isManualService) {
@@ -361,6 +538,7 @@ export async function settleDirectGatewayOrders(
               WHERE id = ? AND status = 'PENDING_PAYMENT'
             `)
             .bind(gatewayTransId, paymentMethod, paymentChannel, orderFee, holdUntil, nowIso, co.id),
+          db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`),
           ...affHoldStmts,
         ]);
         if (orderSettled) {
@@ -414,6 +592,7 @@ export async function settleDirectGatewayOrders(
                 WHERE id = ? AND status = 'PENDING_PAYMENT'
               `)
               .bind(gatewayTransId, paymentMethod, paymentChannel, orderFee, holdUntil, nowIso, co.id),
+            db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`),
             ...affHoldStmts,
           ]);
           if (orderSettled) {
@@ -423,10 +602,17 @@ export async function settleDirectGatewayOrders(
         } else {
           const holdHours = Number(co.warranty_hours) || 48;
           const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
+          const codeStatusAllowsClaim = reservedCode?.status === 'IN_STOCK'
+            ? `status = 'IN_STOCK' AND deleted_at IS NULL`
+            : `status = 'RESERVED' AND (order_id IS NULL OR order_id = ?)`;
           const guardCond = reservedCode?.id
-            ? `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT') AND EXISTS (SELECT 1 FROM seller_codes WHERE id = ? AND status = 'RESERVED' AND (order_id IS NULL OR order_id = ?))`
+            ? `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT') AND EXISTS (SELECT 1 FROM seller_codes WHERE id = ? AND ${codeStatusAllowsClaim})`
             : `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT')`;
-          const guardBinds = reservedCode?.id ? [co.id, reservedCode.id, co.id] : [co.id];
+          const guardBinds = reservedCode?.id
+            ? reservedCode?.status === 'IN_STOCK'
+              ? [co.id, reservedCode.id]
+              : [co.id, reservedCode.id, co.id]
+            : [co.id];
           const stmts: D1PreparedStatement[] = [
             db
               .prepare(`
@@ -462,6 +648,7 @@ export async function settleDirectGatewayOrders(
                 nowIso,
                 co.id
               ),
+            db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`),
           ];
           if (reservedCode?.id) {
             stmts.push(
@@ -469,9 +656,10 @@ export async function settleDirectGatewayOrders(
                 .prepare(`
                   UPDATE seller_codes
                   SET status = 'SOLD', order_id = ?, sold_at = ?, updated_at = ?
-                  WHERE status = 'RESERVED' AND (order_id IS NULL OR order_id = ?) AND id = ?
+                  WHERE ${codeStatusAllowsClaim} AND id = ?
                 `)
-                .bind(co.id, nowIso, nowIso, co.id, reservedCode.id)
+                .bind(...(reservedCode.status === 'IN_STOCK' ? [co.id, nowIso, nowIso, reservedCode.id] : [co.id, nowIso, nowIso, co.id, reservedCode.id])),
+              db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`)
             );
           }
           stmts.push(...affHoldStmts);
@@ -498,10 +686,10 @@ export async function settleDirectGatewayOrders(
       await enrollPaidOrderIntoDailyBillingIfApplicable(db, co, gatewayTransId);
     } catch {}
 
-    // Affiliate supplier webhook notification (ledger HOLD was committed atomically in the db.batch() above)
+    // Affiliate supplier webhook notification (ledger HOLD or 2-way direct settlement was committed atomically above)
     const isAff = Number(co.is_affiliate_order || 0) === 1 && Boolean(co.supplier_seller_id);
     const reservedWholesale = Math.max(0, Number(co.affiliate_wholesale_reserved_core || 0));
-    if (isAff && reservedWholesale > 0 && co.supplier_seller_id) {
+    if (isAff && co.supplier_seller_id && (reservedWholesale > 0 || affDirect.isDirectAffiliate)) {
       await dispatchSupplierFulfillmentWebhook(db, env as any, {
         sellerIds: [String(co.supplier_seller_id)],
         orderId: co.id,
@@ -510,7 +698,7 @@ export async function settleDirectGatewayOrders(
         payloadData: {
           order_id: co.id,
           order_code: co.order_code,
-          reseller_seller_id: sellerId,
+          reseller_seller_id: String(co.seller_id || sellerId),
           supplier_seller_id: co.supplier_seller_id,
           product_id: co.product_id,
           wholesale_core: reservedWholesale,
@@ -797,8 +985,10 @@ export async function resolveDirectGatewayExceptionTransaction(
   if (!targetOrderId) {
     throw new SellerGatewayConfigError('ORDER_ID_REQUIRED', 'Thiếu mã đơn hàng cần giao mã bù.', 400);
   }
+  const hasPayeeCol = await hasOrderGatewayPayeeColumn(db);
+  const payeeOrderPredicate = hasPayeeCol ? 'COALESCE(gateway_payee_seller_id, seller_id) = ?' : 'seller_id = ?';
   const order = await db
-    .prepare('SELECT * FROM seller_orders WHERE id = ? AND seller_id = ? AND deleted_at IS NULL LIMIT 1')
+    .prepare(`SELECT * FROM seller_orders WHERE id = ? AND ${payeeOrderPredicate} AND deleted_at IS NULL LIMIT 1`)
     .bind(targetOrderId, sellerId)
     .first<any>();
   if (!order) {
@@ -812,6 +1002,12 @@ export async function resolveDirectGatewayExceptionTransaction(
     throw new SellerGatewayConfigError('ORDER_ALREADY_DELIVERED', 'Đơn hàng này đã giao mã trước đó.', 400);
   }
 
+  const walletGateEx = await readPlatformWalletEnabledStrict(db);
+  const affDirectEx =
+    order.status === 'PENDING_PAYMENT'
+      ? await resolveDirectAffiliateOrderSettlement(db, order, paymentChannel, walletGateEx.enabled === true)
+      : { isDirectAffiliate: false, supplierSellerId: '', partnershipId: '', settlementStatements: [] as D1PreparedStatement[] };
+
   const isPhysical = String(order.product_type || '').toLowerCase() === 'physical';
   if (isPhysical) {
     const physicalStmts: D1PreparedStatement[] = [
@@ -824,7 +1020,7 @@ export async function resolveDirectGatewayExceptionTransaction(
             )
             AND EXISTS (
               SELECT 1 FROM seller_orders
-              WHERE id = ? AND seller_id = ? AND deleted_at IS NULL
+              WHERE id = ? AND ${payeeOrderPredicate} AND deleted_at IS NULL
                 AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID')))
             )
           ) THEN 1 ELSE json('{"bad_invariant') END AS ok
@@ -839,10 +1035,11 @@ export async function resolveDirectGatewayExceptionTransaction(
               gateway_trans_id = ?,
               pending_manual_code = 0,
               updated_at = ?
-          WHERE id = ? AND seller_id = ? AND deleted_at IS NULL
+          WHERE id = ? AND ${payeeOrderPredicate} AND deleted_at IS NULL
             AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID')))
         `)
         .bind(paymentMethod, paymentChannel, tx.gateway_trans_id, nowIso, order.id, sellerId),
+      db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END AS ok`),
       db
         .prepare(`
           UPDATE ${txTable}
@@ -853,6 +1050,7 @@ export async function resolveDirectGatewayExceptionTransaction(
           WHERE id = ? AND shop_id = ? AND status NOT IN ('RESOLVED_DELIVERED', 'RESOLVED_REFUNDED')
         `)
         .bind(order.id, note?.trim() || 'Chủ shop đã xác nhận giao đơn vật lý bù.', nowIso, tx.id, sellerId),
+      ...affDirectEx.settlementStatements,
     ];
     if (order.parent_order_id) {
       physicalStmts.push(buildParentSyncStmt(String(order.parent_order_id), nowIso));
@@ -867,7 +1065,7 @@ export async function resolveDirectGatewayExceptionTransaction(
             )
             AND EXISTS (
               SELECT 1 FROM seller_orders
-              WHERE id = ? AND seller_id = ? AND status = 'PROCESSING' AND COALESCE(pending_manual_code, 0) = 0
+              WHERE id = ? AND ${payeeOrderPredicate} AND status = 'PROCESSING' AND COALESCE(pending_manual_code, 0) = 0
             )
           ) THEN 1 ELSE json('{"bad_invariant') END AS ok
         `)
@@ -886,12 +1084,14 @@ export async function resolveDirectGatewayExceptionTransaction(
   const reservedCode = isPendingManualCode
     ? await db
         .prepare(
-          "SELECT id, code_encrypted FROM seller_codes WHERE order_id = ? AND status = 'RESERVED' AND deleted_at IS NULL LIMIT 1"
+          "SELECT id, code_encrypted, seller_id, product_id FROM seller_codes WHERE order_id = ? AND status = 'RESERVED' AND deleted_at IS NULL LIMIT 1"
         )
         .bind(order.id)
-        .first<{ id: string; code_encrypted: string }>()
+        .first<{ id: string; code_encrypted: string; seller_id?: string; product_id?: string }>()
     : null;
   let pickedCodeId = reservedCode?.id ?? null;
+  let effectiveCodeSellerId = reservedCode?.seller_id ? String(reservedCode.seller_id) : sellerId;
+  let effectiveCodeProductId = reservedCode?.product_id ? String(reservedCode.product_id) : String(order.product_id || '');
 
   if (!plainCode) {
     if (!reservedCode && Number(order.is_affiliate_order || 0) === 1) {
@@ -905,10 +1105,10 @@ export async function resolveDirectGatewayExceptionTransaction(
       reservedCode ??
       (await db
         .prepare(
-          "SELECT id, code_encrypted FROM seller_codes WHERE product_id = ? AND seller_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1"
+          "SELECT id, code_encrypted, seller_id, product_id FROM seller_codes WHERE product_id = ? AND seller_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1"
         )
         .bind(order.product_id, sellerId)
-        .first<{ id: string; code_encrypted: string }>());
+        .first<{ id: string; code_encrypted: string; seller_id?: string; product_id?: string }>());
     if (!stockCode) {
       throw new SellerGatewayConfigError(
         'OUT_OF_STOCK',
@@ -926,6 +1126,8 @@ export async function resolveDirectGatewayExceptionTransaction(
     }
     plainCode = await decryptCode(stockCode.code_encrypted, env.MARKETPLACE_CODE_KEY);
     pickedCodeId = stockCode.id;
+    effectiveCodeSellerId = stockCode.seller_id ? String(stockCode.seller_id) : effectiveCodeSellerId;
+    effectiveCodeProductId = stockCode.product_id ? String(stockCode.product_id) : effectiveCodeProductId;
   }
 
   const holdUntil = new Date(Date.now() + (Number(order.warranty_hours) || 48) * 3600 * 1000).toISOString();
@@ -941,7 +1143,7 @@ export async function resolveDirectGatewayExceptionTransaction(
             )
             AND EXISTS (
               SELECT 1 FROM seller_orders
-              WHERE id = ? AND seller_id = ? AND deleted_at IS NULL
+              WHERE id = ? AND ${payeeOrderPredicate} AND deleted_at IS NULL
                 AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID') AND (delivered_code IS NULL OR TRIM(delivered_code) = '')))
             )
             AND EXISTS (
@@ -959,7 +1161,7 @@ export async function resolveDirectGatewayExceptionTransaction(
             )
             AND EXISTS (
               SELECT 1 FROM seller_orders
-              WHERE id = ? AND seller_id = ? AND deleted_at IS NULL
+              WHERE id = ? AND ${payeeOrderPredicate} AND deleted_at IS NULL
                 AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID') AND (delivered_code IS NULL OR TRIM(delivered_code) = '')))
             )
           ) THEN 1 ELSE json('{"bad_invariant') END AS ok
@@ -967,7 +1169,7 @@ export async function resolveDirectGatewayExceptionTransaction(
       )
       .bind(
         ...(pickedCodeId
-          ? [tx.id, sellerId, order.id, sellerId, pickedCodeId, sellerId, order.product_id, order.id]
+          ? [tx.id, sellerId, order.id, sellerId, pickedCodeId, effectiveCodeSellerId, effectiveCodeProductId, order.id]
           : [tx.id, sellerId, order.id, sellerId])
       ),
     db
@@ -982,7 +1184,7 @@ export async function resolveDirectGatewayExceptionTransaction(
             pending_manual_code = 0,
             hold_until = COALESCE(?, hold_until),
             updated_at = ?
-        WHERE id = ? AND seller_id = ? AND deleted_at IS NULL
+        WHERE id = ? AND ${payeeOrderPredicate} AND deleted_at IS NULL
           AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID') AND (delivered_code IS NULL OR TRIM(delivered_code) = '')))
       `)
       .bind(
@@ -996,6 +1198,7 @@ export async function resolveDirectGatewayExceptionTransaction(
         order.id,
         sellerId
       ),
+    db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END AS ok`),
     db
       .prepare(`
         UPDATE ${txTable}
@@ -1012,6 +1215,7 @@ export async function resolveDirectGatewayExceptionTransaction(
         tx.id,
         sellerId
       ),
+    ...affDirectEx.settlementStatements,
   ];
 
   if (pickedCodeId) {
@@ -1022,7 +1226,7 @@ export async function resolveDirectGatewayExceptionTransaction(
           WHERE id = ? AND seller_id = ? AND product_id = ? AND deleted_at IS NULL
             AND (status = 'IN_STOCK' OR (status = 'RESERVED' AND order_id = ?))
         `)
-        .bind(order.id, nowIso, nowIso, pickedCodeId, sellerId, order.product_id, order.id)
+        .bind(order.id, nowIso, nowIso, pickedCodeId, effectiveCodeSellerId, effectiveCodeProductId, order.id)
     );
   }
   if (order.parent_order_id) {
@@ -1040,7 +1244,7 @@ export async function resolveDirectGatewayExceptionTransaction(
             )
             AND EXISTS (
               SELECT 1 FROM seller_orders
-              WHERE id = ? AND seller_id = ? AND status = 'PAID' AND COALESCE(pending_manual_code, 0) = 0
+              WHERE id = ? AND ${payeeOrderPredicate} AND status = 'PAID' AND COALESCE(pending_manual_code, 0) = 0
             )
             AND EXISTS (
               SELECT 1 FROM seller_codes
@@ -1056,14 +1260,14 @@ export async function resolveDirectGatewayExceptionTransaction(
             )
             AND EXISTS (
               SELECT 1 FROM seller_orders
-              WHERE id = ? AND seller_id = ? AND status = 'PAID' AND COALESCE(pending_manual_code, 0) = 0
+              WHERE id = ? AND ${payeeOrderPredicate} AND status = 'PAID' AND COALESCE(pending_manual_code, 0) = 0
             )
           ) THEN 1 ELSE json('{"bad_invariant') END AS ok
         `
       )
       .bind(
         ...(pickedCodeId
-          ? [tx.id, sellerId, order.id, order.id, sellerId, pickedCodeId, sellerId, order.id]
+          ? [tx.id, sellerId, order.id, order.id, sellerId, pickedCodeId, effectiveCodeSellerId, order.id]
           : [tx.id, sellerId, order.id, order.id, sellerId])
       )
   );

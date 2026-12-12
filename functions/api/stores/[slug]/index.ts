@@ -2,8 +2,14 @@ import { ensureMarketplaceSchema } from '../../../services/d1_service';
 import {
   evaluateAdminHolidayGate,
   getMarketplaceConfig,
+  isAffiliateDirectSettlementEnabled,
+  readPlatformWalletEnabledStrict,
   resolveEffectiveStorefrontPresetId,
 } from '../../../services/marketplace_service';
+import {
+  AffiliateSettlementMode,
+  computeDirectAffiliateSplit,
+} from '../../../services/seller_affiliate_service';
 import { ensureSellerSepaySchema, evaluateSellerQrEligibility, SellerSepayConfigRow } from '../../../services/seller_sepay_service';
 import { ensureSellerMomoSchema, evaluateSellerMomoEligibility, SellerMomoConfigRow } from '../../../services/seller_momo_service';
 import {
@@ -43,15 +49,16 @@ export const onRequestOptions: PagesFunction = async () => {
 
 // GET: Thông tin gian hàng công khai (§6.1)
 export const onRequestGet: PagesFunction<Env> = async (context) => {
-  const { env, params } = context;
+  const { env, params, request } = context;
   try {
     await ensureMarketplaceSchema(env.DB);
     const slug = (params.slug as string || '').toLowerCase().trim();
+    const requestedProductId = new URL(request.url).searchParams.get('product_id')?.trim() || '';
 
     const seller = await env.DB
       .prepare(`
         SELECT 
-          id, name, slug, avatar_url, cover_url, description,
+          id, name, slug, owner_member_id, avatar_url, cover_url, description,
           support_hours, warranty_policy, refund_policy, reputation_score,
           status, is_vacation, COALESCE(fraud_banned, 0) AS fraud_banned, banner_preset, pinned_notice, shop_categories_json,
           COALESCE(holiday_opt_in, 0) AS holiday_opt_in,
@@ -83,7 +90,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     await ensureSellerMomoSchema(env.DB);
     await ensureSellerCryptoSchema(env.DB);
     await ensureSellerAlipaySchema(env.DB);
-    const [availableProdCount, totalProdCount, completedOrdersCount, sepayCfg, momoCfg, mConfig, cryptoCfg, alipayCfg, fxRates, vouchersRes, voucherPolicy] = await Promise.all([
+    const [availableProdCount, totalProdCount, completedOrdersCount, sepayCfg, momoCfg, mConfig, walletGate, directSettlementEnabled, cryptoCfg, alipayCfg, fxRates, vouchersRes, voucherPolicy, affListingsRes] = await Promise.all([
       env.DB.prepare(`
         SELECT COUNT(DISTINCT sp.id) as count
         FROM seller_products sp
@@ -121,6 +128,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         .first<SellerMomoConfigRow>()
         .catch(() => null),
       getMarketplaceConfig(env.DB),
+      readPlatformWalletEnabledStrict(env.DB),
+      isAffiliateDirectSettlementEnabled(env.DB),
       env.DB.prepare('SELECT * FROM seller_crypto_config WHERE seller_id = ? LIMIT 1')
         .bind(seller.id)
         .first<SellerCryptoConfigRow>()
@@ -147,7 +156,206 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         .all<any>()
         .catch(() => ({ results: [] })),
       getVoucherPolicy(env.DB),
+      env.DB.prepare(`
+        SELECT sal.reseller_product_id, sal.supplier_seller_id, sal.partnership_id,
+               sp_res.price_core AS selling_price_vnd,
+               sp_orig.price_core AS origin_price_vnd,
+               COALESCE(sp_orig.resell_discount_pct, 0) AS resell_discount_pct,
+               COALESCE(sp_orig.resell_commission_pct, 0) AS resell_commission_pct,
+               COALESCE(sp_orig.resell_enabled, 0) AS resell_enabled,
+               sp_orig.status AS origin_status,
+               COALESCE(sp_orig.is_paused, 0) AS origin_is_paused,
+               sp_orig.deleted_at AS origin_deleted_at,
+               sap.status AS partnership_status,
+               COALESCE(sap.settlement_mode, 'SUPPLIER_DIRECT') AS settlement_mode,
+               COALESCE(sap.reseller_credit_limit_vnd, 0) AS reseller_credit_limit_vnd,
+               COALESCE(sap.open_reseller_debt_vnd, 0) AS open_reseller_debt_vnd,
+               COALESCE(sap.settlement_paused, 0) AS settlement_paused,
+               s_sup.name AS supplier_name,
+               s_sup.status AS supplier_status,
+               COALESCE(s_sup.is_vacation, 0) AS supplier_is_vacation,
+               s_sup.deleted_at AS supplier_deleted_at
+        FROM seller_affiliate_listings sal
+        JOIN seller_products sp_res ON sal.reseller_product_id = sp_res.id
+        JOIN seller_products sp_orig ON sal.supplier_product_id = sp_orig.id
+        JOIN seller_affiliate_partnerships sap ON sal.partnership_id = sap.id
+        JOIN sellers s_sup ON sal.supplier_seller_id = s_sup.id
+        WHERE sal.reseller_seller_id = ?
+          AND sal.status = 'ACTIVE'
+          AND sp_res.deleted_at IS NULL
+          AND sp_res.status = 'APPROVED'
+          AND COALESCE(sp_res.is_paused, 0) = 0
+      `)
+        .bind(seller.id)
+        .all<any>()
+        .catch(() => ({ results: [] })),
     ]);
+
+    const walletEnabled = walletGate.enabled;
+    const affRows = affListingsRes?.results || [];
+    const supplierIds: string[] = Array.from(
+      new Set<string>(affRows.map((r: any) => String(r.supplier_seller_id || '')).filter((id: string) => Boolean(id) && id !== seller.id))
+    );
+    const supSepayMap = new Map<string, SellerSepayConfigRow | null>([[seller.id, sepayCfg || null]]);
+    const supMomoMap = new Map<string, SellerMomoConfigRow | null>([[seller.id, momoCfg || null]]);
+    const supCryptoMap = new Map<string, SellerCryptoConfigRow | null>([[seller.id, cryptoCfg || null]]);
+    const supAlipayMap = new Map<string, SellerAlipayConfigRow | null>([[seller.id, alipayCfg || null]]);
+
+    if (supplierIds.length > 0) {
+      await Promise.all(
+        supplierIds.map(async (supId) => {
+          const [sCfg, mCfg, cCfg, aCfg] = await Promise.all([
+            env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1').bind(supId).first<SellerSepayConfigRow>().catch(() => null),
+            env.DB.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1').bind(supId).first<SellerMomoConfigRow>().catch(() => null),
+            env.DB.prepare('SELECT * FROM seller_crypto_config WHERE seller_id = ? LIMIT 1').bind(supId).first<SellerCryptoConfigRow>().catch(() => null),
+            env.DB.prepare('SELECT * FROM seller_alipay_config WHERE seller_id = ? LIMIT 1').bind(supId).first<SellerAlipayConfigRow>().catch(() => null),
+          ]);
+          supSepayMap.set(supId, sCfg || null);
+          supMomoMap.set(supId, mCfg || null);
+          supCryptoMap.set(supId, cCfg || null);
+          supAlipayMap.set(supId, aCfg || null);
+        })
+      );
+    }
+
+    let resellerOwnerCoreBalance = 0;
+    if (walletEnabled && affRows.length > 0 && seller.owner_member_id) {
+      const ownerRow = await env.DB.prepare('SELECT COALESCE(balance, 0) AS balance FROM members WHERE id = ? LIMIT 1')
+        .bind(seller.owner_member_id)
+        .first<{ balance?: number }>()
+        .catch(() => null);
+      resellerOwnerCoreBalance = Number(ownerRow?.balance || 0);
+    }
+
+    const affiliateListingGateways: Record<string, any> = {};
+    for (const row of affRows) {
+      const settlementMode: AffiliateSettlementMode =
+        String(row.settlement_mode || 'SUPPLIER_DIRECT').toUpperCase() === 'RESELLER_DIRECT'
+          ? 'RESELLER_DIRECT'
+          : 'SUPPLIER_DIRECT';
+      const isDirectAff = !walletEnabled && directSettlementEnabled;
+      const payeeSellerId = isDirectAff && settlementMode === 'SUPPLIER_DIRECT'
+        ? String(row.supplier_seller_id)
+        : seller.id;
+      const payeeSellerName = isDirectAff && settlementMode === 'SUPPLIER_DIRECT'
+        ? String(row.supplier_name || '')
+        : seller.name;
+
+      const baseOriginPrice = Number(row.origin_price_vnd || 0);
+      const discPct = Math.min(100, Math.max(0, Number(row.resell_discount_pct || 0)));
+      const commPct = Math.min(100, Math.max(0, Number(row.resell_commission_pct || 0)));
+      const wholesalePriceVnd = Math.max(0, Math.round(baseOriginPrice * (1 - discPct / 100)));
+      const directSplit = computeDirectAffiliateSplit({
+        sellingPriceVnd: Number(row.selling_price_vnd || 0),
+        wholesalePriceVnd,
+        commissionRatePct: commPct,
+        platformWalletEnabled: walletEnabled,
+        platformFeePct: walletEnabled ? mConfig.affiliate_digital_fee_pct : 0,
+      });
+      const supplierPayoutVnd = Math.max(0, Math.round(Number(directSplit.supplierPayoutVnd || 0)));
+
+      const supplierOperational =
+        !row.origin_deleted_at &&
+        Number(row.resell_enabled || 0) === 1 &&
+        (!row.origin_status || row.origin_status === 'APPROVED') &&
+        Number(row.origin_is_paused || 0) === 0 &&
+        !row.supplier_deleted_at &&
+        (row.supplier_status === 'ACTIVE' || row.supplier_status === 'TRIAL') &&
+        Number(row.supplier_is_vacation || 0) === 0;
+
+      const partnershipOk =
+        mConfig.affiliate_enabled !== false &&
+        row.partnership_status === 'APPROVED' &&
+        (walletEnabled || directSettlementEnabled) &&
+        supplierOperational;
+
+      let directHeadroomOk = true;
+      if (isDirectAff) {
+        if (Number(row.settlement_paused || 0) === 1) {
+          directHeadroomOk = false;
+        } else if (settlementMode === 'RESELLER_DIRECT') {
+          const headroom = Number(row.reseller_credit_limit_vnd || 0) - Number(row.open_reseller_debt_vnd || 0);
+          if (headroom < supplierPayoutVnd) {
+            directHeadroomOk = false;
+          }
+        }
+      }
+
+      const pSepayCfg = supSepayMap.get(payeeSellerId) || null;
+      const pMomoCfg = supMomoMap.get(payeeSellerId) || null;
+      const pCryptoCfg = supCryptoMap.get(payeeSellerId) || null;
+      const pAlipayCfg = supAlipayMap.get(payeeSellerId) || null;
+
+      const allowEval = partnershipOk && directHeadroomOk;
+      const qrOk = allowEval
+        ? evaluateSellerQrEligibility({
+            sepayConfig: pSepayCfg,
+            marketplaceConfig: mConfig,
+            isAffiliate: true,
+            wholesaleNeededCore: isDirectAff ? 0 : supplierPayoutVnd,
+            sellerOwnerCoreBalance: isDirectAff ? 0 : resellerOwnerCoreBalance,
+            skipCoreWholesaleCheck: isDirectAff,
+            directSettlementMode: isDirectAff ? settlementMode : null,
+          }).eligible
+        : false;
+      const momoOk = allowEval
+        ? evaluateSellerMomoEligibility({
+            momoConfig: pMomoCfg,
+            marketplaceConfig: mConfig,
+            isAffiliate: true,
+            wholesaleNeededCore: isDirectAff ? 0 : supplierPayoutVnd,
+            sellerOwnerCoreBalance: isDirectAff ? 0 : resellerOwnerCoreBalance,
+            skipCoreWholesaleCheck: isDirectAff,
+            directSettlementMode: isDirectAff ? settlementMode : null,
+          }).eligible
+        : false;
+      const cryptoOk = allowEval
+        ? evaluateSellerCryptoEligibility({
+            cryptoConfig: pCryptoCfg,
+            marketplaceConfig: mConfig,
+            isAffiliate: true,
+            wholesaleNeededCore: isDirectAff ? 0 : supplierPayoutVnd,
+            sellerOwnerCoreBalance: isDirectAff ? 0 : resellerOwnerCoreBalance,
+            skipCoreWholesaleCheck: isDirectAff,
+            directSettlementMode: isDirectAff ? settlementMode : null,
+          }).eligible
+        : false;
+      const alipayOk = allowEval
+        ? evaluateSellerAlipayEligibility({
+            alipayConfig: pAlipayCfg,
+            marketplaceConfig: mConfig,
+            isAffiliate: true,
+            wholesaleNeededCore: isDirectAff ? 0 : supplierPayoutVnd,
+            sellerOwnerCoreBalance: isDirectAff ? 0 : resellerOwnerCoreBalance,
+            skipCoreWholesaleCheck: isDirectAff,
+            directSettlementMode: isDirectAff ? settlementMode : null,
+          }).eligible
+        : false;
+
+      affiliateListingGateways[String(row.reseller_product_id)] = {
+        product_id: String(row.reseller_product_id),
+        payee_seller_id: payeeSellerId,
+        payee_seller_name: payeeSellerName,
+        affiliate_settlement_mode: isDirectAff ? settlementMode : null,
+        seller_qr_available: qrOk,
+        seller_momo_available: momoOk,
+        seller_crypto_available: cryptoOk,
+        seller_alipay_available: alipayOk,
+        available_gateways: {
+          core: walletEnabled,
+          sepay: qrOk,
+          momo: momoOk,
+          crypto: cryptoOk,
+          alipay: alipayOk,
+        },
+        crypto_accepted_currencies: pCryptoCfg ? parseAcceptedCurrencies(pCryptoCfg.accepted_currencies) : [],
+        alipay_settlement_currency: pAlipayCfg
+          ? normalizeAlipaySettlementCurrency(pAlipayCfg.settlement_currency, normalizeAlipayProviderMode(pAlipayCfg.provider_mode))
+          : 'CNY',
+        crypto_min_usd: getCryptoMinOrderUsd(pCryptoCfg),
+        crypto_min_vnd: Math.ceil(getCryptoMinOrderUsd(pCryptoCfg) * fxRates.vnd_per_usd),
+      };
+    }
 
     let shopCategories: string[] = [];
     try {
@@ -220,6 +428,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       } catch {}
     }
 
+    const requestedAff = requestedProductId ? affiliateListingGateways[requestedProductId] : null;
+    const effectiveSepayAvailable = requestedAff ? requestedAff.seller_qr_available : qrEligibility.eligible;
+    const effectiveMomoAvailable = requestedAff ? requestedAff.seller_momo_available : momoEligibility.eligible;
+    const effectiveCryptoAvailable = requestedAff ? requestedAff.seller_crypto_available : cryptoEligibility.eligible;
+    const effectiveAlipayAvailable = requestedAff ? requestedAff.seller_alipay_available : alipayEligibility.eligible;
+    const effectiveCryptoAccepted = requestedAff ? requestedAff.crypto_accepted_currencies : (cryptoCfg ? parseAcceptedCurrencies(cryptoCfg.accepted_currencies) : []);
+    const effectiveAlipayCurrency = requestedAff ? requestedAff.alipay_settlement_currency : alipayCurrency;
+    const effectiveCryptoMinUsd = requestedAff ? requestedAff.crypto_min_usd : cryptoMinUsd;
+    const effectiveCryptoMinVnd = requestedAff ? requestedAff.crypto_min_vnd : cryptoMinVnd;
+
     return new Response(
       JSON.stringify({
         success: true,
@@ -258,25 +476,35 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           total_products: Number(totalProdCount?.count || 0),
           completed_orders_count: Number(completedOrdersCount?.count || 0),
           has_available_products: hasAvailableProducts,
-          sepay_qr_available: qrEligibility.eligible,
+          platform_wallet_enabled: walletEnabled,
+          affiliate_direct_settlement_enabled: directSettlementEnabled,
+          payee_seller_id: requestedAff ? requestedAff.payee_seller_id : seller.id,
+          payee_seller_name: requestedAff ? requestedAff.payee_seller_name : seller.name,
+          affiliate_settlement_mode: requestedAff ? requestedAff.affiliate_settlement_mode : null,
+          sepay_qr_available: effectiveSepayAvailable,
+          seller_qr_available: effectiveSepayAvailable,
           telegram_bot: telegramBotPublic,
-          momo_available: momoEligibility.eligible,
-          crypto_available: cryptoEligibility.eligible,
-          alipay_available: alipayEligibility.eligible,
-          crypto_accepted_currencies: cryptoCfg ? parseAcceptedCurrencies(cryptoCfg.accepted_currencies) : [],
-          alipay_settlement_currency: alipayCurrency,
-          crypto_min_usd: cryptoMinUsd,
+          momo_available: effectiveMomoAvailable,
+          seller_momo_available: effectiveMomoAvailable,
+          crypto_available: effectiveCryptoAvailable,
+          seller_crypto_available: effectiveCryptoAvailable,
+          alipay_available: effectiveAlipayAvailable,
+          seller_alipay_available: effectiveAlipayAvailable,
+          crypto_accepted_currencies: effectiveCryptoAccepted,
+          alipay_settlement_currency: effectiveAlipayCurrency,
+          crypto_min_usd: effectiveCryptoMinUsd,
           alipay_min_cny: alipayMinCny,
-          crypto_min_vnd: cryptoMinVnd,
+          crypto_min_vnd: effectiveCryptoMinVnd,
           alipay_min_vnd: alipayMinVnd,
           fx_rates: fxRates,
           available_gateways: {
-            core: true,
-            sepay: qrEligibility.eligible,
-            momo: momoEligibility.eligible,
-            crypto: cryptoEligibility.eligible,
-            alipay: alipayEligibility.eligible,
+            core: walletEnabled,
+            sepay: effectiveSepayAvailable,
+            momo: effectiveMomoAvailable,
+            crypto: effectiveCryptoAvailable,
+            alipay: effectiveAlipayAvailable,
           },
+          affiliate_listing_gateways: affiliateListingGateways,
           created_at: seller.created_at,
         },
       }),

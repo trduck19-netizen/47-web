@@ -1,6 +1,6 @@
 import { verifyStoreApiAccess } from '../../../../services/store_api_service';
 import { ensureSchemaUpgrades } from '../../../../services/d1_service';
-import { assertPlatformWalletEnabled, getMarketplaceConfig } from '../../../../services/marketplace_service';
+import { assertAffiliateOperational, getMarketplaceConfig } from '../../../../services/marketplace_service';
 import { calculate3WaySplit } from '../../../../services/seller_affiliate_service';
 
 const CORS_HEADERS = {
@@ -86,8 +86,8 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
 
     const reseller = auth.seller;
 
-    const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
-    if (walletGateRes) return walletGateRes;
+    const affOp = await assertAffiliateOperational(env.DB, CORS_HEADERS);
+    if (!affOp.allowed) return affOp.response;
 
     const mConfig = await getMarketplaceConfig(env.DB);
     if (!mConfig.affiliate_enabled) {
@@ -203,8 +203,8 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
       mapPrice,
       priceMode,
       lockedPrice: priceMode === 'LOCKED' ? basePrice + Math.round(markupType === 'PERCENT' ? basePrice * (markupValue / 100) : markupValue) : null,
-      digitalFeePct: mConfig.affiliate_digital_fee_pct,
-      physicalFeePct: mConfig.affiliate_physical_fee_pct,
+      digitalFeePct: affOp.walletEnabled ? mConfig.affiliate_digital_fee_pct : 0,
+      physicalFeePct: affOp.walletEnabled ? mConfig.affiliate_physical_fee_pct : 0,
     });
 
     const finalSellingPrice = split.sellingPrice;

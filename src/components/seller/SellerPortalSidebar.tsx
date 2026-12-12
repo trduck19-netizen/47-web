@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   LayoutDashboard,
   Package,
@@ -54,6 +54,8 @@ interface SellerPortalSidebarProps {
   storeName?: string;
   platformWalletEnabled?: boolean;
   hasLegacyBalance?: boolean;
+  affiliateEnabled?: boolean;
+  affiliateDirectSettlementEnabled?: boolean;
 }
 
 interface NavGroupDef {
@@ -83,10 +85,65 @@ export const SellerPortalSidebar: React.FC<SellerPortalSidebarProps> = ({
   storeName,
   platformWalletEnabled: platformWalletProp,
   hasLegacyBalance = false,
+  affiliateEnabled: affiliateEnabledProp,
+  affiliateDirectSettlementEnabled: affiliateDirectSettlementProp,
 }) => {
   const { t, language } = useLanguage();
   const { brand, platformWalletEnabled: brandWalletEnabled } = useBrand();
   const isPlatformWalletOn = platformWalletProp ?? brandWalletEnabled;
+
+  const [portalAffiliateFlags, setPortalAffiliateFlags] = useState<{
+    affiliateEnabled: boolean;
+    affiliateDirectSettlementEnabled: boolean;
+  }>({
+    affiliateEnabled: true,
+    affiliateDirectSettlementEnabled: true,
+  });
+
+  useEffect(() => {
+    if (affiliateEnabledProp !== undefined && affiliateDirectSettlementProp !== undefined) {
+      return;
+    }
+    let active = true;
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    fetch('/api/seller/portal-config', {
+      cache: 'no-store',
+      signal: ctrl?.signal,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: any) => {
+        if (!active || !data?.success) return;
+        const nextAff =
+          typeof data?.highlights?.affiliate_enabled === 'boolean'
+            ? data.highlights.affiliate_enabled
+            : typeof data?.portal_config?.affiliate_enabled === 'boolean'
+              ? data.portal_config.affiliate_enabled
+              : typeof data?.affiliate_enabled === 'boolean'
+                ? data.affiliate_enabled
+                : true;
+        const nextDirect =
+          typeof data?.affiliate_direct_settlement_enabled === 'boolean'
+            ? data.affiliate_direct_settlement_enabled
+            : typeof data?.portal_config?.affiliate_direct_settlement_enabled === 'boolean'
+              ? data.portal_config.affiliate_direct_settlement_enabled
+              : typeof data?.highlights?.affiliate_direct_settlement_enabled === 'boolean'
+                ? data.highlights.affiliate_direct_settlement_enabled
+                : false;
+        setPortalAffiliateFlags({
+          affiliateEnabled: nextAff,
+          affiliateDirectSettlementEnabled: nextDirect,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      ctrl?.abort();
+    };
+  }, [affiliateEnabledProp, affiliateDirectSettlementProp]);
+
+  const affiliateEnabled = affiliateEnabledProp ?? portalAffiliateFlags.affiliateEnabled;
+  const affiliateDirectSettlementEnabled =
+    affiliateDirectSettlementProp ?? portalAffiliateFlags.affiliateDirectSettlementEnabled;
 
   const groups: NavGroupDef[] = [
     {
@@ -218,8 +275,11 @@ export const SellerPortalSidebar: React.FC<SellerPortalSidebarProps> = ({
       ...group,
       items: group.items.filter((item) => {
         if (!isSellerTabAllowedForRole(item.id, subRole)) return false;
+        if (item.id === 'affiliate') {
+          return affiliateEnabled && (isPlatformWalletOn || affiliateDirectSettlementEnabled);
+        }
         if (!isPlatformWalletOn) {
-          if (item.id === 'sponsored' || item.id === 'affiliate') return false;
+          if (item.id === 'sponsored') return false;
           if (item.id === 'finance' && !hasLegacyBalance) return false;
         }
         return true;

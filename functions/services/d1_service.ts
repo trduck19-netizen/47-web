@@ -8078,7 +8078,14 @@ export async function loadAllStoreProductsD1(
         WHERE resell_enabled = 1 AND deleted_at IS NULL
       `).all().catch(() => null);
 
-    let [metaSetting, legacyRes, sellerRes, sepayConfigsRes, momoConfigsRes, cryptoConfigsRes, alipayConfigsRes, mConfigRow, origAffRes] = await Promise.all([
+    const affPartnershipsPromise = db.prepare(`
+        SELECT id, supplier_seller_id, reseller_seller_id,
+               settlement_mode, reseller_credit_limit_vnd, open_reseller_debt_vnd, settlement_paused
+        FROM seller_affiliate_partnerships
+        WHERE status = 'APPROVED'
+      `).all().catch(() => null);
+
+    let [metaSetting, legacyRes, sellerRes, sepayConfigsRes, momoConfigsRes, cryptoConfigsRes, alipayConfigsRes, mConfigRow, origAffRes, affPartnershipsRes] = await Promise.all([
       metaPromise,
       legacyPromise,
       sellerPromise,
@@ -8088,7 +8095,15 @@ export async function loadAllStoreProductsD1(
       alipayConfigsPromise,
       mConfigSettingPromise,
       origAffProductsPromise,
+      affPartnershipsPromise,
     ]);
+    if (affPartnershipsRes === null) {
+      affPartnershipsRes = await db.prepare(`
+        SELECT id, supplier_seller_id, reseller_seller_id
+        FROM seller_affiliate_partnerships
+        WHERE status = 'APPROVED'
+      `).all().catch(() => null);
+    }
     if (sellerRes === null) {
       try {
         await ensureMarketplaceSchema(db);
@@ -8191,6 +8206,66 @@ export async function loadAllStoreProductsD1(
     for (const row of ((origAffRes as any)?.results || [])) {
       if (row?.id) origAffMap.set(String(row.id), row);
     }
+    const affPartnershipMap = new Map<string, any>();
+    for (const row of ((affPartnershipsRes as any)?.results || [])) {
+      if (row?.supplier_seller_id && row?.reseller_seller_id) {
+        affPartnershipMap.set(`${String(row.supplier_seller_id)}:${String(row.reseller_seller_id)}`, row);
+      }
+    }
+    const walletEnabled = parsedMConfig?.platform_wallet_enabled === true;
+    const affiliateDirectEnabled =
+      parsedMConfig === null
+        ? !(typeof mConfigRow?.value === 'string' && mConfigRow.value.trim().length > 0)
+        : typeof parsedMConfig?.affiliate_direct_settlement_enabled === 'boolean'
+          ? parsedMConfig.affiliate_direct_settlement_enabled
+          : true;
+
+    const evaluateGatewayFlagsForSeller = (targetSellerId: string) => {
+      const cfg = sepayMap.get(targetSellerId);
+      const mCfg = momoMap.get(targetSellerId);
+      const cCfg = cryptoMap.get(targetSellerId);
+      const aCfg = alipayMap.get(targetSellerId);
+      const qrOk = Boolean(
+        directSepayGlobalEnabled &&
+        cfg &&
+        Number(cfg.is_enabled) === 1 &&
+        Number(cfg.admin_locked) !== 1 &&
+        cfg.webhook_key_hash &&
+        String(cfg.bank_name || '').trim() &&
+        String(cfg.account_number || '').trim() &&
+        (!walletEnabled || directSepayDebtLimitCore <= 0 || Number(cfg.fee_debt_core || 0) < directSepayDebtLimitCore)
+      );
+      const momoOk = Boolean(
+        directMomoGlobalEnabled &&
+        mCfg &&
+        Number(mCfg.is_active) === 1 &&
+        Number(mCfg.admin_locked) !== 1 &&
+        String(mCfg.partner_code || '').trim() &&
+        mCfg.access_key_encrypted &&
+        mCfg.secret_key_encrypted
+      );
+      const cProvider = String(cCfg?.provider || 'NOWPAYMENTS').trim().toUpperCase();
+      const cryptoOk = Boolean(
+        directCryptoGlobalEnabled &&
+        cCfg &&
+        Number(cCfg.is_active) === 1 &&
+        Number(cCfg.admin_locked) !== 1 &&
+        cCfg.api_key_encrypted &&
+        (cProvider !== 'NOWPAYMENTS' || Boolean(cCfg.ipn_secret_encrypted)) &&
+        (cProvider !== 'BINANCE_PAY' || (Boolean(cCfg.ipn_secret_encrypted) && Boolean(cCfg.public_key_encrypted)))
+      );
+      const aMode = String(aCfg?.provider_mode || 'STRIPE_ALIPAY').trim().toUpperCase();
+      const alipayOk = Boolean(
+        directAlipayGlobalEnabled &&
+        aCfg &&
+        Number(aCfg.is_active) === 1 &&
+        Number(aCfg.admin_locked) !== 1 &&
+        (aMode === 'STRIPE_ALIPAY'
+          ? Boolean(aCfg.private_key_encrypted && aCfg.webhook_secret_encrypted)
+          : Boolean(String(aCfg.app_id || '').trim() && aCfg.private_key_encrypted && aCfg.public_key_encrypted))
+      );
+      return { cfg, mCfg, cCfg, aCfg, qrOk, momoOk, cryptoOk, alipayOk };
+    };
 
     const metaMap = new Map<string, any>();
     if (Array.isArray(metaSetting)) {
@@ -8211,74 +8286,71 @@ export async function loadAllStoreProductsD1(
       };
     });
     const sellerProductsList: any[] = ((sellerRes && (sellerRes as any).results) || []).map((sp: any) => {
-      const cfg = sepayMap.get(String(sp.seller_id || ''));
-      const mCfg = momoMap.get(String(sp.seller_id || ''));
-      const cCfg = cryptoMap.get(String(sp.seller_id || ''));
-      const aCfg = alipayMap.get(String(sp.seller_id || ''));
-      const baseQrOk = Boolean(
-        directSepayGlobalEnabled &&
-        cfg &&
-        Number(cfg.is_enabled) === 1 &&
-        Number(cfg.admin_locked) !== 1 &&
-        cfg.webhook_key_hash &&
-        String(cfg.bank_name || '').trim() &&
-        String(cfg.account_number || '').trim() &&
-        (directSepayDebtLimitCore <= 0 || Number(cfg.fee_debt_core || 0) < directSepayDebtLimitCore)
-      );
-      const baseMomoOk = Boolean(
-        directMomoGlobalEnabled &&
-        mCfg &&
-        Number(mCfg.is_active) === 1 &&
-        Number(mCfg.admin_locked) !== 1 &&
-        String(mCfg.partner_code || '').trim() &&
-        mCfg.access_key_encrypted &&
-        mCfg.secret_key_encrypted
-      );
-      const cProvider = String(cCfg?.provider || 'NOWPAYMENTS').trim().toUpperCase();
-      const baseCryptoOk = Boolean(
-        directCryptoGlobalEnabled &&
-        cCfg &&
-        Number(cCfg.is_active) === 1 &&
-        Number(cCfg.admin_locked) !== 1 &&
-        cCfg.api_key_encrypted &&
-        (cProvider !== 'NOWPAYMENTS' || Boolean(cCfg.ipn_secret_encrypted)) &&
-        (cProvider !== 'BINANCE_PAY' || (Boolean(cCfg.ipn_secret_encrypted) && Boolean(cCfg.public_key_encrypted)))
-      );
-      const aMode = String(aCfg?.provider_mode || 'STRIPE_ALIPAY').trim().toUpperCase();
-      const baseAlipayOk = Boolean(
-        directAlipayGlobalEnabled &&
-        aCfg &&
-        Number(aCfg.is_active) === 1 &&
-        Number(aCfg.admin_locked) !== 1 &&
-        (aMode === 'STRIPE_ALIPAY'
-          ? Boolean(aCfg.private_key_encrypted && aCfg.webhook_secret_encrypted)
-          : Boolean(String(aCfg.app_id || '').trim() && aCfg.private_key_encrypted && aCfg.public_key_encrypted))
-      );
-      let sellerQrAvailable = baseQrOk;
-      let sellerMomoAvailable = baseMomoOk;
-      let sellerCryptoAvailable = baseCryptoOk;
-      let sellerAlipayAvailable = baseAlipayOk;
-      if ((sellerQrAvailable || sellerMomoAvailable || sellerCryptoAvailable || sellerAlipayAvailable) && Number(sp.is_affiliate || 0) === 1 && sp.origin_product_id) {
+      const ownFlags = evaluateGatewayFlagsForSeller(String(sp.seller_id || ''));
+      let sellerQrAvailable = ownFlags.qrOk;
+      let sellerMomoAvailable = ownFlags.momoOk;
+      let sellerCryptoAvailable = ownFlags.cryptoOk;
+      let sellerAlipayAvailable = ownFlags.alipayOk;
+
+      if (Number(sp.is_affiliate || 0) === 1 && sp.origin_product_id) {
         const orig = origAffMap.get(String(sp.origin_product_id));
         const basePrice = Number(orig?.price_core || sp.price_core || 0);
         const discPct = Math.min(90, Math.max(0, Number(orig?.resell_discount_pct || 0)));
         const commPct = Math.min(90, Math.max(0, Number(orig?.resell_commission_pct || 0)));
         const wholesaleNeeded = Math.max(0, Math.round(basePrice * (1 - discPct / 100) * (1 - commPct / 100)));
-        const qrOwnerBal = Number(cfg?.owner_core_balance || 0);
-        const momoOwnerBal = Number(mCfg?.owner_core_balance || 0);
-        const cryptoOwnerBal = Number(cCfg?.owner_core_balance || 0);
-        const alipayOwnerBal = Number(aCfg?.owner_core_balance || 0);
-        if (sellerQrAvailable && qrOwnerBal < wholesaleNeeded) {
+        const supplierPayoutVnd = Math.max(
+          0,
+          basePrice - Math.round(basePrice * (discPct / 100)) - Math.round(basePrice * (commPct / 100))
+        );
+
+        if (!walletEnabled && affiliateDirectEnabled) {
+          const partnership = affPartnershipMap.get(`${String(sp.origin_seller_id || '')}:${String(sp.seller_id || '')}`);
+          const settlementMode = partnership?.settlement_mode === 'RESELLER_DIRECT' ? 'RESELLER_DIRECT' : 'SUPPLIER_DIRECT';
+          const isPaused = Number(partnership?.settlement_paused || 0) === 1;
+          if (isPaused) {
+            sellerQrAvailable = false;
+            sellerMomoAvailable = false;
+            sellerCryptoAvailable = false;
+            sellerAlipayAvailable = false;
+          } else if (settlementMode === 'RESELLER_DIRECT') {
+            const creditLimit = Number(partnership?.reseller_credit_limit_vnd || 0);
+            const openDebt = Number(partnership?.open_reseller_debt_vnd || 0);
+            const hasCreditHeadroom = Boolean(partnership) && (creditLimit - openDebt) >= supplierPayoutVnd;
+            if (!hasCreditHeadroom) {
+              sellerQrAvailable = false;
+              sellerMomoAvailable = false;
+              sellerCryptoAvailable = false;
+              sellerAlipayAvailable = false;
+            }
+          } else {
+            const payeeFlags = evaluateGatewayFlagsForSeller(String(sp.origin_seller_id || sp.seller_id || ''));
+            sellerQrAvailable = payeeFlags.qrOk;
+            sellerMomoAvailable = payeeFlags.momoOk;
+            sellerCryptoAvailable = payeeFlags.cryptoOk;
+            sellerAlipayAvailable = payeeFlags.alipayOk;
+          }
+        } else if (!walletEnabled && !affiliateDirectEnabled) {
           sellerQrAvailable = false;
-        }
-        if (sellerMomoAvailable && momoOwnerBal < wholesaleNeeded) {
           sellerMomoAvailable = false;
-        }
-        if (sellerCryptoAvailable && cryptoOwnerBal < wholesaleNeeded) {
           sellerCryptoAvailable = false;
-        }
-        if (sellerAlipayAvailable && alipayOwnerBal < wholesaleNeeded) {
           sellerAlipayAvailable = false;
+        } else if (sellerQrAvailable || sellerMomoAvailable || sellerCryptoAvailable || sellerAlipayAvailable) {
+          const qrOwnerBal = Number(ownFlags.cfg?.owner_core_balance || 0);
+          const momoOwnerBal = Number(ownFlags.mCfg?.owner_core_balance || 0);
+          const cryptoOwnerBal = Number(ownFlags.cCfg?.owner_core_balance || 0);
+          const alipayOwnerBal = Number(ownFlags.aCfg?.owner_core_balance || 0);
+          if (sellerQrAvailable && qrOwnerBal < wholesaleNeeded) {
+            sellerQrAvailable = false;
+          }
+          if (sellerMomoAvailable && momoOwnerBal < wholesaleNeeded) {
+            sellerMomoAvailable = false;
+          }
+          if (sellerCryptoAvailable && cryptoOwnerBal < wholesaleNeeded) {
+            sellerCryptoAvailable = false;
+          }
+          if (sellerAlipayAvailable && alipayOwnerBal < wholesaleNeeded) {
+            sellerAlipayAvailable = false;
+          }
         }
       }
       const {
@@ -10028,12 +10100,21 @@ export async function checkAndExpireSellerOrdersD1(
       return new Set<string>();
     }
   };
-  const [soCols, spCols] = await Promise.all([getCols('seller_orders'), getCols('seller_products')]);
+  const [soCols, spCols, sapCols] = await Promise.all([
+    getCols('seller_orders'),
+    getCols('seller_products'),
+    getCols('seller_affiliate_partnerships'),
+  ]);
   const isMockNoPragma = soCols.size === 0;
   const hasGatewayTransId = !isMockNoPragma && soCols.has('gateway_trans_id');
   const hasSepayTxId = isMockNoPragma || soCols.has('sepay_transaction_id');
   const hasPendingManualCol = isMockNoPragma || soCols.has('pending_manual_code');
   const hasFulfillmentModeCol = !isMockNoPragma && spCols.has('fulfillment_mode');
+  const hasAffCreditReservedCol = !isMockNoPragma && soCols.has('affiliate_credit_reserved_vnd');
+  const hasAffPartnershipIdCol = !isMockNoPragma && soCols.has('affiliate_partnership_id');
+  const hasSupplierSellerIdCol = isMockNoPragma || soCols.has('supplier_seller_id');
+  const hasAffBreakdownCol = isMockNoPragma || soCols.has('affiliate_breakdown');
+  const hasSapOpenDebtCol = !isMockNoPragma && sapCols.has('open_reseller_debt_vnd');
 
   const directTxExprSo = hasGatewayTransId
     ? '(so.sepay_transaction_id IS NOT NULL OR so.gateway_trans_id IS NOT NULL)'
@@ -10048,13 +10129,15 @@ export async function checkAndExpireSellerOrdersD1(
     ? ", COALESCE(sp.fulfillment_mode, 'AUTO_VAULT') as listing_fulfillment_mode, (SELECT sp_orig.fulfillment_mode FROM seller_products sp_orig WHERE sp_orig.id = sp.origin_product_id LIMIT 1) as origin_fulfillment_mode"
     : '';
 
+  const affExpireColsSql = `${hasAffCreditReservedCol ? ', COALESCE(so.affiliate_credit_reserved_vnd, 0) as affiliate_credit_reserved_vnd' : ', 0 as affiliate_credit_reserved_vnd'}${hasAffPartnershipIdCol ? ', so.affiliate_partnership_id' : ', NULL as affiliate_partnership_id'}${hasSupplierSellerIdCol ? ', so.supplier_seller_id' : ', NULL as supplier_seller_id'}${hasAffBreakdownCol ? ', so.affiliate_breakdown' : ', NULL as affiliate_breakdown'}`;
+
   let query = `
     SELECT so.id, so.order_code, so.product_id, so.seller_id, so.parent_order_id, so.code_id, so.expires_at,
            COALESCE(so.product_type, 'digital') as product_type,
            COALESCE(so.affiliate_wholesale_reserved_core, 0) as affiliate_wholesale_reserved_core,
            COALESCE(sp.is_affiliate, 0) as listing_is_affiliate,
            sp.origin_product_id as listing_origin_product_id,
-           s.owner_member_id as seller_owner_member_id${fulfillmentColsSql}
+           s.owner_member_id as seller_owner_member_id${fulfillmentColsSql}${affExpireColsSql}
     FROM seller_orders so
     LEFT JOIN seller_products sp ON sp.id = so.product_id
     LEFT JOIN sellers s ON s.id = so.seller_id
@@ -10109,15 +10192,40 @@ export async function checkAndExpireSellerOrdersD1(
     const parentId = ord.parent_order_id ? String(ord.parent_order_id) : null;
 
     try {
-      // 1. Cập nhật đơn con sang EXPIRED (bảo vệ cả DIRECT_SEPAY, DIRECT_MOMO, DIRECT_CRYPTO và DIRECT_ALIPAY pending_manual_code = 1)
-      const stmtOrder = db.prepare(`
-        UPDATE seller_orders
-        SET status = 'EXPIRED', updated_at = datetime('now')
-        WHERE id = ? AND status = 'PENDING_PAYMENT'
-          AND NOT ${directPendingBareExpr}
-      `).bind(oId);
+      const reservedAffCredit = Math.max(0, Math.round(Number(ord.affiliate_credit_reserved_vnd || 0)));
+      let resolvedAffPartnershipId = String(ord.affiliate_partnership_id || '').trim();
+      if (reservedAffCredit > 0 && !resolvedAffPartnershipId && ord.affiliate_breakdown) {
+        try {
+          const parsedBrk =
+            typeof ord.affiliate_breakdown === 'string'
+              ? JSON.parse(ord.affiliate_breakdown)
+              : ord.affiliate_breakdown;
+          resolvedAffPartnershipId = String(parsedBrk?.partnership_id || parsedBrk?.partnershipId || '').trim();
+        } catch {}
+      }
+      if (reservedAffCredit > 0 && !resolvedAffPartnershipId && ord.product_id) {
+        const lRow = await db
+          .prepare('SELECT partnership_id FROM seller_affiliate_listings WHERE reseller_product_id = ? LIMIT 1')
+          .bind(ord.product_id)
+          .first<{ partnership_id?: string }>()
+          .catch(() => null);
+        if (lRow?.partnership_id) {
+          resolvedAffPartnershipId = String(lRow.partnership_id).trim();
+        }
+      }
+      if (reservedAffCredit > 0 && !resolvedAffPartnershipId && ord.supplier_seller_id && ord.seller_id) {
+        const pRow = await db
+          .prepare(
+            "SELECT id FROM seller_affiliate_partnerships WHERE supplier_seller_id = ? AND reseller_seller_id = ? AND status = 'APPROVED' ORDER BY created_at DESC LIMIT 1"
+          )
+          .bind(ord.supplier_seller_id, ord.seller_id)
+          .first<{ id?: string }>()
+          .catch(() => null);
+        if (pRow?.id) {
+          resolvedAffPartnershipId = String(pRow.id).trim();
+        }
+      }
 
-      // 2. Trả mã RESERVED về lại IN_STOCK
       const stmtCodes = db.prepare(`
         UPDATE seller_codes
         SET status = 'IN_STOCK', order_id = NULL, updated_at = datetime('now')
@@ -10125,8 +10233,73 @@ export async function checkAndExpireSellerOrdersD1(
           AND EXISTS (SELECT 1 FROM seller_orders WHERE id = seller_codes.order_id AND status = 'EXPIRED')
       `).bind(oId);
 
-      const expBatch: any[] = await db.batch([stmtOrder, stmtCodes]);
-      const orderExpiredChanges = Number(expBatch?.[0]?.meta?.changes ?? expBatch?.[0]?.changes ?? 0);
+      let orderExpiredChanges = 0;
+      if (reservedAffCredit > 0 && resolvedAffPartnershipId && hasAffCreditReservedCol && hasSapOpenDebtCol) {
+        try {
+          await db.batch([
+            db.prepare(`
+              SELECT CASE
+                WHEN EXISTS (
+                  SELECT 1 FROM seller_orders
+                  WHERE id = ? AND status = 'PENDING_PAYMENT'
+                    AND NOT ${directPendingBareExpr}
+                    AND COALESCE(affiliate_credit_reserved_vnd, 0) = ?
+                ) AND EXISTS (
+                  SELECT 1 FROM seller_affiliate_partnerships WHERE id = ?
+                )
+                THEN 1
+                ELSE json('{"bad_invariant')
+              END
+            `).bind(oId, reservedAffCredit, resolvedAffPartnershipId),
+            db.prepare(`
+              UPDATE seller_orders
+              SET status = 'EXPIRED',
+                  affiliate_credit_reserved_vnd = 0,
+                  updated_at = datetime('now')
+              WHERE id = ? AND status = 'PENDING_PAYMENT'
+                AND NOT ${directPendingBareExpr}
+                AND COALESCE(affiliate_credit_reserved_vnd, 0) = ?
+            `).bind(oId, reservedAffCredit),
+            db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`),
+            stmtCodes,
+            db.prepare(`
+              UPDATE seller_affiliate_partnerships
+              SET open_reseller_debt_vnd = MAX(0, open_reseller_debt_vnd - ?),
+                  updated_at = datetime('now')
+              WHERE id = ?
+            `).bind(reservedAffCredit, resolvedAffPartnershipId),
+            db.prepare(`
+              SELECT CASE
+                WHEN changes() = 1
+                  AND EXISTS (
+                    SELECT 1 FROM seller_orders
+                    WHERE id = ? AND status = 'EXPIRED' AND COALESCE(affiliate_credit_reserved_vnd, 0) = 0
+                  )
+                THEN 1
+                ELSE json('{"bad_invariant')
+              END
+            `).bind(oId),
+          ]);
+          orderExpiredChanges = 1;
+        } catch (affExpErr: any) {
+          const msg = String(affExpErr?.message || affExpErr || '');
+          if (!/malformed JSON|bad_invariant/i.test(msg)) {
+            throw affExpErr;
+          }
+          orderExpiredChanges = 0;
+        }
+      } else {
+        // 1. Cập nhật đơn con sang EXPIRED (bảo vệ cả DIRECT_SEPAY, DIRECT_MOMO, DIRECT_CRYPTO và DIRECT_ALIPAY pending_manual_code = 1)
+        const stmtOrder = db.prepare(`
+          UPDATE seller_orders
+          SET status = 'EXPIRED', updated_at = datetime('now')
+          WHERE id = ? AND status = 'PENDING_PAYMENT'
+            AND NOT ${directPendingBareExpr}
+        `).bind(oId);
+
+        const expBatch: any[] = await db.batch([stmtOrder, stmtCodes]);
+        orderExpiredChanges = Number(expBatch?.[0]?.meta?.changes ?? expBatch?.[0]?.changes ?? 0);
+      }
 
       // 2b. Chỉ hoàn kho khi đơn physical HOẶC MANUAL_SERVICE thật sự chuyển PENDING_PAYMENT -> EXPIRED (changes === 1)
       // Hoàn đúng về origin_product_id (sản phẩm gốc NCC) khi đơn liên shop, ngược lại hoàn về product_id

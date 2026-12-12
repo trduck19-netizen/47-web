@@ -22,6 +22,7 @@ import {
   SellerAlipayConfigRow,
 } from '../../../services/seller_alipay_service';
 import { getFxRates } from '../../../services/fx_rate_service';
+import { AffiliateSettlementMode } from '../../../services/seller_affiliate_service';
 
 interface Env {
   DB: D1Database;
@@ -96,9 +97,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     const childOrdersRes = await env.DB.prepare(`
-      SELECT so.*, s.name as seller_name, s.avatar_url as seller_avatar
+      SELECT so.*, s.name as seller_name, s.avatar_url as seller_avatar,
+             s_payee.name as payee_seller_name
       FROM seller_orders so
       LEFT JOIN sellers s ON so.seller_id = s.id
+      LEFT JOIN sellers s_payee ON COALESCE(so.gateway_payee_seller_id, so.seller_id) = s_payee.id
       WHERE so.parent_order_id = ? AND so.deleted_at IS NULL
       ORDER BY so.created_at ASC
     `)
@@ -106,7 +109,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       .all<any>();
 
     const rawChildren = childOrdersRes?.results || [];
-    const sellerIds = Array.from(new Set(rawChildren.map((c: any) => String(c.seller_id)).filter(Boolean)));
+    const payeeSellerIds: string[] = Array.from(
+      new Set<string>(rawChildren.map((c: any) => String(c.gateway_payee_seller_id || c.seller_id)).filter(Boolean))
+    );
     const [mConfig, walletGate, fxRates] = await Promise.all([
       getMarketplaceConfig(env.DB),
       readPlatformWalletEnabledStrict(env.DB),
@@ -117,51 +122,78 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const momoMap = new Map<string, SellerMomoConfigRow>();
     const cryptoMap = new Map<string, SellerCryptoConfigRow>();
     const alipayMap = new Map<string, SellerAlipayConfigRow>();
-    for (const sId of sellerIds) {
+    for (const pId of payeeSellerIds) {
       const [cfg, mCfg, cCfg, aCfg] = await Promise.all([
         env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
-          .bind(sId)
+          .bind(pId)
           .first<SellerSepayConfigRow>(),
         env.DB.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1')
-          .bind(sId)
+          .bind(pId)
           .first<SellerMomoConfigRow>(),
         env.DB.prepare('SELECT * FROM seller_crypto_config WHERE seller_id = ? LIMIT 1')
-          .bind(sId)
+          .bind(pId)
           .first<SellerCryptoConfigRow>()
           .catch(() => null),
         env.DB.prepare('SELECT * FROM seller_alipay_config WHERE seller_id = ? LIMIT 1')
-          .bind(sId)
+          .bind(pId)
           .first<SellerAlipayConfigRow>()
           .catch(() => null),
       ]);
-      if (cfg) sepayMap.set(sId, cfg);
-      if (mCfg) momoMap.set(sId, mCfg);
-      if (cCfg) cryptoMap.set(sId, cCfg);
-      if (aCfg) alipayMap.set(sId, aCfg);
+      if (cfg) sepayMap.set(pId, cfg);
+      if (mCfg) momoMap.set(pId, mCfg);
+      if (cCfg) cryptoMap.set(pId, cCfg);
+      if (aCfg) alipayMap.set(pId, aCfg);
     }
 
     const hasPlatformVoucher = Boolean(parentOrder.platform_voucher_code) || Number(parentOrder.platform_discount_core || 0) > 0;
 
-    // Gom nhóm theo seller_id để tái dựng đúng mã VietQR, MoMo, Crypto & Alipay riêng từng shop
+    // Gom nhóm theo payeeSellerId (COALESCE(gateway_payee_seller_id, seller_id)) để tái dựng đúng mã VietQR, MoMo, Crypto & Alipay
     const shopGroupsMap = new Map<string, any>();
     for (const co of rawChildren) {
-      const cfg = sepayMap.get(String(co.seller_id));
-      const mCfg = momoMap.get(String(co.seller_id)) || null;
-      const cCfg = cryptoMap.get(String(co.seller_id)) || null;
-      const aCfg = alipayMap.get(String(co.seller_id)) || null;
+      const payeeSellerId = String(co.gateway_payee_seller_id || co.seller_id);
+      const payeeSellerName = String(co.payee_seller_name || co.seller_name || '');
+      const isDirectAff =
+        Number(co.is_affiliate_order || 0) === 1 &&
+        (co.affiliate_settlement_mode === 'SUPPLIER_DIRECT' ||
+          co.affiliate_settlement_mode === 'RESELLER_DIRECT' ||
+          !walletEnabled);
+      const directMode = (co.affiliate_settlement_mode || null) as AffiliateSettlementMode | null;
+
+      const cfg = sepayMap.get(payeeSellerId);
+      const mCfg = momoMap.get(payeeSellerId) || null;
+      const cCfg = cryptoMap.get(payeeSellerId) || null;
+      const aCfg = alipayMap.get(payeeSellerId) || null;
       const isDirectQr =
         co.payment_channel === 'DIRECT_SEPAY' &&
         Boolean(co.shop_qr_group_code) &&
         Boolean(cfg && Number(cfg.is_enabled) === 1 && Number(cfg.admin_locked) !== 1 && cfg.account_number);
       const momoElig = hasPlatformVoucher
         ? { eligible: false, reason: 'Đơn có Mã Sàn chỉ thanh toán qua Ví Core.' }
-        : evaluateSellerMomoEligibility({ momoConfig: mCfg, marketplaceConfig: mConfig });
+        : evaluateSellerMomoEligibility({
+            momoConfig: mCfg,
+            marketplaceConfig: mConfig,
+            isAffiliate: Number(co.is_affiliate_order || 0) === 1,
+            skipCoreWholesaleCheck: isDirectAff,
+            directSettlementMode: directMode,
+          });
       const cryptoElig = hasPlatformVoucher
         ? { eligible: false, reason: 'Đơn có Mã Sàn chỉ thanh toán qua Ví Core.' }
-        : evaluateSellerCryptoEligibility({ cryptoConfig: cCfg, marketplaceConfig: mConfig });
+        : evaluateSellerCryptoEligibility({
+            cryptoConfig: cCfg,
+            marketplaceConfig: mConfig,
+            isAffiliate: Number(co.is_affiliate_order || 0) === 1,
+            skipCoreWholesaleCheck: isDirectAff,
+            directSettlementMode: directMode,
+          });
       const alipayElig = hasPlatformVoucher
         ? { eligible: false, reason: 'Đơn có Mã Sàn chỉ thanh toán qua Ví Core.' }
-        : evaluateSellerAlipayEligibility({ alipayConfig: aCfg, marketplaceConfig: mConfig });
+        : evaluateSellerAlipayEligibility({
+            alipayConfig: aCfg,
+            marketplaceConfig: mConfig,
+            isAffiliate: Number(co.is_affiliate_order || 0) === 1,
+            skipCoreWholesaleCheck: isDirectAff,
+            directSettlementMode: directMode,
+          });
 
       const cryptoMinUsd = getCryptoMinOrderUsd(cCfg);
       const cryptoMinVnd = Math.ceil(cryptoMinUsd * fxRates.vnd_per_usd);
@@ -175,11 +207,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           ? Math.ceil(1 * fxRates.vnd_per_usd)
           : Math.ceil(alipayMinCny * fxRates.vnd_per_cny);
 
-      if (!shopGroupsMap.has(co.seller_id)) {
+      if (!shopGroupsMap.has(payeeSellerId)) {
         const prefix = cfg?.payment_prefix || 'SHP';
-        shopGroupsMap.set(co.seller_id, {
+        shopGroupsMap.set(payeeSellerId, {
           seller_id: co.seller_id,
           seller_name: co.seller_name,
+          display_seller_name: co.seller_name,
+          payee_seller_id: payeeSellerId,
+          payee_seller_name: payeeSellerName,
+          affiliate_settlement_mode: co.affiliate_settlement_mode || null,
+          _displayNames: new Set<string>(co.seller_name ? [String(co.seller_name)] : []),
           shop_qr_group_code:
             isDirectQr || momoElig.eligible || cryptoElig.eligible || alipayElig.eligible
               ? co.shop_qr_group_code
@@ -216,7 +253,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           order_ids: [] as string[],
         });
       }
-      const grp = shopGroupsMap.get(co.seller_id);
+      const grp = shopGroupsMap.get(payeeSellerId);
+      if (co.seller_name) grp._displayNames.add(String(co.seller_name));
+      grp.display_seller_name = Array.from(grp._displayNames).join(' + ') || grp.seller_name;
+      if (!grp.affiliate_settlement_mode && co.affiliate_settlement_mode) {
+        grp.affiliate_settlement_mode = co.affiliate_settlement_mode;
+      }
       grp.total_amount += Number(co.price_core) || 0;
       grp.order_ids.push(co.id);
       if (co.status === 'PENDING_PAYMENT') {
@@ -225,6 +267,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     for (const grp of shopGroupsMap.values()) {
+      delete grp._displayNames;
       if (grp.qr_allowed && grp.bank_name && grp.account_number && grp.qr_content) {
         grp.qr_payload = generateVietQrPayload({
           bankName: grp.bank_name,
@@ -236,7 +279,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     const childOrders = rawChildren.map((co: any) => {
-      const grp = shopGroupsMap.get(co.seller_id);
+      const payeeSellerId = String(co.gateway_payee_seller_id || co.seller_id);
+      const grp = shopGroupsMap.get(payeeSellerId);
       let variantShippingFee = 0;
       if (co.selected_variant_json && typeof co.selected_variant_json === 'string') {
         try {
@@ -251,6 +295,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         seller_id: co.seller_id,
         seller_name: co.seller_name,
         seller_avatar: co.seller_avatar,
+        payee_seller_id: payeeSellerId,
+        payee_seller_name: String(co.payee_seller_name || co.seller_name || ''),
+        gateway_payee_seller_id: co.gateway_payee_seller_id || null,
+        affiliate_settlement_mode: co.affiliate_settlement_mode || null,
+        affiliate_partnership_id: co.affiliate_partnership_id || null,
+        affiliate_credit_reserved_vnd: Number(co.affiliate_credit_reserved_vnd || 0),
         product_id: co.product_id,
         product_name: co.product_name,
         product_type: co.product_type || 'digital',

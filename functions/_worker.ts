@@ -75,6 +75,7 @@ import * as adminSupplierWebhooksApi from './api/admin/suppliers/webhooks';
 import * as adminAffiliateApi from './api/admin/affiliate/index';
 import * as sellerWebhooksApi from './api/seller/webhooks/index';
 import * as sellerAffiliateOrdersApi from './api/seller/affiliate/orders';
+import * as sellerAffiliateSettlementsApi from './api/seller/affiliate/settlements';
 import * as sellerAffiliateInventoryPushApi from './api/seller/affiliate/inventory-push';
 import * as affiliatePostbackWebhookApi from './api/webhooks/affiliate-postback';
 import * as wishlistToggleApi from './api/user/wishlist/toggle';
@@ -3154,6 +3155,8 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       if (matchAffiliatePartnerId) {
         context.params = { ...(context.params || {}), id: matchAffiliatePartnerId[1] };
         if (method === 'OPTIONS') return await sellerAffiliatePartnerIdApi.onRequestOptions();
+        if (method === 'GET') return await sellerAffiliatePartnerIdApi.onRequestGet(context);
+        if (method === 'PATCH') return await sellerAffiliatePartnerIdApi.onRequestPatch(context);
         if (method === 'DELETE') return await sellerAffiliatePartnerIdApi.onRequestDelete(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
@@ -3174,6 +3177,15 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         if (method === 'OPTIONS') return await sellerAffiliateOrdersApi.onRequestOptions();
         if (method === 'GET') return await sellerAffiliateOrdersApi.onRequestGet(context as any);
         return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/seller/affiliate/settlements' || pathname.startsWith('/api/seller/affiliate/settlements/')) {
+        const subSegs = pathname
+          .slice('/api/seller/affiliate/settlements'.length)
+          .split('/')
+          .filter(Boolean)
+          .map((s) => decodeURIComponent(s));
+        return await sellerAffiliateSettlementsApi.handleSellerAffiliateSettlementsRequest(context as any, subSegs);
       }
 
       if (pathname === '/api/seller/webhooks' || pathname.startsWith('/api/seller/webhooks/')) {

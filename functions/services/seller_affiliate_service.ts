@@ -1,6 +1,9 @@
 import { computeSha256 } from './mission_service';
 import { getMarketplaceConfig } from './marketplace_service';
 
+export type AffiliateSettlementMode = 'SUPPLIER_DIRECT' | 'RESELLER_DIRECT';
+export type AffiliateSettlementStatus = 'OWED' | 'MARKED_PAID' | 'CONFIRMED' | 'DISPUTED' | 'VOIDED';
+
 export interface SellerAffiliatePartnershipRecord {
   id: string;
   supplier_seller_id: string;
@@ -8,6 +11,11 @@ export interface SellerAffiliatePartnershipRecord {
   status: 'PENDING' | 'PENDING_ADMIN' | 'APPROVED' | 'REJECTED' | 'SUSPENDED' | 'REVOKED';
   api_key_hash: string;
   api_key_prefix: string;
+  settlement_mode?: AffiliateSettlementMode;
+  reseller_credit_limit_vnd?: number;
+  open_reseller_debt_vnd?: number;
+  open_supplier_commission_owed_vnd?: number;
+  settlement_paused?: number;
   created_at: string;
   updated_at: string;
   revoked_at: string | null;
@@ -295,6 +303,843 @@ export function calculate3WaySplit(params: {
     isMapEnforced,
     mapPrice,
   };
+}
+
+export const calculateAffiliateOrderSplit = calculate3WaySplit;
+
+export interface DirectAffiliateSplitResult {
+  sellingPriceVnd: number;
+  wholesalePriceVnd: number;
+  commissionVnd: number;
+  platformFeeVnd: number;
+  supplierPayoutVnd: number;
+  resellerPayoutVnd: number;
+  basePrice: number;
+  sellingPrice: number;
+  markupAmount: number;
+  discountAmount: number;
+  commissionAmount: number;
+  platformFee: number;
+  feeRatePct: number;
+  supplierPayout: number;
+  resellerPayout: number;
+  shippingFee: number;
+  isMapEnforced: boolean;
+}
+
+/**
+ * Chia tiền đơn Liên Shop theo chế độ Ví Sàn BẬT hoặc TẮT (0% phí Sàn):
+ * - Khi `!platformWalletEnabled`: `platformFeeVnd = 0` và bảo toàn chính xác `supplierPayoutVnd + resellerPayoutVnd === sellingPriceVnd`.
+ * - Khi `platformWalletEnabled`: ủy quyền trực tiếp cho `calculateAffiliateOrderSplit` (`calculate3WaySplit`).
+ */
+export function computeDirectAffiliateSplit(args: {
+  sellingPriceVnd: number;
+  wholesalePriceVnd: number;
+  commissionRatePct: number;
+  platformWalletEnabled: boolean;
+  platformFeePct?: number;
+}): DirectAffiliateSplitResult {
+  const sellingPriceVnd = Math.max(0, Math.round(Number(args.sellingPriceVnd) || 0));
+  const wholesalePriceVnd = Math.max(0, Math.round(Number(args.wholesalePriceVnd) || 0));
+  const commissionRatePct = Math.max(0, Math.min(90, Number(args.commissionRatePct) || 0));
+
+  if (!args.platformWalletEnabled) {
+    const commissionVnd = Math.round(wholesalePriceVnd * (commissionRatePct / 100));
+    const supplierPayoutVnd = Math.max(0, wholesalePriceVnd - commissionVnd);
+    const resellerPayoutVnd = sellingPriceVnd - supplierPayoutVnd;
+    const markupAmount = Math.max(0, sellingPriceVnd - wholesalePriceVnd);
+    return {
+      sellingPriceVnd,
+      wholesalePriceVnd,
+      commissionVnd,
+      platformFeeVnd: 0,
+      supplierPayoutVnd,
+      resellerPayoutVnd,
+      basePrice: wholesalePriceVnd,
+      sellingPrice: sellingPriceVnd,
+      markupAmount,
+      discountAmount: 0,
+      commissionAmount: commissionVnd,
+      platformFee: 0,
+      feeRatePct: 0,
+      supplierPayout: supplierPayoutVnd,
+      resellerPayout: resellerPayoutVnd,
+      shippingFee: 0,
+      isMapEnforced: false,
+    };
+  }
+
+  if (sellingPriceVnd <= 0) {
+    return {
+      sellingPriceVnd: 0,
+      wholesalePriceVnd,
+      commissionVnd: 0,
+      platformFeeVnd: 0,
+      supplierPayoutVnd: 0,
+      resellerPayoutVnd: 0,
+      basePrice: wholesalePriceVnd,
+      sellingPrice: 0,
+      markupAmount: 0,
+      discountAmount: 0,
+      commissionAmount: 0,
+      platformFee: 0,
+      feeRatePct: 0,
+      supplierPayout: 0,
+      resellerPayout: 0,
+      shippingFee: 0,
+      isMapEnforced: false,
+    };
+  }
+
+  const feePct =
+    typeof args.platformFeePct === 'number' && Number.isFinite(args.platformFeePct)
+      ? Math.min(50, Math.max(0, args.platformFeePct))
+      : 5;
+  const legacy = calculateAffiliateOrderSplit({
+    basePrice: wholesalePriceVnd,
+    markupType: 'FIXED',
+    markupValue: Math.max(0, sellingPriceVnd - wholesalePriceVnd),
+    discountPct: 0,
+    commissionPct: commissionRatePct,
+    isPhysical: false,
+    priceMode: 'LOCKED',
+    lockedPrice: sellingPriceVnd,
+    digitalFeePct: feePct,
+    physicalFeePct: feePct,
+  });
+
+  return {
+    sellingPriceVnd: legacy.sellingPrice,
+    wholesalePriceVnd,
+    commissionVnd: legacy.commissionAmount,
+    platformFeeVnd: legacy.platformFee,
+    supplierPayoutVnd: legacy.supplierPayout,
+    resellerPayoutVnd: legacy.resellerPayout,
+    basePrice: legacy.basePrice,
+    sellingPrice: legacy.sellingPrice,
+    markupAmount: legacy.markupAmount,
+    discountAmount: legacy.discountAmount,
+    commissionAmount: legacy.commissionAmount,
+    platformFee: legacy.platformFee,
+    feeRatePct: legacy.feeRatePct,
+    supplierPayout: legacy.supplierPayout,
+    resellerPayout: legacy.resellerPayout,
+    shippingFee: legacy.shippingFee,
+    isMapEnforced: legacy.isMapEnforced,
+  };
+}
+
+/**
+ * Tạo các câu lệnh D1 để ghi nhận sổ cái đối soát 2 chiều (`seller_affiliate_settlements`)
+ * ngay bên trong `db.batch()` tất toán đơn hàng (cùng rào `changes() = 1` trên `seller_orders`).
+ */
+export function buildDirectAffiliateSettlementStatements(
+  db: any,
+  args: {
+    orderId: string;
+    orderCode: string;
+    partnershipId: string;
+    supplierSellerId: string;
+    resellerSellerId: string;
+    settlementMode: AffiliateSettlementMode;
+    grossAmountVnd: number;
+    supplierPayoutVnd: number;
+    resellerPayoutVnd: number;
+    paymentChannel: string;
+  }
+): any[] {
+  const orderId = String(args.orderId || '').trim();
+  const orderCode = String(args.orderCode || '').trim();
+  const partnershipId = String(args.partnershipId || '').trim();
+  const supplierSellerId = String(args.supplierSellerId || '').trim();
+  const resellerSellerId = String(args.resellerSellerId || '').trim();
+  if (!orderId || !partnershipId || !supplierSellerId || !resellerSellerId) {
+    return [];
+  }
+
+  const mode: AffiliateSettlementMode =
+    args.settlementMode === 'RESELLER_DIRECT' ? 'RESELLER_DIRECT' : 'SUPPLIER_DIRECT';
+  const grossAmountVnd = Math.max(0, Math.round(Number(args.grossAmountVnd) || 0));
+  const supplierPayoutVnd = Math.round(Number(args.supplierPayoutVnd) || 0);
+  const resellerPayoutVnd = Math.round(Number(args.resellerPayoutVnd) || 0);
+  const paymentChannel = String(args.paymentChannel || '').trim();
+  const settlementId = `sas_${orderId}`;
+
+  if (mode === 'SUPPLIER_DIRECT') {
+    if (resellerPayoutVnd < 0) return [];
+    const settlementAmountVnd = Math.max(0, resellerPayoutVnd);
+    return [
+      db
+        .prepare(`
+          INSERT OR IGNORE INTO seller_affiliate_settlements (
+            id, order_id, order_code, partnership_id, supplier_seller_id, reseller_seller_id,
+            settlement_mode, debtor_seller_id, creditor_seller_id,
+            gross_amount_vnd, settlement_amount_vnd, payment_channel, status,
+            created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, 'SUPPLIER_DIRECT', ?, ?, ?, ?, ?, 'OWED', datetime('now'), datetime('now'))
+        `)
+        .bind(
+          settlementId,
+          orderId,
+          orderCode,
+          partnershipId,
+          supplierSellerId,
+          resellerSellerId,
+          supplierSellerId,
+          resellerSellerId,
+          grossAmountVnd,
+          settlementAmountVnd,
+          paymentChannel
+        ),
+      db
+        .prepare(`
+          UPDATE seller_affiliate_partnerships
+          SET open_supplier_commission_owed_vnd = open_supplier_commission_owed_vnd + ?,
+              updated_at = datetime('now')
+          WHERE id = ? AND changes() = 1
+        `)
+        .bind(settlementAmountVnd, partnershipId),
+    ];
+  }
+
+  // RESELLER_DIRECT: credit đã được giữ chỗ nguyên tử lúc tạo đơn -> chỉ ghi dòng sổ cái OWED, KHÔNG cộng lại open_reseller_debt_vnd
+  if (supplierPayoutVnd < 0) return [];
+  const settlementAmountVnd = Math.max(0, supplierPayoutVnd);
+  return [
+    db
+      .prepare(`
+        INSERT OR IGNORE INTO seller_affiliate_settlements (
+          id, order_id, order_code, partnership_id, supplier_seller_id, reseller_seller_id,
+          settlement_mode, debtor_seller_id, creditor_seller_id,
+          gross_amount_vnd, settlement_amount_vnd, payment_channel, status,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 'RESELLER_DIRECT', ?, ?, ?, ?, ?, 'OWED', datetime('now'), datetime('now'))
+      `)
+      .bind(
+        settlementId,
+        orderId,
+        orderCode,
+        partnershipId,
+        supplierSellerId,
+        resellerSellerId,
+        resellerSellerId,
+        supplierSellerId,
+        grossAmountVnd,
+        settlementAmountVnd,
+        paymentChannel
+      ),
+  ];
+}
+
+export async function updatePartnershipSettlementPolicy(
+  db: any,
+  args: {
+    partnershipId: string;
+    supplierSellerId: string;
+    settlementMode?: AffiliateSettlementMode;
+    resellerCreditLimitVnd?: number;
+    settlementPaused?: boolean;
+  }
+): Promise<{
+  ok: boolean;
+  success: boolean;
+  status: number;
+  code?: string;
+  error?: string;
+  partnership?: any;
+}> {
+  const partnershipId = String(args.partnershipId || '').trim();
+  const supplierSellerId = String(args.supplierSellerId || '').trim();
+  if (!partnershipId || !supplierSellerId) {
+    return { ok: false, success: false, status: 400, code: 'MISSING_PARAMS', error: 'Thiếu mã đối tác hoặc mã nhà cung cấp.' };
+  }
+
+  const existing = await db
+    .prepare('SELECT * FROM seller_affiliate_partnerships WHERE id = ? LIMIT 1')
+    .bind(partnershipId)
+    .first();
+  if (!existing) {
+    return { ok: false, success: false, status: 404, code: 'PARTNERSHIP_NOT_FOUND', error: 'Không tìm thấy quan hệ đối tác.' };
+  }
+  if (String(existing.supplier_seller_id || '') !== supplierSellerId) {
+    return { ok: false, success: false, status: 403, code: 'FORBIDDEN_SUPPLIER_ONLY', error: 'Chỉ Nhà Cung Cấp mới có quyền chỉnh chính sách đối soát.' };
+  }
+
+  const updates: string[] = [];
+  const binds: any[] = [];
+
+  if (args.settlementMode !== undefined) {
+    if (args.settlementMode !== 'SUPPLIER_DIRECT' && args.settlementMode !== 'RESELLER_DIRECT') {
+      return { ok: false, success: false, status: 400, code: 'INVALID_SETTLEMENT_MODE', error: 'Chế độ đối soát chỉ nhận SUPPLIER_DIRECT hoặc RESELLER_DIRECT.' };
+    }
+    updates.push('settlement_mode = ?');
+    binds.push(args.settlementMode);
+  }
+
+  if (args.resellerCreditLimitVnd !== undefined) {
+    const limitVal = Number(args.resellerCreditLimitVnd);
+    if (!Number.isInteger(limitVal) || limitVal < 0 || limitVal > 1_000_000_000) {
+      return {
+        ok: false,
+        success: false,
+        status: 400,
+        code: 'INVALID_CREDIT_LIMIT',
+        error: 'Hạn mức tín dụng phải là số nguyên từ 0 đến 1.000.000.000 VNĐ.',
+      };
+    }
+    updates.push('reseller_credit_limit_vnd = ?');
+    binds.push(limitVal);
+  }
+
+  if (args.settlementPaused !== undefined) {
+    if (typeof args.settlementPaused !== 'boolean') {
+      return { ok: false, success: false, status: 400, code: 'INVALID_SETTLEMENT_PAUSED', error: 'Giá trị settlement_paused phải là boolean.' };
+    }
+    updates.push('settlement_paused = ?');
+    binds.push(args.settlementPaused ? 1 : 0);
+  }
+
+  if (updates.length === 0) {
+    return { ok: false, success: false, status: 400, code: 'NO_CHANGES', error: 'Không có trường cấu hình hợp lệ để cập nhật.' };
+  }
+
+  updates.push("updated_at = datetime('now')");
+  binds.push(partnershipId, supplierSellerId);
+
+  await db
+    .prepare(`UPDATE seller_affiliate_partnerships SET ${updates.join(', ')} WHERE id = ? AND supplier_seller_id = ?`)
+    .bind(...binds)
+    .run();
+
+  const updated = await db
+    .prepare(`
+      SELECT id, supplier_seller_id, reseller_seller_id, status, api_key_prefix,
+             settlement_mode, reseller_credit_limit_vnd, open_reseller_debt_vnd,
+             open_supplier_commission_owed_vnd, settlement_paused, created_at, updated_at, revoked_at
+      FROM seller_affiliate_partnerships
+      WHERE id = ? LIMIT 1
+    `)
+    .bind(partnershipId)
+    .first();
+
+  return { ok: true, success: true, status: 200, partnership: updated };
+}
+
+export async function listSellerAffiliateSettlements(
+  db: any,
+  args: {
+    sellerId?: string;
+    role?: 'all' | 'debtor' | 'creditor';
+    status?: string;
+    partnershipId?: string;
+    limit?: number;
+    offset?: number;
+  }
+): Promise<{
+  items: any[];
+  summary: {
+    total_owed_to_me_vnd: number;
+    total_i_owe_vnd: number;
+    pending_confirm_count: number;
+    confirmed_total_vnd: number;
+  };
+}> {
+  const sellerId = String(args.sellerId || '').trim();
+  const role = args.role === 'debtor' || args.role === 'creditor' ? args.role : 'all';
+  const statusFilter = String(args.status || '').trim().toUpperCase();
+  const partnershipId = String(args.partnershipId || '').trim();
+  const limit = Math.min(200, Math.max(1, Math.round(Number(args.limit) || 50)));
+  const offset = Math.max(0, Math.round(Number(args.offset) || 0));
+
+  const itemWhere: string[] = ['1=1'];
+  const itemBinds: any[] = [];
+  if (sellerId) {
+    if (role === 'debtor') {
+      itemWhere.push('sas.debtor_seller_id = ?');
+      itemBinds.push(sellerId);
+    } else if (role === 'creditor') {
+      itemWhere.push('sas.creditor_seller_id = ?');
+      itemBinds.push(sellerId);
+    } else {
+      itemWhere.push('(sas.debtor_seller_id = ? OR sas.creditor_seller_id = ?)');
+      itemBinds.push(sellerId, sellerId);
+    }
+  }
+  if (partnershipId) {
+    itemWhere.push('sas.partnership_id = ?');
+    itemBinds.push(partnershipId);
+  }
+  if (statusFilter && statusFilter !== 'ALL') {
+    itemWhere.push('sas.status = ?');
+    itemBinds.push(statusFilter);
+  }
+
+  const itemsSql = `
+    SELECT sas.*,
+           s_sup.name AS supplier_name,
+           s_res.name AS reseller_name,
+           s_debt.name AS debtor_name,
+           s_cred.name AS creditor_name
+    FROM seller_affiliate_settlements sas
+    LEFT JOIN sellers s_sup ON sas.supplier_seller_id = s_sup.id
+    LEFT JOIN sellers s_res ON sas.reseller_seller_id = s_res.id
+    LEFT JOIN sellers s_debt ON sas.debtor_seller_id = s_debt.id
+    LEFT JOIN sellers s_cred ON sas.creditor_seller_id = s_cred.id
+    WHERE ${itemWhere.join(' AND ')}
+    ORDER BY sas.created_at DESC, sas.id DESC
+    LIMIT ? OFFSET ?
+  `;
+
+  const sumWhere: string[] = ['1=1'];
+  const sumBinds: any[] = [];
+  if (sellerId) {
+    sumWhere.push('(debtor_seller_id = ? OR creditor_seller_id = ?)');
+    sumBinds.push(sellerId, sellerId);
+  }
+  if (partnershipId) {
+    sumWhere.push('partnership_id = ?');
+    sumBinds.push(partnershipId);
+  }
+
+  const summarySql = sellerId
+    ? `
+      SELECT
+        COALESCE(SUM(CASE WHEN creditor_seller_id = ? AND status IN ('OWED', 'MARKED_PAID', 'DISPUTED') THEN settlement_amount_vnd ELSE 0 END), 0) AS total_owed_to_me_vnd,
+        COALESCE(SUM(CASE WHEN debtor_seller_id = ? AND status IN ('OWED', 'MARKED_PAID', 'DISPUTED') THEN settlement_amount_vnd ELSE 0 END), 0) AS total_i_owe_vnd,
+        COALESCE(SUM(CASE WHEN creditor_seller_id = ? AND status = 'MARKED_PAID' THEN 1 ELSE 0 END), 0) AS pending_confirm_count,
+        COALESCE(SUM(CASE WHEN (creditor_seller_id = ? OR debtor_seller_id = ?) AND status = 'CONFIRMED' THEN settlement_amount_vnd ELSE 0 END), 0) AS confirmed_total_vnd
+      FROM seller_affiliate_settlements
+      WHERE ${sumWhere.join(' AND ')}
+    `
+    : `
+      SELECT
+        COALESCE(SUM(CASE WHEN status IN ('OWED', 'MARKED_PAID', 'DISPUTED') THEN settlement_amount_vnd ELSE 0 END), 0) AS total_owed_to_me_vnd,
+        COALESCE(SUM(CASE WHEN status IN ('OWED', 'MARKED_PAID', 'DISPUTED') THEN settlement_amount_vnd ELSE 0 END), 0) AS total_i_owe_vnd,
+        COALESCE(SUM(CASE WHEN status = 'MARKED_PAID' THEN 1 ELSE 0 END), 0) AS pending_confirm_count,
+        COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN settlement_amount_vnd ELSE 0 END), 0) AS confirmed_total_vnd
+      FROM seller_affiliate_settlements
+      WHERE ${sumWhere.join(' AND ')}
+    `;
+
+  const summaryAllBinds = sellerId
+    ? [sellerId, sellerId, sellerId, sellerId, sellerId, ...sumBinds]
+    : sumBinds;
+
+  const [itemsRes, sumRow] = await Promise.all([
+    db.prepare(itemsSql).bind(...itemBinds, limit, offset).all(),
+    db.prepare(summarySql).bind(...summaryAllBinds).first(),
+  ]);
+
+  return {
+    items: (itemsRes as any)?.results || [],
+    summary: {
+      total_owed_to_me_vnd: Number((sumRow as any)?.total_owed_to_me_vnd || 0),
+      total_i_owe_vnd: Number((sumRow as any)?.total_i_owe_vnd || 0),
+      pending_confirm_count: Number((sumRow as any)?.pending_confirm_count || 0),
+      confirmed_total_vnd: Number((sumRow as any)?.confirmed_total_vnd || 0),
+    },
+  };
+}
+
+export async function markAffiliateSettlementPaid(
+  db: any,
+  args: {
+    settlementId: string;
+    actorSellerId: string;
+    paymentReference: string;
+    paymentNote?: string;
+  }
+): Promise<{
+  ok: boolean;
+  success: boolean;
+  status: number;
+  code?: string;
+  error?: string;
+  settlement?: any;
+}> {
+  const settlementId = String(args.settlementId || '').trim();
+  const actorSellerId = String(args.actorSellerId || '').trim();
+  const paymentReference = String(args.paymentReference || '').trim();
+  const paymentNote = String(args.paymentNote || '').trim();
+
+  if (!settlementId || !actorSellerId) {
+    return { ok: false, success: false, status: 400, code: 'MISSING_PARAMS', error: 'Thiếu mã đối soát hoặc mã gian hàng.' };
+  }
+  if (!paymentReference) {
+    return { ok: false, success: false, status: 400, code: 'PAYMENT_REFERENCE_REQUIRED', error: 'Vui lòng nhập mã tham chiếu thanh toán.' };
+  }
+
+  const existing = await db
+    .prepare('SELECT * FROM seller_affiliate_settlements WHERE id = ? LIMIT 1')
+    .bind(settlementId)
+    .first();
+  if (!existing) {
+    return { ok: false, success: false, status: 404, code: 'SETTLEMENT_NOT_FOUND', error: 'Không tìm thấy khoản đối soát.' };
+  }
+  if (String(existing.debtor_seller_id || '') !== actorSellerId) {
+    return { ok: false, success: false, status: 403, code: 'FORBIDDEN_DEBTOR_ONLY', error: 'Chỉ bên nợ mới có quyền báo đã thanh toán.' };
+  }
+  if (existing.status !== 'OWED' && existing.status !== 'DISPUTED') {
+    return {
+      ok: false,
+      success: false,
+      status: 409,
+      code: 'INVALID_STATUS_TRANSITION',
+      error: `Khoản đối soát đang ở trạng thái ${existing.status}, không thể báo đã trả.`,
+    };
+  }
+
+  try {
+    await db.batch([
+      db
+        .prepare(`
+          SELECT CASE
+            WHEN EXISTS (
+              SELECT 1 FROM seller_affiliate_settlements
+              WHERE id = ? AND debtor_seller_id = ? AND status IN ('OWED', 'DISPUTED')
+            )
+            THEN 1
+            ELSE json('{"bad_invariant')
+          END
+        `)
+        .bind(settlementId, actorSellerId),
+      db
+        .prepare(`
+          UPDATE seller_affiliate_settlements
+          SET status = 'MARKED_PAID',
+              payment_reference = ?,
+              payment_note = ?,
+              marked_paid_at = datetime('now'),
+              marked_paid_by = ?,
+              updated_at = datetime('now')
+          WHERE id = ? AND debtor_seller_id = ? AND status IN ('OWED', 'DISPUTED')
+        `)
+        .bind(paymentReference, paymentNote, actorSellerId, settlementId, actorSellerId),
+      db
+        .prepare(`
+          SELECT CASE
+            WHEN changes() = 1
+              AND EXISTS (
+                SELECT 1 FROM seller_affiliate_settlements
+                WHERE id = ? AND debtor_seller_id = ? AND status = 'MARKED_PAID' AND marked_paid_by = ?
+              )
+            THEN 1
+            ELSE json('{"bad_invariant')
+          END
+        `)
+        .bind(settlementId, actorSellerId, actorSellerId),
+    ]);
+  } catch (err: any) {
+    const msg = String(err?.message || err || '');
+    if (/malformed JSON|bad_invariant/i.test(msg)) {
+      return { ok: false, success: false, status: 409, code: 'CONCURRENT_CONFLICT', error: 'Trạng thái đối soát vừa thay đổi đồng thời. Vui lòng tải lại.' };
+    }
+    throw err;
+  }
+
+  const updated = await db
+    .prepare('SELECT * FROM seller_affiliate_settlements WHERE id = ? LIMIT 1')
+    .bind(settlementId)
+    .first();
+  return { ok: true, success: true, status: 200, settlement: updated };
+}
+
+export async function confirmAffiliateSettlementPaid(
+  db: any,
+  args: {
+    settlementId: string;
+    actorSellerId: string;
+    note?: string;
+  }
+): Promise<{
+  ok: boolean;
+  success: boolean;
+  status: number;
+  code?: string;
+  error?: string;
+  settlement?: any;
+}> {
+  const settlementId = String(args.settlementId || '').trim();
+  const actorSellerId = String(args.actorSellerId || '').trim();
+  const note = String(args.note || '').trim();
+
+  if (!settlementId || !actorSellerId) {
+    return { ok: false, success: false, status: 400, code: 'MISSING_PARAMS', error: 'Thiếu mã đối soát hoặc mã gian hàng.' };
+  }
+
+  const existing = await db
+    .prepare('SELECT * FROM seller_affiliate_settlements WHERE id = ? LIMIT 1')
+    .bind(settlementId)
+    .first();
+  if (!existing) {
+    return { ok: false, success: false, status: 404, code: 'SETTLEMENT_NOT_FOUND', error: 'Không tìm thấy khoản đối soát.' };
+  }
+  if (String(existing.creditor_seller_id || '') !== actorSellerId) {
+    return { ok: false, success: false, status: 403, code: 'FORBIDDEN_CREDITOR_ONLY', error: 'Chỉ bên nhận tiền (chủ nợ) mới có quyền xác nhận đã nhận.' };
+  }
+  if (!['OWED', 'MARKED_PAID', 'DISPUTED'].includes(String(existing.status || ''))) {
+    return {
+      ok: false,
+      success: false,
+      status: 409,
+      code: 'INVALID_STATUS_TRANSITION',
+      error: `Khoản đối soát đang ở trạng thái ${existing.status}, không thể xác nhận.`,
+    };
+  }
+
+  const debtCol =
+    existing.settlement_mode === 'RESELLER_DIRECT'
+      ? 'open_reseller_debt_vnd'
+      : 'open_supplier_commission_owed_vnd';
+  const amountVnd = Math.max(0, Math.round(Number(existing.settlement_amount_vnd || 0)));
+
+  try {
+    await db.batch([
+      db
+        .prepare(`
+          SELECT CASE
+            WHEN EXISTS (
+              SELECT 1 FROM seller_affiliate_settlements
+              WHERE id = ? AND creditor_seller_id = ? AND status IN ('OWED', 'MARKED_PAID', 'DISPUTED')
+            )
+              AND EXISTS (SELECT 1 FROM seller_affiliate_partnerships WHERE id = ?)
+            THEN 1
+            ELSE json('{"bad_invariant')
+          END
+        `)
+        .bind(settlementId, actorSellerId, existing.partnership_id),
+      db
+        .prepare(`
+          UPDATE seller_affiliate_settlements
+          SET status = 'CONFIRMED',
+              confirmed_at = datetime('now'),
+              confirmed_by = ?,
+              payment_note = CASE WHEN ? != '' THEN ? ELSE payment_note END,
+              updated_at = datetime('now')
+          WHERE id = ? AND creditor_seller_id = ? AND status IN ('OWED', 'MARKED_PAID', 'DISPUTED')
+        `)
+        .bind(actorSellerId, note, note, settlementId, actorSellerId),
+      db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`),
+      db
+        .prepare(`
+          UPDATE seller_affiliate_partnerships
+          SET ${debtCol} = MAX(0, ${debtCol} - ?),
+              updated_at = datetime('now')
+          WHERE id = ?
+        `)
+        .bind(amountVnd, existing.partnership_id),
+      db
+        .prepare(`
+          SELECT CASE
+            WHEN changes() = 1
+              AND EXISTS (
+                SELECT 1 FROM seller_affiliate_settlements
+                WHERE id = ? AND status = 'CONFIRMED' AND confirmed_by = ?
+              )
+            THEN 1
+            ELSE json('{"bad_invariant')
+          END
+        `)
+        .bind(settlementId, actorSellerId),
+    ]);
+  } catch (err: any) {
+    const msg = String(err?.message || err || '');
+    if (/malformed JSON|bad_invariant/i.test(msg)) {
+      return { ok: false, success: false, status: 409, code: 'CONCURRENT_CONFLICT', error: 'Trạng thái đối soát vừa thay đổi đồng thời. Vui lòng tải lại.' };
+    }
+    throw err;
+  }
+
+  const updated = await db
+    .prepare('SELECT * FROM seller_affiliate_settlements WHERE id = ? LIMIT 1')
+    .bind(settlementId)
+    .first();
+  return { ok: true, success: true, status: 200, settlement: updated };
+}
+
+export async function disputeOrVoidAffiliateSettlement(
+  db: any,
+  args: {
+    settlementId: string;
+    action: 'DISPUTE' | 'VOID';
+    actorId: string;
+    isAdmin: boolean;
+    reason: string;
+  }
+): Promise<{
+  ok: boolean;
+  success: boolean;
+  status: number;
+  code?: string;
+  error?: string;
+  settlement?: any;
+}> {
+  const settlementId = String(args.settlementId || '').trim();
+  const actorId = String(args.actorId || '').trim();
+  const reason = String(args.reason || '').trim();
+
+  if (!settlementId || !actorId) {
+    return { ok: false, success: false, status: 400, code: 'MISSING_PARAMS', error: 'Thiếu mã đối soát hoặc mã người thực hiện.' };
+  }
+  if (!reason) {
+    return { ok: false, success: false, status: 400, code: 'REASON_REQUIRED', error: 'Vui lòng nhập lý do tranh chấp hoặc hủy đối soát.' };
+  }
+
+  const existing = await db
+    .prepare('SELECT * FROM seller_affiliate_settlements WHERE id = ? LIMIT 1')
+    .bind(settlementId)
+    .first();
+  if (!existing) {
+    return { ok: false, success: false, status: 404, code: 'SETTLEMENT_NOT_FOUND', error: 'Không tìm thấy khoản đối soát.' };
+  }
+
+  if (args.action === 'DISPUTE') {
+    const isParticipant =
+      String(existing.debtor_seller_id || '') === actorId ||
+      String(existing.creditor_seller_id || '') === actorId;
+    if (!isParticipant && !args.isAdmin) {
+      return { ok: false, success: false, status: 403, code: 'FORBIDDEN_PARTICIPANT_ONLY', error: 'Bạn không phải bên liên quan của khoản đối soát này.' };
+    }
+    if (!['OWED', 'MARKED_PAID'].includes(String(existing.status || ''))) {
+      return {
+        ok: false,
+        success: false,
+        status: 409,
+        code: 'INVALID_STATUS_TRANSITION',
+        error: `Không thể khiếu nại khoản đối soát đang ở trạng thái ${existing.status}.`,
+      };
+    }
+
+    try {
+      await db.batch([
+        db
+          .prepare(`
+            SELECT CASE
+              WHEN EXISTS (
+                SELECT 1 FROM seller_affiliate_settlements
+                WHERE id = ? AND status IN ('OWED', 'MARKED_PAID')
+              )
+              THEN 1
+              ELSE json('{"bad_invariant')
+            END
+          `)
+          .bind(settlementId),
+        db
+          .prepare(`
+            UPDATE seller_affiliate_settlements
+            SET status = 'DISPUTED',
+                payment_note = ?,
+                updated_at = datetime('now')
+            WHERE id = ? AND status IN ('OWED', 'MARKED_PAID')
+          `)
+          .bind(reason, settlementId),
+        db
+          .prepare(`
+            SELECT CASE
+              WHEN changes() = 1
+                AND EXISTS (
+                  SELECT 1 FROM seller_affiliate_settlements WHERE id = ? AND status = 'DISPUTED'
+                )
+              THEN 1
+              ELSE json('{"bad_invariant')
+            END
+          `)
+          .bind(settlementId),
+      ]);
+    } catch (err: any) {
+      const msg = String(err?.message || err || '');
+      if (/malformed JSON|bad_invariant/i.test(msg)) {
+        return { ok: false, success: false, status: 409, code: 'CONCURRENT_CONFLICT', error: 'Trạng thái đối soát vừa thay đổi đồng thời.' };
+      }
+      throw err;
+    }
+
+    const updated = await db
+      .prepare('SELECT * FROM seller_affiliate_settlements WHERE id = ? LIMIT 1')
+      .bind(settlementId)
+      .first();
+    return { ok: true, success: true, status: 200, settlement: updated };
+  }
+
+  // VOID (Admin-only)
+  if (!args.isAdmin) {
+    return { ok: false, success: false, status: 403, code: 'FORBIDDEN_ADMIN_ONLY', error: 'Chỉ Quản trị viên mới có quyền hủy (VOID) khoản đối soát.' };
+  }
+  if (!['OWED', 'MARKED_PAID', 'DISPUTED'].includes(String(existing.status || ''))) {
+    return {
+      ok: false,
+      success: false,
+      status: 409,
+      code: 'INVALID_STATUS_TRANSITION',
+      error: `Không thể hủy khoản đối soát đang ở trạng thái ${existing.status}.`,
+    };
+  }
+
+  const debtCol =
+    existing.settlement_mode === 'RESELLER_DIRECT'
+      ? 'open_reseller_debt_vnd'
+      : 'open_supplier_commission_owed_vnd';
+  const amountVnd = Math.max(0, Math.round(Number(existing.settlement_amount_vnd || 0)));
+
+  try {
+    await db.batch([
+      db
+        .prepare(`
+          SELECT CASE
+            WHEN EXISTS (
+              SELECT 1 FROM seller_affiliate_settlements
+              WHERE id = ? AND status IN ('OWED', 'MARKED_PAID', 'DISPUTED')
+            )
+              AND EXISTS (SELECT 1 FROM seller_affiliate_partnerships WHERE id = ?)
+            THEN 1
+            ELSE json('{"bad_invariant')
+          END
+        `)
+        .bind(settlementId, existing.partnership_id),
+      db
+        .prepare(`
+          UPDATE seller_affiliate_settlements
+          SET status = 'VOIDED',
+              payment_note = ?,
+              updated_at = datetime('now')
+          WHERE id = ? AND status IN ('OWED', 'MARKED_PAID', 'DISPUTED')
+        `)
+        .bind(reason, settlementId),
+      db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`),
+      db
+        .prepare(`
+          UPDATE seller_affiliate_partnerships
+          SET ${debtCol} = MAX(0, ${debtCol} - ?),
+              updated_at = datetime('now')
+          WHERE id = ?
+        `)
+        .bind(amountVnd, existing.partnership_id),
+      db
+        .prepare(`
+          SELECT CASE
+            WHEN changes() = 1
+              AND EXISTS (
+                SELECT 1 FROM seller_affiliate_settlements WHERE id = ? AND status = 'VOIDED'
+              )
+            THEN 1
+            ELSE json('{"bad_invariant')
+          END
+        `)
+        .bind(settlementId),
+    ]);
+  } catch (err: any) {
+    const msg = String(err?.message || err || '');
+    if (/malformed JSON|bad_invariant/i.test(msg)) {
+      return { ok: false, success: false, status: 409, code: 'CONCURRENT_CONFLICT', error: 'Trạng thái đối soát vừa thay đổi đồng thời.' };
+    }
+    throw err;
+  }
+
+  const updated = await db
+    .prepare('SELECT * FROM seller_affiliate_settlements WHERE id = ? LIMIT 1')
+    .bind(settlementId)
+    .first();
+  return { ok: true, success: true, status: 200, settlement: updated };
 }
 
 /**

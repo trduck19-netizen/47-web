@@ -1,10 +1,17 @@
 import { ensureSchemaUpgrades, logAdminAudit } from '../../../services/d1_service';
 import { verifyAdminAuth } from '../../../services/mission_service';
-import { getMarketplaceConfig } from '../../../services/marketplace_service';
+import {
+  getMarketplaceConfig,
+  getMarketplaceConfigStrict,
+  isAffiliateDirectSettlementEnabled,
+} from '../../../services/marketplace_service';
 import {
   approvePartnershipAndIssueKey,
   calculate3WaySplit,
+  disputeOrVoidAffiliateSettlement,
+  listSellerAffiliateSettlements,
 } from '../../../services/seller_affiliate_service';
+import { bumpCatalogEpoch, invalidateCatalogEdgeCache } from '../../../services/cache_service';
 
 interface Env {
   DB: D1Database;
@@ -63,19 +70,29 @@ export async function handleAdminAffiliateRequest(
     const seg0 = subPathSegments[0] || '';
     const seg1 = subPathSegments[1] || '';
 
-    // 1. GET /api/admin/affiliate — Tổng quan KPI, danh sách partnerships, listings, active sellers & config
+    // 1. GET /api/admin/affiliate — Tổng quan KPI, danh sách partnerships, listings, settlements, active sellers & config
     if (method === 'GET' && !seg0) {
       const url = new URL(request.url);
       const statusFilter = (url.searchParams.get('status') || '').trim().toUpperCase();
       const warningFilter = (url.searchParams.get('warning') || '').trim();
       const sellerFilter = (url.searchParams.get('seller_id') || '').trim();
+      const settlementStatusFilter = (url.searchParams.get('settlement_status') || '').trim().toUpperCase();
+      const settlementPartnershipFilter = (url.searchParams.get('partnership_id') || '').trim();
 
-      const config = await getMarketplaceConfig(env.DB);
+      const [config, affiliateDirectSettlementEnabled] = await Promise.all([
+        getMarketplaceConfig(env.DB),
+        isAffiliateDirectSettlementEnabled(env.DB),
+      ]);
 
       // Selective projection: TUYỆT ĐỐI KHÔNG trả api_key_hash hay one_time_raw_key
       let pSql = `
         SELECT sap.id, sap.supplier_seller_id, sap.reseller_seller_id, sap.status,
                sap.api_key_prefix, sap.created_at, sap.updated_at, sap.revoked_at,
+               COALESCE(sap.settlement_mode, 'SUPPLIER_DIRECT') AS settlement_mode,
+               COALESCE(sap.reseller_credit_limit_vnd, 0) AS reseller_credit_limit_vnd,
+               COALESCE(sap.open_reseller_debt_vnd, 0) AS open_reseller_debt_vnd,
+               COALESCE(sap.open_supplier_commission_owed_vnd, 0) AS open_supplier_commission_owed_vnd,
+               COALESCE(sap.settlement_paused, 0) AS settlement_paused,
                s_sup.name AS supplier_name, s_sup.slug AS supplier_slug,
                s_res.name AS reseller_name, s_res.slug AS reseller_slug,
                (SELECT COUNT(*) FROM seller_affiliate_listings sal WHERE sal.partnership_id = sap.id AND sal.status = 'ACTIVE') AS active_listings_count
@@ -127,7 +144,7 @@ export async function handleAdminAffiliateRequest(
       }
       lSql += ' ORDER BY sal.updated_at DESC, sal.created_at DESC LIMIT 300';
 
-      const [partnershipsRes, listingsRes, sellersRes] = await Promise.all([
+      const [partnershipsRes, listingsRes, sellersRes, settlementsData] = await Promise.all([
         (pBinds.length ? env.DB.prepare(pSql).bind(...pBinds) : env.DB.prepare(pSql)).all<any>(),
         (lBinds.length ? env.DB.prepare(lSql).bind(...lBinds) : env.DB.prepare(lSql)).all<any>(),
         env.DB
@@ -139,6 +156,12 @@ export async function handleAdminAffiliateRequest(
             LIMIT 200
           `)
           .all<any>(),
+        listSellerAffiliateSettlements(env.DB, {
+          status: settlementStatusFilter && settlementStatusFilter !== 'ALL' ? settlementStatusFilter : undefined,
+          partnershipId: settlementPartnershipFilter || undefined,
+          limit: 200,
+          offset: 0,
+        }),
       ]);
 
       // Bảo vệ kép: xóa sạch mọi trường nhạy cảm nếu mock/driver trả thừa
@@ -148,6 +171,13 @@ export async function handleAdminAffiliateRequest(
       });
       const listings = listingsRes.results || [];
       const sellers = sellersRes.results || [];
+      const settlements = settlementsData?.items || [];
+      const settlementSummary = settlementsData?.summary || {
+        total_owed_to_me_vnd: 0,
+        total_i_owe_vnd: 0,
+        pending_confirm_count: 0,
+        confirmed_total_vnd: 0,
+      };
 
       const kpis = {
         total_partnerships: partnerships.length,
@@ -160,16 +190,25 @@ export async function handleAdminAffiliateRequest(
         active_listings: listings.filter((l: any) => l.status === 'ACTIVE').length,
         anti_loss_paused_count: listings.filter((l: any) => l.price_warning === 'ANTI_LOSS_PAUSED').length,
         out_of_stock_count: listings.filter((l: any) => l.status === 'OUT_OF_STOCK').length,
+        settlement_owed_count: settlements.filter((s: any) => s.status === 'OWED').length,
+        settlement_marked_paid_count: settlements.filter((s: any) => s.status === 'MARKED_PAID').length,
+        settlement_disputed_count: settlements.filter((s: any) => s.status === 'DISPUTED').length,
       };
 
       return new Response(
         JSON.stringify({
           success: true,
-          config,
+          affiliate_direct_settlement_enabled: affiliateDirectSettlementEnabled,
+          config: {
+            ...config,
+            affiliate_direct_settlement_enabled: affiliateDirectSettlementEnabled,
+          },
           kpis,
           partnerships,
           listings,
           sellers,
+          settlements,
+          settlement_summary: settlementSummary,
         }),
         { status: 200, headers: CORS_HEADERS }
       );
@@ -646,6 +685,189 @@ export async function handleAdminAffiliateRequest(
             selling_price: finalSellingPrice,
             is_map_enforced: split.isMapEnforced,
             split,
+          },
+        }),
+        { status: 200, headers: CORS_HEADERS }
+      );
+    }
+
+    // 5. POST /api/admin/affiliate/config — Bật/tắt chế độ đối soát trực tiếp liên shop
+    if ((method === 'POST' || method === 'PUT') && seg0 === 'config' && !seg1) {
+      const body = (await request.json().catch(() => ({}))) as any;
+      if (typeof body.affiliate_direct_settlement_enabled !== 'boolean') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'INVALID_AFFILIATE_DIRECT_SETTLEMENT_ENABLED',
+            error: 'Giá trị affiliate_direct_settlement_enabled phải là boolean.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+
+      const currentRead = await getMarketplaceConfigStrict(env.DB);
+      if (!currentRead.ok) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: currentRead.status === 'CORRUPT_DATA' ? 'CONFIG_CORRUPT_DATA' : 'CONFIG_READ_ERROR',
+            error: 'Không thể đọc cấu hình sàn TMĐT từ D1 (Fail-Closed).',
+          }),
+          { status: 503, headers: CORS_HEADERS }
+        );
+      }
+
+      const rawRow = await env.DB
+        .prepare("SELECT value FROM system_settings WHERE key = 'wcg_marketplace_config_v1' LIMIT 1")
+        .first<{ value?: string }>()
+        .catch(() => null);
+      let rawJson: Record<string, any> = { ...currentRead.config };
+      if (rawRow?.value) {
+        try {
+          const parsed = JSON.parse(String(rawRow.value));
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            rawJson = { ...currentRead.config, ...parsed };
+          }
+        } catch {}
+      }
+
+      const nextDirectEnabled = body.affiliate_direct_settlement_enabled;
+      const nextConfigObj = {
+        ...rawJson,
+        affiliate_direct_settlement_enabled: nextDirectEnabled,
+        ...(typeof body.affiliate_enabled === 'boolean' ? { affiliate_enabled: body.affiliate_enabled } : {}),
+      };
+      const nowIso = new Date().toISOString();
+
+      await env.DB
+        .prepare(`
+          INSERT INTO system_settings (key, value, updated_at)
+          VALUES ('wcg_marketplace_config_v1', ?, ?)
+          ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+        `)
+        .bind(JSON.stringify(nextConfigObj), nowIso)
+        .run();
+
+      await bumpCatalogEpoch(env.DB).catch(() => {});
+      await invalidateCatalogEdgeCache(context as any, request, env as any, [
+        new URL('/api/seller/portal-config', request.url).toString(),
+        'https://universal-mall-shop.pages.dev/api/seller/portal-config',
+      ]).catch(() => {});
+
+      await logAdminAudit(env.DB, {
+        actorName: auth.adminName || 'Admin',
+        action: 'ADMIN_TOGGLE_AFFILIATE_DIRECT_SETTLEMENT',
+        targetId: 'wcg_marketplace_config_v1',
+        details: {
+          affiliate_direct_settlement_enabled: nextDirectEnabled,
+        },
+      }).catch(() => {});
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          message: nextDirectEnabled
+            ? 'Đã bật chế độ đối soát trực tiếp liên shop.'
+            : 'Đã tắt chế độ đối soát trực tiếp liên shop.',
+          affiliate_direct_settlement_enabled: nextDirectEnabled,
+          config: nextConfigObj,
+        }),
+        { status: 200, headers: CORS_HEADERS }
+      );
+    }
+
+    const seg2 = subPathSegments[2] || '';
+
+    // 6. POST /api/admin/affiliate/settlements/:id/void — Admin hủy (VOID) phiếu đối soát & hoàn hạn mức công nợ
+    if (method === 'POST' && seg0 === 'settlements' && seg1 && seg2 === 'void') {
+      const body = (await request.json().catch(() => ({}))) as any;
+      const reason = String(body.reason || '').trim();
+      const result: any = await disputeOrVoidAffiliateSettlement(env.DB, {
+        settlementId: seg1,
+        action: 'VOID',
+        actorId: auth.adminName || 'Admin',
+        isAdmin: true,
+        reason,
+      });
+
+      if (result?.ok) {
+        await logAdminAudit(env.DB, {
+          actorName: auth.adminName || 'Admin',
+          action: 'ADMIN_VOID_AFFILIATE_SETTLEMENT',
+          targetId: seg1,
+          details: { reason },
+        }).catch(() => {});
+      }
+
+      const httpStatus = Number(result?.status || (result?.ok ? 200 : 400));
+      return new Response(
+        JSON.stringify({
+          success: Boolean(result?.ok ?? result?.success),
+          ...result,
+        }),
+        { status: httpStatus, headers: CORS_HEADERS }
+      );
+    }
+
+    // 7. POST /api/admin/affiliate/partners/:id/pause — Admin tạm dừng / mở lại đối soát công nợ cặp liên kết
+    if (method === 'POST' && (seg0 === 'partners' || seg0 === 'partnerships') && seg1 && seg2 === 'pause') {
+      const body = (await request.json().catch(() => ({}))) as any;
+      const rawPaused = body.settlement_paused ?? body.paused;
+      let nextPaused: boolean;
+      if (typeof rawPaused === 'boolean') {
+        nextPaused = rawPaused;
+      } else if (rawPaused === 0 || rawPaused === 1) {
+        nextPaused = rawPaused === 1;
+      } else {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'INVALID_SETTLEMENT_PAUSED',
+            error: 'Giá trị settlement_paused phải là boolean.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+
+      const existingPartnership = await env.DB
+        .prepare('SELECT id, supplier_seller_id, reseller_seller_id, settlement_paused FROM seller_affiliate_partnerships WHERE id = ? LIMIT 1')
+        .bind(seg1)
+        .first<any>();
+
+      if (!existingPartnership) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'Không tìm thấy cặp liên kết gian hàng này.' }),
+          { status: 404, headers: CORS_HEADERS }
+        );
+      }
+
+      const nextPausedInt = nextPaused ? 1 : 0;
+      await env.DB
+        .prepare("UPDATE seller_affiliate_partnerships SET settlement_paused = ?, updated_at = datetime('now') WHERE id = ?")
+        .bind(nextPausedInt, seg1)
+        .run();
+
+      await logAdminAudit(env.DB, {
+        actorName: auth.adminName || 'Admin',
+        action: nextPaused ? 'ADMIN_PAUSE_AFFILIATE_SETTLEMENT' : 'ADMIN_RESUME_AFFILIATE_SETTLEMENT',
+        targetId: seg1,
+        details: {
+          previous_paused: Number(existingPartnership.settlement_paused || 0),
+          settlement_paused: nextPausedInt,
+        },
+      }).catch(() => {});
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          message: nextPaused
+            ? 'Đã tạm dừng đối soát công nợ cho cặp liên kết này.'
+            : 'Đã mở lại đối soát công nợ cho cặp liên kết này.',
+          partnership: {
+            id: seg1,
+            supplier_seller_id: existingPartnership.supplier_seller_id,
+            reseller_seller_id: existingPartnership.reseller_seller_id,
+            settlement_paused: nextPausedInt,
           },
         }),
         { status: 200, headers: CORS_HEADERS }

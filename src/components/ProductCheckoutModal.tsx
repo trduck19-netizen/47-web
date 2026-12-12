@@ -177,6 +177,11 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     payUrl: string;
     qrCodeUrl?: string | null;
     fallbackMethods?: string[];
+    sellerId?: string;
+    payeeSellerId?: string;
+    payeeSellerName?: string;
+    displaySellerName?: string;
+    affiliateSettlementMode?: string;
   } | null>(null);
   const [momoErrorMsg, setMomoErrorMsg] = useState<string>('');
   const [creatingDirectGateway, setCreatingDirectGateway] = useState<'CRYPTO' | 'ALIPAY' | null>(null);
@@ -198,6 +203,11 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     fxRate?: number | null;
     expiresAtMs: number;
     fallbackMethods: string[];
+    sellerId?: string;
+    payeeSellerId?: string;
+    payeeSellerName?: string;
+    displaySellerName?: string;
+    affiliateSettlementMode?: string;
   } | null>(null);
   const [directGatewayErrorMsg, setDirectGatewayErrorMsg] = useState<string>('');
 
@@ -832,6 +842,11 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   ).trim();
   const isSellerProduct = Boolean(sellerIdForLookup && sellerIdForLookup !== 'admin_store');
   const sellerSlugForLookup = String((liveProduct as any)?.seller_slug || (product as any)?.seller_slug || '').trim();
+  const productPayeeSellerId = String((liveProduct as any)?.payee_seller_id || (product as any)?.payee_seller_id || '').trim();
+  const productPayeeSellerName = String((liveProduct as any)?.payee_seller_name || (product as any)?.payee_seller_name || '').trim();
+  const hasProductDistinctPayee = Boolean(
+    productPayeeSellerId && sellerIdForLookup && productPayeeSellerId !== sellerIdForLookup
+  );
   const explicitMomoAvail = (liveProduct as any)?.seller_momo_available ?? (product as any)?.seller_momo_available;
   const explicitCryptoAvail =
     (liveProduct as any)?.seller_crypto_available ??
@@ -899,7 +914,10 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   useEffect(() => {
     if (!isSellerProduct || !sellerSlugForLookup) return;
     let active = true;
-    fetch(`/api/stores/${encodeURIComponent(sellerSlugForLookup)}`, { signal: AbortSignal.timeout(8000) })
+    const storeUrl = effectiveTargetId
+      ? `/api/stores/${encodeURIComponent(sellerSlugForLookup)}?product_id=${encodeURIComponent(effectiveTargetId)}`
+      : `/api/stores/${encodeURIComponent(sellerSlugForLookup)}`;
+    fetch(storeUrl, { signal: AbortSignal.timeout(8000) })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: any) => {
         if (!active || !d?.store) return;
@@ -937,7 +955,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     return () => {
       active = false;
     };
-  }, [isSellerProduct, explicitMomoAvail, sellerSlugForLookup]);
+  }, [isSellerProduct, explicitMomoAvail, sellerSlugForLookup, effectiveTargetId]);
 
   useEffect(() => {
     const pickDirectFallback = (): 'vietqr' | 'momo' | 'crypto' | 'alipay' | null => {
@@ -1314,8 +1332,10 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
         );
         return;
       }
-      const targetSellerId =
-        sellerIdForLookup || String(orderData?.shop_groups?.[0]?.seller_id || '').trim();
+      const primaryGroup = Array.isArray(orderData?.shop_groups) ? orderData.shop_groups[0] : null;
+      const targetSellerId = String(
+        primaryGroup?.payee_seller_id || primaryGroup?.seller_id || sellerIdForLookup || ''
+      ).trim();
       const returnParam = gateway === 'CRYPTO' ? 'crypto' : 'alipay';
       const initRes = await fetch(
         `/api/seller-orders/multi/${encodeURIComponent(orderData.parent_order.id)}/gateway-init`,
@@ -1384,6 +1404,13 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
           : platformWalletEnabled
             ? ['CORE']
             : [],
+        sellerId: String(primaryGroup?.seller_id || sellerIdForLookup || '').trim() || undefined,
+        payeeSellerId: primaryGroup?.payee_seller_id ? String(primaryGroup.payee_seller_id) : undefined,
+        payeeSellerName: primaryGroup?.payee_seller_name ? String(primaryGroup.payee_seller_name) : undefined,
+        displaySellerName: primaryGroup?.display_seller_name ? String(primaryGroup.display_seller_name) : undefined,
+        affiliateSettlementMode: primaryGroup?.affiliate_settlement_mode
+          ? String(primaryGroup.affiliate_settlement_mode)
+          : undefined,
       });
       startQrPolling(orderData.parent_order.id, expiresAtMs, true);
     } catch {
@@ -1472,9 +1499,10 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
         );
         return;
       }
-      const targetSellerId =
-        sellerIdForLookup ||
-        String(orderData?.shop_groups?.[0]?.seller_id || '').trim();
+      const primaryGroup = Array.isArray(orderData?.shop_groups) ? orderData.shop_groups[0] : null;
+      const targetSellerId = String(
+        primaryGroup?.payee_seller_id || primaryGroup?.seller_id || sellerIdForLookup || ''
+      ).trim();
       const initRes = await fetch(
         `/api/seller-orders/multi/${encodeURIComponent(orderData.parent_order.id)}/gateway-init`,
         {
@@ -1505,6 +1533,13 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
         payUrl: initData.pay_url,
         qrCodeUrl: initData.qr_code_url || null,
         fallbackMethods: Array.isArray(initData.fallback_methods) ? initData.fallback_methods : ['CORE'],
+        sellerId: String(primaryGroup?.seller_id || sellerIdForLookup || '').trim() || undefined,
+        payeeSellerId: primaryGroup?.payee_seller_id ? String(primaryGroup.payee_seller_id) : undefined,
+        payeeSellerName: primaryGroup?.payee_seller_name ? String(primaryGroup.payee_seller_name) : undefined,
+        displaySellerName: primaryGroup?.display_seller_name ? String(primaryGroup.display_seller_name) : undefined,
+        affiliateSettlementMode: primaryGroup?.affiliate_settlement_mode
+          ? String(primaryGroup.affiliate_settlement_mode)
+          : undefined,
       });
       startQrPolling(orderData.parent_order.id, expiresAtMs, true);
     } catch {
@@ -1619,6 +1654,11 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
             content: grp.qr_content,
           },
           qrUrls: {},
+          sellerId: grp.seller_id ? String(grp.seller_id) : sellerIdForLookup || undefined,
+          payeeSellerId: grp.payee_seller_id ? String(grp.payee_seller_id) : undefined,
+          payeeSellerName: grp.payee_seller_name ? String(grp.payee_seller_name) : undefined,
+          displaySellerName: grp.display_seller_name ? String(grp.display_seller_name) : undefined,
+          affiliateSettlementMode: grp.affiliate_settlement_mode ? String(grp.affiliate_settlement_mode) : undefined,
         });
         setQrStatus('waiting');
         setQrSecondsLeft(Math.max(0, Math.floor((expiresAtMs - Date.now()) / 1000)));
@@ -2603,6 +2643,16 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                       {effectiveTitle}
                     </h4>
                     <span className="text-xs text-slate-500 dark:text-slate-400">{displayCheckoutCategory}</span>
+                    {hasProductDistinctPayee && (
+                      <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 max-w-full">
+                        <ShieldCheck className="w-3 h-3 shrink-0" />
+                        <span className="truncate">
+                          {t('checkout.direct_supplier_payee', {
+                            payee_seller_name: productPayeeSellerName || productPayeeSellerId,
+                          })}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="text-right shrink-0">
@@ -3396,6 +3446,17 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                         </span>
                       </div>
 
+                      {qrOrder.payeeSellerId && qrOrder.payeeSellerId !== (qrOrder.sellerId || sellerIdForLookup) && (
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            {t('checkout.direct_supplier_payee', {
+                              payee_seller_name: qrOrder.payeeSellerName || qrOrder.payeeSellerId,
+                            })}
+                          </span>
+                        </div>
+                      )}
+
                       {/* VietQR Image with Automatic Multi-tier Fallback & Local QR (§4.2) */}
                       <div className="text-center space-y-2.5">
                         <div className="inline-block p-2 rounded-2xl bg-white border-2 border-emerald-500/50 shadow-xl shadow-emerald-500/10 min-w-[200px] min-h-[200px]">
@@ -3802,6 +3863,19 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                           <span className="font-mono text-[#ee4d2d]">{formatCountdown(qrSecondsLeft)}</span>
                         </div>
 
+                        {directGatewaySession.payeeSellerId &&
+                          directGatewaySession.payeeSellerId !== (directGatewaySession.sellerId || sellerIdForLookup) && (
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                              <span>
+                                {t('checkout.direct_supplier_payee', {
+                                  payee_seller_name:
+                                    directGatewaySession.payeeSellerName || directGatewaySession.payeeSellerId,
+                                })}
+                              </span>
+                            </div>
+                          )}
+
                         {(directGatewaySession.qrCodeUrl || directGatewaySession.localQrDataUrl) && (
                           <div className="inline-block p-2 rounded-xl bg-white border border-slate-200">
                             <img
@@ -3985,6 +4059,17 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                           <Smartphone className="w-4 h-4" />
                           <span>{t('sellerMomo.momoReadyTitle')}</span>
                         </div>
+                        {momoSession.payeeSellerId &&
+                          momoSession.payeeSellerId !== (momoSession.sellerId || sellerIdForLookup) && (
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                              <span>
+                                {t('checkout.direct_supplier_payee', {
+                                  payee_seller_name: momoSession.payeeSellerName || momoSession.payeeSellerId,
+                                })}
+                              </span>
+                            </div>
+                          )}
                         <div className="text-xs bg-background p-2.5 rounded-lg border border-border flex justify-between">
                           <span className="text-muted-foreground font-mono">{momoSession.orderRef}</span>
                           <strong className="font-mono text-fuchsia-600 dark:text-fuchsia-400">

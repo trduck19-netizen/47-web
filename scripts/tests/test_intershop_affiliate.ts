@@ -689,9 +689,26 @@ function createMockDb(seed?: Partial<MockState>) {
       const resSeller = state.sellers.get(p.reseller_seller_id);
       return { rows: [{ ...p, reseller_name: resSeller?.name || 'Reseller' }], changes: 0 };
     }
-    if (sql.startsWith('SELECT status FROM seller_affiliate_partnerships WHERE id = ?')) {
+    if (
+      sql.startsWith('SELECT status FROM seller_affiliate_partnerships WHERE id = ?') ||
+      (sql.startsWith('SELECT id, status,') && sql.includes('FROM seller_affiliate_partnerships WHERE id = ?'))
+    ) {
       const p = state.partnerships.get(args[0]);
-      return { rows: p ? [{ status: p.status }] : [], changes: 0 };
+      return {
+        rows: p
+          ? [
+              {
+                id: p.id,
+                status: p.status,
+                settlement_mode: p.settlement_mode || 'SUPPLIER_DIRECT',
+                reseller_credit_limit_vnd: Number(p.reseller_credit_limit_vnd || 0),
+                open_reseller_debt_vnd: Number(p.open_reseller_debt_vnd || 0),
+                settlement_paused: Number(p.settlement_paused || 0),
+              },
+            ]
+          : [],
+        changes: 0,
+      };
     }
     if (sql.startsWith("UPDATE seller_affiliate_partnerships SET status = 'PENDING_ADMIN'")) {
       const p = state.partnerships.get(args[0]);
@@ -917,6 +934,10 @@ function createMockDb(seed?: Partial<MockState>) {
             affiliate_breakdown: args[20],
             supplier_seller_id: args[21],
             affiliate_wholesale_reserved_core: args[22] || 0,
+            affiliate_partnership_id: sql.includes('affiliate_partnership_id') ? args[23] : null,
+            gateway_payee_seller_id: sql.includes('gateway_payee_seller_id') ? args[24] : null,
+            affiliate_settlement_mode: sql.includes('affiliate_settlement_mode') ? args[25] : null,
+            affiliate_credit_reserved_vnd: sql.includes('affiliate_credit_reserved_vnd') ? (args[26] || 0) : 0,
           });
         } else {
           state.orders.set(args[0], {
@@ -1607,6 +1628,7 @@ async function main() {
     const db = createMockDb();
     db.state.settings.set('wcg_marketplace_config_v1', JSON.stringify({
       ...DEFAULT_MARKETPLACE_CONFIG,
+      platform_wallet_enabled: true,
       affiliate_physical_fee_pct: 1,
       affiliate_digital_fee_pct: 5,
     }));

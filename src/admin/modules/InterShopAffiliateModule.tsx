@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { useModalEscape } from '../../hooks/useModalEscape';
 import {
   Link2,
   RefreshCw,
@@ -21,9 +20,12 @@ import {
   X,
   ArrowRight,
   Clock,
+  Scale,
+  Power,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
+import { AccessibleModalShell } from '../../components/ui/AccessibleModalShell';
 
 interface InterShopAffiliateModuleProps {
   onShowToast?: (
@@ -33,7 +35,7 @@ interface InterShopAffiliateModuleProps {
   ) => void;
 }
 
-type SubTab = 'partnerships' | 'listings' | 'policy';
+type SubTab = 'partnerships' | 'listings' | 'settlements' | 'policy';
 type PartnershipStatus =
   | 'PENDING_ADMIN'
   | 'PENDING'
@@ -45,6 +47,7 @@ type ListingStatus = 'ACTIVE' | 'HIDDEN' | 'SUPPLIER_DISABLED' | 'OUT_OF_STOCK';
 
 interface AffiliatePolicyConfig {
   affiliate_enabled: boolean;
+  affiliate_direct_settlement_enabled: boolean;
   affiliate_digital_fee_pct: number;
   affiliate_physical_fee_pct: number;
   affiliate_auto_pause_on_loss: boolean;
@@ -80,6 +83,44 @@ interface PartnershipItem {
   reseller_name?: string | null;
   reseller_slug?: string | null;
   active_listings_count?: number | null;
+  settlement_mode?: 'SUPPLIER_DIRECT' | 'RESELLER_DIRECT' | string | null;
+  reseller_credit_limit_vnd?: number | null;
+  open_reseller_debt_vnd?: number | null;
+  open_supplier_commission_owed_vnd?: number | null;
+  settlement_paused?: number | boolean | null;
+}
+
+interface SettlementItem {
+  id: string;
+  order_id: string;
+  order_code: string;
+  partnership_id: string;
+  supplier_seller_id: string;
+  reseller_seller_id: string;
+  supplier_name?: string | null;
+  reseller_name?: string | null;
+  settlement_mode: 'SUPPLIER_DIRECT' | 'RESELLER_DIRECT' | string;
+  debtor_seller_id: string;
+  creditor_seller_id: string;
+  debtor_name?: string | null;
+  creditor_name?: string | null;
+  gross_amount_vnd: number;
+  settlement_amount_vnd: number;
+  payment_channel?: string | null;
+  status: 'OWED' | 'MARKED_PAID' | 'CONFIRMED' | 'DISPUTED' | 'VOIDED' | string;
+  payment_reference?: string | null;
+  payment_note?: string | null;
+  marked_paid_at?: string | null;
+  confirmed_at?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+interface SettlementSummary {
+  total_open_vnd: number;
+  pending_confirm_count: number;
+  confirmed_total_vnd: number;
+  disputed_count: number;
 }
 
 interface ListingItem {
@@ -121,12 +162,20 @@ interface ActiveSellerOption {
 
 const DEFAULT_AFFILIATE_POLICY: AffiliatePolicyConfig = {
   affiliate_enabled: true,
+  affiliate_direct_settlement_enabled: true,
   affiliate_digital_fee_pct: 5,
   affiliate_physical_fee_pct: 2,
   affiliate_auto_pause_on_loss: true,
   affiliate_require_admin_approval: true,
   affiliate_max_markup_pct: 500,
   affiliate_rate_limit_rpm: 600,
+};
+
+const EMPTY_SETTLEMENT_SUMMARY: SettlementSummary = {
+  total_open_vnd: 0,
+  pending_confirm_count: 0,
+  confirmed_total_vnd: 0,
+  disputed_count: 0,
 };
 
 const EMPTY_KPIS: AffiliateKpis = {
@@ -149,6 +198,10 @@ function normalizePolicy(raw: any): AffiliatePolicyConfig {
       typeof src.affiliate_enabled === 'boolean'
         ? src.affiliate_enabled
         : DEFAULT_AFFILIATE_POLICY.affiliate_enabled,
+    affiliate_direct_settlement_enabled:
+      typeof src.affiliate_direct_settlement_enabled === 'boolean'
+        ? src.affiliate_direct_settlement_enabled
+        : DEFAULT_AFFILIATE_POLICY.affiliate_direct_settlement_enabled,
     affiliate_digital_fee_pct: Number.isFinite(Number(src.affiliate_digital_fee_pct))
       ? Number(src.affiliate_digital_fee_pct)
       : DEFAULT_AFFILIATE_POLICY.affiliate_digital_fee_pct,
@@ -191,7 +244,10 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
   const [kpis, setKpis] = useState<AffiliateKpis>(EMPTY_KPIS);
   const [partnerships, setPartnerships] = useState<PartnershipItem[]>([]);
   const [listings, setListings] = useState<ListingItem[]>([]);
+  const [settlements, setSettlements] = useState<SettlementItem[]>([]);
+  const [settlementSummary, setSettlementSummary] = useState<SettlementSummary>(EMPTY_SETTLEMENT_SUMMARY);
   const [sellers, setSellers] = useState<ActiveSellerOption[]>([]);
+  const [togglingDirectKillSwitch, setTogglingDirectKillSwitch] = useState(false);
 
   // Filters
   const [pSearch, setPSearch] = useState('');
@@ -200,6 +256,9 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
 
   const [lSearch, setLSearch] = useState('');
   const [lStatusFilter, setLStatusFilter] = useState<string>('ALL');
+  const [sSearch, setSSearch] = useState('');
+  const [sStatusFilter, setSStatusFilter] = useState<string>('ALL');
+  const [sModeFilter, setSModeFilter] = useState<string>('ALL');
 
   // Create partnership modal
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -210,8 +269,19 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
 
   // Edit listing modal
   const [editingListing, setEditingListing] = useState<ListingItem | null>(null);
-  useModalEscape(showCreateModal, () => setShowCreateModal(false));
-  useModalEscape(Boolean(editingListing), () => setEditingListing(null));
+
+  // Void settlement, Pause partnership & Confirm action Top-Layer modals (0 window.confirm)
+  const [voidModalItem, setVoidModalItem] = useState<SettlementItem | null>(null);
+  const [voidReason, setVoidReason] = useState('');
+  const [voidingSettlement, setVoidingSettlement] = useState(false);
+  const [pausePartnerTarget, setPausePartnerTarget] = useState<PartnershipItem | null>(null);
+  const [pausingPartner, setPausingPartner] = useState(false);
+  const [pendingConfirmAction, setPendingConfirmAction] = useState<{
+    message: string;
+    danger?: boolean;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const [editForm, setEditForm] = useState({
     price_mode: 'FORMULA' as 'FORMULA' | 'LOCKED',
     markup_type: 'PERCENT' as 'PERCENT' | 'FIXED',
@@ -282,12 +352,43 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
         if (!res.ok || !data?.success) {
           throw new Error(data?.error || `HTTP ${res.status}`);
         }
-        const normalizedPolicy = normalizePolicy(data.config);
+        const normalizedPolicy = normalizePolicy({
+          ...(data.config || {}),
+          ...(typeof data.affiliate_direct_settlement_enabled === 'boolean'
+            ? { affiliate_direct_settlement_enabled: data.affiliate_direct_settlement_enabled }
+            : {}),
+        });
         setServerPolicy(normalizedPolicy);
         setPolicyForm(normalizedPolicy);
         setKpis(data.kpis || EMPTY_KPIS);
         setPartnerships(Array.isArray(data.partnerships) ? data.partnerships : []);
         setListings(Array.isArray(data.listings) ? data.listings : []);
+        const rawSettlements: SettlementItem[] = Array.isArray(data.settlements) ? data.settlements : [];
+        setSettlements(rawSettlements);
+        const sumRaw = data.settlement_summary || {};
+        const computedOpenVnd = rawSettlements
+          .filter((s) => s.status === 'OWED' || s.status === 'MARKED_PAID' || s.status === 'DISPUTED')
+          .reduce((acc, s) => acc + Number(s.settlement_amount_vnd || 0), 0);
+        const computedPendingCount = rawSettlements.filter(
+          (s) => s.status === 'OWED' || s.status === 'MARKED_PAID'
+        ).length;
+        const computedConfirmedVnd = rawSettlements
+          .filter((s) => s.status === 'CONFIRMED')
+          .reduce((acc, s) => acc + Number(s.settlement_amount_vnd || 0), 0);
+        const computedDisputedCount = rawSettlements.filter((s) => s.status === 'DISPUTED').length;
+        setSettlementSummary({
+          total_open_vnd: Number(
+            sumRaw.total_open_vnd ??
+              sumRaw.total_owed_vnd ??
+              sumRaw.total_owed_to_me_vnd ??
+              computedOpenVnd
+          ),
+          pending_confirm_count: Number(sumRaw.pending_confirm_count ?? computedPendingCount),
+          confirmed_total_vnd: Number(
+            sumRaw.confirmed_total_vnd ?? sumRaw.total_confirmed_vnd ?? computedConfirmedVnd
+          ),
+          disputed_count: Number(sumRaw.disputed_count ?? computedDisputedCount),
+        });
         setSellers(Array.isArray(data.sellers) ? data.sellers : []);
         if (silent) {
           notifyRef.current('success', tRef.current('intershopAffiliate.toastRefreshed'));
@@ -307,6 +408,8 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
   }, [loadAll]);
 
   const fmtNum = (val: number | null | undefined) => Number(val || 0).toLocaleString(locale);
+  const fmtVnd = (val: number | null | undefined) =>
+    `${fmtNum(val)} ${t('seller_affiliate.direct.currencyVndUnit')}`;
 
   const fmtTime = (iso?: string | null) => {
     if (!iso) return '—';
@@ -323,6 +426,7 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
   const policyDirty = useMemo(() => {
     return (
       policyForm.affiliate_enabled !== serverPolicy.affiliate_enabled ||
+      policyForm.affiliate_direct_settlement_enabled !== serverPolicy.affiliate_direct_settlement_enabled ||
       policyForm.affiliate_require_admin_approval !== serverPolicy.affiliate_require_admin_approval ||
       policyForm.affiliate_auto_pause_on_loss !== serverPolicy.affiliate_auto_pause_on_loss ||
       policyForm.affiliate_digital_fee_pct !== serverPolicy.affiliate_digital_fee_pct ||
@@ -380,40 +484,36 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
     });
   }, [listings, lSearch, lStatusFilter, sellerFilter]);
 
-  const handleUpdatePartnership = async (
+  const filteredSettlements = useMemo(() => {
+    const q = sSearch.trim().toLowerCase();
+    return settlements.filter((s) => {
+      if (sStatusFilter !== 'ALL' && String(s.status || '').toUpperCase() !== sStatusFilter) return false;
+      if (sModeFilter !== 'ALL' && String(s.settlement_mode || '').toUpperCase() !== sModeFilter) return false;
+      if (
+        sellerFilter &&
+        s.supplier_seller_id !== sellerFilter &&
+        s.reseller_seller_id !== sellerFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        String(s.order_code || '').toLowerCase().includes(q) ||
+        String(s.supplier_name || '').toLowerCase().includes(q) ||
+        String(s.reseller_name || '').toLowerCase().includes(q) ||
+        String(s.creditor_name || '').toLowerCase().includes(q) ||
+        String(s.debtor_name || '').toLowerCase().includes(q) ||
+        String(s.payment_reference || '').toLowerCase().includes(q) ||
+        String(s.id || '').toLowerCase().includes(q)
+      );
+    });
+  }, [settlements, sSearch, sStatusFilter, sModeFilter, sellerFilter]);
+
+  const executePartnershipUpdate = async (
     item: PartnershipItem,
     nextStatus: 'APPROVED' | 'SUSPENDED' | 'REVOKED' | 'REJECTED',
     rotateKey = false
   ) => {
-    const supName = item.supplier_name || item.supplier_seller_id;
-    const resName = item.reseller_name || item.reseller_seller_id;
-
-    if (nextStatus === 'REVOKED') {
-      if (
-        !window.confirm(
-          t('intershopAffiliate.confirmRevoke', { supplier: supName, reseller: resName })
-        )
-      ) {
-        return;
-      }
-    } else if (nextStatus === 'SUSPENDED') {
-      if (
-        !window.confirm(
-          t('intershopAffiliate.confirmSuspend', { supplier: supName, reseller: resName })
-        )
-      ) {
-        return;
-      }
-    } else if (nextStatus === 'REJECTED') {
-      if (
-        !window.confirm(
-          t('intershopAffiliate.confirmReject', { supplier: supName, reseller: resName })
-        )
-      ) {
-        return;
-      }
-    }
-
     setBusyId(`p:${item.id}:${nextStatus}`);
     try {
       const res = await apiFetch(`/api/admin/affiliate/partnerships/${encodeURIComponent(item.id)}`, {
@@ -429,7 +529,6 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
       if (restoredCount > 0) {
         notify('success', t('intershopAffiliate.toastRestoredCount', { count: restoredCount }));
       } else if (nextStatus === 'APPROVED' && item.status === 'REVOKED') {
-        // Reactivating from REVOKED issues a new key; backend only auto-restores listings from SUSPENDED
         notify('info', t('intershopAffiliate.toastRevokedManualRestoreNote'));
       } else {
         notify('success', t('intershopAffiliate.toastPartnershipUpdated', { status: nextStatus }));
@@ -440,6 +539,122 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
       notify('error', err?.message || `HTTP Error`);
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleUpdatePartnership = (
+    item: PartnershipItem,
+    nextStatus: 'APPROVED' | 'SUSPENDED' | 'REVOKED' | 'REJECTED',
+    rotateKey = false
+  ) => {
+    const supName = item.supplier_name || item.supplier_seller_id;
+    const resName = item.reseller_name || item.reseller_seller_id;
+
+    if (nextStatus === 'REVOKED') {
+      setPendingConfirmAction({
+        message: t('intershopAffiliate.confirmRevoke', { supplier: supName, reseller: resName }),
+        danger: true,
+        onConfirm: () => executePartnershipUpdate(item, nextStatus, rotateKey),
+      });
+      return;
+    }
+    if (nextStatus === 'SUSPENDED') {
+      setPendingConfirmAction({
+        message: t('intershopAffiliate.confirmSuspend', { supplier: supName, reseller: resName }),
+        danger: true,
+        onConfirm: () => executePartnershipUpdate(item, nextStatus, rotateKey),
+      });
+      return;
+    }
+    if (nextStatus === 'REJECTED') {
+      setPendingConfirmAction({
+        message: t('intershopAffiliate.confirmReject', { supplier: supName, reseller: resName }),
+        danger: true,
+        onConfirm: () => executePartnershipUpdate(item, nextStatus, rotateKey),
+      });
+      return;
+    }
+
+    void executePartnershipUpdate(item, nextStatus, rotateKey);
+  };
+
+  const handleToggleDirectKillSwitch = async () => {
+    if (togglingDirectKillSwitch) return;
+    const nextEnabled = !serverPolicy.affiliate_direct_settlement_enabled;
+    setTogglingDirectKillSwitch(true);
+    try {
+      const res = await apiFetch('/api/admin/affiliate/config', {
+        method: 'POST',
+        body: JSON.stringify({ affiliate_direct_settlement_enabled: nextEnabled }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.error || `HTTP ${res.status}`);
+      }
+      setServerPolicy((prev) => ({ ...prev, affiliate_direct_settlement_enabled: nextEnabled }));
+      setPolicyForm((prev) => ({ ...prev, affiliate_direct_settlement_enabled: nextEnabled }));
+      notify('success', t('seller_affiliate.direct.adminKillSwitchToast'));
+      await loadAll(false);
+    } catch (err: any) {
+      notify('error', err?.message || `HTTP Error`);
+    } finally {
+      setTogglingDirectKillSwitch(false);
+    }
+  };
+
+  const handleConfirmTogglePausePartner = async () => {
+    if (!pausePartnerTarget || pausingPartner) return;
+    const currentlyPaused =
+      Number(pausePartnerTarget.settlement_paused || 0) === 1 ||
+      Boolean(pausePartnerTarget.settlement_paused);
+    const nextPaused = !currentlyPaused;
+    setPausingPartner(true);
+    try {
+      const res = await apiFetch(
+        `/api/admin/affiliate/partners/${encodeURIComponent(pausePartnerTarget.id)}/pause`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ settlement_paused: nextPaused }),
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.error || `HTTP ${res.status}`);
+      }
+      setPausePartnerTarget(null);
+      notify('success', t('seller_affiliate.direct.adminPauseSuccess'));
+      await loadAll(false);
+    } catch (err: any) {
+      notify('error', err?.message || `HTTP Error`);
+    } finally {
+      setPausingPartner(false);
+    }
+  };
+
+  const handleSubmitVoidSettlement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!voidModalItem || voidingSettlement) return;
+    setVoidingSettlement(true);
+    try {
+      const res = await apiFetch(
+        `/api/admin/affiliate/settlements/${encodeURIComponent(voidModalItem.id)}/void`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ reason: voidReason.trim() }),
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.error || `HTTP ${res.status}`);
+      }
+      setVoidModalItem(null);
+      setVoidReason('');
+      notify('success', t('seller_affiliate.direct.adminVoidSuccess'));
+      await loadAll(false);
+    } catch (err: any) {
+      notify('error', err?.message || `HTTP Error`);
+    } finally {
+      setVoidingSettlement(false);
     }
   };
 
@@ -545,6 +760,7 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
     try {
       const payload: AffiliatePolicyConfig = {
         affiliate_enabled: Boolean(policyForm.affiliate_enabled),
+        affiliate_direct_settlement_enabled: Boolean(policyForm.affiliate_direct_settlement_enabled),
         affiliate_require_admin_approval: Boolean(policyForm.affiliate_require_admin_approval),
         affiliate_auto_pause_on_loss: Boolean(policyForm.affiliate_auto_pause_on_loss),
         affiliate_digital_fee_pct: Math.min(50, Math.max(0, Number(policyForm.affiliate_digital_fee_pct) || 0)),
@@ -599,12 +815,49 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
           cls: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
           label: t('intershopAffiliate.statusRevoked'),
         };
+      case 'REJECTED':
+        return {
+          cls: 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/30',
+          label: t('intershopAffiliate.statusRejected'),
+        };
       default:
         return {
           cls: 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/30',
           label: t('intershopAffiliate.statusRejected'),
         };
     }
+  };
+
+  const settlementStatusBadge = (status: string) => {
+    const st = String(status || '').toUpperCase();
+    if (st === 'CONFIRMED') {
+      return {
+        cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+        label: t('seller_affiliate.direct.statusConfirmed'),
+      };
+    }
+    if (st === 'MARKED_PAID') {
+      return {
+        cls: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30',
+        label: t('seller_affiliate.direct.statusMarkedPaid'),
+      };
+    }
+    if (st === 'DISPUTED') {
+      return {
+        cls: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
+        label: t('seller_affiliate.direct.statusDisputed'),
+      };
+    }
+    if (st === 'VOIDED') {
+      return {
+        cls: 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/30',
+        label: t('seller_affiliate.direct.statusVoided'),
+      };
+    }
+    return {
+      cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+      label: t('seller_affiliate.direct.statusOwed'),
+    };
   };
 
   const listingStatusBadge = (status: ListingStatus) => {
@@ -642,12 +895,68 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
 
   return (
     <div className="space-y-4 w-full max-w-full overflow-x-hidden">
-      {!platformWalletEnabled && (
+      {!platformWalletEnabled && !serverPolicy.affiliate_direct_settlement_enabled && (
         <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-950/35 px-4 py-3 text-xs font-medium text-amber-900 dark:text-amber-200">
           <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" aria-hidden="true" />
           <span>{t('pw.adminBannerOff')}</span>
         </div>
       )}
+
+      {/* Direct-to-Shop Settlement Master Kill-Switch Card */}
+      <div
+        data-testid="admin-affiliate-direct-kill-switch"
+        className={`rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 ${
+          serverPolicy.affiliate_direct_settlement_enabled
+            ? 'border-emerald-300 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-950 dark:text-emerald-100'
+            : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white'
+        }`}
+      >
+        <div className="flex items-start gap-2.5 min-w-0 flex-1">
+          <ShieldCheck
+            className={`w-4 h-4 shrink-0 mt-0.5 ${
+              serverPolicy.affiliate_direct_settlement_enabled
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : 'text-slate-400'
+            }`}
+          />
+          <div className="min-w-0">
+            <div className="text-xs font-bold flex items-center gap-2 flex-wrap">
+              <span>{t('seller_affiliate.direct.adminKillSwitchTitle')}</span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  serverPolicy.affiliate_direct_settlement_enabled
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                {serverPolicy.affiliate_direct_settlement_enabled
+                  ? t('seller_affiliate.direct.adminKillSwitchOn')
+                  : t('seller_affiliate.direct.adminKillSwitchOff')}
+              </span>
+            </div>
+            <p className="text-[11px] opacity-85 mt-0.5">
+              {t('seller_affiliate.direct.adminKillSwitchDesc')}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={togglingDirectKillSwitch}
+          onClick={handleToggleDirectKillSwitch}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50 shrink-0 ${
+            serverPolicy.affiliate_direct_settlement_enabled
+              ? 'bg-rose-600 hover:bg-rose-700 text-white'
+              : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+          }`}
+        >
+          <Power className="w-3.5 h-3.5" />
+          <span>
+            {serverPolicy.affiliate_direct_settlement_enabled
+              ? t('seller_affiliate.direct.adminKillSwitchOff')
+              : t('seller_affiliate.direct.adminKillSwitchOn')}
+          </span>
+        </button>
+      </div>
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
@@ -895,6 +1204,24 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
 
         <button
           type="button"
+          onClick={() => setActiveTab('settlements')}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+            activeTab === 'settlements'
+              ? 'bg-indigo-600 text-white'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          <Scale className="w-3.5 h-3.5" />
+          <span>{t('seller_affiliate.direct.adminTabSettlements')}</span>
+          {settlementSummary.pending_confirm_count > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-slate-950">
+              {settlementSummary.pending_confirm_count}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
           onClick={() => setActiveTab('policy')}
           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
             activeTab === 'policy'
@@ -982,24 +1309,24 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
             </div>
           </div>
 
-          {/* Rule 9 Single-Screen Partnerships Table: 32 + 20 + 10 + 14 + 24 = 100% */}
+          {/* Rule 9 Single-Screen Partnerships Table: 28 + 22 + 8 + 14 + 28 = 100% */}
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
             <table className="table-fixed w-full border-collapse text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
                 <tr>
-                  <th className="w-[32%] text-left font-semibold px-3 py-2.5">
+                  <th className="w-[28%] text-left font-semibold px-3 py-2.5">
                     {t('intershopAffiliate.colPairShops')}
                   </th>
-                  <th className="w-[20%] text-left font-semibold px-3 py-2.5">
+                  <th className="w-[22%] text-left font-semibold px-3 py-2.5">
                     {t('intershopAffiliate.colStatusAndKey')}
                   </th>
-                  <th className="w-[10%] text-center font-semibold px-2 py-2.5">
+                  <th className="w-[8%] text-center font-semibold px-2 py-2.5">
                     {t('intershopAffiliate.colActiveProducts')}
                   </th>
                   <th className="w-[14%] text-left font-semibold px-3 py-2.5">
-                    {t('intershopAffiliate.colUpdatedAt')}
+                    {t('seller_affiliate.direct.colSettlementMode')}
                   </th>
-                  <th className="w-[24%] text-right font-semibold px-3 py-2.5">
+                  <th className="w-[28%] text-right font-semibold px-3 py-2.5">
                     {t('intershopAffiliate.colActions')}
                   </th>
                 </tr>
@@ -1026,6 +1353,9 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
                     const supLabel = p.supplier_name || p.supplier_seller_id;
                     const resLabel = p.reseller_name || p.reseller_seller_id;
                     const isBusy = busyId?.startsWith(`p:${p.id}:`);
+                    const sMode = String(p.settlement_mode || 'SUPPLIER_DIRECT').toUpperCase();
+                    const isSettlementPaused =
+                      Number(p.settlement_paused || 0) === 1 || Boolean(p.settlement_paused);
 
                     return (
                       <tr
@@ -1050,14 +1380,21 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
                         </td>
 
                         <td className="px-3 py-2.5 align-middle">
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${badge.cls}`}
-                          >
-                            {badge.label}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${badge.cls}`}
+                            >
+                              {badge.label}
+                            </span>
+                            {isSettlementPaused && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
+                                {t('seller_affiliate.direct.pausedBadge')}
+                              </span>
+                            )}
+                          </div>
                           <div
                             className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate mt-1"
-                            title={p.api_key_prefix || t('intershopAffiliate.keyNotIssued')}
+                            title={`${p.api_key_prefix || t('intershopAffiliate.keyNotIssued')} · ${fmtTime(p.updated_at || p.created_at)}`}
                           >
                             {p.api_key_prefix || t('intershopAffiliate.keyNotIssued')}
                           </div>
@@ -1067,12 +1404,47 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
                           {fmtNum(p.active_listings_count)}
                         </td>
 
-                        <td className="px-3 py-2.5 align-middle text-[11px] text-slate-500 dark:text-slate-400 truncate" title={p.updated_at || p.created_at || ''}>
-                          {fmtTime(p.updated_at || p.created_at)}
+                        <td
+                          className="px-3 py-2.5 align-middle truncate"
+                          title={`${sMode} | Limit: ${fmtVnd(p.reseller_credit_limit_vnd)} | Reseller Debt: ${fmtVnd(p.open_reseller_debt_vnd)} | Supplier Owed: ${fmtVnd(p.open_supplier_commission_owed_vnd)}`}
+                        >
+                          <span
+                            className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                              sMode === 'RESELLER_DIRECT'
+                                ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30'
+                                : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                            }`}
+                          >
+                            {sMode === 'RESELLER_DIRECT'
+                              ? t('seller_affiliate.direct.modeResellerDirect')
+                              : t('seller_affiliate.direct.modeSupplierDirect')}
+                          </span>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                            {sMode === 'RESELLER_DIRECT'
+                              ? `${fmtVnd(p.open_reseller_debt_vnd)} / ${fmtVnd(p.reseller_credit_limit_vnd)}`
+                              : fmtVnd(p.open_supplier_commission_owed_vnd)}
+                          </div>
                         </td>
 
                         <td className="px-3 py-2.5 align-middle text-right">
                           <div className="inline-flex flex-wrap items-center justify-end gap-1">
+                            {p.status === 'APPROVED' && (
+                              <button
+                                type="button"
+                                disabled={Boolean(isBusy)}
+                                onClick={() => setPausePartnerTarget(p)}
+                                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold disabled:opacity-50 cursor-pointer ${
+                                  isSettlementPaused
+                                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                    : 'bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100'
+                                }`}
+                              >
+                                <PauseCircle className="w-3 h-3" />
+                                {isSettlementPaused
+                                  ? t('seller_affiliate.direct.adminResumeSettlementBtn')
+                                  : t('seller_affiliate.direct.adminPauseSettlementBtn')}
+                              </button>
+                            )}
                             {(p.status === 'PENDING_ADMIN' || p.status === 'PENDING') && (
                               <>
                                 <button
@@ -1397,6 +1769,256 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
         </div>
       )}
 
+      {/* TAB 2.5: DIRECT-TO-SHOP AFFILIATE SETTLEMENTS LEDGER */}
+      {activeTab === 'settlements' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                {t('seller_affiliate.direct.adminKpiOpenOwed')}
+              </div>
+              <div className="text-base font-bold text-amber-600 dark:text-amber-400 mt-0.5 truncate">
+                {fmtVnd(settlementSummary.total_open_vnd)}
+              </div>
+            </div>
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                {t('seller_affiliate.direct.adminKpiPendingConfirm')}
+              </div>
+              <div className="text-base font-bold text-sky-600 dark:text-sky-400 mt-0.5">
+                {fmtNum(settlementSummary.pending_confirm_count)}
+              </div>
+            </div>
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                {t('seller_affiliate.direct.adminKpiConfirmed')}
+              </div>
+              <div className="text-base font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 truncate">
+                {fmtVnd(settlementSummary.confirmed_total_vnd)}
+              </div>
+            </div>
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                {t('seller_affiliate.direct.adminKpiDisputed')}
+              </div>
+              <div className="text-base font-bold text-rose-600 dark:text-rose-400 mt-0.5">
+                {fmtNum(settlementSummary.disputed_count)}
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 flex flex-wrap items-center gap-2.5">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={sSearch}
+                onChange={(e) => setSSearch(e.target.value)}
+                placeholder={t('seller_affiliate.direct.adminSearchSettlementPlaceholder')}
+                className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            <select
+              value={sStatusFilter}
+              onChange={(e) => setSStatusFilter(e.target.value)}
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-white"
+            >
+              <option value="ALL">{t('seller_affiliate.direct.filterStatusAll')}</option>
+              <option value="OWED">{t('seller_affiliate.direct.statusOwed')}</option>
+              <option value="MARKED_PAID">{t('seller_affiliate.direct.statusMarkedPaid')}</option>
+              <option value="CONFIRMED">{t('seller_affiliate.direct.statusConfirmed')}</option>
+              <option value="DISPUTED">{t('seller_affiliate.direct.statusDisputed')}</option>
+              <option value="VOIDED">{t('seller_affiliate.direct.statusVoided')}</option>
+            </select>
+
+            <select
+              value={sModeFilter}
+              onChange={(e) => setSModeFilter(e.target.value)}
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-white"
+            >
+              <option value="ALL">{t('seller_affiliate.direct.adminFilterModeAll')}</option>
+              <option value="SUPPLIER_DIRECT">{t('seller_affiliate.direct.modeSupplierDirect')}</option>
+              <option value="RESELLER_DIRECT">{t('seller_affiliate.direct.modeResellerDirect')}</option>
+            </select>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+            <table className="table-fixed w-full border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-left text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  <th className="w-[16%] px-3 py-2.5 truncate">
+                    {t('seller_affiliate.direct.colOrder')}
+                  </th>
+                  <th className="w-[22%] px-2 py-2.5 truncate">
+                    {t('seller_affiliate.direct.adminColCreditorDebtor')}
+                  </th>
+                  <th className="w-[16%] px-2 py-2.5 truncate">
+                    {t('seller_affiliate.direct.adminColChannelRef')}
+                  </th>
+                  <th className="w-[14%] px-2 py-2.5 text-right truncate">
+                    {t('seller_affiliate.direct.colAmount')}
+                  </th>
+                  <th className="w-[14%] px-2 py-2.5 truncate">
+                    {t('seller_affiliate.direct.colStatus')}
+                  </th>
+                  <th className="w-[18%] px-3 py-2.5 text-right truncate">
+                    {t('seller_affiliate.direct.colActions')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                {filteredSettlements.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="px-4 py-8 text-center text-slate-500 dark:text-slate-400"
+                    >
+                      {t('seller_affiliate.direct.noSettlements')}
+                    </td>
+                  </tr>
+                ) : (
+                  filteredSettlements.map((s) => {
+                    const stBadge = settlementStatusBadge(s.status);
+                    const upperStatus = String(s.status || '').toUpperCase();
+                    const canVoid =
+                      upperStatus === 'OWED' ||
+                      upperStatus === 'MARKED_PAID' ||
+                      upperStatus === 'DISPUTED';
+                    const isSupplierDirect =
+                      String(s.settlement_mode || '').toUpperCase() === 'SUPPLIER_DIRECT';
+                    const creditorLabel = s.creditor_name || s.creditor_seller_id;
+                    const debtorLabel = s.debtor_name || s.debtor_seller_id;
+
+                    return (
+                      <tr
+                        key={s.id}
+                        className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                      >
+                        <td className="px-3 py-2.5 align-middle">
+                          <div
+                            className="font-mono font-semibold text-slate-900 dark:text-white truncate"
+                            title={s.order_code || s.order_id}
+                          >
+                            {s.order_code || s.order_id}
+                          </div>
+                          <span
+                            className={`inline-flex mt-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold border truncate max-w-full ${
+                              isSupplierDirect
+                                ? 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/25'
+                                : 'bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/25'
+                            }`}
+                            title={
+                              isSupplierDirect
+                                ? t('seller_affiliate.direct.modeSupplierDirect')
+                                : t('seller_affiliate.direct.modeResellerDirect')
+                            }
+                          >
+                            {isSupplierDirect
+                              ? t('seller_affiliate.direct.modeSupplierDirect')
+                              : t('seller_affiliate.direct.modeResellerDirect')}
+                          </span>
+                        </td>
+
+                        <td className="px-2 py-2.5 align-middle">
+                          <div
+                            className="font-semibold text-slate-900 dark:text-white truncate"
+                            title={`${debtorLabel} -> ${creditorLabel}`}
+                          >
+                            {debtorLabel} → {creditorLabel}
+                          </div>
+                          <div
+                            className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5"
+                            title={fmtTime(s.created_at)}
+                          >
+                            {fmtTime(s.created_at)}
+                          </div>
+                        </td>
+
+                        <td className="px-2 py-2.5 align-middle">
+                          <div
+                            className="font-medium text-slate-700 dark:text-slate-200 truncate"
+                            title={s.payment_channel || 'DIRECT'}
+                          >
+                            {s.payment_channel || 'DIRECT'}
+                          </div>
+                          {s.payment_reference && (
+                            <div
+                              className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5"
+                              title={s.payment_reference}
+                            >
+                              {t('seller_affiliate.direct.refLine', {
+                                ref: s.payment_reference,
+                              })}
+                            </div>
+                          )}
+                          {s.payment_note && (
+                            <div
+                              className="text-[10px] text-slate-500 dark:text-slate-400 truncate"
+                              title={s.payment_note}
+                            >
+                              {t('seller_affiliate.direct.noteLine', {
+                                note: s.payment_note,
+                              })}
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="px-2 py-2.5 align-middle text-right">
+                          <div
+                            className="font-bold text-slate-900 dark:text-white truncate"
+                            title={fmtVnd(s.settlement_amount_vnd)}
+                          >
+                            {fmtVnd(s.settlement_amount_vnd)}
+                          </div>
+                          <div
+                            className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5"
+                            title={t('seller_affiliate.direct.grossAmountLine', {
+                              amount: fmtVnd(s.gross_amount_vnd),
+                            })}
+                          >
+                            {t('seller_affiliate.direct.grossAmountLine', {
+                              amount: fmtVnd(s.gross_amount_vnd),
+                            })}
+                          </div>
+                        </td>
+
+                        <td className="px-2 py-2.5 align-middle">
+                          <span
+                            className={`inline-flex px-1.5 py-0.5 rounded-full text-[10px] font-semibold border truncate max-w-full ${stBadge.cls}`}
+                            title={stBadge.label}
+                          >
+                            {stBadge.label}
+                          </span>
+                        </td>
+
+                        <td className="px-3 py-2.5 align-middle text-right">
+                          {canVoid ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setVoidReason('');
+                                setVoidModalItem(s);
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+                            >
+                              <Ban className="w-3 h-3" />
+                              {t('seller_affiliate.direct.adminVoidBtn')}
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* TAB 3: DYNAMIC 7-FIELD POLICY */}
       {activeTab === 'policy' && (
         <form
@@ -1603,121 +2225,142 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
       )}
 
       {/* MODAL: CREATE PARTNERSHIP */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                {t('intershopAffiliate.createModalTitle')}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowCreateModal(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreatePartnership} className="p-4 space-y-3 text-xs">
-              <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
-                {t('intershopAffiliate.createModalSubtitle')}
-              </p>
-
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                  {t('intershopAffiliate.fieldSupplierShop')}
-                </label>
-                <select
-                  required
-                  value={createSupplierId}
-                  onChange={(e) => {
-                    const nextSup = e.target.value;
-                    setCreateSupplierId(nextSup);
-                    if (createResellerId === nextSup) setCreateResellerId('');
-                  }}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
-                >
-                  <option value="">{t('intershopAffiliate.selectShopPlaceholder')}</option>
-                  {sellers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.status})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                  {t('intershopAffiliate.fieldResellerShop')}
-                </label>
-                <select
-                  required
-                  value={createResellerId}
-                  onChange={(e) => setCreateResellerId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
-                >
-                  <option value="">{t('intershopAffiliate.selectShopPlaceholder')}</option>
-                  {sellers
-                    .filter((s) => s.id !== createSupplierId)
-                    .map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} ({s.status})
-                      </option>
-                    ))}
-                </select>
-              </div>
-
-              <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={createAutoApprove}
-                  onChange={(e) => setCreateAutoApprove(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                />
-                <div>
-                  <div className="font-semibold text-slate-800 dark:text-slate-200">
-                    {t('intershopAffiliate.fieldAutoApprove')}
-                  </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    {t('intershopAffiliate.fieldAutoApproveHint')}
-                  </p>
-                </div>
-              </label>
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="px-3 py-1.5 rounded-lg font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
-                >
-                  {t('intershopAffiliate.btnCancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={creatingPair}
-                  className="px-3.5 py-1.5 rounded-lg font-semibold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50 cursor-pointer"
-                >
-                  {t('intershopAffiliate.btnSubmitCreate')}
-                </button>
-              </div>
-            </form>
-          </div>
+      <AccessibleModalShell
+        isOpen={showCreateModal}
+        onClose={() => {
+          if (!creatingPair) setShowCreateModal(false);
+        }}
+        disableDismiss={creatingPair}
+        labelledBy="admin-aff-create-partnership-title"
+        panelClassName="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xl overflow-hidden"
+      >
+        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
+          <h3
+            id="admin-aff-create-partnership-title"
+            className="text-sm font-bold text-slate-900 dark:text-white"
+          >
+            {t('intershopAffiliate.createModalTitle')}
+          </h3>
+          <button
+            type="button"
+            disabled={creatingPair}
+            onClick={() => setShowCreateModal(false)}
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white disabled:opacity-50 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
-      )}
+
+        <form onSubmit={handleCreatePartnership} className="p-4 space-y-3 text-xs">
+          <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
+            {t('intershopAffiliate.createModalSubtitle')}
+          </p>
+
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
+              {t('intershopAffiliate.fieldSupplierShop')}
+            </label>
+            <select
+              required
+              value={createSupplierId}
+              onChange={(e) => {
+                const nextSup = e.target.value;
+                setCreateSupplierId(nextSup);
+                if (createResellerId === nextSup) setCreateResellerId('');
+              }}
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+            >
+              <option value="">{t('intershopAffiliate.selectShopPlaceholder')}</option>
+              {sellers.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.status})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
+              {t('intershopAffiliate.fieldResellerShop')}
+            </label>
+            <select
+              required
+              value={createResellerId}
+              onChange={(e) => setCreateResellerId(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+            >
+              <option value="">{t('intershopAffiliate.selectShopPlaceholder')}</option>
+              {sellers
+                .filter((s) => s.id !== createSupplierId)
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.status})
+                  </option>
+                ))}
+            </select>
+          </div>
+
+          <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={createAutoApprove}
+              onChange={(e) => setCreateAutoApprove(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            />
+            <div>
+              <div className="font-semibold text-slate-800 dark:text-slate-200">
+                {t('intershopAffiliate.fieldAutoApprove')}
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                {t('intershopAffiliate.fieldAutoApproveHint')}
+              </p>
+            </div>
+          </label>
+
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <button
+              type="button"
+              disabled={creatingPair}
+              onClick={() => setShowCreateModal(false)}
+              className="px-3 py-1.5 rounded-lg font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-50 cursor-pointer"
+            >
+              {t('intershopAffiliate.btnCancel')}
+            </button>
+            <button
+              type="submit"
+              disabled={creatingPair}
+              className="px-3.5 py-1.5 rounded-lg font-semibold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50 cursor-pointer"
+            >
+              {t('intershopAffiliate.btnSubmitCreate')}
+            </button>
+          </div>
+        </form>
+      </AccessibleModalShell>
 
       {/* MODAL: EDIT LISTING */}
-      {editingListing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
+      <AccessibleModalShell
+        isOpen={Boolean(editingListing)}
+        onClose={() => {
+          if (!savingListing) setEditingListing(null);
+        }}
+        disableDismiss={savingListing}
+        labelledBy="admin-aff-edit-listing-title"
+        panelClassName="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xl overflow-hidden"
+      >
+        {editingListing && (
+          <>
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate pr-2">
+              <h3
+                id="admin-aff-edit-listing-title"
+                className="text-sm font-bold text-slate-900 dark:text-white truncate pr-2"
+              >
                 {t('intershopAffiliate.editModalTitle')}
               </h3>
               <button
                 type="button"
+                disabled={savingListing}
                 onClick={() => setEditingListing(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white disabled:opacity-50 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1905,8 +2548,9 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
+                  disabled={savingListing}
                   onClick={() => setEditingListing(null)}
-                  className="px-3 py-1.5 rounded-lg font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-50 cursor-pointer"
                 >
                   {t('intershopAffiliate.btnCancel')}
                 </button>
@@ -1919,9 +2563,235 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AccessibleModalShell>
+
+      {/* MODAL: ADMIN VOID SETTLEMENT */}
+      <AccessibleModalShell
+        isOpen={Boolean(voidModalItem)}
+        onClose={() => {
+          if (!voidingSettlement) {
+            setVoidModalItem(null);
+            setVoidReason('');
+          }
+        }}
+        disableDismiss={voidingSettlement}
+        labelledBy="admin-aff-void-settlement-title"
+        panelClassName="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xl overflow-hidden"
+      >
+        {voidModalItem && (
+          <>
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
+              <h3
+                id="admin-aff-void-settlement-title"
+                className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2"
+              >
+                <Scale className="w-4 h-4 text-rose-500" />
+                <span>{t('seller_affiliate.direct.adminVoidModalTitle')}</span>
+              </h3>
+              <button
+                type="button"
+                disabled={voidingSettlement}
+                onClick={() => {
+                  setVoidModalItem(null);
+                  setVoidReason('');
+                }}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white disabled:opacity-50 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSubmitVoidSettlement} className="p-4 space-y-3 text-xs">
+              <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                {t('seller_affiliate.direct.adminVoidModalDesc', {
+                  orderCode: voidModalItem.order_code || voidModalItem.order_id,
+                  amount: fmtVnd(voidModalItem.settlement_amount_vnd),
+                })}
+              </p>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  {t('seller_affiliate.direct.adminVoidReasonLabel')}
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  minLength={3}
+                  value={voidReason}
+                  onChange={(e) => setVoidReason(e.target.value)}
+                  placeholder={t('seller_affiliate.direct.adminVoidReasonPlaceholder')}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  disabled={voidingSettlement}
+                  onClick={() => {
+                    setVoidModalItem(null);
+                    setVoidReason('');
+                  }}
+                  className="px-3 py-1.5 rounded-lg font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-50 cursor-pointer"
+                >
+                  {t('intershopAffiliate.btnCancel')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={voidingSettlement || voidReason.trim().length < 3}
+                  className="px-3.5 py-1.5 rounded-lg font-semibold bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50 cursor-pointer"
+                >
+                  {t('seller_affiliate.direct.adminSubmitVoidBtn')}
+                </button>
+              </div>
+            </form>
+          </>
+        )}
+      </AccessibleModalShell>
+
+      {/* MODAL: ADMIN PAUSE / RESUME SETTLEMENT ON PARTNERSHIP */}
+      <AccessibleModalShell
+        isOpen={Boolean(pausePartnerTarget)}
+        onClose={() => {
+          if (!pausingPartner) setPausePartnerTarget(null);
+        }}
+        disableDismiss={pausingPartner}
+        labelledBy="admin-aff-pause-partner-title"
+        panelClassName="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xl overflow-hidden"
+      >
+        {pausePartnerTarget && (() => {
+          const isPaused =
+            Number(pausePartnerTarget.settlement_paused || 0) === 1 ||
+            Boolean(pausePartnerTarget.settlement_paused);
+          const supName = pausePartnerTarget.supplier_name || pausePartnerTarget.supplier_seller_id;
+          const resName = pausePartnerTarget.reseller_name || pausePartnerTarget.reseller_seller_id;
+          return (
+            <>
+              <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
+                <h3
+                  id="admin-aff-pause-partner-title"
+                  className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2"
+                >
+                  <Power className="w-4 h-4 text-amber-500" />
+                  <span>{t('seller_affiliate.direct.adminPauseModalTitle')}</span>
+                </h3>
+                <button
+                  type="button"
+                  disabled={pausingPartner}
+                  onClick={() => setPausePartnerTarget(null)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white disabled:opacity-50 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-4 space-y-4 text-xs">
+                <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {isPaused
+                    ? t('seller_affiliate.direct.adminResumeConfirm', {
+                        supplier: supName,
+                        reseller: resName,
+                      })
+                    : t('seller_affiliate.direct.adminPauseConfirm', {
+                        supplier: supName,
+                        reseller: resName,
+                      })}
+                </p>
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <button
+                    type="button"
+                    disabled={pausingPartner}
+                    onClick={() => setPausePartnerTarget(null)}
+                    className="px-3 py-1.5 rounded-lg font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-50 cursor-pointer"
+                  >
+                    {t('intershopAffiliate.btnCancel')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={pausingPartner}
+                    onClick={handleConfirmTogglePausePartner}
+                    className={`px-3.5 py-1.5 rounded-lg font-semibold text-white disabled:opacity-50 cursor-pointer ${
+                      isPaused
+                        ? 'bg-emerald-600 hover:bg-emerald-700'
+                        : 'bg-amber-600 hover:bg-amber-700'
+                    }`}
+                  >
+                    {isPaused
+                      ? t('seller_affiliate.direct.adminResumeSettlementBtn')
+                      : t('seller_affiliate.direct.adminPauseSettlementBtn')}
+                  </button>
+                </div>
+              </div>
+            </>
+          );
+        })()}
+      </AccessibleModalShell>
+
+      {/* MODAL: ADMIN ACTION CONFIRMATION (REVOKE / SUSPEND / REJECT) */}
+      <AccessibleModalShell
+        isOpen={Boolean(pendingConfirmAction)}
+        onClose={() => {
+          if (!confirmBusy) setPendingConfirmAction(null);
+        }}
+        disableDismiss={confirmBusy}
+        labelledBy="admin-aff-confirm-action-title"
+        panelClassName="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xl overflow-hidden"
+      >
+        {pendingConfirmAction && (
+          <>
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
+              <h3
+                id="admin-aff-confirm-action-title"
+                className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2"
+              >
+                <AlertTriangle className="w-4 h-4 text-rose-500" />
+                <span>{t('seller_affiliate.direct.confirmActionTitle')}</span>
+              </h3>
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={() => setPendingConfirmAction(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white disabled:opacity-50 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-4 text-xs">
+              <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                {pendingConfirmAction.message}
+              </p>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  disabled={confirmBusy}
+                  onClick={() => setPendingConfirmAction(null)}
+                  className="px-3 py-1.5 rounded-lg font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-50 cursor-pointer"
+                >
+                  {t('intershopAffiliate.btnCancel')}
+                </button>
+                <button
+                  type="button"
+                  disabled={confirmBusy}
+                  onClick={async () => {
+                    setConfirmBusy(true);
+                    try {
+                      await pendingConfirmAction.onConfirm();
+                      setPendingConfirmAction(null);
+                    } finally {
+                      setConfirmBusy(false);
+                    }
+                  }}
+                  className={`px-3.5 py-1.5 rounded-lg font-semibold text-white disabled:opacity-50 cursor-pointer ${
+                    pendingConfirmAction.danger
+                      ? 'bg-rose-600 hover:bg-rose-700'
+                      : 'bg-indigo-600 hover:bg-indigo-700'
+                  }`}
+                >
+                  {t('seller_affiliate.direct.confirmActionBtn')}
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </AccessibleModalShell>
     </div>
   );
 };

@@ -1,12 +1,17 @@
 import { verifyMemberAuth } from '../../services/mission_service';
 import { logAdminAudit, checkAndExpireSellerOrdersD1 } from '../../services/d1_service';
 import {
+  assertAffiliateOperational,
   getEffectiveDirectSepayFeePct,
   getMarketplaceConfig,
   generateVietQrPayload,
   readPlatformWalletEnabledStrict,
 } from '../../services/marketplace_service';
-import { calculate3WaySplit } from '../../services/seller_affiliate_service';
+import {
+  AffiliateSettlementMode,
+  calculate3WaySplit,
+  computeDirectAffiliateSplit,
+} from '../../services/seller_affiliate_service';
 import {
   SellerSepayConfigRow,
   ensureSellerSepaySchema,
@@ -94,6 +99,18 @@ async function ensureSellerOrdersShippingColumns(db: D1Database): Promise<void> 
       }
       if (!cols.has('buyer_note')) {
         await db.prepare('ALTER TABLE seller_orders ADD COLUMN buyer_note TEXT DEFAULT NULL').run().catch(() => {});
+      }
+      if (!cols.has('gateway_payee_seller_id')) {
+        await db.prepare('ALTER TABLE seller_orders ADD COLUMN gateway_payee_seller_id TEXT DEFAULT NULL').run().catch(() => {});
+      }
+      if (!cols.has('affiliate_settlement_mode')) {
+        await db.prepare('ALTER TABLE seller_orders ADD COLUMN affiliate_settlement_mode TEXT DEFAULT NULL').run().catch(() => {});
+      }
+      if (!cols.has('affiliate_credit_reserved_vnd')) {
+        await db.prepare('ALTER TABLE seller_orders ADD COLUMN affiliate_credit_reserved_vnd INTEGER NOT NULL DEFAULT 0').run().catch(() => {});
+      }
+      if (!cols.has('affiliate_partnership_id')) {
+        await db.prepare('ALTER TABLE seller_orders ADD COLUMN affiliate_partnership_id TEXT DEFAULT NULL').run().catch(() => {});
       }
       _checkedSellerOrdersDbSet.add(db);
     }
@@ -445,11 +462,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
 
-      const { sepayCfg, momoCfg, cryptoCfg, alipayCfg, ownerBal, shopGroupCode } = await loadSellerSepayAndOwner(
-        product.seller_id,
-        product.owner_member_id
-      );
-
       // Kiểm tra sản phẩm bán lại Liên Shop (Affiliate)
       const isAffiliate = product.is_affiliate === 1 && Boolean(product.origin_product_id);
       const sourceProductId = isAffiliate ? product.origin_product_id : product.id;
@@ -468,19 +480,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       } | null = null;
       let origProd: any = null;
       let affiliateWholesaleNeeded = 0;
+      let affDirectMode = false;
+      let affiliatePartnershipId: string | null = null;
+      let affiliateSettlementMode: AffiliateSettlementMode | null = null;
+      let gatewayPayeeSellerId: string = product.seller_id;
+      let gatewayPayeeSellerName: string = product.seller_name;
+      let gatewayPayeeOwnerMemberId: string = product.owner_member_id;
+      let affiliateCreditReservedVnd = 0;
+      let affWholesalePriceVnd = 0;
+      let affCommissionPct = 0;
+      let affCreditLimitVnd = 0;
+      let affOpenDebtVnd = 0;
 
       if (isAffiliate) {
-        if (!walletEnabled) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              code: 'AFFILIATE_REQUIRES_PLATFORM_WALLET',
-              error: `Sản phẩm "${product.name}" thuộc luồng bán lại liên shop, yêu cầu Ví Sàn đang hoạt động.`,
-              error_en: 'Inter-shop affiliate checkout requires the platform wallet to be enabled.',
-            }),
-            { status: 400, headers: CORS_HEADERS }
-          );
+        const affOp = await assertAffiliateOperational(env.DB, CORS_HEADERS);
+        if (!affOp.allowed) {
+          return affOp.response;
         }
+        affDirectMode = !affOp.walletEnabled && affOp.directEnabled;
         if (!config.affiliate_enabled) {
           return new Response(
             JSON.stringify({
@@ -493,7 +510,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         }
 
         origProd = await env.DB.prepare(
-          'SELECT id, seller_id, price_core, resell_enabled, resell_discount_pct, resell_commission_pct, resell_map_price, product_type, stock_quantity, deleted_at, status, COALESCE(is_paused, 0) as is_paused FROM seller_products WHERE id = ? LIMIT 1'
+          'SELECT id, seller_id, price_core, resell_enabled, resell_discount_pct, resell_commission_pct, resell_map_price, product_type, stock_quantity, deleted_at, status, COALESCE(is_paused, 0) as is_paused, COALESCE(is_affiliate, 0) as is_affiliate, origin_product_id FROM seller_products WHERE id = ? LIMIT 1'
         )
           .bind(product.origin_product_id)
           .first<any>();
@@ -513,6 +530,28 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         ) {
           return new Response(
             JSON.stringify({ success: false, error: `Sản phẩm "${product.name}" đã ngừng bán lại từ Nhà Cung Cấp.`, code: 'SUPPLIER_DISABLED' }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
+
+        if (Number(origProd.is_affiliate || 0) === 1 || origProd.origin_product_id) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: `Sản phẩm "${product.name}" vi phạm quy tắc bán lại 1 tầng.`,
+              code: 'MULTI_TIER_RESELL_FORBIDDEN',
+            }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
+
+        if (origProd.seller_id === product.seller_id) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: `Không thể tự bán lại sản phẩm của chính gian hàng "${product.seller_name}".`,
+              code: 'SELF_PARTNERSHIP_FORBIDDEN',
+            }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
@@ -565,11 +604,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           );
         }
 
-        const partnership = await env.DB.prepare(
-          'SELECT status FROM seller_affiliate_partnerships WHERE id = ? LIMIT 1'
-        )
+        const partnership = await env.DB.prepare(`
+          SELECT id, status,
+                 COALESCE(settlement_mode, 'SUPPLIER_DIRECT') AS settlement_mode,
+                 COALESCE(reseller_credit_limit_vnd, 0) AS reseller_credit_limit_vnd,
+                 COALESCE(open_reseller_debt_vnd, 0) AS open_reseller_debt_vnd,
+                 COALESCE(settlement_paused, 0) AS settlement_paused
+          FROM seller_affiliate_partnerships
+          WHERE id = ? LIMIT 1
+        `)
           .bind(listing.partnership_id)
-          .first<{ status: string }>();
+          .first<any>();
 
         if (!partnership || partnership.status !== 'APPROVED') {
           return new Response(
@@ -579,6 +624,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               code: 'PARTNERSHIP_NOT_APPROVED',
             }),
             { status: 400, headers: CORS_HEADERS }
+          );
+        }
+
+        affiliatePartnershipId = String(partnership.id || listing.partnership_id || '');
+        if (affDirectMode && Number(partnership.settlement_paused || 0) === 1) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'AFFILIATE_SETTLEMENT_PAUSED',
+              error: `Liên kết bán lại cho sản phẩm "${product.name}" đang tạm dừng đối soát công nợ trực tiếp.`,
+              error_en: 'Direct affiliate settlement is currently paused for this partnership.',
+            }),
+            { status: 409, headers: CORS_HEADERS }
           );
         }
 
@@ -595,55 +653,127 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         };
         const split = calculate3WaySplit({
           ...affCalcInput,
-          // DIRECT_SEPAY uses configurable direct_sepay_fee_pct (default 0%)
-          digitalFeePct: config.direct_sepay_fee_pct,
-          physicalFeePct: config.direct_sepay_fee_pct,
+          // Direct settlement mode uses 0% fee; legacy wallet mode uses direct_sepay_fee_pct
+          digitalFeePct: affDirectMode ? 0 : config.direct_sepay_fee_pct,
+          physicalFeePct: affDirectMode ? 0 : config.direct_sepay_fee_pct,
         });
 
-        if (config.affiliate_auto_pause_on_loss && (split.resellerPayout < 0 || split.sellingPrice < Number(origProd.price_core))) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: `Sản phẩm "${product.name}" bị tạm khóa chống lỗ do giá bán thấp hơn giá gốc NCC.`,
-              code: 'ANTI_LOSS_PAUSED',
-            }),
-            { status: 400, headers: CORS_HEADERS }
-          );
-        }
+        if (affDirectMode) {
+          const baseOriginPrice = Number(origProd.price_core) || 0;
+          const discPct = Math.min(100, Math.max(0, Number(origProd.resell_discount_pct) || 0));
+          affCommissionPct = Math.min(100, Math.max(0, Number(origProd.resell_commission_pct) || 0));
+          affWholesalePriceVnd = Math.max(0, Math.round(baseOriginPrice * (1 - discPct / 100)));
 
-        affiliateWholesaleNeeded = Math.max(0, Math.round(Number(split.supplierPayout || 0)));
-        affiliateBreakdownJson = JSON.stringify(split);
-        (product as any).__liveAffiliateSellingPrice = split.sellingPrice;
+          const directSplit = computeDirectAffiliateSplit({
+            sellingPriceVnd: split.sellingPrice,
+            wholesalePriceVnd: affWholesalePriceVnd,
+            commissionRatePct: affCommissionPct,
+            platformWalletEnabled: false,
+            platformFeePct: 0,
+          });
+
+          if (
+            config.affiliate_auto_pause_on_loss &&
+            (directSplit.resellerPayoutVnd < 0 || directSplit.sellingPriceVnd < affWholesalePriceVnd)
+          ) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: `Sản phẩm "${product.name}" bị tạm khóa chống lỗ do giá bán thấp hơn giá sỉ NCC.`,
+                code: 'ANTI_LOSS_PAUSED',
+              }),
+              { status: 400, headers: CORS_HEADERS }
+            );
+          }
+
+          affiliateSettlementMode =
+            String(partnership.settlement_mode || 'SUPPLIER_DIRECT').toUpperCase() === 'RESELLER_DIRECT'
+              ? 'RESELLER_DIRECT'
+              : 'SUPPLIER_DIRECT';
+          affCreditLimitVnd = Number(partnership.reseller_credit_limit_vnd || 0);
+          affOpenDebtVnd = Number(partnership.open_reseller_debt_vnd || 0);
+
+          if (affiliateSettlementMode === 'RESELLER_DIRECT') {
+            gatewayPayeeSellerId = product.seller_id;
+            gatewayPayeeSellerName = product.seller_name;
+            gatewayPayeeOwnerMemberId = product.owner_member_id;
+            affiliateCreditReservedVnd = Math.max(0, Math.round(Number(directSplit.supplierPayoutVnd || 0)));
+          } else {
+            gatewayPayeeSellerId = supplierSeller.id;
+            gatewayPayeeSellerName = supplierSeller.name;
+            gatewayPayeeOwnerMemberId = supplierSeller.owner_member_id;
+            affiliateCreditReservedVnd = 0;
+          }
+
+          affiliateWholesaleNeeded = 0;
+          affiliateBreakdownJson = JSON.stringify({
+            ...directSplit,
+            partnership_id: affiliatePartnershipId,
+            settlement_mode: affiliateSettlementMode,
+          });
+          (product as any).__liveAffiliateSellingPrice = directSplit.sellingPriceVnd;
+        } else {
+          if (config.affiliate_auto_pause_on_loss && (split.resellerPayout < 0 || split.sellingPrice < Number(origProd.price_core))) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: `Sản phẩm "${product.name}" bị tạm khóa chống lỗ do giá bán thấp hơn giá gốc NCC.`,
+                code: 'ANTI_LOSS_PAUSED',
+              }),
+              { status: 400, headers: CORS_HEADERS }
+            );
+          }
+
+          affiliateWholesaleNeeded = Math.max(0, Math.round(Number(split.supplierPayout || 0)));
+          affiliateBreakdownJson = JSON.stringify({
+            ...split,
+            partnership_id: affiliatePartnershipId,
+          });
+          (product as any).__liveAffiliateSellingPrice = split.sellingPrice;
+        }
       }
 
-      // Kiểm tra điều kiện sinh QR SePay, MoMo, Crypto & Alipay trực tiếp riêng của đúng Gian hàng này
+      const { sepayCfg, momoCfg, cryptoCfg, alipayCfg, ownerBal, shopGroupCode } = await loadSellerSepayAndOwner(
+        gatewayPayeeSellerId,
+        gatewayPayeeOwnerMemberId
+      );
+
+      // Kiểm tra điều kiện sinh QR SePay, MoMo, Crypto & Alipay trực tiếp riêng của người nhận tiền (payeeSellerId)
       const eligibility = evaluateSellerQrEligibility({
         sepayConfig: sepayCfg,
         marketplaceConfig: config,
         isAffiliate,
-        wholesaleNeededCore: affiliateWholesaleNeeded,
-        sellerOwnerCoreBalance: ownerBal,
+        wholesaleNeededCore: isAffiliate && affDirectMode ? 0 : affiliateWholesaleNeeded,
+        sellerOwnerCoreBalance: isAffiliate && affDirectMode ? 0 : ownerBal,
+        skipCoreWholesaleCheck: isAffiliate && affDirectMode,
+        directSettlementMode: affiliateSettlementMode,
       });
       const momoEligibility = evaluateSellerMomoEligibility({
         momoConfig: momoCfg,
         marketplaceConfig: config,
         isAffiliate,
-        wholesaleNeededCore: affiliateWholesaleNeeded,
-        sellerOwnerCoreBalance: ownerBal,
+        wholesaleNeededCore: isAffiliate && affDirectMode ? 0 : affiliateWholesaleNeeded,
+        sellerOwnerCoreBalance: isAffiliate && affDirectMode ? 0 : ownerBal,
+        skipCoreWholesaleCheck: isAffiliate && affDirectMode,
+        directSettlementMode: affiliateSettlementMode,
       });
       const cryptoEligibility = evaluateSellerCryptoEligibility({
         cryptoConfig: cryptoCfg,
         marketplaceConfig: config,
         isAffiliate,
-        wholesaleNeededCore: affiliateWholesaleNeeded,
-        sellerOwnerCoreBalance: ownerBal,
+        wholesaleNeededCore: isAffiliate && affDirectMode ? 0 : affiliateWholesaleNeeded,
+        sellerOwnerCoreBalance: isAffiliate && affDirectMode ? 0 : ownerBal,
+        skipCoreWholesaleCheck: isAffiliate && affDirectMode,
+        directSettlementMode: affiliateSettlementMode,
       });
       const alipayEligibility = evaluateSellerAlipayEligibility({
         alipayConfig: alipayCfg,
         marketplaceConfig: config,
         isAffiliate,
-        wholesaleNeededCore: affiliateWholesaleNeeded,
-        sellerOwnerCoreBalance: ownerBal,
+        wholesaleNeededCore: isAffiliate && affDirectMode ? 0 : affiliateWholesaleNeeded,
+        sellerOwnerCoreBalance: isAffiliate && affDirectMode ? 0 : ownerBal,
+        skipCoreWholesaleCheck: isAffiliate && affDirectMode,
+        directSettlementMode: affiliateSettlementMode,
       });
 
       const qrAllowedForItem = eligibility.eligible;
@@ -710,7 +840,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         (preferAlipay || (!explicitNonSepayDirect && !walletEnabled && alipayAllowedForItem));
       const willUseDirectMomo = routeToDirectMomo;
       const affiliateWholesaleToReserve =
-        (willUseDirectSepay || willUseDirectMomo || routeToDirectCrypto || routeToDirectAlipay) && isAffiliate
+        (willUseDirectSepay || willUseDirectMomo || routeToDirectCrypto || routeToDirectAlipay) &&
+        isAffiliate &&
+        !affDirectMode
           ? willUseDirectSepay
             ? eligibility.wholesaleReserveCore
             : affiliateWholesaleNeeded
@@ -879,7 +1011,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         is_affiliate_order: isAffiliate ? 1 : 0,
         affiliate_breakdown: affiliateBreakdownJson,
         _affCalcInput: affCalcInput,
+        _affDirectMode: isAffiliate && affDirectMode,
+        _affWholesalePriceVnd: affWholesalePriceVnd,
+        _affCommissionPct: affCommissionPct,
+        _affCreditLimitVnd: affCreditLimitVnd,
+        _affOpenDebtVnd: affOpenDebtVnd,
         supplier_seller_id: supplierSellerId,
+        affiliate_partnership_id: affiliatePartnershipId,
+        gateway_payee_seller_id: isAffiliate && affDirectMode ? gatewayPayeeSellerId : null,
+        payee_seller_name: isAffiliate && affDirectMode ? gatewayPayeeSellerName : product.seller_name,
+        affiliate_settlement_mode: isAffiliate && affDirectMode ? affiliateSettlementMode : null,
+        affiliate_credit_reserved_vnd: isAffiliate && affDirectMode ? affiliateCreditReservedVnd : 0,
         affiliate_wholesale_reserved_core: affiliateWholesaleToReserve,
         shop_category: product.shop_category || product.game_slug || '',
         gross_price_core: grossPriceCore,
@@ -1241,12 +1383,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const forceCoreChannel = walletEnabled && (paymentPreference === 'CORE' || Boolean(appliedPlatformVoucher));
 
-    // 4. Gom nhóm QR / MoMo / Crypto / Alipay theo từng Gian hàng (1 shop = 1 mã tổng hợp toàn bộ món hợp lệ của shop đó)
+    // 4. Gom nhóm QR / MoMo / Crypto / Alipay theo từng Người nhận thanh toán (COALESCE(gateway_payee_seller_id, seller_id))
     const shopGroupsMap = new Map<string, any>();
     for (const co of childOrdersToInsert) {
-      if (!shopGroupsMap.has(co.seller_id)) {
-        const cCfg = sellerCryptoCache.get(co.seller_id) || null;
-        const aCfg = sellerAlipayCache.get(co.seller_id) || null;
+      const payeeKey = String(co.gateway_payee_seller_id || co.seller_id);
+      if (!shopGroupsMap.has(payeeKey)) {
+        const cCfg = sellerCryptoCache.get(payeeKey) || null;
+        const aCfg = sellerAlipayCache.get(payeeKey) || null;
         const cryptoMinUsd = getCryptoMinOrderUsd(cCfg);
         const cryptoMinVnd = Math.ceil(cryptoMinUsd * fxRates.vnd_per_usd);
         const alipayMode = aCfg ? normalizeAlipayProviderMode(aCfg.provider_mode) : 'STRIPE_ALIPAY';
@@ -1259,9 +1402,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             ? Math.ceil(1 * fxRates.vnd_per_usd)
             : Math.ceil(alipayMinCny * fxRates.vnd_per_cny);
 
-        shopGroupsMap.set(co.seller_id, {
+        shopGroupsMap.set(payeeKey, {
           seller_id: co.seller_id,
           seller_name: co.seller_name,
+          display_seller_name: co.seller_name,
+          payee_seller_id: payeeKey,
+          payee_seller_name: co.payee_seller_name || co.seller_name,
+          affiliate_settlement_mode: co.affiliate_settlement_mode || null,
+          _displayNames: new Set<string>(co.seller_name ? [String(co.seller_name)] : []),
           shop_qr_group_code: co.shop_qr_group_code,
           gross_amount: 0,
           shop_discount_core: 0,
@@ -1307,7 +1455,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           order_ids: [] as string[],
         });
       }
-      const grp = shopGroupsMap.get(co.seller_id);
+      const grp = shopGroupsMap.get(payeeKey);
+      if (co.seller_name) grp._displayNames.add(String(co.seller_name));
+      grp.display_seller_name = Array.from(grp._displayNames).join(' + ') || grp.seller_name;
+      if (!grp.affiliate_settlement_mode && co.affiliate_settlement_mode) {
+        grp.affiliate_settlement_mode = co.affiliate_settlement_mode;
+      }
       grp.gross_amount += Number(co.gross_price_core || co.price_core || 0);
       grp.shop_discount_core += Number(co.discount_core || 0);
       if (!grp.applied_shop_voucher && co.voucher_code) grp.applied_shop_voucher = co.voucher_code;
@@ -1333,6 +1486,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     // Nếu 1 gian hàng có ít nhất 1 món không đủ điều kiện QR (VD: Affiliate thiếu vốn sỉ), đồng bộ cờ trên cả nhóm
     for (const grp of shopGroupsMap.values()) {
+      delete grp._displayNames;
       if (grp.qr_allowed && grp.bank_name && grp.account_number && grp.qr_content) {
         grp.qr_payload = generateVietQrPayload({
           bankName: grp.bank_name,
@@ -1363,7 +1517,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'SELLER_DIRECT_GATEWAY_REQUIRED',
-            error: `Gian hàng "${missingDirectGroup.seller_name || missingDirectGroup.seller_id}" chưa đủ điều kiện thanh toán trực tiếp qua VietQR, MoMo, Crypto hoặc Alipay (Ví Sàn đang tạm tắt).`,
+            error: `Gian hàng "${missingDirectGroup.payee_seller_name || missingDirectGroup.seller_name || missingDirectGroup.seller_id}" chưa đủ điều kiện thanh toán trực tiếp qua VietQR, MoMo, Crypto hoặc Alipay (Ví Sàn đang tạm tắt).`,
             error_en: 'Seller direct VietQR, MoMo, Crypto, or Alipay gateway is required while platform wallet is disabled.',
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -1373,7 +1527,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     // Gán qr_payload & kênh mặc định tương ứng cho từng child_order
     for (const co of childOrdersToInsert) {
-      const grp = shopGroupsMap.get(co.seller_id);
+      const grp = shopGroupsMap.get(String(co.gateway_payee_seller_id || co.seller_id));
       const preferMomoGrp = paymentPreference === 'MOMO' && Boolean(grp?.momo_allowed);
       const preferCryptoGrp = paymentPreference === 'CRYPTO' && Boolean(grp?.crypto_allowed);
       const preferAlipayGrp = paymentPreference === 'ALIPAY' && Boolean(grp?.alipay_allowed);
@@ -1422,27 +1576,86 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         }
       }
       if (co.is_affiliate_order === 1 && co._affCalcInput) {
-        const finalCh = String(co.payment_channel || 'CORE').toUpperCase();
-        const effDigFee =
-          finalCh === 'DIRECT_SEPAY'
-            ? getEffectiveDirectSepayFeePct(config)
-            : finalCh === 'DIRECT_MOMO' || finalCh === 'DIRECT_CRYPTO' || finalCh === 'DIRECT_ALIPAY'
-              ? Number((config as any).direct_momo_fee_pct ?? 0)
-              : config.affiliate_digital_fee_pct;
-        const effPhyFee =
-          finalCh === 'DIRECT_SEPAY'
-            ? config.direct_sepay_fee_pct
-            : finalCh === 'DIRECT_MOMO' || finalCh === 'DIRECT_CRYPTO' || finalCh === 'DIRECT_ALIPAY'
-              ? Number((config as any).direct_momo_fee_pct ?? 0)
-              : config.affiliate_physical_fee_pct;
-        const updatedSplit = calculate3WaySplit({
-          ...co._affCalcInput,
-          shippingFee: Number(co.shipping_fee_allocated || 0),
-          digitalFeePct: effDigFee,
-          physicalFeePct: effPhyFee,
-        });
-        co.affiliate_breakdown = JSON.stringify(updatedSplit);
+        if (co._affDirectMode) {
+          const shipFee = Number(co.shipping_fee_allocated || 0);
+          const directSplit = computeDirectAffiliateSplit({
+            sellingPriceVnd: Number(co.unit_price_before_ship_core ?? co.price_core ?? 0),
+            wholesalePriceVnd: Number(co._affWholesalePriceVnd || 0),
+            commissionRatePct: Number(co._affCommissionPct || 0),
+            platformWalletEnabled: false,
+            platformFeePct: 0,
+          });
+          const supplierTotalWithShip = Math.max(0, Math.round(Number(directSplit.supplierPayoutVnd || 0) + shipFee));
+          co.affiliate_breakdown = JSON.stringify({
+            ...directSplit,
+            supplierPayout: supplierTotalWithShip,
+            supplierPayoutVnd: supplierTotalWithShip,
+            shippingFee: shipFee,
+            partnership_id: co.affiliate_partnership_id,
+            settlement_mode: co.affiliate_settlement_mode,
+          });
+          if (co.affiliate_settlement_mode === 'RESELLER_DIRECT') {
+            co.affiliate_credit_reserved_vnd = supplierTotalWithShip;
+          }
+        } else {
+          const finalCh = String(co.payment_channel || 'CORE').toUpperCase();
+          const effDigFee =
+            finalCh === 'DIRECT_SEPAY'
+              ? getEffectiveDirectSepayFeePct(config)
+              : finalCh === 'DIRECT_MOMO' || finalCh === 'DIRECT_CRYPTO' || finalCh === 'DIRECT_ALIPAY'
+                ? Number((config as any).direct_momo_fee_pct ?? 0)
+                : config.affiliate_digital_fee_pct;
+          const effPhyFee =
+            finalCh === 'DIRECT_SEPAY'
+              ? config.direct_sepay_fee_pct
+              : finalCh === 'DIRECT_MOMO' || finalCh === 'DIRECT_CRYPTO' || finalCh === 'DIRECT_ALIPAY'
+                ? Number((config as any).direct_momo_fee_pct ?? 0)
+                : config.affiliate_physical_fee_pct;
+          const updatedSplit = calculate3WaySplit({
+            ...co._affCalcInput,
+            shippingFee: Number(co.shipping_fee_allocated || 0),
+            digitalFeePct: effDigFee,
+            physicalFeePct: effPhyFee,
+          });
+          co.affiliate_breakdown = JSON.stringify({
+            ...updatedSplit,
+            partnership_id: co.affiliate_partnership_id,
+          });
+        }
         delete co._affCalcInput;
+      }
+    }
+
+    // Tổng hợp hạn mức công nợ cần khóa tạm cho các đơn RESELLER_DIRECT trước Pha 1
+    const creditReserveByPartnership = new Map<string, { amount: number; limit: number; openDebt: number }>();
+    for (const co of childOrdersToInsert) {
+      if (
+        co._affDirectMode &&
+        co.affiliate_settlement_mode === 'RESELLER_DIRECT' &&
+        co.affiliate_partnership_id &&
+        Number(co.affiliate_credit_reserved_vnd || 0) > 0
+      ) {
+        const pid = String(co.affiliate_partnership_id);
+        const prev = creditReserveByPartnership.get(pid) || {
+          amount: 0,
+          limit: Number(co._affCreditLimitVnd || 0),
+          openDebt: Number(co._affOpenDebtVnd || 0),
+        };
+        prev.amount += Number(co.affiliate_credit_reserved_vnd || 0);
+        creditReserveByPartnership.set(pid, prev);
+      }
+    }
+    for (const [, info] of creditReserveByPartnership.entries()) {
+      if (info.openDebt + info.amount > info.limit) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'AFFILIATE_RESELLER_CREDIT_LIMIT_EXCEEDED',
+            error: 'Gian hàng bán lại đã vượt hạn mức công nợ được cấp cho luồng Reseller Direct.',
+            error_en: 'Reseller credit limit exceeded for RESELLER_DIRECT affiliate settlement.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
       }
     }
 
@@ -1647,6 +1860,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       ),
     ];
 
+    for (const [partnershipId, info] of creditReserveByPartnership.entries()) {
+      batchStatements.push(
+        env.DB.prepare(`
+          UPDATE seller_affiliate_partnerships
+          SET open_reseller_debt_vnd = open_reseller_debt_vnd + ?,
+              updated_at = datetime('now')
+          WHERE id = ?
+            AND status = 'APPROVED'
+            AND settlement_mode = 'RESELLER_DIRECT'
+            AND COALESCE(settlement_paused, 0) = 0
+            AND open_reseller_debt_vnd + ? <= reseller_credit_limit_vnd
+        `).bind(info.amount, partnershipId, info.amount),
+        env.DB.prepare(`
+          SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_affiliate_credit_invariant') END
+        `)
+      );
+    }
+
     for (const co of childOrdersToInsert) {
       if (validatedBundle) {
         batchStatements.push(
@@ -1656,10 +1887,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               seller_id, product_id, product_name, game_slug, code_id,
               price_core, payment_method, payment_channel, shop_qr_group_code, product_type, status, expires_at, created_at, updated_at,
               is_affiliate_order, affiliate_breakdown, supplier_seller_id, affiliate_wholesale_reserved_core,
+              affiliate_partnership_id, gateway_payee_seller_id, affiliate_settlement_mode, affiliate_credit_reserved_vnd,
               discount_core, voucher_code, platform_voucher_code, platform_discount_core,
               bundle_campaign_id, bundle_quote_id,
               shipping_address, shipping_carrier, fulfillment_note, buyer_note, selected_variant_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).bind(
             co.id,
             co.order_code,
@@ -1684,6 +1916,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             co.affiliate_breakdown || null,
             co.supplier_seller_id || null,
             co.affiliate_wholesale_reserved_core || 0,
+            co.affiliate_partnership_id || null,
+            co.gateway_payee_seller_id || null,
+            co.affiliate_settlement_mode || null,
+            co.affiliate_credit_reserved_vnd || 0,
             co.discount_core || 0,
             co.voucher_code || null,
             co.platform_voucher_code || null,
@@ -1705,9 +1941,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               seller_id, product_id, product_name, game_slug, code_id,
               price_core, payment_method, payment_channel, shop_qr_group_code, product_type, status, expires_at, created_at, updated_at,
               is_affiliate_order, affiliate_breakdown, supplier_seller_id, affiliate_wholesale_reserved_core,
+              affiliate_partnership_id, gateway_payee_seller_id, affiliate_settlement_mode, affiliate_credit_reserved_vnd,
               discount_core, voucher_code, platform_voucher_code, platform_discount_core,
               shipping_address, shipping_carrier, fulfillment_note, buyer_note, selected_variant_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).bind(
             co.id,
             co.order_code,
@@ -1732,6 +1969,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             co.affiliate_breakdown || null,
             co.supplier_seller_id || null,
             co.affiliate_wholesale_reserved_core || 0,
+            co.affiliate_partnership_id || null,
+            co.gateway_payee_seller_id || null,
+            co.affiliate_settlement_mode || null,
+            co.affiliate_credit_reserved_vnd || 0,
             co.discount_core || 0,
             co.voucher_code || null,
             co.platform_voucher_code || null,
@@ -1822,6 +2063,32 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     } catch (batchErr: any) {
       await releaseSellerVoucherRedemptionsByOrder(env.DB, parentOrderId);
       await rollbackReservedItems();
+      if (
+        creditReserveByPartnership.size > 0 &&
+        /malformed JSON|bad_affiliate_credit_invariant/i.test(String(batchErr?.message || ''))
+      ) {
+        const firstPid = Array.from(creditReserveByPartnership.keys())[0];
+        const pRow = await env.DB.prepare(
+          'SELECT status, settlement_mode, COALESCE(settlement_paused, 0) AS settlement_paused FROM seller_affiliate_partnerships WHERE id = ? LIMIT 1'
+        )
+          .bind(firstPid)
+          .first<any>()
+          .catch(() => null);
+        const isPaused = Number(pRow?.settlement_paused || 0) === 1;
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: isPaused ? 'AFFILIATE_SETTLEMENT_PAUSED' : 'AFFILIATE_RESELLER_CREDIT_LIMIT_EXCEEDED',
+            error: isPaused
+              ? 'Liên kết bán lại vừa tạm dừng đối soát công nợ. Toàn bộ giữ mã đã được giải phóng.'
+              : 'Gian hàng bán lại đã vượt hạn mức công nợ được cấp cho luồng Reseller Direct. Toàn bộ giữ mã đã được giải phóng.',
+            error_en: isPaused
+              ? 'Direct affiliate settlement was paused; all reservations released.'
+              : 'Reseller credit limit exceeded for RESELLER_DIRECT settlement; all reservations released.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
       if (validatedBundle && /not null|constraint|check/i.test(String(batchErr?.message || ''))) {
         const flagRow = await env.DB.prepare("SELECT json_extract(value, '$.enabled') AS en FROM system_settings WHERE key = 'digital_feature.pick_bundle' LIMIT 1")
           .first<{ en?: number | boolean }>()
@@ -1970,6 +2237,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           order_code: co.order_code,
           seller_id: co.seller_id,
           seller_name: co.seller_name,
+          payee_seller_id: co.gateway_payee_seller_id || co.seller_id,
+          payee_seller_name: co.payee_seller_name || co.seller_name,
+          gateway_payee_seller_id: co.gateway_payee_seller_id || null,
+          affiliate_settlement_mode: co.affiliate_settlement_mode || null,
+          affiliate_partnership_id: co.affiliate_partnership_id || null,
+          affiliate_credit_reserved_vnd: co.affiliate_credit_reserved_vnd || 0,
           product_id: co.product_id,
           product_name: co.product_name,
           product_type: co.product_type,

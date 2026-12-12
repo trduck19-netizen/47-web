@@ -355,6 +355,8 @@ export interface MarketplaceConfig {
   auto_approve_seller_target_status: 'TRIAL' | 'ACTIVE';
   // Kill-switch Ví Sàn (Core Wallet — mặc định TẮT Fail-Closed)
   platform_wallet_enabled: boolean;
+  // Đối soát Liên Shop Trực Tiếp 0% phí Sàn (mặc định BẬT khi Ví Sàn tắt)
+  affiliate_direct_settlement_enabled?: boolean;
 }
 
 export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
@@ -413,6 +415,7 @@ export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
   auto_approve_seller_enabled: false,
   auto_approve_seller_target_status: 'TRIAL',
   platform_wallet_enabled: false,
+  affiliate_direct_settlement_enabled: true,
 };
 
 // Interface các thực thể Giai đoạn 2
@@ -665,6 +668,10 @@ function normalizeMarketplaceConfigObject(parsed: any): MarketplaceConfig {
         ? 'ACTIVE'
         : 'TRIAL',
     platform_wallet_enabled: parsed.platform_wallet_enabled === true,
+    affiliate_direct_settlement_enabled:
+      typeof parsed.affiliate_direct_settlement_enabled === 'boolean'
+        ? parsed.affiliate_direct_settlement_enabled
+        : true,
   };
 }
 
@@ -786,7 +793,7 @@ export async function assertPlatformWalletEnabled(
   if (gate.enabled) {
     return null;
   }
-  return new Response(
+    return new Response(
     JSON.stringify({
       success: false,
       code: 'PLATFORM_WALLET_DISABLED',
@@ -802,6 +809,64 @@ export async function assertPlatformWalletEnabled(
       },
     }
   );
+}
+
+/**
+ * Đọc trạng thái Đối Soát Liên Shop Trực Tiếp (affiliate_direct_settlement_enabled) từ wcg_marketplace_config_v1.
+ * Mặc định `true` khi khóa chưa được định nghĩa trong config hoặc chưa khởi tạo; Fail-Closed (`false`) khi lỗi đọc D1 hoặc JSON hỏng.
+ */
+export async function isAffiliateDirectSettlementEnabled(
+  db: D1Database | undefined | null | any
+): Promise<boolean> {
+  if (!db) return false;
+  const res = await getMarketplaceConfigStrict(db);
+  if (!res.ok) return false;
+  return res.config.affiliate_direct_settlement_enabled !== false;
+}
+
+/**
+ * Cổng kiểm tra vận hành Bán Lại Liên Shop:
+ * Cho phép khi Ví Sàn đang BẬT HOẶC Đối Soát Trực Tiếp Liên Shop đang BẬT.
+ * Khi cả hai đều TẮT -> trả HTTP 403 chặn Fail-Closed.
+ */
+export async function assertAffiliateOperational(
+  db: D1Database | undefined | null | any,
+  corsHeaders: Record<string, string>
+): Promise<
+  | { allowed: true; walletEnabled: boolean; directEnabled: boolean }
+  | { allowed: false; response: Response }
+> {
+  const [walletGate, directEnabled] = await Promise.all([
+    readPlatformWalletEnabledStrict(db),
+    isAffiliateDirectSettlementEnabled(db),
+  ]);
+  const walletEnabled = walletGate.enabled === true;
+  if (walletEnabled || directEnabled) {
+    return { allowed: true, walletEnabled, directEnabled };
+  }
+  return {
+    allowed: false,
+    response: new Response(
+      JSON.stringify({
+        ok: false,
+        success: false,
+        error_code: 'PLATFORM_WALLET_DISABLED',
+        code: 'AFFILIATE_REQUIRES_PLATFORM_WALLET',
+        error:
+          'Tính năng bán lại liên shop hiện đang tạm tắt (Ví Sàn và Đối Soát Trực Tiếp đều đang tắt — AFFILIATE_REQUIRES_PLATFORM_WALLET).',
+        error_en:
+          'Inter-shop affiliate is disabled (both platform wallet and direct affiliate settlement are disabled — AFFILIATE_REQUIRES_PLATFORM_WALLET).',
+      }),
+      {
+        status: 403,
+        headers: {
+          'Content-Type': 'application/json',
+          ...corsHeaders,
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
+        },
+      }
+    ),
+  };
 }
 
 /**

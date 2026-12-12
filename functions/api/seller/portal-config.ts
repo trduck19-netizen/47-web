@@ -1,5 +1,9 @@
 import { ensureMarketplaceSchema } from '../../services/d1_service';
-import { getEffectiveDirectSepayFeePct, getMarketplaceConfig } from '../../services/marketplace_service';
+import {
+  getEffectiveDirectSepayFeePct,
+  getMarketplaceConfig,
+  isAffiliateDirectSettlementEnabled,
+} from '../../services/marketplace_service';
 
 interface Env {
   DB: D1Database;
@@ -25,7 +29,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env } = context;
   try {
     await ensureMarketplaceSchema(env.DB);
-    const config = await getMarketplaceConfig(env.DB);
+    const [config, affiliateDirectSettlementEnabled] = await Promise.all([
+      getMarketplaceConfig(env.DB),
+      isAffiliateDirectSettlementEnabled(env.DB),
+    ]);
     const platformWalletEnabled = config.platform_wallet_enabled === true;
 
     return new Response(
@@ -37,12 +44,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           banner_vi: config.seller_portal_banner_vi || '',
           banner_en: config.seller_portal_banner_en || '',
           platform_wallet_enabled: platformWalletEnabled,
+          affiliate_direct_settlement_enabled: affiliateDirectSettlementEnabled,
         },
         highlights: {
           platform_wallet_enabled: platformWalletEnabled,
           direct_sepay_global_enabled: config.direct_sepay_global_enabled !== false,
           direct_sepay_fee_pct: getEffectiveDirectSepayFeePct(config),
           affiliate_enabled: config.affiliate_enabled !== false,
+          affiliate_direct_settlement_enabled: affiliateDirectSettlementEnabled,
           hold_hours: Number(config.hold_hours || 168),
         },
       }),

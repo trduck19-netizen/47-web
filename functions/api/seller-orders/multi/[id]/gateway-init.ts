@@ -1,6 +1,12 @@
 import { checkAndExpireSellerOrdersD1 } from '../../../../services/d1_service';
 import { convertVndToMinorUnits, getFxRates } from '../../../../services/fx_rate_service';
-import { getMarketplaceConfig, readPlatformWalletEnabledStrict } from '../../../../services/marketplace_service';
+import {
+  assertAffiliateOperational,
+  generateVietQrPayload,
+  getMarketplaceConfig,
+  readPlatformWalletEnabledStrict,
+} from '../../../../services/marketplace_service';
+import { AffiliateSettlementMode } from '../../../../services/seller_affiliate_service';
 import { verifyMemberAuth } from '../../../../services/mission_service';
 import { enforceUserApiPaymentGuard } from '../../../../services/user_ai_api_service';
 import { SellerGatewayConfigError } from '../../../../services/seller_gateway_shared';
@@ -154,16 +160,29 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const body = (await request.json().catch(() => ({}))) as any;
-    const gateway = String(body.gateway || 'MOMO').toUpperCase().trim();
+    const rawGateway = String(body.gateway || 'MOMO').toUpperCase().trim();
+    const gateway = rawGateway === 'QR_SEPAY' ? 'SEPAY_QR' : rawGateway;
     const targetSellerId = String(body.seller_id || '').trim();
     const requestedPayCurrency = typeof body.pay_currency === 'string' ? body.pay_currency.toUpperCase().trim() : '';
 
-    if (gateway !== 'MOMO' && gateway !== 'CRYPTO' && gateway !== 'ALIPAY') {
+    if ((gateway === 'WALLET' || gateway === 'CORE') && !walletEnabled) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'PLATFORM_WALLET_DISABLED',
+          error: 'Ví của sàn hiện đang tạm tắt.',
+          error_en: 'Platform wallet is currently disabled.',
+        }),
+        { status: 503, headers: CORS_HEADERS }
+      );
+    }
+
+    if (gateway !== 'SEPAY_QR' && gateway !== 'MOMO' && gateway !== 'CRYPTO' && gateway !== 'ALIPAY') {
       return new Response(
         JSON.stringify({
           success: false,
           code: 'UNSUPPORTED_GATEWAY',
-          error: `Cổng thanh toán "${gateway}" không được hỗ trợ (chỉ hỗ trợ MOMO, CRYPTO, ALIPAY).`,
+          error: `Cổng thanh toán "${rawGateway}" không được hỗ trợ (chỉ hỗ trợ SEPAY_QR, MOMO, CRYPTO, ALIPAY).`,
           fallback_methods: walletEnabled ? ['CORE', 'QR_SEPAY'] : ['QR_SEPAY'],
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -171,13 +190,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const pendingRes = await env.DB.prepare(`
-      SELECT so.*, s.name AS seller_name, s.owner_member_id
+      SELECT so.*,
+             s.name AS seller_name,
+             s.owner_member_id,
+             s_payee.name AS payee_seller_name,
+             s_payee.owner_member_id AS payee_owner_member_id
       FROM seller_orders so
       LEFT JOIN sellers s ON s.id = so.seller_id
+      LEFT JOIN sellers s_payee ON COALESCE(so.gateway_payee_seller_id, so.seller_id) = s_payee.id
       WHERE so.parent_order_id = ?
         AND so.status = 'PENDING_PAYMENT'
         AND so.deleted_at IS NULL
-        ${targetSellerId ? 'AND so.seller_id = ?' : ''}
+        ${targetSellerId ? 'AND COALESCE(so.gateway_payee_seller_id, so.seller_id) = ?' : ''}
       ORDER BY so.created_at ASC
     `)
       .bind(...(targetSellerId ? [parentOrder.id, targetSellerId] : [parentOrder.id]))
@@ -195,19 +219,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const distinctSellers = Array.from(new Set(pendingChildren.map((c: any) => String(c.seller_id))));
-    if (distinctSellers.length > 1) {
+    const distinctPayees: string[] = Array.from(
+      new Set<string>(pendingChildren.map((c: any) => String(c.gateway_payee_seller_id || c.seller_id)))
+    );
+    if (distinctPayees.length > 1) {
       return new Response(
         JSON.stringify({
           success: false,
           code: 'SELLER_ID_REQUIRED',
-          error: 'Đơn hàng gồm nhiều gian hàng; vui lòng chỉ định seller_id cho nhóm muốn thanh toán MoMo.',
+          error: 'Đơn hàng gồm nhiều người nhận thanh toán; vui lòng chỉ định seller_id cho nhóm muốn thanh toán.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    const sellerId = distinctSellers[0];
+    const sellerId = distinctPayees[0];
     const [momoCfg, cryptoCfg, alipayCfg, sepayCfg, mConfig, fxRates] = await Promise.all([
       env.DB.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1')
         .bind(sellerId)
@@ -232,44 +258,53 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const affiliateReservesToAdd: Array<{ childId: string; addReserve: number; totalReserve: number }> = [];
     let missingWholesaleTotal = 0;
     let hasAffiliateChildren = false;
+    let directSettlementMode: AffiliateSettlementMode | null = null;
     for (const c of pendingChildren) {
       if (Number(c.is_affiliate_order || 0) === 1) {
         hasAffiliateChildren = true;
-        let needed = 0;
-        if (c.affiliate_breakdown) {
-          try {
-            const parsedSplit = JSON.parse(String(c.affiliate_breakdown));
-            needed = Math.max(0, Math.round(Number(parsedSplit?.supplierPayout || 0)));
-          } catch {}
-        }
-        const alreadyReserved = Math.max(0, Math.round(Number(c.affiliate_wholesale_reserved_core || 0)));
-        const delta = Math.max(0, needed - alreadyReserved);
-        if (delta > 0) {
-          missingWholesaleTotal += delta;
-          affiliateReservesToAdd.push({
-            childId: String(c.id),
-            addReserve: delta,
-            totalReserve: alreadyReserved + delta,
-          });
+        if (c.affiliate_settlement_mode === 'SUPPLIER_DIRECT' || c.affiliate_settlement_mode === 'RESELLER_DIRECT') {
+          directSettlementMode = c.affiliate_settlement_mode;
         }
       }
     }
 
-    if (!walletEnabled && hasAffiliateChildren) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          code: 'AFFILIATE_REQUIRES_PLATFORM_WALLET',
-          error: 'Đơn hàng bán lại liên shop yêu cầu Ví Sàn đang hoạt động.',
-          error_en: 'Inter-shop affiliate orders require the platform wallet to be enabled.',
-        }),
-        { status: 400, headers: CORS_HEADERS }
-      );
+    if (hasAffiliateChildren) {
+      const affOp = await assertAffiliateOperational(env.DB, CORS_HEADERS);
+      if (!affOp.allowed) {
+        return affOp.response;
+      }
     }
 
-    const sellerOwnerMemberId = String(pendingChildren[0]?.owner_member_id || '').trim();
+    const isDirectAffiliateMode = hasAffiliateChildren && (!walletEnabled || Boolean(directSettlementMode));
+    if (hasAffiliateChildren && !isDirectAffiliateMode) {
+      for (const c of pendingChildren) {
+        if (Number(c.is_affiliate_order || 0) === 1) {
+          let needed = 0;
+          if (c.affiliate_breakdown) {
+            try {
+              const parsedSplit = JSON.parse(String(c.affiliate_breakdown));
+              needed = Math.max(0, Math.round(Number(parsedSplit?.supplierPayout ?? parsedSplit?.supplierPayoutVnd ?? 0)));
+            } catch {}
+          }
+          const alreadyReserved = Math.max(0, Math.round(Number(c.affiliate_wholesale_reserved_core || 0)));
+          const delta = Math.max(0, needed - alreadyReserved);
+          if (delta > 0) {
+            missingWholesaleTotal += delta;
+            affiliateReservesToAdd.push({
+              childId: String(c.id),
+              addReserve: delta,
+              totalReserve: alreadyReserved + delta,
+            });
+          }
+        }
+      }
+    }
+
+    const sellerOwnerMemberId = String(
+      pendingChildren[0]?.payee_owner_member_id || pendingChildren[0]?.owner_member_id || ''
+    ).trim();
     const ownerRow =
-      hasAffiliateChildren && missingWholesaleTotal > 0 && sellerOwnerMemberId
+      hasAffiliateChildren && !isDirectAffiliateMode && missingWholesaleTotal > 0 && sellerOwnerMemberId
         ? await env.DB.prepare('SELECT balance FROM members WHERE id = ? LIMIT 1')
             .bind(sellerOwnerMemberId)
             .first<{ balance?: number }>()
@@ -281,10 +316,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       sepayConfig: sepayCfg || null,
       marketplaceConfig: mConfig,
       isAffiliate: hasAffiliateChildren,
-      wholesaleNeededCore: missingWholesaleTotal,
-      sellerOwnerCoreBalance: resellerOwnerBalance,
+      wholesaleNeededCore: isDirectAffiliateMode ? 0 : missingWholesaleTotal,
+      sellerOwnerCoreBalance: isDirectAffiliateMode ? 0 : resellerOwnerBalance,
+      skipCoreWholesaleCheck: isDirectAffiliateMode,
+      directSettlementMode,
     });
-    if (qrElig.eligible) {
+    if (gateway !== 'SEPAY_QR' && qrElig.eligible) {
       fallbackMethods.push('QR_SEPAY');
     }
 
@@ -292,22 +329,28 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       momoConfig: momoCfg || null,
       marketplaceConfig: mConfig,
       isAffiliate: hasAffiliateChildren,
-      wholesaleNeededCore: missingWholesaleTotal,
-      sellerOwnerCoreBalance: resellerOwnerBalance,
+      wholesaleNeededCore: isDirectAffiliateMode ? 0 : missingWholesaleTotal,
+      sellerOwnerCoreBalance: isDirectAffiliateMode ? 0 : resellerOwnerBalance,
+      skipCoreWholesaleCheck: isDirectAffiliateMode,
+      directSettlementMode,
     });
     const cryptoElig = evaluateSellerCryptoEligibility({
       cryptoConfig: cryptoCfg || null,
       marketplaceConfig: mConfig,
       isAffiliate: hasAffiliateChildren,
-      wholesaleNeededCore: missingWholesaleTotal,
-      sellerOwnerCoreBalance: resellerOwnerBalance,
+      wholesaleNeededCore: isDirectAffiliateMode ? 0 : missingWholesaleTotal,
+      sellerOwnerCoreBalance: isDirectAffiliateMode ? 0 : resellerOwnerBalance,
+      skipCoreWholesaleCheck: isDirectAffiliateMode,
+      directSettlementMode,
     });
     const alipayElig = evaluateSellerAlipayEligibility({
       alipayConfig: alipayCfg || null,
       marketplaceConfig: mConfig,
       isAffiliate: hasAffiliateChildren,
-      wholesaleNeededCore: missingWholesaleTotal,
-      sellerOwnerCoreBalance: resellerOwnerBalance,
+      wholesaleNeededCore: isDirectAffiliateMode ? 0 : missingWholesaleTotal,
+      sellerOwnerCoreBalance: isDirectAffiliateMode ? 0 : resellerOwnerBalance,
+      skipCoreWholesaleCheck: isDirectAffiliateMode,
+      directSettlementMode,
     });
     if (gateway !== 'MOMO' && momoElig.eligible) fallbackMethods.push('MOMO');
     if (gateway !== 'CRYPTO' && cryptoElig.eligible) fallbackMethods.push('CRYPTO');
@@ -330,7 +373,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       : 'CNY';
     let alipayFxConv: ReturnType<typeof convertVndToMinorUnits> | null = null;
 
-    if (gateway === 'MOMO') {
+    if (gateway === 'SEPAY_QR') {
+      if (!qrElig.eligible || !sepayCfg) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'SEPAY_INELIGIBLE',
+            error: qrElig.reason || 'Gian hàng chưa bật cổng VietQR SePay trực tiếp.',
+            fallback_methods: fallbackMethods,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+    } else if (gateway === 'MOMO') {
       if (!momoElig.eligible || !momoCfg) {
         return new Response(
           JSON.stringify({
@@ -537,9 +592,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const targetPaymentMethod =
-      gateway === 'CRYPTO' ? 'CRYPTO_DIRECT' : gateway === 'ALIPAY' ? 'ALIPAY_DIRECT' : 'MOMO_DIRECT';
+      gateway === 'SEPAY_QR'
+        ? 'QR_SEPAY'
+        : gateway === 'CRYPTO'
+          ? 'CRYPTO_DIRECT'
+          : gateway === 'ALIPAY'
+            ? 'ALIPAY_DIRECT'
+            : 'MOMO_DIRECT';
     const targetPaymentChannel =
-      gateway === 'CRYPTO' ? 'DIRECT_CRYPTO' : gateway === 'ALIPAY' ? 'DIRECT_ALIPAY' : 'DIRECT_MOMO';
+      gateway === 'SEPAY_QR'
+        ? 'DIRECT_SEPAY'
+        : gateway === 'CRYPTO'
+          ? 'DIRECT_CRYPTO'
+          : gateway === 'ALIPAY'
+            ? 'DIRECT_ALIPAY'
+            : 'DIRECT_MOMO';
     const orderExpiryCapMs = pendingChildren
       .map((c: any) => (c.expires_at ? Date.parse(String(c.expires_at)) : NaN))
       .filter((ms: number) => Number.isFinite(ms) && ms > Date.now());
@@ -580,7 +647,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             WHEN EXISTS (SELECT 1 FROM members WHERE id = ? AND balance >= ?)
              AND NOT EXISTS (
                SELECT 1 FROM seller_orders
-               WHERE parent_order_id = ? AND seller_id = ? AND status != 'PENDING_PAYMENT' AND deleted_at IS NULL
+               WHERE parent_order_id = ? AND COALESCE(gateway_payee_seller_id, seller_id) = ? AND status != 'PENDING_PAYMENT' AND deleted_at IS NULL
              )
             THEN 1
             ELSE json('{"bad_gateway_reserve_invariant')
@@ -598,7 +665,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               payment_channel = ?,
               expires_at = CASE WHEN ? = 'DIRECT_CRYPTO' THEN ? ELSE expires_at END,
               updated_at = ?
-          WHERE parent_order_id = ? AND seller_id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
+          WHERE parent_order_id = ? AND COALESCE(gateway_payee_seller_id, seller_id) = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
         `).bind(groupRef, targetPaymentMethod, targetPaymentChannel, targetPaymentChannel, sessionExpiresIso, nowIso, parentOrder.id, sellerId),
       ];
       if (gateway === 'CRYPTO') {
@@ -641,7 +708,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             payment_channel = ?,
             expires_at = CASE WHEN ? = 'DIRECT_CRYPTO' THEN ? ELSE expires_at END,
             updated_at = ?
-        WHERE parent_order_id = ? AND seller_id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
+        WHERE parent_order_id = ? AND COALESCE(gateway_payee_seller_id, seller_id) = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
       `)
         .bind(groupRef, targetPaymentMethod, targetPaymentChannel, targetPaymentChannel, sessionExpiresIso, nowIso, parentOrder.id, sellerId)
         .run();
@@ -707,9 +774,52 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const rawRedirect = isSafeRedirect
       ? String(body.redirect_url).trim()
       : `${origin}/?gateway_return=${gateway.toLowerCase()}&order_id=${encodeURIComponent(parentOrder.id)}&seller_id=${encodeURIComponent(sellerId)}`;
-    const sellerName = String(pendingChildren[0]?.seller_name || 'Gian hang Universal Mall').slice(0, 48);
+    const sellerName = String(
+      pendingChildren[0]?.payee_seller_name || pendingChildren[0]?.seller_name || 'Gian hang Universal Mall'
+    ).slice(0, 48);
 
-    if (gateway === 'MOMO') {
+    if (gateway === 'SEPAY_QR') {
+      if (!qrElig.eligible || !sepayCfg) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'SEPAY_INELIGIBLE',
+            error: qrElig.reason || 'Gian hàng chưa bật cổng VietQR SePay trực tiếp.',
+            fallback_methods: fallbackMethods,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const prefix = sepayCfg.payment_prefix || 'SHP';
+      const qrContent = `${prefix} ${groupRef}`;
+      const qrPayload = generateVietQrPayload({
+        bankName: sepayCfg.bank_name || '',
+        accountNumber: sepayCfg.account_number || '',
+        amount: totalAmountVnd,
+        content: qrContent,
+      });
+      return new Response(
+        JSON.stringify({
+          success: true,
+          gateway: 'SEPAY_QR',
+          seller_id: sellerId,
+          payee_seller_id: sellerId,
+          payee_seller_name: sellerName,
+          order_ref: groupRef,
+          shop_qr_group_code: groupRef,
+          parent_order_id: parentOrder.id,
+          amount_vnd: totalAmountVnd,
+          bank_name: sepayCfg.bank_name || '',
+          account_number: sepayCfg.account_number || '',
+          bank_account: sepayCfg.account_holder || '',
+          qr_content: qrContent,
+          qr_payload: qrPayload,
+          expires_at: sessionExpiresIso,
+          fallback_methods: fallbackMethods,
+        }),
+        { status: 200, headers: CORS_HEADERS }
+      );
+    } else if (gateway === 'MOMO') {
       const ipnUrl = `${origin}/api/webhooks/momo/seller/${encodeURIComponent(sellerId)}`;
       let session: Awaited<ReturnType<typeof createMomoPaymentSession>>;
       try {

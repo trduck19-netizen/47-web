@@ -34,12 +34,19 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
     const supplier = auth.seller;
 
     const query = `
-      SELECT sap.id as partnership_id,
+      SELECT sap.id,
+             sap.id as partnership_id,
+             sap.supplier_seller_id,
              sap.reseller_seller_id,
              sap.status as partnership_status,
              sap.api_key_prefix,
              sap.created_at as connected_at,
              sap.revoked_at,
+             COALESCE(sap.settlement_mode, 'SUPPLIER_DIRECT') as settlement_mode,
+             COALESCE(sap.reseller_credit_limit_vnd, 0) as reseller_credit_limit_vnd,
+             COALESCE(sap.open_reseller_debt_vnd, 0) as open_reseller_debt_vnd,
+             COALESCE(sap.open_supplier_commission_owed_vnd, 0) as open_supplier_commission_owed_vnd,
+             COALESCE(sap.settlement_paused, 0) as settlement_paused,
              s_res.name as reseller_name,
              s_res.slug as reseller_slug,
              (
