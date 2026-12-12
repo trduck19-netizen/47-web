@@ -250,6 +250,28 @@ VALUES ('${shopId}', 1, 0, 'MB', '0900000001', 'TRUST SHOP', 'hash_local_test', 
     const convId = convRes.conversation?.id;
     assert(Boolean(convId), 'chat_conv_opened', convRes);
 
+    // 2a. BL-33 cold-room skip: 0-message room block does NOT penalize buyer trust score
+    await fetch(`${BASE_URL}/api/seller/messages/conversations/${convId}/block`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${regSeller.token}` },
+      body: JSON.stringify({ reason: 'Cold room block check' }),
+    });
+    const meAfterColdBlock = await (await fetch(`${BASE_URL}/api/auth/me`, { headers: { Authorization: `Bearer ${regBuyer.token}` } })).json();
+    assert(meAfterColdBlock?.user?.trust_score === 70, 'cold_room_block_skips_penalty_70', meAfterColdBlock?.user);
+    await fetch(`${BASE_URL}/api/seller/messages/conversations/${convId}/unblock`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${regSeller.token}` },
+      body: JSON.stringify({ reason: 'Unblock before active buyer message' }),
+    });
+
+    // 2b. Buyer sends 1 real message so seller block triggers -3 penalty (70 -> 67)
+    const buyerSendRes = await fetch(`${BASE_URL}/api/messages/conversations/${convId}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${regBuyer.token}` },
+      body: JSON.stringify({ body: 'Chao shop, cho minh hoi ve don hang!', client_msg_id: 'trust_e2e_msg_1' }),
+    });
+    assert(buyerSendRes.status === 201, 'buyer_sends_message_before_block', buyerSendRes.status);
+
     await fetch(`${BASE_URL}/api/seller/messages/conversations/${convId}/block`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${regSeller.token}` },
