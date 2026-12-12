@@ -6,6 +6,10 @@ import {
   invalidateMissionEdgeCache,
 } from '../../services/mission_service';
 import { recordSoftDelete } from '../../services/soft_delete_service';
+import {
+  assertPlatformWalletEnabled,
+  readPlatformWalletEnabledStrict,
+} from '../../services/marketplace_service';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -51,6 +55,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     // Increment views for client requests asynchronously
     if (!isAdmin) {
+      if (String(mission.reward_type || 'CODE').toUpperCase().trim() === 'WALLET_BALANCE') {
+        const walletEnabled = (await readPlatformWalletEnabledStrict(env.DB)).enabled;
+        if (!walletEnabled) {
+          return new Response(
+            JSON.stringify({ success: false, message: 'Không tìm thấy nhiệm vụ.' }),
+            { status: 404, headers: CORS_HEADERS }
+          );
+        }
+      }
       env.DB.prepare('UPDATE missions SET views = COALESCE(views, 0) + 1 WHERE id = ?')
         .bind(mission.id)
         .run()
@@ -207,6 +220,10 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     } = body;
 
     const guideStepsJson = typeof guide_steps === 'string' ? guide_steps : JSON.stringify(Array.isArray(guide_steps) ? guide_steps : []);
+    if (String(reward_type || 'CODE').toUpperCase().trim() === 'WALLET_BALANCE') {
+      const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
+      if (walletGateRes) return walletGateRes;
+    }
     const nowIso = new Date().toISOString();
     const effectiveRewardValue = reward_type === 'CODE' ? 0 : Number(reward_value) || 0;
     const effectiveCooldownSec = Math.max(0, Number(resubmission_cooldown_seconds ?? 60) || 60);

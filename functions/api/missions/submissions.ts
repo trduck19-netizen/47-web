@@ -109,8 +109,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const res = await executeApproveReward(env.DB, submission_id, adminActor);
       if (!res.success) {
         return new Response(
-          JSON.stringify({ success: false, message: res.error || 'Không thể duyệt hồ sơ.' }),
-          { status: 400, headers: CORS_HEADERS }
+          JSON.stringify({
+            success: false,
+            code: res.code,
+            message: res.error || 'Không thể duyệt hồ sơ.',
+          }),
+          { status: res.code === 'PLATFORM_WALLET_DISABLED' ? 503 : 400, headers: CORS_HEADERS }
         );
       }
 

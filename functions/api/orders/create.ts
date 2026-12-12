@@ -22,6 +22,7 @@ import {
   recordPlatformVoucherSubsidy,
 } from '../../services/voucher_helper';
 import { resolveServerEnforcedShippingFee } from '../../services/shipping_carrier_service';
+import { assertPlatformWalletEnabled } from '../../services/marketplace_service';
 
 interface Env {
   DB: D1Database;
@@ -55,6 +56,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: 500, headers: CORS_HEADERS }
       );
     }
+
+    const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
+    if (walletGateRes) return walletGateRes;
 
     await ensureSchemaUpgrades(env.DB);
 

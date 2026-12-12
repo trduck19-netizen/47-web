@@ -374,7 +374,8 @@ async function runTests() {
     // Mark all migrations applied so ensureSchemaUpgrades doesn't run DDL during valid test
     raw.exec(`
       INSERT INTO system_settings (key, value) VALUES
-      ('wcg_admin_sepay_v4', '{"paymentPrefix":"UM","autoCreditCoreRatio":1,"isActive":false,"isConnected":false}');
+      ('wcg_admin_sepay_v4', '{"paymentPrefix":"UM","autoCreditCoreRatio":1,"isActive":false,"isConnected":false}'),
+      ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}');
     `);
 
     // 1. Unconfigured secret -> 503, 0 writes

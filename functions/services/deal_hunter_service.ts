@@ -14,6 +14,7 @@ import {
   encryptGatewaySecret,
   timingSafeEqualStr,
 } from './seller_gateway_shared';
+import { readPlatformWalletEnabledStrict } from './marketplace_service';
 
 export { SellerGatewayConfigError, timingSafeEqualStr };
 
@@ -40,6 +41,7 @@ export interface DealHunterSplitPct {
 export interface DealHunterGlobalPolicy {
   master_enabled: boolean;
   public_page_enabled: boolean;
+  platform_wallet_enabled: boolean;
   require_seller_approval: boolean;
   allow_seller_custom_keys: boolean;
   allow_cross_mall_in_subshop: boolean;
@@ -996,6 +998,8 @@ export async function getDealHunterGlobalPolicy(db: D1Database): Promise<DealHun
   const mCashback = parseStrictFlag(map.get('deal_hunter_mech_core_cashback'), true);
   const mVouchers = parseStrictFlag(map.get('deal_hunter_mech_hidden_vouchers'), true);
   const mVideo = parseStrictFlag(map.get('deal_hunter_mech_video_live_deals'), true);
+  const walletGate = await readPlatformWalletEnabledStrict(db);
+  const platformWalletEnabled = walletGate.enabled;
 
   // If master kill-switch value is corrupted in DB, fail-closed immediately
   const masterEnabled = master.ok ? master.value : false;
@@ -1003,13 +1007,14 @@ export async function getDealHunterGlobalPolicy(db: D1Database): Promise<DealHun
   return {
     master_enabled: masterEnabled,
     public_page_enabled: masterEnabled && (pubPage.ok ? pubPage.value : false),
+    platform_wallet_enabled: platformWalletEnabled,
     require_seller_approval: reqApproval.ok ? reqApproval.value : true,
     allow_seller_custom_keys: allowCustom.ok ? allowCustom.value : false,
     allow_cross_mall_in_subshop: allowCrossMall.ok ? allowCrossMall.value : false,
     mechanisms: {
       internal_shop_match: masterEnabled && mInternal.value,
       cross_platform_compare: masterEnabled && mCross.value,
-      core_cashback: masterEnabled && mCashback.value,
+      core_cashback: platformWalletEnabled && masterEnabled && mCashback.value,
       hidden_vouchers: masterEnabled && mVouchers.value,
       video_live_deals: masterEnabled && mVideo.value,
     },
@@ -2198,6 +2203,7 @@ export async function resolveDealHunterLink(params: {
 
   return {
     click_code: clickCode,
+    wallet_disabled: !policy.platform_wallet_enabled,
     parsed: resolved,
     effective_mechanisms: surfaceState.effective_mechanisms,
     credential_mode: surfaceState.credential_mode,
@@ -2369,6 +2375,7 @@ export async function createPendingDealHunterConversion(params: {
     } else {
       credentialMode = clickLockedMode;
       const lockedPlatformCashback = Boolean(
+        policy.platform_wallet_enabled &&
         credentialMode === 'PLATFORM_POOL' &&
         (Number(clickRow?.estimated_cashback_core || 0) > 0 || surfaceState.effective_mechanisms.core_cashback)
       );
@@ -2532,6 +2539,7 @@ export async function refreshPendingDealHunterConversionAmounts(
     } else {
       credentialMode = clickLockedMode;
       coreCashbackEnabled = Boolean(
+        policy.platform_wallet_enabled &&
         buyerMemberId &&
         credentialMode === 'PLATFORM_POOL' &&
         (Number(clickRow?.estimated_cashback_core || 0) > 0 || surfaceState.effective_mechanisms.core_cashback)

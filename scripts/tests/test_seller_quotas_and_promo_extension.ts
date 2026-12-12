@@ -1499,6 +1499,10 @@ async function main(): Promise<void> {
       MARKETPLACE_CODE_KEY: TEST_MK_KEY,
     } as any;
 
+    sqlite
+      .prepare("INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES ('wcg_marketplace_config_v1', ?, datetime('now'))")
+      .run(JSON.stringify({ platform_wallet_enabled: true }));
+
     await seedMember(sqlite, { id: 'm_t7_sel', username: 't7sel', email: 't7sel@example.com' });
     const buyerTok = await seedMember(sqlite, { id: 'm_t7_buy', username: 't7buy', email: 't7buy@example.com', balance: 500000 });
     const selTok = await createSignedToken('m_t7_sel', TEST_JWT_SECRET);

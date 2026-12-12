@@ -464,6 +464,7 @@ async function runAll() {
     });
     bootstrapSchema(db.sqlite);
     const s = db.sqlite as DatabaseSync;
+    s.prepare("INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES ('wcg_marketplace_config_v1', '{\"platform_wallet_enabled\":true}', datetime('now'))").run();
 
     s.prepare("INSERT INTO members (id, username, email, balance) VALUES ('buyer_1', 'b1', 'b1@example.com', 0)").run();
     s.prepare("INSERT INTO sellers (id, owner_member_id, name, slug, status) VALUES ('sel_1', 'buyer_1', 'Shop1', 'shop1', 'ACTIVE')").run();
@@ -530,6 +531,7 @@ async function runAll() {
     });
     bootstrapSchema(db.sqlite);
     const s = db.sqlite as DatabaseSync;
+    s.prepare("INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES ('wcg_marketplace_config_v1', '{\"platform_wallet_enabled\":true}', datetime('now'))").run();
 
     // Buyer has 100 balance initially -> passes pre-check (total 100 - 20 voucher = 80), then drain balance right before debit batch!
     s.prepare("INSERT INTO members (id, username, email, role, balance, status) VALUES ('owner_p', 'ownp', 'ownp@example.com', 'member', 1000, 'ACTIVE'), ('buyer_pay', 'bpay', 'bpay@example.com', 'member', 100, 'ACTIVE')").run();
@@ -639,6 +641,7 @@ async function runAll() {
     });
     bootstrapSchema(db.sqlite);
     const s = db.sqlite as DatabaseSync;
+    s.prepare("INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES ('wcg_marketplace_config_v1', '{\"platform_wallet_enabled\":true}', datetime('now'))").run();
 
     s.prepare("INSERT INTO members (id, username, email, balance) VALUES ('b_c', 'bc', 'bc@example.com', 500)").run();
     s.prepare("INSERT INTO sellers (id, owner_member_id, name, slug, status) VALUES ('sel_c', 'b_c', 'ShopC', 'shop-c', 'ACTIVE')").run();
@@ -767,6 +770,7 @@ async function runAll() {
       });
       bootstrapSchema(db.sqlite);
       const s = db.sqlite as DatabaseSync;
+      s.prepare("INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES ('wcg_marketplace_config_v1', '{\"platform_wallet_enabled\":true}', datetime('now'))").run();
 
       s.prepare("INSERT INTO members (id, username, email, role, balance, status) VALUES ('owner_m3b', 'om3b', 'om3b@example.com', 'member', 500, 'ACTIVE'), ('buyer_m3b', 'bm3b', 'bm3b@example.com', 'member', 100, 'ACTIVE')").run();
       s.prepare("INSERT INTO sellers (id, owner_member_id, name, slug, status) VALUES ('sel_m3b', 'owner_m3b', 'ShopM3B', 'shop-m3b', 'ACTIVE')").run();
@@ -917,6 +921,12 @@ async function runAll() {
     bootstrapSchema(db.sqlite);
     await ensureDigitalFeatureSeeds(db);
     await seedSellerAndProducts(db, { codesPerProduct: 10 });
+    db.sqlite
+      .prepare(
+        `INSERT OR REPLACE INTO system_settings (key, value, updated_at)
+         VALUES ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}', datetime('now'))`
+      )
+      .run();
 
     // Turn pick_bundle ON strictly in this isolated local SQLite fixture
     const enRes = await updateDigitalFeatureFlag(db, {

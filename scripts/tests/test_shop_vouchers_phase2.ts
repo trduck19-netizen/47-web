@@ -239,6 +239,7 @@ function createSqliteD1Adapter() {
       account_number TEXT,
       account_holder TEXT,
       payment_prefix TEXT DEFAULT 'SHP',
+      webhook_key_hash TEXT,
       api_token_encrypted TEXT,
       is_verified INTEGER DEFAULT 0,
       is_enabled INTEGER DEFAULT 0,
@@ -313,11 +314,11 @@ async function run() {
   await ensureSchemaUpgrades(db);
   await ensureMarketplaceSchema(db);
 
-  // Enable Direct SePay on platform config so Shop 1 can support QR tests
+  // Enable Direct SePay & Platform Wallet on marketplace config for Core + QR Voucher tests
   sqlite.exec(`
     INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES (
-      'marketplace_config',
-      '{"hold_hours":168,"commission_pct":5,"direct_sepay_enabled":true,"direct_sepay_fee_pct":0}',
+      'wcg_marketplace_config_v1',
+      '{"hold_hours":168,"commission_pct":5,"direct_sepay_global_enabled":true,"direct_sepay_fee_pct":0,"platform_wallet_enabled":true}',
       datetime('now')
     );
   `);
@@ -340,8 +341,8 @@ async function run() {
       ('sel_1', 'mem_s1', 'Digital Alpha Shop', 'alpha-shop', 'ACTIVE'),
       ('sel_2', 'mem_s2', 'Digital Beta Shop', 'beta-shop', 'ACTIVE');
 
-    INSERT INTO seller_sepay_configs (id, seller_id, bank_name, account_number, account_holder, payment_prefix, is_verified, is_enabled) VALUES
-      ('ss_1', 'sel_1', 'MBBank', '0900000001', 'ALPHA TEST', 'SHP', 1, 1);
+    INSERT INTO seller_sepay_configs (id, seller_id, bank_name, account_number, account_holder, payment_prefix, webhook_key_hash, is_verified, is_enabled) VALUES
+      ('ss_1', 'sel_1', 'MBBank', '0900000001', 'ALPHA TEST', 'SHP', 'hash_sepay_alpha_test', 1, 1);
 
     INSERT INTO seller_products (id, seller_id, name, game_slug, product_type, fulfillment_mode, price_core, stock_quantity, status, shop_category) VALUES
       ('prod_1', 'sel_1', 'Alpha Key 100K', 'steam-wallet', 'digital', 'MANUAL_SERVICE', 100000, 50, 'APPROVED', 'VIP Keys'),

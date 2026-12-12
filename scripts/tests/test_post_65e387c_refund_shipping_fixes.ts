@@ -79,6 +79,9 @@ function seedBaseFixtures(sqlite: any) {
       id, title, slug, industry_id, product_type, current_price, original_price, stock_quantity, is_active
     ) VALUES
       ('sprod_phys_plat', 'Chuot Gaming Pro', 'chuot-gaming-pro', 'gaming-gear', 'physical', 120000, 150000, 5, 1);
+
+    INSERT OR REPLACE INTO system_settings (key, value, updated_at)
+    VALUES ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}', datetime('now'));
   `);
 }
 

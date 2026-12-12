@@ -15,6 +15,7 @@ import {
   invalidateSettingMemoryCache,
   ensureSchemaUpgrades,
   getEscalatingPriceD1,
+  logAdminAudit,
 } from '../../services/d1_service';
 import { recordSoftDelete } from '../../services/soft_delete_service';
 import { invalidateCatalogEdgeCache } from '../../services/cache_service';
@@ -29,14 +30,29 @@ export const onRequestOptions: PagesFunction = async () => {
 async function authorizeStoreRequest(
   request: Request,
   env: Env
-): Promise<{ authorized: boolean; keyRecord?: any; actor: string; error?: string }> {
+): Promise<{
+  authorized: boolean;
+  keyRecord?: any;
+  actor: string;
+  adminRole?: string;
+  isSuperAdminOwner?: boolean;
+  actorEmail?: string;
+  error?: string;
+}> {
   // 1. Kiểm tra Admin Cookie / Bearer JWT / Scoped Key (STORE_FULL)
   const adminCheck = await verifyAdminAuth(request, env, 'STORE_FULL');
   if (adminCheck.authorized) {
     return {
       authorized: true,
-      keyRecord: { id: 'admin_session', key_name: 'Quản Trị Viên (Admin Session)', scope: 'ADMIN_FULL' },
-      actor: adminCheck.user?.username || 'Super Admin',
+      keyRecord: {
+        id: adminCheck.adminId || 'admin_session',
+        key_name: adminCheck.adminName || 'Quản Trị Viên (Admin Session)',
+        scope: adminCheck.scope || 'ADMIN_FULL',
+      },
+      actor: adminCheck.adminName || 'Super Admin',
+      adminRole: adminCheck.adminRole,
+      isSuperAdminOwner: adminCheck.adminRole === 'SUPER_ADMIN' || adminCheck.adminRole === 'OWNER_MASTER',
+      actorEmail: adminCheck.adminId || adminCheck.adminName || '',
     };
   }
 
@@ -1121,6 +1137,37 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // ACTION: RECONCILE_MEMBER_BALANCE (Điều chỉnh & chuẩn hóa số dư ví thành viên)
     // -------------------------------------------------------------------------
     if (action === 'reconcile_member_balance') {
+      const clientIp =
+        request.headers.get('CF-Connecting-IP') ||
+        request.headers.get('X-Forwarded-For') ||
+        'cloudflare-edge';
+      const isSuperAdminActor =
+        auth.isSuperAdminOwner === true &&
+        (auth.adminRole === 'SUPER_ADMIN' || auth.adminRole === 'OWNER_MASTER');
+
+      if (!isSuperAdminActor) {
+        await logAdminAudit(env.DB, {
+          actorName: auth.actor || 'Admin',
+          action: 'RECONCILE_MEMBER_BALANCE_DENIED',
+          targetId: String(body.member_id || body.memberId || body.userId || body.email || body.member_email || '').trim() || undefined,
+          severity: 'CRITICAL',
+          ipAddress: clientIp,
+          details: {
+            admin_role: auth.adminRole || 'API_KEY',
+            key_id: auth.keyRecord?.id || null,
+            attempted_balance: body.balance ?? body.wallet_balance ?? null,
+          },
+        });
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'SUPER_ADMIN_REQUIRED',
+            error: 'Chỉ SUPER_ADMIN hoặc OWNER_MASTER mới được phép điều chỉnh số dư ví thành viên.',
+          }),
+          { status: 403, headers: CORS_HEADERS }
+        );
+      }
+
       const email = String(body.email || body.member_email || '').trim().toLowerCase();
       const memberId = String(body.member_id || body.memberId || body.userId || '').trim();
       const newBal = Number(body.balance ?? body.wallet_balance);
@@ -1192,8 +1239,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         'INSERT INTO security_logs (id, actor_name, actor_email, action, details, ip_address, created_at) VALUES (?, ?, ?, ?, ?, ?, strftime(\'%Y-%m-%dT%H:%M:%fZ\', \'now\'))'
       ).bind(
         secLogId,
-        'Admin Reconcile',
-        adminAuth.email || 'admin@codegame.shop',
+        auth.actor || 'Super Admin',
+        auth.actorEmail || 'super_admin@codegame.shop',
         'RECONCILE_MEMBER_BALANCE',
         logDetails,
         clientIp

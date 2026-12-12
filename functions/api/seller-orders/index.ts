@@ -1,6 +1,6 @@
 import { verifyMemberAuth } from '../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../services/d1_service';
-import { decryptCode, getMarketplaceConfig } from '../../services/marketplace_service';
+import { assertPlatformWalletEnabled, decryptCode, getMarketplaceConfig } from '../../services/marketplace_service';
 import { calculate3WaySplit, syncAffiliatePriceAndStock } from '../../services/seller_affiliate_service';
 import { dispatchSupplierFulfillmentWebhook } from '../../services/supplier_connector_service';
 import {
@@ -51,6 +51,16 @@ export const onRequestOptions: PagesFunction = async () => {
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
+    if (!env.DB) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'D1 Database chưa sẵn sàng.' }),
+        { status: 500, headers: CORS_HEADERS }
+      );
+    }
+
+    const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
+    if (walletGateRes) return walletGateRes;
+
     await ensureMarketplaceSchema(env.DB);
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {

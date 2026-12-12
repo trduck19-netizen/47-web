@@ -1,5 +1,5 @@
 import { checkAndExpireSellerOrdersD1 } from '../../../../services/d1_service';
-import { getMarketplaceConfig } from '../../../../services/marketplace_service';
+import { getMarketplaceConfig, readPlatformWalletEnabledStrict } from '../../../../services/marketplace_service';
 import { verifyMemberAuth } from '../../../../services/mission_service';
 import { enforceUserApiPaymentGuard } from '../../../../services/user_ai_api_service';
 import { SellerGatewayConfigError } from '../../../../services/seller_gateway_shared';
@@ -42,6 +42,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { params, request, env } = context;
   const orderId = String(params?.id || '').trim();
 
+  let walletEnabled = false;
   try {
     if (!orderId) {
       return new Response(
@@ -50,6 +51,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    walletEnabled = (await readPlatformWalletEnabledStrict(env.DB)).enabled;
     await ensureSellerSepaySchema(env.DB);
     await ensureSellerMomoSchema(env.DB);
     await checkAndExpireSellerOrdersD1(env.DB, orderId);
@@ -125,7 +127,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           success: false,
           code: 'DIRECT_GATEWAY_PLATFORM_VOUCHER_NOT_ALLOWED',
           error: 'Cổng thanh toán MoMo trực tiếp gian hàng chỉ hỗ trợ Mã Gian Hàng (Shop), không áp dụng kèm Mã Sàn. Vui lòng dùng Ví Core.',
-          fallback_methods: ['CORE'],
+          fallback_methods: walletEnabled ? ['CORE'] : [],
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -141,7 +143,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           success: false,
           code: 'UNSUPPORTED_GATEWAY',
           error: `Cổng thanh toán "${gateway}" chưa kích hoạt ở phiên bản hiện tại (chỉ hỗ trợ MOMO).`,
-          fallback_methods: ['CORE', 'QR_SEPAY'],
+          fallback_methods: walletEnabled ? ['CORE', 'QR_SEPAY'] : ['QR_SEPAY'],
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -221,6 +223,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
+    if (!walletEnabled && hasAffiliateChildren) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'AFFILIATE_REQUIRES_PLATFORM_WALLET',
+          error: 'Đơn hàng bán lại liên shop yêu cầu Ví Sàn đang hoạt động.',
+          error_en: 'Inter-shop affiliate orders require the platform wallet to be enabled.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
     const sellerOwnerMemberId = String(pendingChildren[0]?.owner_member_id || '').trim();
     const ownerRow =
       hasAffiliateChildren && missingWholesaleTotal > 0 && sellerOwnerMemberId
@@ -230,7 +244,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         : null;
     const resellerOwnerBalance = Number(ownerRow?.balance || 0);
 
-    const fallbackMethods: Array<'CORE' | 'QR_SEPAY'> = ['CORE'];
+    const fallbackMethods: Array<'CORE' | 'QR_SEPAY'> = walletEnabled ? ['CORE'] : [];
     if (evaluateSellerQrEligibility({ sepayConfig: sepayCfg || null, marketplaceConfig: mConfig }).eligible) {
       fallbackMethods.push('QR_SEPAY');
     }
@@ -265,7 +279,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'MOMO_MIN_AMOUNT',
-          error: 'MoMo yêu cầu giá trị giao dịch tối thiểu 1.000đ. Vui lòng chọn Ví Core cho đơn giá trị nhỏ.',
+          error: walletEnabled
+            ? 'MoMo yêu cầu giá trị giao dịch tối thiểu 1.000đ. Vui lòng chọn Ví Core cho đơn giá trị nhỏ.'
+            : 'MoMo yêu cầu giá trị giao dịch tối thiểu 1.000đ. Vui lòng chọn QR SePay hoặc đơn từ 1.000đ trở lên.',
           fallback_methods: fallbackMethods,
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -410,14 +426,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         ];
         for (const itemRes of affiliateReservesToAdd) {
           rbBatch.push(
-            env.DB.prepare(`
+            env.DB.prepare(
+              walletEnabled
+                ? `
               UPDATE seller_orders
               SET affiliate_wholesale_reserved_core = MAX(0, affiliate_wholesale_reserved_core - ?),
                   payment_method = 'CORE',
                   payment_channel = 'CORE',
                   updated_at = ?
               WHERE id = ? AND status = 'PENDING_PAYMENT'
-            `).bind(itemRes.addReserve, nowIso, itemRes.childId)
+            `
+                : `
+              UPDATE seller_orders
+              SET affiliate_wholesale_reserved_core = MAX(0, affiliate_wholesale_reserved_core - ?),
+                  payment_method = 'MOMO_DIRECT',
+                  payment_channel = 'DIRECT_MOMO',
+                  updated_at = ?
+              WHERE id = ? AND status = 'PENDING_PAYMENT'
+            `
+            ).bind(itemRes.addReserve, nowIso, itemRes.childId)
           );
         }
         await env.DB.batch(rbBatch).catch(() => {});
@@ -426,7 +453,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'MOMO_GATEWAY_UNAVAILABLE',
-          error: session.message || 'Cổng MoMo hiện không phản hồi. Bạn có thể chuyển sang Ví Core hoặc QR SePay.',
+          error:
+            session.message ||
+            (walletEnabled
+              ? 'Cổng MoMo hiện không phản hồi. Bạn có thể chuyển sang Ví Core hoặc QR SePay.'
+              : 'Cổng MoMo hiện không phản hồi. Bạn có thể thử lại hoặc chuyển sang QR SePay nếu gian hàng hỗ trợ.'),
           result_code: session.resultCode,
           gateway_diagnostics: session.upstreamDiagnostics || undefined,
           fallback_methods: fallbackMethods,
@@ -501,7 +532,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: false,
         error: err?.message || 'Lỗi khởi tạo phiên thanh toán MoMo.',
-        fallback_methods: ['CORE', 'QR_SEPAY'],
+        fallback_methods: walletEnabled ? ['CORE', 'QR_SEPAY'] : ['QR_SEPAY'],
       }),
       { status: 500, headers: CORS_HEADERS }
     );

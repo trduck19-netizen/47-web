@@ -1,6 +1,6 @@
 import { verifyStoreApiAccess } from '../../../../services/store_api_service';
 import { ensureSchemaUpgrades } from '../../../../services/d1_service';
-import { getMarketplaceConfig } from '../../../../services/marketplace_service';
+import { assertPlatformWalletEnabled, getMarketplaceConfig } from '../../../../services/marketplace_service';
 import { calculate3WaySplit } from '../../../../services/seller_affiliate_service';
 
 const CORS_HEADERS = {
@@ -33,6 +33,9 @@ export async function onRequestPut(context: { request: Request; params: any; env
     }
 
     const reseller = auth.seller;
+
+    const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
+    if (walletGateRes) return walletGateRes;
 
     const listingId = params.id;
     const listing = await env.DB

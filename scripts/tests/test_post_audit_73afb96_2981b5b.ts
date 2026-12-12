@@ -566,6 +566,7 @@ async function seedPayCoreOrder(raw: DatabaseSync, opts: {
   const enc = await encryptCode('VIP-CODE-2026-TEST', CODE_KEY);
 
   raw.prepare(`INSERT OR REPLACE INTO members (id, username, email, display_name, role, status, balance, session_token) VALUES ('mem_buyer', 'buyer1', 'buyer@example.com', 'Buyer One', 'MEMBER', 'ACTIVE', ?, ?)`).run(balance, buyerTok);
+  raw.prepare(`INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}', datetime('now'))`).run();
   raw.prepare(`INSERT OR REPLACE INTO sellers (id, owner_member_id, name, slug, status) VALUES ('sel_1', 'mem_seller', 'Shop One', 'shop-one', 'ACTIVE')`).run();
   raw.prepare(`INSERT OR REPLACE INTO seller_products (id, seller_id, name, product_type, fulfillment_mode, status) VALUES ('prod_1', 'sel_1', 'VIP Pack', 'digital', 'AUTO_VAULT', 'APPROVED')`).run();
   raw.prepare(`INSERT OR REPLACE INTO seller_codes (id, seller_id, product_id, code_encrypted, code_hash, status, order_id) VALUES (?, 'sel_1', 'prod_1', ?, 'hash_1', ?, ?)`).run(

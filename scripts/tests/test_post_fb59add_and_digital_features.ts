@@ -968,6 +968,12 @@ async function run() {
     const d1 = createSqliteD1();
     bootstrapFullSchema(d1.sqlite);
     await seedStandardMarketplace(d1);
+    d1.sqlite
+      .prepare(
+        `INSERT OR REPLACE INTO system_settings (key, value, updated_at)
+         VALUES ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}', datetime('now'))`
+      )
+      .run();
 
     // Enable pick_bundle
     await updateDigitalFeatureFlag(d1, { key: 'pick_bundle', enabled: true, expectedVersion: 1, actorName: 'Admin' });

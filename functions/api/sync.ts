@@ -23,7 +23,9 @@ import {
   resetAllWalletsAndRevenueD1,
   invalidateSettingMemoryCache,
   deduplicatePoolCodes,
+  logAdminAudit,
 } from '../services/d1_service';
+import { readPlatformWalletEnabledStrict } from '../services/marketplace_service';
 import { verifyToken, computeHash, verifyTemporaryAuditToken, isEdgeTokenRevoked } from '../services/auth_service';
 import { invalidateGamesCatalogCache, SQL_JUNK_CODE_CONDITION } from './games';
 import { invalidateCatalogEdgeCache } from '../services/cache_service';
@@ -461,7 +463,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           requestedStatus: authorized ? 'ALL' : 'PUBLISHED',
         });
       } else if (specificKey === 'wcg_admin_sepay_v4') {
-        val = buildSanitizedSepayPayload(val, Boolean(authorized));
+        const walletEnabledForKey = authorized ? true : (await readPlatformWalletEnabledStrict(env.DB)).enabled;
+        val = (!authorized && !walletEnabledForKey) ? null : buildSanitizedSepayPayload(val, Boolean(authorized));
       } else if (specificKey === 'wcg_admin_free_codes_v5' || specificKey === 'wcg_admin_free_codes_v4') {
         const isFallbackActive = !Array.isArray(val) || val.length === 0;
         const candidate = isFallbackActive ? fallbackCodesData : val;
@@ -529,6 +532,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     let masterState: any = null;
+    let platformWalletEnabled = authorized;
     let rawStoreProducts: any[] = [];
     let rawUtilities: any[] = [];
     let rawGiveaways: any[] = [];
@@ -553,7 +557,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         } else {
           await ensureSchemaUpgrades(env.DB);
         }
-        const [spList, utList, gwList, settingsMap] = await Promise.all([
+        const [spList, utList, gwList, settingsMap, walletRes] = await Promise.all([
           loadAllStoreProductsD1(env.DB),
           loadAllUtilitiesD1(env.DB),
           loadAllGiveawaysD1(env.DB, authorized, true),
@@ -600,7 +604,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             ],
             new Set(['wcg_news_articles_v1', 'wcg_deleted_news_articles_v1', 'wcg_admin_upcoming_games_v1', 'wcg_marketing_config_v1', 'wcg_game_events_v1', 'wcg_deleted_game_events_v1'])
           ),
+          authorized ? Promise.resolve({ enabled: true }) : readPlatformWalletEnabledStrict(env.DB),
         ]);
+        platformWalletEnabled = authorized ? true : Boolean(walletRes?.enabled);
 
         d1Settings = settingsMap || {};
         if (d1Settings['wcg_master_state_v4']) {
@@ -1107,7 +1113,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       deletedStoreProducts: Array.from(deletedStoreSet),
       deletedUtilities: Array.from(deletedUtilSet),
       deletedGiveaways: Array.from(deletedGwSet),
-      publicPayment: sanitizedPayment,
+      publicPayment: (!authorized && !platformWalletEnabled) ? null : sanitizedPayment,
+      ...(!authorized && !platformWalletEnabled ? { sepay: null } : {}),
       marketingConfig: (resolvedMarketingConfig && typeof resolvedMarketingConfig === 'object' && Object.keys(resolvedMarketingConfig).length >= 10)
         ? resolvedMarketingConfig
         : DEFAULT_MARKETING_CONFIG,
@@ -4878,8 +4885,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     // Action: Xóa chính xác 2 tài khoản test ví và các bản ghi sổ cái test tương ứng theo đúng 3 tiêu chí
     if (body.action === 'admin_purge_test_wallet_accounts' && env.DB) {
-      if (!authorized) {
-        return new Response(JSON.stringify({ success: false, error: 'Unauthorized: Yêu cầu quyền Quản trị viên.' }), { status: 403, headers: CORS_HEADERS });
+      if (!authorized || !authResult.isSuperAdmin) {
+        await logAdminAudit(env.DB, {
+          actorName: 'SYNC_API',
+          action: 'ADMIN_PURGE_TEST_WALLET_ACCOUNTS_DENIED',
+          severity: 'CRITICAL',
+          details: { authorized, is_super_admin: Boolean(authResult.isSuperAdmin) },
+        });
+        return new Response(JSON.stringify({
+          success: false,
+          code: 'SUPER_ADMIN_REQUIRED',
+          error: 'Unauthorized: Chỉ SUPER_ADMIN mới được phép thực hiện thao tác dọn dữ liệu ví test.',
+        }), { status: 403, headers: CORS_HEADERS });
       }
       try {
         const testTargets = [
@@ -4971,6 +4988,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             await setSettingD1(env.DB, 'wcg_admin_transactions_v4', cleanTxs);
           }
         }
+
+        await logAdminAudit(env.DB, {
+          actorName: 'SUPER_ADMIN',
+          action: 'ADMIN_PURGE_TEST_WALLET_ACCOUNTS',
+          severity: 'WARN',
+          details: { verifications },
+        });
 
         return new Response(JSON.stringify({
           success: true,

@@ -1,5 +1,6 @@
 import { getBrandIdentity } from '../services/brand_service';
 import { getCatalogEpoch, matchesIfNoneMatch } from '../services/cache_service';
+import { readPlatformWalletEnabledStrict } from '../services/marketplace_service';
 
 declare const __BUILD_ID__: string | undefined;
 
@@ -29,9 +30,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const bypass = url.searchParams.has('fresh') || url.searchParams.has('nocache');
 
   try {
-    const epoch = env.DB ? await getCatalogEpoch(env.DB) : '0';
+    const [epoch, walletGate] = await Promise.all([
+      env.DB ? getCatalogEpoch(env.DB) : Promise.resolve('0'),
+      readPlatformWalletEnabledStrict(env.DB),
+    ]);
+    const platformWalletEnabled = walletGate.enabled;
+    const walletTag = platformWalletEnabled ? '1' : '0';
     const buildTag = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : '';
-    const etag = buildTag ? `W/"brand-${buildTag}-${epoch}"` : `W/"brand-${epoch}"`;
+    const etag = buildTag
+      ? `W/"brand-${buildTag}-${epoch}-w${walletTag}"`
+      : `W/"brand-${epoch}-w${walletTag}"`;
 
     if (!bypass && matchesIfNoneMatch(request.headers.get('If-None-Match'), etag)) {
       return new Response(null, {
@@ -52,6 +60,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         success: true,
         catalogEpoch: epoch,
         brand,
+        features: {
+          platform_wallet_enabled: platformWalletEnabled,
+        },
       }),
       {
         status: 200,

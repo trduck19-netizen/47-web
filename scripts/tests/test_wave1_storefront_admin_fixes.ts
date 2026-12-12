@@ -57,6 +57,10 @@ async function run() {
       INSERT INTO store_products (id, title, game_slug, game_name, category, current_price, original_price, stock_quantity, is_active, created_at)
       VALUES ('prod_w1_empty_vault', 'Wave1 Empty Vault Code', 'shadow-fight-4', 'Shadow Fight 4', 'code', 100, 200, 10, 1, ?)
     `).run(now);
+    sqlite.prepare(`
+      INSERT OR REPLACE INTO system_settings (key, value, updated_at)
+      VALUES ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}', ?)
+    `).run(now);
 
     const token = await createSignedToken('mem_w1_buyer', TEST_JWT_SECRET);
 

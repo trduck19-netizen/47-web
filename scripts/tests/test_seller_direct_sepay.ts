@@ -80,6 +80,10 @@ function createDirectSepayMockDb() {
     const u = s.toUpperCase();
 
     const execFirst = async () => {
+      if (u.includes("FROM SYSTEM_SETTINGS WHERE KEY = 'WCG_MARKETPLACE_CONFIG_V1'")) {
+        const val = state.settings.get('wcg_marketplace_config_v1');
+        return val !== undefined ? { value: val } : null;
+      }
       if (u.includes('FROM SYSTEM_SETTINGS WHERE KEY = ?')) {
         const val = state.settings.get(String(boundArgs[0]));
         return val !== undefined ? { value: val } : null;
@@ -597,7 +601,7 @@ async function main() {
   check('elig_disabled_returns_false', evaluateSellerQrEligibility({ sepayConfig: { ...baseCfg, is_enabled: 0 }, marketplaceConfig: DEFAULT_MARKETPLACE_CONFIG }).eligible, false);
   check('elig_active_returns_true', evaluateSellerQrEligibility({ sepayConfig: baseCfg, marketplaceConfig: DEFAULT_MARKETPLACE_CONFIG }).eligible, true);
   check('elig_admin_locked_returns_false', evaluateSellerQrEligibility({ sepayConfig: { ...baseCfg, admin_locked: 1 }, marketplaceConfig: DEFAULT_MARKETPLACE_CONFIG }).reason, 'SELLER_SEPAY_ADMIN_LOCKED');
-  check('elig_debt_limit_blocks_qr', evaluateSellerQrEligibility({ sepayConfig: { ...baseCfg, fee_debt_core: 500000 }, marketplaceConfig: DEFAULT_MARKETPLACE_CONFIG }).reason, 'SELLER_FEE_DEBT_LIMIT_REACHED');
+  check('elig_debt_limit_blocks_qr', evaluateSellerQrEligibility({ sepayConfig: { ...baseCfg, fee_debt_core: 500000 }, marketplaceConfig: { ...DEFAULT_MARKETPLACE_CONFIG, platform_wallet_enabled: true } }).reason, 'SELLER_FEE_DEBT_LIMIT_REACHED');
   check('elig_affiliate_low_core_blocks_qr', evaluateSellerQrEligibility({ sepayConfig: baseCfg, marketplaceConfig: DEFAULT_MARKETPLACE_CONFIG, isAffiliate: true, wholesaleNeededCore: 40000, sellerOwnerCoreBalance: 10000 }).reason, 'AFFILIATE_WHOLESALE_CORE_INSUFFICIENT');
   check('elig_affiliate_enough_core_allows_qr', evaluateSellerQrEligibility({ sepayConfig: baseCfg, marketplaceConfig: DEFAULT_MARKETPLACE_CONFIG, isAffiliate: true, wholesaleNeededCore: 40000, sellerOwnerCoreBalance: 50000 }).eligible, true);
 
@@ -806,6 +810,7 @@ async function main() {
   // =========================================================================
   // PART 6: Anti-Fraud Dispute Refund Block on DIRECT_SEPAY (0 Unbacked Core!)
   // =========================================================================
+  state.settings.set('wcg_marketplace_config_v1', JSON.stringify({ ...DEFAULT_MARKETPLACE_CONFIG, platform_wallet_enabled: true }));
   state.orders[0].status = 'REPORTED';
   const sellerRefundBlocked = await sellerResolveReportApi.onRequestPost({
     params: { id: 'sord_1' },

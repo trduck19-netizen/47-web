@@ -2,6 +2,7 @@ import { getRealEventsHub, saveRealEventsHub } from '../../services/realEventsHu
 import {
   ensureSchemaUpgrades,
   completeQrOrderD1,
+  logAdminAudit,
   recordSepayExceptionD1,
   checkAndExpireOrdersD1,
   checkAndExpireSellerOrdersD1,
@@ -9,6 +10,7 @@ import {
 import {
   decryptCode,
   getMarketplaceConfig,
+  readPlatformWalletEnabledStrict,
 } from '../../services/marketplace_service';
 import {
   timingSafeEqualStr,
@@ -253,13 +255,67 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       SELECT id, status, member_id FROM sepay_transactions WHERE transaction_id = ? LIMIT 1
     `).bind(transactionId).first<any>();
 
-    if (existingTx && existingTx.status === 'SUCCESS') {
+    if (existingTx && (existingTx.status === 'SUCCESS' || existingTx.status === 'IGNORED_WALLET_DISABLED')) {
       return new Response(
         JSON.stringify({
           success: true,
-          status: 'DUPLICATE_IDEMPOTENT',
+          status: existingTx.status === 'IGNORED_WALLET_DISABLED' ? 'IGNORED_WALLET_DISABLED' : 'DUPLICATE_IDEMPOTENT',
+          ignored: existingTx.status === 'IGNORED_WALLET_DISABLED',
+          code: existingTx.status === 'IGNORED_WALLET_DISABLED' ? 'IGNORED_WALLET_DISABLED' : undefined,
           message: `Giao dịch ${transactionId} đã được xử lý trước đó. Bỏ qua cộng tiền lần 2 để đảm bảo Idempotency.`,
           transactionId,
+        }),
+        { status: 200, headers: CORS_HEADERS }
+      );
+    }
+
+    // 4a. Fail-Closed Platform Wallet Kill-Switch:
+    // Khi Ví Sàn TẮT, tuyệt đối KHÔNG cộng balance / tạo escrow / chốt đơn Platform QR; ghi nhận audit trail để đối soát hoàn thủ công.
+    const walletGate = await readPlatformWalletEnabledStrict(env.DB);
+    if (!walletGate.enabled) {
+      const ignoredNote = `Platform wallet disabled (${walletGate.status}) — recorded without balance/escrow credit`;
+      if (existingTx) {
+        await env.DB.prepare(`
+          UPDATE sepay_transactions
+          SET status = 'IGNORED_WALLET_DISABLED',
+              gateway = ?,
+              account_number = ?,
+              amount_in = ?,
+              transaction_content = ?,
+              note = ?
+          WHERE transaction_id = ?
+        `).bind(gateway, accountNumber, amount, content, ignoredNote, transactionId).run();
+      } else {
+        await env.DB.prepare(`
+          INSERT INTO sepay_transactions (
+            transaction_id, gateway, account_number, amount_in, transaction_content, member_id, status, order_id, note, created_at
+          ) VALUES (?, ?, ?, ?, ?, NULL, 'IGNORED_WALLET_DISABLED', NULL, ?, datetime('now'))
+        `).bind(transactionId, gateway, accountNumber, amount, content, ignoredNote).run();
+      }
+
+      await logAdminAudit(env.DB, {
+        actorName: 'SEPAY_WEBHOOK',
+        action: 'SEPAY_WEBHOOK_IGNORED_WALLET_DISABLED',
+        targetId: transactionId,
+        severity: 'WARN',
+        details: {
+          transaction_id: transactionId,
+          gateway,
+          account_number: accountNumber,
+          amount_in: amount,
+          transaction_content: content,
+          wallet_gate_status: walletGate.status,
+        },
+      });
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          ignored: true,
+          code: 'IGNORED_WALLET_DISABLED',
+          status: 'IGNORED_WALLET_DISABLED',
+          transactionId,
+          message: 'Ví Sàn hiện đang tạm tắt. Giao dịch đã được ghi nhận an toàn để đối soát hoàn thủ công.',
         }),
         { status: 200, headers: CORS_HEADERS }
       );

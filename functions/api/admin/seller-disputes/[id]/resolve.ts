@@ -131,6 +131,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       });
 
       if (!refundRes.success) {
+        if (refundRes.code === 'PLATFORM_WALLET_DISABLED') {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: refundRes.code,
+              error: refundRes.message,
+            }),
+            { status: 503, headers: CORS_HEADERS }
+          );
+        }
         const isInsufficientOrBlocked =
           refundRes.code === 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND' ||
           refundRes.code === 'TELEGRAM_BUYER_CANNOT_RECEIVE_CORE_REFUND' ||

@@ -1,6 +1,6 @@
 import { verifyMemberAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
-import { decryptCode, checkAndFreezeBatchIfHighErrorRate } from '../../../../services/marketplace_service';
+import { assertPlatformWalletEnabled, decryptCode, checkAndFreezeBatchIfHighErrorRate } from '../../../../services/marketplace_service';
 import { verifyStoreApiAccess } from '../../../../services/store_api_service';
 import { enforceUserApiPaymentGuard } from '../../../../services/user_ai_api_service';
 import { reverseOrderSponsoredAttribution, logSponsoredRoasSyncError } from '../../../../services/sponsored_slots_service';
@@ -207,6 +207,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const buyerPaidCore = Math.max(0, grossPriceCore - platformDiscountCore);
       const paymentChannelUpper = String(order.payment_channel || '').toUpperCase();
       const isDirectGateway = paymentChannelUpper === 'DIRECT_SEPAY' || paymentChannelUpper === 'DIRECT_MOMO';
+      if (isDirectGateway) {
+        const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
+        if (walletGateRes) return walletGateRes;
+      }
       const buyerMemberId = String(order.buyer_member_id || '').trim();
 
       if (buyerPaidCore > 0) {

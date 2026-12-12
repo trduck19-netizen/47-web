@@ -1,4 +1,4 @@
-import { getMarketplaceConfig, recordLedgerTransaction, releaseDirectGatewayOrderAtomic, releaseEscrowOrderAtomic } from './marketplace_service';
+import { getMarketplaceConfig, readPlatformWalletEnabledStrict, recordLedgerTransaction, releaseDirectGatewayOrderAtomic, releaseEscrowOrderAtomic } from './marketplace_service';
 import { getBrandIdentity } from './brand_service';
 import { applyPairCappedPositiveTrust, logTrustHookFailure } from './trust_service';
 
@@ -738,6 +738,14 @@ export async function resolveAdminDispute(
         isSellerOrder && (disputePayChannel === 'DIRECT_SEPAY' || disputePayChannel === 'DIRECT_MOMO');
 
       if (isDirectGatewayDispute) {
+        const walletGate = await readPlatformWalletEnabledStrict(db);
+        if (!walletGate.enabled) {
+          return {
+            success: false,
+            code: 'PLATFORM_WALLET_DISABLED',
+            message: 'Ví của sàn hiện đang tạm tắt, không thể hoàn tiền sang Ví Core cho đơn thanh toán trực tiếp.',
+          };
+        }
         const isAffDirect = Number(order.is_affiliate_order || 0) === 1 && Boolean(order.supplier_seller_id);
         const supplierIdDirect = isAffDirect ? String(order.supplier_seller_id || '').trim() : '';
         const directSupplierClawback = isAffDirect

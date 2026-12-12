@@ -113,7 +113,8 @@ function seedBaseFixtures(sqlite: any) {
       ('prod_plat_phy', 'Chuot Khong Day', 'chuot-khong-day', 'gaming-gear', 'physical', 150000, 180000, 10, 1);
 
     INSERT INTO system_settings (key, value) VALUES
-      ('wcg_admin_sepay_v4', '{"bankName":"MB","accountNumber":"0123456789","bankAccount":"PINE MALL","paymentPrefix":"UM","minQrAmount":2000}');
+      ('wcg_admin_sepay_v4', '{"bankName":"MB","accountNumber":"0123456789","bankAccount":"PINE MALL","paymentPrefix":"UM","minQrAmount":2000}'),
+      ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}');
   `);
 }
 

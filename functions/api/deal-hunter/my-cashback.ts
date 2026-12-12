@@ -1,5 +1,6 @@
 import { consumeD1RateBucket, resolveRateLimitClientKey } from '../../services/d1_ip_rate_limit';
 import { verifyMemberAuth } from '../../services/mission_service';
+import { readPlatformWalletEnabledStrict } from '../../services/marketplace_service';
 import { ensureDealHunterSchema } from '../../services/deal_hunter_service';
 
 interface Env {
@@ -72,6 +73,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     await ensureDealHunterSchema(env.DB);
+    const walletGate = await readPlatformWalletEnabledStrict(env.DB);
     const memberId = String(mAuth.member.id);
 
     const [convSummaryRow, clickCountRow, clicksRes, conversionsRes] = await Promise.all([
@@ -119,6 +121,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const payload = {
       success: true,
+      enabled: walletGate.enabled,
+      wallet_disabled: !walletGate.enabled,
       summary: {
         pending_core: Number(convSummaryRow?.pending_core || 0),
         approved_core: Number(convSummaryRow?.approved_core || 0),

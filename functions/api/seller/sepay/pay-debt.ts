@@ -3,6 +3,7 @@ import { computeSha256 } from '../../../services/mission_service';
 import { enforceUserApiPaymentGuard, parseUserAiWalletPermissions } from '../../../services/user_ai_api_service';
 import { ensureSellerSepaySchema, SellerSepayConfigRow } from '../../../services/seller_sepay_service';
 import { invalidateCatalogEdgeCache } from '../../../services/cache_service';
+import { assertPlatformWalletEnabled } from '../../../services/marketplace_service';
 
 interface Env {
   DB: D1Database;
@@ -80,6 +81,9 @@ export const onRequestOptions: PagesFunction = async () =>
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
+    const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
+    if (walletGateRes) return walletGateRes;
+
     await ensureSellerSepaySchema(env.DB);
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {

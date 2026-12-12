@@ -1,5 +1,5 @@
 import { ensureMarketplaceSchema } from '../../services/d1_service';
-import { getMarketplaceConfig } from '../../services/marketplace_service';
+import { getEffectiveDirectSepayFeePct, getMarketplaceConfig } from '../../services/marketplace_service';
 
 interface Env {
   DB: D1Database;
@@ -26,6 +26,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     await ensureMarketplaceSchema(env.DB);
     const config = await getMarketplaceConfig(env.DB);
+    const platformWalletEnabled = config.platform_wallet_enabled === true;
 
     return new Response(
       JSON.stringify({
@@ -35,10 +36,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           allow_dark_mode: config.seller_portal_allow_dark_mode !== false,
           banner_vi: config.seller_portal_banner_vi || '',
           banner_en: config.seller_portal_banner_en || '',
+          platform_wallet_enabled: platformWalletEnabled,
         },
         highlights: {
+          platform_wallet_enabled: platformWalletEnabled,
           direct_sepay_global_enabled: config.direct_sepay_global_enabled !== false,
-          direct_sepay_fee_pct: Number(config.direct_sepay_fee_pct || 0),
+          direct_sepay_fee_pct: getEffectiveDirectSepayFeePct(config),
           affiliate_enabled: config.affiliate_enabled !== false,
           hold_hours: Number(config.hold_hours || 168),
         },

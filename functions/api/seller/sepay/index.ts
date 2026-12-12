@@ -1,6 +1,6 @@
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
 import { parseUserAiWalletPermissions } from '../../../services/user_ai_api_service';
-import { getMarketplaceConfig } from '../../../services/marketplace_service';
+import { getEffectiveDirectSepayFeePct, getMarketplaceConfig } from '../../../services/marketplace_service';
 import {
   SellerSepayConfigError,
   SellerSepayConfigRow,
@@ -67,7 +67,7 @@ function buildSafeConfigPayload(
     total_direct_volume_vnd: ownerCoreBalance !== null ? Number(cfg?.total_direct_volume_vnd || 0) : null,
     policy: {
       direct_sepay_global_enabled: Boolean(mConfig.direct_sepay_global_enabled),
-      direct_sepay_fee_pct: Number(mConfig.direct_sepay_fee_pct || 0),
+      direct_sepay_fee_pct: getEffectiveDirectSepayFeePct(mConfig),
       direct_sepay_debt_limit_core: Number(mConfig.direct_sepay_debt_limit_core || 0),
     },
     owner_core_balance: ownerCoreBalance,

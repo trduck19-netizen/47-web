@@ -5,6 +5,7 @@ import {
   validateProofLink,
   invalidateMissionEdgeCache,
 } from '../../services/mission_service';
+import { assertPlatformWalletEnabled } from '../../services/marketplace_service';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -52,6 +53,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({ success: false, message: 'Nhiệm vụ không tồn tại.' }),
         { status: 404, headers: CORS_HEADERS }
       );
+    }
+
+    if (String(mission.reward_type || 'CODE').toUpperCase().trim() === 'WALLET_BALANCE') {
+      const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
+      if (walletGateRes) return walletGateRes;
     }
 
     if (mission.status !== 'ACTIVE') {

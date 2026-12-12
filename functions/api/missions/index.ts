@@ -6,6 +6,10 @@ import {
   invalidateMissionEdgeCache,
 } from '../../services/mission_service';
 import { recordSoftDelete } from '../../services/soft_delete_service';
+import {
+  assertPlatformWalletEnabled,
+  readPlatformWalletEnabledStrict,
+} from '../../services/marketplace_service';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -27,6 +31,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const url = new URL(request.url);
     const statusParam = url.searchParams.get('status')?.trim().toUpperCase();
     const isAdminParam = url.searchParams.get('admin') === 'true';
+    const walletEnabled = (await readPlatformWalletEnabledStrict(env.DB)).enabled;
 
     // 1. Edge Cache Check for Public Guests (No Authorization header, no admin param, no status filter)
     const cache = typeof caches !== 'undefined' ? (caches as any).default : null;
@@ -35,7 +40,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     if (!hasAuth && !isAdminParam && (!statusParam || statusParam === 'ALL') && cache) {
       try {
         const cachedResponse = await cache.match(cacheKey);
-        if (cachedResponse) {
+        if (cachedResponse && cachedResponse.headers.get('X-Wallet-Enabled') === (walletEnabled ? '1' : '0')) {
           const hitHeaders = new Headers(cachedResponse.headers);
           hitHeaders.set('X-Edge-Cache', 'HIT');
           return new Response(cachedResponse.body, {
@@ -69,8 +74,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         queryParams.push(statusParam);
       }
     } else {
-      // Clients only see ACTIVE or ENDED missions (not DRAFT)
-      missionsQuery += " WHERE status IN ('ACTIVE', 'ENDED')";
+      // Clients only see ACTIVE or ENDED missions (not DRAFT) — hide WALLET_BALANCE when Ví Sàn OFF
+      missionsQuery += walletEnabled
+        ? " WHERE status IN ('ACTIVE', 'ENDED')"
+        : " WHERE status IN ('ACTIVE', 'ENDED') AND COALESCE(UPPER(reward_type), 'CODE') != 'WALLET_BALANCE'";
     }
     missionsQuery += ' ORDER BY sort_order ASC, created_at DESC';
 
@@ -89,6 +96,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             'Cache-Control': 'public, max-age=30, s-maxage=60, stale-while-revalidate=300',
             'Vary': 'Authorization, Accept-Encoding',
             'X-Edge-Cache': 'MISS',
+            'X-Wallet-Enabled': walletEnabled ? '1' : '0',
           }
         : {
             ...CORS_HEADERS,
@@ -97,6 +105,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             'Pragma': 'no-cache',
             'Vary': 'Authorization, Accept-Encoding',
             'X-Edge-Cache': 'BYPASS',
+            'X-Wallet-Enabled': walletEnabled ? '1' : '0',
           };
 
       const emptyRes = new Response(
@@ -209,6 +218,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           'Cache-Control': 'public, max-age=30, s-maxage=60, stale-while-revalidate=300',
           'Vary': 'Authorization, Accept-Encoding',
           'X-Edge-Cache': 'MISS',
+          'X-Wallet-Enabled': walletEnabled ? '1' : '0',
         }
       : {
           ...CORS_HEADERS,
@@ -217,6 +227,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           'Pragma': 'no-cache',
           'Vary': 'Authorization, Accept-Encoding',
           'X-Edge-Cache': 'BYPASS',
+          'X-Wallet-Enabled': walletEnabled ? '1' : '0',
         };
 
     const finalResponse = new Response(
@@ -394,6 +405,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({ success: false, message: 'Tiêu đề nhiệm vụ không được để trống.' }),
         { status: 400, headers: CORS_HEADERS }
       );
+    }
+
+    if (String(reward_type || 'CODE').toUpperCase().trim() === 'WALLET_BALANCE') {
+      const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
+      if (walletGateRes) return walletGateRes;
     }
 
     const missionId = `ms_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;

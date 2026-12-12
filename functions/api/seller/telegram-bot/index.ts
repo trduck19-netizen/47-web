@@ -6,7 +6,7 @@
  */
 
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
-import { getMarketplaceConfig } from '../../../services/marketplace_service';
+import { getMarketplaceConfig, readPlatformWalletEnabledStrict } from '../../../services/marketplace_service';
 import {
   SellerGatewayConfigError,
   encryptGatewaySecret,
@@ -209,7 +209,7 @@ export const onRequestGet: PagesFunction<SellerTelegramServiceEnv> = async (cont
         payment_readiness: {
           sepay_ready: sepayReady,
           momo_ready: momoReady,
-          core_wallet_supported: true,
+          core_wallet_supported: (await readPlatformWalletEnabledStrict(env.DB)).enabled,
         },
         bot: buildSafeSellerBotView({ seller, bot: bot || null, origin }),
         channel_summary: channelSummary,

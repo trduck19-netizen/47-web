@@ -577,6 +577,12 @@ async function run() {
   // 8. Member 1-time link (/api/telegram/seller-link) & 2-step Core Wallet checkout
   // -------------------------------------------------------------------------
   await step('8. Member account link token + 2-step Core Wallet checkout atomically debits balance & delivers code', async () => {
+    await db
+      .prepare(
+        `INSERT OR REPLACE INTO system_settings (key, value, updated_at)
+         VALUES ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}', datetime('now'))`
+      )
+      .run();
     // Guest cannot buy via Core before linking
     const unlinkedCore = await sellerBotWebhookApi.onRequestPost({
       params: { botPublicId },

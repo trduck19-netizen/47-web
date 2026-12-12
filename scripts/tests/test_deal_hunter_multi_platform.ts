@@ -120,6 +120,12 @@ async function main(): Promise<void> {
   // Apply Migration 0084 SQL idempotently on top of schema/d1_prod_schema.sql
   const mig0084Sql = readRepoUtf8('functions/migrations/0084_deal_hunter_multi_platform_v1.sql');
   sqlite.exec(mig0084Sql);
+  sqlite
+    .prepare(
+      `INSERT OR REPLACE INTO system_settings (key, value, updated_at)
+       VALUES ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}', datetime('now'))`
+    )
+    .run();
 
   const mockShortenerFetch: typeof fetch = async (input: any) => {
     const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;

@@ -1,6 +1,7 @@
 import { verifyMemberAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit, checkAndExpireSellerOrdersD1 } from '../../../../services/d1_service';
 import {
+  assertPlatformWalletEnabled,
   decryptCode,
   getMarketplaceConfig,
   recordLedgerTransaction,
@@ -383,6 +384,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: 500, headers: CORS_HEADERS }
       );
     }
+
+    const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
+    if (walletGateRes) return walletGateRes;
 
     await ensureMarketplaceSchema(env.DB);
     await ensureCorePayAttemptsSchema(env.DB);

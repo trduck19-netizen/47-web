@@ -74,6 +74,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         config: sanitizeSellerConfigForActor(config, isSuperAdminActor),
         holiday_gate: holidayGate,
         can_manage_auto_approve_seller: isSuperAdminActor,
+        can_manage_platform_wallet: isSuperAdminActor,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
@@ -113,6 +114,33 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         }),
         { status: 403, headers: CORS_HEADERS }
       );
+    }
+
+    const touchesPlatformWallet = Object.prototype.hasOwnProperty.call(body, 'platform_wallet_enabled');
+    if (touchesPlatformWallet && !isSuperAdminActor) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'SUPER_ADMIN_REQUIRED',
+          error: 'Chỉ SUPER_ADMIN hoặc OWNER_MASTER mới có quyền thay đổi trạng thái Ví Sàn.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
+    let nextPlatformWalletEnabled: boolean | undefined;
+    if (touchesPlatformWallet) {
+      if (typeof body.platform_wallet_enabled !== 'boolean') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'INVALID_PLATFORM_WALLET_ENABLED',
+            error: 'Giá trị platform_wallet_enabled phải là boolean.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      nextPlatformWalletEnabled = body.platform_wallet_enabled;
     }
 
     let nextAutoApproveEnabled: boolean | undefined;
@@ -341,6 +369,10 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         isSuperAdminActor && nextAutoApproveTarget
           ? nextAutoApproveTarget
           : currentConfig.auto_approve_seller_target_status,
+      platform_wallet_enabled:
+        isSuperAdminActor && typeof nextPlatformWalletEnabled === 'boolean'
+          ? nextPlatformWalletEnabled
+          : currentConfig.platform_wallet_enabled,
     };
 
     if (newConfig.holiday_schedule_mode === 'scheduled') {
@@ -375,6 +407,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     await invalidateCatalogEdgeCache(context as any, request, env as any, [
       new URL('/api/seller/portal-config', request.url).toString(),
       'https://universal-mall-shop.pages.dev/api/seller/portal-config',
+      new URL('/api/brand', request.url).toString(),
+      'https://universal-mall-shop.pages.dev/api/brand',
     ]).catch(() => {});
 
     await logAdminAudit(env.DB, {
@@ -402,6 +436,23 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       });
     }
 
+    if (
+      isSuperAdminActor &&
+      newConfig.platform_wallet_enabled !== currentConfig.platform_wallet_enabled
+    ) {
+      await logAdminAudit(env.DB, {
+        actorName: auth.adminName || 'SUPER_ADMIN',
+        action: 'PLATFORM_WALLET_TOGGLE',
+        targetId: 'wcg_marketplace_config_v1',
+        severity: 'CRITICAL',
+        details: {
+          previous_enabled: currentConfig.platform_wallet_enabled,
+          next_enabled: newConfig.platform_wallet_enabled,
+          actor_role: auth.adminRole || 'SUPER_ADMIN',
+        },
+      });
+    }
+
     const holidayGate = evaluateAdminHolidayGate(newConfig);
 
     return new Response(
@@ -411,6 +462,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         config: sanitizeSellerConfigForActor(newConfig, isSuperAdminActor),
         holiday_gate: holidayGate,
         can_manage_auto_approve_seller: isSuperAdminActor,
+        can_manage_platform_wallet: isSuperAdminActor,
       }),
       { status: 200, headers: CORS_HEADERS }
     );

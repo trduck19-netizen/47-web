@@ -102,8 +102,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const approveRes = await executeApproveReward(env.DB, submission.id, aiActor);
       if (!approveRes.success) {
         return new Response(
-          JSON.stringify({ success: false, message: approveRes.error || 'Lỗi khi AI thực thi duyệt và trả thưởng.' }),
-          { status: 400, headers: CORS_HEADERS }
+          JSON.stringify({
+            success: false,
+            code: approveRes.code,
+            message: approveRes.error || 'Lỗi khi AI thực thi duyệt và trả thưởng.',
+          }),
+          { status: approveRes.code === 'PLATFORM_WALLET_DISABLED' ? 503 : 400, headers: CORS_HEADERS }
         );
       }
 

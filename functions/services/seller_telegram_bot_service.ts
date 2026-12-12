@@ -15,6 +15,7 @@ import {
   encryptCode,
   getMarketplaceConfig,
   hashCode,
+  readPlatformWalletEnabledStrict,
   recordLedgerTransaction,
 } from './marketplace_service';
 import { checkAndExpireSellerOrdersD1, logAdminAudit, syncSettingMemoryCacheAfterConfirmedWrite } from './d1_service';
@@ -1093,6 +1094,15 @@ export async function createTelegramBotDirectOrder(params: {
 
   // Branch A: Linked Member 2-Step Core Wallet Purchase (immediate atomic debit + decrypt + deliver)
   if (paymentMethod === 'CORE') {
+    const walletGate = await readPlatformWalletEnabledStrict(db);
+    if (!walletGate.enabled) {
+      return {
+        ok: false,
+        code: 'PLATFORM_WALLET_DISABLED',
+        message_vi: 'Ví của sàn hiện đang tạm tắt. Vui lòng chọn VietQR SePay hoặc MoMo.',
+        message_en: 'Platform wallet is currently disabled. Please pay via VietQR SePay or MoMo.',
+      };
+    }
     if (!customer.linked_member_id) {
       return {
         ok: false,
@@ -1447,11 +1457,16 @@ export async function createTelegramBotDirectOrder(params: {
       isAffiliate: false,
     });
     if (!elig.eligible || !momoCfg || product.price_core < 1000) {
+      const canOfferCore = mConfig.platform_wallet_enabled === true;
       return {
         ok: false,
         code: elig.reason || 'MOMO_UNAVAILABLE',
-        message_vi: 'Shop chưa kích hoạt MoMo trực tiếp (hoặc giá dưới 1.000đ). Vui lòng chọn VietQR SePay hoặc Ví Core.',
-        message_en: 'Shop direct MoMo is unavailable (or amount < 1,000 VND). Please try VietQR SePay or Core Wallet.',
+        message_vi: canOfferCore
+          ? 'Shop chưa kích hoạt MoMo trực tiếp (hoặc giá dưới 1.000đ). Vui lòng chọn VietQR SePay hoặc Ví Core.'
+          : 'Shop chưa kích hoạt MoMo trực tiếp (hoặc giá dưới 1.000đ). Vui lòng chọn VietQR SePay.',
+        message_en: canOfferCore
+          ? 'Shop direct MoMo is unavailable (or amount < 1,000 VND). Please try VietQR SePay or Core Wallet.'
+          : 'Shop direct MoMo is unavailable (or amount < 1,000 VND). Please try VietQR SePay.',
       };
     }
   }
@@ -2129,9 +2144,19 @@ export async function notifySellerTelegramBotOrderSettled(
 function buildMainMenuMarkup(
   origin: string,
   sellerSlug: string,
-  lang: SellerBotLang
+  lang: SellerBotLang,
+  walletEnabled: boolean = false
 ): Record<string, any> {
   const miniAppUrl = buildSellerMiniAppUrl(origin, sellerSlug, lang);
+  const accountAndOrdersRow: any[] = [
+    { text: lang === 'en' ? '📦 My Orders' : '📦 Đơn hàng của tôi', callback_data: 'o:list' },
+  ];
+  if (walletEnabled) {
+    accountAndOrdersRow.push({
+      text: lang === 'en' ? '🔗 Link Core Wallet' : '🔗 Liên kết Ví Core',
+      callback_data: 'u:link',
+    });
+  }
   return {
     inline_keyboard: [
       [
@@ -2152,10 +2177,7 @@ function buildMainMenuMarkup(
           callback_data: 'p:all:0',
         },
       ],
-      [
-        { text: lang === 'en' ? '📦 My Orders' : '📦 Đơn hàng của tôi', callback_data: 'o:list' },
-        { text: lang === 'en' ? '🔗 Link Core Wallet' : '🔗 Liên kết Ví Core', callback_data: 'u:link' },
-      ],
+      accountAndOrdersRow,
       [
         { text: lang === 'en' ? '💬 Support & Warranty' : '💬 Hỗ trợ & Bảo hành', callback_data: 'h:support' },
         { text: lang === 'en' ? '🇻🇳 Tiếng Việt' : '🇬🇧 English', callback_data: lang === 'en' ? 'l:vi' : 'l:en' },
@@ -2396,6 +2418,7 @@ export async function processSellerTelegramUpdate(params: {
       String(bot.owner_notify_chat_id).trim() === tgChatId &&
       !tgChatId.startsWith('-')
   );
+  const walletEnabled = (await readPlatformWalletEnabledStrict(db)).enabled;
 
   // §4(d): Atomic single-statement D1 sliding-window rate limit (20 updates / 60s per buyer per bot; zero outbound amplification)
   if (customer) {
@@ -2453,13 +2476,13 @@ export async function processSellerTelegramUpdate(params: {
       (rawCustomWelcome ? escapeTelegramHtml(rawCustomWelcome) : null) ||
       (lang === 'en'
         ? `Welcome to <b>${escapeTelegramHtml(seller.name)}</b> official Telegram Store!\n\n` +
-          `• <b>⚡ Instant Bot Chat:</b> Auto-vault digital codes (VietQR / MoMo / Core Wallet).\n` +
+          `• <b>⚡ Instant Bot Chat:</b> Auto-vault digital codes (${walletEnabled ? 'VietQR / MoMo / Core Wallet' : 'VietQR / MoMo'}).\n` +
           `• <b>🛒 Store Mini App:</b> Physical items, variants, vouchers & full gallery.`
         : `Chào mừng bạn đến với Gian hàng Telegram chính thức của <b>${escapeTelegramHtml(seller.name)}</b>!\n\n` +
-          `• <b>⚡ Mua nhanh tại Chat:</b> Sản phẩm số giao mã tự động (VietQR / MoMo / Ví Core).\n` +
+          `• <b>⚡ Mua nhanh tại Chat:</b> Sản phẩm số giao mã tự động (${walletEnabled ? 'VietQR / MoMo / Ví Core' : 'VietQR / MoMo'}).\n` +
           `• <b>🛒 Mở Gian hàng Mini App:</b> Hàng vật lý, chọn biến thể, mã giảm giá & ảnh đầy đủ.`);
     const text = notice ? `${notice}\n\n${baseText}` : baseText;
-    await telegramSendMessage(botToken, tgChatId, text, buildMainMenuMarkup(origin, seller.slug, lang), fetchImpl);
+    await telegramSendMessage(botToken, tgChatId, text, buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled), fetchImpl);
   };
 
   const sendProductList = async (filter: 'all' | 'chat' | 'mini', page: number) => {
@@ -2531,7 +2554,7 @@ export async function processSellerTelegramUpdate(params: {
         botToken,
         tgChatId,
         lang === 'en' ? '❌ Product is no longer available.' : '❌ Sản phẩm không còn tồn tại hoặc đã tạm ẩn.',
-        buildMainMenuMarkup(origin, seller.slug, lang),
+        buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled),
         fetchImpl
       );
       return;
@@ -2569,7 +2592,7 @@ export async function processSellerTelegramUpdate(params: {
             },
           ]);
         }
-        if (customer?.linked_member_id) {
+        if (walletEnabled && customer?.linked_member_id) {
           rows.push([
             {
               text: lang === 'en' ? `💎 Pay with Core Wallet (${formatCoreLabel(prod.price_core)})` : `💎 Thanh toán Ví Core (${formatCoreLabel(prod.price_core)})`,
@@ -2645,7 +2668,7 @@ export async function processSellerTelegramUpdate(params: {
         botToken,
         tgChatId,
         lang === 'en' ? '📦 You have no orders in this shop yet.' : '📦 Bạn chưa có đơn hàng nào tại gian hàng này.',
-        buildMainMenuMarkup(origin, seller.slug, lang),
+        buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled),
         fetchImpl
       );
       return;
@@ -2766,6 +2789,14 @@ export async function processSellerTelegramUpdate(params: {
     if (text.startsWith('/start')) {
       const arg = text.split(/\s+/)[1] || '';
       if (arg.startsWith('link_')) {
+        if (!walletEnabled) {
+          await sendWelcome(
+            lang === 'en'
+              ? '⛔ Core Wallet linking is temporarily disabled while the Platform Wallet is turned off. You can still buy via VietQR / MoMo.'
+              : '⛔ Tính năng liên kết Ví Core đang tạm tắt do Ví Sàn tạm ngừng. Bạn vẫn có thể mua nhanh bằng VietQR / MoMo.'
+          );
+          return { handled: true, action: 'start_link_disabled_wallet_off' };
+        }
         const token = arg.slice(5).trim();
         const tokRow = await db
           .prepare(
@@ -2875,6 +2906,18 @@ export async function processSellerTelegramUpdate(params: {
       return { handled: true, action: 'unlink' };
     }
     if (text.startsWith('/link')) {
+      if (!walletEnabled) {
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          lang === 'en'
+            ? '⛔ Core Wallet linking is temporarily disabled while the Platform Wallet is turned off. Please pay via VietQR / MoMo.'
+            : '⛔ Liên kết Ví Core hiện đang tạm tắt do Ví Sàn tạm ngừng. Bạn vẫn có thể mua hàng nhanh bằng VietQR / MoMo.',
+          buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled),
+          fetchImpl
+        );
+        return { handled: true, action: 'link_disabled_wallet_off' };
+      }
       const miniAppUrl = buildSellerMiniAppUrl(origin, seller.slug, lang);
       await telegramSendMessage(
         botToken,
@@ -2900,8 +2943,8 @@ export async function processSellerTelegramUpdate(params: {
         (bot.support_contact ? `📞 ${lang === 'en' ? 'Support' : 'CSKH'}: ${escapeTelegramHtml(bot.support_contact)}\n` : '') +
         (warranty ? `🛡️ ${lang === 'en' ? 'Warranty' : 'Bảo hành'}: ${escapeTelegramHtml(warranty)}\n` : '') +
         (isSafeHttpsUrl(bot.channel_url) ? `📢 ${lang === 'en' ? 'Channel' : 'Kênh thông báo'}: ${escapeTelegramHtml(bot.channel_url)}\n` : '') +
-        `\n<i>Commands: /start, /shop, /orders, /link, /lang, /help</i>${ownerCmdHint}`;
-      await telegramSendMessage(botToken, tgChatId, supportHtml, buildMainMenuMarkup(origin, seller.slug, lang), fetchImpl);
+        `\n<i>Commands: ${walletEnabled ? '/start, /shop, /orders, /link, /lang, /help' : '/start, /shop, /orders, /lang, /help'}</i>${ownerCmdHint}`;
+      await telegramSendMessage(botToken, tgChatId, supportHtml, buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled), fetchImpl);
       return { handled: true, action: 'help' };
     }
 
@@ -3165,10 +3208,22 @@ export async function processSellerTelegramUpdate(params: {
         (bot.support_contact ? `📞 ${lang === 'en' ? 'Contact' : 'Liên hệ'}: ${escapeTelegramHtml(bot.support_contact)}\n` : '') +
         (warranty ? `🛡️ ${lang === 'en' ? 'Policy' : 'Chính sách'}: ${escapeTelegramHtml(warranty)}\n` : '') +
         (isSafeHttpsUrl(bot.channel_url) ? `📢 ${lang === 'en' ? 'Channel' : 'Kênh'}: ${escapeTelegramHtml(bot.channel_url)}` : '');
-      await telegramSendMessage(botToken, tgChatId, supportHtml, buildMainMenuMarkup(origin, seller.slug, lang), fetchImpl);
+      await telegramSendMessage(botToken, tgChatId, supportHtml, buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled), fetchImpl);
       return { handled: true, action: 'cb_support' };
     }
     if (data === 'u:link') {
+      if (!walletEnabled) {
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          lang === 'en'
+            ? '⛔ Core Wallet linking is currently disabled while the Platform Wallet is turned off. You can pay directly with VietQR / MoMo.'
+            : '⛔ Chức năng liên kết Ví Core hiện đang tạm tắt do Ví Sàn tạm ngừng. Vui lòng thanh toán trực tiếp qua VietQR / MoMo.',
+          buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled),
+          fetchImpl
+        );
+        return { handled: true, action: 'cb_link_disabled_wallet_off' };
+      }
       const miniAppUrl = buildSellerMiniAppUrl(origin, seller.slug, lang);
       await telegramSendMessage(
         botToken,
@@ -3198,6 +3253,18 @@ export async function processSellerTelegramUpdate(params: {
       return { handled: true, action: 'cb_item' };
     }
     if (data.startsWith('b:core:')) {
+      if (!walletEnabled) {
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          lang === 'en'
+            ? '⛔ Core Wallet payment is temporarily disabled. Please pay via VietQR SePay or MoMo.'
+            : '⛔ Thanh toán Ví Core hiện đang tạm tắt. Vui lòng chọn VietQR SePay hoặc MoMo.',
+          buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled),
+          fetchImpl
+        );
+        return { handled: true, action: 'cb_core_disabled_wallet_off' };
+      }
       // 2-step confirmation before debiting Core Wallet!
       const prodId = data.slice(7);
       const products = await listSellerProductsWithTelegramChannels(db, seller.id);
@@ -3227,6 +3294,18 @@ export async function processSellerTelegramUpdate(params: {
     }
     if (data.startsWith('c:core:') || data.startsWith('b:sepay:') || data.startsWith('b:momo:')) {
       const isCore = data.startsWith('c:core:');
+      if (isCore && !walletEnabled) {
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          lang === 'en'
+            ? '⛔ Core Wallet payment is temporarily disabled. Please pay via VietQR SePay or MoMo.'
+            : '⛔ Thanh toán Ví Core hiện đang tạm tắt. Vui lòng chọn VietQR SePay hoặc MoMo.',
+          buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled),
+          fetchImpl
+        );
+        return { handled: true, action: 'cb_core_confirm_disabled_wallet_off' };
+      }
       const isMomo = data.startsWith('b:momo:');
       let prodId = '';
       let expectedCorePrice: number | null = null;
@@ -3329,7 +3408,7 @@ export async function processSellerTelegramUpdate(params: {
           botToken,
           tgChatId,
           `⚠️ ${escapeTelegramHtml(lang === 'en' ? orderRes.message_en : orderRes.message_vi)}`,
-          buildMainMenuMarkup(origin, seller.slug, lang),
+          buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled),
           fetchImpl
         );
         return { handled: true, action: `cb_buy_err_${orderRes.code}` };
@@ -3427,7 +3506,7 @@ export async function processSellerTelegramUpdate(params: {
           : lang === 'en'
             ? 'ℹ️ Order is no longer pending cancellation.'
             : 'ℹ️ Đơn hàng không còn ở trạng thái chờ thanh toán.',
-        buildMainMenuMarkup(origin, seller.slug, lang),
+        buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled),
         fetchImpl
       );
       return { handled: true, action: 'cb_cancel' };
@@ -3496,7 +3575,7 @@ export async function processSellerTelegramUpdate(params: {
                   [{ text: lang === 'en' ? '🏠 Home' : '🏠 Menu chính', callback_data: 'm:home' }],
                 ],
               }
-            : buildMainMenuMarkup(origin, seller.slug, lang);
+            : buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled);
         await telegramSendMessage(
           botToken,
           tgChatId,
@@ -3893,7 +3972,7 @@ export async function processSellerTelegramUpdate(params: {
         lang === 'en'
           ? `✅ <b>Issue Report Submitted!</b>\n🧾 Order: <code>${escapeTelegramHtml(row.order_code)}</code>\nThe shop owner has been alerted to replace your code or issue a refund.${supportHint}`
           : `✅ <b>Đã gửi báo lỗi thành công!</b>\n🧾 Mã đơn: <code>${escapeTelegramHtml(row.order_code)}</code>\nChủ shop đã nhận cảnh báo để kiểm tra, đổi mã mới hoặc hoàn tiền cho bạn.${supportHint}`,
-        buildMainMenuMarkup(origin, seller.slug, lang),
+        buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled),
         fetchImpl
       );
       return { handled: true, action: 'cb_report_submitted' };

@@ -7,6 +7,7 @@
  */
 import {
   decryptCode,
+  getEffectiveDirectSepayFeePct,
   getMarketplaceConfig,
   MarketplaceConfig,
 } from './marketplace_service';
@@ -301,9 +302,10 @@ export function evaluateSellerQrEligibility(params: {
   if (!sepayConfig.webhook_key_hash || !String(sepayConfig.bank_name || '').trim() || !String(sepayConfig.account_number || '').trim()) {
     return { eligible: false, reason: 'SELLER_SEPAY_INCOMPLETE_CONFIG', wholesaleReserveCore: 0 };
   }
+  const walletEnabled = marketplaceConfig.platform_wallet_enabled === true;
   const debtLimit = Number(marketplaceConfig.direct_sepay_debt_limit_core || 0);
   const currentDebt = Number(sepayConfig.fee_debt_core || 0);
-  if (debtLimit > 0 && currentDebt >= debtLimit) {
+  if (walletEnabled && debtLimit > 0 && currentDebt >= debtLimit) {
     return { eligible: false, reason: 'SELLER_FEE_DEBT_LIMIT_REACHED', wholesaleReserveCore: 0 };
   }
   if (isAffiliate) {
@@ -789,7 +791,7 @@ export async function settleDirectSepayTransfer(
 
   // 7. Exact or overpaid within expiry window -> Atomic settlement (ZERO Platform Core minting!)
   const mConfig = await getMarketplaceConfig(db);
-  const feePct = Math.min(50, Math.max(0, Number(mConfig.direct_sepay_fee_pct || 0)));
+  const feePct = getEffectiveDirectSepayFeePct(mConfig);
   const totalFeeCore = feePct > 0 ? Math.round((requiredAmount * feePct) / 100) : 0;
   const isOverpaid = amount > requiredAmount;
   const excessAmount = isOverpaid ? amount - requiredAmount : 0;

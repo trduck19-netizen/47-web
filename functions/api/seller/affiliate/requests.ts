@@ -1,6 +1,6 @@
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
 import { ensureSchemaUpgrades } from '../../../services/d1_service';
-import { getMarketplaceConfig } from '../../../services/marketplace_service';
+import { assertPlatformWalletEnabled, getMarketplaceConfig } from '../../../services/marketplace_service';
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
@@ -130,6 +130,9 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
     }
 
     const reseller = auth.seller;
+
+    const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
+    if (walletGateRes) return walletGateRes;
 
     const mConfig = await getMarketplaceConfig(env.DB);
     if (!mConfig.affiliate_enabled) {

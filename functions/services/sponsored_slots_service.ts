@@ -28,6 +28,7 @@ import {
   wrapUntrustedData,
 } from './ai_guardrails_service';
 import { resolveConfiguredModels } from './ai_router_service';
+import { readPlatformWalletEnabledStrict } from './marketplace_service';
 
 export type SponsoredZoneId =
   | 'FLASH_SALE_TOP'
@@ -2843,7 +2844,10 @@ export async function syncOosPauseAndAutoRenew(db: D1Database): Promise<{
 }> {
   await ensureSponsoredHardeningTables(db);
   const nowIso = new Date().toISOString();
-  const config = await getSponsoredGlobalConfig(db);
+  const [config, walletGate] = await Promise.all([
+    getSponsoredGlobalConfig(db),
+    readPlatformWalletEnabledStrict(db),
+  ]);
 
   // 1. Pause ACTIVE internal product campaigns when effective stock == 0 or paused/deleted
   const pauseRes = await db
@@ -2892,6 +2896,7 @@ export async function syncOosPauseAndAutoRenew(db: D1Database): Promise<{
   for (const camp of expiredRows.results || []) {
     let renewed = false;
     if (
+      walletGate.enabled &&
       Number(camp.auto_renew) === 1 &&
       camp.purchase_mode === 'FIXED' &&
       camp.moderation_status === 'APPROVED' &&

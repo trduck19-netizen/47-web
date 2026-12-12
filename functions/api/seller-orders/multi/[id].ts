@@ -1,5 +1,5 @@
 import { checkAndExpireSellerOrdersD1 } from '../../../services/d1_service';
-import { generateVietQrPayload, getMarketplaceConfig } from '../../../services/marketplace_service';
+import { generateVietQrPayload, getMarketplaceConfig, readPlatformWalletEnabledStrict } from '../../../services/marketplace_service';
 import { authenticateCaller, authenticateAdmin } from '../../../services/auth_service';
 import { ensureSellerSepaySchema, SellerSepayConfigRow } from '../../../services/seller_sepay_service';
 import {
@@ -90,7 +90,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const rawChildren = childOrdersRes?.results || [];
     const sellerIds = Array.from(new Set(rawChildren.map((c: any) => String(c.seller_id)).filter(Boolean)));
-    const mConfig = await getMarketplaceConfig(env.DB);
+    const [mConfig, walletGate] = await Promise.all([
+      getMarketplaceConfig(env.DB),
+      readPlatformWalletEnabledStrict(env.DB),
+    ]);
+    const walletEnabled = walletGate.enabled;
     const sepayMap = new Map<string, SellerSepayConfigRow>();
     const momoMap = new Map<string, SellerMomoConfigRow>();
     for (const sId of sellerIds) {
@@ -132,7 +136,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           momo_allowed: momoElig.eligible,
           momo_ineligible_reason: momoElig.reason || null,
           available_gateways: {
-            core: true,
+            core: walletEnabled,
             sepay: isDirectQr,
             momo: momoElig.eligible,
           },

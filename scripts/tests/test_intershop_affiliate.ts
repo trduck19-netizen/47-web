@@ -1654,7 +1654,9 @@ async function main() {
   });
 
   await test('6. Partnership approval enforces PENDING_ADMIN when affiliate_require_admin_approval=true (default)', async () => {
-    const db = createMockDb();
+    const db = createMockDb({
+      settings: new Map([['wcg_marketplace_config_v1', JSON.stringify({ ...DEFAULT_MARKETPLACE_CONFIG, platform_wallet_enabled: true })]]),
+    });
     db.state.members.set('mem_a', { id: 'mem_a', username: 'shopa', email: 'a@example.com', status: 'ACTIVE' });
     db.state.members.set('mem_b', { id: 'mem_b', username: 'shopb', email: 'b@example.com', status: 'ACTIVE' });
     db.state.sessions.set('tok_a', { id: 'sa', member_id: 'mem_a' });
@@ -1705,6 +1707,7 @@ async function main() {
     db.state.sellers.set('sel_c', { id: 'sel_c', owner_member_id: 'mem_c', name: 'Shop C', slug: 'shop-c', status: 'ACTIVE' });
     db.state.settings.set('wcg_marketplace_config_v1', JSON.stringify({
       ...DEFAULT_MARKETPLACE_CONFIG,
+      platform_wallet_enabled: true,
       affiliate_require_admin_approval: false,
     }));
     const reqPostC = await createAffiliateRequest({
@@ -1740,6 +1743,7 @@ async function main() {
     const db = createMockDb();
     db.state.settings.set('wcg_marketplace_config_v1', JSON.stringify({
       ...DEFAULT_MARKETPLACE_CONFIG,
+      platform_wallet_enabled: true,
       affiliate_digital_fee_pct: 3,
       affiliate_physical_fee_pct: 1,
     }));
@@ -1853,7 +1857,9 @@ async function main() {
   });
 
   await test('8. Concurrent stock race (2 buyers, stock=1) & mid-flight wallet race rollback in seller-orders/index.ts', async () => {
-    const db = createMockDb();
+    const db = createMockDb({
+      settings: new Map([['wcg_marketplace_config_v1', JSON.stringify({ ...DEFAULT_MARKETPLACE_CONFIG, platform_wallet_enabled: true })]]),
+    });
     db.state.members.set('mem_b1', { id: 'mem_b1', username: 'buyer1', email: 'b1@example.com', balance: 50000, status: 'ACTIVE' });
     db.state.members.set('mem_b2', { id: 'mem_b2', username: 'buyer2', email: 'b2@example.com', balance: 50000, status: 'ACTIVE' });
     db.state.sessions.set('tok_b1', { id: 'sb1', member_id: 'mem_b1' });
@@ -1936,7 +1942,9 @@ async function main() {
   });
 
   await test('9. multi.ts fails with 409 & rolls back prior item on stock no-op + checkAndExpireSellerOrdersD1 restores origin stock', async () => {
-    const db = createMockDb();
+    const db = createMockDb({
+      settings: new Map([['wcg_marketplace_config_v1', JSON.stringify({ ...DEFAULT_MARKETPLACE_CONFIG, platform_wallet_enabled: true })]]),
+    });
     db.state.members.set('mem_buyer', { id: 'mem_buyer', username: 'buyer1', email: 'buyer@example.com', balance: 5000, status: 'ACTIVE' });
     db.state.sessions.set('tok_buyer', { id: 's_buyer', member_id: 'mem_buyer' });
     db.state.sellers.set('sel_a', { id: 'sel_a', owner_member_id: 'mem_a', name: 'Shop A', slug: 'shop-a', status: 'ACTIVE' });
@@ -2011,7 +2019,9 @@ async function main() {
   });
 
   await test('10. Official POST/PUT /api/seller/products writes stock_quantity -> fulfills physical inter-shop order (1 -> 0) & blocks 2nd buyer', async () => {
-    const db = createMockDb();
+    const db = createMockDb({
+      settings: new Map([['wcg_marketplace_config_v1', JSON.stringify({ ...DEFAULT_MARKETPLACE_CONFIG, platform_wallet_enabled: true })]]),
+    });
     db.state.members.set('mem_a', { id: 'mem_a', username: 'shopa', email: 'a@example.com', status: 'ACTIVE' });
     db.state.members.set('mem_buyer', { id: 'mem_buyer', username: 'buyer', email: 'buyer@example.com', balance: 50000, status: 'ACTIVE' });
     db.state.sessions.set('tok_a', { id: 'sa', member_id: 'mem_a' });
@@ -2154,7 +2164,9 @@ async function main() {
   });
 
   await test('12. approve.ts rejects REJECTED, REVOKED, SUSPENDED & PENDING_ADMIN (no resurrection)', async () => {
-    const db = createMockDb();
+    const db = createMockDb({
+      settings: new Map([['wcg_marketplace_config_v1', JSON.stringify({ ...DEFAULT_MARKETPLACE_CONFIG, platform_wallet_enabled: true })]]),
+    });
     db.state.members.set('mem_a', { id: 'mem_a', username: 'shopa', email: 'a@example.com', status: 'ACTIVE' });
     db.state.sessions.set('tok_a', { id: 'sa', member_id: 'mem_a' });
     db.state.sellers.set('sel_a', { id: 'sel_a', owner_member_id: 'mem_a', name: 'Shop A', slug: 'shop-a', status: 'ACTIVE' });
@@ -2772,7 +2784,9 @@ async function main() {
   });
 
   await test('19. Mảnh 4 E2E 2-shop full lifecycle: request -> PENDING_ADMIN -> Admin APPROVED -> 1-time rawKey -> catalog -> assign -> PUT edit -> webhook -> checkout -> 3-way orders & partners seller_orders revenue', async () => {
-    const db = createMockDb();
+    const db = createMockDb({
+      settings: new Map([['wcg_marketplace_config_v1', JSON.stringify({ ...DEFAULT_MARKETPLACE_CONFIG, platform_wallet_enabled: true })]]),
+    });
     db.state.members.set('m_sup', { id: 'm_sup', username: 'sup_u', email: 'sup@e2e.test', balance: 0, role: 'MEMBER', status: 'ACTIVE', session_token: 'tok_sup' });
     db.state.members.set('m_res', { id: 'm_res', username: 'res_u', email: 'res@e2e.test', balance: 0, role: 'MEMBER', status: 'ACTIVE', session_token: 'tok_res' });
     db.state.members.set('m_buyer', { id: 'm_buyer', username: 'buy_u', email: 'buy@e2e.test', balance: 5000, role: 'MEMBER', status: 'ACTIVE', session_token: 'tok_buyer' });

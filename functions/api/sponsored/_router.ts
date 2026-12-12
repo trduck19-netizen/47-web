@@ -1,4 +1,5 @@
 import { verifyMemberAuth } from '../../services/mission_service';
+import { assertPlatformWalletEnabled } from '../../services/marketplace_service';
 import { enforceUserApiPaymentGuard, parseUserAiWalletPermissions } from '../../services/user_ai_api_service';
 import { readJsonBodyWithLimit } from '../../services/security_utils';
 import {
@@ -335,6 +336,8 @@ export async function handleSponsoredRequest(
 
     // 6. POST /api/sponsored/purchase — Buy Fixed Package (1/3/7/30d) [Rate-limited 10/h + Idempotency-Key]
     if (method === 'POST' && sub === 'purchase') {
+      const walletGateRes = await assertPlatformWalletEnabled(env.DB, buildSponsoredCorsHeaders(request));
+      if (walletGateRes) return walletGateRes;
       const rl = await checkSponsoredRateLimit(env.DB, `usr:${memberId}`, 'SPONSORED_PURCHASE');
       if (!rl.ok) {
         return jsonRes({ success: false, code: rl.code, error: rl.error }, rl.status, 'no-store', rl.headers);
@@ -439,6 +442,8 @@ export async function handleSponsoredRequest(
 
     // 7. POST /api/sponsored/bids — Place new or raise existing Daily Auction bid [Rate-limited 30/h + Idempotency-Key]
     if (method === 'POST' && sub === 'bids') {
+      const walletGateRes = await assertPlatformWalletEnabled(env.DB, buildSponsoredCorsHeaders(request));
+      if (walletGateRes) return walletGateRes;
       const rl = await checkSponsoredRateLimit(env.DB, `usr:${memberId}`, 'SPONSORED_BID');
       if (!rl.ok) {
         return jsonRes({ success: false, code: rl.code, error: rl.error }, rl.status, 'no-store', rl.headers);
@@ -540,6 +545,8 @@ export async function handleSponsoredRequest(
 
     // 8. POST /api/sponsored/campaigns/:id/toggle-renew [Rate-limited 20/h]
     if (method === 'POST' && segments[0] === 'campaigns' && segments[1] && segments[2] === 'toggle-renew') {
+      const walletGateRes = await assertPlatformWalletEnabled(env.DB, buildSponsoredCorsHeaders(request));
+      if (walletGateRes) return walletGateRes;
       const rl = await checkSponsoredRateLimit(env.DB, `usr:${memberId}`, 'SPONSORED_MUTATE');
       if (!rl.ok) {
         return jsonRes({ success: false, code: rl.code, error: rl.error }, rl.status, 'no-store', rl.headers);

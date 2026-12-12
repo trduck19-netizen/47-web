@@ -87,6 +87,9 @@ function seedBaseFixtures(sqlite: any) {
       id, title, slug, industry_id, product_type, current_price, original_price, stock_quantity, is_active
     ) VALUES
       ('prod_plat_phy', 'Chuot Khong Day', 'chuot-khong-day', 'gaming-gear', 'physical', 150000, 180000, 10, 1);
+
+    INSERT OR REPLACE INTO system_settings (key, value, updated_at)
+    VALUES ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}', datetime('now'));
   `);
 }
 

@@ -1,8 +1,10 @@
 import { verifyMemberAuth } from '../../services/mission_service';
 import { logAdminAudit, checkAndExpireSellerOrdersD1 } from '../../services/d1_service';
 import {
+  getEffectiveDirectSepayFeePct,
   getMarketplaceConfig,
   generateVietQrPayload,
+  readPlatformWalletEnabledStrict,
 } from '../../services/marketplace_service';
 import { calculate3WaySplit } from '../../services/seller_affiliate_service';
 import {
@@ -120,6 +122,33 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const reqPlatformVoucherCode = String(body?.platform_voucher_code || '').toUpperCase().trim();
     const paymentPreference = String(body?.payment_preference || '').toUpperCase().trim(); // 'CORE' | 'QR' | ''
     const singleFallbackShopVoucher = String(body?.voucher_code || '').toUpperCase().trim();
+
+    const walletGate = await readPlatformWalletEnabledStrict(env.DB);
+    const walletEnabled = walletGate.enabled;
+    if (!walletEnabled) {
+      if (paymentPreference === 'CORE') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'PLATFORM_WALLET_DISABLED',
+            error: 'Ví của sàn hiện đang tạm tắt.',
+            error_en: 'Platform wallet is currently disabled.',
+          }),
+          { status: 503, headers: CORS_HEADERS }
+        );
+      }
+      if (reqPlatformVoucherCode) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'PLATFORM_VOUCHER_REQUIRES_WALLET',
+            error: 'Mã giảm giá của sàn chỉ áp dụng khi Ví Sàn đang bật.',
+            error_en: 'Platform vouchers require the platform wallet to be enabled.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+    }
     const bundleQuoteId = String(body?.bundle_quote_id || '').trim();
     const rawShipName = String(body?.shipping_name ?? body?.shippingName ?? body?.shipping_info?.name ?? body?.shippingInfo?.name ?? '').trim();
     const rawShipPhone = String(body?.shipping_phone ?? body?.shippingPhone ?? body?.shipping_info?.phone ?? body?.shippingInfo?.phone ?? '')
@@ -403,6 +432,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       let affiliateWholesaleNeeded = 0;
 
       if (isAffiliate) {
+        if (!walletEnabled) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'AFFILIATE_REQUIRES_PLATFORM_WALLET',
+              error: `Sản phẩm "${product.name}" thuộc luồng bán lại liên shop, yêu cầu Ví Sàn đang hoạt động.`,
+              error_en: 'Inter-shop affiliate checkout requires the platform wallet to be enabled.',
+            }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
         if (!config.affiliate_enabled) {
           return new Response(
             JSON.stringify({
@@ -556,6 +596,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       const qrAllowedForItem = eligibility.eligible;
       const momoAllowedForItem = momoEligibility.eligible;
+      if (!walletEnabled && !qrAllowedForItem && !momoAllowedForItem) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'SELLER_DIRECT_GATEWAY_REQUIRED',
+            error: `Gian hàng "${product.seller_name || product.name}" chưa bật cổng VietQR hoặc MoMo trực tiếp (Ví Sàn đang tạm tắt).`,
+            error_en: 'Seller direct VietQR or MoMo gateway is required while platform wallet is disabled.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
       if (String(product.billing_mode || '').toUpperCase() === 'POSTPAID_DAILY') {
         const trustGate = await evaluatePostpaidTrustEligibility(env.DB, String(buyer.id));
         if (!trustGate.allowed) {
@@ -582,10 +633,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
       const willUseCoreExplicitOrPlatform =
-        paymentPreference === 'CORE' || Boolean(String(body?.platform_voucher_code || '').trim());
+        walletEnabled && (paymentPreference === 'CORE' || Boolean(String(body?.platform_voucher_code || '').trim()));
       const willUseDirectSepay = !willUseCoreExplicitOrPlatform && qrAllowedForItem;
-      const willUseDirectMomo =
-        !willUseCoreExplicitOrPlatform && !qrAllowedForItem && momoAllowedForItem && paymentPreference === 'MOMO';
+      const routeToDirectMomo =
+        !willUseCoreExplicitOrPlatform &&
+        !qrAllowedForItem &&
+        momoAllowedForItem &&
+        (paymentPreference === 'MOMO' || !walletEnabled);
+      const willUseDirectMomo = routeToDirectMomo;
       const affiliateWholesaleToReserve =
         (willUseDirectSepay || willUseDirectMomo) && isAffiliate
           ? willUseDirectSepay
@@ -717,8 +772,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         code_id: availableCode ? availableCode.id : null,
         price_core: priceCore,
         status: 'PENDING_PAYMENT',
-        payment_method: qrAllowedForItem ? 'QR_SEPAY' : (momoAllowedForItem && paymentPreference === 'MOMO' ? 'MOMO_DIRECT' : 'CORE'),
-        payment_channel: qrAllowedForItem ? 'DIRECT_SEPAY' : (momoAllowedForItem && paymentPreference === 'MOMO' ? 'DIRECT_MOMO' : 'CORE'),
+        payment_method: qrAllowedForItem ? 'QR_SEPAY' : (routeToDirectMomo ? 'MOMO_DIRECT' : 'CORE'),
+        payment_channel: qrAllowedForItem ? 'DIRECT_SEPAY' : (routeToDirectMomo ? 'DIRECT_MOMO' : 'CORE'),
         shop_qr_group_code: (qrAllowedForItem || momoAllowedForItem) ? shopGroupCode : null,
         expires_at: expiresAt,
         qr_allowed: qrAllowedForItem,
@@ -1072,7 +1127,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    const forceCoreChannel = paymentPreference === 'CORE' || Boolean(appliedPlatformVoucher);
+    const forceCoreChannel = walletEnabled && (paymentPreference === 'CORE' || Boolean(appliedPlatformVoucher));
 
     // 4. Gom nhóm QR / MoMo theo từng Gian hàng (1 shop = 1 mã tổng hợp toàn bộ món hợp lệ của shop đó)
     const shopGroupsMap = new Map<string, any>();
@@ -1094,7 +1149,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           momo_ineligible_reason: forceCoreChannel
             ? 'Đơn hàng chọn thanh toán bằng Ví Core (hỗ trợ gộp Mã Sàn + Mã Shop).'
             : (null as string | null),
-          available_gateways: { core: true, sepay: !forceCoreChannel, momo: !forceCoreChannel },
+          available_gateways: { core: walletEnabled, sepay: !forceCoreChannel, momo: !forceCoreChannel },
           bank_name: co.bank_name,
           account_number: co.account_number,
           bank_account: co.bank_account,
@@ -1136,10 +1191,27 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         grp.qr_content = null;
       }
       grp.available_gateways = {
-        core: true,
+        core: walletEnabled,
         sepay: Boolean(grp.qr_allowed),
         momo: Boolean(grp.momo_allowed),
       };
+    }
+
+    if (!walletEnabled) {
+      const missingDirectGroup = Array.from(shopGroupsMap.values()).find(
+        (g) => !g.qr_allowed && !g.momo_allowed
+      );
+      if (missingDirectGroup) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'SELLER_DIRECT_GATEWAY_REQUIRED',
+            error: `Gian hàng "${missingDirectGroup.seller_name || missingDirectGroup.seller_id}" chưa đủ điều kiện thanh toán trực tiếp qua VietQR hoặc MoMo (Ví Sàn đang tạm tắt).`,
+            error_en: 'Seller direct VietQR or MoMo gateway is required while platform wallet is disabled.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
     }
 
     // Gán qr_payload tương ứng cho từng child_order để tương thích ngược UI
@@ -1149,7 +1221,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         co.qr_allowed = false;
         co.qr_payload = null;
         co.qr_content = null;
-        const keepGroupForMomo = Boolean(grp?.momo_allowed) && paymentPreference === 'MOMO';
+        const keepGroupForMomo =
+          Boolean(grp?.momo_allowed) && (paymentPreference === 'MOMO' || (!walletEnabled && !grp?.qr_allowed));
         if (!keepGroupForMomo) {
           co.shop_qr_group_code = grp?.momo_allowed ? co.shop_qr_group_code : null;
           co.payment_channel = 'CORE';
@@ -1174,7 +1247,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         const finalCh = String(co.payment_channel || 'CORE').toUpperCase();
         const effDigFee =
           finalCh === 'DIRECT_SEPAY'
-            ? config.direct_sepay_fee_pct
+            ? getEffectiveDirectSepayFeePct(config)
             : finalCh === 'DIRECT_MOMO'
               ? Number((config as any).direct_momo_fee_pct ?? 0)
               : config.affiliate_digital_fee_pct;
@@ -1333,10 +1406,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const anyDirectQr = !forceCoreChannel && Array.from(shopGroupsMap.values()).some((g) => g.qr_allowed);
     const anyDirectMomo =
       !forceCoreChannel &&
-      paymentPreference === 'MOMO' &&
-      Array.from(shopGroupsMap.values()).some((g) => g.momo_allowed);
+      Array.from(shopGroupsMap.values()).some(
+        (g) => g.momo_allowed && (paymentPreference === 'MOMO' || (!walletEnabled && !g.qr_allowed))
+      );
     const parentChannel = anyDirectQr ? 'DIRECT_SEPAY' : anyDirectMomo ? 'DIRECT_MOMO' : 'CORE';
     const parentMethod = anyDirectQr ? 'QR_SEPAY' : anyDirectMomo ? 'MOMO_DIRECT' : 'CORE';
+
+    if (!walletEnabled && (parentChannel === 'CORE' || parentMethod === 'CORE')) {
+      await releaseSellerVoucherRedemptionsByOrder(env.DB, parentOrderId).catch(() => {});
+      await rollbackReservedItems();
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'SELLER_DIRECT_GATEWAY_REQUIRED',
+          error: 'Gian hàng chưa cấu hình cổng VietQR hoặc MoMo trực tiếp (Ví Sàn đang tạm tắt).',
+          error_en: 'Seller direct VietQR or MoMo gateway is required while platform wallet is disabled.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
 
     const batchStatements: any[] = [
       env.DB.prepare(`

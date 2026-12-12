@@ -363,6 +363,7 @@ async function main() {
   check('Moderated message reduces buyer2 trust -8 (63 -> 55)', (await db.prepare(`SELECT trust_score FROM members WHERE id = 'mem_buyer2'`).first<any>())?.trust_score, 55);
 
   // 9. POSTPAID_DAILY trust gate (< 60 blocked with HTTP 403 POSTPAID_TRUST_THRESHOLD_REQUIRED)
+  await db.prepare(`INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}', ?)`).bind(nowIso).run();
   await db.prepare(`INSERT INTO seller_products (id, seller_id, game_slug, name, cover_url, price_core, status, product_type, fulfillment_mode, stock_quantity, billing_mode, billing_interval_hours, billing_unit_price_core, created_at, updated_at) VALUES ('prod_postpaid_1', 'sel_1', 'proxy', 'Postpaid Proxy Daily', '/assets/placeholder.webp', 10000, 'APPROVED', 'digital', 'MANUAL_SERVICE', 5, 'POSTPAID_DAILY', 24, 5000, ?, ?)`).bind(nowIso, nowIso).run();
   const gate55 = await evaluatePostpaidTrustEligibility(db, 'mem_buyer2');
   check('evaluatePostpaidTrustEligibility denies buyer2 at score 55', gate55.allowed, false);

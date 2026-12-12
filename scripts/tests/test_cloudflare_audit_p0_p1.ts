@@ -372,6 +372,7 @@ async function run() {
     raw.prepare(`INSERT INTO members (id, username, email, display_name, role, status, balance) VALUES ('mem_seller', 'seller1', 's@example.com', 'Seller 1', 'MEMBER', 'ACTIVE', 0)`).run();
     raw.prepare(`INSERT INTO sellers (id, owner_member_id, name, slug, status) VALUES ('sel_1', 'mem_seller', 'Shop 1', 'shop-1', 'ACTIVE')`).run();
     raw.prepare(`INSERT INTO seller_products (id, seller_id, name, product_type, fulfillment_mode) VALUES ('prod_1', 'sel_1', 'VIP Code', 'digital', 'AUTO_VAULT')`).run();
+    raw.prepare(`INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}', datetime('now'))`).run();
 
     const enc1 = await encryptCode('REAL-SECRET-CODE-A', CODE_KEY);
     const enc2 = await encryptCode('REAL-SECRET-CODE-B', CODE_KEY);

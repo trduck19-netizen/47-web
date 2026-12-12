@@ -348,6 +348,8 @@ export interface MarketplaceConfig {
   // Chế độ Tự động duyệt gian hàng (Chỉ SUPER_ADMIN xem/đổi — mặc định TẮT, đích TRIAL)
   auto_approve_seller_enabled: boolean;
   auto_approve_seller_target_status: 'TRIAL' | 'ACTIVE';
+  // Kill-switch Ví Sàn (Core Wallet — mặc định TẮT Fail-Closed)
+  platform_wallet_enabled: boolean;
 }
 
 export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
@@ -374,7 +376,7 @@ export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
   hold_hours: 168,
   fee_rate: 0.05,
   withdraw_approval_threshold_core: 500,
-  test_seller_ids: ['sel_1794399949383_052f1'], // Test Key Shop
+  test_seller_ids: [], // Fail-closed: mặc định rỗng trên mã nguồn (cấu hình thực qua D1)
   max_rejected_disputes_30d: 3,
   affiliate_enabled: true,
   affiliate_digital_fee_pct: 5,
@@ -401,6 +403,7 @@ export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
   momo_estimated_fee_pct: 1.5,
   auto_approve_seller_enabled: false,
   auto_approve_seller_target_status: 'TRIAL',
+  platform_wallet_enabled: false,
 };
 
 // Interface các thực thể Giai đoạn 2
@@ -640,6 +643,7 @@ function normalizeMarketplaceConfigObject(parsed: any): MarketplaceConfig {
       String(parsed.auto_approve_seller_target_status || '').toUpperCase().trim() === 'ACTIVE'
         ? 'ACTIVE'
         : 'TRIAL',
+    platform_wallet_enabled: parsed.platform_wallet_enabled === true,
   };
 }
 
@@ -705,6 +709,91 @@ export async function getMarketplaceConfig(db: D1Database): Promise<MarketplaceC
   }
   console.warn('[getMarketplaceConfig error]', res.status, res.error);
   return { ...DEFAULT_MARKETPLACE_CONFIG };
+}
+
+/**
+ * Đọc trạng thái Ví Sàn (platform_wallet_enabled) theo chế độ Fail-Closed trực tiếp từ D1 (bỏ qua cache RAM).
+ * Chỉ trả enabled=true khi đọc D1 thành công (status='OK') và giá trị === true; mọi lỗi/thiếu/hỏng JSON đều tắt (false).
+ */
+export async function readPlatformWalletEnabledStrict(
+  db: D1Database | undefined | null
+): Promise<{
+  ok: boolean;
+  status: 'OK' | 'UNINITIALIZED' | 'CORRUPT_DATA' | 'READ_ERROR';
+  enabled: boolean;
+  error?: string;
+}> {
+  if (!db) {
+    return {
+      ok: false,
+      status: 'READ_ERROR',
+      enabled: false,
+      error: 'D1 Database chưa được cấu hình.',
+    };
+  }
+  const res = await getMarketplaceConfigStrict(db);
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: res.status,
+      enabled: false,
+      error: res.error,
+    };
+  }
+  if (res.status !== 'OK') {
+    return {
+      ok: true,
+      status: res.status,
+      enabled: false,
+    };
+  }
+  return {
+    ok: true,
+    status: 'OK',
+    enabled: res.config.platform_wallet_enabled === true,
+  };
+}
+
+/**
+ * Chốt chặn HTTP 503 Fail-Closed cho các endpoint phụ thuộc Ví Sàn (Core Wallet).
+ */
+export async function assertPlatformWalletEnabled(
+  db: D1Database | undefined | null,
+  corsHeaders: Record<string, string>
+): Promise<Response | null> {
+  const gate = await readPlatformWalletEnabledStrict(db);
+  if (gate.enabled) {
+    return null;
+  }
+  return new Response(
+    JSON.stringify({
+      success: false,
+      code: 'PLATFORM_WALLET_DISABLED',
+      error: 'Ví của sàn hiện đang tạm tắt.',
+      error_en: 'Platform wallet is currently disabled.',
+    }),
+    {
+      status: 503,
+      headers: {
+        'Content-Type': 'application/json',
+        ...corsHeaders,
+        'Cache-Control': 'no-store, no-cache, must-revalidate',
+      },
+    }
+  );
+}
+
+/**
+ * % phí hoa hồng Direct SePay thực tế: ép về 0 khi Ví Sàn đang tắt (không tích lũy công nợ Core).
+ */
+export function getEffectiveDirectSepayFeePct(
+  config: Pick<MarketplaceConfig, 'platform_wallet_enabled' | 'direct_sepay_fee_pct'>
+): number {
+  if (config?.platform_wallet_enabled !== true) {
+    return 0;
+  }
+  const raw = Number(config.direct_sepay_fee_pct || 0);
+  return Number.isFinite(raw) ? Math.min(50, Math.max(0, raw)) : 0;
 }
 
 // Kiểm tra xem gian hàng có nằm trong danh sách được phép bán tiền thật (QR) không (§1.11)

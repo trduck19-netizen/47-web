@@ -473,6 +473,7 @@ async function main() {
     );
 
     // 11. MANUAL_SERVICE daily product through POST /api/seller-orders AND POST /api/seller-orders/multi + /pay-core
+    sqlite.prepare(`INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}', ?)`).run(now);
     sqlite.prepare(`UPDATE members SET balance = 500000 WHERE id = 'usr_buyer'`).run();
     sqlite.prepare(`INSERT INTO seller_products (id, seller_id, game_slug, name, cover_url, price_core, status, product_type, fulfillment_mode, stock_quantity, billing_mode, billing_interval_hours, billing_unit_price_core, billing_grace_minutes, created_at, updated_at) VALUES ('prod_manual_daily', 'sel_bill', 'software', 'Thue Tai Khoan Theo Ngay', '/logo.webp', 30000, 'APPROVED', 'digital', 'MANUAL_SERVICE', 10, 'PREPAID_CYCLE', 24, 30000, 30, ?, ?)`).run(now, now);
 

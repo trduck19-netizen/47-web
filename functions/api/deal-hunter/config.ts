@@ -125,6 +125,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       success: true,
       master_enabled: policy.master_enabled,
       public_page_enabled: policy.public_page_enabled,
+      platform_wallet_enabled: policy.platform_wallet_enabled,
+      wallet_disabled: !policy.platform_wallet_enabled,
       surface_enabled: surface.surface_enabled,
       disabled_reason: surface.disabled_reason,
       credential_mode: surface.credential_mode,

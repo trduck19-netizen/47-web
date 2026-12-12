@@ -1,5 +1,6 @@
 import { authenticateCaller } from './auth_service';
 import { TIER0_RESTRICTED_SCOPES, TIER0_RESTRICTED_SCOPE_LIST } from '../../src/shared/tier0Scopes';
+import { readPlatformWalletEnabledStrict } from './marketplace_service';
 
 export { TIER0_RESTRICTED_SCOPES, TIER0_RESTRICTED_SCOPE_LIST };
 
@@ -975,7 +976,7 @@ export async function executeApproveReward(
   db: D1Database,
   submissionId: string,
   reviewerActor: string
-): Promise<{ success: boolean; rewardDelivered?: string; error?: string }> {
+): Promise<{ success: boolean; code?: string; rewardDelivered?: string; error?: string }> {
   // 1. Fetch submission with lock check (status must be PENDING)
   const submission = await db
     .prepare('SELECT * FROM mission_submissions WHERE id = ? LIMIT 1')
@@ -1084,6 +1085,15 @@ export async function executeApproveReward(
       throw err;
     }
   } else if (mission.reward_type === 'WALLET_BALANCE') {
+    const walletGate = await readPlatformWalletEnabledStrict(db);
+    if (!walletGate.enabled) {
+      return {
+        success: false,
+        code: 'PLATFORM_WALLET_DISABLED',
+        error: 'Ví của sàn hiện đang tạm tắt, không thể duyệt trả thưởng số dư ví.',
+      };
+    }
+
     const rewardAmount = Math.max(0, Math.floor(Number(mission.reward_value) || 0));
     if (rewardAmount <= 0) {
       return { success: false, error: 'Giá trị phần thưởng số dư ví không hợp lệ.' };

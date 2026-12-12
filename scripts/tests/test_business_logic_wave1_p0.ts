@@ -113,6 +113,9 @@ async function seedBase(sqlite: any) {
     ) VALUES
       ('sel_w1_1', 'mem_seller1', 'Shop W1', 'shop-w1', 'ACTIVE', 0, 100, 'MB', '0123456789', 'SHOP W1', 0, 0, 0, '${nowIso}', '${nowIso}'),
       ('sel_w1_2', 'mem_seller2', 'Shop W1 Supplier', 'shop-w1-sup', 'ACTIVE', 0, 100, 'MB', '0987654321', 'SHOP W2', 0, 0, 0, '${nowIso}', '${nowIso}');
+
+    INSERT OR IGNORE INTO system_settings (key, value, updated_at)
+    VALUES ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}', '${nowIso}');
   `);
 }
 
@@ -654,7 +657,7 @@ async function main() {
 
       sqlite.prepare(
         `INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES ('wcg_marketplace_config_v1', ?, ?)`
-      ).run(JSON.stringify({ affiliate_enabled: true, affiliate_max_markup_pct: 50 }), nowIso);
+      ).run(JSON.stringify({ platform_wallet_enabled: true, affiliate_enabled: true, affiliate_max_markup_pct: 50 }), nowIso);
 
       sqlite.exec(`
         INSERT INTO seller_affiliate_partnerships (

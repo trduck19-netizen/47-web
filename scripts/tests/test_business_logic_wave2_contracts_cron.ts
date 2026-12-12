@@ -109,6 +109,9 @@ async function seedBase(sqlite: any) {
     ) VALUES
       ('sel_w2_sup', 'mem_sel_sup', 'Supplier W2', 'supplier-w2', '0908000001', 'ACTIVE', 0, 100, 'MBBank', '8881110001', 'SUPPLIER W2', 0, 0, 0, '${nowIso}', '${nowIso}'),
       ('sel_w2_res', 'mem_sel_res', 'Reseller W2', 'reseller-w2', '0908000002', 'ACTIVE', 0, 100, 'MBBank', '8881110002', 'RESELLER W2', 0, 0, 0, '${nowIso}', '${nowIso}');
+
+    INSERT OR IGNORE INTO system_settings (key, value, updated_at)
+    VALUES ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}', '${nowIso}');
   `);
 }
 

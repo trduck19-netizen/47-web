@@ -213,6 +213,7 @@ async function main(): Promise<void> {
 
     sqlite.exec(`
       INSERT INTO system_settings (key, value, updated_at) VALUES
+        ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}', '${nowIso}'),
         ('wcg_deal_hunter_policy_v1', '${JSON.stringify({
           master_enabled: true,
           public_page_enabled: true,
@@ -423,6 +424,9 @@ async function main(): Promise<void> {
     const pastSubIso = new Date(Date.now() - 180_000).toISOString();
 
     sqlite.exec(`
+      INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES
+        ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}', '${pastSubIso}');
+
       INSERT INTO missions (id, title, reward_type, reward_value, quota, completed_count, max_resubmissions, resubmission_cooldown_seconds, allowed_domains, status) VALUES
         ('mis_wallet', 'Wallet Quota 1', 'WALLET_BALANCE', 25000, 1, 0, 2, 10, 'facebook.com', 'ACTIVE'),
         ('mis_code', 'Code Pool', 'CODE', 0, 5, 0, 2, 10, 'facebook.com', 'ACTIVE');
@@ -674,6 +678,7 @@ async function main(): Promise<void> {
         ('prod_dig_spoof', 'Digital Pack', 'digital-pack', 'gaming', 'digital', 50000, 50000, 10, 1);
 
       INSERT INTO system_settings (key, value, updated_at) VALUES
+        ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}', '${nowIso}'),
         ('digital_feature.pick_bundle', '${JSON.stringify({ enabled: true, version: 1, config: { quote_ttl_minutes: 15, allow_voucher_stacking: false } })}', '${nowIso}'),
         ('digital_feature.digital_watch', '${JSON.stringify({ enabled: true, version: 1, config: { max_rules_per_user: 1, batch_limit: 50, email_enabled: false } })}', '${nowIso}');
 

@@ -713,6 +713,12 @@ async function main() {
   //    AI Auto-Approve Gate, Atomic Quota & Withdraw TDZ Fix
   // ---------------------------------------------------------------------------
   await step('Payment endpoints return 403 PAYMENT_PERMISSION_DISABLED when master switch is OFF', async () => {
+    sqlite
+      .prepare(
+        `INSERT OR REPLACE INTO system_settings (key, value, updated_at)
+         VALUES ('wcg_marketplace_config_v1', '{"platform_wallet_enabled":true}', datetime('now'))`
+      )
+      .run();
     const rOrderCreate = await ordersCreateApi.onRequestPost({
       request: new Request('https://universal-mall-shop.pages.dev/api/orders/create', {
         method: 'POST',
