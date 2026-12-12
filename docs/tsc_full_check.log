@@ -893,7 +893,7 @@ src/components/AllUpcomingGamesModal.tsx(276,82): error TS2367: This comparison 
 src/components/AuthModal.tsx(22,45): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
 src/components/AuthModal.tsx(71,40): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
 src/components/DownloadAppModal.tsx(13,3): error TS6133: 'ChevronRight' is declared but its value is never read.
-src/components/ErrorBoundary.tsx(61,11): error TS6133: 'handleReset' is declared but its value is never read.
+src/components/ErrorBoundary.tsx(87,11): error TS6133: 'handleReset' is declared but its value is never read.
 src/components/FloatingAnnouncement.tsx(10,3): error TS6133: 'Palette' is declared but its value is never read.
 src/components/FloatingAnnouncement.tsx(11,3): error TS6133: 'ExternalLink' is declared but its value is never read.
 src/components/FloatingAnnouncement.tsx(17,3): error TS6133: 'DEFAULT_FLOATING_NOTIFICATION' is declared but its value is never read.
@@ -988,25 +988,25 @@ src/components/mall/UniversalMallView.tsx(1032,144): error TS2769: No overload m
   Overload 2 of 4, '(value: string | number): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number'.
       Type 'undefined' is not assignable to type 'string | number'.
-src/components/mall/UniversalMallView.tsx(2825,35): error TS2339: Property 'rating' does not exist on type 'StoreProduct'.
-src/components/mall/UniversalMallView.tsx(2825,50): error TS2339: Property 'review_count' does not exist on type 'StoreProduct'.
-src/components/mall/UniversalMallView.tsx(2825,71): error TS2339: Property 'review_count' does not exist on type 'StoreProduct'.
-src/components/mall/UniversalMallView.tsx(2828,74): error TS2339: Property 'rating' does not exist on type 'StoreProduct'.
-src/components/mall/UniversalMallView.tsx(3066,53): error TS2339: Property 'category' does not exist on type 'NewsArticle'.
-src/components/mall/UniversalMallView.tsx(3340,59): error TS2339: Property 'name' does not exist on type 'UserProfile'.
-src/components/mall/UniversalMallView.tsx(3822,18): error TS2367: This comparison appears to be unintentional because the types '"account" | "deal-hunter" | "telegram" | "store" | "giveaways" | "utilities" | "news" | "events" | "today-codes" | "seller" | "missions" | "upcoming" | "store-detail" | "peer-market" | ... 6 more ... | "policy-restrictions"' and '"terms"' have no overlap.
-src/components/mall/UniversalMallView.tsx(3823,18): error TS2367: This comparison appears to be unintentional because the types '"account" | "deal-hunter" | "telegram" | "store" | "giveaways" | "utilities" | "news" | "events" | "today-codes" | "seller" | "missions" | "upcoming" | "store-detail" | "peer-market" | ... 6 more ... | "policy-restrictions"' and '"privacy"' have no overlap.
-src/components/mall/UniversalMallView.tsx(3935,46): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "LAUNCHED" | "CANCELLED"' and '"RELEASED"' have no overlap.
-src/components/mall/UniversalMallView.tsx(3935,145): error TS2769: No overload matches this call.
+src/components/mall/UniversalMallView.tsx(2829,35): error TS2339: Property 'rating' does not exist on type 'StoreProduct'.
+src/components/mall/UniversalMallView.tsx(2829,50): error TS2339: Property 'review_count' does not exist on type 'StoreProduct'.
+src/components/mall/UniversalMallView.tsx(2829,71): error TS2339: Property 'review_count' does not exist on type 'StoreProduct'.
+src/components/mall/UniversalMallView.tsx(2832,74): error TS2339: Property 'rating' does not exist on type 'StoreProduct'.
+src/components/mall/UniversalMallView.tsx(3070,53): error TS2339: Property 'category' does not exist on type 'NewsArticle'.
+src/components/mall/UniversalMallView.tsx(3344,59): error TS2339: Property 'name' does not exist on type 'UserProfile'.
+src/components/mall/UniversalMallView.tsx(3826,18): error TS2367: This comparison appears to be unintentional because the types '"account" | "deal-hunter" | "telegram" | "store" | "giveaways" | "utilities" | "news" | "events" | "today-codes" | "seller" | "missions" | "upcoming" | "store-detail" | "peer-market" | ... 6 more ... | "policy-restrictions"' and '"terms"' have no overlap.
+src/components/mall/UniversalMallView.tsx(3827,18): error TS2367: This comparison appears to be unintentional because the types '"account" | "deal-hunter" | "telegram" | "store" | "giveaways" | "utilities" | "news" | "events" | "today-codes" | "seller" | "missions" | "upcoming" | "store-detail" | "peer-market" | ... 6 more ... | "policy-restrictions"' and '"privacy"' have no overlap.
+src/components/mall/UniversalMallView.tsx(3939,46): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "LAUNCHED" | "CANCELLED"' and '"RELEASED"' have no overlap.
+src/components/mall/UniversalMallView.tsx(3939,145): error TS2769: No overload matches this call.
   Overload 1 of 4, '(value: string | number | Date): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number | Date'.
       Type 'undefined' is not assignable to type 'string | number | Date'.
   Overload 2 of 4, '(value: string | number): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number'.
       Type 'undefined' is not assignable to type 'string | number'.
-src/components/mall/UniversalMallView.tsx(4206,33): error TS2339: Property 'avatar' does not exist on type 'UserProfile'.
-src/components/mall/UniversalMallView.tsx(4208,40): error TS2339: Property 'avatar' does not exist on type 'UserProfile'.
-src/components/mall/UniversalMallView.tsx(4221,65): error TS2339: Property 'name' does not exist on type 'UserProfile'.
+src/components/mall/UniversalMallView.tsx(4210,33): error TS2339: Property 'avatar' does not exist on type 'UserProfile'.
+src/components/mall/UniversalMallView.tsx(4212,40): error TS2339: Property 'avatar' does not exist on type 'UserProfile'.
+src/components/mall/UniversalMallView.tsx(4225,65): error TS2339: Property 'name' does not exist on type 'UserProfile'.
 src/components/MarketingNotificationToast.tsx(342,13): error TS6133: 'slotHideTimeMs' is declared but its value is never read.
 src/components/MissionsView.tsx(12,3): error TS6133: 'ShieldCheck' is declared but its value is never read.
 src/components/MyReceivedCodesModal.tsx(14,3): error TS6133: 'BookOpen' is declared but its value is never read.
@@ -1039,9 +1039,9 @@ src/components/notification/EmailSubscriptionModal.tsx(159,26): error TS2339: Pr
 src/components/notification/EmailSubscriptionModal.tsx(166,20): error TS2339: Property 'is_hot' does not exist on type 'GiftCode'.
 src/components/notification/EmailSubscriptionModal.tsx(191,9): error TS2322: Type 'string | null | undefined' is not assignable to type 'string | undefined'.
   Type 'null' is not assignable to type 'string | undefined'.
-src/components/ProductCheckoutModal.tsx(661,9): error TS6133: 'effectiveOriginalPrice' is declared but its value is never read.
-src/components/ProductCheckoutModal.tsx(736,23): error TS2339: Property 'max_original_price' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; escalating?: any; }'.
-src/components/ProductCheckoutModal.tsx(1905,9): error TS2353: Object literal may only specify known properties, and 'productFallback' does not exist in type '{ expectedPrice?: number | undefined; expectedTotalPrice?: number | undefined; paymentMethod?: "wallet" | "vietqr" | undefined; orderType?: "physical" | "digital" | undefined; shippingInfo?: { ...; } | undefined; ... 7 more ...; voucherDiscount?: number | undefined; }'.
+src/components/ProductCheckoutModal.tsx(671,9): error TS6133: 'effectiveOriginalPrice' is declared but its value is never read.
+src/components/ProductCheckoutModal.tsx(746,23): error TS2339: Property 'max_original_price' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; escalating?: any; }'.
+src/components/ProductCheckoutModal.tsx(1915,9): error TS2353: Object literal may only specify known properties, and 'productFallback' does not exist in type '{ expectedPrice?: number | undefined; expectedTotalPrice?: number | undefined; paymentMethod?: "wallet" | "vietqr" | undefined; orderType?: "physical" | "digital" | undefined; shippingInfo?: { ...; } | undefined; ... 7 more ...; voucherDiscount?: number | undefined; }'.
 src/components/ProductDetailModal.tsx(38,3): error TS6133: 'Lock' is declared but its value is never read.
 src/components/ProductDetailModal.tsx(39,3): error TS6133: 'TrendingUp' is declared but its value is never read.
 src/components/ProductDetailModal.tsx(682,101): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
@@ -1071,85 +1071,85 @@ src/components/seller/SellerCenterView.tsx(54,10): error TS2305: Module '"../../
 src/components/seller/SellerCenterView.tsx(61,10): error TS2300: Duplicate identifier 'lazyWithRetry'.
 src/components/seller/SellerCenterView.tsx(106,3): error TS6133: 'games' is declared but its value is never read.
 src/components/seller/SellerCenterView.tsx(107,3): error TS6133: 'onNavigateHome' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(240,30): error TS6133: 'setRegBankAccountName' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(1185,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(1188,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(1194,52): error TS6133: 'keyName' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(1195,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(1203,59): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(1206,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(1209,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(1213,52): error TS6133: 'keyName' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(1214,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(1225,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(1228,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(1232,50): error TS6133: 'appName' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(1233,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(1241,59): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(1244,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(1247,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(1484,17): error TS2322: Type '(silent?: boolean) => Promise<void>' is not assignable to type 'MouseEventHandler<HTMLButtonElement>'.
+src/components/seller/SellerCenterView.tsx(244,30): error TS6133: 'setRegBankAccountName' is declared but its value is never read.
+src/components/seller/SellerCenterView.tsx(1198,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(1201,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(1207,52): error TS6133: 'keyName' is declared but its value is never read.
+src/components/seller/SellerCenterView.tsx(1208,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(1216,59): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(1219,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(1222,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(1226,52): error TS6133: 'keyName' is declared but its value is never read.
+src/components/seller/SellerCenterView.tsx(1227,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(1238,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(1241,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(1245,50): error TS6133: 'appName' is declared but its value is never read.
+src/components/seller/SellerCenterView.tsx(1246,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(1254,59): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(1257,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(1260,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(1497,17): error TS2322: Type '(silent?: boolean) => Promise<void>' is not assignable to type 'MouseEventHandler<HTMLButtonElement>'.
   Types of parameters 'silent' and 'event' are incompatible.
     Type 'MouseEvent<HTMLButtonElement, MouseEvent>' is not assignable to type 'boolean | undefined'.
-src/components/seller/SellerCenterView.tsx(1774,86): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2609,83): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2672,46): error TS7006: Parameter 'msg' implicitly has an 'any' type.
-src/components/seller/SellerCenterView.tsx(3461,46): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3464,45): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3472,45): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3480,46): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3485,38): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3489,44): error TS2345: Argument of type '"No API keys yet. Click \"Create Key\" to issue your first key." | "Chưa có khóa API nào. Bấm \"Tạo Khóa Mới\" để cấp khóa đầu tiên."' is not assignable to parameter of type 'Record<string, any> | undefined'.
+src/components/seller/SellerCenterView.tsx(1787,86): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2625,83): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2688,46): error TS7006: Parameter 'msg' implicitly has an 'any' type.
+src/components/seller/SellerCenterView.tsx(3477,46): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3480,45): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3488,45): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3496,46): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3501,38): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3505,44): error TS2345: Argument of type '"No API keys yet. Click \"Create Key\" to issue your first key." | "Chưa có khóa API nào. Bấm \"Tạo Khóa Mới\" để cấp khóa đầu tiên."' is not assignable to parameter of type 'Record<string, any> | undefined'.
   Type 'string' is not assignable to type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3496,93): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3497,95): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3498,94): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3499,96): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3500,97): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3501,105): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3502,107): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3503,107): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3522,80): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3523,89): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3524,93): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3525,61): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3532,125): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3540,64): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3544,65): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3553,69): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3557,63): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3561,69): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3565,63): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3570,65): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3586,58): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3589,57): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3594,38): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3598,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3612,58): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3620,58): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3624,59): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3638,50): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3642,47): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3646,94): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3663,61): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3673,62): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(4230,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(4240,52): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(4247,70): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(4254,50): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(4261,70): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(4262,79): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(4263,83): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(4264,79): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(4274,49): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(4281,56): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(4281,109): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(4296,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(4301,57): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(4305,82): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(4325,50): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(4330,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(4343,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3512,93): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3513,95): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3514,94): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3515,96): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3516,97): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3517,105): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3518,107): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3519,107): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3538,80): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3539,89): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3540,93): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3541,61): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3548,125): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3556,64): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3560,65): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3569,69): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3573,63): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3577,69): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3581,63): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3586,65): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3602,58): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3605,57): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3610,38): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3614,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3628,58): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3636,58): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3640,59): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3654,50): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3658,47): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3662,94): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3679,61): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3689,62): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(4246,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(4256,52): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(4263,70): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(4270,50): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(4277,70): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(4278,79): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(4279,83): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(4280,79): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(4290,49): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(4297,56): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(4297,109): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(4312,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(4317,57): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(4321,82): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(4341,50): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(4346,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(4359,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
 src/components/ShareModal.tsx(86,9): error TS6133: 'success' is declared but its value is never read.
 src/components/shipping/ShippingTrackingModal.tsx(2,1): error TS6133: 'getActiveBrandIdentity' is declared but its value is never read.
 src/components/shipping/ShippingTrackingModal.tsx(12,3): error TS6133: 'CheckCircle2' is declared but its value is never read.
@@ -1706,6 +1706,6 @@ src/utils/productPackageUtils.ts(571,113): error TS2339: Property 'status' does 
 src/utils/productPackageUtils.ts(580,9): error TS2353: Object literal may only specify known properties, and 'status' does not exist in type 'GiveawayCampaign'.
 
 ---
-VERIFIED_SHA=0a7fadb DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T14:23:36.591Z FINISHED_AT=2026-12-12T14:25:22.852Z
+VERIFIED_SHA=cbad0f4 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T17:11:40.932Z FINISHED_AT=2026-12-12T17:13:24.817Z
 PASS2_EXIT=2
-TSC_FULL_SUMMARY={"tscFullExitCode":2,"totalErrors":1543,"baselineCurrent":1601,"baselineCurrentSha":"4b4e86c","deltaVsCurrentBaseline":-58,"baselineGatePassed":true,"baselineA3f59aa":1612,"deltaVsA3f59aa":-69,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/data/seedNews.ts",291],["functions/_worker.ts",128],["src/components/seller/SellerCenterView.tsx",85],["functions/api/sync.ts",60],["src/services/marketingService.ts",51],["src/admin/modules/NewsModule.tsx",39],["src/services/dataService.ts",37],["src/admin/services/adminDataService.ts",36],["src/components/GiveawaysView.tsx",36],["src/data/defaultUpcomingGames.ts",35]],"topCodes":[["TS6133",393],["TS2353",285],["TS2339",272],["TS2554",127],["TS2322",120],["TS2345",99],["TS2367",46],["TS7006",40],["TS2551",29],["TS2347",28]],"perFileRatchet":{"effectiveMaxTotal":1543,"totalCeilingPassed":true,"diffBaseMode":"baselineSha","diffBaseSha":"b404318","scopeLimited":false,"checkedChangedTsFiles":82,"checkedChangedTsFileList":["functions/_worker.ts","functions/api/admin/orders/index.ts","functions/api/admin/seller-alipay/index.ts","functions/api/admin/seller-crypto/index.ts","functions/api/seller-orders/multi.ts","functions/api/seller-orders/multi/[id].ts","functions/api/seller-orders/multi/[id]/gateway-init.ts","functions/api/seller-orders/multi/[id]/pay-core.ts","functions/api/seller/alipay/index.ts","functions/api/seller/alipay/test-connection.ts","functions/api/seller/alipay/transactions.ts","functions/api/seller/crypto/index.ts","functions/api/seller/crypto/test-connection.ts","functions/api/seller/crypto/transactions.ts","functions/api/seller/orders/[id]/resolve-report.ts","functions/api/seller/sepay/pay-debt.ts","functions/api/stores/[slug]/index.ts","functions/api/sync-lite.ts","functions/api/telegram/seller-link.ts","functions/api/webhooks/alipay/seller/[sellerId].ts","functions/api/webhooks/crypto/seller/[sellerId].ts","functions/services/d1_billing_guard_service.ts","functions/services/d1_service.ts","functions/services/escrow_service.ts","functions/services/fx_rate_service.ts","functions/services/geo_language_service.ts","functions/services/html_security_headers.ts","functions/services/marketplace_service.ts","functions/services/order_refund_service.ts","functions/services/order_status_service.ts","functions/services/pay_core_reaper_service.ts","functions/services/seller_alipay_service.ts","functions/services/seller_crypto_service.ts","functions/services/seller_gateway_shared.ts","functions/services/user_ai_api_service.ts","scripts/tests/test_deal_hunter_multi_platform.ts","scripts/tests/test_digital_subsections_en_default_geo_ip.ts","scripts/tests/test_multi_industry_seller_10_images.ts","scripts/tests/test_platform_wallet_kill_switch_and_golive.ts","scripts/tests/test_post_1a98cec_fixes.ts","scripts/tests/test_post_387393f_handoff_fixes.ts","scripts/tests/test_post_55979bb_full_closure.ts","scripts/tests/test_post_84465ed_handoff_fixes.ts","scripts/tests/test_post_d700151_open_items_fixes.ts","scripts/tests/test_post_dc76f1f_8_fixes.ts","scripts/tests/test_seller_crypto_and_alipay_gateways.ts","scripts/tests/test_seller_portal_standalone.ts","scripts/tests/test_storefront_6_languages.ts","scripts/tests/test_terms_of_service_page.ts","src/App.tsx","src/admin/AdminApp.tsx","src/admin/modules/AdminAlipayGatewayPanel.tsx","src/admin/modules/AdminCryptoGatewayPanel.tsx","src/admin/modules/AdminDealHunterModule.tsx","src/admin/modules/SellerSepayGatewayModule.tsx","src/components/AuthModal.tsx","src/components/LanguageSelector.tsx","src/components/ProductCheckoutModal.tsx","src/components/UserProfileModal.tsx","src/components/cart/CartDrawerModal.tsx","src/components/legal/LegalDocumentShell.tsx","src/components/mall/MallFooter.tsx","src/components/mall/UniversalMallView.tsx","src/components/seller/SellerAlipayPanel.tsx","src/components/seller/SellerCenterView.tsx","src/components/seller/SellerCryptoPanel.tsx","src/components/seller/SellerPortalApp.tsx","src/components/seller/SellerPortalTopbar.tsx","src/components/seller/SellerProductEditorModal.tsx","src/components/seller/SellerSepayManager.tsx","src/components/seller/SellerTelegramBotManager.tsx","src/components/seller/sellerPortalTheme.ts","src/components/seo/LanguageSeoHead.tsx","src/config/homepageSections.ts","src/config/homepageSectionsLabels.ts","src/config/sellerIndustries.ts","src/context/LanguageContext.tsx","src/data/industryPresets.ts","src/i18n/config.ts","src/i18n/storefrontMultilangText.ts","src/utils/formatUtils.ts","src/utils/fulfillmentAndEscrowPolicy.ts"],"perFileDiffZeroPassed":true,"perFileRegressions":[],"ratchetGatePassed":true,"canRatchetDown":false}}
+TSC_FULL_SUMMARY={"tscFullExitCode":2,"totalErrors":1543,"baselineCurrent":1601,"baselineCurrentSha":"4b4e86c","deltaVsCurrentBaseline":-58,"baselineGatePassed":true,"baselineA3f59aa":1612,"deltaVsA3f59aa":-69,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/data/seedNews.ts",291],["functions/_worker.ts",128],["src/components/seller/SellerCenterView.tsx",85],["functions/api/sync.ts",60],["src/services/marketingService.ts",51],["src/admin/modules/NewsModule.tsx",39],["src/services/dataService.ts",37],["src/admin/services/adminDataService.ts",36],["src/components/GiveawaysView.tsx",36],["src/data/defaultUpcomingGames.ts",35]],"topCodes":[["TS6133",393],["TS2353",285],["TS2339",272],["TS2554",127],["TS2322",120],["TS2345",99],["TS2367",46],["TS7006",40],["TS2551",29],["TS2347",28]],"perFileRatchet":{"effectiveMaxTotal":1543,"totalCeilingPassed":true,"diffBaseMode":"baselineSha","diffBaseSha":"b404318","scopeLimited":false,"checkedChangedTsFiles":91,"checkedChangedTsFileList":["functions/_worker.ts","functions/api/admin/orders/index.ts","functions/api/admin/seller-alipay/index.ts","functions/api/admin/seller-crypto/index.ts","functions/api/seller-orders/multi.ts","functions/api/seller-orders/multi/[id].ts","functions/api/seller-orders/multi/[id]/gateway-init.ts","functions/api/seller-orders/multi/[id]/pay-core.ts","functions/api/seller/alipay/index.ts","functions/api/seller/alipay/test-connection.ts","functions/api/seller/alipay/transactions.ts","functions/api/seller/crypto/index.ts","functions/api/seller/crypto/test-connection.ts","functions/api/seller/crypto/transactions.ts","functions/api/seller/orders/[id]/resolve-report.ts","functions/api/seller/sepay/pay-debt.ts","functions/api/stores/[slug]/index.ts","functions/api/sync-lite.ts","functions/api/telegram/seller-link.ts","functions/api/webhooks/alipay/seller/[sellerId].ts","functions/api/webhooks/crypto/seller/[sellerId].ts","functions/services/d1_billing_guard_service.ts","functions/services/d1_service.ts","functions/services/escrow_service.ts","functions/services/fx_rate_service.ts","functions/services/geo_language_service.ts","functions/services/html_security_headers.ts","functions/services/marketplace_service.ts","functions/services/order_refund_service.ts","functions/services/order_status_service.ts","functions/services/pay_core_reaper_service.ts","functions/services/seller_alipay_service.ts","functions/services/seller_crypto_service.ts","functions/services/seller_gateway_shared.ts","functions/services/user_ai_api_service.ts","scripts/tests/test_deal_hunter_multi_platform.ts","scripts/tests/test_digital_subsections_en_default_geo_ip.ts","scripts/tests/test_multi_industry_seller_10_images.ts","scripts/tests/test_platform_wallet_kill_switch_and_golive.ts","scripts/tests/test_post_1a98cec_fixes.ts","scripts/tests/test_post_387393f_handoff_fixes.ts","scripts/tests/test_post_55979bb_full_closure.ts","scripts/tests/test_post_84465ed_handoff_fixes.ts","scripts/tests/test_post_d700151_open_items_fixes.ts","scripts/tests/test_post_dc76f1f_8_fixes.ts","scripts/tests/test_post_qa_12_12_fixes.ts","scripts/tests/test_seller_crypto_and_alipay_gateways.ts","scripts/tests/test_seller_portal_standalone.ts","scripts/tests/test_storefront_6_languages.ts","scripts/tests/test_terms_of_service_page.ts","src/App.tsx","src/admin/AdminApp.tsx","src/admin/modules/AdminAlipayGatewayPanel.tsx","src/admin/modules/AdminCryptoGatewayPanel.tsx","src/admin/modules/AdminDealHunterModule.tsx","src/admin/modules/SellerMarketplaceConfigPanel.tsx","src/admin/modules/SellerSepayGatewayModule.tsx","src/components/AuthModal.tsx","src/components/ErrorBoundary.tsx","src/components/FloatingAnnouncement.tsx","src/components/LanguageSelector.tsx","src/components/ProductCheckoutModal.tsx","src/components/UserProfileModal.tsx","src/components/cart/CartDrawerModal.tsx","src/components/deal-hunter/DealHunterPageView.tsx","src/components/legal/LegalDocumentShell.tsx","src/components/mall/MallFooter.tsx","src/components/mall/SafeShoppingStepsStrip.tsx","src/components/mall/UniversalMallView.tsx","src/components/seller/SellerAlipayPanel.tsx","src/components/seller/SellerCenterView.tsx","src/components/seller/SellerCryptoPanel.tsx","src/components/seller/SellerOnboardingLanding.tsx","src/components/seller/SellerPortalApp.tsx","src/components/seller/SellerPortalTopbar.tsx","src/components/seller/SellerProductEditorModal.tsx","src/components/seller/SellerProductGalleryUploader.tsx","src/components/seller/SellerSepayManager.tsx","src/components/seller/SellerTelegramBotManager.tsx","src/components/seller/sellerPortalTheme.ts","src/components/seo/LanguageSeoHead.tsx","src/config/homepageSections.ts","src/config/homepageSectionsLabels.ts","src/config/sellerIndustries.ts","src/context/LanguageContext.tsx","src/data/industryPresets.ts","src/i18n/config.ts","src/i18n/storefrontMultilangText.ts","src/types/floatingNotification.ts","src/utils/formatUtils.ts","src/utils/fulfillmentAndEscrowPolicy.ts"],"perFileDiffZeroPassed":true,"perFileRegressions":[],"ratchetGatePassed":true,"canRatchetDown":false}}

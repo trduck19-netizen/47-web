@@ -1,5 +1,5 @@
 [UTF-8 Log Guard] Dir=docs
-[UTF-8 Log Guard] Scanned 249 monitored release log file(s) (excluding self log while writing, hygiene=strict).
+[UTF-8 Log Guard] Scanned 257 monitored release log file(s) (excluding self log while writing, hygiene=strict).
 ---
-VERIFIED_SHA=0a7fadb DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T14:35:19.162Z FINISHED_AT=2026-12-12T14:35:19.645Z
-UTF8_LOG_GUARD_EXIT=0 (checked=249, failed=0)
+VERIFIED_SHA=cbad0f4 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T17:23:12.595Z FINISHED_AT=2026-12-12T17:23:13.073Z
+UTF8_LOG_GUARD_EXIT=0 (checked=257, failed=0)
