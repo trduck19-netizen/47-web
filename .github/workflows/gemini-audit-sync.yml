@@ -1,0 +1,271 @@
+name: Gemini Audit Sync
+
+on:
+  issue_comment:
+    types: [created, edited]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: 'Số Issue theo dõi báo cáo Gemini (mặc định: 2)'
+        required: false
+        default: '2'
+        type: string
+      comment_id:
+        description: 'ID bình luận cụ thể cần đồng bộ (để trống = lấy bản mới nhất)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: gemini-audit-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-audit:
+    name: Sync Authorized Gemini Audit Report to docs/GEMINI_AUDIT.md
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout main branch with history
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Validate OWNER [GEMINI_AUDIT_REPORT] & Sync docs/GEMINI_AUDIT.md
+        uses: actions/github-script@v7
+        env:
+          INPUT_ISSUE_NUMBER: ${{ inputs.issue_number }}
+          INPUT_COMMENT_ID: ${{ inputs.comment_id }}
+        with:
+          script: |
+            const fs = require('node:fs');
+            const path = require('node:path');
+            const { execFileSync } = require('node:child_process');
+
+            const ALLOWED_OWNER = 'trduck19-netizen';
+            const TRACKER_LABEL = 'gemini-release-tracker';
+            const REPORT_MARKER = '[GEMINI_AUDIT_REPORT]';
+            const AUDIT_FILE = 'docs/GEMINI_AUDIT.md';
+
+            function execGit(args, allowFail = false) {
+              try {
+                return execFileSync('git', args, {
+                  encoding: 'utf8',
+                  maxBuffer: 32 * 1024 * 1024,
+                  stdio: ['ignore', 'pipe', 'pipe'],
+                }).trimEnd();
+              } catch (err) {
+                if (allowFail) return '';
+                throw err;
+              }
+            }
+
+            function isAuthorizedComment(comment) {
+              if (!comment || typeof comment !== 'object') return false;
+              const login = String(comment.user?.login || '');
+              const assoc = String(comment.author_association || '');
+              const body = String(comment.body || '');
+              return login === ALLOWED_OWNER && assoc === 'OWNER' && body.includes(REPORT_MARKER);
+            }
+
+            function cleanEmailReplyBody(rawText) {
+              const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+              while (lines.length > 0 && lines[lines.length - 1].trim() === '') {
+                lines.pop();
+              }
+              if (lines.length === 0) return '';
+
+              let i = lines.length - 1;
+              let sawQuote = false;
+              while (i >= 0) {
+                const t = lines[i].trim();
+                if (t.startsWith('>')) {
+                  sawQuote = true;
+                  i -= 1;
+                } else if (t === '' && sawQuote) {
+                  i -= 1;
+                } else {
+                  break;
+                }
+              }
+
+              if (!sawQuote) {
+                return lines.join('\n').trim();
+              }
+
+              const quoteBlockStart = i + 1;
+              let cutIndex = -1;
+              const minLookback = Math.max(0, quoteBlockStart - 4);
+              for (let k = quoteBlockStart - 1; k >= minLookback; k--) {
+                const line = lines[k].trim();
+                if (!line) continue;
+                if (
+                  /^(?:On\s+.+?(?:wrote:|<notifications@github\.com>)|Vào\s+.+?(?:đã\s+viết:|<notifications@github\.com>)|From:\s*notifications@github\.com|---+\s*Original Message\s*---+)/i.test(
+                    line
+                  )
+                ) {
+                  cutIndex = k;
+                  break;
+                }
+                if (/^(?:wrote:|đã\s+viết:)$/i.test(line) && k > 0) {
+                  const prevJoined = lines.slice(Math.max(0, k - 2), k).join(' ');
+                  if (/(?:On\s+|Vào\s+|notifications@github\.com)/i.test(prevJoined)) {
+                    cutIndex = Math.max(0, k - 1);
+                    while (cutIndex > 0 && /^(?:On\s+|Vào\s+)/i.test(lines[cutIndex - 1].trim())) {
+                      cutIndex -= 1;
+                    }
+                    break;
+                  }
+                }
+              }
+
+              const kept = cutIndex >= 0 ? lines.slice(0, cutIndex) : lines;
+              while (kept.length > 0 && kept[kept.length - 1].trim() === '') {
+                kept.pop();
+              }
+              return kept.join('\n').trim();
+            }
+
+            function parseExistingAuditMeta(filePath) {
+              if (!fs.existsSync(filePath)) return {};
+              const text = fs.readFileSync(filePath, 'utf8');
+              const meta = {};
+              for (const line of text.split(/\r?\n/).slice(0, 20)) {
+                const m = line.match(/^(STATUS|COMMENT_ID|COMMENT_UPDATED_AT):\s*(.+)$/);
+                if (m) meta[m[1]] = m[2].trim();
+              }
+              return meta;
+            }
+
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            let targetComment = null;
+            let targetIssueNumber = 2;
+
+            if (context.eventName === 'issue_comment') {
+              const issue = context.payload.issue;
+              const comment = context.payload.comment;
+              if (!issue || !comment || issue.pull_request) {
+                core.info('Ignoring non-issue or pull_request comment.');
+                return;
+              }
+              targetIssueNumber = Number(issue.number);
+              const hasLabel = (issue.labels || []).some((l) => l && l.name === TRACKER_LABEL);
+              if (!hasLabel && targetIssueNumber !== 2) {
+                core.info(`Issue #${targetIssueNumber} is not tracker issue #2 or labeled ${TRACKER_LABEL}; skipping.`);
+                return;
+              }
+              if (!isAuthorizedComment(comment)) {
+                core.info(
+                  `Ignoring unauthorized or non-report comment #${comment.id} by ${comment.user?.login || 'unknown'} (${comment.author_association || 'NONE'}).`
+                );
+                return;
+              }
+              targetComment = comment;
+            } else {
+              targetIssueNumber = Number.parseInt(process.env.INPUT_ISSUE_NUMBER || '2', 10) || 2;
+              const wantedId = String(process.env.INPUT_COMMENT_ID || '').trim();
+              const issueResp = await github.rest.issues.get({
+                owner,
+                repo,
+                issue_number: targetIssueNumber,
+              });
+              const issue = issueResp.data;
+              if (issue.pull_request) {
+                core.info(`#${targetIssueNumber} is a pull request; skipping.`);
+                return;
+              }
+              const hasLabel = (issue.labels || []).some((l) => l && l.name === TRACKER_LABEL);
+              if (!hasLabel && targetIssueNumber !== 2) {
+                core.info(`Issue #${targetIssueNumber} is not tracker issue #2 or labeled ${TRACKER_LABEL}; skipping.`);
+                return;
+              }
+
+              const allComments = await github.paginate(github.rest.issues.listComments, {
+                owner,
+                repo,
+                issue_number: targetIssueNumber,
+                per_page: 100,
+              });
+              const authorized = allComments.filter((c) => {
+                if (!isAuthorizedComment(c)) return false;
+                if (wantedId && String(c.id) !== wantedId) return false;
+                return true;
+              });
+              if (authorized.length === 0) {
+                core.info(`No authorized ${REPORT_MARKER} comments found on issue #${targetIssueNumber}.`);
+                return;
+              }
+              targetComment = authorized[authorized.length - 1];
+            }
+
+            const commentId = String(targetComment.id);
+            const commentUpdatedAt = String(targetComment.updated_at || targetComment.created_at || '');
+            const existingMeta = parseExistingAuditMeta(AUDIT_FILE);
+
+            if (
+              existingMeta.COMMENT_ID === commentId &&
+              existingMeta.COMMENT_UPDATED_AT === commentUpdatedAt
+            ) {
+              core.info(
+                `Comment #${commentId} (${commentUpdatedAt}) is already synced with STATUS=${existingMeta.STATUS || 'UNKNOWN'}; skipping.`
+              );
+              return;
+            }
+
+            const cleanedBody = cleanEmailReplyBody(targetComment.body);
+            const syncedAtUtc = new Date().toISOString();
+            const docContent = [
+              'STATUS: PENDING_FIX',
+              `COMMENT_ID: ${commentId}`,
+              `COMMENT_UPDATED_AT: ${commentUpdatedAt}`,
+              `COMMENT_URL: ${targetComment.html_url || ''}`,
+              `ISSUE_NUMBER: ${targetIssueNumber}`,
+              `AUTHOR: ${ALLOWED_OWNER}`,
+              `SYNCED_AT_UTC: ${syncedAtUtc}`,
+              '',
+              '# Báo Cáo Kiểm Tra Từ Gemini (47-web)',
+              '',
+              cleanedBody,
+              '',
+            ].join('\n');
+
+            fs.mkdirSync(path.dirname(AUDIT_FILE), { recursive: true });
+            fs.writeFileSync(AUDIT_FILE, docContent, 'utf8');
+
+            execGit(['config', 'user.name', 'github-actions[bot]']);
+            execGit(['config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com']);
+            execGit(['add', AUDIT_FILE]);
+
+            let hasStagedChanges = false;
+            try {
+              execFileSync('git', ['diff', '--cached', '--quiet'], { stdio: 'ignore' });
+            } catch {
+              hasStagedChanges = true;
+            }
+
+            if (hasStagedChanges) {
+              execGit(['commit', '-m', `docs(audit): sync Gemini audit report #${commentId} [skip ci]`]);
+              execGit(['pull', '--rebase', 'origin', 'main']);
+              execGit(['push', 'origin', 'main']);
+              core.info(`Committed and pushed ${AUDIT_FILE} for comment #${commentId}.`);
+            } else {
+              core.info(`No content diff in ${AUDIT_FILE}; skipping commit.`);
+            }
+
+            try {
+              await github.rest.reactions.createForIssueComment({
+                owner,
+                repo,
+                comment_id: Number(commentId),
+                content: 'eyes',
+              });
+            } catch (err) {
+              core.info(`Non-fatal reaction error: ${err.message}`);
+            }
