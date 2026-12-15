@@ -1,0 +1,55 @@
+# TypeScript Per-File Diff-Zero & Ratchet Audit Log
+TIMESTAMP_UTC=2026-12-15T16:29:39.740Z
+MODE=verify-only
+HEAD_SHA=93317fe4
+PREV_BASELINE_SHA=313312db
+COMMIT_RANGE=313312db..93317fe4
+COMMITS_IN_RANGE=4
+  - 93317fe4 fix(resilience): cover Wallet OFF stock depletion, Trailing/Lazy Flush & verify-sepay epoch skip (Pha 1 v2)
+  - 836b3179 docs(plans): save Master Plan v4.4.2, Ch6/Ch7 plans, roadmap & GEMINI.md rules [skip ci]
+  - 30a108ef docs(release): archive #578, publish #598 Pha 1 high-traffic report & 369d7524 evidence [skip ci]
+  - 369d7524 perf(resilience): implement Pha 1 high-traffic caching, read replicas, hot-path and poller backoff (Suite #83)
+PREV_MAX_TOTAL=1450
+CURRENT_TOTAL=1450
+NEW_MAX_TOTAL=1450
+DELTA_VS_PREV=0
+CHECKED_CHANGED_TS_FILES=33
+PER_FILE_DIFF_ZERO_PASSED=true
+RATCHET_GATE_PASSED=true
+CAN_RATCHET_DOWN=false
+PER_FILE_BREAKDOWN:
+  - functions/_worker.ts: 61 -> 61 (delta=+0, inBaseline=true)
+  - functions/api/auth/login.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/games.ts: 5 -> 5 (delta=+0, inBaseline=true)
+  - functions/api/homepage-sections.ts: 2 -> 2 (delta=+0, inBaseline=true)
+  - functions/api/orders/create.ts: 2 -> 2 (delta=+0, inBaseline=true)
+  - functions/api/seller-orders/index.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/seller-orders/multi.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/seller-orders/multi/[id]/pay-core.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/seller-orders/multi/[id]/verify-sepay.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/sync-lite.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/webhooks/alipay/seller/[sellerId].ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/webhooks/crypto/seller/[sellerId].ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/webhooks/momo/seller/[sellerId].ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/webhooks/sepay.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/webhooks/sepay/seller/[sellerId].ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/cache_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/d1_read_replica_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/d1_service.ts: 14 -> 14 (delta=+0, inBaseline=true)
+  - functions/services/seller_alipay_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/seller_crypto_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/seller_gateway_shared.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/seller_momo_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/seller_sepay_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/snapshotService.ts: 30 -> 30 (delta=+0, inBaseline=true)
+  - scripts/tests/test_high_traffic_resilience.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_worker_app_modularization_and_readme.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/seller/SellerProductGalleryUploader.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/hooks/useAppDataBootstrap.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/services/dataService.ts: 37 -> 37 (delta=+0, inBaseline=true)
+  - src/services/homepageSectionsService.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/services/marketingService.ts: 51 -> 51 (delta=+0, inBaseline=true)
+  - src/utils/imageCompressor.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/utils/pollerBackoff.ts: 0 -> 0 (delta=+0, inBaseline=false)
+NOTE=verify-only mode: scripts/tsc-baseline.json unchanged
+TSC_RATCHET_EXIT=0

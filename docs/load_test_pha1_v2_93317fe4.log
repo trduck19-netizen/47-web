@@ -1,0 +1,14 @@
+=== Read-Only Load Test Report (2026-12-15T16:32:49.719Z) ===
+Target: https://universal-mall-shop.pages.dev | Concurrency: 30 | Requests: 150 | Elapsed: 1476 ms | Throughput: 101.63 req/s
+Statuses: {"200":100,"304":50} | 5xx: 0 | Network Errors: 0
+Latency Overall (ms): p50=84.8, p95=617.2, p99=758.7, max=998.2
+Warmup ETags: syncLite=true, homepageSections=true
+Scenarios:
+  - GET /api/homepage-sections: n=25, statuses={"200":25}, p50=111.2ms, p95=628.8ms, p99=652.6ms, avgBytes=20208, cfCache={"HIT":25}
+  - GET /api/homepage-sections (304): n=25, statuses={"304":25}, p50=85.5ms, p95=738.5ms, p99=998.2ms, avgBytes=0, cfCache={}
+  - GET /api/sync-lite (304): n=25, statuses={"304":25}, p50=63.7ms, p95=513.8ms, p99=758.7ms, avgBytes=0, cfCache={}
+  - GET /api/games?limit=5: n=25, statuses={"200":25}, p50=80.1ms, p95=437.1ms, p99=651.8ms, avgBytes=9923, cfCache={"HIT":21}
+  - GET /api/metrics/synced: n=25, statuses={"200":25}, p50=79.9ms, p95=425.4ms, p99=643.4ms, avgBytes=5034, cfCache={"HIT":24}
+  - GET /api/sync-lite: n=25, statuses={"200":25}, p50=106ms, p95=458.3ms, p99=576.2ms, avgBytes=252260, cfCache={"HIT":25}
+
+JSON_SUMMARY={"startedAt":"2026-12-15T16:32:49.719Z","baseUrl":"https://universal-mall-shop.pages.dev","mode":"READ_ONLY_GET","concurrency":30,"totalRequests":150,"totalElapsedMs":1476,"rps":101.63,"statusCounts":{"200":100,"304":50},"server5xxCount":0,"networkErrorCount":0,"latencyMs":{"p50":84.8,"p95":617.2,"p99":758.7,"max":998.2},"warmupEtags":{"syncLite":true,"homepageSections":true},"scenarios":[{"name":"GET /api/homepage-sections","count":25,"statuses":{"200":25},"p50Ms":111.2,"p95Ms":628.8,"p99Ms":652.6,"maxMs":652.6,"avgBytes":20208,"singleFlight":{"LEADER":25},"cfCache":{"HIT":25}},{"name":"GET /api/homepage-sections (304)","count":25,"statuses":{"304":25},"p50Ms":85.5,"p95Ms":738.5,"p99Ms":998.2,"maxMs":998.2,"avgBytes":0,"singleFlight":{},"cfCache":{}},{"name":"GET /api/sync-lite (304)","count":25,"statuses":{"304":25},"p50Ms":63.7,"p95Ms":513.8,"p99Ms":758.7,"maxMs":758.7,"avgBytes":0,"singleFlight":{},"cfCache":{}},{"name":"GET /api/games?limit=5","count":25,"statuses":{"200":25},"p50Ms":80.1,"p95Ms":437.1,"p99Ms":651.8,"maxMs":651.8,"avgBytes":9923,"singleFlight":{},"cfCache":{"HIT":21}},{"name":"GET /api/metrics/synced","count":25,"statuses":{"200":25},"p50Ms":79.9,"p95Ms":425.4,"p99Ms":643.4,"maxMs":643.4,"avgBytes":5034,"singleFlight":{},"cfCache":{"HIT":24}},{"name":"GET /api/sync-lite","count":25,"statuses":{"200":25},"p50Ms":106,"p95Ms":458.3,"p99Ms":576.2,"maxMs":576.2,"avgBytes":252260,"singleFlight":{"LEADER":21},"cfCache":{"HIT":25}}],"passed":true}

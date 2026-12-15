@@ -1,0 +1,576 @@
+{
+  "verifiedAtUtc": "2026-12-15T16:33:54.858Z",
+  "sha": "93317fe4",
+  "mode": "HEADLESS_CHROME_CDP_FALLBACK",
+  "chromeMcpNote": "chrome-devtools MCP server not configured in session; verified via direct Chromium CDP WebSocket protocol per GEMINI.md section 1",
+  "totalChecks": 7,
+  "passedChecks": 7,
+  "allPassed": true,
+  "checks": [
+    {
+      "id": "shop_root_desktop",
+      "viewport": "1366x768",
+      "url": "https://universal-mall-shop.pages.dev/",
+      "passed": true,
+      "metrics": {
+        "href": "https://universal-mall-shop.pages.dev/vi/",
+        "htmlLang": "vi",
+        "title": "Pine Universal Mall - Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng",
+        "scrollWidth": 1356,
+        "clientWidth": 1356,
+        "overflowPx": 0,
+        "visibleImagesCount": 12,
+        "brokenImagesCount": 0,
+        "brokenImgs": [],
+        "rootTextLen": 4422
+      },
+      "consoleErrorsCount": 0,
+      "consoleErrors": [],
+      "pageErrorsCount": 0,
+      "pageErrors": [],
+      "httpErrors": [],
+      "failedRequests": [],
+      "apiStatusesSample": [
+        {
+          "url": "/api/homepage-sections",
+          "status": 200
+        },
+        {
+          "url": "/api/crawler/ingest-upcoming-games?status=UPCOMING",
+          "status": 200
+        },
+        {
+          "url": "/api/games?page=1&limit=100&sortBy=release_date&sortOrder=desc",
+          "status": 200
+        },
+        {
+          "url": "/api/brand",
+          "status": 200
+        },
+        {
+          "url": "/api/vouchers",
+          "status": 200
+        },
+        {
+          "url": "/api/homepage-images/sec_main_hero_banner_real_e2e_v1.webp?w=1200",
+          "status": 200
+        },
+        {
+          "url": "/api/realtime-events",
+          "status": 200
+        },
+        {
+          "url": "/api/sync?key=wcg_admin_content_v4&fresh=1&_t=1797352403520",
+          "status": 200
+        },
+        {
+          "url": "/api/platform-leads/visibility",
+          "status": 200
+        },
+        {
+          "url": "/api/sponsored/active",
+          "status": 200
+        },
+        {
+          "url": "/api/sync-lite",
+          "status": 200
+        },
+        {
+          "url": "/api/news?status=ALL&limit=all&_t=1797352404310",
+          "status": 200
+        }
+      ],
+      "screenshot": {
+        "file": "docs/visual_evidence/pha1_v2_stock_flush_15_12/shop_root_desktop_1366.webp",
+        "bytes": 86456,
+        "kb": 84.4,
+        "withinBudget350KB": true
+      }
+    },
+    {
+      "id": "shop_vi_desktop",
+      "viewport": "1366x768",
+      "url": "https://universal-mall-shop.pages.dev/vi/",
+      "passed": true,
+      "metrics": {
+        "href": "https://universal-mall-shop.pages.dev/vi/",
+        "htmlLang": "vi",
+        "title": "Pine Universal Mall - Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng",
+        "scrollWidth": 1356,
+        "clientWidth": 1356,
+        "overflowPx": 0,
+        "visibleImagesCount": 12,
+        "brokenImagesCount": 0,
+        "brokenImgs": [],
+        "rootTextLen": 4313
+      },
+      "consoleErrorsCount": 0,
+      "consoleErrors": [],
+      "pageErrorsCount": 0,
+      "pageErrors": [],
+      "httpErrors": [],
+      "failedRequests": [],
+      "apiStatusesSample": [
+        {
+          "url": "/api/homepage-sections",
+          "status": 200
+        },
+        {
+          "url": "/api/games?page=1&limit=100&sortBy=release_date&sortOrder=desc",
+          "status": 200
+        },
+        {
+          "url": "/api/vouchers",
+          "status": 200
+        },
+        {
+          "url": "/api/crawler/ingest-upcoming-games?status=UPCOMING",
+          "status": 200
+        },
+        {
+          "url": "/api/brand",
+          "status": 200
+        },
+        {
+          "url": "/api/sync?key=wcg_admin_content_v4&fresh=1&_t=1797352407286",
+          "status": 200
+        },
+        {
+          "url": "/api/realtime-events?t=1797352407301",
+          "status": 200
+        },
+        {
+          "url": "/api/homepage-images/sec_main_hero_banner_real_e2e_v1.webp?w=1200",
+          "status": 200
+        },
+        {
+          "url": "/api/product-media/smed_mxhikrib_8h4zq8.webp",
+          "status": 200
+        },
+        {
+          "url": "/api/sponsored/active",
+          "status": 200
+        },
+        {
+          "url": "/api/sync-lite",
+          "status": 304
+        },
+        {
+          "url": "/api/peer-market/config",
+          "status": 200
+        }
+      ],
+      "screenshot": {
+        "file": "docs/visual_evidence/pha1_v2_stock_flush_15_12/shop_vi_desktop_1366.webp",
+        "bytes": 82790,
+        "kb": 80.8,
+        "withinBudget350KB": true
+      }
+    },
+    {
+      "id": "shop_en_desktop",
+      "viewport": "1366x768",
+      "url": "https://universal-mall-shop.pages.dev/en/",
+      "passed": true,
+      "metrics": {
+        "href": "https://universal-mall-shop.pages.dev/",
+        "htmlLang": "en",
+        "title": "Pine Universal Mall - Official Multi-Industry E-Commerce Marketplace",
+        "scrollWidth": 1356,
+        "clientWidth": 1356,
+        "overflowPx": 0,
+        "visibleImagesCount": 12,
+        "brokenImagesCount": 0,
+        "brokenImgs": [],
+        "rootTextLen": 4282
+      },
+      "consoleErrorsCount": 0,
+      "consoleErrors": [],
+      "pageErrorsCount": 0,
+      "pageErrors": [],
+      "httpErrors": [],
+      "failedRequests": [],
+      "apiStatusesSample": [
+        {
+          "url": "/api/games?page=1&limit=100&sortBy=release_date&sortOrder=desc",
+          "status": 200
+        },
+        {
+          "url": "/api/homepage-sections",
+          "status": 200
+        },
+        {
+          "url": "/api/vouchers",
+          "status": 200
+        },
+        {
+          "url": "/api/homepage-images/sec_main_hero_banner_real_e2e_v1.webp?w=1200",
+          "status": 200
+        },
+        {
+          "url": "/api/product-media/smed_mxhikrib_8h4zq8.webp",
+          "status": 200
+        },
+        {
+          "url": "/api/brand",
+          "status": 200
+        },
+        {
+          "url": "/api/realtime-events?t=1797352410933",
+          "status": 200
+        },
+        {
+          "url": "/api/crawler/ingest-upcoming-games?status=UPCOMING",
+          "status": 200
+        },
+        {
+          "url": "/api/sync?key=wcg_admin_content_v4&fresh=1&_t=1797352410915",
+          "status": 200
+        },
+        {
+          "url": "/api/sponsored/active",
+          "status": 200
+        },
+        {
+          "url": "/api/crawler/ingest-upcoming-games?status=ALL",
+          "status": 200
+        },
+        {
+          "url": "/api/sync-lite",
+          "status": 304
+        }
+      ],
+      "screenshot": {
+        "file": "docs/visual_evidence/pha1_v2_stock_flush_15_12/shop_en_desktop_1366.webp",
+        "bytes": 80934,
+        "kb": 79,
+        "withinBudget350KB": true
+      }
+    },
+    {
+      "id": "shop_vi_mobile",
+      "viewport": "390x844",
+      "url": "https://universal-mall-shop.pages.dev/vi/",
+      "passed": true,
+      "metrics": {
+        "href": "https://universal-mall-shop.pages.dev/vi/",
+        "htmlLang": "vi",
+        "title": "Pine Universal Mall - Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng",
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "overflowPx": 0,
+        "visibleImagesCount": 12,
+        "brokenImagesCount": 0,
+        "brokenImgs": [],
+        "rootTextLen": 3922
+      },
+      "consoleErrorsCount": 0,
+      "consoleErrors": [],
+      "pageErrorsCount": 0,
+      "pageErrors": [],
+      "httpErrors": [],
+      "failedRequests": [],
+      "apiStatusesSample": [
+        {
+          "url": "/api/homepage-images/sec_main_hero_banner_real_e2e_v1.webp?w=480",
+          "status": 200
+        },
+        {
+          "url": "/api/homepage-sections",
+          "status": 200
+        },
+        {
+          "url": "/api/games?page=1&limit=100&sortBy=release_date&sortOrder=desc",
+          "status": 200
+        },
+        {
+          "url": "/api/brand",
+          "status": 200
+        },
+        {
+          "url": "/api/sync?key=wcg_admin_content_v4&fresh=1&_t=1797352415253",
+          "status": 200
+        },
+        {
+          "url": "/api/crawler/ingest-upcoming-games?status=UPCOMING",
+          "status": 200
+        },
+        {
+          "url": "/api/vouchers",
+          "status": 200
+        },
+        {
+          "url": "/api/homepage-images/sec_main_hero_banner_real_e2e_v1.webp?w=480",
+          "status": 200
+        },
+        {
+          "url": "/api/product-media/smed_mxhikrib_8h4zq8.webp",
+          "status": 200
+        },
+        {
+          "url": "/api/sponsored/active",
+          "status": 200
+        },
+        {
+          "url": "/api/crawler/ingest-upcoming-games?status=ALL",
+          "status": 200
+        },
+        {
+          "url": "/api/peer-market/config",
+          "status": 200
+        }
+      ],
+      "screenshot": {
+        "file": "docs/visual_evidence/pha1_v2_stock_flush_15_12/shop_vi_mobile_390.webp",
+        "bytes": 41592,
+        "kb": 40.6,
+        "withinBudget350KB": true
+      }
+    },
+    {
+      "id": "shop_en_mobile",
+      "viewport": "390x844",
+      "url": "https://universal-mall-shop.pages.dev/en/",
+      "passed": true,
+      "metrics": {
+        "href": "https://universal-mall-shop.pages.dev/",
+        "htmlLang": "en",
+        "title": "Pine Universal Mall - Official Multi-Industry E-Commerce Marketplace",
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "overflowPx": 0,
+        "visibleImagesCount": 12,
+        "brokenImagesCount": 0,
+        "brokenImgs": [],
+        "rootTextLen": 3896
+      },
+      "consoleErrorsCount": 0,
+      "consoleErrors": [],
+      "pageErrorsCount": 0,
+      "pageErrors": [],
+      "httpErrors": [],
+      "failedRequests": [],
+      "apiStatusesSample": [
+        {
+          "url": "/api/homepage-sections",
+          "status": 200
+        },
+        {
+          "url": "/api/games?page=1&limit=100&sortBy=release_date&sortOrder=desc",
+          "status": 200
+        },
+        {
+          "url": "/api/homepage-images/sec_main_hero_banner_real_e2e_v1.webp?w=480",
+          "status": 200
+        },
+        {
+          "url": "/api/product-media/smed_mxhikrib_8h4zq8.webp",
+          "status": 200
+        },
+        {
+          "url": "/api/vouchers",
+          "status": 200
+        },
+        {
+          "url": "/api/brand",
+          "status": 200
+        },
+        {
+          "url": "/api/crawler/ingest-upcoming-games?status=UPCOMING",
+          "status": 200
+        },
+        {
+          "url": "/api/realtime-events?t=1797352418994",
+          "status": 200
+        },
+        {
+          "url": "/api/sponsored/active",
+          "status": 200
+        },
+        {
+          "url": "/api/crawler/ingest-upcoming-games?status=ALL",
+          "status": 200
+        },
+        {
+          "url": "/api/sync-lite",
+          "status": 304
+        },
+        {
+          "url": "/api/peer-market/config",
+          "status": 200
+        }
+      ],
+      "screenshot": {
+        "file": "docs/visual_evidence/pha1_v2_stock_flush_15_12/shop_en_mobile_390.webp",
+        "bytes": 39742,
+        "kb": 38.8,
+        "withinBudget350KB": true
+      }
+    },
+    {
+      "id": "admin_desktop",
+      "viewport": "1366x768",
+      "url": "https://admin-universal-mall.pages.dev/",
+      "passed": true,
+      "metrics": {
+        "href": "https://admin-universal-mall.pages.dev/admin#/dashboard",
+        "htmlLang": "en",
+        "title": "Dashboard Overview - Admin Console | Pine Universal Mall Admin",
+        "scrollWidth": 1356,
+        "clientWidth": 1356,
+        "overflowPx": 0,
+        "visibleImagesCount": 0,
+        "brokenImagesCount": 0,
+        "brokenImgs": [],
+        "rootTextLen": 291
+      },
+      "consoleErrorsCount": 0,
+      "consoleErrors": [],
+      "pageErrorsCount": 0,
+      "pageErrors": [],
+      "httpErrors": [],
+      "failedRequests": [],
+      "apiStatusesSample": [
+        {
+          "url": "/api/homepage-images/sec_main_hero_banner_real_e2e_v1.webp?w=1200",
+          "status": 200
+        },
+        {
+          "url": "/api/crawler/ingest-upcoming-games?status=UPCOMING",
+          "status": 200
+        },
+        {
+          "url": "/api/sync?key=wcg_admin_content_v4&fresh=1&_t=1797352423077",
+          "status": 200
+        },
+        {
+          "url": "/api/games?page=1&limit=100&sortBy=release_date&sortOrder=desc",
+          "status": 200
+        },
+        {
+          "url": "/api/crawler/ingest-upcoming-games?status=ALL",
+          "status": 200
+        },
+        {
+          "url": "/api/brand",
+          "status": 200
+        },
+        {
+          "url": "/api/auth/turnstile-config?scope=admin",
+          "status": 200
+        },
+        {
+          "url": "/api/brand",
+          "status": 200
+        },
+        {
+          "url": "/api/sync",
+          "status": 200
+        },
+        {
+          "url": "/api/games?page=1&limit=100",
+          "status": 200
+        },
+        {
+          "url": "/api/games?page=2&limit=100",
+          "status": 200
+        },
+        {
+          "url": "/api/games?page=3&limit=100",
+          "status": 200
+        }
+      ],
+      "screenshot": {
+        "file": "docs/visual_evidence/pha1_v2_stock_flush_15_12/admin_desktop_1366.webp",
+        "bytes": 18520,
+        "kb": 18.1,
+        "withinBudget350KB": true
+      }
+    },
+    {
+      "id": "shop_vi_interactive_and_f5_reload",
+      "viewport": "1366x768",
+      "url": "https://universal-mall-shop.pages.dev/vi/",
+      "passed": true,
+      "clickedNavButton": "Cửa Hàng Đa Ngành",
+      "hrefAfterClick": "https://universal-mall-shop.pages.dev/vi/store",
+      "syncLiteObservedAfterF5": true,
+      "afterReloadMetrics": {
+        "href": "https://universal-mall-shop.pages.dev/vi/store",
+        "htmlLang": "vi",
+        "title": "Cửa Hàng Đa Ngành & Tiện Ích Số | Pine Universal Mall",
+        "scrollWidth": 1356,
+        "clientWidth": 1356,
+        "overflowPx": 0,
+        "visibleImagesCount": 5,
+        "brokenImagesCount": 0,
+        "brokenImgs": [],
+        "rootTextLen": 2410
+      },
+      "consoleErrorsCount": 0,
+      "consoleErrors": [],
+      "pageErrorsCount": 0,
+      "pageErrors": [],
+      "httpErrors": [],
+      "failedRequests": [],
+      "apiStatusesSample": [
+        {
+          "url": "/api/homepage-sections",
+          "status": 200
+        },
+        {
+          "url": "/api/games?page=1&limit=100&sortBy=release_date&sortOrder=desc",
+          "status": 200
+        },
+        {
+          "url": "/api/vouchers",
+          "status": 200
+        },
+        {
+          "url": "/api/crawler/ingest-upcoming-games?status=UPCOMING",
+          "status": 200
+        },
+        {
+          "url": "/api/product-media/smed_mxhikrib_8h4zq8.webp",
+          "status": 200
+        },
+        {
+          "url": "/api/sync?key=wcg_admin_content_v4&fresh=1&_t=1797352431575",
+          "status": 200
+        },
+        {
+          "url": "/api/realtime-events?t=1797352431590",
+          "status": 200
+        },
+        {
+          "url": "/api/brand",
+          "status": 200
+        },
+        {
+          "url": "/api/sponsored/active",
+          "status": 200
+        },
+        {
+          "url": "/api/crawler/ingest-upcoming-games?status=ALL",
+          "status": 200
+        },
+        {
+          "url": "/api/sync-lite",
+          "status": 304
+        },
+        {
+          "url": "/api/news?status=ALL&limit=all&_t=1797352431698",
+          "status": 200
+        }
+      ],
+      "screenshot": {
+        "file": "docs/visual_evidence/pha1_v2_stock_flush_15_12/shop_vi_after_f5.webp",
+        "bytes": 72026,
+        "kb": 70.3,
+        "withinBudget350KB": true
+      }
+    }
+  ]
+}
+VISUAL_QA_PHA1_V2_EXIT=0
+STRAY_QA_CHROME=0

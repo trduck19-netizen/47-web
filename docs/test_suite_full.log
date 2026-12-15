@@ -567,13 +567,13 @@ SUMMARY: 32/32 checks passed.
 > node --import tsx --test scripts/tests/test_admin_reset_password.ts
 
 ▶ admin password reset and storefront login with shared configuration
-  ✔ requires admin authorization, a non-empty string password and configured pepper (21.7626ms)
-  ✔ reports no successful write for an absent member (0.477ms)
-  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.3832ms)
-  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (15.9801ms)
-  ✔ only authorized operators see no-store deployment fingerprints (10.9435ms)
-  ✔ new member bootstrap still accepts its configured initial credentials (28.5231ms)
-✔ admin password reset and storefront login with shared configuration (111.5704ms)
+  ✔ requires admin authorization, a non-empty string password and configured pepper (63.1525ms)
+  ✔ reports no successful write for an absent member (1.8512ms)
+  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (33.9952ms)
+  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (36.8704ms)
+  ✔ only authorized operators see no-store deployment fingerprints (39.0405ms)
+  ✔ new member bootstrap still accepts its configured initial credentials (62.3192ms)
+✔ admin password reset and storefront login with shared configuration (284.7881ms)
 ℹ tests 7
 ℹ suites 0
 ℹ pass 7
@@ -581,7 +581,7 @@ SUMMARY: 32/32 checks passed.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 415.6951
+ℹ duration_ms 1276.5315
 
 > universal-commerce-platform@1.0.0 test:scam-risk
 > node --import tsx scripts/tests/test_scam_risk_dot1.ts
@@ -1905,13 +1905,17 @@ SUMMARY: passed=5, failed=0
   ✅ [8] logAdminAudit offloads INFO writes via ctx.waitUntil while awaiting WARN/CRITICAL synchronously
   ✅ [9] Adaptive Poller Backoff (jitter, cross-tab storage, focus cooldown, 429/503 Retry-After) & QR 3.5s preserved
   ✅ [10] Seller WebP pre-compression (<= 350 KB + fallback) & modular line budget invariants
+  ✅ [11] checkAnyProductStockDepleted (real D1 schema) covers AUTO_VAULT, physical, MANUAL_SERVICE (no false-positive), & Affiliate origin
+  ✅ [12] Wallet OFF flows: Affiliate settlement forces immediate epoch bump on last IN_STOCK code, & verify-sepay matched=false emits X-Epoch-Skip=1
+  ✅ [13] Trailing Flush (ctx.waitUntil) + Lazy Flush (Read Replica -> Primary DB + 50x single-flight)
+  ✅ [14] Mid-window forceImmediate cancels pending Trailing Flush immediately (0 duplicate D1 writes)
 
-=== Suite #83 COMPLETE: 10/10 checks passed ===
+=== Suite #83 COMPLETE: 14/14 checks passed ===
 
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-15T12:19:39.857Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-15T16:25:34.272Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -1938,7 +1942,7 @@ Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
 > node scripts/tests/e2e_wrangler_trust_visual.mjs
 
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-15T12:19:54.785Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-15T16:26:06.584Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -2125,7 +2129,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:638:19)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:605:3)
-[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797337052959
+[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797351608218
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8044:10)
@@ -2212,14 +2216,14 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.onStatement (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:691:17)
     at Object.run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:490:42)
     at Object.batch (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:524:35)
-    at async runPhase3Fulfill (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:996:9)
-    at async onRequestPost (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:1861:14)
+    at async runPhase3Fulfill (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:963:9)
+    at async onRequestPost (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:1828:14)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:697:21)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:685:3)
 [Multi Seller Order Pay Core Error] Error: RESERVED_CODE_STATE_CONFLICT: code sc_1 is no longer RESERVED
-    at runPhase3Fulfill (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:847:23)
-    at async onRequestPost (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:1861:14)
+    at runPhase3Fulfill (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:814:23)
+    at async onRequestPost (<CLEAN_WORKTREE>\functions\api\seller-orders\multi\[id]\pay-core.ts:1828:14)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:714:25)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_post_audit_73afb96_2981b5b.ts:685:3)
@@ -2296,7 +2300,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
   errcode: 1,
   errstr: 'SQL logic error'
 }
-[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797337065368_7c71d32a2a643cad WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
+[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797351641925_9d946076c547457e WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_03 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
 [DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwr_m4_03 WATCH_NOTIFY_BATCH_AND_VERIFY_READ_FAILED SQLITE_BUSY: raw_internal_stack_should_not_leak_write
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_01 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
@@ -2306,6 +2310,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [PeerMarket] Failed reading config from system_settings: INJECTED_SETTINGS_READ_ERROR
 [DigitalWatch] Failed reading cron sweep cursor: INJECTED_CURSOR_READ_D1_ERROR
 [DigitalWatch] Failed persisting cron sweep cursor: INJECTED_CURSOR_WRITE_D1_ERROR
+[Tombstones] Error reading tombstones: no such column: delete_reason
 [Tombstones] Error reading tombstones: no such column: delete_reason
 [PeerMarket] Strict D1 config write threw: INJECTED_D1_WRITE_DENIED
 [PeerMarket] Failed reading config from system_settings: INJECTED_POST_WRITE_READ_FAULT
@@ -2345,5 +2350,5 @@ Error initializing AdminDataService: ReferenceError: localStorage is not defined
 [Migration 0073_purge_unverified_sepay_and_orphan_carts error] db.batch is not a function
 
 ---
-VERIFIED_SHA=369d7524 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-15T12:16:45.561Z FINISHED_AT=2026-12-15T12:20:17.597Z
+VERIFIED_SHA=93317fe4 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-15T16:17:58.770Z FINISHED_AT=2026-12-15T16:26:58.314Z
 FULL_SUITE_EXIT=0
