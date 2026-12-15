@@ -622,13 +622,13 @@ function main() {
       canonicalLeanMetrics,
     };
 
-    // 6. Full automated test suite
+    // 6. Full automated test suite (spawn via Node run-smart-tests.mjs --all so Windows cmd.exe never hits 0xC0000409 stack overflow on 93+ && chains)
     let executedSuitesCount = 0;
     if (!SKIP_FULL_TEST) {
-      console.log(`7/10 Running npm test (full ${totalTestSuites}-script regression suite)...`);
+      console.log(`7/10 Running full ${totalTestSuites}-script regression suite via run-smart-tests.mjs --all...`);
       const tests = runAndLog({
-        cmd: NPM_CMD,
-        args: ['test'],
+        cmd: process.execPath,
+        args: ['scripts/run-smart-tests.mjs', '--all'],
         logFile: 'test_suite_full.log',
         exitLabel: 'FULL_SUITE_EXIT',
         envExtra: {
