@@ -1,0 +1,8 @@
+[VISUAL-QA-CDP-FALLBACK] SHA=70d6200e UTC=2026-12-15T21:21:05.120Z
+NOTE: chrome-devtools MCP server was not attached in this session; executed transparent Headless Chromium CDP fallback (GEMINI.md §1).
+PASS | shop_vi_desktop (1366x768) | overflowPx=0 | brokenImgs=0/9 | garbled=0 | consoleErr=0 | pageErr=0 | net4xx5xx=0 | webMcp=true(4) | f5_path=/vi/ f5_webMcp=true | shot=shop_vi_desktop_1366x768.webp (79.7 KB)
+PASS | shop_en_desktop (1366x768) | overflowPx=0 | brokenImgs=0/9 | garbled=0 | consoleErr=0 | pageErr=0 | net4xx5xx=0 | webMcp=true(4) | init_lang=en f5_path=/ f5_lang=en f5_webMcp=true | shot=shop_en_desktop_1366x768.webp (78.0 KB)
+PASS | shop_root_mobile (390x844) | overflowPx=0 | brokenImgs=0/9 | garbled=0 | consoleErr=0 | pageErr=0 | net4xx5xx=0 | webMcp=true(4) | lang=en | shot=shop_root_mobile_390x844.webp (39.7 KB)
+PASS | shop_en_mobile (390x844) | overflowPx=0 | brokenImgs=0/9 | garbled=0 | consoleErr=0 | pageErr=0 | net4xx5xx=0 | webMcp=true(4) | lang=en | shot=shop_en_mobile_390x844.webp (40.2 KB)
+PASS | admin_desktop (1366x768) | overflowPx=0 | brokenImgs=0/0 | garbled=0 | consoleErr=0 | pageErr=0 | net4xx5xx=0 | webMcp=false(0) | admin_login_shell_ok | shot=admin_desktop_1366x768.webp (18.1 KB)
+SUMMARY pass=5 fail=0 VISUAL_QA_EXIT=0

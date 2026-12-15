@@ -1,0 +1,12 @@
+[LIVE-NHIP2-ENDPOINTS] SHA=70d6200e UTC=2026-12-15T21:17:41.706Z
+PASS | shop_api_health | HTTP=200 | 605ms | bytes=394 | x-build-id=70d6200e | cc=no-store, no-cache, must-revalidate
+PASS | shop_sync_lite | HTTP=200 | 71ms | bytes=48839 | x-build-id=70d6200e | cc=public, max-age=0, must-revalidate
+PASS | shop_well_known_ucp | HTTP=200 | 55ms | bytes=1715 | x-build-id=70d6200e | cc=public, max-age=60, s-maxage=300, stale-while-revalidate=600
+PASS | shop_well_known_receipt_pubkey | HTTP=200 | 62ms | bytes=116 | x-build-id=70d6200e | cc=public, max-age=300, s-maxage=600, stale-while-revalidate=1200
+PASS | shop_starter_v201_cdn | HTTP=200 | 82ms | bytes=24782 | x-build-id=none | cc=public, max-age=3600
+PASS | shop_per_shop_mcp_unauth_401 | HTTP=401 | 33ms | bytes=170 | x-build-id=70d6200e | cc=no-store
+PASS | shop_llms_404_negative_cache | HTTP=404 | 120ms | bytes=89 | x-build-id=70d6200e | cc=public, max-age=60, s-maxage=60
+PASS | shop_passkey_login_options | HTTP=200 | 85ms | bytes=234 | x-build-id=70d6200e | cc=none
+PASS | shop_remote_mcp_config_unauth_401 | HTTP=401 | 43ms | bytes=125 | x-build-id=70d6200e | cc=no-store
+PASS | admin_shell_build_id | HTTP=200 | 153ms | bytes=16009 | x-build-id=70d6200e | cc=no-cache, no-store, must-revalidate
+SUMMARY pass=10 fail=0 LIVE_NHIP2_EXIT=0

@@ -1,11 +1,6 @@
+[run-smart-tests] mode=all selected=94/94
 
-> universal-commerce-platform@1.0.0 test
-> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:shipping-carriers && npm run test:master-api-key && npm run test:risk-retry-hook && npm run test:cart-risk-endpoint && npm run test:post-2460494-sepay-cart && npm run test:post-2460494-auth-csp && npm run test:post-2460494-ui-polish && npm run test:pr1-security && npm run test:pr2-d1-ci && npm run test:pr3-business-ui && npm run test:hau-kiem-a3f59aa && npm run test:hau-kiem-66dfb63 && npm run test:peer-market && npm run test:cf-audit-p0-p1 && npm run test:terms-page && npm run test:footer-policy-pages && npm run test:moit-policies && npm run test:sponsored-slots && npm run test:post-audit-2981b5b && npm run test:post-audit-3aa639a && npm run test:post-fb59add-digital && npm run test:ui-sync-admin && npm run test:post-84465ed-handoff && npm run test:post-4b4e86c-handoff && npm run test:post-a199188-handoff && npm run test:post-387393f-handoff && npm run test:post-5b082f0-handoff && npm run test:post-075637c-cart && npm run test:post-65e387c-refund-shipping && npm run test:post-46b68df-cart-audit && npm run test:post-3b6b28c-adversarial && npm run test:post-d700151-open-items && npm run test:wave1-fixes && npm run test:post-1a98cec && npm run test:seller-telegram-bot && npm run test:post-dc76f1f-8-fixes && npm run test:post-210a396-wave2 && npm run test:guardrails && npm run test:admin-user-api-rbac && npm run test:6lang && npm run test:post-55979bb-closure && npm run test:ai-guardrails-w1 && npm run test:ai-wave2 && npm run test:post-802e12b && npm run test:deal-hunter && npm run test:seller-auto-approve && npm run test:d1-billing-kill-switch && npm run test:sync-ratelimit-health && npm run test:shopee-ui-facelift && npm run test:google-oauth-fail-closed && npm run test:wave1-business-logic && npm run test:wave2-business-logic && npm run test:wave3-business-logic && npm run test:wave4-business-logic && npm run test:seller-quotas-promo && npm run test:platform-wallet-golive && npm run test:digital-en-geo && npm run test:seller-crypto-alipay && npm run test:post-qa-1212-fixes && npm run test:intershop-direct && npm run test:modularization-readme && npm run test:high-traffic-resilience && npm run test:ch0-harness && npm run test:ch1-legacy && npm run test:ch2-mcp && npm run test:ch6-external-links && npm run test:ch7a-bounties && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
-
-
-> universal-commerce-platform@1.0.0 test:icons
-> node --import tsx scripts/tests/test_icon_and_products_fixes.ts
-
+▶ [1/94] test:icons (node --import tsx scripts/tests/test_icon_and_products_fixes.ts)
 [
   {
     "name": "sanitize_physical_default_adds_v2",
@@ -88,9 +83,7 @@
 ]
 ALL 13/13 ICON + WORKER + SAFEIMAGE TESTS PASSED
 
-> universal-commerce-platform@1.0.0 test:products
-> node --import tsx scripts/tests/test_products_primary_select.ts
-
+▶ [2/94] test:products (node --import tsx scripts/tests/test_products_primary_select.ts)
 [Migration 0044] Rebuild seller_disputes thành công: 1 -> 1 dòng.
 {
   "status": 200,
@@ -140,9 +133,7 @@ ALL 13/13 ICON + WORKER + SAFEIMAGE TESTS PASSED
 }
 ALL 10/10 PRIMARY /api/products FIELDS VERIFIED VIA REAL HANDLER
 
-> universal-commerce-platform@1.0.0 test:suppliers
-> node --import tsx scripts/tests/test_supplier_connectors.ts
-
+▶ [3/94] test:suppliers (node --import tsx scripts/tests/test_supplier_connectors.ts)
 {
   "suite": "test_supplier_connectors",
   "total": 118,
@@ -151,9 +142,7 @@ ALL 10/10 PRIMARY /api/products FIELDS VERIFIED VIA REAL HANDLER
   "failed": []
 }
 
-> universal-commerce-platform@1.0.0 test:sync-epoch
-> node --import tsx scripts/tests/test_catalog_epoch_sync.ts
-
+▶ [4/94] test:sync-epoch (node --import tsx scripts/tests/test_catalog_epoch_sync.ts)
 [Migration 0044] Rebuild seller_disputes thành công: 1 -> 1 dòng.
 {
   "suite": "test_catalog_epoch_sync",
@@ -163,9 +152,7 @@ ALL 10/10 PRIMARY /api/products FIELDS VERIFIED VIA REAL HANDLER
   "failed": []
 }
 
-> universal-commerce-platform@1.0.0 test:intershop
-> node --import tsx scripts/tests/test_intershop_affiliate.ts
-
+▶ [5/94] test:intershop (node --import tsx scripts/tests/test_intershop_affiliate.ts)
 
 [Inter-Shop Affiliate Mảnh 1 Test Suite]
   PASS: 1. DEFAULT_MARKETPLACE_CONFIG enables inter-shop affiliate & requires Admin approval by default
@@ -193,9 +180,7 @@ ALL 10/10 PRIMARY /api/products FIELDS VERIFIED VIA REAL HANDLER
 
 [Inter-Shop Affiliate Mảnh 1+2+4 Summary] Passed: 21, Failed: 0
 
-> universal-commerce-platform@1.0.0 test:seller-sepay
-> node --import tsx scripts/tests/test_seller_direct_sepay.ts
-
+▶ [6/94] test:seller-sepay (node --import tsx scripts/tests/test_seller_direct_sepay.ts)
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
 {
   "suite": "test_seller_direct_sepay",
@@ -205,9 +190,7 @@ ALL 10/10 PRIMARY /api/products FIELDS VERIFIED VIA REAL HANDLER
   "failed": []
 }
 
-> universal-commerce-platform@1.0.0 test:seller-portal
-> node --import tsx scripts/tests/test_seller_portal_standalone.ts
-
+▶ [7/94] test:seller-portal (node --import tsx scripts/tests/test_seller_portal_standalone.ts)
 {
   "suite": "test_seller_portal_standalone",
   "total": 48,
@@ -216,9 +199,7 @@ ALL 10/10 PRIMARY /api/products FIELDS VERIFIED VIA REAL HANDLER
   "failed": []
 }
 
-> universal-commerce-platform@1.0.0 test:brand
-> node --import tsx scripts/tests/test_brand_identity_sync.ts
-
+▶ [8/94] test:brand (node --import tsx scripts/tests/test_brand_identity_sync.ts)
   PASS | normalizeBrandIdentity auto-derives shortName, sellerPortalName, adminPortalName, aiBrandName & sanitizes XSS
   PASS | normalizeBrandIdentity allows blank brandBadge to hide header badge
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
@@ -235,9 +216,7 @@ ALL 10/10 PRIMARY /api/products FIELDS VERIFIED VIA REAL HANDLER
 
 Brand Identity Sync Suite: 12/12 PASSED, 0 FAILED
 
-> universal-commerce-platform@1.0.0 test:seller-10img
-> node --import tsx scripts/tests/test_multi_industry_seller_10_images.ts
-
+▶ [9/94] test:seller-10img (node --import tsx scripts/tests/test_multi_industry_seller_10_images.ts)
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
 PASS multi_industry_11_categories_digital_first_and_max_10_images
 PASS upload_10_distinct_webp_images_succeeds
@@ -270,9 +249,7 @@ PASS scam_listing_lookup_failure_does_not_insert_product
   "failed": []
 }
 
-> universal-commerce-platform@1.0.0 test:messaging
-> node --import tsx scripts/tests/test_messaging_platform.ts
-
+▶ [10/94] test:messaging (node --import tsx scripts/tests/test_messaging_platform.ts)
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
 PASS | epoch_excluded_for_chat_routes | actual=true | expected=true
 PASS | rule8_messages_manage_and_oversight_scopes_registered | actual=true | expected=true
@@ -298,9 +275,7 @@ PASS | blocker_party_can_unblock_own_lock_while_other_party_and_admin_locks_deni
 
 Summary: 21/21 PASS
 
-> universal-commerce-platform@1.0.0 test:daily-billing
-> node --import tsx scripts/tests/test_daily_billing_sepay.ts
-
+▶ [11/94] test:daily-billing (node --import tsx scripts/tests/test_daily_billing_sepay.ts)
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
 PASS | catalog_epoch_excludes_billing_and_cron | actual=true | expected=true
 PASS | direct_sepay_required_before_enabling_daily_billing | actual=true | expected=true
@@ -332,9 +307,7 @@ PASS | global_and_scoped_sweep_locks_are_mutually_safe | actual={"scopedSkippedW
 
 Summary: 27/27 PASS
 
-> universal-commerce-platform@1.0.0 test:trust
-> node --import tsx scripts/tests/test_trust_reputation.ts
-
+▶ [12/94] test:trust (node --import tsx scripts/tests/test_trust_reputation.ts)
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
 PASS: Migration 0063 creates trust_score_logs table
 PASS: Default member trust_score is 70
@@ -404,9 +377,7 @@ PASS: Tier boundaries accurate
 
 SUMMARY: 65/65 checks passed.
 
-> universal-commerce-platform@1.0.0 test:vouchers-p1
-> node --import tsx scripts/tests/test_platform_vouchers_phase1.ts
-
+▶ [13/94] test:vouchers-p1 (node --import tsx scripts/tests/test_platform_vouchers_phase1.ts)
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
 PASS | 0065_migration_recorded | actual=true | expected=true
 PASS | legacy_presets_soft_disabled | actual=[0,0] | expected=[0,0]
@@ -430,9 +401,7 @@ PASS | frontend_two_tier_stacking_math | actual=[10000,20000,70000] | expected=[
 
 SUMMARY: 19/19 checks passed.
 
-> universal-commerce-platform@1.0.0 test:vouchers-p2
-> node --import tsx scripts/tests/test_shop_vouchers_phase2.ts
-
+▶ [14/94] test:vouchers-p2 (node --import tsx scripts/tests/test_shop_vouchers_phase2.ts)
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
 [PASS] 1a. Hidden code <6 chars rejected
 [PASS] 1b. Hidden code blacklist FREE100 rejected
@@ -467,9 +436,7 @@ SUMMARY: 19/19 checks passed.
 
 Phase 2 Shop Vouchers Summary: 30/30 passed
 
-> universal-commerce-platform@1.0.0 test:momo-p1
-> node --import tsx scripts/tests/test_seller_momo_phase1.ts
-
+▶ [15/94] test:momo-p1 (node --import tsx scripts/tests/test_seller_momo_phase1.ts)
 --- Running MoMo Business Phase 1 Test Suite (0066_seller_momo_v1) ---
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
 PASS | Migration 0066 registered in d1_service.ts
@@ -530,9 +497,7 @@ PASS | functions/api/sync.ts includes seller_orders JOIN seller_parent_orders ev
 
 SUMMARY: 55/55 checks passed.
 
-> universal-commerce-platform@1.0.0 test:ai-dot2
-> node --import tsx scripts/tests/test_ai_dot2_automation.ts
-
+▶ [16/94] test:ai-dot2 (node --import tsx scripts/tests/test_ai_dot2_automation.ts)
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
 PASS | Migration 0068_ai_automation_v1 registered in d1_service.ts
 PASS | Migration 0068_ai_automation_v1 registered in verify-and-apply-d1-migrations.mjs
@@ -569,17 +534,15 @@ PASS | resolveSellerProductStockCount aligns MANUAL_SERVICE/SHIPPING stock_quant
 
 SUMMARY: 32/32 checks passed.
 
-> universal-commerce-platform@1.0.0 test:auth-admin-reset
-> node --import tsx --test scripts/tests/test_admin_reset_password.ts
-
+▶ [17/94] test:auth-admin-reset (node --import tsx --test scripts/tests/test_admin_reset_password.ts)
 ▶ admin password reset and storefront login with shared configuration
-  ✔ requires admin authorization, a non-empty string password and configured pepper (19.8112ms)
-  ✔ reports no successful write for an absent member (0.4537ms)
-  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.568ms)
-  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (15.8257ms)
-  ✔ only authorized operators see no-store deployment fingerprints (7.9708ms)
-  ✔ new member bootstrap still accepts its configured initial credentials (28.0181ms)
-✔ admin password reset and storefront login with shared configuration (106.3273ms)
+  ✔ requires admin authorization, a non-empty string password and configured pepper (21.6344ms)
+  ✔ reports no successful write for an absent member (0.4847ms)
+  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.998ms)
+  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (16.515ms)
+  ✔ only authorized operators see no-store deployment fingerprints (8.8056ms)
+  ✔ new member bootstrap still accepts its configured initial credentials (29.6747ms)
+✔ admin password reset and storefront login with shared configuration (112.3619ms)
 ℹ tests 7
 ℹ suites 0
 ℹ pass 7
@@ -587,11 +550,9 @@ SUMMARY: 32/32 checks passed.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 457.4833
+ℹ duration_ms 492.842
 
-> universal-commerce-platform@1.0.0 test:scam-risk
-> node --import tsx scripts/tests/test_scam_risk_dot1.ts
-
+▶ [18/94] test:scam-risk (node --import tsx scripts/tests/test_scam_risk_dot1.ts)
 ✅ [PASS 1] 1. Migration 0070 schema + PEPPER_SALT fail-closed + non-blocking skip
 ✅ [PASS 2] 2. bank_alias_map >= 300 aliases & normalizers + hash determinism
 ✅ [PASS 3] 3. Mandatory §5 v1.4 Formula 4 Cases (20 SAFE, 40 CAUTION, 60 CAUTION, 40 CAUTION)
@@ -604,21 +565,15 @@ SUMMARY: 32/32 checks passed.
 
 🎉 ALL 8/8 SCAM RISK DOT 1 (v1.4 AUDIT FIXES) CHECKS PASSED!
 
-> universal-commerce-platform@1.0.0 test:scam-risk-queues
-> node --import tsx scripts/tests/test_scam_risk_dot2_3_queues.ts
-
+▶ [19/94] test:scam-risk-queues (node --import tsx scripts/tests/test_scam_risk_dot2_3_queues.ts)
 PASS listing extraction separates phone and bank account; exact MBBank aliases only
 ALL ĐỢT 2–3 BUYER RISK, AI TEXT, APPEAL, SYNC & CLOUDFLARE QUEUES TESTS PASSED
 
-> universal-commerce-platform@1.0.0 test:shipping-carriers
-> node --import tsx scripts/tests/test_shipping_carriers_plug_and_play.ts
-
+▶ [20/94] test:shipping-carriers (node --import tsx scripts/tests/test_shipping_carriers_plug_and_play.ts)
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
 ALL SHIPPING CARRIERS PLUG-AND-PLAY TESTS PASSED (GHTK / GHN / VIETTEL POST + AES-GCM + WEBHOOKS + 0 SCHEMA HEAL WARNINGS)
 
-> universal-commerce-platform@1.0.0 test:master-api-key
-> node --import tsx scripts/tests/test_master_admin_api_key_unlock.ts
-
+▶ [21/94] test:master-api-key (node --import tsx scripts/tests/test_master_admin_api_key_unlock.ts)
 === Suite: Temporary Unlock of ADMIN_API_KEY in Admin Portal ===
   [PASS] 1. Initial GET /api/api-keys succeeds and shows master_key not yet created in D1
   [PASS] 2. Regular ADMIN blocked (HTTP 403) from creating master key or granting ADMIN_FULL
@@ -632,20 +587,14 @@ ALL SHIPPING CARRIERS PLUG-AND-PLAY TESTS PASSED (GHTK / GHN / VIETTEL POST + AE
 
 ALL 8/8 MASTER ADMIN_API_KEY UNLOCK CHECKS PASSED!
 
-> universal-commerce-platform@1.0.0 test:risk-retry-hook
-> node --import tsx scripts/tests/test_shop_risk_retry_hook.ts
-
+▶ [22/94] test:risk-retry-hook (node --import tsx scripts/tests/test_shop_risk_retry_hook.ts)
 ALL SHOP RISK RETRY HOOK (C-B3) & SWR CACHE (B12) TESTS PASSED
 
-> universal-commerce-platform@1.0.0 test:cart-risk-endpoint
-> node --import tsx scripts/tests/test_cart_shop_risk_endpoint.ts
-
+▶ [23/94] test:cart-risk-endpoint (node --import tsx scripts/tests/test_cart_shop_risk_endpoint.ts)
 PASS: only approved, non-deleted catalog products map to their authoritative seller risk
 PASS: existing seller-only request retains its response shape and SAFE risk
 
-> universal-commerce-platform@1.0.0 test:post-2460494-sepay-cart
-> node --import tsx scripts/tests/test_post_2460494_sepay_cart.ts
-
+▶ [24/94] test:post-2460494-sepay-cart (node --import tsx scripts/tests/test_post_2460494_sepay_cart.ts)
 ✅ PASS [1]: Migration 0073 records schema_migrations entry
 ✅ PASS [2]: Migration 0073 deletes tainted wcg_admin_sepay_private_v1 & wcg_sepay_config_v1
 ✅ PASS [3]: Migration 0073 resets wcg_admin_sepay_v4 to disconnected empty JSON with paymentPrefix UM
@@ -678,9 +627,7 @@ PASS: existing seller-only request retains its response shape and SAFE risk
 
 🎉 ALL 27 CHECKS PASSED IN test_post_2460494_sepay_cart.ts!
 
-> universal-commerce-platform@1.0.0 test:post-2460494-auth-csp
-> node --import tsx scripts/tests/test_post_2460494_auth_csp.ts
-
+▶ [25/94] test:post-2460494-auth-csp (node --import tsx scripts/tests/test_post_2460494_auth_csp.ts)
 [PASS] §8(a1) login.ts rejects 64-char SHA-256 hash WITH pepper -> HTTP 401
 [PASS] §8(a2) Peppered SHA-256 account is NOT auto-upgraded and gets no session_token
 [PASS] §8(a3) login.ts rejects 64-char SHA-256 hash WITHOUT pepper -> HTTP 401
@@ -703,9 +650,7 @@ PASS: existing seller-only request retains its response shape and SAFE risk
 
 ALL 19 AUTH & CSP REGRESSION CHECKS PASSED.
 
-> universal-commerce-platform@1.0.0 test:post-2460494-ui-polish
-> node --import tsx scripts/tests/test_post_2460494_ui_polish.ts
-
+▶ [26/94] test:post-2460494-ui-polish (node --import tsx scripts/tests/test_post_2460494_ui_polish.ts)
 === Running post-2460494 UI Polish (§2 B1 & §5 B8) Verification Suite ===
   PASS [1] useModalEscape LIFO stack closes ONLY topmost modal and cleans up listener
   PASS [2] EmailSubscriptionModal wires useModalEscape above early return with backdrop dismiss & header clearance
@@ -715,9 +660,7 @@ ALL 19 AUTH & CSP REGRESSION CHECKS PASSED.
 
 ALL 5 UI POLISH VERIFICATION CHECKS PASSED!
 
-> universal-commerce-platform@1.0.0 test:pr1-security
-> node --import tsx scripts/tests/test_pr1_security_hardening.ts
-
+▶ [27/94] test:pr1-security (node --import tsx scripts/tests/test_pr1_security_hardening.ts)
 
 === PR 1 Regression Tests (A1–A4, A7, A8) ===
 
@@ -816,9 +759,7 @@ ALL 5 UI POLISH VERIFICATION CHECKS PASSED!
 
 SUMMARY: 80 passed, 0 failed
 
-> universal-commerce-platform@1.0.0 test:pr2-d1-ci
-> node --import tsx scripts/tests/test_pr2_d1_ci_gate.ts
-
+▶ [28/94] test:pr2-d1-ci (node --import tsx scripts/tests/test_pr2_d1_ci_gate.ts)
 
 === PR 2 Regression Tests — D1 Migration 0073 Atomicity & CI Gate (A5 & A6) ===
 
@@ -854,9 +795,7 @@ SUMMARY: 80 passed, 0 failed
 
 SUMMARY: 23 passed, 0 failed
 
-> universal-commerce-platform@1.0.0 test:pr3-business-ui
-> node --import tsx scripts/tests/test_pr3_kpi_inventory_auth_ui.ts
-
+▶ [29/94] test:pr3-business-ui (node --import tsx scripts/tests/test_pr3_kpi_inventory_auth_ui.ts)
 === PR 3 REGRESSION SUITE (B1 – B5) ===
   ✅ B3.1a: toVnDateKey respects Asia/Ho_Chi_Minh (UTC+7) midnight boundary
   ✅ B3.1b: aggregateOrderKpis deduplicates platform + seller orders, filters statuses, computes 7d delta
@@ -882,9 +821,7 @@ SUMMARY: 23 passed, 0 failed
 
 SUMMARY: 18 passed, 0 failed (total 18)
 
-> universal-commerce-platform@1.0.0 test:hau-kiem-a3f59aa
-> node --import tsx scripts/tests/test_hau_kiem_a3f59aa.ts
-
+▶ [30/94] test:hau-kiem-a3f59aa (node --import tsx scripts/tests/test_hau_kiem_a3f59aa.ts)
 
 🧪 Running Post-a3f59aa Remediation Regression Suite...
 
@@ -910,9 +847,7 @@ SUMMARY: 18 passed, 0 failed (total 18)
 📊 Summary: 16 passed, 0 failed
 
 
-> universal-commerce-platform@1.0.0 test:hau-kiem-66dfb63
-> node --import tsx scripts/tests/test_hau_kiem_66dfb63.ts
-
+▶ [31/94] test:hau-kiem-66dfb63 (node --import tsx scripts/tests/test_hau_kiem_66dfb63.ts)
 
 === Hậu Kiểm 66dfb63 Automated Verification Suite ===
 
@@ -929,9 +864,7 @@ SUMMARY: 18 passed, 0 failed (total 18)
 📊 Summary (test_hau_kiem_66dfb63): 9 passed, 0 failed
 
 
-> universal-commerce-platform@1.0.0 test:peer-market
-> node --import tsx scripts/tests/test_peer_direct_market.ts
-
+▶ [32/94] test:peer-market (node --import tsx scripts/tests/test_peer_direct_market.ts)
 
 === Peer Direct Market (0 VND Platform Fee) Verification Suite T01–T12 ===
 
@@ -951,9 +884,7 @@ SUMMARY: 18 passed, 0 failed (total 18)
 === Peer Direct Market Suite Summary: 12 passed, 0 failed ===
 
 
-> universal-commerce-platform@1.0.0 test:cf-audit-p0-p1
-> node --import tsx scripts/tests/test_cloudflare_audit_p0_p1.ts
-
+▶ [33/94] test:cf-audit-p0-p1 (node --import tsx scripts/tests/test_cloudflare_audit_p0_p1.ts)
 
 === Cloudflare Read-Only Audit 3 Priorities Remediation Suite ===
 
@@ -970,9 +901,7 @@ SUMMARY: 18 passed, 0 failed (total 18)
 === Cloudflare Audit P0/P1/P2 Remediation Suite: 9 passed, 0 failed ===
 
 
-> universal-commerce-platform@1.0.0 test:terms-page
-> node --import tsx scripts/tests/test_terms_of_service_page.ts
-
+▶ [34/94] test:terms-page (node --import tsx scripts/tests/test_terms_of_service_page.ts)
 
 === Terms of Service (22 Articles VI/EN, CMS, Modern Web & Legal APIs) ===
 
@@ -987,9 +916,7 @@ SUMMARY: 18 passed, 0 failed (total 18)
 🎉 ALL 7/7 TERMS OF SERVICE VERIFICATION TESTS PASSED!
 
 
-> universal-commerce-platform@1.0.0 test:footer-policy-pages
-> node --import tsx scripts/tests/test_footer_and_policy_pages.ts
-
+▶ [35/94] test:footer-policy-pages (node --import tsx scripts/tests/test_footer_and_policy_pages.ts)
 
 === Footer, 3-Step Strip, Seller Rules, Privacy Policy & Support Center Suite ===
 
@@ -1004,9 +931,7 @@ SUMMARY: 18 passed, 0 failed (total 18)
 🎉 ALL 7/7 FOOTER & POLICY PAGES VERIFICATION TESTS PASSED!
 
 
-> universal-commerce-platform@1.0.0 test:moit-policies
-> node --import tsx scripts/tests/test_moit_compliance_and_policies.ts
-
+▶ [36/94] test:moit-policies (node --import tsx scripts/tests/test_moit_compliance_and_policies.ts)
 
 === MOIT Compliance, Legal SSOT, 6 Independent Policy Pages & Anti-Fake Logo Guard Suite ===
 
@@ -1021,9 +946,7 @@ SUMMARY: 18 passed, 0 failed (total 18)
 🎉 ALL 7/7 MOIT COMPLIANCE & 6 POLICY PAGES TESTS PASSED!
 
 
-> universal-commerce-platform@1.0.0 test:sponsored-slots
-> node --import tsx scripts/tests/test_sponsored_slots_and_auctions.ts
-
+▶ [37/94] test:sponsored-slots (node --import tsx scripts/tests/test_sponsored_slots_and_auctions.ts)
 
 === Self-Serve Sponsored Slots & Daily Auction Verification Suite ===
 
@@ -1041,9 +964,7 @@ SUMMARY: 18 passed, 0 failed (total 18)
 🎉 ALL 10/10 SPONSORED SLOTS & DAILY AUCTION TESTS PASSED!
 
 
-> universal-commerce-platform@1.0.0 test:post-audit-2981b5b
-> node --import tsx scripts/tests/test_post_audit_73afb96_2981b5b.ts
-
+▶ [38/94] test:post-audit-2981b5b (node --import tsx scripts/tests/test_post_audit_73afb96_2981b5b.ts)
 
 === Post-Audit 73afb96 & 2981b5b Comprehensive Remediation Suite ===
 
@@ -1067,9 +988,7 @@ SUMMARY: 18 passed, 0 failed (total 18)
 === Post-Audit 73afb96 & 2981b5b Suite Summary: 16 passed, 0 failed ===
 
 
-> universal-commerce-platform@1.0.0 test:post-audit-3aa639a
-> node --import tsx scripts/tests/test_post_audit_3aa639a_hardening.ts
-
+▶ [39/94] test:post-audit-3aa639a (node --import tsx scripts/tests/test_post_audit_3aa639a_hardening.ts)
 
 === Post-Audit 3aa639a Comprehensive Hardening Suite (T1–T9) ===
 
@@ -1087,9 +1006,7 @@ SUMMARY: 18 passed, 0 failed (total 18)
 🎉 ALL 9/9 POST-AUDIT 3aa639a HARDENING TESTS PASSED!
 
 
-> universal-commerce-platform@1.0.0 test:post-fb59add-digital
-> node --import tsx scripts/tests/test_post_fb59add_and_digital_features.ts
-
+▶ [40/94] test:post-fb59add-digital (node --import tsx scripts/tests/test_post_fb59add_and_digital_features.ts)
 
 === Post-fb59add Defensive & Digital Commerce Verification Suite ===
 
@@ -1109,9 +1026,7 @@ SUMMARY: 18 passed, 0 failed (total 18)
 SUMMARY: 11 passed, 0 failed (total 11)
 
 
-> universal-commerce-platform@1.0.0 test:ui-sync-admin
-> node --import tsx scripts/tests/test_ui_sync_and_admin_refresh.ts
-
+▶ [41/94] test:ui-sync-admin (node --import tsx scripts/tests/test_ui_sync_and_admin_refresh.ts)
 === Storefront UI Sync (A1–A8) & Admin UI Refresh (B1–B6) Tests ===
   PASS: A1: AccessibleModalShell uses native <dialog> showModal(), Safari rect fallback, and scroll containment CSS
   PASS: A2: ProductDetailModal renders Shopee 3-block grid (top gallery on mobile, variant selector before CTA) and pins bottom CTA bar with safe-area padding
@@ -1124,9 +1039,7 @@ SUMMARY: 11 passed, 0 failed (total 11)
 
 SUMMARY: 8 passed, 0 failed (total 8)
 
-> universal-commerce-platform@1.0.0 test:post-84465ed-handoff
-> node --import tsx scripts/tests/test_post_84465ed_handoff_fixes.ts
-
+▶ [42/94] test:post-84465ed-handoff (node --import tsx scripts/tests/test_post_84465ed_handoff_fixes.ts)
 
 🧪 Running Post-84465ed Handoff Verification Suite (Muse M1–M7 + Koda K1–K4)...
 
@@ -1143,9 +1056,7 @@ SUMMARY: 8 passed, 0 failed (total 8)
 
 Summary: 10 passed, 0 failed.
 
-> universal-commerce-platform@1.0.0 test:post-4b4e86c-handoff
-> node --import tsx scripts/tests/test_post_4b4e86c_handoff_fixes.ts
-
+▶ [43/94] test:post-4b4e86c-handoff (node --import tsx scripts/tests/test_post_4b4e86c_handoff_fixes.ts)
 
 === Post-4b4e86c Handoff Verification Suite ===
 
@@ -1161,9 +1072,7 @@ Summary: 10 passed, 0 failed.
 Summary: 8 passed, 0 failed
 
 
-> universal-commerce-platform@1.0.0 test:post-a199188-handoff
-> node --import tsx scripts/tests/test_post_a199188_handoff_fixes.ts
-
+▶ [44/94] test:post-a199188-handoff (node --import tsx scripts/tests/test_post_a199188_handoff_fixes.ts)
 
 === Post-a199188 Handoff Verification Suite (#46) ===
 
@@ -1179,9 +1088,7 @@ Summary: 8 passed, 0 failed
 Summary: 7 passed, 0 failed
 
 
-> universal-commerce-platform@1.0.0 test:post-387393f-handoff
-> node --import tsx scripts/tests/test_post_387393f_handoff_fixes.ts
-
+▶ [45/94] test:post-387393f-handoff (node --import tsx scripts/tests/test_post_387393f_handoff_fixes.ts)
 
 === Post-387393f Handoff Verification Suite (#48, Real D1 Prod Schema) ===
 
@@ -1197,9 +1104,7 @@ Summary: 7 passed, 0 failed
 Summary: 7 passed, 0 failed
 
 
-> universal-commerce-platform@1.0.0 test:post-5b082f0-handoff
-> node --import tsx scripts/tests/test_post_5b082f0_handoff_fixes.ts
-
+▶ [46/94] test:post-5b082f0-handoff (node --import tsx scripts/tests/test_post_5b082f0_handoff_fixes.ts)
 === Post-5b082f0 Handoff Verification Suite (#49, Real D1 Schema) ===
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
   ✅ S1.1 (§1): DELETE /api/cart enforces 428/400, accepts version=0, blocks Tab A@N vs Tab B@N+1 (409), keeps newer items on replay even after >5 clears, and separates rollback proof
@@ -1210,9 +1115,7 @@ Summary: 7 passed, 0 failed
 
 Summary: 5 passed, 0 failed
 
-> universal-commerce-platform@1.0.0 test:post-075637c-cart
-> node --import tsx scripts/tests/test_post_075637c_cart_fixes.ts
-
+▶ [47/94] test:post-075637c-cart (node --import tsx scripts/tests/test_post_075637c_cart_fixes.ts)
 
 === Post-075637c Cart Fixes Verification Suite (#50, Real Handlers + D1 Prod Schema SQLite) ===
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
@@ -1224,9 +1127,7 @@ Summary: 5 passed, 0 failed
 
 Summary: 5 passed, 0 failed
 
-> universal-commerce-platform@1.0.0 test:post-65e387c-refund-shipping
-> node --import tsx scripts/tests/test_post_65e387c_refund_shipping_fixes.ts
-
+▶ [48/94] test:post-65e387c-refund-shipping (node --import tsx scripts/tests/test_post_65e387c_refund_shipping_fixes.ts)
 === Suite #51: Post-65e387c Refund, Physical Shipping & Post-Audit Fixes ===
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
   ✓ [1] R51.1a: Pre-write 503 DB outage + 404 + 400 unpaid order preserve balance & status
@@ -1239,9 +1140,7 @@ Summary: 5 passed, 0 failed
 
 ✅ ALL 7 SUITE #51 CHECKS PASSED!
 
-> universal-commerce-platform@1.0.0 test:post-46b68df-cart-audit
-> node --import tsx scripts/tests/test_post_46b68df_cart_physical_and_audit_fixes.ts
-
+▶ [49/94] test:post-46b68df-cart-audit (node --import tsx scripts/tests/test_post_46b68df_cart_physical_and_audit_fixes.ts)
 === Suite #52: Post-46b68df Cart Physical Shipping & Audit P0/P1/P2 Fixes ===
   ✓ [1] R52.1: GET/DELETE /api/shipping/:id fail-closed auth + ownership + zero unauth 404 enumeration
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
@@ -1254,9 +1153,7 @@ Summary: 5 passed, 0 failed
 
 ✅ ALL 7 SUITE #52 CHECKS PASSED!
 
-> universal-commerce-platform@1.0.0 test:post-3b6b28c-adversarial
-> node --import tsx scripts/tests/test_post_3b6b28c_adversarial_fixes.ts
-
+▶ [50/94] test:post-3b6b28c-adversarial (node --import tsx scripts/tests/test_post_3b6b28c_adversarial_fixes.ts)
 === Suite #53: Post-3b6b28c Adversarial Audit Remediation ===
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
   ✓ [1] R53.1 [P0-1]: pay-core & GET multi/:id preserve child id, seller_name, shipping_carrier & shipping_fee -> POST/GET shipping succeeds
@@ -1270,9 +1167,7 @@ Summary: 5 passed, 0 failed
 
 ✅ Suite #53 PASS: 8/8 checks passed!
 
-> universal-commerce-platform@1.0.0 test:post-d700151-open-items
-> node --import tsx scripts/tests/test_post_d700151_open_items_fixes.ts
-
+▶ [51/94] test:post-d700151-open-items (node --import tsx scripts/tests/test_post_d700151_open_items_fixes.ts)
 === Suite #54: Post-d700151 Open Items Remediation & Regression Guard ===
   ✅ [1] R54.1 [§7(a)]: order_refund_service fails closed 500 on D1 precheck errors (orders & seller_orders) while allowing valid 0-HOLD refunds
   ✅ [2] R54.2 [§7(b)]: DIRECT_MOMO/DIRECT_SEPAY affiliate release is atomic, rolls back on fault, converges on retry, prevents deadlock & guards pending/DISPUTED
@@ -1284,9 +1179,7 @@ Summary: 5 passed, 0 failed
 
 🎉 Suite #54 PASSED (6/6 checks)!
 
-> universal-commerce-platform@1.0.0 test:wave1-fixes
-> node --import tsx scripts/tests/test_wave1_storefront_admin_fixes.ts
-
+▶ [52/94] test:wave1-fixes (node --import tsx scripts/tests/test_wave1_storefront_admin_fixes.ts)
 
 === Suite #55: Wave 1 Storefront & Admin Live Audit Remediation ===
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
@@ -1302,9 +1195,7 @@ Summary: 5 passed, 0 failed
 ✅ Suite #55 PASSED (8/8 checks)
 
 
-> universal-commerce-platform@1.0.0 test:post-1a98cec
-> node --import tsx scripts/tests/test_post_1a98cec_fixes.ts
-
+▶ [53/94] test:post-1a98cec (node --import tsx scripts/tests/test_post_1a98cec_fixes.ts)
 
 === Suite #56: Post-1a98cec Audit Remediation (§1–§8) ===
   ✅ [1] P1.1 [§1(a)]: Unprefixed URLs always init EN passively without mutating storage, while /vi/* & ?lang=vi select VI
@@ -1319,9 +1210,7 @@ Summary: 5 passed, 0 failed
 ✅ Suite #56 PASSED (7/7 checks)
 
 
-> universal-commerce-platform@1.0.0 test:seller-telegram-bot
-> node --import tsx scripts/tests/test_seller_telegram_bot.ts
-
+▶ [54/94] test:seller-telegram-bot (node --import tsx scripts/tests/test_seller_telegram_bot.ts)
 
 === Suite #57: Seller Telegram Bot Storefront & Admin Governance ===
   ✅ [1] 1. classifyProductTelegramChannel explicitly separates Bot Chat vs Mini App vs Hidden
@@ -1338,9 +1227,7 @@ Summary: 5 passed, 0 failed
 🎉 Suite #57 PASSED (10/10 checks)!
 
 
-> universal-commerce-platform@1.0.0 test:post-dc76f1f-8-fixes
-> node --import tsx scripts/tests/test_post_dc76f1f_8_fixes.ts
-
+▶ [55/94] test:post-dc76f1f-8-fixes (node --import tsx scripts/tests/test_post_dc76f1f_8_fixes.ts)
 
 === Suite #58: Post-dc76f1f 8-Bug Remediation Guard ===
   ✅ [1] Bug #1: AccessibleModalShell guards programmatic close & App.tsx isolates Suspense per modal
@@ -1356,9 +1243,7 @@ Summary: 5 passed, 0 failed
 ✅ Suite #58 PASSED (8/8 checks)
 
 
-> universal-commerce-platform@1.0.0 test:post-210a396-wave2
-> node --import tsx scripts/tests/test_post_210a396_and_tg_wave2.ts
-
+▶ [56/94] test:post-210a396-wave2 (node --import tsx scripts/tests/test_post_210a396_and_tg_wave2.ts)
 
 === Suite #59: Post-210a396 Audit Fixes (§1–§7) & Seller Bot Wave 2 ===
   ✅ [1] §1: EN SSR routes, notranslate guard, LanguageContext re-click nonce, and NewsView popstate guard
@@ -1377,9 +1262,7 @@ Summary: 5 passed, 0 failed
 🎉 Suite #59 PASSED (11/11 checks)!
 
 
-> universal-commerce-platform@1.0.0 test:guardrails
-> node --import tsx scripts/tests/test_engineering_guardrails_v1.ts
-
+▶ [57/94] test:guardrails (node --import tsx scripts/tests/test_engineering_guardrails_v1.ts)
 === Engineering Guardrails 5-Layer Verification Suite ===
   ✅ 1. AGENTS.md + GEMINI.md fit under token/byte budget with zero stale 13-web links and 3 scoped rules
   ✅ 2. KNOWN_ISSUES.md has Topic Invariants A-D, <= 20 active issues, <= 350 lines, and lossless archive
@@ -1392,9 +1275,7 @@ Summary: 5 passed, 0 failed
 
 🎉 All 8/8 Engineering Guardrail test suites PASSED!
 
-> universal-commerce-platform@1.0.0 test:admin-user-api-rbac
-> node --import tsx scripts/tests/test_admin_and_user_api_rbac.ts
-
+▶ [58/94] test:admin-user-api-rbac (node --import tsx scripts/tests/test_admin_and_user_api_rbac.ts)
 === Suite #60: Admin 3-Tier API RBAC & Personal User Account API ===
   ✅ [1] Admin 3-tier hasScope(), 6 role bundles, ADMIN_FULL 100%, zero inverted escalations
   ✅ [2] GET /api/migrate permanently locked 403; /api/translations POST gated; /api/admin/floating-notification D1+audit
@@ -1418,9 +1299,7 @@ Summary: 5 passed, 0 failed
 
 🎉 Suite #60 PASSED (18/18 checks)!
 
-> universal-commerce-platform@1.0.0 test:6lang
-> node --import tsx scripts/tests/test_storefront_6_languages.ts
-
+▶ [59/94] test:6lang (node --import tsx scripts/tests/test_storefront_6_languages.ts)
 
 === Suite #61: Storefront 6-Language Expansion (vi, en, zh, lo, th, ru) ===
   ✅ [1] src/i18n/config.ts exposes exact 6 active languages (vi, en, zh, lo, th, ru) with flags & nativeNames and keeps others coming_soon
@@ -1435,9 +1314,7 @@ Summary: 5 passed, 0 failed
 🎉 Suite #61 PASSED (8/8 checks)!
 
 
-> universal-commerce-platform@1.0.0 test:post-55979bb-closure
-> node --import tsx scripts/tests/test_post_55979bb_full_closure.ts
-
+▶ [60/94] test:post-55979bb-closure (node --import tsx scripts/tests/test_post_55979bb_full_closure.ts)
 === Suite #62: Post-55979bb Full Audit Closure Verification ===
   ✅ [1] §4(d)(q) Dashboard passes real D1 wallet totalCount & latestLedgerAt to RecentBalanceChangesWidget
   ✅ [2] §4(g) Hardcoded demo leads removed, localStorage purged, and PlatformLeads wired to D1 API
@@ -1453,9 +1330,7 @@ Summary: 5 passed, 0 failed
 
 🎉 Suite #62 PASSED (10 checks)!
 
-> universal-commerce-platform@1.0.0 test:ai-guardrails-w1
-> node --import tsx scripts/tests/test_ai_production_guardrails_wave1.ts
-
+▶ [61/94] test:ai-guardrails-w1 (node --import tsx scripts/tests/test_ai_production_guardrails_wave1.ts)
 PASS | Migration 0082 upgrades legacy pre-0082 table with all 9 columns + idx_ai_logs_trace_id
 PASS | Migration 0082 recorded in schema_migrations
 PASS | Production schema/d1_prod_schema.sql has all 9 observability columns on ai_automation_logs
@@ -1516,9 +1391,7 @@ PASS | R2-P2-2: validateSafeLangfuseBaseUrl allows fc.example.com & rejects IPv4
 
 SUMMARY: 57/57 checks passed.
 
-> universal-commerce-platform@1.0.0 test:ai-wave2
-> node --import tsx scripts/tests/test_ai_production_wave2_rag_tools_routing.ts
-
+▶ [62/94] test:ai-wave2 (node --import tsx scripts/tests/test_ai_production_wave2_rag_tools_routing.ts)
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
 PASS | Migration 0083 upgrades pre-0083 schema with ai_knowledge_chunks, 4 columns, and 2 indexes
 PASS | Migration 0083 inserts into real schema_migrations(id) without description column
@@ -1585,9 +1458,7 @@ PASS | Router Wiring Guard: functions/_worker.ts mounts /api/admin/ai/knowledge 
 
 Summary: 62/62 checks passed.
 
-> universal-commerce-platform@1.0.0 test:post-802e12b
-> node --import tsx scripts/tests/test_post_802e12b_audit_fixes.ts
-
+▶ [63/94] test:post-802e12b (node --import tsx scripts/tests/test_post_802e12b_audit_fixes.ts)
 
 === Suite #65: Post-802e12b Audit Closure (§1–§15) ===
   ✅ [1] §1 & §2: 6-locale ship/boat mistranslations fixed, ru physicalTab intact, zh 极速0秒 & th/lo/ru units clean
@@ -1606,9 +1477,7 @@ Summary: 62/62 checks passed.
 
 Summary: 13/13 checks passed.
 
-> universal-commerce-platform@1.0.0 test:deal-hunter
-> node --import tsx scripts/tests/test_deal_hunter_multi_platform.ts
-
+▶ [64/94] test:deal-hunter (node --import tsx scripts/tests/test_deal_hunter_multi_platform.ts)
 === Suite #63: Multi-Tier Shopee & TikTok Deal Hunter Engine (Migration 0084) ===
   ✅ [1] Check 1: Migration 0084 creates all 6 tables, 9 indexes, migration script wiring, 4 providers & seeded deals/vouchers
   ✅ [2] Check 2: Messy copied app text extraction + shortener unshortening + strict Anti-SSRF blocking on input & redirect hops
@@ -1633,9 +1502,7 @@ Summary: 13/13 checks passed.
 
 🎉 Suite #63 PASSED (20/20 checks)!
 
-> universal-commerce-platform@1.0.0 test:seller-auto-approve
-> node --import tsx scripts/tests/test_seller_auto_approve.ts
-
+▶ [65/94] test:seller-auto-approve (node --import tsx scripts/tests/test_seller_auto_approve.ts)
 === Suite #67: Auto-Approve Sellers (Group 1) ===
   ✅ [1] Default auto-approve config is OFF (false) & target TRIAL; only SUPER_ADMIN can view/update
   ✅ [2] When auto-approve is OFF, safe new store registration stays PENDING
@@ -1652,9 +1519,7 @@ Summary: 13/13 checks passed.
 
 ALL SUITE #67 CHECKS PASSED (12/12)
 
-> universal-commerce-platform@1.0.0 test:d1-billing-kill-switch
-> node --import tsx scripts/tests/test_d1_billing_kill_switch.ts
-
+▶ [66/94] test:d1-billing-kill-switch (node --import tsx scripts/tests/test_d1_billing_kill_switch.ts)
 === Suite #68: D1 Billing Kill Switch (Group 2) ===
   ✅ [1] Billing period calculation handles >= cycleDay and < cycleDay (including Jan -> Dec)
   ✅ [2] Auto warn, trip on threshold, preserve on GraphQL error, and auto recover when usage drops
@@ -1670,9 +1535,7 @@ ALL SUITE #67 CHECKS PASSED (12/12)
   ✅ [11] P2-5 (H3-7): cron /run-now requires CRON_SECRET >= 16 + strict Bearer + SHA-256 digest compare, returns 502 on analytics error; Admin POST & card fail visibly
 === Suite #68 COMPLETE: 11/11 passed ===
 
-> universal-commerce-platform@1.0.0 test:sync-ratelimit-health
-> node --import tsx scripts/tests/test_sync_ratelimit_health.ts
-
+▶ [67/94] test:sync-ratelimit-health (node --import tsx scripts/tests/test_sync_ratelimit_health.ts)
 === Suite #69: Sync Optimization, Edge Rate Limiter & Health Check (Group 3) ===
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
   ✅ [1] Public /api/sync omits 593 games (< 300 KB) with SWR caching, while ?include_games=1 & Admin preserve games
@@ -1688,9 +1551,7 @@ ALL SUITE #67 CHECKS PASSED (12/12)
   ✅ [11] P2-8 (H4-5): client services recognize admin-universal-mall, skip retired /api/games on storefront, and handle 401/403 cleanly
 === Suite #69 COMPLETE: 11/11 passed ===
 
-> universal-commerce-platform@1.0.0 test:shopee-ui-facelift
-> node --import tsx scripts/tests/test_shopee_ui_facelift.ts
-
+▶ [68/94] test:shopee-ui-facelift (node --import tsx scripts/tests/test_shopee_ui_facelift.ts)
 
 === Suite #70: Shopee-Standard Storefront UI Facelift (PC 1366x768 & Mobile 390x844) ===
   ✅ [1] public/mall-logo.svg (< 4 KB, valid SVG, zero CODE GAME) & UniversalMallView harmonized header + dummy "Test" filter + unwrapped /store
@@ -1707,9 +1568,7 @@ ALL SUITE #67 CHECKS PASSED (12/12)
 🎉 Suite #70 PASSED (10/10 checks)!
 
 
-> universal-commerce-platform@1.0.0 test:google-oauth-fail-closed
-> node --import tsx scripts/tests/test_google_oauth_fail_closed.ts
-
+▶ [69/94] test:google-oauth-fail-closed (node --import tsx scripts/tests/test_google_oauth_fail_closed.ts)
 === Suite #71: Google OAuth Fail-Closed & AuthModal Auto-Hide ===
   ✅ [1] isValidGoogleClientId & verifyGoogleCredential enforce Fail-Closed without GOOGLE_CLIENT_ID or aud mismatch
   ✅ [2] POST /api/auth/oauth/google returns 503 GOOGLE_OAUTH_NOT_CONFIGURED with 0 D1 reads when unset/invalid
@@ -1721,9 +1580,7 @@ ALL SUITE #67 CHECKS PASSED (12/12)
 🎉 Suite #71 PASSED (6/6 assertions)
 
 
-> universal-commerce-platform@1.0.0 test:wave1-business-logic
-> node --import tsx scripts/tests/test_business_logic_wave1_p0.ts
-
+▶ [70/94] test:wave1-business-logic (node --import tsx scripts/tests/test_business_logic_wave1_p0.ts)
 === Suite #72: Wave 1 P0 Business Logic Hardening (BL-01 .. BL-12) ===
   ✅ [1] BL-01: recordLedgerTransaction uses relative SQL (no overwrite / no minting) & confirmReceivedAndRelease vs releaseDueSellerOrders never double-release
   ✅ [2] BL-06: Withdrawals block concurrent double-submit, fraud_banned/BLOCKED shops, and reject/mark-paid double mutations
@@ -1742,9 +1599,7 @@ ALL SUITE #67 CHECKS PASSED (12/12)
 
 🎉 Suite #72 PASSED (13/13 checks)!
 
-> universal-commerce-platform@1.0.0 test:wave2-business-logic
-> node --import tsx scripts/tests/test_business_logic_wave2_contracts_cron.ts
-
+▶ [71/94] test:wave2-business-logic (node --import tsx scripts/tests/test_business_logic_wave2_contracts_cron.ts)
 === Suite #73: Wave 2 P0/P1 Contracts, Cron, Schema Drift & Affiliate (BL-13 .. BL-20) ===
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
   ✅ [1] BL-13: ProductCheckoutModal/dataService voucher contracts & /api/vouchers/redeem paid-only + parent canonicalization
@@ -1758,9 +1613,7 @@ ALL SUITE #67 CHECKS PASSED (12/12)
 
 🎉 Suite #73 PASSED (8/8 checks)!
 
-> universal-commerce-platform@1.0.0 test:wave3-business-logic
-> node --import tsx scripts/tests/test_business_logic_wave3_gateways_ops.ts
-
+▶ [72/94] test:wave3-business-logic (node --import tsx scripts/tests/test_business_logic_wave3_gateways_ops.ts)
 === Suite #74: Wave 3 P1 Gateways, Billing, Shipping, Suppliers, Auctions & Auth (BL-21..BL-27) ===
   PASS | [1] T1 (BL-21): Direct gateway atomic batch rollback, PAYING_CORE conflict & MoMo CAS refund idempotency
   PASS | [2] T2 (BL-22): Billing monotonic period, POSTPAID_DAILY resume, seen tx_id skip & Admin PAUSED->ACTIVE waive
@@ -1773,9 +1626,7 @@ ALL SUITE #67 CHECKS PASSED (12/12)
 
 ALL 7 WAVE 3 SUITE #74 CHECKS PASSED!
 
-> universal-commerce-platform@1.0.0 test:wave4-business-logic
-> node --import tsx scripts/tests/test_business_logic_wave4_modules.ts
-
+▶ [73/94] test:wave4-business-logic (node --import tsx scripts/tests/test_business_logic_wave4_modules.ts)
 === Suite #75: Wave 4 P1/P2 P2P, Deal Hunter, Giveaways, Missions, Reviews, Chat, Recon & Telegram (BL-28..BL-36) ===
   PASS | [1] T1 (BL-28): P2P blocks SOLD reopen, clears DISPUTED on RESOLVED_CLOSED, expires by trade_code & invalidates PENDING offers on edit
   PASS | [2] T2 (BL-29): Deal Hunter zeroes self-purchase/banned commission, honors click snapshot & blocks shortlinks in PLATFORM_POOL
@@ -1790,9 +1641,7 @@ ALL 7 WAVE 3 SUITE #74 CHECKS PASSED!
 
 🎉 Suite #75 PASSED (9/9 checks)!
 
-> universal-commerce-platform@1.0.0 test:seller-quotas-promo
-> node --import tsx scripts/tests/test_seller_quotas_and_promo_extension.ts
-
+▶ [74/94] test:seller-quotas-promo (node --import tsx scripts/tests/test_seller_quotas_and_promo_extension.ts)
 === Suite #76: Seller Quotas, Lifecycle (DORMANT/TRIAL/EXTENDED/EXPIRED/ACTIVE), Promo Auto-Extension & 48h Audit ===
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
   ✅ [1] T1: Email register & Google OAuth auto-provision DORMANT shop (hidden publicly), POST /api/seller upgrades in-place (201)
@@ -1807,9 +1656,7 @@ ALL 7 WAVE 3 SUITE #74 CHECKS PASSED!
 
 🎉 Suite #76 PASSED (9/9 checks)!
 
-> universal-commerce-platform@1.0.0 test:platform-wallet-golive
-> node --import tsx scripts/tests/test_platform_wallet_kill_switch_and_golive.ts
-
+▶ [75/94] test:platform-wallet-golive (node --import tsx scripts/tests/test_platform_wallet_kill_switch_and_golive.ts)
 === Suite #77: Platform Wallet Kill-Switch & Go-Live P0/P1 Consolidation (T1..T10) ===
   ✅ [1] T1: Fail-closed reader (UNINITIALIZED/CORRUPT_DATA/READ_ERROR), 0090 idempotency, SUPER_ADMIN RBAC, epoch bump & sync
   ✅ [2] T2: Wallet OFF blocks Core endpoints (503) & multi checkout rejects CORE/platform_voucher/no-gateway without CORE fallback
@@ -1825,9 +1672,7 @@ ALL 7 WAVE 3 SUITE #74 CHECKS PASSED!
 
 🎉 ALL 10 CHECKS PASSED IN test_platform_wallet_kill_switch_and_golive.ts!
 
-> universal-commerce-platform@1.0.0 test:digital-en-geo
-> node --import tsx scripts/tests/test_digital_subsections_en_default_geo_ip.ts
-
+▶ [76/94] test:digital-en-geo (node --import tsx scripts/tests/test_digital_subsections_en_default_geo_ip.ts)
 === Suite #78: Digital-First Subsections, EN Default, VI at #4 & Edge Geo-IP ===
   PASS: B1: DEFAULT_LANGUAGE is en, ACTIVE_LANGUAGES puts vi at index 3, URL helpers & Admin/Seller/Bot follow EN->VI
   PASS: B2: Real worker.fetch Geo-IP redirects 11 countries before cfCache.match without cache poisoning
@@ -1836,9 +1681,7 @@ ALL 7 WAVE 3 SUITE #74 CHECKS PASSED!
   PASS: B5: All 6 locales include new digital keys without VI leaks, and index.html boots EN with root x-default
 ALL SUITE #78 DIGITAL SUBSECTIONS + EN DEFAULT + GEO-IP TESTS PASSED (5/5)
 
-> universal-commerce-platform@1.0.0 test:seller-crypto-alipay
-> node --import tsx scripts/tests/test_seller_crypto_and_alipay_gateways.ts
-
+▶ [77/94] test:seller-crypto-alipay (node --import tsx scripts/tests/test_seller_crypto_and_alipay_gateways.ts)
 === Suite #79: Seller Direct Crypto & Alipay Gateways (0091) ===
   ✅ [1] Verify Migration 0091 schema & seed users/sellers/products/vault codes
   ✅ [2] DORMANT -> TRIAL activation on first valid Crypto & Alipay config save
@@ -1856,9 +1699,7 @@ ALL SUITE #78 DIGITAL SUBSECTIONS + EN DEFAULT + GEO-IP TESTS PASSED (5/5)
 
 PASS: Suite #79 completed (12/12 checks)
 
-> universal-commerce-platform@1.0.0 test:post-qa-1212-fixes
-> node --import tsx scripts/tests/test_post_qa_12_12_fixes.ts
-
+▶ [78/94] test:post-qa-1212-fixes (node --import tsx scripts/tests/test_post_qa_12_12_fixes.ts)
 === Suite #80: Post Visual-QA 12/12 Fixes & AST Hook Guardrail ===
 ✅ [PASS] T1: SellerPortalApp.tsx places fetch(/api/seller/momo) useEffect above all early returns
 ✅ [PASS] T2: AST check-react-hooks-order.mjs passes on src/ AND blocks synthetic hook-after-return
@@ -1868,9 +1709,7 @@ PASS: Suite #79 completed (12/12 checks)
 
 SUMMARY: passed=5, failed=0
 
-> universal-commerce-platform@1.0.0 test:intershop-direct
-> node --import tsx scripts/tests/test_intershop_affiliate_direct_settlement.ts
-
+▶ [79/94] test:intershop-direct (node --import tsx scripts/tests/test_intershop_affiliate_direct_settlement.ts)
 === Suite #81: Inter-Shop Affiliate Direct-to-Shop Settlement (Migration 0092) ===
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
   ✅ [1] Load Migration 0092 onto real D1 schema & seed zero-Core shops + gateways + affiliate listing
@@ -1884,9 +1723,7 @@ SUMMARY: passed=5, failed=0
 
 🎉 Suite #81 PASSED (8/8 checks)!
 
-> universal-commerce-platform@1.0.0 test:modularization-readme
-> node --import tsx scripts/tests/test_worker_app_modularization_and_readme.ts
-
+▶ [80/94] test:modularization-readme (node --import tsx scripts/tests/test_worker_app_modularization_and_readme.ts)
 === Suite #82: Worker & App Modularization + README Verification ===
   ✅ [1] Line budgets enforced: functions/_worker.ts <= 3,600 lines and src/App.tsx <= 1,500 lines
   ✅ [2] All 7 functions/routes/*.ts and 4 src/ modules exist, export properly, wire cleanly & register i18n
@@ -1896,9 +1733,7 @@ SUMMARY: passed=5, failed=0
 
 🎉 Suite #82 PASSED (4/4 checks)!
 
-> universal-commerce-platform@1.0.0 test:high-traffic-resilience
-> node --import tsx scripts/tests/test_high_traffic_resilience.ts
-
+▶ [81/94] test:high-traffic-resilience (node --import tsx scripts/tests/test_high_traffic_resilience.ts)
 === Suite #83: High-Traffic Resilience (Pha 1 Vertical Slice + Full Verification) ===
   ✅ [1] Single-Flight Coalescing on /api/sync-lite: 100 concurrent cache-miss requests emit only 1 D1 query batch
   ✅ [2] Isolate Micro-TTL Epoch (3s): 50 calls within 3s hit D1 once; expires after 3s; bumpCatalogEpoch clears immediately
@@ -1918,9 +1753,7 @@ SUMMARY: passed=5, failed=0
 
 === Suite #83 COMPLETE: 14/14 checks passed ===
 
-> universal-commerce-platform@1.0.0 test:ch0-harness
-> node --import tsx scripts/tests/test_ch0_harness_upgrades.ts
-
+▶ [82/94] test:ch0-harness (node --import tsx scripts/tests/test_ch0_harness_upgrades.ts)
 === Suite #84: Chặng 0 Harness Upgrades Verification ===
   ✅ 1. run-smart-tests parses all package.json suites and registers test:quiet, test:smart & test:ch0-harness
   ✅ 2. run-smart-tests escalates to --all on core changes and narrows safely on isolated test/UI edits
@@ -1931,22 +1764,16 @@ SUMMARY: passed=5, failed=0
 🎉 Suite #84 PASSED (5/5 checks)!
 
 
-> universal-commerce-platform@1.0.0 test:ch1-legacy
-> node --import tsx scripts/tests/test_ch1_legacy_gone_and_security.ts
-
+▶ [83/94] test:ch1-legacy (node --import tsx scripts/tests/test_ch1_legacy_gone_and_security.ts)
 === Suite Chặng 1: Legacy 410 Gone, Auth-First, Non-Custodial Status & wcg_sk_* Lock ===
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
 ALL CHẶNG 1 LEGACY 410 + AUTH-FIRST + NON-CUSTODIAL + SECURITY TESTS PASSED
 
-> universal-commerce-platform@1.0.0 test:ch2-mcp
-> node --import tsx scripts/tests/test_ch2_mcp_ucp_trust_gate.ts
-
+▶ [84/94] test:ch2-mcp (node --import tsx scripts/tests/test_ch2_mcp_ucp_trust_gate.ts)
 === Suite Chặng 2: UCP, llms.txt, Markdown for Agents, Buyer/Seller MCP, Trust Gate & Sandbox ===
 ALL CHẶNG 2 UCP + LLMS + MARKDOWN + MCP + TRUST GATE + SANDBOX TESTS PASSED
 
-> universal-commerce-platform@1.0.0 test:ch6-external-links
-> node --import tsx scripts/tests/test_ch6_external_links.ts
-
+▶ [85/94] test:ch6-external-links (node --import tsx scripts/tests/test_ch6_external_links.ts)
 === Chặng 6 EXTERNAL_LINK Verification Suite ===
   ✅ [1] 1. Classifier suffix match rejects shopee.vn.evil.com spoofing & validates 13 platforms
   ✅ [2] 2. external_link_service blocks blind shorteners, bad ports, userinfo, and scam domains (with PEPPER_SALT guard)
@@ -1960,15 +1787,65 @@ ALL CHẶNG 2 UCP + LLMS + MARKDOWN + MCP + TRUST GATE + SANDBOX TESTS PASSED
 
 🎉 ALL 8 Chặng 6 EXTERNAL_LINK checks PASSED!
 
-> universal-commerce-platform@1.0.0 test:ch7a-bounties
-> node --import tsx scripts/tests/test_ch7a_trust_badge_and_bounties.ts
-
+▶ [86/94] test:ch7a-bounties (node --import tsx scripts/tests/test_ch7a_trust_badge_and_bounties.ts)
 ✅ test_ch7a_trust_badge_and_bounties: ALL ASSERTIONS PASSED
 
-> universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
-> node scripts/tests/e2e_wrangler_messages.mjs
+▶ [87/94] test:ch3-x402 (node --import tsx scripts/tests/test_ch3_x402_webmcp_passkeys.ts)
+🧪 [Suite #89] Chặng 3 — X402_DIRECT, WebMCP, Passkeys, min_seller_trust_score & agent_consumables
+  ✅ 1. CryptoGatewayProvider supports X402_DIRECT, clears old provider secrets on switch (ISSUE-426), and validates wallet/network
+  ✅ 2. ALLOWED_X402_RPC_HOSTS SSRF allowlist rejects localhost, private IP, and untrusted hosts
+  ✅ 3. X402_DIRECT returns HTTP 402 challenge pointing to gateway_payee_seller_id, 202 CONFIRMING_ONCHAIN, finality settlement, and 409 replay protection
+  ✅ 4. Personal API min_seller_trust_score filters low-trust shops & Buyer MCP create_direct_order includes X402 challenge
+  ✅ 5. Passkeys WebAuthn (ES256 Web Crypto): register -> login -> single-use replay block -> Admin block
+  ✅ 6. agent_consumables industry, 6-locale parity & WebMCP registration source contracts
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-15T19:59:11.257Z | Base: http://127.0.0.1:8791
+🎉 [Suite #89] ALL 6/6 Chặng 3 checks PASSED!
+
+▶ [88/94] test:ch4-1-shop-mcp (node --import tsx scripts/tests/test_ch4_1_per_shop_mcp.ts)
+🧪 [Suite #90] Đợt 4.1 — Per-Shop MCP Server (/api/mcp/stores/:slug & /gian-hang/:slug/llms.txt)
+  ✅ 1. resolveUserAiEndpointPolicy explicitly maps /api/mcp/stores/* to SCOPED shopping & geo exempts /llms.txt
+  ✅ 2. Auth 401 runs BEFORE eligibility check (ISSUE-424); TRIAL/unknown stores return 403/404
+  ✅ 3. Strict SQL cross-shop isolation: shop-alpha MCP cannot read or order shop-beta products
+  ✅ 4. /stores/:slug/llms.txt & /gian-hang/:slug/llms.txt advertise per-shop MCP & negative-cache 404 (60s)
+
+🎉 [Suite #90] ALL 4/4 Đợt 4.1 checks PASSED!
+
+▶ [89/94] test:ch4-2-liveness (node --import tsx scripts/tests/test_ch4_2_liveness_and_receipt.ts)
+🧪 [Suite #91] Đợt 4.2 — Pre-Delivery Liveness Hook (CAS Lock) & ECDSA P-256 Signed Receipt
+  ✅ 1. Alive hook passes without leaking plaintext code & emits verifiable ECDSA P-256 receipt
+  ✅ 2. Dead code -> RECALLED + recalled_at & atomic CAS lock of next IN_STOCK code
+  ✅ 3. Hook timeout / 5xx delivers current code tagged UNVERIFIED_TIMEOUT (and ignores unsigned alive=false)
+  ✅ 4. 3 consecutive dead codes exhaust stock -> PAID manual_code + Soft-Quarantine + /.well-known/mall-receipt-pubkey.json
+
+🎉 [Suite #91] ALL 4/4 Đợt 4.2 checks PASSED!
+
+▶ [90/94] test:ch4-3-auto-rfq (node --import tsx scripts/tests/test_ch4_3_auto_rfq.ts)
+🧪 [Suite #92] Đợt 4.3 — Standing Sealed-Floor Auto-RFQ (<50ms, Vickrey, Source Dedup)
+  ✅ 1. seller_configure_rfq sets sealed floor and blocks EXTERNAL_LINK products (409)
+  ✅ 2. submit_buy_intent deduplicates affiliate mirror source_inventory_key, clears at Vickrey 2nd price, hides sealed floors, locks 0 stock
+  ✅ 3. create_direct_order redeems quote_token at Vickrey price and locks stock ONLY for winning shop
+
+🎉 [Suite #92] ALL 3/3 Đợt 4.3 checks PASSED!
+
+▶ [91/94] test:ch4-4-hourly-billing (node --import tsx scripts/tests/test_ch4_4_hourly_agent_billing.ts)
+🧪 [Suite #93] Đợt 4.4 — PREPAID_HOURLY_AGENT (<24h, grace=0, X402_DIRECT, agent.provision/revoke)
+  ✅ 1. Grace clamp fixes 0 || 60 trap, allows grace=0 for PREPAID_CYCLE < 24h, forbids POSTPAID < 24h & INVENTORY
+  ✅ 2. Hourly renewal batching enforces >= 10,000 VND for SePay/MoMo/Alipay while allowing 1h for X402_DIRECT
+  ✅ 3. Enrollment preserves grace_minutes=0, Cycle #2 X402 renewal emits agent.provision (Unix expires_at), and exact second-0 overdue sweep emits agent.revoke
+
+🎉 [Suite #93] ALL 3/3 Đợt 4.4 checks PASSED!
+
+▶ [92/94] test:ch4-5-remote-mcp (node --import tsx scripts/tests/test_ch4_5_seller_remote_mcp.ts)
+🧪 [Suite #94] Đợt 4.5 — Seller Remote MCP Bridge, Starter v2.0.1 & 2-Phase Settlement
+  ✅ 1. SSRF blocks port 8443, platform domains (*.pages.dev / codegame.shop), HTTP & private IPs; static CDN routes/headers verified
+  ✅ 2. Handshake, inventory sync, 2-phase PAID->provision & revoke work end-to-end against real starter v2.0.1
+  ✅ 3. Phase 2 failure keeps PAID + pending_manual_code=1; 64KB cap & 3xx blocked; Circuit Breaker trips after 5 failures
+  ✅ 4. ISSUE-424 Auth 401/403 FIRST on /api/seller/mcp-endpoint (blocks unauth, wcg_uak_* & wcg_sk_* mutations)
+
+🎉 [Suite #94] ALL 4/4 Đợt 4.5 checks PASSED!
+
+▶ [93/94] test:e2e-wrangler-messages (node scripts/tests/e2e_wrangler_messages.mjs)
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-15T21:08:10.732Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -1992,10 +1869,8 @@ PASS | admin_replies_to_buyer_support
 
 Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 
-> universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
-> node scripts/tests/e2e_wrangler_trust_visual.mjs
-
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-15T19:59:26.149Z Base=http://127.0.0.1:8794
+▶ [94/94] test:e2e-wrangler-trust (node scripts/tests/e2e_wrangler_trust_visual.mjs)
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-15T21:08:25.530Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -2016,6 +1891,7 @@ PASS | holiday_theme_activates_after_seller_opt_in
 PASS | admin_global_off_hides_holiday_preserving_seller_brand_and_opt_in
 PASS | admin_scheduled_window_re_enables_seller_holiday_automatically
 SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
+SMART_TEST_SUMMARY mode=all suites=94/94 totalPlan=94 failed=0 elapsedMs=197468 SMART_TEST_EXIT=0
 [SellerProducts risk screening unavailable] MISSING_CONFIGURATION
 [SellerProducts risk screening unavailable] LOOKUP_FAILED
 [Heal order error] table orders has no column named product_id
@@ -2182,7 +2058,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:638:19)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:605:3)
-[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797364614905
+[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797368768850
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8056:10)
@@ -2343,8 +2219,8 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
     at Object.run (<CLEAN_WORKTREE>\scripts\tests\test_post_84465ed_handoff_fixes.ts:122:19)
     at <anonymous> (<CLEAN_WORKTREE>\functions\services\d1_service.ts:3055:12)
     at async ensureSchemaUpgrades (<CLEAN_WORKTREE>\functions\services\d1_service.ts:6074:27)
-    at async <anonymous> (<CLEAN_WORKTREE>\functions\services\billing_service.ts:98:7)
-    at async evaluateAndSweepBillingState (<CLEAN_WORKTREE>\functions\services\billing_service.ts:1223:3)
+    at async <anonymous> (<CLEAN_WORKTREE>\functions\services\billing_service.ts:104:7)
+    at async evaluateAndSweepBillingState (<CLEAN_WORKTREE>\functions\services\billing_service.ts:1491:3)
     at async onRequestPost (<CLEAN_WORKTREE>\functions\api\cron\billing-sweep.ts:82:22)
     at async callCron (<CLEAN_WORKTREE>\scripts\tests\test_post_84465ed_handoff_fixes.ts:1084:20)
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_post_84465ed_handoff_fixes.ts:1092:16)
@@ -2353,7 +2229,7 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
   errcode: 1,
   errstr: 'SQL logic error'
 }
-[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797364627535_50d0ec49ab42a979 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
+[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797368777655_f6cec9cbdfffe613 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_03 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
 [DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwr_m4_03 WATCH_NOTIFY_BATCH_AND_VERIFY_READ_FAILED SQLITE_BUSY: raw_internal_stack_should_not_leak_write
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_01 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
@@ -2431,5 +2307,5 @@ Error initializing AdminDataService: ReferenceError: localStorage is not defined
 [Migration 0073_purge_unverified_sepay_and_orphan_carts error] db.batch is not a function
 
 ---
-VERIFIED_SHA=39406cd5 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-15T19:56:07.365Z FINISHED_AT=2026-12-15T19:59:49.130Z
+VERIFIED_SHA=70d6200e DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-15T21:05:31.425Z FINISHED_AT=2026-12-15T21:08:49.051Z
 FULL_SUITE_EXIT=0

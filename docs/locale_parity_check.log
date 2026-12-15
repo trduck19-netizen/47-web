@@ -5,7 +5,7 @@
 {
   "ok": true,
   "reference": "vi",
-  "referenceLeafCount": 6586,
+  "referenceLeafCount": 6625,
   "checkedLanguages": [
     "vi",
     "en",
@@ -17,7 +17,7 @@
   "results": {
     "vi": {
       "ok": true,
-      "leafCount": 6586,
+      "leafCount": 6625,
       "missingCount": 0,
       "extraCount": 0,
       "emptyCount": 0,
@@ -25,7 +25,7 @@
     },
     "en": {
       "ok": true,
-      "leafCount": 6586,
+      "leafCount": 6625,
       "missingCount": 0,
       "extraCount": 0,
       "emptyCount": 0,
@@ -34,7 +34,7 @@
     },
     "zh": {
       "ok": true,
-      "leafCount": 6586,
+      "leafCount": 6625,
       "missingCount": 0,
       "extraCount": 0,
       "emptyCount": 0,
@@ -42,7 +42,7 @@
     },
     "lo": {
       "ok": true,
-      "leafCount": 6586,
+      "leafCount": 6625,
       "missingCount": 0,
       "extraCount": 0,
       "emptyCount": 0,
@@ -50,7 +50,7 @@
     },
     "th": {
       "ok": true,
-      "leafCount": 6586,
+      "leafCount": 6625,
       "missingCount": 0,
       "extraCount": 0,
       "emptyCount": 0,
@@ -58,7 +58,7 @@
     },
     "ru": {
       "ok": true,
-      "leafCount": 6586,
+      "leafCount": 6625,
       "missingCount": 0,
       "extraCount": 0,
       "emptyCount": 0,
@@ -68,5 +68,5 @@
 }
 
 ---
-VERIFIED_SHA=39406cd5 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-15T19:56:06.137Z FINISHED_AT=2026-12-15T19:56:06.739Z
+VERIFIED_SHA=70d6200e DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-15T21:05:30.223Z FINISHED_AT=2026-12-15T21:05:30.800Z
 LOCALE_PARITY_EXIT=0

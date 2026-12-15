@@ -1,0 +1,23 @@
+# TypeScript Per-File Diff-Zero & Ratchet Audit Log
+TIMESTAMP_UTC=2026-12-15T21:09:45.806Z
+MODE=verify-only
+HEAD_SHA=70d6200e
+PREV_BASELINE_SHA=f40447fb
+COMMIT_RANGE=f40447fb..70d6200e
+COMMITS_IN_RANGE=3
+  - 70d6200e fix(ci): invoke run-smart-tests.mjs --all in Gate 7 to avoid Windows cmd.exe 93-chain && stack overflow (0xC0000409)
+  - 8eb64fe9 test(ch3): update 2 legacy industry count assertions from 11 to 12 for agent_consumables
+  - aa660923 chore(tsc): ratchet scripts/tsc-baseline.json down from 1312 to 1311
+PREV_MAX_TOTAL=1311
+CURRENT_TOTAL=1311
+NEW_MAX_TOTAL=1311
+DELTA_VS_PREV=0
+CHECKED_CHANGED_TS_FILES=2
+PER_FILE_DIFF_ZERO_PASSED=true
+RATCHET_GATE_PASSED=true
+CAN_RATCHET_DOWN=false
+PER_FILE_BREAKDOWN:
+  - scripts/tests/test_digital_subsections_en_default_geo_ip.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_multi_industry_seller_10_images.ts: 0 -> 0 (delta=+0, inBaseline=false)
+NOTE=verify-only mode: scripts/tsc-baseline.json unchanged
+TSC_RATCHET_EXIT=0
