@@ -17,9 +17,7 @@ export const onRequestOptions: PagesFunction = async () => {
  */
 async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Promise<any | null> {
   await ensureMarketplaceSchema(db);
-  const sp = await db.prepare(`
-    SELECT sp.*, s.slug AS seller_slug, s.name AS seller_name, s.status AS seller_status,
-      COALESCE(s.seller_kyc_tier, 'BASIC') AS seller_kyc_tier,
+  const baseSelectTail = `
       (
         SELECT COUNT(*) FROM seller_codes sc
         WHERE sc.product_id = COALESCE(sp.origin_product_id, sp.id)
@@ -39,7 +37,26 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
       AND s.deleted_at IS NULL
       AND UPPER(s.status) IN ('ACTIVE', 'TRIAL')
     LIMIT 1
-  `).bind(idOrSlug, idOrSlug).first<any>();
+  `;
+  let sp: any = null;
+  try {
+    sp = await db
+      .prepare(
+        `SELECT sp.*, s.slug AS seller_slug, s.name AS seller_name, s.status AS seller_status,
+                COALESCE(s.seller_kyc_tier, 'BASIC') AS seller_kyc_tier, ${baseSelectTail}`
+      )
+      .bind(idOrSlug, idOrSlug)
+      .first<any>();
+  } catch (err: any) {
+    if (!String(err?.message || '').includes('seller_kyc_tier')) throw err;
+    sp = await db
+      .prepare(
+        `SELECT sp.*, s.slug AS seller_slug, s.name AS seller_name, s.status AS seller_status,
+                'BASIC' AS seller_kyc_tier, ${baseSelectTail}`
+      )
+      .bind(idOrSlug, idOrSlug)
+      .first<any>();
+  }
 
   if (!sp) return null;
 

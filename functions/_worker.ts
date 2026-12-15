@@ -108,10 +108,8 @@ import { enforceEdgeRateLimit } from './services/edge_rate_limit_service';
 import { resolveEdgeGeoLanguageRedirect } from './services/geo_language_service';
 import { buildLegacyPortalGoneResponse, handleLegacyUiCutover, isLegacyGamePortalEnabled } from './services/legacy_gate_service';
 import { handleAgentProtocolRoutes } from './routes/agent_protocol_routes';
-import { handleBuyerMcpRequest, handleStoreScopedMcpRequest } from './routes/mcp_buyer_routes';
-import { handleSellerMcpRequest } from './routes/mcp_seller_routes';
+import { handleCh5Ch7Routes } from './routes/ch5_ch7_routes';
 import { handleTrustBadgeRequest } from './routes/trust_badge_routes';
-import { handleBountyRoutes } from './routes/bounty_routes';
 
 // Marketplace Phase 2 Pinned Admin Trust
 import * as adminTrustApi from './api/admin/trust';
@@ -230,17 +228,6 @@ import {
   type PinnedLegalSeoTitles,
   type StorefrontPathOverride,
 } from './routes/seo_entity_resolvers';
-import { handleSignedDownloadRoute } from './services/r2_digital_delivery_service';
-import { handleIpCopyrightReportRoute } from './services/contract_sla_service';
-import { handleZeroResultDemandRoute } from './services/hybrid_search_service';
-import { handleUserAiApprovalsRoute } from './services/agent_hitl_service';
-import { handleAdminDrBackupRoute } from './services/d1_backup_service';
-import { handleAdminAiMarketplaceKpisRoute } from './services/ai_marketplace_kpi_service';
-import {
-  handleProductTrialRequestRoute,
-  handleTrialPreviewDownloadRoute,
-} from './services/product_trial_service';
-import { handleUserPushSubscriptionsRoute } from './services/web_push_vapid_service';
 
 // P1-3 (H3-8 + H4-3a): /api/health hardening — cached KV kill-switch read, D1 probe skipped while the
 // kill switch is active, healthy D1 probe memoized per isolate for 4s, and both 2000ms timers cleared.
@@ -2701,86 +2688,9 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       const customerExpRes = await handleCustomerExperienceRoutes(routeCtx);
       if (customerExpRes) return customerExpRes;
 
-      // 26. Model Context Protocol (MCP) JSON-RPC 2.0 Endpoints (Buyer, Seller & Per-Shop)
-      if (pathname === '/api/mcp/buyer') return await handleBuyerMcpRequest(routeCtx);
-      if (pathname === '/api/mcp/seller') return await handleSellerMcpRequest(routeCtx);
-      const matchStoreMcp = pathname.match(/^\/api\/mcp\/stores\/([^/]+)$/);
-      if (matchStoreMcp) {
-        return await handleStoreScopedMcpRequest(routeCtx, decodeURIComponent(matchStoreMcp[1]));
-      }
-
-      // 27. Buyer Bounty Board (/api/bounties, /api/bounties/*)
-      const bountyRes = await handleBountyRoutes(request, env as any, pathname);
-      if (bountyRes) return bountyRes;
-
-      // 27b. Cloudflare R2 Signed Digital File Downloads (Đợt 5.1)
-      const matchSignedDownload = pathname.match(/^\/api\/downloads\/([^/]+)(\/sign)?$/);
-      if (matchSignedDownload) {
-        return await handleSignedDownloadRoute(
-          request,
-          env as any,
-          decodeURIComponent(matchSignedDownload[1]),
-          Boolean(matchSignedDownload[2])
-        );
-      }
-
-      // 27c. IP Copyright Reports (Đợt 5.2)
-      if (pathname === '/api/ip-copyright-reports') {
-        return await handleIpCopyrightReportRoute(request, env as any);
-      }
-
-      // 27d. Admin Zero-Result Search Demand Stats (Đợt 5.3)
-      if (pathname === '/api/admin/search-demand') {
-        return await handleZeroResultDemandRoute(request, env as any, 'admin');
-      }
-
-      // 27e. Human-in-the-Loop Agent Action Approvals — Interactive Web Session ONLY (Đợt 5.4)
-      if (pathname === '/api/user/ai-approvals') {
-        return await handleUserAiApprovalsRoute(request, env as any);
-      }
-      const matchAiApprovalAction = pathname.match(/^\/api\/user\/ai-approvals\/([^/]+)\/(approve|reject)$/);
-      if (matchAiApprovalAction) {
-        return await handleUserAiApprovalsRoute(
-          request,
-          env as any,
-          decodeURIComponent(matchAiApprovalAction[1]),
-          matchAiApprovalAction[2]
-        );
-      }
-
-      // 27f. Admin AI & Marketplace KPIs + Encrypted DR Backup (Đợt 5.5)
-      if (pathname === '/api/admin/analytics/ai-marketplace-kpis') {
-        return await handleAdminAiMarketplaceKpisRoute(request, env as any);
-      }
-      if (pathname === '/api/admin/dr-backup') {
-        return await handleAdminDrBackupRoute(request, env as any);
-      }
-
-      // 27g. One-Tap Product Trials (Đợt 7.1)
-      const matchTrialRequest = pathname.match(/^\/api\/trials\/products\/([^/]+)$/);
-      if (matchTrialRequest) {
-        return await handleProductTrialRequestRoute(
-          request,
-          env as any,
-          decodeURIComponent(matchTrialRequest[1])
-        );
-      }
-      const matchTrialPreview = pathname.match(/^\/api\/trials\/preview\/([^/]+)$/);
-      if (matchTrialPreview) {
-        return await handleTrialPreviewDownloadRoute(
-          request,
-          env as any,
-          decodeURIComponent(matchTrialPreview[1])
-        );
-      }
-
-      // 27h. Web Push PWA Subscriptions (Đợt 7.4 — RFC 8291 + VAPID)
-      if (pathname === '/api/user/push-subscriptions/vapid-public-key') {
-        return await handleUserPushSubscriptionsRoute(request, env as any, true);
-      }
-      if (pathname === '/api/user/push-subscriptions') {
-        return await handleUserPushSubscriptionsRoute(request, env as any, false);
-      }
+      // 26–27h. MCP, Bounties, R2 Downloads, IP Reports, Search Demand, HITL Approvals, AI KPIs/DR Backup, Trials & Web Push
+      const ch5Ch7Res = await handleCh5Ch7Routes(routeCtx);
+      if (ch5Ch7Res) return ch5Ch7Res;
 
       // Fallback for any unknown /api route
       if (pathname.startsWith('/api')) {

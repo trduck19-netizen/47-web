@@ -957,6 +957,22 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
         await db.prepare('ALTER TABLE seller_products ADD COLUMN billing_deposit_core INTEGER NOT NULL DEFAULT 0;').run().catch(() => {});
         await db.prepare('ALTER TABLE seller_products ADD COLUMN billing_grace_minutes INTEGER NOT NULL DEFAULT 60;').run().catch(() => {});
       }
+      const hasLicenseTypeCol = await db
+        .prepare("SELECT 1 FROM pragma_table_info('seller_products') WHERE name = 'license_type' LIMIT 1")
+        .first<any>()
+        .catch(() => null);
+      if (!hasLicenseTypeCol) {
+        await db.prepare("ALTER TABLE seller_products ADD COLUMN license_type TEXT NOT NULL DEFAULT 'PERSONAL';").run().catch(() => {});
+        await db.prepare('ALTER TABLE seller_products ADD COLUMN artifact_format TEXT DEFAULT NULL;').run().catch(() => {});
+        await db.prepare("ALTER TABLE seller_products ADD COLUMN refund_policy_code TEXT NOT NULL DEFAULT 'REPLACE_OR_REFUND';").run().catch(() => {});
+        await db.prepare("ALTER TABLE seller_products ADD COLUMN compatibility_tags_json TEXT NOT NULL DEFAULT '[]';").run().catch(() => {});
+        await db.prepare('ALTER TABLE seller_orders ADD COLUMN contract_snapshot_json TEXT DEFAULT NULL;').run().catch(() => {});
+        await db.prepare("ALTER TABLE sellers ADD COLUMN seller_kyc_tier TEXT NOT NULL DEFAULT 'BASIC';").run().catch(() => {});
+        await db.prepare("ALTER TABLE sellers ADD COLUMN saas_plan_tier TEXT NOT NULL DEFAULT 'FREE';").run().catch(() => {});
+        await db.prepare('ALTER TABLE sellers ADD COLUMN saas_plan_expires_at TEXT DEFAULT NULL;').run().catch(() => {});
+        await db.prepare('ALTER TABLE sellers ADD COLUMN r2_quota_bytes INTEGER NOT NULL DEFAULT 209715200;').run().catch(() => {});
+        await db.prepare('ALTER TABLE sellers ADD COLUMN r2_used_bytes INTEGER NOT NULL DEFAULT 0;').run().catch(() => {});
+      }
       if (!hasImagesJson || !hasMediaTbl) {
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS seller_media_assets (
@@ -4333,6 +4349,16 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       await db.prepare("ALTER TABLE seller_products ADD COLUMN external_platform TEXT;").run().catch(() => {});
       await db.prepare("ALTER TABLE seller_products ADD COLUMN external_domain TEXT;").run().catch(() => {});
       await db.prepare("ALTER TABLE seller_products ADD COLUMN outbound_click_count INTEGER NOT NULL DEFAULT 0;").run().catch(() => {});
+      await db.prepare("ALTER TABLE seller_products ADD COLUMN license_type TEXT NOT NULL DEFAULT 'PERSONAL';").run().catch(() => {});
+      await db.prepare("ALTER TABLE seller_products ADD COLUMN artifact_format TEXT DEFAULT NULL;").run().catch(() => {});
+      await db.prepare("ALTER TABLE seller_products ADD COLUMN refund_policy_code TEXT NOT NULL DEFAULT 'REPLACE_OR_REFUND';").run().catch(() => {});
+      await db.prepare("ALTER TABLE seller_products ADD COLUMN compatibility_tags_json TEXT NOT NULL DEFAULT '[]';").run().catch(() => {});
+      await db.prepare("ALTER TABLE seller_orders ADD COLUMN contract_snapshot_json TEXT DEFAULT NULL;").run().catch(() => {});
+      await db.prepare("ALTER TABLE sellers ADD COLUMN seller_kyc_tier TEXT NOT NULL DEFAULT 'BASIC';").run().catch(() => {});
+      await db.prepare("ALTER TABLE sellers ADD COLUMN saas_plan_tier TEXT NOT NULL DEFAULT 'FREE';").run().catch(() => {});
+      await db.prepare("ALTER TABLE sellers ADD COLUMN saas_plan_expires_at TEXT DEFAULT NULL;").run().catch(() => {});
+      await db.prepare("ALTER TABLE sellers ADD COLUMN r2_quota_bytes INTEGER NOT NULL DEFAULT 209715200;").run().catch(() => {});
+      await db.prepare("ALTER TABLE sellers ADD COLUMN r2_used_bytes INTEGER NOT NULL DEFAULT 0;").run().catch(() => {});
       await db.prepare("ALTER TABLE seller_orders ADD COLUMN selected_variant_json TEXT DEFAULT NULL;").run().catch(() => {});
       await db.prepare("ALTER TABLE seller_orders ADD COLUMN buyer_note TEXT DEFAULT NULL;").run().catch(() => {});
       await db.prepare("ALTER TABLE seller_orders ADD COLUMN tracking_code TEXT DEFAULT NULL;").run().catch(() => {});

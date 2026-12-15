@@ -2053,8 +2053,59 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const soColInfo = await env.DB
+      .prepare('PRAGMA table_info(seller_orders)')
+      .all<{ name?: string }>()
+      .catch(() => ({ results: [] }));
+    const hasContractSnapshotCol = (soColInfo.results || []).some(
+      (c) => String(c?.name || '').toLowerCase() === 'contract_snapshot_json'
+    );
+    const snapColSql = hasContractSnapshotCol ? ', contract_snapshot_json' : '';
+    const snapValSql = hasContractSnapshotCol ? ', ?' : '';
+
     for (const co of childOrdersToInsert) {
       if (validatedBundle) {
+        const bindArgs: any[] = [
+          co.id,
+          co.order_code,
+          parentOrderId,
+          buyer.id,
+          co.product_type === 'physical' && rawShipName ? rawShipName : (buyer.username || buyer.email),
+          buyer.email,
+          co.seller_id,
+          co.product_id,
+          co.product_name,
+          co.game_slug,
+          co.code_id,
+          co.price_core,
+          co.payment_method,
+          co.payment_channel,
+          co.shop_qr_group_code,
+          co.product_type || 'digital',
+          expiresAt,
+          nowIso,
+          nowIso,
+          co.is_affiliate_order || 0,
+          co.affiliate_breakdown || null,
+          co.supplier_seller_id || null,
+          co.affiliate_wholesale_reserved_core || 0,
+          co.affiliate_partnership_id || null,
+          co.gateway_payee_seller_id || null,
+          co.affiliate_settlement_mode || null,
+          co.affiliate_credit_reserved_vnd || 0,
+          co.discount_core || 0,
+          co.voucher_code || null,
+          co.platform_voucher_code || null,
+          co.platform_discount_core || 0,
+          co.bundle_campaign_id || null,
+          co.bundle_quote_id || null,
+          co.shipping_address || null,
+          co.shipping_carrier || null,
+          co.fulfillment_note || null,
+          co.buyer_note || null,
+          co.selected_variant_json || null,
+        ];
+        if (hasContractSnapshotCol) bindArgs.push(co.contract_snapshot_json || null);
         batchStatements.push(
           env.DB.prepare(`
             INSERT INTO seller_orders (
@@ -2065,51 +2116,52 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               affiliate_partnership_id, gateway_payee_seller_id, affiliate_settlement_mode, affiliate_credit_reserved_vnd,
               discount_core, voucher_code, platform_voucher_code, platform_discount_core,
               bundle_campaign_id, bundle_quote_id,
-              shipping_address, shipping_carrier, fulfillment_note, buyer_note, selected_variant_json, contract_snapshot_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `).bind(
-            co.id,
-            co.order_code,
-            parentOrderId,
-            buyer.id,
-            co.product_type === 'physical' && rawShipName ? rawShipName : (buyer.username || buyer.email),
-            buyer.email,
-            co.seller_id,
-            co.product_id,
-            co.product_name,
-            co.game_slug,
-            co.code_id,
-            co.price_core,
-            co.payment_method,
-            co.payment_channel,
-            co.shop_qr_group_code,
-            co.product_type || 'digital',
-            expiresAt,
-            nowIso,
-            nowIso,
-            co.is_affiliate_order || 0,
-            co.affiliate_breakdown || null,
-            co.supplier_seller_id || null,
-            co.affiliate_wholesale_reserved_core || 0,
-            co.affiliate_partnership_id || null,
-            co.gateway_payee_seller_id || null,
-            co.affiliate_settlement_mode || null,
-            co.affiliate_credit_reserved_vnd || 0,
-            co.discount_core || 0,
-            co.voucher_code || null,
-            co.platform_voucher_code || null,
-            co.platform_discount_core || 0,
-            co.bundle_campaign_id || null,
-            co.bundle_quote_id || null,
-            co.shipping_address || null,
-            co.shipping_carrier || null,
-            co.fulfillment_note || null,
-            co.buyer_note || null,
-            co.selected_variant_json || null,
-            co.contract_snapshot_json || null
-          )
+              shipping_address, shipping_carrier, fulfillment_note, buyer_note, selected_variant_json${snapColSql}
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${snapValSql})
+          `).bind(...bindArgs)
         );
       } else if (validatedBounty) {
+        const bindArgs: any[] = [
+          co.id,
+          co.order_code,
+          parentOrderId,
+          buyer.id,
+          co.product_type === 'physical' && rawShipName ? rawShipName : (buyer.username || buyer.email),
+          buyer.email,
+          co.seller_id,
+          co.product_id,
+          co.product_name,
+          co.game_slug,
+          co.code_id,
+          co.price_core,
+          co.payment_method,
+          co.payment_channel,
+          co.shop_qr_group_code,
+          co.product_type || 'digital',
+          expiresAt,
+          nowIso,
+          nowIso,
+          co.is_affiliate_order || 0,
+          co.affiliate_breakdown || null,
+          co.supplier_seller_id || null,
+          co.affiliate_wholesale_reserved_core || 0,
+          co.affiliate_partnership_id || null,
+          co.gateway_payee_seller_id || null,
+          co.affiliate_settlement_mode || null,
+          co.affiliate_credit_reserved_vnd || 0,
+          co.discount_core || 0,
+          co.voucher_code || null,
+          co.platform_voucher_code || null,
+          co.platform_discount_core || 0,
+          co.bounty_id || null,
+          co.bounty_proposal_id || null,
+          co.shipping_address || null,
+          co.shipping_carrier || null,
+          co.fulfillment_note || null,
+          co.buyer_note || null,
+          co.selected_variant_json || null,
+        ];
+        if (hasContractSnapshotCol) bindArgs.push(co.contract_snapshot_json || null);
         batchStatements.push(
           env.DB.prepare(`
             INSERT INTO seller_orders (
@@ -2120,51 +2172,50 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               affiliate_partnership_id, gateway_payee_seller_id, affiliate_settlement_mode, affiliate_credit_reserved_vnd,
               discount_core, voucher_code, platform_voucher_code, platform_discount_core,
               bounty_id, bounty_proposal_id,
-              shipping_address, shipping_carrier, fulfillment_note, buyer_note, selected_variant_json, contract_snapshot_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `).bind(
-            co.id,
-            co.order_code,
-            parentOrderId,
-            buyer.id,
-            co.product_type === 'physical' && rawShipName ? rawShipName : (buyer.username || buyer.email),
-            buyer.email,
-            co.seller_id,
-            co.product_id,
-            co.product_name,
-            co.game_slug,
-            co.code_id,
-            co.price_core,
-            co.payment_method,
-            co.payment_channel,
-            co.shop_qr_group_code,
-            co.product_type || 'digital',
-            expiresAt,
-            nowIso,
-            nowIso,
-            co.is_affiliate_order || 0,
-            co.affiliate_breakdown || null,
-            co.supplier_seller_id || null,
-            co.affiliate_wholesale_reserved_core || 0,
-            co.affiliate_partnership_id || null,
-            co.gateway_payee_seller_id || null,
-            co.affiliate_settlement_mode || null,
-            co.affiliate_credit_reserved_vnd || 0,
-            co.discount_core || 0,
-            co.voucher_code || null,
-            co.platform_voucher_code || null,
-            co.platform_discount_core || 0,
-            co.bounty_id || null,
-            co.bounty_proposal_id || null,
-            co.shipping_address || null,
-            co.shipping_carrier || null,
-            co.fulfillment_note || null,
-            co.buyer_note || null,
-            co.selected_variant_json || null,
-            co.contract_snapshot_json || null
-          )
+              shipping_address, shipping_carrier, fulfillment_note, buyer_note, selected_variant_json${snapColSql}
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${snapValSql})
+          `).bind(...bindArgs)
         );
       } else {
+        const bindArgs: any[] = [
+          co.id,
+          co.order_code,
+          parentOrderId,
+          buyer.id,
+          co.product_type === 'physical' && rawShipName ? rawShipName : (buyer.username || buyer.email),
+          buyer.email,
+          co.seller_id,
+          co.product_id,
+          co.product_name,
+          co.game_slug,
+          co.code_id,
+          co.price_core,
+          co.payment_method,
+          co.payment_channel,
+          co.shop_qr_group_code,
+          co.product_type || 'digital',
+          expiresAt,
+          nowIso,
+          nowIso,
+          co.is_affiliate_order || 0,
+          co.affiliate_breakdown || null,
+          co.supplier_seller_id || null,
+          co.affiliate_wholesale_reserved_core || 0,
+          co.affiliate_partnership_id || null,
+          co.gateway_payee_seller_id || null,
+          co.affiliate_settlement_mode || null,
+          co.affiliate_credit_reserved_vnd || 0,
+          co.discount_core || 0,
+          co.voucher_code || null,
+          co.platform_voucher_code || null,
+          co.platform_discount_core || 0,
+          co.shipping_address || null,
+          co.shipping_carrier || null,
+          co.fulfillment_note || null,
+          co.buyer_note || null,
+          co.selected_variant_json || null,
+        ];
+        if (hasContractSnapshotCol) bindArgs.push(co.contract_snapshot_json || null);
         batchStatements.push(
           env.DB.prepare(`
             INSERT INTO seller_orders (
@@ -2174,47 +2225,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               is_affiliate_order, affiliate_breakdown, supplier_seller_id, affiliate_wholesale_reserved_core,
               affiliate_partnership_id, gateway_payee_seller_id, affiliate_settlement_mode, affiliate_credit_reserved_vnd,
               discount_core, voucher_code, platform_voucher_code, platform_discount_core,
-              shipping_address, shipping_carrier, fulfillment_note, buyer_note, selected_variant_json, contract_snapshot_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `).bind(
-            co.id,
-            co.order_code,
-            parentOrderId,
-            buyer.id,
-            co.product_type === 'physical' && rawShipName ? rawShipName : (buyer.username || buyer.email),
-            buyer.email,
-            co.seller_id,
-            co.product_id,
-            co.product_name,
-            co.game_slug,
-            co.code_id,
-            co.price_core,
-            co.payment_method,
-            co.payment_channel,
-            co.shop_qr_group_code,
-            co.product_type || 'digital',
-            expiresAt,
-            nowIso,
-            nowIso,
-            co.is_affiliate_order || 0,
-            co.affiliate_breakdown || null,
-            co.supplier_seller_id || null,
-            co.affiliate_wholesale_reserved_core || 0,
-            co.affiliate_partnership_id || null,
-            co.gateway_payee_seller_id || null,
-            co.affiliate_settlement_mode || null,
-            co.affiliate_credit_reserved_vnd || 0,
-            co.discount_core || 0,
-            co.voucher_code || null,
-            co.platform_voucher_code || null,
-            co.platform_discount_core || 0,
-            co.shipping_address || null,
-            co.shipping_carrier || null,
-            co.fulfillment_note || null,
-            co.buyer_note || null,
-            co.selected_variant_json || null,
-            co.contract_snapshot_json || null
-          )
+              shipping_address, shipping_carrier, fulfillment_note, buyer_note, selected_variant_json${snapColSql}
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${snapValSql})
+          `).bind(...bindArgs)
         );
       }
     }

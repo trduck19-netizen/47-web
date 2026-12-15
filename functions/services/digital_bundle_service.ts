@@ -200,19 +200,37 @@ async function validateBundleItemsOwnership(
     }
     seenKeys.add(dedupKey);
 
-    const prodRow = await db
-      .prepare(
-        `SELECT sp.id, sp.seller_id, sp.status, COALESCE(sp.is_paused, 0) AS is_paused,
-                sp.deleted_at, sp.product_type, sp.fulfillment_mode,
-                sp.billing_mode, sp.billing_interval_hours,
-                COALESCE(dc.delivery_mode, 'INVENTORY') AS delivery_mode
-         FROM seller_products sp
-         LEFT JOIN seller_product_digital_configs dc ON dc.product_id = sp.id
-         WHERE sp.id = ?
-         LIMIT 1`
-      )
-      .bind(productId)
-      .first<any>();
+    let prodRow: any = null;
+    try {
+      prodRow = await db
+        .prepare(
+          `SELECT sp.id, sp.seller_id, sp.status, COALESCE(sp.is_paused, 0) AS is_paused,
+                  sp.deleted_at, sp.product_type, sp.fulfillment_mode,
+                  sp.billing_mode, sp.billing_interval_hours,
+                  COALESCE(dc.delivery_mode, 'INVENTORY') AS delivery_mode
+           FROM seller_products sp
+           LEFT JOIN seller_product_digital_configs dc ON dc.product_id = sp.id
+           WHERE sp.id = ?
+           LIMIT 1`
+        )
+        .bind(productId)
+        .first<any>();
+    } catch (err: any) {
+      if (!String(err?.message || '').includes('billing_mode')) throw err;
+      prodRow = await db
+        .prepare(
+          `SELECT sp.id, sp.seller_id, sp.status, COALESCE(sp.is_paused, 0) AS is_paused,
+                  sp.deleted_at, sp.product_type, sp.fulfillment_mode,
+                  'ONE_TIME' AS billing_mode, 24 AS billing_interval_hours,
+                  COALESCE(dc.delivery_mode, 'INVENTORY') AS delivery_mode
+           FROM seller_products sp
+           LEFT JOIN seller_product_digital_configs dc ON dc.product_id = sp.id
+           WHERE sp.id = ?
+           LIMIT 1`
+        )
+        .bind(productId)
+        .first<any>();
+    }
 
     if (!prodRow || prodRow.deleted_at) {
       return { ok: false, code: 'BUNDLE_SKU_NOT_FOUND', error: `Không tìm thấy sản phẩm "${productId}".` };
@@ -753,27 +771,52 @@ export async function createDigitalBundleQuote(
     };
   }
 
-  const allowedRes = await db
-    .prepare(
-      `SELECT bi.*, sp.name AS product_title, sp.price_core, sp.status AS product_status,
-              COALESCE(sp.is_paused, 0) AS is_paused, sp.deleted_at,
-              sp.fulfillment_mode, sp.stock_quantity AS product_stock_qty,
-              COALESCE(dc.delivery_mode, 'INVENTORY') AS delivery_mode,
-              (
-                SELECT COUNT(1) FROM seller_codes sc
-                WHERE sc.product_id = bi.product_id AND sc.seller_id = bi.seller_id AND sc.status = 'IN_STOCK' AND sc.deleted_at IS NULL
-              ) AS available_stock,
-              (
-                SELECT COUNT(1) FROM seller_product_releases spr
-                WHERE spr.product_id = bi.product_id AND spr.status = 'ACTIVE'
-              ) AS r2_release_count
-       FROM digital_bundle_items bi
-       INNER JOIN seller_products sp ON sp.id = bi.product_id AND sp.seller_id = bi.seller_id
-       LEFT JOIN seller_product_digital_configs dc ON dc.product_id = bi.product_id
-       WHERE bi.campaign_id = ? AND bi.is_active = 1`
-    )
-    .bind(campaignId)
-    .all<any>();
+  let allowedRes: { results?: any[] } | null = null;
+  try {
+    allowedRes = await db
+      .prepare(
+        `SELECT bi.*, sp.name AS product_title, sp.price_core, sp.status AS product_status,
+                COALESCE(sp.is_paused, 0) AS is_paused, sp.deleted_at,
+                sp.fulfillment_mode, sp.stock_quantity AS product_stock_qty,
+                COALESCE(dc.delivery_mode, 'INVENTORY') AS delivery_mode,
+                (
+                  SELECT COUNT(1) FROM seller_codes sc
+                  WHERE sc.product_id = bi.product_id AND sc.seller_id = bi.seller_id AND sc.status = 'IN_STOCK' AND sc.deleted_at IS NULL
+                ) AS available_stock,
+                (
+                  SELECT COUNT(1) FROM seller_product_releases spr
+                  WHERE spr.product_id = bi.product_id AND spr.status = 'ACTIVE'
+                ) AS r2_release_count
+         FROM digital_bundle_items bi
+         INNER JOIN seller_products sp ON sp.id = bi.product_id AND sp.seller_id = bi.seller_id
+         LEFT JOIN seller_product_digital_configs dc ON dc.product_id = bi.product_id
+         WHERE bi.campaign_id = ? AND bi.is_active = 1`
+      )
+      .bind(campaignId)
+      .all<any>();
+  } catch (err: any) {
+    if (!String(err?.message || '').includes('seller_product_releases') && !String(err?.message || '').includes('stock_quantity')) {
+      throw err;
+    }
+    allowedRes = await db
+      .prepare(
+        `SELECT bi.*, sp.name AS product_title, sp.price_core, sp.status AS product_status,
+                COALESCE(sp.is_paused, 0) AS is_paused, sp.deleted_at,
+                sp.fulfillment_mode, 0 AS product_stock_qty,
+                COALESCE(dc.delivery_mode, 'INVENTORY') AS delivery_mode,
+                (
+                  SELECT COUNT(1) FROM seller_codes sc
+                  WHERE sc.product_id = bi.product_id AND sc.seller_id = bi.seller_id AND sc.status = 'IN_STOCK' AND sc.deleted_at IS NULL
+                ) AS available_stock,
+                0 AS r2_release_count
+         FROM digital_bundle_items bi
+         INNER JOIN seller_products sp ON sp.id = bi.product_id AND sp.seller_id = bi.seller_id
+         LEFT JOIN seller_product_digital_configs dc ON dc.product_id = bi.product_id
+         WHERE bi.campaign_id = ? AND bi.is_active = 1`
+      )
+      .bind(campaignId)
+      .all<any>();
+  }
 
   const allowedMap = new Map<string, any>();
   for (const row of allowedRes?.results || []) {

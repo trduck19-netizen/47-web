@@ -2582,7 +2582,7 @@ function main() {
       );
     }
   }
-  if (tableSet.has('sponsored_ad_vouchers')) {
+  if (tableSet.has('sponsored_ad_vouchers') || tableSet.has('sellers')) {
     if (!savCols.has('target_seller_id')) {
       statementsToApply.push(`ALTER TABLE sponsored_ad_vouchers ADD COLUMN target_seller_id TEXT DEFAULT NULL;`);
     }
@@ -3112,9 +3112,9 @@ function main() {
         postSellerCols.has('saas_plan_expires_at') &&
         postSellerCols.has('r2_quota_bytes') &&
         postSellerCols.has('r2_used_bytes'))) &&
-    (!tableSet.has('sponsored_ad_vouchers') || postSavCols.has('target_seller_id')) &&
+    (postSavCols.size === 0 || postSavCols.has('target_seller_id')) &&
     hasSsiTable &&
-    ssiIdxCount >= (tableSet.has('sponsored_ad_vouchers') ? 3 : 2) &&
+    ssiIdxCount >= (postSavCols.size > 0 ? 3 : 2) &&
     has0105;
 
   const hasMemberTrustScore = postMemberCols.has('trust_score');
