@@ -244,15 +244,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           ? 'digital'
           : industryOpt.defaultProductType;
 
-    const fulfillmentMode: 'SHIPPING' | 'AUTO_VAULT' | 'WEBHOOK' | 'MANUAL_SERVICE' | 'EXTERNAL_LINK' = isExternalLink
+    const fulfillmentMode: 'SHIPPING' | 'AUTO_VAULT' | 'WEBHOOK' | 'REMOTE_MCP' | 'MANUAL_SERVICE' | 'EXTERNAL_LINK' = isExternalLink
       ? 'EXTERNAL_LINK'
       : productType === 'physical'
         ? 'SHIPPING'
         : rawFulfillment === 'MANUAL_SERVICE' || rawDeliveryType === 'MANUAL'
           ? 'MANUAL_SERVICE'
-          : rawFulfillment === 'WEBHOOK' || rawDeliveryMode === 'WEBHOOK'
-            ? 'WEBHOOK'
-            : 'AUTO_VAULT';
+          : rawFulfillment === 'REMOTE_MCP' || rawDeliveryMode === 'REMOTE_MCP'
+            ? 'REMOTE_MCP'
+            : rawFulfillment === 'WEBHOOK' || rawDeliveryMode === 'WEBHOOK'
+              ? 'WEBHOOK'
+              : 'AUTO_VAULT';
 
     let externalUrlClean: string | null = null;
     let externalPlatformClean: string | null = null;
@@ -334,11 +336,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       deliveryModeClean =
         fulfillmentMode === 'EXTERNAL_LINK'
           ? 'EXTERNAL_LINK'
-          : fulfillmentMode === 'WEBHOOK'
-            ? 'WEBHOOK'
-            : fulfillmentMode === 'MANUAL_SERVICE'
-              ? 'MANUAL'
-              : 'INVENTORY';
+          : fulfillmentMode === 'REMOTE_MCP'
+            ? 'REMOTE_MCP'
+            : fulfillmentMode === 'WEBHOOK'
+              ? 'WEBHOOK'
+              : fulfillmentMode === 'MANUAL_SERVICE'
+                ? 'MANUAL'
+                : 'INVENTORY';
       if (deliveryModeClean === 'WEBHOOK') {
         webhookUrlClean = String(body.webhook_url || '').trim();
         if (!webhookUrlClean) {
@@ -457,7 +461,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           ? 'APPROVED'
           : 'PENDING_REVIEW';
 
-    const billingCfg = await validateProductBillingConfig(env.DB, sellerRow.id, body, priceCore);
+    const billingCfg = await validateProductBillingConfig(
+      env.DB,
+      sellerRow.id,
+      { ...body, delivery_mode: deliveryModeClean || fulfillmentMode },
+      priceCore
+    );
     if (!billingCfg.ok || !billingCfg.values) {
       return new Response(
         JSON.stringify({ success: false, error: billingCfg.error, code: billingCfg.code }),

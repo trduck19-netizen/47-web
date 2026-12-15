@@ -11,6 +11,12 @@ import { dispatchSupplierFulfillmentWebhook } from './supplier_connector_service
 import { getMarketplaceConfig } from './marketplace_service';
 import { applyPairCappedPositiveTrust, applyTrustScoreChange, logTrustHookFailure } from './trust_service';
 import {
+  type SellerCryptoConfigRow,
+  isValidEvmWalletAddress,
+  normalizeCryptoProvider,
+  normalizeX402Network,
+} from './seller_crypto_service';
+import {
   type DirectSepaySettleResult,
   SellerSepayConfigError,
   SellerSepayConfigRow,
@@ -632,6 +638,107 @@ export async function dispatchBillingAlert(
   return { sentChannels, failedChannels, skipped: false };
 }
 
+export const HOURLY_BANK_MIN_BATCH_VND = 10000;
+
+/**
+ * Resolves grace_minutes cleanly using nullish coalescing (fixes `0 || 60` trap).
+ * Allows `0` minutes for `PREPAID_CYCLE` hourly leases (`intervalHours < 24`) for exact second-0 revocation.
+ */
+export function resolveBillingGraceMinutes(
+  rawGrace: unknown,
+  mode: ProductBillingMode | string,
+  intervalHours: number
+): number {
+  const num = rawGrace === undefined || rawGrace === null || rawGrace === '' ? 60 : Number(rawGrace);
+  const safe = Number.isFinite(num) ? Math.round(num) : 60;
+  const isHourlyPrepaid = String(mode || '').toUpperCase() === 'PREPAID_CYCLE' && intervalHours < 24;
+  const minGrace = isHourlyPrepaid ? 0 : 5;
+  return Math.max(minGrace, Math.min(4320, safe));
+}
+
+/**
+ * Enforces minimum batch hours so bank/e-wallet renewals stay >= 10,000 VND,
+ * while X402_DIRECT micro-settlement allows single-hour renewals.
+ */
+export function buildHourlyRenewalBatchInfo(
+  unitPriceCore: number,
+  intervalHours: number,
+  channel: 'X402_DIRECT' | 'DIRECT_SEPAY' | 'DIRECT_MOMO' | 'DIRECT_ALIPAY'
+): {
+  minBatchCycles: number;
+  minBatchHours: number;
+  batchAmountVnd: number;
+} {
+  const safeUnit = Math.max(1000, Math.round(Number(unitPriceCore || 1000)));
+  const safeHours = Math.max(1, Math.round(Number(intervalHours || 1)));
+  if (channel === 'X402_DIRECT' || safeHours >= 24 || safeUnit >= HOURLY_BANK_MIN_BATCH_VND) {
+    return {
+      minBatchCycles: 1,
+      minBatchHours: safeHours,
+      batchAmountVnd: safeUnit,
+    };
+  }
+  const minBatchCycles = Math.ceil(HOURLY_BANK_MIN_BATCH_VND / safeUnit);
+  return {
+    minBatchCycles,
+    minBatchHours: minBatchCycles * safeHours,
+    batchAmountVnd: minBatchCycles * safeUnit,
+  };
+}
+
+/**
+ * Checks whether a shop has EITHER active Direct SePay OR active X402_DIRECT configured
+ * for daily / hourly cycle billing (Đợt 4.4).
+ */
+export async function requireSellerDirectBillingGatewayActive(
+  db: D1Database,
+  sellerId: string
+): Promise<{
+  ok: boolean;
+  channels: Array<'DIRECT_SEPAY' | 'X402_DIRECT'>;
+  x402Config: SellerCryptoConfigRow | null;
+  error?: string;
+}> {
+  const channels: Array<'DIRECT_SEPAY' | 'X402_DIRECT'> = [];
+  const sepayCheck = await requireSellerDirectSepayActive(db, sellerId);
+  if (sepayCheck.ok) {
+    channels.push('DIRECT_SEPAY');
+  }
+
+  let x402Config: SellerCryptoConfigRow | null = null;
+  try {
+    const cryptoRow = await db
+      .prepare(
+        `SELECT * FROM seller_crypto_config
+         WHERE seller_id = ? AND is_active = 1 AND admin_locked = 0
+         LIMIT 1`
+      )
+      .bind(sellerId)
+      .first<SellerCryptoConfigRow>();
+    if (
+      cryptoRow &&
+      normalizeCryptoProvider(cryptoRow.provider) === 'X402_DIRECT' &&
+      isValidEvmWalletAddress(cryptoRow.x402_wallet_address) &&
+      normalizeX402Network(cryptoRow.x402_network)
+    ) {
+      x402Config = cryptoRow;
+      channels.push('X402_DIRECT');
+    }
+  } catch {}
+
+  if (channels.length === 0) {
+    return {
+      ok: false,
+      channels,
+      x402Config: null,
+      error:
+        sepayCheck.error ||
+        'Cần kích hoạt Direct SePay hoặc X402_DIRECT (ví EVM) trước khi bật thu tiền theo chu kỳ / theo giờ.',
+    };
+  }
+  return { ok: true, channels, x402Config };
+}
+
 /**
  * Checks whether a shop has active Direct SePay configured and enabled before enabling daily/cycle billing.
  */
@@ -699,9 +806,12 @@ export async function createOrActivateBillingSubscriptionFromOrder(
 
   const nowIso = new Date().toISOString();
   const intervalH = Math.max(1, Math.round(Number(params.intervalHours || 24)));
+  if (params.billingMode === 'POSTPAID_DAILY' && intervalH < 24) {
+    throw new Error('POSTPAID_FORBIDDEN_UNDER_24H: Gói thuê dưới 24 giờ bắt buộc dùng PREPAID_CYCLE.');
+  }
   const unitPrice = Math.max(1000, Math.round(Number(params.unitPriceCore || 0)));
-  const graceMin = Math.max(5, Math.round(Number(params.graceMinutes || 60)));
-  const remindMin = Math.max(5, Math.round(Number(params.remindBeforeMinutes || 120)));
+  const graceMin = resolveBillingGraceMinutes(params.graceMinutes, params.billingMode, intervalH);
+  const remindMin = Math.max(5, Math.round(Number(params.remindBeforeMinutes ?? (intervalH < 24 ? 15 : 120))));
 
   const periodEndIso = addHoursIso(nowIso, intervalH);
   const isPaidCycle1 = Boolean(params.initialPeriodPaid);
@@ -776,6 +886,164 @@ export async function createOrActivateBillingSubscriptionFromOrder(
     .run();
 
   return { subscriptionId: subId, cycleId: cycId, memoCode };
+}
+
+/**
+ * Verifies & settles an incoming X402_DIRECT on-chain micro-settlement for Cycle #2+ renewal (Đợt 4.4).
+ * Dispatches signed HMAC `agent.provision` carrying exact Unix `expires_at` so Seller revokes at second 0.
+ */
+export async function settleSubscriptionCycleFromX402Direct(
+  db: D1Database,
+  env: { MARKETPLACE_CODE_KEY?: string; JWT_SECRET?: string; fetchImpl?: typeof fetch; [k: string]: any },
+  input: {
+    sellerId: string;
+    cycleId?: string;
+    invoiceMemoCode?: string;
+    txHash: string;
+    network: string;
+    amountVnd: number;
+  }
+): Promise<{
+  ok: boolean;
+  code?: string;
+  cycleId?: string;
+  subscriptionId?: string;
+  expiresAtUnix?: number;
+  periodEnd?: string;
+}> {
+  await ensureBillingSchemaReady(db);
+  const txHashClean = String(input.txHash || '').trim().toLowerCase();
+  if (!/^0x[0-9a-f]{64}$/.test(txHashClean)) {
+    return { ok: false, code: 'INVALID_X402_TX_HASH' };
+  }
+
+  const gw = await requireSellerDirectBillingGatewayActive(db, input.sellerId);
+  if (!gw.ok || !gw.channels.includes('X402_DIRECT')) {
+    return { ok: false, code: 'X402_DIRECT_NOT_ACTIVE' };
+  }
+
+  const cycle = input.cycleId
+    ? await db
+        .prepare(
+          `SELECT c.*, s.billing_mode, s.interval_hours, s.grace_minutes, s.status AS sub_status,
+                  s.product_id, s.origin_order_id, s.origin_order_code, s.external_service_ref
+           FROM seller_billing_cycles c
+           INNER JOIN seller_billing_subscriptions s ON s.id = c.subscription_id
+           WHERE c.id = ? AND c.seller_id = ? LIMIT 1`
+        )
+        .bind(input.cycleId, input.sellerId)
+        .first<any>()
+    : await db
+        .prepare(
+          `SELECT c.*, s.billing_mode, s.interval_hours, s.grace_minutes, s.status AS sub_status,
+                  s.product_id, s.origin_order_id, s.origin_order_code, s.external_service_ref
+           FROM seller_billing_cycles c
+           INNER JOIN seller_billing_subscriptions s ON s.id = c.subscription_id
+           WHERE c.seller_id = ?
+             AND REPLACE(REPLACE(UPPER(c.invoice_memo_code), '-', ''), ' ', '') = ?
+           LIMIT 1`
+        )
+        .bind(input.sellerId, String(input.invoiceMemoCode || '').toUpperCase().replace(/[^A-Z0-9]/g, ''))
+        .first<any>();
+
+  if (!cycle) {
+    return { ok: false, code: 'BILLING_CYCLE_NOT_FOUND' };
+  }
+
+  const existingTxTag = `x402:${input.network}:${txHashClean}`;
+  if (cycle.status === 'PAID') {
+    const expUnix = Math.floor(Date.parse(String(cycle.period_end || new Date().toISOString())) / 1000);
+    return {
+      ok: true,
+      cycleId: cycle.id,
+      subscriptionId: cycle.subscription_id,
+      expiresAtUnix: expUnix,
+      periodEnd: cycle.period_end,
+    };
+  }
+
+  const replayRow = await db
+    .prepare('SELECT id FROM seller_billing_cycles WHERE matched_sepay_tx_id = ? LIMIT 1')
+    .bind(existingTxTag)
+    .first<{ id?: string }>()
+    .catch(() => null);
+  if (replayRow?.id) {
+    return { ok: false, code: 'X402_TX_REPLAY_DETECTED' };
+  }
+
+  const expectedAmount = Math.round(Number(cycle.amount_vnd || 0));
+  if (Math.round(Number(input.amountVnd || 0)) < expectedAmount) {
+    return { ok: false, code: 'X402_AMOUNT_UNDERPAID' };
+  }
+
+  const nowIso = new Date().toISOString();
+  const intervalH = Math.max(1, Number(cycle.interval_hours || 1));
+  const nextPeriodStart = cycle.period_start || nowIso;
+  const nextPeriodEnd = cycle.period_end || addHoursIso(nextPeriodStart, intervalH);
+  const nextDueAt = cycle.billing_mode === 'POSTPAID_DAILY' ? addHoursIso(nextPeriodEnd, intervalH) : nextPeriodEnd;
+
+  const updRes = await db
+    .prepare(
+      `UPDATE seller_billing_cycles
+       SET status = 'PAID',
+           matched_sepay_tx_id = ?,
+           paid_at = ?,
+           updated_at = ?
+       WHERE id = ? AND status IN ('PENDING', 'OVERDUE')`
+    )
+    .bind(existingTxTag, nowIso, nowIso, cycle.id)
+    .run();
+  if (Number(updRes?.meta?.changes || 0) !== 1) {
+    return { ok: false, code: 'CYCLE_ALREADY_SETTLED' };
+  }
+
+  await db
+    .prepare(
+      `UPDATE seller_billing_subscriptions
+       SET status = 'ACTIVE',
+           current_period_start = ?,
+           current_period_end = ?,
+           next_due_at = ?,
+           last_paid_at = ?,
+           overdue_since = NULL,
+           updated_at = ?
+       WHERE id = ?`
+    )
+    .bind(nextPeriodStart, nextPeriodEnd, nextDueAt, nowIso, nowIso, cycle.subscription_id)
+    .run();
+
+  const expiresAtUnix = Math.floor(Date.parse(nextPeriodEnd) / 1000);
+  if (intervalH < 24) {
+    await dispatchSupplierFulfillmentWebhook(db, env as any, {
+      sellerIds: [input.sellerId],
+      orderId: String(cycle.origin_order_id || cycle.subscription_id),
+      orderCode: String(cycle.origin_order_code || cycle.invoice_memo_code),
+      eventType: 'agent.provision',
+      payloadData: {
+        subscription_id: cycle.subscription_id,
+        cycle_id: cycle.id,
+        cycle_no: Number(cycle.cycle_no || 2),
+        product_id: cycle.product_id,
+        buyer_member_id: cycle.buyer_member_id,
+        interval_hours: intervalH,
+        expires_at: expiresAtUnix,
+        expires_at_iso: nextPeriodEnd,
+        payment_channel: 'X402_DIRECT',
+        tx_hash: txHashClean,
+        external_service_ref: cycle.external_service_ref || null,
+      },
+      fetchImpl: env.fetchImpl,
+      skipDnsCheck: Boolean(env.fetchImpl),
+    }).catch(() => {});
+  }
+
+  return {
+    ok: true,
+    cycleId: cycle.id,
+    subscriptionId: cycle.subscription_id,
+    expiresAtUnix,
+    periodEnd: nextPeriodEnd,
+  };
 }
 
 /**
@@ -1319,18 +1587,18 @@ export async function evaluateAndSweepBillingState(
       if (isGlobalSweep && (activeLockedSellers.has(sub.seller_id) || activeLockedBuyers.has(sub.buyer_member_id))) {
         continue;
       }
-      // 1. Check Direct SePay health for Shop (with cooldown)
+      // 1. Check Direct SePay OR X402_DIRECT health for Shop (with cooldown)
       if (!checkedGatewaySellers.has(sub.seller_id)) {
         checkedGatewaySellers.add(sub.seller_id);
-        const gwCheck = await requireSellerDirectSepayActive(db, sub.seller_id);
+        const gwCheck = await requireSellerDirectBillingGatewayActive(db, sub.seller_id);
         if (!gwCheck.ok) {
           await dispatchBillingAlert(db, env, {
             sellerId: sub.seller_id,
             subscriptionId: sub.id,
             eventType: 'sepay_gateway_issue',
             webhookEventName: 'billing.sepay_gateway_issue',
-            title: 'Cảnh báo cổng Direct SePay gặp sự cố',
-            message: gwCheck.error || 'Cổng Direct SePay chưa sẵn sàng để đối soát tự động.',
+            title: 'Cảnh báo cổng thanh toán thu định kỳ gặp sự cố',
+            message: gwCheck.error || 'Cổng Direct SePay / X402_DIRECT chưa sẵn sàng để đối soát tự động.',
             payloadData: { reason: gwCheck.error || 'GATEWAY_INACTIVE' },
             fetchImpl: env.fetchImpl,
           }).catch(() => {});
@@ -1342,8 +1610,9 @@ export async function evaluateAndSweepBillingState(
         .bind(sub.id)
         .first<any>();
 
-      const remindLeadMs = Math.max(5, Number(sub.remind_before_minutes || 120)) * 60 * 1000;
-      const graceMs = Math.max(5, Number(sub.grace_minutes || 60)) * 60 * 1000;
+      const subIntervalH = Math.max(1, Number(sub.interval_hours || 24));
+      const remindLeadMs = Math.max(5, Number(sub.remind_before_minutes ?? (subIntervalH < 24 ? 15 : 120))) * 60 * 1000;
+      const graceMs = resolveBillingGraceMinutes(sub.grace_minutes, sub.billing_mode, subIntervalH) * 60 * 1000;
 
       // 2. Ensure upcoming/current due cycle invoice exists (concurrency-safe via UNIQUE indexes)
       // Anchor exclusively from MAX(period_end) across all existing cycles + sub.current_period_end (never regress backward!)
@@ -1578,6 +1847,27 @@ export async function evaluateAndSweepBillingState(
           bypassCooldown: true,
           fetchImpl: env.fetchImpl,
         }).catch(() => {});
+
+        if (subIntervalH < 24) {
+          await dispatchSupplierFulfillmentWebhook(db, env as any, {
+            sellerIds: [String(sub.seller_id)],
+            orderId: String(sub.origin_order_id || sub.id),
+            orderCode: String(sub.origin_order_code || activePendingCycle.invoice_memo_code),
+            eventType: 'agent.revoke',
+            payloadData: {
+              subscription_id: sub.id,
+              cycle_id: activePendingCycle.id,
+              product_id: sub.product_id,
+              buyer_member_id: sub.buyer_member_id,
+              reason: 'LEASE_EXPIRED',
+              expires_at: Math.floor(cycleDueMs / 1000),
+              revoked_at: nowIso,
+              external_service_ref: sub.external_service_ref || null,
+            },
+            fetchImpl: env.fetchImpl,
+            skipDnsCheck: Boolean(env.fetchImpl),
+          }).catch(() => {});
+        }
       }
     }
 
@@ -2120,10 +2410,32 @@ export async function validateProductBillingConfig(
   const depositCore = Math.max(0, Math.round(Number(rawDeposit || 0)));
   const rawGrace =
     body.billing_grace_minutes !== undefined ? body.billing_grace_minutes : existing?.billing_grace_minutes ?? 60;
-  const graceMinutes = Math.max(5, Math.min(4320, Math.round(Number(rawGrace || 60))));
+  const graceMinutes = resolveBillingGraceMinutes(rawGrace, mode, intervalHours);
 
   if (mode !== 'ONE_TIME') {
-    const check = await requireSellerDirectSepayActive(db, sellerId);
+    if (mode === 'POSTPAID_DAILY' && intervalHours < 24) {
+      return {
+        ok: false,
+        error: 'Gói thuê theo giờ (< 24 giờ) chỉ hỗ trợ chế độ trả trước PREPAID_CYCLE (cấm POSTPAID_DAILY).',
+        code: 'POSTPAID_FORBIDDEN_UNDER_24H',
+      };
+    }
+    if (intervalHours < 24) {
+      const resolvedDelivery = String(
+        body.delivery_mode || body.fulfillment_mode || existing?.delivery_mode || existing?.fulfillment_mode || ''
+      )
+        .trim()
+        .toUpperCase();
+      if (resolvedDelivery !== 'WEBHOOK' && resolvedDelivery !== 'REMOTE_MCP') {
+        return {
+          ok: false,
+          error:
+            'Gói thuê tài nguyên số theo giờ (< 24 giờ) bắt buộc dùng delivery_mode = WEBHOOK hoặc REMOTE_MCP (cấm kho mã tĩnh INVENTORY).',
+          code: 'HOURLY_BILLING_REQUIRES_WEBHOOK_OR_REMOTE_MCP',
+        };
+      }
+    }
+    const check = await requireSellerDirectBillingGatewayActive(db, sellerId);
     if (!check.ok) {
       return { ok: false, error: check.error, code: 'DIRECT_SEPAY_REQUIRED_FOR_DAILY_BILLING' };
     }
@@ -2181,7 +2493,11 @@ export async function enrollPaidOrderIntoDailyBillingIfApplicable(
     intervalHours: Number(prod?.billing_interval_hours || 24),
     unitPriceCore: Number(prod?.billing_unit_price_core || prod?.price_core || order.price_core || 0),
     depositCore: Number(prod?.billing_deposit_core || 0),
-    graceMinutes: Number(prod?.billing_grace_minutes || 60),
+    graceMinutes: resolveBillingGraceMinutes(
+      prod?.billing_grace_minutes,
+      mode,
+      Number(prod?.billing_interval_hours || 24)
+    ),
     initialPeriodPaid: true,
     sepayTxId: sepayTxId || null,
   });

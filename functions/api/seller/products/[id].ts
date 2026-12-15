@@ -389,7 +389,19 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           })()
         : product.variants_json;
 
-    const billingCfg = await validateProductBillingConfig(env.DB, sellerId, body, newPrice, product);
+    const effectiveDeliveryForBilling =
+      resolvedFulfillmentMode === 'REMOTE_MCP' || rawDeliveryMode === 'REMOTE_MCP'
+        ? 'REMOTE_MCP'
+        : resolvedFulfillmentMode === 'WEBHOOK' || rawDeliveryMode === 'WEBHOOK'
+          ? 'WEBHOOK'
+          : rawDeliveryMode || product.delivery_mode || resolvedFulfillmentMode;
+    const billingCfg = await validateProductBillingConfig(
+      env.DB,
+      sellerId,
+      { ...body, delivery_mode: effectiveDeliveryForBilling },
+      newPrice,
+      product
+    );
     if (!billingCfg.ok || !billingCfg.values) {
       return new Response(
         JSON.stringify({ success: false, error: billingCfg.error, code: billingCfg.code }),
@@ -566,13 +578,15 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       const delMode =
         resolvedFulfillmentMode === 'EXTERNAL_LINK'
           ? 'EXTERNAL_LINK'
-          : resolvedFulfillmentMode === 'WEBHOOK'
-            ? 'WEBHOOK'
-            : resolvedFulfillmentMode === 'MANUAL_SERVICE'
-              ? 'MANUAL'
-              : body.delivery_mode && String(body.delivery_mode).toUpperCase() !== 'EXTERNAL_LINK'
-                ? String(body.delivery_mode).toUpperCase()
-                : 'INVENTORY';
+          : resolvedFulfillmentMode === 'REMOTE_MCP' || rawDeliveryMode === 'REMOTE_MCP'
+            ? 'REMOTE_MCP'
+            : resolvedFulfillmentMode === 'WEBHOOK'
+              ? 'WEBHOOK'
+              : resolvedFulfillmentMode === 'MANUAL_SERVICE'
+                ? 'MANUAL'
+                : body.delivery_mode && String(body.delivery_mode).toUpperCase() !== 'EXTERNAL_LINK'
+                  ? String(body.delivery_mode).toUpperCase()
+                  : 'INVENTORY';
       const webUrl = body.webhook_url !== undefined ? String(body.webhook_url).trim() : null;
       const wHours = body.warranty_hours !== undefined ? parseInt(body.warranty_hours, 10) : 24;
       await env.DB

@@ -49,6 +49,8 @@ export const SUPPLIER_MIN_ENCRYPTION_KEY_LENGTH = 16;
 export const SUPPLIER_ENCRYPTED_PREFIX = 'enc_v1:';
 export const SUPPLIER_HMAC_DEFAULT_TOLERANCE_SEC = 300;
 export const ALLOWED_OUTBOUND_HTTPS_PORTS = new Set(['', '443', '8443']);
+export const AGENT_LEASE_WEBHOOK_EVENTS = ['agent.provision', 'agent.revoke'] as const;
+export type AgentLeaseWebhookEvent = (typeof AGENT_LEASE_WEBHOOK_EVENTS)[number];
 
 const BLOCKED_EXACT_HOSTS = new Set([
   'localhost',
@@ -684,6 +686,7 @@ export async function dispatchSupplierFulfillmentWebhook(
       !events.includes(params.eventType) &&
       !events.includes('*') &&
       !(params.eventType.startsWith('billing.') && events.includes('billing.*')) &&
+      !(params.eventType.startsWith('agent.') && events.includes('agent.*')) &&
       !(params.eventType === 'billing.test_alert' && Boolean(targetWebhookId))
     ) {
       continue;
