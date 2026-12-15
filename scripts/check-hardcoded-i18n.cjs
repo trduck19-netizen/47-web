@@ -203,7 +203,7 @@ function collectUiFiles(targets) {
  * Quét một file giao diện tìm chuỗi tiếng Việt ghi cứng ngoài từ điển
  */
 function scanUiFile(filePath) {
-  const content = fs.readFileSync(filePath, 'utf-8');
+  const content = fs.readFileSync(filePath, 'utf-8').replace(/\r\n?/g, '\n');
   const lines = content.split('\n');
   const violations = [];
 
@@ -478,7 +478,7 @@ function loadI18nBaseline(baselinePath = DEFAULT_BASELINE_PATH) {
 
 function scanStrictNoTernary(absPath) {
   if (!fs.existsSync(absPath)) return [];
-  const lines = fs.readFileSync(absPath, 'utf8').split('\n');
+  const lines = fs.readFileSync(absPath, 'utf8').replace(/\r\n?/g, '\n').split('\n');
   const ternaryViolations = [];
   lines.forEach((line, idx) => {
     if (/\bisEn\s*\?/.test(line)) {

@@ -9,6 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -254,6 +255,32 @@ async function main() {
     });
     assert.equal(reducedRes.passed, true);
     assert.equal(reducedRes.canRatchetDown, true);
+
+    // LF and CRLF line endings must yield exact identical violation counts even with URLs (`https://`)
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ch0-i18n-eol-'));
+    try {
+      const sampleTsx = [
+        'export function SampleEol() {',
+        '  return (',
+        '    <input',
+        '      placeholder="Dán link trực tiếp (https://example.com)"',
+        '      title="Nhập liên kết"',
+        '    />',
+        '  );',
+        '}',
+      ].join('\n');
+      const lfFile = path.join(tmpDir, 'SampleLf.tsx');
+      const crlfFile = path.join(tmpDir, 'SampleCrlf.tsx');
+      fs.writeFileSync(lfFile, sampleTsx + '\n', 'utf8');
+      fs.writeFileSync(crlfFile, sampleTsx.replace(/\n/g, '\r\n') + '\r\n', 'utf8');
+      assert.equal(
+        i18nScanner.scanUiFile(lfFile).length,
+        i18nScanner.scanUiFile(crlfFile).length,
+        'LF vs CRLF line endings must produce identical scanUiFile count'
+      );
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 
   // 4. CDP Garbled Glyph & Duplicate Adjacent SVG Audit (Real Headless Chrome)
