@@ -39,7 +39,7 @@ export async function hasActiveCommercialProductForIcon(
     const pattern = `%/game_icons/${cleanSlug}.%`;
     const row = await db
       .prepare(
-        `SELECT 1 AS hit
+        `SELECT 1 AS has_commercial_product
          FROM seller_products
          WHERE deleted_at IS NULL
            AND UPPER(COALESCE(status, '')) IN ('APPROVED', 'ACTIVE')
@@ -51,8 +51,8 @@ export async function hasActiveCommercialProductForIcon(
          LIMIT 1`
       )
       .bind(cleanSlug, pattern, pattern)
-      .first<{ hit?: number }>();
-    return Boolean(row);
+      .first<{ has_commercial_product?: number }>();
+    return Number((row as any)?.has_commercial_product || 0) === 1;
   } catch {
     return false;
   }
