@@ -23,6 +23,7 @@ export interface CompressionOptions {
   maxHeight?: number;
   quality?: number; // 0.1 to 1.0 (mặc định 0.8)
   format?: 'image/webp' | 'image/jpeg';
+  maxBytes?: number; // Tự động giảm quality/kích thước nếu vượt ngưỡng byte (vd: 350KB)
 }
 
 /**
@@ -37,6 +38,7 @@ export async function compressImageFile(
     maxHeight = 1200,
     quality = 0.8,
     format = 'image/webp',
+    maxBytes,
   } = options;
 
   return new Promise((resolve, reject) => {
@@ -77,18 +79,60 @@ export async function compressImageFile(
 
         ctx.drawImage(img, 0, 0, width, height);
 
-        // Xuất data URL
-        let compressedDataUrl = canvas.toDataURL(format, quality);
+        const encodeAt = (targetW: number, targetH: number, q: number): { dataUrl: string; size: number } => {
+          if (canvas.width !== targetW || canvas.height !== targetH) {
+            canvas.width = targetW;
+            canvas.height = targetH;
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            if (format === 'image/jpeg') {
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, targetW, targetH);
+            }
+            ctx.drawImage(img, 0, 0, targetW, targetH);
+          }
 
-        // Fallback sang JPEG nếu trình duyệt không hỗ trợ xuất WebP
-        if (format === 'image/webp' && !compressedDataUrl.startsWith('data:image/webp')) {
-          compressedDataUrl = canvas.toDataURL('image/jpeg', quality);
+          let outUrl = canvas.toDataURL(format, q);
+          // Fallback sang JPEG nếu trình duyệt không hỗ trợ xuất WebP
+          if (format === 'image/webp' && !outUrl.startsWith('data:image/webp')) {
+            outUrl = canvas.toDataURL('image/jpeg', q);
+          }
+
+          const headIdx = outUrl.indexOf(',') + 1;
+          const payload = headIdx > 0 ? outUrl.substring(headIdx) : outUrl;
+          return {
+            dataUrl: outUrl,
+            size: Math.round((payload.length * 3) / 4),
+          };
+        };
+
+        let bestWidth = width;
+        let bestHeight = height;
+        let encoded = encodeAt(bestWidth, bestHeight, quality);
+
+        if (typeof maxBytes === 'number' && maxBytes > 0 && encoded.size > maxBytes) {
+          const qualitySteps = [0.72, 0.6, 0.5, 0.4].filter((qStep) => qStep < quality);
+          for (const qStep of qualitySteps) {
+            encoded = encodeAt(bestWidth, bestHeight, qStep);
+            if (encoded.size <= maxBytes) break;
+          }
+
+          let resizeAttempts = 0;
+          while (encoded.size > maxBytes && resizeAttempts < 2 && bestWidth > 200 && bestHeight > 200) {
+            bestWidth = Math.max(160, Math.round(bestWidth * 0.8));
+            bestHeight = Math.max(160, Math.round(bestHeight * 0.8));
+            encoded = encodeAt(bestWidth, bestHeight, 0.55);
+            if (encoded.size > maxBytes) {
+              encoded = encodeAt(bestWidth, bestHeight, 0.42);
+            }
+            resizeAttempts += 1;
+          }
         }
 
-        // Tính toán dung lượng nén xấp xỉ từ base64
-        const head = compressedDataUrl.indexOf(',') + 1;
-        const b64Data = compressedDataUrl.substring(head);
-        const compressedSize = Math.round((b64Data.length * 3) / 4);
+        const compressedDataUrl = encoded.dataUrl;
+        const compressedSize = encoded.size;
+        width = bestWidth;
+        height = bestHeight;
         const originalSize = file.size;
         const savedPercent = Math.max(
           0,

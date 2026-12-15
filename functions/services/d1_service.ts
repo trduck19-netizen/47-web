@@ -1391,7 +1391,9 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
 }
 
 /**
- * Ghi nhật ký kiểm toán quản trị (Admin Audit Logging) an toàn vào CSDL D1
+ * Ghi nhật ký kiểm toán quản trị (Admin Audit Logging) an toàn vào CSDL D1.
+ * Khi mức độ là 'INFO' và có ExecutionContext (`ctx.waitUntil`), đẩy sang nền để không
+ * làm chậm phản hồi HTTP; mọi sự kiện 'WARN' / 'CRITICAL' luôn `await` đồng bộ 100%.
  */
 export async function logAdminAudit(
   db: D1Database,
@@ -1404,25 +1406,38 @@ export async function logAdminAudit(
     severity?: 'INFO' | 'WARN' | 'CRITICAL';
     ipAddress?: string;
     details?: any;
-  }
+  },
+  ctx?: { waitUntil?: (promise: Promise<any>) => void } | null
 ): Promise<void> {
   try {
     const id = `sec_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const detailsStr = typeof params.details === 'string' ? params.details : JSON.stringify(params.details || {});
-    await db.prepare(`
-      INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, target_user, severity, ip_address, details, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
-    `).bind(
-      id,
-      params.actorName || 'Admin',
-      params.actorEmail || '',
-      params.action,
-      params.targetId || null,
-      params.targetUser || null,
-      params.severity || 'INFO',
-      params.ipAddress || 'cloudflare-edge',
-      detailsStr
-    ).run().catch(() => {});
+    const severity = params.severity || 'INFO';
+    const insertPromise = Promise.resolve(
+      db.prepare(`
+        INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, target_user, severity, ip_address, details, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+      `).bind(
+        id,
+        params.actorName || 'Admin',
+        params.actorEmail || '',
+        params.action,
+        params.targetId || null,
+        params.targetUser || null,
+        severity,
+        params.ipAddress || 'cloudflare-edge',
+        detailsStr
+      ).run()
+    )
+      .then(() => undefined)
+      .catch(() => undefined);
+
+    if (severity === 'INFO' && ctx && typeof ctx.waitUntil === 'function') {
+      ctx.waitUntil(insertPromise);
+      return;
+    }
+
+    await insertPromise;
   } catch (e) {
     console.warn('[logAdminAudit error]', e);
   }

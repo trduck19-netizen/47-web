@@ -202,6 +202,7 @@ import {
 import { readPlatformWalletEnabledStrict } from './services/marketplace_service';
 import {
   invalidateCatalogEdgeCache,
+  isOrderCheckoutPath,
   getCatalogEpoch,
   matchesIfNoneMatch,
   shouldBumpCatalogEpoch,
@@ -1341,7 +1342,11 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         if (method === 'POST') {
           const res = await ordersCreateApi.onRequestPost(context);
           if (res.status === 200) {
-            await invalidateCatalogEdgeCache(ctx, request, env);
+            const stockDepleted = res.headers.get('X-Stock-Depleted') === '1';
+            await invalidateCatalogEdgeCache(ctx, request, env, [], {
+              coalesceCooldownMs: 15_000,
+              forceImmediate: stockDepleted,
+            });
           }
           return res;
         }
@@ -3182,7 +3187,15 @@ export default {
         shouldBumpCatalogEpoch(pathname, method) &&
         !wasEpochBumpedForRequest(request)
       ) {
-        await invalidateCatalogEdgeCache(ctx, request, env);
+        const isOrderCheckout = isOrderCheckoutPath(pathname, method);
+        const stockDepleted = res.headers.get('X-Stock-Depleted') === '1';
+        await invalidateCatalogEdgeCache(
+          ctx,
+          request,
+          env,
+          [],
+          isOrderCheckout ? { coalesceCooldownMs: 15_000, forceImmediate: stockDepleted } : undefined
+        );
       }
     } catch (e: any) {
       console.warn('[CatalogEpochHook] non-fatal warning:', e?.message);

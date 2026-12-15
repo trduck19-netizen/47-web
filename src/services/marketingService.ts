@@ -17,6 +17,7 @@ import {
   calculateDeterministicStock,
   calculateDeterministicSold,
 } from '../shared/deterministicEngine';
+import { computeJitteredIntervalMs, marketingPollerGate } from '../utils/pollerBackoff';
 
 const MARKETING_CONFIG_KEY = 'pine_marketing_config_v1';
 const MARKETING_REAL_CLICKS_KEY = 'pine_marketing_real_clicks_v1';
@@ -422,9 +423,16 @@ class MarketingService {
 
   public async fetchMetricsSnapshot(): Promise<void> {
     if (typeof window === 'undefined') return;
+    if (Date.now() < marketingPollerGate.getState().backoffUntil) return;
     try {
+      marketingPollerGate.markRun();
       const res = await fetch('/api/metrics/synced');
+      if (res.status === 429 || res.status === 503) {
+        marketingPollerGate.recordBackoff(res);
+        return;
+      }
       if (!res.ok) return;
+      marketingPollerGate.recordSuccess();
       const data: any = await res.json().catch(() => null);
       if (data && data.success && data.snapshot) {
         this.activeSnapshot = data.snapshot;
@@ -676,7 +684,7 @@ class MarketingService {
     if (typeof window === 'undefined') return;
     if (this.isAdminPortalContext()) return;
     if (this.snapshotPollerTimer) {
-      clearInterval(this.snapshotPollerTimer);
+      clearTimeout(this.snapshotPollerTimer);
       this.snapshotPollerTimer = null;
     }
 
@@ -686,13 +694,28 @@ class MarketingService {
       this.schedulePeakReport();
     }, 1200);
 
-    const intervalSec = Math.max(45, Math.min(120, Number(this.config.syncIntervalSeconds) || 60));
-    this.snapshotPollerTimer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      if (this.isAdminPortalContext()) return;
-      this.fetchMetricsSnapshot();
-      this.applyOfflineCatchUp();
-    }, intervalSec * 1000);
+    const intervalSec = Math.max(90, Math.min(180, Number(this.config.syncIntervalSeconds) || 120));
+    const scheduleNextSnapshotPoll = () => {
+      const delayMs = Math.max(
+        computeJitteredIntervalMs(intervalSec * 1000),
+        marketingPollerGate.getNextDelayMs()
+      );
+      this.snapshotPollerTimer = setTimeout(() => {
+        try {
+          if (
+            (typeof document === 'undefined' || document.visibilityState !== 'hidden') &&
+            !this.isAdminPortalContext() &&
+            marketingPollerGate.canRun()
+          ) {
+            this.fetchMetricsSnapshot();
+            this.applyOfflineCatchUp();
+          }
+        } finally {
+          scheduleNextSnapshotPoll();
+        }
+      }, delayMs);
+    };
+    scheduleNextSnapshotPoll();
 
     if (typeof document !== 'undefined' && !this.visibilityListenerAttached) {
       this.visibilityListenerAttached = true;
@@ -707,8 +730,10 @@ class MarketingService {
               this.broadcastCurrentCount();
             }
           }
-          this.fetchMetricsSnapshot();
-          this.applyOfflineCatchUp();
+          if (!this.isAdminPortalContext() && marketingPollerGate.canRun({ isFocusEvent: true })) {
+            this.fetchMetricsSnapshot();
+            this.applyOfflineCatchUp();
+          }
         }
       });
     }

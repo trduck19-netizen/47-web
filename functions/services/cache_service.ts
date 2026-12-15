@@ -9,9 +9,36 @@
  * 4. Local PoP Edge Cache Invalidation (`caches.default.delete`) & optional Global Zone Purge.
  */
 
+import { resolveCanonicalDbKey } from './d1_read_replica_service';
+
 export const CATALOG_EPOCH_SETTING_KEY = 'wcg_catalog_epoch_v1';
+export const CATALOG_EPOCH_MICRO_TTL_MS = 3_000;
+export const ORDER_EPOCH_COALESCE_WINDOW_MS = 15_000;
 
 const bumpedRequests = new WeakSet<Request>();
+let epochMicroCacheByDb = new WeakMap<object, { epoch: string; cachedAt: number }>();
+let inFlightEpochByDb = new WeakMap<object, Promise<string>>();
+let orderEpochCoalesceByDb = new WeakMap<object, { lastBumpAt: number; lastEpoch: string }>();
+
+export function resetCatalogEpochMicroCacheForTests(db?: object | null): void {
+  const key = resolveCanonicalDbKey(db);
+  if (key) {
+    epochMicroCacheByDb.delete(key);
+    inFlightEpochByDb.delete(key);
+  } else {
+    epochMicroCacheByDb = new WeakMap();
+    inFlightEpochByDb = new WeakMap();
+  }
+}
+
+export function resetOrderEpochCoalesceStateForTests(db?: object | null): void {
+  const key = resolveCanonicalDbKey(db);
+  if (key) {
+    orderEpochCoalesceByDb.delete(key);
+  } else {
+    orderEpochCoalesceByDb = new WeakMap();
+  }
+}
 
 export interface PurgeResult {
   success: boolean;
@@ -28,24 +55,67 @@ export function wasEpochBumpedForRequest(request: Request): boolean {
 
 /**
  * Đọc mã phiên bản Catalog Epoch chung từ SQL D1 (1 row PK lookup duy nhất).
+ * Hỗ trợ Isolate Micro-TTL (mặc định 3s trên Cloudflare Edge) & Single-Flight chống stampede.
  */
-export async function getCatalogEpoch(db?: D1Database | null): Promise<string> {
+export async function getCatalogEpoch(
+  db?: D1Database | null,
+  options?: { bypassMicroCache?: boolean; microTtlMs?: number; nowMs?: number }
+): Promise<string> {
   if (!db) return '0';
-  try {
-    const row = await db
-      .prepare('SELECT value FROM system_settings WHERE key = ? LIMIT 1')
-      .bind(CATALOG_EPOCH_SETTING_KEY)
-      .first<{ value?: string }>();
-    const val = String(row?.value || '').trim();
-    return val || '0';
-  } catch {
-    return '0';
+  const dbKey = resolveCanonicalDbKey(db);
+  const isEdgeRuntime = typeof caches !== 'undefined' && Boolean((caches as any).default);
+  const nowMs = typeof options?.nowMs === 'number' ? options.nowMs : Date.now();
+  const effectiveTtlMs = options?.bypassMicroCache
+    ? 0
+    : typeof options?.microTtlMs === 'number'
+      ? Math.max(0, options.microTtlMs)
+      : isEdgeRuntime
+        ? CATALOG_EPOCH_MICRO_TTL_MS
+        : 0;
+
+  if (dbKey && effectiveTtlMs > 0) {
+    const cached = epochMicroCacheByDb.get(dbKey);
+    if (cached && nowMs >= cached.cachedAt && nowMs - cached.cachedAt < effectiveTtlMs) {
+      return cached.epoch;
+    }
   }
+
+  if (dbKey && !options?.bypassMicroCache) {
+    const existingFlight = inFlightEpochByDb.get(dbKey);
+    if (existingFlight) {
+      return existingFlight;
+    }
+  }
+
+  const readPromise = (async () => {
+    try {
+      const row = await db
+        .prepare('SELECT value FROM system_settings WHERE key = ? LIMIT 1')
+        .bind(CATALOG_EPOCH_SETTING_KEY)
+        .first<{ value?: string }>();
+      const val = String(row?.value || '').trim() || '0';
+      if (dbKey && effectiveTtlMs > 0) {
+        epochMicroCacheByDb.set(dbKey, { epoch: val, cachedAt: nowMs });
+      }
+      return val;
+    } catch {
+      return '0';
+    } finally {
+      if (dbKey && !options?.bypassMicroCache) {
+        inFlightEpochByDb.delete(dbKey);
+      }
+    }
+  })();
+
+  if (dbKey && !options?.bypassMicroCache) {
+    inFlightEpochByDb.set(dbKey, readPromise);
+  }
+  return readPromise;
 }
 
 /**
  * Tăng Catalog Epoch trong SQL D1 ngay lập tức sau mỗi thao tác ghi danh mục/sản phẩm/banner/tồn kho.
- * Đồng thời xóa RAM cache cục bộ của isolate hiện tại.
+ * Đồng thời xóa RAM cache & micro-TTL epoch của isolate hiện tại.
  */
 export async function bumpCatalogEpoch(
   db?: D1Database | null,
@@ -65,6 +135,12 @@ export async function bumpCatalogEpoch(
   gScope.__wcg_sitemap_time = 0;
   gScope.__wcg_catalog_epoch = newEpoch;
 
+  const dbKey = resolveCanonicalDbKey(db);
+  if (dbKey) {
+    epochMicroCacheByDb.delete(dbKey);
+    inFlightEpochByDb.delete(dbKey);
+  }
+
   if (!db) return newEpoch;
 
   try {
@@ -78,11 +154,67 @@ export async function bumpCatalogEpoch(
       `)
       .bind(CATALOG_EPOCH_SETTING_KEY, newEpoch)
       .run();
+    if (dbKey) {
+      const now = Date.now();
+      epochMicroCacheByDb.set(dbKey, { epoch: newEpoch, cachedAt: now });
+      orderEpochCoalesceByDb.set(dbKey, { lastBumpAt: now, lastEpoch: newEpoch });
+    }
   } catch (err: any) {
     console.warn('[CatalogEpoch] Failed to persist epoch in D1:', err?.message || err);
   }
 
   return newEpoch;
+}
+
+/**
+ * Nhận diện tuyến thanh toán/tạo đơn hàng để áp dụng gộp epoch cooldown 15s khi còn tồn kho.
+ * Thao tác Admin/Seller hoặc hết hàng (forceImmediate) luôn bump tức thì.
+ */
+export function isOrderCheckoutPath(pathname: string, method: string): boolean {
+  if (String(method || '').toUpperCase() !== 'POST') return false;
+  const p = (pathname || '').replace(/\/+$/, '') || '/';
+  return (
+    p === '/api/orders/create' ||
+    p.startsWith('/api/orders/create/') ||
+    p === '/api/seller-orders' ||
+    p === '/api/seller-orders/multi' ||
+    /^\/api\/seller-orders\/[^/]+\/pay-core$/.test(p)
+  );
+}
+
+/**
+ * Gộp lượt bumpCatalogEpoch trong cửa sổ cooldown (mặc định 15s) cho luồng checkout còn tồn kho,
+ * tránh bão ghi `system_settings` và xóa cache hàng loạt trong Flash Sale.
+ */
+export async function bumpCatalogEpochCoalesced(
+  db?: D1Database | null,
+  reason?: string,
+  options?: { cooldownMs?: number; forceImmediate?: boolean; nowMs?: number }
+): Promise<{ epoch: string; bumped: boolean; coalesced: boolean }> {
+  const cooldownMs = Math.max(0, options?.cooldownMs ?? ORDER_EPOCH_COALESCE_WINDOW_MS);
+  const nowMs = typeof options?.nowMs === 'number' ? options.nowMs : Date.now();
+  const dbKey = resolveCanonicalDbKey(db);
+
+  if (!options?.forceImmediate && cooldownMs > 0 && dbKey) {
+    const prev = orderEpochCoalesceByDb.get(dbKey);
+    if (prev && nowMs - prev.lastBumpAt < cooldownMs) {
+      return {
+        epoch: prev.lastEpoch,
+        bumped: false,
+        coalesced: true,
+      };
+    }
+  }
+
+  const epoch = await bumpCatalogEpoch(db, reason);
+  if (dbKey) {
+    orderEpochCoalesceByDb.set(dbKey, { lastBumpAt: nowMs, lastEpoch: epoch });
+  }
+  return {
+    epoch,
+    bumped: true,
+    coalesced: false,
+  };
 }
 
 /**
@@ -277,7 +409,8 @@ export async function invalidateCatalogEdgeCache(
   ctx: ExecutionContext,
   request: Request,
   env: any,
-  extraUrls: string[] = []
+  extraUrls: string[] = [],
+  options?: { coalesceCooldownMs?: number; forceImmediate?: boolean }
 ): Promise<string> {
   bumpedRequests.add(request);
 
@@ -285,8 +418,20 @@ export async function invalidateCatalogEdgeCache(
   url.search = '';
   const cleanUrl = url.toString();
 
-  // 0. Tăng Catalog Epoch chung trong SQL D1 & xóa toàn bộ RAM cache isolate hiện tại
-  const newEpoch = await bumpCatalogEpoch(env?.DB, url.pathname);
+  // 0. Tăng Catalog Epoch chung trong SQL D1 (hỗ trợ coalesce 15s khi đơn còn hàng)
+  let newEpoch: string;
+  if (options?.coalesceCooldownMs && options.coalesceCooldownMs > 0 && !options.forceImmediate) {
+    const res = await bumpCatalogEpochCoalesced(env?.DB, url.pathname, {
+      cooldownMs: options.coalesceCooldownMs,
+      forceImmediate: false,
+    });
+    newEpoch = res.epoch;
+    if (res.coalesced) {
+      return newEpoch;
+    }
+  } else {
+    newEpoch = await bumpCatalogEpoch(env?.DB, url.pathname);
+  }
 
   // 1. Chỉ xóa các khóa PoP cục bộ thực sự lưu dưới URL tĩnh trên đúng origin hiện tại
   // (Các route /api/sync, /api/sync-lite, /api/homepage-sections, HTML shell đã cách ly theo Catalog Epoch

@@ -5,12 +5,13 @@ import {
   GiveawayInput,
 } from '../../src/shared/deterministicEngine';
 import {
-  ensureSchemaUpgrades,
   getSettingD1,
   loadAllStoreProductsD1,
   loadAllUtilitiesD1,
   loadAllGiveawaysD1,
+  ensureSchemaUpgrades,
 } from './d1_service';
+import { getPublicReadDb, resolveCanonicalDbKey } from './d1_read_replica_service';
 import { getRealEventsHub, saveRealEventsHub } from './realEventsHub';
 
 const SNAPSHOT_ROW_ID = 'GLOBAL_REALTIME_SNAPSHOT';
@@ -22,6 +23,8 @@ if (!globalScope.__wcg_metrics_snapshot) {
   globalScope.__wcg_metrics_snapshot = null;
   globalScope.__wcg_metrics_snapshot_syncing = false;
 }
+
+const inFlightSnapshotByDb = new WeakMap<object, Promise<GlobalMetricsSnapshot>>();
 
 export function safeParseJson<T = any>(val: any): T | null {
   if (!val) return null;
@@ -37,14 +40,14 @@ export function safeParseJson<T = any>(val: any): T | null {
  * Fetch products and utilities from D1 with authoritative COUNT(inventory_codes AVAILABLE) priority
  */
 async function loadProducts(env: any): Promise<ProductInput[]> {
-  if (env && env.DB) {
+  const readDb = getPublicReadDb(env) || env?.DB;
+  if (readDb) {
     try {
-      await ensureSchemaUpgrades(env.DB);
       const [spList, utList, savedSpRaw, savedUtRaw] = await Promise.all([
-        loadAllStoreProductsD1(env.DB).catch((e) => { console.warn('sp error:', e?.message); return []; }),
-        loadAllUtilitiesD1(env.DB).catch((e) => { console.warn('ut error:', e?.message); return []; }),
-        getSettingD1(env.DB, 'wcg_admin_store_products_v4').catch(() => null),
-        getSettingD1(env.DB, 'wcg_admin_utilities_v4').catch(() => null),
+        loadAllStoreProductsD1(readDb).catch((e) => { console.warn('sp error:', e?.message); return []; }),
+        loadAllUtilitiesD1(readDb).catch((e) => { console.warn('ut error:', e?.message); return []; }),
+        getSettingD1(readDb, 'wcg_admin_store_products_v4').catch(() => null),
+        getSettingD1(readDb, 'wcg_admin_utilities_v4').catch(() => null),
       ]);
 
       const savedSpList = safeParseJson<any[]>(savedSpRaw);
@@ -99,13 +102,13 @@ async function loadProducts(env: any): Promise<ProductInput[]> {
  * Fetch giveaways from D1 with authoritative COUNT(giveaway_codes AVAILABLE) priority
  */
 async function loadGiveaways(env: any): Promise<GiveawayInput[]> {
-  // Authoritative: Đọc từ Cloudflare D1
-  if (env && env.DB) {
+  // Authoritative: Đọc từ Cloudflare D1 (Read Replica cho route đọc công khai)
+  const readDb = getPublicReadDb(env) || env?.DB;
+  if (readDb) {
     try {
-      await ensureSchemaUpgrades(env.DB);
       const [gwList, savedGwRaw] = await Promise.all([
-        loadAllGiveawaysD1(env.DB).catch((e) => { console.warn('gw error:', e?.message); return []; }),
-        getSettingD1(env.DB, 'wcg_admin_giveaways_v4').catch(() => null),
+        loadAllGiveawaysD1(readDb).catch((e) => { console.warn('gw error:', e?.message); return []; }),
+        getSettingD1(readDb, 'wcg_admin_giveaways_v4').catch(() => null),
       ]);
       const savedGwList = safeParseJson<any[]>(savedGwRaw);
       const metaMap = new Map<string, any>();
@@ -157,6 +160,7 @@ async function loadGiveaways(env: any): Promise<GiveawayInput[]> {
  */
 export async function generateAndPersistSnapshot(env: any): Promise<GlobalMetricsSnapshot> {
   const now = Date.now();
+  const readDb = getPublicReadDb(env) || env?.DB;
 
   // 1. Gather all inputs
   const [products, giveaways, hub, marketingConfigRaw] = await Promise.all([
@@ -167,12 +171,12 @@ export async function generateAndPersistSnapshot(env: any): Promise<GlobalMetric
       realProductSoldCounts: {},
       realGiveawayClaimedCounts: {},
     })),
-    env.DB ? getSettingD1(env.DB, 'wcg_marketing_config_v1') : null,
+    readDb ? getSettingD1(readDb, 'wcg_marketing_config_v1') : null,
   ]);
   let marketingConfig = safeParseJson<any>(marketingConfigRaw);
-  if (!marketingConfig && env.DB) {
+  if (!marketingConfig && readDb) {
     try {
-      const masterRaw = await getSettingD1(env.DB, 'wcg_master_state_v4');
+      const masterRaw = await getSettingD1(readDb, 'wcg_master_state_v4');
       const masterParsed = safeParseJson<any>(masterRaw);
       if (masterParsed?.marketingConfig) {
         marketingConfig = masterParsed.marketingConfig;
@@ -343,31 +347,7 @@ export async function getOrRefreshSnapshot(
 ): Promise<GlobalMetricsSnapshot> {
   const now = Date.now();
 
-  // 1. Check in-memory isolate cache
-  let cached: GlobalMetricsSnapshot | null = force ? null : globalScope.__wcg_metrics_snapshot;
-
-  // 2. If memory cache empty, attempt to read existing snapshot from D1
-  if (!cached && !force && env && env.DB) {
-    try {
-      await ensureSchemaUpgrades(env.DB);
-      const row = await env.DB.prepare(
-        'SELECT payload, updated_at FROM system_snapshots WHERE id = ?'
-      )
-        .bind(SNAPSHOT_ROW_ID)
-        .first();
-
-      if (row && row.payload) {
-        cached = safeParseJson<GlobalMetricsSnapshot>(row.payload);
-        if (cached) {
-          globalScope.__wcg_metrics_snapshot = cached;
-        }
-      }
-    } catch (e: any) {
-      console.warn('[SnapshotService] Error reading snapshot from D1:', e?.message);
-    }
-  }
-
-  const calibrateSnapshotMasterCopy = (snap: GlobalMetricsSnapshot | null) => {
+  const calibrateSnapshotMasterCopy = (snap: GlobalMetricsSnapshot): GlobalMetricsSnapshot => {
     if (snap && snap.master_copy) {
       const elapsedSinceMigrationMs = Math.max(0, now - 1793181600000);
       const virtualCopy = Math.floor(elapsedSinceMigrationMs / 60000 * 0.5);
@@ -382,38 +362,88 @@ export async function getOrRefreshSnapshot(
     return snap;
   };
 
-  const hasValidProducts = Boolean(cached && cached.products && Object.keys(cached.products).length > 0);
-
-  // 3. Check if cached snapshot is still fresh (under 10s old) and has valid products
-  if (cached && hasValidProducts && !force && now - (cached.updated_at || 0) < SNAPSHOT_REFRESH_INTERVAL_MS) {
-    return calibrateSnapshotMasterCopy(cached);
+  // 1. Check warm in-memory isolate cache
+  const memCached: GlobalMetricsSnapshot | null = force ? null : globalScope.__wcg_metrics_snapshot;
+  const memHasValidProducts = Boolean(
+    memCached && memCached.products && Object.keys(memCached.products).length > 0
+  );
+  if (memCached && memHasValidProducts && !force && now - (memCached.updated_at || 0) < SNAPSHOT_REFRESH_INTERVAL_MS) {
+    return calibrateSnapshotMasterCopy(memCached);
   }
 
-  // 4. If stale, handle single-flight concurrency lock to prevent SQLITE_BUSY
-  if (globalScope.__wcg_metrics_snapshot_syncing && !force) {
-    // Another request in this isolate is already revalidating -> return cached copy if valid
-    if (cached && hasValidProducts) return calibrateSnapshotMasterCopy(cached);
+  // 2. Single-Flight wrapper across cold D1 read + SWR/rebuild (prevents cold-start stampede)
+  const dbKey = resolveCanonicalDbKey(env?.DB);
+  if (!force && dbKey) {
+    const existing = inFlightSnapshotByDb.get(dbKey);
+    if (existing) {
+      return await existing;
+    }
   }
 
-  // If we have a valid cached copy, not forced, and waitUntil is available: return stale copy now and revalidate in background!
-  if (cached && hasValidProducts && !force && waitUntil) {
-    globalScope.__wcg_metrics_snapshot_syncing = true;
-    const backgroundTask = (async () => {
+  const resolveSnapshotPromise = (async (): Promise<GlobalMetricsSnapshot> => {
+    let cached: GlobalMetricsSnapshot | null = memCached;
+
+    // 2a. If memory cache empty, attempt single-flight read of existing snapshot from D1 (Read Replica, Zero ensureSchemaUpgrades)
+    const readDb = getPublicReadDb(env) || env?.DB;
+    if (!cached && !force && readDb) {
       try {
-        await generateAndPersistSnapshot(env);
-      } finally {
-        globalScope.__wcg_metrics_snapshot_syncing = false;
-      }
-    })();
-    waitUntil(backgroundTask);
-    return calibrateSnapshotMasterCopy(cached);
-  }
+        const row = await readDb.prepare(
+          'SELECT payload, updated_at FROM system_snapshots WHERE id = ?'
+        )
+          .bind(SNAPSHOT_ROW_ID)
+          .first();
 
-  // Otherwise, synchronous revalidation (e.g. forced refresh, cold start, or empty cache)
-  globalScope.__wcg_metrics_snapshot_syncing = true;
-  try {
-    return await generateAndPersistSnapshot(env);
-  } finally {
-    globalScope.__wcg_metrics_snapshot_syncing = false;
+        if (row && row.payload) {
+          cached = safeParseJson<GlobalMetricsSnapshot>(row.payload);
+          if (cached) {
+            globalScope.__wcg_metrics_snapshot = cached;
+          }
+        }
+      } catch (e: any) {
+        console.warn('[SnapshotService] Error reading snapshot from D1:', e?.message);
+      }
+    }
+
+    const hasValidProducts = Boolean(cached && cached.products && Object.keys(cached.products).length > 0);
+
+    // 3. Check if cached snapshot is still fresh and has valid products
+    if (cached && hasValidProducts && !force && now - (cached.updated_at || 0) < SNAPSHOT_REFRESH_INTERVAL_MS) {
+      return calibrateSnapshotMasterCopy(cached);
+    }
+
+    // 4. If stale, handle single-flight concurrency lock to prevent SQLITE_BUSY
+    if (globalScope.__wcg_metrics_snapshot_syncing && !force) {
+      if (cached && hasValidProducts) return calibrateSnapshotMasterCopy(cached);
+    }
+
+    // If we have a valid cached copy, not forced, and waitUntil is available: return stale copy now and revalidate in background!
+    if (cached && hasValidProducts && !force && waitUntil) {
+      globalScope.__wcg_metrics_snapshot_syncing = true;
+      const backgroundTask = (async () => {
+        try {
+          await generateAndPersistSnapshot(env);
+        } finally {
+          globalScope.__wcg_metrics_snapshot_syncing = false;
+        }
+      })();
+      waitUntil(backgroundTask);
+      return calibrateSnapshotMasterCopy(cached);
+    }
+
+    globalScope.__wcg_metrics_snapshot_syncing = true;
+    try {
+      return await generateAndPersistSnapshot(env);
+    } finally {
+      globalScope.__wcg_metrics_snapshot_syncing = false;
+    }
+  })().finally(() => {
+    if (!force && dbKey) {
+      inFlightSnapshotByDb.delete(dbKey);
+    }
+  });
+
+  if (!force && dbKey) {
+    inFlightSnapshotByDb.set(dbKey, resolveSnapshotPromise);
   }
+  return await resolveSnapshotPromise;
 }

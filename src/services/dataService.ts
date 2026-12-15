@@ -17,6 +17,7 @@ import type {
 } from '../types/game';
 import { setActiveBrandIdentity, getActiveBrandIdentity } from '../utils/brandRuntime';
 import { isSellerPortalPathname } from '../components/seller/sellerPortalTheme';
+import { syncLitePollerGate, balancePollerGate } from '../utils/pollerBackoff';
 import { DEFAULT_UPCOMING_GAMES } from '../types/game';
 import { getDefaultCategoriesConfig, INDUSTRY_PRESETS } from '../data/industryPresets';
 import { getIndustryPresetProducts, INDUSTRY_PRESET_PRODUCTS } from '../data/industryPresetProducts';
@@ -301,19 +302,34 @@ class DataService {
       this.refreshCurrentUserBalance();
     }
 
-    // Sync when returning to tab
+    // Sync when returning to tab (cooldown 25s + shared cross-tab gate)
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && !isSellerPortalRoute()) {
+      if (
+        document.visibilityState === 'visible' &&
+        !isSellerPortalRoute() &&
+        syncLitePollerGate.canRun({ isFocusEvent: true })
+      ) {
         this.syncWithCloudflareKV();
       }
     });
 
-    // Periodic gentle background sync for live catalog & stats when tab is visible (120s to avoid D1 polling storms)
-    setInterval(() => {
-      if (document.visibilityState === 'visible' && !isSellerPortalRoute()) {
-        this.syncWithCloudflareKV();
-      }
-    }, 120000);
+    // Periodic gentle background sync with jittered self-scheduling + backoff (120s base ±15%)
+    const scheduleSyncLitePoll = () => {
+      setTimeout(() => {
+        try {
+          if (
+            document.visibilityState === 'visible' &&
+            !isSellerPortalRoute() &&
+            syncLitePollerGate.canRun()
+          ) {
+            void this.syncWithCloudflareKV();
+          }
+        } finally {
+          scheduleSyncLitePoll();
+        }
+      }, syncLitePollerGate.getNextDelayMs());
+    };
+    scheduleSyncLitePoll();
 
     // Storage event listener (Filtered to data collections only)
     window.addEventListener('storage', (e) => {
@@ -547,10 +563,40 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
           Boolean(localStorage.getItem('pine_admin_authenticated') === 'true')
         );
         if (!isAdmin) {
-          // Public visitor fast path: Call /api/sync-lite to get essential data in 1 compressed request (~49KB, TTFB < 100ms)
+          // Public visitor fast path: Call /api/sync-lite with ETag/304 & 429/503 backoff
+          if (!forceFresh && Date.now() < syncLitePollerGate.getState().backoffUntil) {
+            return;
+          }
           try {
-            const resLite = await fetch('/api/sync-lite');
+            const syncHeaders: Record<string, string> = {};
+            if (!forceFresh) {
+              try {
+                const cachedEtag = localStorage.getItem('pine_sync_lite_etag_v1');
+                const hasCachedProducts = Boolean(localStorage.getItem('pine_admin_store_products_v4'));
+                const hasCachedContent = Boolean(localStorage.getItem('pine_admin_content_v4'));
+                if (cachedEtag && hasCachedProducts && hasCachedContent) {
+                  syncHeaders['If-None-Match'] = cachedEtag;
+                }
+              } catch {}
+            }
+            syncLitePollerGate.markRun();
+            const resLite = await fetch('/api/sync-lite', Object.keys(syncHeaders).length > 0 ? { headers: syncHeaders } : undefined);
+            if (resLite.status === 304) {
+              syncLitePollerGate.recordSuccess();
+              return;
+            }
+            if (resLite.status === 429 || resLite.status === 503) {
+              syncLitePollerGate.recordBackoff(resLite);
+              return;
+            }
             if (resLite.ok) {
+              const etagHeader = resLite.headers.get('ETag');
+              if (etagHeader) {
+                try {
+                  localStorage.setItem('pine_sync_lite_etag_v1', etagHeader);
+                } catch {}
+              }
+              syncLitePollerGate.recordSuccess();
               const json = await resLite.json();
               if (json && json.success) {
                 // Calibrate deterministic marketing clock
@@ -4751,6 +4797,13 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       });
       if (startEpoch !== this.logoutEpoch || startGen !== this.sessionGeneration || this.getCurrentUser()?.id !== startUserId) {
         return 0;
+      }
+      if (res.status === 429 || res.status === 503) {
+        balancePollerGate.recordBackoff(res);
+        return user.wallet_balance || 0;
+      }
+      if (res.ok) {
+        balancePollerGate.recordSuccess();
       }
       if (res.status === 403) {
         // Account banned

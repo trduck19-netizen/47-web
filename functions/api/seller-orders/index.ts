@@ -979,6 +979,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }).catch((err) => console.warn('[SellerOrders] PA2 webhook dispatch warning:', err?.message)),
     ];
 
+    let stockDepleted = usesStockQuantity ? currentPhysicalStock - 1 <= 0 : false;
+    if (!usesStockQuantity) {
+      const nextAvailableCode = await env.DB
+        .prepare(`
+          SELECT 1 as ok FROM seller_codes
+          WHERE product_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL
+          LIMIT 1
+        `)
+        .bind(sourceProductId)
+        .first<any>()
+        .catch(() => null);
+      stockDepleted = !nextAvailableCode;
+    }
+
     if (isPhysical && currentPhysicalStock - 1 <= 0) {
       backgroundPromises.push(
         syncAffiliatePriceAndStock(env.DB, sourceProductId, 'STOCK_CHANGE', { newStock: 0 }).catch(() => {})
@@ -1040,7 +1054,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           created_at: nowIso,
         },
       }),
-      { status: 201, headers: CORS_HEADERS }
+      { status: 201, headers: { ...CORS_HEADERS, 'X-Stock-Depleted': stockDepleted ? '1' : '0' } }
     );
   } catch (err: any) {
     return new Response(

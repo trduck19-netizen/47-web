@@ -1,5 +1,6 @@
 import { getMultipleSettingsD1, loadAllStoreProductsD1 } from '../services/d1_service';
 import { getCatalogEpoch, matchesIfNoneMatch } from '../services/cache_service';
+import { getPublicReadDb, resolveCanonicalDbKey } from '../services/d1_read_replica_service';
 import { BRAND_IDENTITY_SETTING_KEY, extractBrandFromSettingsMap } from '../services/brand_service';
 import fallbackGamesData from '../data/compact_games_fallback.json';
 import fallbackGiveawaysData from '../../src/data/giveaways.json';
@@ -62,6 +63,38 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { headers: CORS_HEADERS });
 };
 
+interface SyncLiteComputeResult {
+  bodyStr: string;
+  serverTimeIso: string;
+  d1DurationMs: number;
+  tombstonesMs: number;
+  settingsMs: number;
+  productsMs: number;
+}
+
+const inFlightSyncLiteByDb = new WeakMap<object, Map<string, Promise<SyncLiteComputeResult>>>();
+const inFlightSyncLiteFallback = new Map<string, Promise<SyncLiteComputeResult>>();
+
+export function resetSyncLiteInFlightForTests(db?: object | null): void {
+  const dbKey = resolveCanonicalDbKey(db);
+  if (dbKey) {
+    inFlightSyncLiteByDb.delete(dbKey);
+  } else {
+    inFlightSyncLiteFallback.clear();
+  }
+}
+
+function getInFlightSyncLiteMap(db?: unknown): Map<string, Promise<SyncLiteComputeResult>> {
+  const dbKey = resolveCanonicalDbKey(db);
+  if (!dbKey) return inFlightSyncLiteFallback;
+  let m = inFlightSyncLiteByDb.get(dbKey);
+  if (!m) {
+    m = new Map<string, Promise<SyncLiteComputeResult>>();
+    inFlightSyncLiteByDb.set(dbKey, m);
+  }
+  return m;
+}
+
 /**
  * GET /api/sync-lite (Lightweight Homepage Data Sync)
  * Cung cấp gói dữ liệu tinh gọn cho trang chủ (dung lượng nén ~49KB, TTFB < 100ms)
@@ -84,10 +117,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const globalScope = globalThis as any;
   const nowMs = Date.now();
   const cfCache = typeof caches !== 'undefined' ? (caches as any).default : null;
+  const readDb = getPublicReadDb(env);
 
-  // 0. Đọc Catalog Epoch chung từ SQL D1 (1 row PK lookup duy nhất) để đồng bộ tức thì giữa Admin & Khách
+  // 0. Đọc Catalog Epoch chung từ SQL D1 (1 row PK lookup duy nhất + Micro-TTL 3s trên Edge)
   const epochStart = Date.now();
-  const currentEpoch = env.DB ? await getCatalogEpoch(env.DB) : '0';
+  const currentEpoch = readDb ? await getCatalogEpoch(readDb, isNoCache ? { bypassMicroCache: true } : undefined) : '0';
   const epochMs = Date.now() - epochStart;
   const buildTag = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : '';
   const etag = buildTag ? `W/"sync-lite-${buildTag}-${currentEpoch}"` : `W/"sync-lite-${currentEpoch}"`;
@@ -161,49 +195,50 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   }
 
   try {
-    let d1Settings: Record<string, any> = {};
-    let tombstonesMap = new Map();
-    let spList: any[] = [];
-    let platformWalletEnabled = false;
-    let d1DurationMs = 0;
-    let tombstonesMs = 0;
-    let settingsMs = 0;
-    let productsMs = 0;
+    const computePayload = async (): Promise<SyncLiteComputeResult> => {
+      let d1Settings: Record<string, any> = {};
+      let tombstonesMap = new Map();
+      let spList: any[] = [];
+      let platformWalletEnabled = false;
+      let d1DurationMs = 0;
+      let tombstonesMs = 0;
+      let settingsMs = 0;
+      let productsMs = 0;
 
-    if (env.DB) {
-      const d1Start = Date.now();
-      const timed = async <T>(fn: () => Promise<T>): Promise<{ val: T; ms: number }> => {
-        const t0 = Date.now();
-        const val = await fn();
-        return { val, ms: Date.now() - t0 };
-      };
-      const settingsTimedPromise = timed(() =>
-        getMultipleSettingsD1(
-          env.DB,
-          SYNC_LITE_SETTING_KEYS,
-          isNoCache ? new Set(SYNC_LITE_SETTING_KEYS) : new Set(DEFAULT_BYPASS_KEYS)
-        )
-      );
-      const [tombstonesRes, settingsRes, storeProdsRes, walletGateRes] = await Promise.all([
-        timed(() => getActiveTombstonesMap(env.DB)),
-        settingsTimedPromise,
-        timed(() =>
-          loadAllStoreProductsD1(env.DB, {
-            skipSchemaCheck: true,
-            preloadedMetaSettingPromise: settingsTimedPromise.then((r) => r.val?.['wcg_admin_store_products_v4']),
-          })
-        ),
-        timed(() => readPlatformWalletEnabledStrict(env.DB)),
-      ]);
-      d1DurationMs = Date.now() - d1Start;
-      tombstonesMs = tombstonesRes.ms;
-      settingsMs = settingsRes.ms;
-      productsMs = storeProdsRes.ms;
-      tombstonesMap = tombstonesRes.val || new Map();
-      d1Settings = settingsRes.val || {};
-      spList = storeProdsRes.val || [];
-      platformWalletEnabled = Boolean(walletGateRes.val?.ok && walletGateRes.val?.enabled === true);
-    }
+      if (readDb) {
+        const d1Start = Date.now();
+        const timed = async <T>(fn: () => Promise<T>): Promise<{ val: T; ms: number }> => {
+          const t0 = Date.now();
+          const val = await fn();
+          return { val, ms: Date.now() - t0 };
+        };
+        const settingsTimedPromise = timed(() =>
+          getMultipleSettingsD1(
+            readDb,
+            SYNC_LITE_SETTING_KEYS,
+            isNoCache ? new Set(SYNC_LITE_SETTING_KEYS) : new Set(DEFAULT_BYPASS_KEYS)
+          )
+        );
+        const [tombstonesRes, settingsRes, storeProdsRes, walletGateRes] = await Promise.all([
+          timed(() => getActiveTombstonesMap(readDb)),
+          settingsTimedPromise,
+          timed(() =>
+            loadAllStoreProductsD1(readDb, {
+              skipSchemaCheck: true,
+              preloadedMetaSettingPromise: settingsTimedPromise.then((r) => r.val?.['wcg_admin_store_products_v4']),
+            })
+          ),
+          timed(() => readPlatformWalletEnabledStrict(readDb)),
+        ]);
+        d1DurationMs = Date.now() - d1Start;
+        tombstonesMs = tombstonesRes.ms;
+        settingsMs = settingsRes.ms;
+        productsMs = storeProdsRes.ms;
+        tombstonesMap = tombstonesRes.val || new Map();
+        d1Settings = settingsRes.val || {};
+        spList = storeProdsRes.val || [];
+        platformWalletEnabled = Boolean(walletGateRes.val?.ok && walletGateRes.val?.enabled === true);
+      }
 
     // 1. Games (Essential fields only: slug, name, icon, publisher, category, codes_count, rating, flags)
     const rawGames = (Array.isArray(d1Settings['wcg_admin_games_v5']) && d1Settings['wcg_admin_games_v5'].length > 0)
@@ -441,11 +476,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         ];
     const deletedStoreProducts = Array.from(delStoreSet);
 
+    const serverTimeIso = new Date().toISOString();
     const payload = {
       success: true,
       catalogEpoch: currentEpoch,
-      timestamp: new Date().toISOString(),
-      serverTime: new Date().toISOString(),
+      timestamp: serverTimeIso,
+      serverTime: serverTimeIso,
       features: {
         platform_wallet_enabled: platformWalletEnabled,
       },
@@ -466,18 +502,46 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     };
 
     const bodyStr = JSON.stringify(payload);
+    return {
+      bodyStr,
+      serverTimeIso,
+      d1DurationMs,
+      tombstonesMs,
+      settingsMs,
+      productsMs,
+    };
+  };
+
+    let result: SyncLiteComputeResult;
+    let isSingleFlightWaiter = false;
 
     if (!isNoCache) {
+      const flightMap = getInFlightSyncLiteMap(readDb);
+      const flightKey = `${currentEpoch}:${buildTag}`;
+      const existingFlight = flightMap.get(flightKey);
+      if (existingFlight) {
+        isSingleFlightWaiter = true;
+        result = await existingFlight;
+      } else {
+        const flightPromise = computePayload().finally(() => {
+          flightMap.delete(flightKey);
+        });
+        flightMap.set(flightKey, flightPromise);
+        result = await flightPromise;
+      }
+
       globalScope.__wcg_sync_lite_cache = {
         epoch: currentEpoch,
-        bodyStr,
-        cachedAt: nowMs,
+        bodyStr: result.bodyStr,
+        cachedAt: Date.now(),
       };
+    } else {
+      result = await computePayload();
     }
 
     const totalMs = Date.now() - reqStart;
-    const totalD1Ms = d1DurationMs + epochMs;
-    const response = new Response(bodyStr, {
+    const totalD1Ms = result.d1DurationMs + epochMs;
+    const response = new Response(result.bodyStr, {
       headers: {
         ...CORS_HEADERS,
         'Cache-Control': isNoCache
@@ -486,20 +550,21 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         'CDN-Cache-Control': 'no-store',
         'ETag': etag,
         'X-Catalog-Epoch': currentEpoch,
-        'X-Server-Time': new Date().toISOString(),
+        'X-Server-Time': result.serverTimeIso,
         'X-Cache-Status': isNoCache ? 'BYPASS' : 'DYNAMIC',
+        'X-Single-Flight': isSingleFlightWaiter ? 'COALESCED' : 'LEADER',
         'X-Timing-D1-Ms': String(totalD1Ms),
         'X-Timing-Total-Ms': String(totalMs),
-        'Server-Timing': `epoch;dur=${epochMs},tombstones;dur=${tombstonesMs},settings;dur=${settingsMs},products;dur=${productsMs},d1_total;dur=${totalD1Ms},total;dur=${totalMs};desc="colo=${colo}"`,
+        'Server-Timing': `epoch;dur=${epochMs},tombstones;dur=${result.tombstonesMs},settings;dur=${result.settingsMs},products;dur=${result.productsMs},d1_total;dur=${totalD1Ms},total;dur=${totalMs};desc="colo=${colo}"`,
       },
     });
 
-    if (!isNoCache && cfCache && context.waitUntil) {
+    if (!isNoCache && !isSingleFlightWaiter && cfCache && context.waitUntil) {
       try {
         const edgeHeaders = new Headers(response.headers);
         edgeHeaders.set('Cache-Control', 'public, max-age=300');
         edgeHeaders.delete('CDN-Cache-Control');
-        const edgeClone = new Response(bodyStr, { status: 200, headers: edgeHeaders });
+        const edgeClone = new Response(result.bodyStr, { status: 200, headers: edgeHeaders });
         context.waitUntil(cfCache.put(epochCacheKey, edgeClone));
       } catch {}
     }

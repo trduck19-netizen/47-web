@@ -65,16 +65,29 @@ export const SellerProductGalleryUploader: React.FC<SellerProductGalleryUploader
 
     try {
       for (const file of slice) {
-        const compressed = await compressImage(file, {
-          maxWidth: 1200,
-          maxHeight: 1200,
-          quality: 0.82,
-        });
+        let uploadDataUrl = '';
+        try {
+          const compressed = await compressImage(file, {
+            maxWidth: 1600,
+            maxHeight: 1600,
+            quality: 0.82,
+            format: 'image/webp',
+            maxBytes: 350 * 1024,
+          });
+          uploadDataUrl = compressed.dataUrl;
+        } catch {
+          uploadDataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+            reader.onerror = () => reject(new Error('file_read_failed'));
+            reader.readAsDataURL(file);
+          });
+        }
 
         const res = await fetch('/api/seller/media/upload', {
           method: 'POST',
           headers: getHeaders(),
-          body: JSON.stringify({ data_url: compressed.dataUrl }),
+          body: JSON.stringify({ data_url: uploadDataUrl }),
         });
         const data: any = await res.json().catch(() => ({}));
         if (res.ok && data?.success && data?.url) {

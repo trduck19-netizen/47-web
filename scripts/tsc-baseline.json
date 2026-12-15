@@ -1,7 +1,7 @@
 {
-  "maxTotalErrors": 1453,
-  "baselineSha": "49b93fde",
-  "updatedAt": "2026-12-12T19:49:30.520Z",
+  "maxTotalErrors": 1450,
+  "baselineSha": "313312db",
+  "updatedAt": "2026-12-15T12:14:44.470Z",
   "filesWithDebtCount": 162,
   "byFile": {
     "functions/_worker.ts": 61,
@@ -71,7 +71,7 @@
     "functions/services/marketingAuditService.ts": 1,
     "functions/services/marketplace_service.ts": 1,
     "functions/services/realEventsHub.ts": 8,
-    "functions/services/snapshotService.ts": 33,
+    "functions/services/snapshotService.ts": 30,
     "functions/services/store_api_service.ts": 1,
     "functions/services/telegram_service.ts": 3,
     "functions/services/virtualLayerService.ts": 9,

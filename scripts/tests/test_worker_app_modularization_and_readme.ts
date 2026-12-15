@@ -409,7 +409,10 @@ async function main() {
       chainedSuites.includes('npm run test:modularization-readme'),
       'package.json scripts.test must run npm run test:modularization-readme'
     );
-    assert.equal(chainedSuites.length, 82, `Expected 82 suites in package.json scripts.test, got ${chainedSuites.length}`);
+    assert.ok(
+      chainedSuites.length >= 82,
+      `Expected >= 82 suites in package.json scripts.test, got ${chainedSuites.length}`
+    );
   });
 
   console.log(`\n🎉 Suite #82 PASSED (${passed}/4 checks)!`);

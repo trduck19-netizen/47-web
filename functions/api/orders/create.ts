@@ -925,7 +925,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         wallet_hidden: !canExposeBalance,
         updatedStock: remainingAvailCount,
       }),
-      { headers: { ...CORS_HEADERS, 'Cache-Control': 'no-cache, no-store, must-revalidate' } }
+      {
+        headers: {
+          ...CORS_HEADERS,
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'X-Stock-Depleted': remainingAvailCount <= 0 ? '1' : '0',
+        },
+      }
     );
   } catch (err: any) {
     return new Response(

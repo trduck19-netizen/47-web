@@ -1,4 +1,5 @@
 import { getMultipleSettingsD1, getSettingD1, withD1Timeout, ensureSchemaUpgrades } from '../services/d1_service';
+import { getPublicReadDb, resolveCanonicalDbKey } from '../services/d1_read_replica_service';
 import {
   isCodeExpired,
   parseExpirationDate,
@@ -661,6 +662,30 @@ export const onRequestOptions: PagesFunction = async () => {
   });
 };
 
+const inFlightGamesListByDb = new WeakMap<object, Map<string, Promise<string | null>>>();
+
+function runGamesListSingleFlight(
+  baseDb: D1Database,
+  cacheKey: string,
+  loader: () => Promise<string | null>
+): { promise: Promise<string | null>; isLeader: boolean } {
+  const dbKey = resolveCanonicalDbKey(baseDb) || (baseDb as unknown as object);
+  let inflightMap = inFlightGamesListByDb.get(dbKey);
+  if (!inflightMap) {
+    inflightMap = new Map<string, Promise<string | null>>();
+    inFlightGamesListByDb.set(dbKey, inflightMap);
+  }
+  const existing = inflightMap.get(cacheKey);
+  if (existing) {
+    return { promise: existing, isLeader: false };
+  }
+  const pending = loader().finally(() => {
+    inflightMap?.delete(cacheKey);
+  });
+  inflightMap.set(cacheKey, pending);
+  return { promise: pending, isLeader: true };
+}
+
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
 
@@ -673,6 +698,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   // Tự động kích hoạt schema migrations ngầm (idempotent)
   context.waitUntil(ensureSchemaUpgrades(env.DB));
+  const readDb: D1Database = getPublicReadDb(env) || env.DB;
 
   try {
     const url = new URL(request.url);
@@ -710,7 +736,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
       // Tra cứu trực tiếp trong bảng games trên D1 (bọc timeout 3000ms chống treo khi D1 đầy quota)
       const gameRow = await withD1Timeout(
-        env.DB.prepare(
+        readDb.prepare(
           'SELECT * FROM games WHERE LOWER(TRIM(slug)) = LOWER(TRIM(?)) OR LOWER(TRIM(id)) = LOWER(TRIM(?)) OR LOWER(TRIM(slug)) = LOWER(TRIM(?)) LIMIT 1'
         ).bind(cleanSlug, cleanSlug, cleanWithoutMobile).first<any>(),
         3000,
@@ -731,7 +757,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         // Lấy toàn bộ mã giftcode từ bảng codes trên D1 (đồng bộ Where Winds Meet)
         const codesRes = await withD1Timeout(
           targetSlug === 'where-winds-meet'
-            ? env.DB.prepare(
+            ? readDb.prepare(
                 `SELECT code, rewards, status, expires_at, source, added_at 
                  FROM codes 
                  WHERE game_slug = 'where-winds-meet' OR game_slug = 'where-winds-meet-mobile' OR game_slug = 'yen-van-thap-luc-thanh' 
@@ -739,7 +765,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                    CASE WHEN status = 'active' OR status = 'verified' THEN 0 ELSE 1 END,
                    added_at DESC`
               ).all<any>()
-            : env.DB.prepare(
+            : readDb.prepare(
                 `SELECT code, rewards, status, expires_at, source, added_at 
                  FROM codes 
                  WHERE game_slug = ? 
@@ -938,7 +964,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
       // Fallback kiểm tra trong game sắp ra mắt (Upcoming Games)
       try {
-        const upcomingGamesList = await getSettingD1<any[]>(env.DB, 'wcg_admin_upcoming_games_v1').catch(() => []);
+        const upcomingGamesList = await getSettingD1<any[]>(readDb, 'wcg_admin_upcoming_games_v1').catch(() => []);
         if (Array.isArray(upcomingGamesList)) {
           const foundUg = upcomingGamesList.find(
             (ug) => ug && (
@@ -980,7 +1006,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       }
 
       // Fallback cuối cùng nếu không có trong static datasets
-      const catalog = await getLoadedCatalog(env.DB, forceFresh, true);
+      const catalog = await getLoadedCatalog(readDb, forceFresh, true);
       const rawFound = findMatchingGameInList(catalog.allRawGames, cleanSlug, cleanWithoutMobile);
       if (!rawFound) {
         return new Response(
@@ -1018,7 +1044,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       let upcomingList: any[] = [];
       if (env.DB) {
         upcomingList = await withD1Timeout(
-          getSettingD1<any[]>(env.DB, 'wcg_admin_upcoming_games_v1'),
+          getSettingD1<any[]>(readDb, 'wcg_admin_upcoming_games_v1'),
           1000,
           []
         ) || [];
@@ -1072,7 +1098,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     // Kiểm tra số lượng game trong bảng D1 games để phân nhánh SQL hoặc Fallback (bọc timeout 1000ms)
     const d1GamesCountCheck = await withD1Timeout(
-      env.DB.prepare('SELECT COUNT(*) as cnt FROM games WHERE is_active = 1 AND total_codes_count > 0').first<any>(),
+      readDb.prepare('SELECT COUNT(*) as cnt FROM games WHERE is_active = 1 AND total_codes_count > 0').first<any>(),
       1000,
       null
     );
@@ -1098,7 +1124,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         const now = Date.now();
         if (!cachedAutocompleteGamesList || now - lastAutocompleteGamesCacheTime > 60000) {
           try {
-            const d1Res = await env.DB.prepare(
+            const d1Res = await readDb.prepare(
               "SELECT id, name, slug, publisher, category, platform, rating, icon_url, total_codes_count as codes_count, active_codes_count, is_hot, is_new, is_featured FROM games WHERE is_active = 1 AND (status IS NULL OR UPPER(status) IN ('ACTIVE', 'PUBLISHED'))"
             ).all<any>();
             if (d1Res && Array.isArray(d1Res.results) && d1Res.results.length > 0) {
@@ -1222,7 +1248,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
       if (d1GamesCount >= 10 && slugList.length > 0) {
         const placeholders = slugList.map(() => '?').join(',');
-        const bookmarkedRowsRes = await env.DB.prepare(`
+        const bookmarkedRowsRes = await readDb.prepare(`
           SELECT id, name, slug, publisher, category, platform, rating, icon_url,
                  active_codes_count, total_codes_count, last_code_at, is_hot, is_new, is_featured
           FROM games
@@ -1262,7 +1288,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         );
       }
 
-      const catalog = await getLoadedCatalog(env.DB, forceFresh, false);
+      const catalog = await getLoadedCatalog(readDb, forceFresh, false);
       const bookmarkedGames = catalog.games
         .filter((g) => slugSet.has(g.slug.toLowerCase()) || slugSet.has(g.id.toLowerCase()))
         .map((g) => ({
@@ -1322,7 +1348,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         }
 
         const whereClause = `WHERE ${whereConditions.join(' AND ')}`;
-        const candidatesRes = await env.DB.prepare(`
+        const candidatesRes = await readDb.prepare(`
           SELECT
             id, name, slug, publisher, category, platform, rating, icon_url,
             active_codes_count, total_codes_count, last_code_at,
@@ -1370,7 +1396,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         const total = scored.length;
         const totalPages = Math.max(1, Math.ceil(total / limit));
 
-        const catRes = await env.DB.prepare(
+        const catRes = await readDb.prepare(
           "SELECT DISTINCT category FROM games WHERE is_active = 1 AND (status IS NULL OR UPPER(status) IN ('ACTIVE', 'PUBLISHED')) AND category IS NOT NULL AND category != '' ORDER BY category ASC"
         ).all<any>().catch(() => ({ results: [] as any[] }));
         const rawCategories = (catRes?.results || []).map((c: any) => c.category).filter(Boolean);
@@ -1486,9 +1512,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         orderByClause = 'ORDER BY last_code_at DESC';
       }
 
+      const paginatedKey = url.search || '?default';
+      const executePaginatedSql = async (): Promise<string | null> => {
       // Truy vấn đếm tổng số bản ghi khớp điều kiện (bọc timeout 1200ms chống treo khi D1 đầy quota)
       const countRes = await withD1Timeout(
-        env.DB.prepare(
+        readDb.prepare(
           `SELECT COUNT(*) as total FROM games ${whereClause}`
         ).bind(...bindParams).first<any>(),
         1200,
@@ -1500,7 +1528,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
       // Lấy danh mục distinct cho filter bar
       const catRes = await withD1Timeout(
-        env.DB.prepare(
+        readDb.prepare(
           "SELECT DISTINCT category FROM games WHERE is_active = 1 AND (status IS NULL OR UPPER(status) IN ('ACTIVE', 'PUBLISHED')) AND category IS NOT NULL AND category != '' ORDER BY category ASC"
         ).all<any>(),
         1000,
@@ -1511,25 +1539,17 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
       // Nếu số trang vượt quá tổng số trang, trả về mảng rỗng để client dừng phân trang
       if (page > totalPages) {
-        return new Response(
-          JSON.stringify({
-            success: true,
-            page,
-            limit,
-            total,
-            totalPages,
-            hasMore: false,
-            games: [],
-            categories,
-            timestamp: new Date().toISOString(),
-          }),
-          {
-            headers: {
-              ...CORS_HEADERS,
-              'Cache-Control': 'public, max-age=60, s-maxage=120, stale-while-revalidate=600',
-            },
-          }
-        );
+        return JSON.stringify({
+          success: true,
+          page,
+          limit,
+          total,
+          totalPages,
+          hasMore: false,
+          games: [],
+          categories,
+          timestamp: new Date().toISOString(),
+        });
       }
 
       const offset = (page - 1) * limit;
@@ -1546,7 +1566,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       `;
 
       const rowsRes = countRes ? await withD1Timeout(
-        env.DB.prepare(listQuery).bind(...bindParams, limit, offset).all<any>(),
+        readDb.prepare(listQuery).bind(...bindParams, limit, offset).all<any>(),
         1200,
         null
       ) : null;
@@ -1576,30 +1596,38 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           };
         });
 
-        return new Response(
-          JSON.stringify({
-            success: true,
-            page,
-            limit,
-            total,
-            totalPages,
-            hasMore: page < totalPages,
-            games: rows,
-            categories,
-            timestamp: new Date().toISOString(),
-          }),
-          {
-            headers: {
-              ...CORS_HEADERS,
-              'Cache-Control': 'public, max-age=60, s-maxage=120, stale-while-revalidate=600',
-            },
-          }
-        );
+        return JSON.stringify({
+          success: true,
+          page,
+          limit,
+          total,
+          totalPages,
+          hasMore: page < totalPages,
+          games: rows,
+          categories,
+          timestamp: new Date().toISOString(),
+        });
+      }
+      return null;
+      };
+
+      const singleFlight = !forceFresh
+        ? runGamesListSingleFlight(env.DB, paginatedKey, executePaginatedSql)
+        : { promise: executePaginatedSql(), isLeader: true };
+      const paginatedBody = await singleFlight.promise;
+      if (paginatedBody) {
+        return new Response(paginatedBody, {
+          headers: {
+            ...CORS_HEADERS,
+            'Cache-Control': 'public, max-age=60, s-maxage=120, stale-while-revalidate=600',
+            'X-Single-Flight': !forceFresh ? (singleFlight.isLeader ? 'LEADER' : 'COALESCED') : 'BYPASS',
+          },
+        });
       }
     }
 
     // Fallback in-memory catalog
-    const catalog = await getLoadedCatalog(env.DB, forceFresh, false);
+    const catalog = await getLoadedCatalog(readDb, forceFresh, false);
     const sortBy = (url.searchParams.get('sortBy') || 'release_date').trim();
     const sortOrder = (url.searchParams.get('sortOrder') || 'desc').trim().toLowerCase();
 

@@ -6,6 +6,7 @@ import {
   isSubsectionEnabled as checkSubEnabled,
   getOrderedSubsections as getSubs,
 } from '../config/homepageSections';
+import { homepageSectionsPollerGate } from '../utils/pollerBackoff';
 
 const STORAGE_KEY = 'pine_homepage_sections_v1';
 const UPDATE_EVENT = 'pine_homepage_sections_updated';
@@ -65,37 +66,49 @@ class HomepageSectionsService {
     // 1. Tải ngay lần đầu tiên
     this.fetchSections(true);
 
-    // 2. Tự động kiểm tra cập nhật định kỳ mỗi 120s (CHỈ khi tab đang hiển thị + dùng ETag/304)
+    // 2. Tự động kiểm tra cập nhật định kỳ mỗi 120s ± 15% jitter (CHỈ khi tab hiển thị + cross-tab gate + ETag/304)
     if (!this.pollTimer) {
-      this.pollTimer = setInterval(() => {
-        if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-        if (this.isAdminPortalContext()) return;
-        this.fetchSections(false);
-      }, 120000);
+      const scheduleNextSectionsPoll = () => {
+        this.pollTimer = setTimeout(() => {
+          try {
+            if (
+              (typeof document === 'undefined' || document.visibilityState === 'visible') &&
+              !this.isAdminPortalContext() &&
+              homepageSectionsPollerGate.canRun()
+            ) {
+              void this.fetchSections(false);
+            }
+          } finally {
+            scheduleNextSectionsPoll();
+          }
+        }, homepageSectionsPollerGate.getNextDelayMs());
+      };
+      scheduleNextSectionsPoll();
     }
 
-    // 3. Tải lại ngay khi người dùng chuyển tab hoặc quay lại cửa sổ
+    // 3. Tải lại ngay khi người dùng chuyển tab hoặc quay lại cửa sổ (cooldown 25s)
     window.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && !this.isAdminPortalContext()) {
-        const now = Date.now();
-        if (now - this.lastFetchTime > 15000) {
-          this.fetchSections(false);
-        }
+      if (
+        document.visibilityState === 'visible' &&
+        !this.isAdminPortalContext() &&
+        homepageSectionsPollerGate.canRun({ isFocusEvent: true })
+      ) {
+        void this.fetchSections(false);
       }
     });
 
     window.addEventListener('focus', () => {
-      if (!this.isAdminPortalContext()) {
-        const now = Date.now();
-        if (now - this.lastFetchTime > 15000) {
-          this.fetchSections(false);
-        }
+      if (!this.isAdminPortalContext() && homepageSectionsPollerGate.canRun({ isFocusEvent: true })) {
+        void this.fetchSections(false);
       }
     });
   }
 
   public async fetchSections(force = false): Promise<HomepageSectionConfig[]> {
     const now = Date.now();
+    if (!force && Date.now() < homepageSectionsPollerGate.getState().backoffUntil) {
+      return this.sections;
+    }
     if (!force && this.isLoaded && now - this.lastFetchTime < 15000) {
       return this.sections;
     }
@@ -105,13 +118,20 @@ class HomepageSectionsService {
       if (!force && this.lastEtag) {
         headers['If-None-Match'] = this.lastEtag;
       }
+      homepageSectionsPollerGate.markRun(now);
       const res = await fetch('/api/homepage-sections', { headers });
+      if (res.status === 429 || res.status === 503) {
+        homepageSectionsPollerGate.recordBackoff(res, now);
+        return this.sections;
+      }
       if (res.status === 304) {
         this.isLoaded = true;
         this.lastFetchTime = now;
+        homepageSectionsPollerGate.recordSuccess(now);
         return this.sections;
       }
       if (res.ok) {
+        homepageSectionsPollerGate.recordSuccess(now);
         const nextEtag = res.headers.get('ETag') || '';
         if (nextEtag) this.lastEtag = nextEtag;
         const data: any = await res.json();

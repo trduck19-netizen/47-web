@@ -1,4 +1,3 @@
-import { ensureSchemaUpgrades } from '../../services/d1_service';
 import { extractEdgeClientIp } from '../../services/edge_rate_limit_service';
 import {
   verifyTurnstileRequest,
@@ -91,8 +90,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: 500, headers: CORS_HEADERS }
       );
     }
-
-    await ensureSchemaUpgrades(env.DB);
 
     const body: any = await request.json().catch(() => ({}));
     const { identifier, password, rememberMe, turnstileToken, isAdminLogin } = body;

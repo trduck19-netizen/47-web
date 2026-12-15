@@ -2,8 +2,9 @@ import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import { dataService } from '../services/dataService';
 import { cartService } from '../services/cartService';
 import { homepageSectionsService } from '../services/homepageSectionsService';
-import { BRAND_UPDATED_EVENT } from '../utils/brandRuntime';
+import { BRAND_UPDATED_EVENT, getActivePlatformWalletEnabled } from '../utils/brandRuntime';
 import { subscribeCrossTabEvents } from '../utils/crossTabSync';
+import { balancePollerGate } from '../utils/pollerBackoff';
 import { isSellerPortalPathname } from '../components/seller/sellerPortalTheme';
 import type { QuickChatIntent } from './useAdaptiveMessaging';
 import type { MallSubView } from '../components/mall/UniversalMallView';
@@ -314,13 +315,17 @@ export function useAppDataBootstrap({
     return () => unsubscribe();
   }, [onSetAllGamesList, onSetBranding, onSetCurrentUser]);
 
-  // Gentle Event-Driven User Balance Refresh
+  // Gentle Event-Driven User Balance Refresh (Mount once + Event + Jittered 90s when wallet enabled)
   useEffect(() => {
-    const syncUser = () => {
+    const syncUser = (forceRefresh: boolean = false, isFocusEvent: boolean = false) => {
       if (document.visibilityState !== 'visible') return;
       if (typeof window !== 'undefined' && isSellerPortalPathname(window.location.pathname.toLowerCase())) {
         return;
       }
+      if (!balancePollerGate.canRun({ force: forceRefresh, isFocusEvent })) {
+        return;
+      }
+      balancePollerGate.markRun();
       dataService.refreshCurrentUserBalance().then(() => {
         const u = dataService.getCurrentUser();
         onSetCurrentUser((prev) => {
@@ -345,17 +350,56 @@ export function useAppDataBootstrap({
       });
     };
 
-    syncUser();
-    const quickTimer = setTimeout(syncUser, 2000);
-    const interval = setInterval(syncUser, 30000);
-    window.addEventListener('focus', syncUser);
-    document.addEventListener('visibilitychange', syncUser);
+    syncUser(true, false);
+
+    let balanceTimer: ReturnType<typeof setTimeout> | null = null;
+    let isDisposed = false;
+    const clearBalanceTimer = () => {
+      if (balanceTimer) {
+        clearTimeout(balanceTimer);
+        balanceTimer = null;
+      }
+    };
+    const scheduleNextBalancePoll = () => {
+      if (isDisposed || !getActivePlatformWalletEnabled()) {
+        clearBalanceTimer();
+        return;
+      }
+      clearBalanceTimer();
+      balanceTimer = setTimeout(() => {
+        if (!isDisposed && getActivePlatformWalletEnabled()) {
+          syncUser(false, false);
+          scheduleNextBalancePoll();
+        } else {
+          clearBalanceTimer();
+        }
+      }, balancePollerGate.getNextDelayMs());
+    };
+
+    if (getActivePlatformWalletEnabled()) {
+      scheduleNextBalancePoll();
+    }
+
+    const onBrandUpdated = () => {
+      if (getActivePlatformWalletEnabled()) {
+        if (!balanceTimer) scheduleNextBalancePoll();
+      } else {
+        clearBalanceTimer();
+      }
+    };
+    const onWindowFocus = () => syncUser(false, true);
+    const onVisibilityChange = () => syncUser(false, true);
+
+    window.addEventListener('focus', onWindowFocus);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener(BRAND_UPDATED_EVENT, onBrandUpdated);
 
     return () => {
-      clearTimeout(quickTimer);
-      clearInterval(interval);
-      window.removeEventListener('focus', syncUser);
-      document.removeEventListener('visibilitychange', syncUser);
+      isDisposed = true;
+      clearBalanceTimer();
+      window.removeEventListener('focus', onWindowFocus);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener(BRAND_UPDATED_EVENT, onBrandUpdated);
     };
   }, [onSetCurrentUser]);
 
