@@ -8,6 +8,7 @@
 import type { WorkerRouteContext } from './route_types';
 import { getBrandIdentity } from '../services/brand_service';
 import { getCatalogEpoch } from '../services/cache_service';
+import { getReceiptPublicKeyJwkDocument } from '../services/receipt_signing_service';
 
 const SUPPORTED_LANG_PREFIX_RE = /^\/(vi|en|zh|th|lo|ru)(\/gian-hang\/([^/]+))$/i;
 
@@ -172,14 +173,29 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
 
   // Match agent discovery paths
   const isUcpManifest = lowerPath === '/.well-known/ucp';
+  const isReceiptPubKey = lowerPath === '/.well-known/mall-receipt-pubkey.json';
   const isRootLlms = lowerPath === '/llms.txt';
   const storeLlmsMatch = pathname.match(/^\/(?:stores|gian-hang)\/([^/]+)\/llms\.txt$/i);
   const storeMarkdownMatch =
     pathname.match(/^\/gian-hang\/([^/]+)$/i) || pathname.match(SUPPORTED_LANG_PREFIX_RE);
 
   const isStoreMarkdownReq = Boolean(storeMarkdownMatch && wantsMarkdown);
-  if (!isUcpManifest && !isRootLlms && !storeLlmsMatch && !isStoreMarkdownReq) {
+  if (!isUcpManifest && !isReceiptPubKey && !isRootLlms && !storeLlmsMatch && !isStoreMarkdownReq) {
     return null;
+  }
+
+  // 0. GET /.well-known/mall-receipt-pubkey.json (Đợt 4.2 ECDSA P-256 public JWK)
+  if (isReceiptPubKey) {
+    const doc = await getReceiptPublicKeyJwkDocument(origin, env);
+    return new Response(isHead ? null : JSON.stringify(doc, null, 2), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'public, max-age=300, s-maxage=600, stale-while-revalidate=1200',
+        'Access-Control-Allow-Origin': '*',
+        'X-Robots-Tag': 'index, follow',
+      },
+    });
   }
 
   const db = env.DB;

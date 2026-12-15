@@ -7,7 +7,20 @@
  */
 import { decryptCode, readPlatformWalletEnabledStrict } from './marketplace_service';
 import { checkAndExpireSellerOrdersD1 } from './d1_service';
-import { dispatchSupplierFulfillmentWebhook } from './supplier_connector_service';
+import {
+  decryptSupplierSecret,
+  dispatchSupplierFulfillmentWebhook,
+  signHmacPayload,
+  validateOutboundHttpsUrl,
+  validateOutboundHttpsUrlWithDns,
+  verifyHmacSignature,
+} from './supplier_connector_service';
+import {
+  type ReceiptLivenessStatus,
+  type SignedOrderReceipt,
+  sha256HexString,
+  signOrderReceiptEcdsaP256,
+} from './receipt_signing_service';
 import {
   AffiliateSettlementMode,
   buildDirectAffiliateSettlementStatements,
@@ -310,7 +323,7 @@ export async function recordGatewayAuthFailure(
 
 export interface DirectGatewaySettlementInput {
   db: D1Database;
-  env: { MARKETPLACE_CODE_KEY?: string; [k: string]: any };
+  env: { MARKETPLACE_CODE_KEY?: string; RECEIPT_SIGNING_PRIVATE_KEY?: string; RECEIPT_SIGNING_KEY_ID?: string; [k: string]: any };
   sellerId: string;
   paymentMethod: 'MOMO_DIRECT' | 'ZALOPAY_DIRECT' | 'VNPAY_DIRECT' | 'CRYPTO_DIRECT' | 'ALIPAY_DIRECT';
   paymentChannel: 'DIRECT_MOMO' | 'DIRECT_ZALOPAY' | 'DIRECT_VNPAY' | 'DIRECT_CRYPTO' | 'DIRECT_ALIPAY';
@@ -320,13 +333,330 @@ export interface DirectGatewaySettlementInput {
   gatewayFeeVnd: number;
   actorTag: string;
   ctx?: WaitUntilContextLike | null;
+  fetchImpl?: typeof fetch;
+  skipDnsCheck?: boolean;
+}
+
+export interface DirectGatewayDeliveredItem {
+  orderId: string;
+  orderCode: string;
+  deliveredCode: string | null;
+  productType: string;
+  livenessStatus?: ReceiptLivenessStatus;
+  signedReceipt?: SignedOrderReceipt | null;
+}
+
+export interface DirectGatewayLivenessSummaryItem {
+  orderId: string;
+  status: ReceiptLivenessStatus;
+  deadCodesRecalled: number;
+  quarantinedSellerId: string | null;
 }
 
 export interface DirectGatewaySettlementOutcome {
-  deliveredCodes: Array<{ orderId: string; orderCode: string; deliveredCode: string | null; productType: string }>;
+  deliveredCodes: DirectGatewayDeliveredItem[];
   anyManualCode: boolean;
   settledCount: number;
   stockDepleted?: boolean;
+  livenessSummary?: DirectGatewayLivenessSummaryItem[];
+}
+
+const MAX_LIVENESS_PROBES = 3;
+const LIVENESS_PROBE_TIMEOUT_MS = 1500;
+const LIVENESS_QUARANTINE_HOURS = 24;
+
+interface ActiveLivenessHookRow {
+  id: string;
+  seller_id: string;
+  webhook_url: string;
+  encrypted_hmac_secret: string;
+  events_json: string | null;
+}
+
+async function findActiveLivenessHook(db: D1Database, sellerId: string): Promise<ActiveLivenessHookRow | null> {
+  if (!sellerId) return null;
+  const rows = await db
+    .prepare(
+      `SELECT id, seller_id, webhook_url, encrypted_hmac_secret, events_json
+       FROM supplier_fulfillment_webhooks
+       WHERE seller_id = ? AND is_active = 1
+       ORDER BY created_at ASC`
+    )
+    .bind(sellerId)
+    .all<ActiveLivenessHookRow>()
+    .then((r) => r?.results || [])
+    .catch(() => []);
+  for (const row of rows) {
+    try {
+      const events = JSON.parse(row.events_json || '[]');
+      if (Array.isArray(events) && (events.includes('code.liveness_check') || events.includes('liveness.check'))) {
+        return row;
+      }
+    } catch {}
+  }
+  return null;
+}
+
+async function casLockNextInStockCode(
+  db: D1Database,
+  productId: string,
+  ownerSellerId: string,
+  orderId: string,
+  nowIso: string
+): Promise<any | null> {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const nextRow = await db
+      .prepare(
+        `SELECT * FROM seller_codes
+         WHERE product_id = ? AND seller_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL
+         ORDER BY created_at ASC LIMIT 1`
+      )
+      .bind(productId, ownerSellerId)
+      .first<any>()
+      .catch(() => null);
+    if (!nextRow?.id) return null;
+    const upd = await db
+      .prepare(
+        `UPDATE seller_codes
+         SET status = 'RESERVED', order_id = ?, updated_at = ?
+         WHERE id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL`
+      )
+      .bind(orderId, nowIso, nextRow.id)
+      .run()
+      .catch(() => null);
+    if (Number(upd?.meta?.changes || 0) === 1) {
+      return { ...nextRow, status: 'RESERVED', order_id: orderId };
+    }
+  }
+  return null;
+}
+
+async function triggerSellerDeadStockSoftQuarantine(
+  db: D1Database,
+  sellerId: string,
+  orderId: string,
+  productId: string,
+  deadCount: number,
+  nowIso: string
+): Promise<void> {
+  const untilIso = new Date(Date.now() + LIVENESS_QUARANTINE_HOURS * 3600 * 1000).toISOString();
+  await db
+    .prepare(
+      `UPDATE sellers
+       SET mcp_eligible = 0, mcp_quarantined_until = ?, updated_at = ?
+       WHERE id = ?`
+    )
+    .bind(untilIso, nowIso, sellerId)
+    .run()
+    .catch(() => {});
+  const secId = `sec_quar_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  await db
+    .prepare(
+      `INSERT INTO security_logs (id, actor_name, action, target_id, target_user, severity, details, created_at)
+       VALUES (?, 'LIVENESS_GUARD', 'MCP_SOFT_QUARANTINE_DEAD_STOCK', ?, ?, 'CRITICAL', ?, datetime('now'))`
+    )
+    .bind(
+      secId,
+      sellerId,
+      orderId,
+      JSON.stringify({
+        seller_id: sellerId,
+        order_id: orderId,
+        product_id: productId,
+        dead_codes_recalled: deadCount,
+        mcp_quarantined_until: untilIso,
+      })
+    )
+    .run()
+    .catch(() => {});
+}
+
+async function runPreDeliveryLivenessChecks(params: {
+  db: D1Database;
+  env: { MARKETPLACE_CODE_KEY?: string; JWT_SECRET?: string; [k: string]: any };
+  hook: ActiveLivenessHookRow;
+  initialCandidate: any | null;
+  productId: string;
+  ownerSellerId: string;
+  orderId: string;
+  nowIso: string;
+  fetchImpl?: typeof fetch;
+  skipDnsCheck?: boolean;
+}): Promise<{
+  candidate: any | null;
+  livenessStatus: ReceiptLivenessStatus;
+  deadCodesRecalled: number;
+  quarantinedSellerId: string | null;
+}> {
+  const { db, env, hook, productId, ownerSellerId, orderId, nowIso } = params;
+  const fetchFn = params.fetchImpl || fetch;
+  const skipDns = params.skipDnsCheck ?? Boolean(params.fetchImpl);
+
+  // Step 1: Ensure candidate is atomically CAS-locked ('RESERVED' bound to orderId) BEFORE any outbound network call
+  let candidate = params.initialCandidate;
+  if (candidate?.id && candidate.status === 'IN_STOCK') {
+    const lockRes = await db
+      .prepare(
+        `UPDATE seller_codes
+         SET status = 'RESERVED', order_id = ?, updated_at = ?
+         WHERE id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL`
+      )
+      .bind(orderId, nowIso, candidate.id)
+      .run()
+      .catch(() => null);
+    if (Number(lockRes?.meta?.changes || 0) === 1) {
+      candidate = { ...candidate, status: 'RESERVED', order_id: orderId };
+    } else {
+      candidate = await casLockNextInStockCode(db, productId, ownerSellerId, orderId, nowIso);
+    }
+  } else if (!candidate && productId && ownerSellerId) {
+    candidate = await casLockNextInStockCode(db, productId, ownerSellerId, orderId, nowIso);
+  }
+
+  if (!candidate?.id) {
+    return { candidate: null, livenessStatus: 'NOT_CONFIGURED', deadCodesRecalled: 0, quarantinedSellerId: null };
+  }
+
+  const urlCheck = skipDns
+    ? validateOutboundHttpsUrl(hook.webhook_url)
+    : await validateOutboundHttpsUrlWithDns(hook.webhook_url);
+  if (!urlCheck.ok || !urlCheck.normalizedUrl) {
+    return { candidate, livenessStatus: 'UNVERIFIED_TIMEOUT', deadCodesRecalled: 0, quarantinedSellerId: null };
+  }
+
+  let rawSecret = '';
+  try {
+    rawSecret = await decryptSupplierSecret(hook.encrypted_hmac_secret, env);
+  } catch {
+    return { candidate, livenessStatus: 'UNVERIFIED_TIMEOUT', deadCodesRecalled: 0, quarantinedSellerId: null };
+  }
+
+  let deadCodesRecalled = 0;
+
+  for (let probe = 0; probe < MAX_LIVENESS_PROBES; probe++) {
+    if (!candidate?.id) break;
+    const codeHash =
+      String(candidate.code_hash || '').trim() ||
+      (await sha256HexString(String(candidate.code_encrypted || candidate.id)));
+    const tsSec = Math.floor(Date.now() / 1000);
+    // Security invariant: NEVER send decrypted plaintext code over the wire
+    const reqBody = JSON.stringify({
+      event: 'code.liveness_check',
+      product_id: productId,
+      code_id: String(candidate.id),
+      code_hash: codeHash,
+      timestamp: tsSec,
+    });
+    const signed = await signHmacPayload(reqBody, rawSecret, tsSec);
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), LIVENESS_PROBE_TIMEOUT_MS);
+    let resp: Response;
+    try {
+      resp = await fetchFn(urlCheck.normalizedUrl, {
+        method: 'POST',
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Mall-Event': 'code.liveness_check',
+          'X-Mall-Signature': signed.headerValue,
+          'X-Mall-Timestamp': String(signed.timestamp),
+        },
+        body: reqBody,
+      });
+    } catch {
+      clearTimeout(timer);
+      return { candidate, livenessStatus: 'UNVERIFIED_TIMEOUT', deadCodesRecalled, quarantinedSellerId: null };
+    }
+    clearTimeout(timer);
+
+    if (resp.status >= 300 && resp.status < 400) {
+      return { candidate, livenessStatus: 'UNVERIFIED_TIMEOUT', deadCodesRecalled, quarantinedSellerId: null };
+    }
+    if (!resp.ok) {
+      return { candidate, livenessStatus: 'UNVERIFIED_TIMEOUT', deadCodesRecalled, quarantinedSellerId: null };
+    }
+
+    let rawRespText = '';
+    try {
+      rawRespText = await resp.text();
+    } catch {
+      return { candidate, livenessStatus: 'UNVERIFIED_TIMEOUT', deadCodesRecalled, quarantinedSellerId: null };
+    }
+    if (rawRespText.length > 16384) {
+      return { candidate, livenessStatus: 'UNVERIFIED_TIMEOUT', deadCodesRecalled, quarantinedSellerId: null };
+    }
+
+    let parsedResp: any = null;
+    try {
+      parsedResp = JSON.parse(rawRespText);
+    } catch {
+      return { candidate, livenessStatus: 'UNVERIFIED_TIMEOUT', deadCodesRecalled, quarantinedSellerId: null };
+    }
+
+    const respSig = resp.headers.get('X-Mall-Signature') || resp.headers.get('X-Mall-Response-Signature') || '';
+    const respTs = resp.headers.get('X-Mall-Timestamp') || '';
+    const hmacCheck = await verifyHmacSignature({
+      payload: rawRespText,
+      secret: rawSecret,
+      signature: respSig,
+      timestamp: respTs,
+    });
+    if (!hmacCheck.ok) {
+      return { candidate, livenessStatus: 'UNVERIFIED_TIMEOUT', deadCodesRecalled, quarantinedSellerId: null };
+    }
+
+    if (parsedResp?.alive === true) {
+      return { candidate, livenessStatus: 'VERIFIED_ALIVE', deadCodesRecalled, quarantinedSellerId: null };
+    }
+
+    if (parsedResp?.alive === false) {
+      deadCodesRecalled++;
+      await db
+        .prepare(
+          `UPDATE seller_codes
+           SET status = 'RECALLED', recalled_at = ?, updated_at = ?
+           WHERE id = ? AND status = 'RESERVED' AND order_id = ?`
+        )
+        .bind(nowIso, nowIso, candidate.id, orderId)
+        .run()
+        .catch(() => {});
+
+      if (deadCodesRecalled >= MAX_LIVENESS_PROBES) {
+        await triggerSellerDeadStockSoftQuarantine(db, ownerSellerId, orderId, productId, deadCodesRecalled, nowIso);
+        return {
+          candidate: null,
+          livenessStatus: 'EXHAUSTED_QUARANTINED',
+          deadCodesRecalled,
+          quarantinedSellerId: ownerSellerId,
+        };
+      }
+
+      const replacement = await casLockNextInStockCode(db, productId, ownerSellerId, orderId, nowIso);
+      if (!replacement) {
+        await triggerSellerDeadStockSoftQuarantine(db, ownerSellerId, orderId, productId, deadCodesRecalled, nowIso);
+        return {
+          candidate: null,
+          livenessStatus: 'EXHAUSTED_QUARANTINED',
+          deadCodesRecalled,
+          quarantinedSellerId: ownerSellerId,
+        };
+      }
+      candidate = replacement;
+      continue;
+    }
+
+    return { candidate, livenessStatus: 'UNVERIFIED_TIMEOUT', deadCodesRecalled, quarantinedSellerId: null };
+  }
+
+  await triggerSellerDeadStockSoftQuarantine(db, ownerSellerId, orderId, productId, deadCodesRecalled, nowIso);
+  return {
+    candidate: null,
+    livenessStatus: 'EXHAUSTED_QUARANTINED',
+    deadCodesRecalled,
+    quarantinedSellerId: ownerSellerId,
+  };
 }
 
 function buildDirectAffiliateHoldStmts(
@@ -405,7 +735,8 @@ export async function settleDirectGatewayOrders(
   const walletGate = await readPlatformWalletEnabledStrict(db);
   const walletEnabled = walletGate.enabled === true;
   const totalOrderAmount = pendingOrders.reduce((s, o) => s + Math.max(0, Number(o.price_core || 0)), 0);
-  const deliveredCodes: Array<{ orderId: string; orderCode: string; deliveredCode: string | null; productType: string }> = [];
+  const deliveredCodes: DirectGatewayDeliveredItem[] = [];
+  const livenessSummary: DirectGatewayLivenessSummaryItem[] = [];
   const settledProductIds: string[] = [];
   let anyManualCode = false;
   let settledCount = 0;
@@ -565,6 +896,38 @@ export async function settleDirectGatewayOrders(
           });
         }
       } else {
+        const codeOwnerSellerId =
+          affDirect.isDirectAffiliate && originProductId
+            ? affDirect.supplierSellerId || String(co.supplier_seller_id || co.seller_id || sellerId).trim()
+            : String(co.seller_id || sellerId).trim();
+        const codeProductId =
+          affDirect.isDirectAffiliate && originProductId ? originProductId : String(co.product_id || '').trim();
+
+        let livenessStatus: ReceiptLivenessStatus = 'NOT_CONFIGURED';
+        const livenessHook = await findActiveLivenessHook(db, codeOwnerSellerId);
+        if (livenessHook) {
+          const probeRes = await runPreDeliveryLivenessChecks({
+            db,
+            env,
+            hook: livenessHook,
+            initialCandidate: reservedCode,
+            productId: codeProductId,
+            ownerSellerId: codeOwnerSellerId,
+            orderId: String(co.id),
+            nowIso,
+            fetchImpl: input.fetchImpl,
+            skipDnsCheck: input.skipDnsCheck,
+          });
+          reservedCode = probeRes.candidate;
+          livenessStatus = probeRes.livenessStatus;
+          livenessSummary.push({
+            orderId: String(co.id),
+            status: probeRes.livenessStatus,
+            deadCodesRecalled: probeRes.deadCodesRecalled,
+            quarantinedSellerId: probeRes.quarantinedSellerId,
+          });
+        }
+
         let plainDeliveredCode = '';
         let keyMissingOrFailed = false;
         if (!env.MARKETPLACE_CODE_KEY || env.MARKETPLACE_CODE_KEY.trim().length < 16) {
@@ -680,11 +1043,30 @@ export async function settleDirectGatewayOrders(
           orderSettled = await runOrderBatch(stmts);
           if (orderSettled) {
             settledCount++;
+            const codeSha256 = plainDeliveredCode ? await sha256HexString(plainDeliveredCode).catch(() => null) : null;
+            const signedReceipt = await signOrderReceiptEcdsaP256(
+              {
+                order_id: String(co.id),
+                order_code: String(co.order_code || ''),
+                seller_id: String(co.seller_id || sellerId),
+                product_id: co.product_id ? String(co.product_id) : null,
+                code_id: reservedCode?.id ? String(reservedCode.id) : (co.code_id ? String(co.code_id) : null),
+                code_sha256: codeSha256,
+                payment_method: paymentMethod,
+                payment_channel: paymentChannel,
+                gateway_trans_id: gatewayTransId,
+                liveness_status: livenessStatus,
+                issued_at: nowIso,
+              },
+              env
+            ).catch(() => null);
             deliveredCodes.push({
               orderId: co.id,
               orderCode: co.order_code,
               deliveredCode: plainDeliveredCode,
               productType: 'digital',
+              livenessStatus,
+              signedReceipt,
             });
             try {
               const secId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -703,6 +1085,8 @@ export async function settleDirectGatewayOrders(
                     seller_id: co.seller_id,
                     code_id: reservedCode?.id || co.code_id || null,
                     fulfillment: 'AUTO_VAULT',
+                    liveness_status: livenessStatus,
+                    receipt_kid: signedReceipt?.kid || null,
                   })
                 )
                 .run();
@@ -802,7 +1186,13 @@ export async function settleDirectGatewayOrders(
     }).catch(() => {});
   }
 
-  return { deliveredCodes, anyManualCode, settledCount, stockDepleted };
+  return {
+    deliveredCodes,
+    anyManualCode,
+    settledCount,
+    stockDepleted,
+    ...(livenessSummary.length > 0 ? { livenessSummary } : {}),
+  };
 }
 
 export async function expireMatchedPendingOrders(db: D1Database, matchedOrders: any[]): Promise<void> {

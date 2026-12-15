@@ -30,6 +30,9 @@ export interface Env {
   CF_ANALYTICS_API_TOKEN?: string;
   ENABLE_LEGACY_GAME_PORTAL?: string;
   MARKETPLACE_CODE_KEY?: string;
+  RECEIPT_SIGNING_PRIVATE_KEY?: string;
+  RECEIPT_SIGNING_KEY_ID?: string;
+  MCP_CREDENTIAL_MASTER_KEY?: string;
 }
 
 export interface WorkerEventContext {
