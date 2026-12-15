@@ -1541,6 +1541,14 @@ CREATE TABLE ip_copyright_reports (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+CREATE TABLE zero_result_search_stats (
+  query_hash TEXT PRIMARY KEY,
+  query_clean TEXT NOT NULL,
+  category_hint TEXT DEFAULT NULL,
+  hit_count INTEGER NOT NULL DEFAULT 1,
+  last_searched_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
 CREATE TABLE seller_disputes_new (
             id TEXT PRIMARY KEY,
             order_id TEXT NOT NULL,
@@ -2830,6 +2838,7 @@ CREATE UNIQUE INDEX idx_dfg_order_product_unique ON digital_file_grants(order_id
 CREATE INDEX idx_dfg_buyer_status ON digital_file_grants(buyer_member_id, status, created_at DESC);
 CREATE INDEX idx_seller_disputes_sla_open ON seller_disputes(status, seller_sla_deadline_at);
 CREATE INDEX idx_ip_copyright_reports_status ON ip_copyright_reports(status, created_at DESC);
+CREATE INDEX idx_zrss_hits_recent ON zero_result_search_stats(hit_count DESC, last_searched_at DESC);
 CREATE INDEX idx_seller_orders_bounty_id ON seller_orders(bounty_id);
 CREATE INDEX idx_seller_orders_buyer ON seller_orders(buyer_member_id, created_at);
 CREATE UNIQUE INDEX idx_buyer_bounty_proposals_seller_unique ON buyer_bounty_proposals(bounty_id, seller_id);

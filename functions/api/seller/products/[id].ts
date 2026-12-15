@@ -19,6 +19,7 @@ import {
 } from '../../../services/gemini_ai_service';
 import { validateAndClassifyExternalUrl } from '../../../services/external_link_service';
 import { isValidRemoteMcpSku } from '../../../services/seller_remote_mcp_service';
+import { deleteProductVectorsAsync, upsertProductVectorAsync } from '../../../services/hybrid_search_service';
 import {
   normalizeCompatibilityTags,
   normalizeLicenseType,
@@ -704,6 +705,18 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     }
 
     await bumpCatalogEpoch(env.DB).catch(() => {});
+    const vecSyncTask = upsertProductVectorAsync(env, {
+      id: productId,
+      seller_id: sellerId,
+      name: effectiveName,
+      category_name: nextCategoryName,
+      description: effectiveDescription,
+      industry_id: nextIndustryId,
+      product_type: resolvedProductType,
+      status: newStatus,
+      is_paused: nextPaused,
+    }).catch(() => {});
+    if (typeof context.waitUntil === 'function') context.waitUntil(vecSyncTask);
     if (newStatus === 'APPROVED') {
       await evaluateDigitalWatchRules(env.DB, { productId, sellerId, limit: 50 }).catch((err) =>
         console.warn('[DigitalWatch] Product PUT evaluate warning:', err?.message || err)
@@ -1000,6 +1013,8 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     await syncAffiliatePriceAndStock(env.DB, productId, 'STATUS_CHANGE', { isDeleted: true });
     await bumpCatalogEpoch(env.DB).catch(() => {});
+    const vecDel = deleteProductVectorsAsync(env, [productId]).catch(() => {});
+    if (typeof context.waitUntil === 'function') context.waitUntil(vecDel);
 
     return new Response(
       JSON.stringify({ success: true, message: 'Đã xóa sản phẩm thành công.' }),

@@ -79,6 +79,7 @@ const SellerDealHunterManager = lazyWithRetry(() =>
 );
 const SellerPromoExtensionPanel = lazyWithRetry(() => import('./SellerPromoExtensionPanel'));
 const SellerRemoteMcpCard = lazyWithRetry(() => import('./SellerRemoteMcpCard'));
+const ZeroResultDemandCard = lazyWithRetry(() => import('../shared/ZeroResultDemandCard'));
 
 export interface SellerPortalContextSnapshot {
   loading: boolean;
@@ -2976,6 +2977,9 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
 
           <Suspense fallback={null}>
             <SellerBountyProposalsPanel getHeaders={getHeaders} products={products} />
+            <div className="mt-4">
+              <ZeroResultDemandCard audience="seller" getHeaders={getHeaders} />
+            </div>
           </Suspense>
         </div>
       )}

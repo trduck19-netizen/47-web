@@ -7127,5 +7127,16 @@
     "refundFinalAfterReveal": "Без возврата после выдачи",
     "artifactFormatLabel": "Формат артефакта",
     "artifactFormatPlaceholder": "Напр.: ZIP, PDF, Key, Token"
+  },
+  "searchDemand": {
+    "title": "Топ запросов без результатов",
+    "subtitle": "Обезличенные поисковые запросы с 0 результатов для пополнения ассортимента.",
+    "modeHybrid": "Гибрид (семантика + текст)",
+    "modeLexical": "Только текст ()",
+    "loading": "Загрузка спроса...",
+    "empty": "Запросов без результатов пока нет.",
+    "colQuery": "Запрос",
+    "colCategory": "Категория",
+    "colHits": "Запросы"
   }
 }

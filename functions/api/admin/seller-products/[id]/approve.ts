@@ -1,6 +1,7 @@
 import { verifyAdminAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
 import { bumpCatalogEpoch } from '../../../../services/cache_service';
+import { upsertProductVectorAsync } from '../../../../services/hybrid_search_service';
 
 interface Env {
   DB: D1Database;
@@ -60,6 +61,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     });
 
     await bumpCatalogEpoch(env.DB, 'admin_approve_product').catch(() => {});
+
+    const vecTask = upsertProductVectorAsync(env, {
+      id: productId,
+      seller_id: prod.seller_id,
+      name: prod.name,
+      category_name: prod.category_name,
+      description: prod.description,
+      industry_id: prod.industry_id,
+      product_type: prod.product_type,
+      status: 'APPROVED',
+      is_paused: prod.is_paused,
+    }).catch(() => {});
+    if (typeof context.waitUntil === 'function') {
+      context.waitUntil(vecTask);
+    }
 
     return new Response(
       JSON.stringify({

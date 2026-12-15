@@ -3,6 +3,7 @@ import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_
 import { enqueueScamRiskJob, reassessCrossLinkedShopsForSeller } from '../../../../services/scam_risk_service';
 import { forfeitSellerSponsoredCampaigns } from '../../../../services/sponsored_slots_service';
 import { bumpCatalogEpoch } from '../../../../services/cache_service';
+import { deleteAllSellerProductVectorsAsync } from '../../../../services/hybrid_search_service';
 
 interface Env {
   DB: D1Database;
@@ -117,6 +118,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     });
 
     await bumpCatalogEpoch(env.DB, 'admin_suspend_seller').catch(() => {});
+    const vecDelTask = deleteAllSellerProductVectorsAsync(env.DB, env, sellerId).catch(() => {});
+    if (typeof context.waitUntil === 'function') {
+      context.waitUntil(vecDelTask);
+    }
 
     return new Response(
       JSON.stringify({

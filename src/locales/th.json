@@ -7127,5 +7127,16 @@
     "refundFinalAfterReveal": "ไม่คืนหลังเปิดรหัส",
     "artifactFormatLabel": "รูปแบบไฟล์",
     "artifactFormatPlaceholder": "เช่น ZIP, PDF, Key, Token"
+  },
+  "searchDemand": {
+    "title": "คำค้นหายอดนิยมที่ยังไม่มีสินค้า",
+    "subtitle": "คำค้นหาที่ได้ 0 ผลลัพธ์ (กรองข้อมูลส่วนตัวแล้ว) ช่วยให้ร้านค้าลงขายตรงความต้องการ",
+    "modeHybrid": "ไฮบริดความหมาย + คำค้น",
+    "modeLexical": "คำค้นเท่านั้น ()",
+    "loading": "กำลังโหลดสถิติคำค้นหา...",
+    "empty": "ยังไม่มีคำค้นหาที่ได้ 0 ผลลัพธ์",
+    "colQuery": "คำค้นหา",
+    "colCategory": "หมวดหมู่",
+    "colHits": "จำนวนครั้ง"
   }
 }

@@ -7127,5 +7127,16 @@
     "refundFinalAfterReveal": "查看卡密后不可退",
     "artifactFormatLabel": "文件格式",
     "artifactFormatPlaceholder": "例: ZIP, PDF, Key, Token"
+  },
+  "searchDemand": {
+    "title": "热门零结果搜索需求",
+    "subtitle": "已脱敏的零结果买家搜索词，帮助店铺上架高需求商品。",
+    "modeHybrid": "混合语义 + 关键词",
+    "modeLexical": "纯关键词 ()",
+    "loading": "正在加载搜索需求...",
+    "empty": "暂无零结果搜索记录。",
+    "colQuery": "搜索词",
+    "colCategory": "分类",
+    "colHits": "搜索次数"
   }
 }

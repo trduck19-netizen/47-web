@@ -7127,5 +7127,16 @@
     "refundFinalAfterReveal": "Không hoàn sau khi lộ mã",
     "artifactFormatLabel": "Định dạng sản phẩm",
     "artifactFormatPlaceholder": "VD: ZIP, PDF, Key, Token"
+  },
+  "searchDemand": {
+    "title": "Top nhu cầu khách tìm chưa có hàng",
+    "subtitle": "Các từ khóa trả về 0 kết quả (đã lọc sạch thông tin cá nhân) giúp gian hàng bổ sung hàng đúng nhu cầu.",
+    "modeHybrid": "Lai Ngữ Nghĩa + Từ Khóa",
+    "modeLexical": "Chỉ Từ Khóa ()",
+    "loading": "Đang tải thống kê nhu cầu...",
+    "empty": "Chưa có truy vấn 0 kết quả nào được ghi nhận.",
+    "colQuery": "Từ khóa khách tìm",
+    "colCategory": "Ngành",
+    "colHits": "Lượt tìm"
   }
 }

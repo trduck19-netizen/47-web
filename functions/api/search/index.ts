@@ -1,8 +1,14 @@
 import { ensureSchemaUpgrades, lastSchemaTiming } from '../../services/d1_service';
 import { searchUnified, SearchQueryParams } from '../../services/search_service';
+import {
+  enhanceSearchResultsWithHybridRrf,
+  recordZeroResultSearch,
+} from '../../services/hybrid_search_service';
 
 interface Env {
   DB: D1Database;
+  AI?: any;
+  PRODUCT_VECTOR_INDEX?: any;
 }
 
 const CORS_HEADERS = {
@@ -67,7 +73,34 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     };
 
     const searchStart = Date.now();
-    const searchData = await searchUnified(env.DB, params);
+    const lexicalData = await searchUnified(env.DB, params);
+    const searchData =
+      q.trim().length >= 2 && (type === 'all' || type === 'products')
+        ? await enhanceSearchResultsWithHybridRrf({
+            db: env.DB,
+            env,
+            query: q,
+            searchData: lexicalData,
+            limit,
+            category,
+            sellerId,
+            productType,
+            minPrice,
+            maxPrice,
+          })
+        : { ...lexicalData, search_mode: 'LEXICAL_ONLY' };
+
+    const totalHits =
+      (Array.isArray(searchData?.products) ? searchData.products.length : 0) +
+      (Array.isArray(searchData?.games) ? searchData.games.length : 0);
+    if (totalHits === 0 && q.trim().length >= 2) {
+      const recPromise = recordZeroResultSearch(env.DB, q, category).catch(() => {});
+      if (typeof context.waitUntil === 'function') {
+        context.waitUntil(recPromise);
+      } else {
+        await recPromise;
+      }
+    }
     const searchMs = Date.now() - searchStart;
     const d1TotalMs = schemaMs + searchMs;
     const totalMs = Date.now() - reqStart;

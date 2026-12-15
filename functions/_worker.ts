@@ -232,6 +232,7 @@ import {
 } from './routes/seo_entity_resolvers';
 import { handleSignedDownloadRoute } from './services/r2_digital_delivery_service';
 import { handleIpCopyrightReportRoute } from './services/contract_sla_service';
+import { handleZeroResultDemandRoute } from './services/hybrid_search_service';
 
 // P1-3 (H3-8 + H4-3a): /api/health hardening — cached KV kill-switch read, D1 probe skipped while the
 // kill switch is active, healthy D1 probe memoized per isolate for 4s, and both 2000ms timers cleared.
@@ -2718,6 +2719,11 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       // 27c. IP Copyright Reports (Đợt 5.2)
       if (pathname === '/api/ip-copyright-reports') {
         return await handleIpCopyrightReportRoute(request, env as any);
+      }
+
+      // 27d. Admin Zero-Result Search Demand Stats (Đợt 5.3)
+      if (pathname === '/api/admin/search-demand') {
+        return await handleZeroResultDemandRoute(request, env as any, 'admin');
       }
 
       // Fallback for any unknown /api route

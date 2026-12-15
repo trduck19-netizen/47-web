@@ -12,6 +12,8 @@ import { StatCard } from '../components/ui/StatCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { MultiLineAnalyticsChart } from '../components/MultiLineAnalyticsChart';
 import { RecentBalanceChangesWidget } from '../components/RecentBalanceChangesWidget';
+
+const LazyZeroResultDemandCard = React.lazy(() => import('../../components/shared/ZeroResultDemandCard'));
 import { adminDataService } from '../services/adminDataService';
 import { DashboardMetrics, GameAdminRecord, WalletTransaction, GiftcodeSubmission } from '../types/adminTypes';
 import { AdminModuleTab } from '../components/AdminSidebar';
@@ -634,6 +636,19 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           onViewAll={() => onNavigate('wallet')}
         />
       </div>
+
+      {/* Đợt 5.3: Top Zero-Result Search Demand Card (React.lazy) */}
+      <React.Suspense fallback={null}>
+        <LazyZeroResultDemandCard
+          audience="admin"
+          getHeaders={() => {
+            const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+            const tok = typeof window !== 'undefined' ? localStorage.getItem('wcg_session_token') : null;
+            if (tok) headers.Authorization = `Bearer ${tok}`;
+            return headers;
+          }}
+        />
+      </React.Suspense>
     </div>
   );
 };
