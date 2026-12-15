@@ -883,6 +883,15 @@ export async function settleDirectGatewayOrders(
             .catch(() => null);
         }
       }
+      if (!reservedCode && !isManualService && !isR2File && !isRemoteMcp && co.product_id) {
+        reservedCode = await db
+          .prepare(
+            "SELECT * FROM seller_codes WHERE product_id = ? AND seller_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1"
+          )
+          .bind(originProductId || String(co.product_id), String(co.seller_id || sellerId))
+          .first<any>()
+          .catch(() => null);
+      }
 
       if (isR2File) {
         const targetProductId = originProductId || String(co.product_id || '');
@@ -1030,12 +1039,15 @@ export async function settleDirectGatewayOrders(
           // Phase 2: Call Seller Remote MCP mall_provision_item AFTER D1 CAS committed
           const expiresAtUnix =
             remoteMcpLeaseHours > 0 ? Math.floor(Date.now() / 1000) + remoteMcpLeaseHours * 3600 : null;
+          const remoteItemId = co.bundle_campaign_id
+            ? `bundle:${String(co.product_id || '0')}`
+            : String(co.product_id || '0');
           const provRes = await provisionSellerRemoteMcpItem({
             db,
             env,
             sellerId: String(co.seller_id || sellerId),
             orderId: String(co.id),
-            itemId: String(co.product_id || '0'),
+            itemId: remoteItemId,
             sku: remoteMcpSku,
             quantity: 1,
             expiresAtUnix,

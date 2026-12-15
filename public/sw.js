@@ -101,3 +101,52 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(fetch(event.request));
 });
+
+// Đợt 7.4: Web Push PWA (RFC 8291) listener with offline fallback & safe notificationclick
+self.addEventListener('push', (event) => {
+  event.waitUntil(
+    (async () => {
+      let title = 'Pine Universal Mall';
+      let body = 'You have a new update.';
+      let url = '/';
+      try {
+        if (event.data) {
+          const parsed = event.data.json();
+          if (parsed && typeof parsed.title === 'string' && parsed.title.trim()) title = parsed.title.trim().slice(0, 80);
+          if (parsed && typeof parsed.body === 'string' && parsed.body.trim()) body = parsed.body.trim().slice(0, 160);
+          if (parsed && typeof parsed.url === 'string' && parsed.url.startsWith('/')) url = parsed.url.slice(0, 120);
+        }
+      } catch {
+        try {
+          const txt = event.data ? event.data.text() : '';
+          if (txt) body = txt.slice(0, 160);
+        } catch {}
+      }
+      await self.registration.showNotification(title, {
+        body,
+        icon: '/favicon.ico',
+        badge: '/favicon.ico',
+        data: { url },
+      });
+    })()
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const rawUrl = event.notification?.data?.url;
+  const targetUrl = typeof rawUrl === 'string' && rawUrl.startsWith('/') ? rawUrl : '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if ('focus' in client) {
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
+  );
+});

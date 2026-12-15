@@ -1582,6 +1582,19 @@ CREATE TABLE product_trial_grants (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+CREATE TABLE user_push_subscriptions (
+  id TEXT PRIMARY KEY,
+  member_id TEXT NOT NULL,
+  platform TEXT NOT NULL DEFAULT 'WEB_PWA',
+  endpoint TEXT NOT NULL,
+  p256dh_b64 TEXT NOT NULL,
+  auth_b64 TEXT NOT NULL,
+  user_agent TEXT DEFAULT NULL,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  last_sent_at TEXT DEFAULT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 CREATE TABLE seller_disputes_new (
             id TEXT PRIMARY KEY,
             order_id TEXT NOT NULL,
@@ -2884,6 +2897,8 @@ CREATE INDEX idx_aaa_owner_status ON agent_action_approvals(owner_member_id, sta
 CREATE INDEX idx_aaa_seller_status ON agent_action_approvals(seller_id, status, expires_at DESC);
 CREATE UNIQUE INDEX idx_ptg_product_buyer_unique ON product_trial_grants(product_id, buyer_member_id);
 CREATE INDEX idx_ptg_seller_created ON product_trial_grants(seller_id, created_at DESC);
+CREATE UNIQUE INDEX idx_ups_member_endpoint_unique ON user_push_subscriptions(member_id, endpoint);
+CREATE INDEX idx_ups_member_active ON user_push_subscriptions(member_id, is_active);
 CREATE INDEX idx_seller_orders_bounty_id ON seller_orders(bounty_id);
 CREATE INDEX idx_seller_orders_buyer ON seller_orders(buyer_member_id, created_at);
 CREATE UNIQUE INDEX idx_buyer_bounty_proposals_seller_unique ON buyer_bounty_proposals(bounty_id, seller_id);

@@ -7168,5 +7168,17 @@
     "modeRemoteMcp": "Remote MCP 短期试用",
     "maxCallsLabel": "最大试用次数",
     "dailyQuotaLabel": "店铺每日试用配额"
+  },
+  "webPush": {
+    "title": "浏览器推送通知 (PWA)",
+    "subtitle": "实时接收订单、纠纷与 AI 审批加密推送通知 (RFC 8291)。",
+    "turnOn": "开启推送",
+    "turnOff": "关闭推送",
+    "enabledOk": "已成功开启浏览器推送通知。",
+    "disabledOk": "已关闭浏览器推送通知。",
+    "enableFailed": "开启推送通知失败，请重试。",
+    "permissionDenied": "浏览器通知权限已被拒绝。",
+    "notConfigured": "服务器尚未配置 VAPID 密钥（ 可选模式）。",
+    "unsupported": "当前浏览器不支持 PWA 推送通知。"
   }
 }

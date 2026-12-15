@@ -7168,5 +7168,17 @@
     "modeRemoteMcp": "Пробный токен Remote MCP",
     "maxCallsLabel": "Макс. попыток/загрузок",
     "dailyQuotaLabel": "Дневная квота магазина"
+  },
+  "webPush": {
+    "title": "Push-уведомления браузера (PWA)",
+    "subtitle": "Мгновенные зашифрованные уведомления о заказах, спорах и одобрениях ИИ (RFC 8291).",
+    "turnOn": "Включить Push",
+    "turnOff": "Отключить Push",
+    "enabledOk": "Push-уведомления браузера включены.",
+    "disabledOk": "Push-уведомления браузера отключены.",
+    "enableFailed": "Не удалось включить push-уведомления.",
+    "permissionDenied": "Разрешение на уведомления отклонено в браузере.",
+    "notConfigured": "Ключи VAPID не настроены на сервере ().",
+    "unsupported": "Этот браузер не поддерживает PWA Web Push."
   }
 }

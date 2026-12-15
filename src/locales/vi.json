@@ -7168,5 +7168,17 @@
     "modeRemoteMcp": "Dùng thử Remote MCP (Token ngắn hạn)",
     "maxCallsLabel": "Số lượt tải/gọi thử tối đa",
     "dailyQuotaLabel": "Hạn mức dùng thử / ngày (shop)"
+  },
+  "webPush": {
+    "title": "Thông báo đẩy trình duyệt (PWA)",
+    "subtitle": "Nhận thông báo tức thì khi đơn hàng thanh toán, khiếu nại hoặc có yêu cầu duyệt AI (mã hóa đầu cuối RFC 8291).",
+    "turnOn": "Bật thông báo",
+    "turnOff": "Tắt thông báo",
+    "enabledOk": "Đã bật thông báo đẩy trình duyệt thành công.",
+    "disabledOk": "Đã tắt thông báo đẩy trình duyệt.",
+    "enableFailed": "Không thể bật thông báo đẩy. Vui lòng thử lại.",
+    "permissionDenied": "Bạn đã từ chối quyền thông báo trên trình duyệt.",
+    "notConfigured": "Máy chủ chưa gắn cặp khóa VAPID (Chế độ  tùy chọn).",
+    "unsupported": "Trình duyệt hiện tại không hỗ trợ Web Push PWA."
   }
 }

@@ -168,6 +168,7 @@ export function resolveUserAiEndpointPolicy(pathname: string, method: string): U
     { re: /^\/api\/api-keys(\/|$)/, reason: 'Khóa API cá nhân không được truy cập API Quản trị Khóa.' },
     { re: /^\/api\/user\/ai-keys(\/|$)/, reason: 'Khóa API cá nhân không được tự tạo, sửa, bật thanh toán hoặc thu hồi khóa API.' },
     { re: /^\/api\/user\/ai-approvals(\/|$)/, reason: 'Khóa API cá nhân không được tự xem hoặc tự bấm duyệt yêu cầu Human-in-the-Loop (/api/user/ai-approvals/*).' },
+    { re: /^\/api\/user\/push-subscriptions(\/|$)/, reason: 'Quản lý đăng ký thông báo đẩy trình duyệt PWA (/api/user/push-subscriptions/*) bắt buộc dùng phiên Web.' },
     { re: /^\/api\/auth\/reset-password(\/|$)/, reason: 'Đặt lại mật khẩu bắt buộc thực hiện trực tiếp trên phiên Web.' },
     { re: /^\/api\/auth\/change-password(\/|$)/, reason: 'Đổi mật khẩu bắt buộc thực hiện trực tiếp trên phiên Web.' },
     { re: /^\/api\/auth\/change-email(\/|$)/, reason: 'Đổi email bắt buộc thực hiện trực tiếp trên phiên Web.' },

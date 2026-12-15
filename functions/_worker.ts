@@ -240,6 +240,7 @@ import {
   handleProductTrialRequestRoute,
   handleTrialPreviewDownloadRoute,
 } from './services/product_trial_service';
+import { handleUserPushSubscriptionsRoute } from './services/web_push_vapid_service';
 
 // P1-3 (H3-8 + H4-3a): /api/health hardening — cached KV kill-switch read, D1 probe skipped while the
 // kill switch is active, healthy D1 probe memoized per isolate for 4s, and both 2000ms timers cleared.
@@ -2771,6 +2772,14 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           env as any,
           decodeURIComponent(matchTrialPreview[1])
         );
+      }
+
+      // 27h. Web Push PWA Subscriptions (Đợt 7.4 — RFC 8291 + VAPID)
+      if (pathname === '/api/user/push-subscriptions/vapid-public-key') {
+        return await handleUserPushSubscriptionsRoute(request, env as any, true);
+      }
+      if (pathname === '/api/user/push-subscriptions') {
+        return await handleUserPushSubscriptionsRoute(request, env as any, false);
       }
 
       // Fallback for any unknown /api route

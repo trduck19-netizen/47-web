@@ -204,6 +204,7 @@ async function validateBundleItemsOwnership(
       .prepare(
         `SELECT sp.id, sp.seller_id, sp.status, COALESCE(sp.is_paused, 0) AS is_paused,
                 sp.deleted_at, sp.product_type, sp.fulfillment_mode,
+                sp.billing_mode, sp.billing_interval_hours,
                 COALESCE(dc.delivery_mode, 'INVENTORY') AS delivery_mode
          FROM seller_products sp
          LEFT JOIN seller_product_digital_configs dc ON dc.product_id = sp.id
@@ -231,11 +232,28 @@ async function validateBundleItemsOwnership(
     }
     const deliveryMode = String(prodRow.delivery_mode || 'INVENTORY').toUpperCase();
     const fulfillMode = String(prodRow.fulfillment_mode || 'AUTO_VAULT').toUpperCase();
-    if (deliveryMode !== 'INVENTORY' || fulfillMode === 'MANUAL_SERVICE') {
+    const billingModeUpper = String(prodRow.billing_mode || 'ONE_TIME').toUpperCase();
+    const billingHours = Number(prodRow.billing_interval_hours || 24);
+    const allowedBundleDeliveryModes = new Set(['INVENTORY', 'R2_FILE', 'REMOTE_MCP']);
+    const allowedBundleFulfillModes = new Set(['AUTO_VAULT', 'R2_FILE', 'REMOTE_MCP']);
+    if (
+      fulfillMode === 'EXTERNAL_LINK' ||
+      deliveryMode === 'EXTERNAL_LINK' ||
+      fulfillMode === 'MANUAL_SERVICE' ||
+      !allowedBundleDeliveryModes.has(deliveryMode) ||
+      !allowedBundleFulfillModes.has(fulfillMode)
+    ) {
       return {
         ok: false,
         code: 'BUNDLE_SKU_NOT_ELIGIBLE',
-        error: `Sản phẩm "${productId}" dùng chế độ giao thủ công (${deliveryMode}); đợt đầu chỉ hỗ trợ mã cấp từ kho tự động (INVENTORY).`,
+        error: `Sản phẩm "${productId}" (${deliveryMode}/${fulfillMode}) không hỗ trợ combo hàng số tự động (chỉ hỗ trợ INVENTORY, R2_FILE, REMOTE_MCP).`,
+      };
+    }
+    if (billingModeUpper !== 'ONE_TIME' && billingHours < 24) {
+      return {
+        ok: false,
+        code: 'BUNDLE_HOURLY_LEASE_FORBIDDEN',
+        error: `Sản phẩm thuê tự gia hạn dưới 24 giờ ("${productId}") không được gộp vào combo.`,
       };
     }
 
@@ -739,12 +757,19 @@ export async function createDigitalBundleQuote(
     .prepare(
       `SELECT bi.*, sp.name AS product_title, sp.price_core, sp.status AS product_status,
               COALESCE(sp.is_paused, 0) AS is_paused, sp.deleted_at,
+              sp.fulfillment_mode, sp.stock_quantity AS product_stock_qty,
+              COALESCE(dc.delivery_mode, 'INVENTORY') AS delivery_mode,
               (
                 SELECT COUNT(1) FROM seller_codes sc
                 WHERE sc.product_id = bi.product_id AND sc.seller_id = bi.seller_id AND sc.status = 'IN_STOCK' AND sc.deleted_at IS NULL
-              ) AS available_stock
+              ) AS available_stock,
+              (
+                SELECT COUNT(1) FROM seller_product_releases spr
+                WHERE spr.product_id = bi.product_id AND spr.status = 'ACTIVE'
+              ) AS r2_release_count
        FROM digital_bundle_items bi
        INNER JOIN seller_products sp ON sp.id = bi.product_id AND sp.seller_id = bi.seller_id
+       LEFT JOIN seller_product_digital_configs dc ON dc.product_id = bi.product_id
        WHERE bi.campaign_id = ? AND bi.is_active = 1`
     )
     .bind(campaignId)
@@ -779,7 +804,16 @@ export async function createDigitalBundleQuote(
         error: `Món "${allowed.product_title}" chỉ được chọn tối đa ${allowed.max_qty_per_bundle} trong combo này.`,
       };
     }
-    const availStock = Math.max(0, Number(allowed.available_stock || 0));
+    const itemDMode = String(allowed.delivery_mode || 'INVENTORY').toUpperCase();
+    const itemFMode = String(allowed.fulfillment_mode || 'AUTO_VAULT').toUpperCase();
+    const availStock =
+      itemDMode === 'R2_FILE' || itemFMode === 'R2_FILE'
+        ? Number(allowed.r2_release_count || 0) > 0
+          ? 999
+          : 0
+        : itemDMode === 'REMOTE_MCP' || itemFMode === 'REMOTE_MCP'
+          ? Math.max(0, Number(allowed.product_stock_qty || 0))
+          : Math.max(0, Number(allowed.available_stock || 0));
     const aggProductQty = totalQtyByProductId.get(sel.product_id) || sel.quantity;
     if (availStock < aggProductQty) {
       return {

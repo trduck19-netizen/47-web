@@ -7168,5 +7168,17 @@
     "modeRemoteMcp": "Remote MCP Short-Lived Trial",
     "maxCallsLabel": "Max Trial Calls / Downloads",
     "dailyQuotaLabel": "Daily Shop Trial Quota"
+  },
+  "webPush": {
+    "title": "Browser Push Notifications (PWA)",
+    "subtitle": "Receive instant encrypted alerts for orders, disputes, and AI approvals (RFC 8291).",
+    "turnOn": "Enable Push",
+    "turnOff": "Disable Push",
+    "enabledOk": "Browser push notifications enabled.",
+    "disabledOk": "Browser push notifications disabled.",
+    "enableFailed": "Failed to enable push notifications.",
+    "permissionDenied": "Notification permission was denied in browser settings.",
+    "notConfigured": "VAPID push keys are not configured on this server ( optional mode).",
+    "unsupported": "This browser does not support PWA Web Push."
   }
 }

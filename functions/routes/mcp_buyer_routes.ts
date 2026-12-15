@@ -28,6 +28,7 @@ import {
 } from '../services/contract_sla_service';
 import { evaluateBuyerOrderHitlGate } from '../services/agent_hitl_service';
 import { issueProductTrialGrant } from '../services/product_trial_service';
+import { createDigitalBundleQuote } from '../services/digital_bundle_service';
 import { getCatalogEpoch } from '../services/cache_service';
 import { convertVndToMinorUnits, getFxRates } from '../services/fx_rate_service';
 import {
@@ -187,6 +188,37 @@ export const BUYER_MCP_TOOLS: McpToolDefinition[] = [
       required: ['product_id'],
       properties: {
         product_id: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'list_digital_bundles',
+    description: 'List active multi-format digital bundle campaigns (2..10 items supporting INVENTORY, R2_FILE, REMOTE_MCP).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        seller_slug: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'create_bundle_direct_order',
+    description: 'Create a Non-Custodial direct order for a multi-format digital bundle (2..10 selected items).',
+    inputSchema: {
+      type: 'object',
+      required: ['campaign_id', 'selections'],
+      properties: {
+        campaign_id: { type: 'string' },
+        selections: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              product_id: { type: 'string' },
+              quantity: { type: 'integer', minimum: 1 },
+            },
+          },
+        },
       },
     },
   },
@@ -1121,6 +1153,114 @@ export async function handleBuyerMcpRequest(
           return toolErr(trialRes.code, trialRes.error, { http_status: trialRes.status });
         }
         return { sandbox: false, ...trialRes };
+      }
+
+      // 8. list_digital_bundles (Đợt 7.4)
+      if (toolName === 'list_digital_bundles') {
+        const slugFilter = scopedSeller ? scopedSeller.slug : String(args.seller_slug || '').trim().toLowerCase();
+        const rows = await db
+          .prepare(
+            `SELECT c.id, c.seller_id, c.title_vi, c.title_en, c.required_pick_count,
+                    c.discount_type, c.discount_value, s.slug AS seller_slug, s.name AS seller_name
+             FROM digital_bundle_campaigns c
+             INNER JOIN sellers s ON s.id = c.seller_id
+             WHERE c.status = 'ACTIVE' AND s.deleted_at IS NULL AND UPPER(s.status) IN ('ACTIVE', 'TRIAL')
+               ${slugFilter ? 'AND LOWER(s.slug) = ?' : ''}
+             ORDER BY c.updated_at DESC
+             LIMIT 25`
+          )
+          .bind(...(slugFilter ? [slugFilter] : []))
+          .all<any>()
+          .catch(() => ({ results: [] }));
+        return { sandbox, bundles: rows?.results || [] };
+      }
+
+      // 9. create_bundle_direct_order (Đợt 7.4)
+      if (toolName === 'create_bundle_direct_order') {
+        const campaignId = String(args.campaign_id || '').trim();
+        const selections = Array.isArray(args.selections) ? args.selections : [];
+        if (!campaignId || selections.length === 0) {
+          return toolErr('INVALID_BUNDLE_REQUEST', 'campaign_id and selections are required');
+        }
+        if (sandbox) {
+          return {
+            sandbox: true,
+            payment_mode: 'mock_payment',
+            parent_order_id: generateId('sbx_bpord'),
+            campaign_id: campaignId,
+            items_count: selections.length,
+            status: 'PENDING_PAYMENT',
+          };
+        }
+        const qRes = await createDigitalBundleQuote(db, {
+          campaignId,
+          buyerId: member.id,
+          selections,
+        });
+        if (!qRes.ok || !qRes.quote) {
+          return toolErr(qRes.code || 'BUNDLE_QUOTE_FAILED', qRes.error || 'Failed to quote bundle', { http_status: qRes.status });
+        }
+        const q = qRes.quote;
+        const parentOrderId = generateId('bpord');
+        const parentCode = `PB${Date.now().toString().slice(-6)}`;
+        const nowIso = new Date().toISOString();
+        const expIso = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+        const stmts: D1PreparedStatement[] = [
+          db
+            .prepare(
+              `INSERT INTO seller_parent_orders (
+                 id, parent_order_code, buyer_member_id, buyer_email, total_amount,
+                 payment_method, payment_channel, status, expires_at, created_at, updated_at
+               ) VALUES (?, ?, ?, ?, ?, 'QR_SEPAY', 'DIRECT_SEPAY', 'PENDING_PAYMENT', ?, ?, ?)`
+            )
+            .bind(parentOrderId, parentCode, member.id, member.email || null, q.total_payable_core, expIso, nowIso, nowIso),
+        ];
+        const childIds: string[] = [];
+        const lines: any[] = Array.isArray(q.items) ? q.items : [];
+        for (let i = 0; i < lines.length; i++) {
+          const ln = lines[i];
+          const childId = generateId('bsord');
+          childIds.push(childId);
+          stmts.push(
+            db
+              .prepare(
+                `INSERT INTO seller_orders (
+                   id, order_code, parent_order_id, buyer_member_id, buyer_email,
+                   seller_id, gateway_payee_seller_id, product_id, product_name, game_slug,
+                   price_core, discount_core, bundle_campaign_id, bundle_quote_id,
+                   status, payment_method, payment_channel, product_type, expires_at, created_at, updated_at
+                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'universal-digital', ?, ?, ?, ?, 'PENDING_PAYMENT', 'QR_SEPAY', 'DIRECT_SEPAY', 'digital', ?, ?, ?)`
+              )
+              .bind(
+                childId,
+                `${parentCode}-${i + 1}`,
+                parentOrderId,
+                member.id,
+                member.email || null,
+                q.seller_id,
+                q.seller_id,
+                ln.product_id,
+                ln.product_title || ln.product_id,
+                ln.final_line_core ?? ln.unit_price_core,
+                ln.discount_core ?? 0,
+                campaignId,
+                q.id,
+                expIso,
+                nowIso,
+                nowIso
+              )
+          );
+        }
+        await db.batch(stmts);
+        return {
+          sandbox: false,
+          parent_order_id: parentOrderId,
+          order_ids: childIds,
+          campaign_id: campaignId,
+          quote_id: q.id,
+          total_payable_core: q.total_payable_core,
+          status: 'PENDING_PAYMENT',
+        };
       }
 
       return toolErr('UNKNOWN_TOOL', `Unsupported tool: ${toolName}`);
