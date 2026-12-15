@@ -1,7 +1,7 @@
 {
-  "maxTotalErrors": 1312,
-  "baselineSha": "7358045f",
-  "updatedAt": "2026-12-15T17:15:20.891Z",
+  "maxTotalErrors": 1311,
+  "baselineSha": "f40447fb",
+  "updatedAt": "2026-12-15T20:46:51.162Z",
   "filesWithDebtCount": 137,
   "byFile": {
     "functions/api/admin/audit-log.ts": 1,
@@ -132,7 +132,7 @@
     "src/data/seedNews.ts": 291,
     "src/services/authService.ts": 7,
     "src/services/contentTranslationService.ts": 1,
-    "src/services/dataService.ts": 37,
+    "src/services/dataService.ts": 36,
     "src/services/gameEventService.ts": 1,
     "src/services/growthService.ts": 4,
     "src/services/marketingService.ts": 51,
