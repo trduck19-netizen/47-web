@@ -11,7 +11,7 @@ import { buildOfficialBankAliasRows, normalizeBankAliasKey } from '../data/vietq
 
 export const SCAM_RISK_CONFIG_KEY = 'wcg_scam_risk_config_v1';
 
-export type ScamIdType = 'BANK_ACCOUNT' | 'PHONE' | 'FACEBOOK' | 'TIKTOK' | 'DOMAIN' | 'EMAIL';
+export type ScamIdType = 'BANK_ACCOUNT' | 'PHONE' | 'FACEBOOK' | 'TIKTOK' | 'DOMAIN' | 'EMAIL' | 'CRYPTO_WALLET';
 export type RiskTier = 'SAFE' | 'CAUTION' | 'HIGH' | 'BLOCKED';
 
 export const ALLOWED_SCAM_ID_TYPES: readonly ScamIdType[] = [
@@ -21,6 +21,7 @@ export const ALLOWED_SCAM_ID_TYPES: readonly ScamIdType[] = [
   'TIKTOK',
   'DOMAIN',
   'EMAIL',
+  'CRYPTO_WALLET',
 ] as const;
 
 export const OFFICIAL_SCAM_SOURCE_ALLOWLIST = new Set<string>(['NCSC', 'VNEID']);
@@ -585,6 +586,10 @@ export function maskIdentifierValue(idType: ScamIdType, normalizedValue: string)
     const head = local.slice(0, 2);
     return `${head}***@${domain}`;
   }
+  if (idType === 'CRYPTO_WALLET') {
+    if (normalizedValue.length <= 10) return `${normalizedValue.slice(0, 4)}••••`;
+    return `${normalizedValue.slice(0, 6)}••••${normalizedValue.slice(-4)}`;
+  }
   if (normalizedValue.length <= 6) return `${normalizedValue.slice(0, 2)}••••`;
   return `${normalizedValue.slice(0, 3)}••••${normalizedValue.slice(-3)}`;
 }
@@ -764,6 +769,34 @@ export async function normalizeScamIdentifier(params: {
       normalizedValue: host,
       maskedValue: maskIdentifierValue(idType, host),
       bankBin: null,
+    };
+  }
+
+  if (idType === 'CRYPTO_WALLET') {
+    const cleanWallet = raw.replace(/\s+/g, '');
+    if (/^0x[a-fA-F0-9]{40}$/.test(cleanWallet)) {
+      const normalizedEvm = cleanWallet.toLowerCase();
+      return {
+        ok: true,
+        idType,
+        normalizedValue: normalizedEvm,
+        maskedValue: maskIdentifierValue(idType, normalizedEvm),
+        bankBin: null,
+      };
+    }
+    if (/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(cleanWallet)) {
+      return {
+        ok: true,
+        idType,
+        normalizedValue: cleanWallet,
+        maskedValue: maskIdentifierValue(idType, cleanWallet),
+        bankBin: null,
+      };
+    }
+    return {
+      ok: false,
+      reason: 'INVALID_FORMAT',
+      error: 'Địa chỉ ví Crypto không hợp lệ (chỉ hỗ trợ EVM 0x...40 hex hoặc Tron T...33 base58).',
     };
   }
 

@@ -63,6 +63,9 @@ const SellerSponsoredManager = lazyWithRetry(() => import('./SellerSponsoredMana
 const SellerDigitalBundlesPanel = lazyWithRetry(() =>
   import('./SellerDigitalBundlesPanel').then((m) => ({ default: m.SellerDigitalBundlesPanel }))
 );
+const SellerBountyProposalsPanel = lazyWithRetry(() =>
+  import('./SellerBountyProposalsPanel').then((m) => ({ default: m.SellerBountyProposalsPanel }))
+);
 import type { SellerPortalConfigData, SellerPortalTabId, SellerSubRole } from './sellerPortalTheme';
 import type { SellerSepayTopbarSummary } from './SellerPortalTopbar';
 
@@ -234,6 +237,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const [isCreatingKey, setIsCreatingKey] = useState<boolean>(false);
   const [generatedRawKeyData, setGeneratedRawKeyData] = useState<{ rawKey: string; name: string } | null>(null);
   const [copiedKey, setCopiedKey] = useState<boolean>(false);
+  const [copiedTrustBadge, setCopiedTrustBadge] = useState<'html' | 'md' | null>(null);
 
   // Registration Form State
   const [regName, setRegName] = useState<string>('');
@@ -773,7 +777,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         fetchProducts();
         if (selectedProductId) fetchCodes(selectedProductId);
       }
-      if (activeTab === 'orders') fetchOrders();
+      if (activeTab === 'orders') {
+        fetchOrders();
+        if (products.length === 0) fetchProducts();
+      }
       if (activeTab === 'disputes') fetchDisputes();
       if (activeTab === 'finance') fetchSellerFinance();
       if (activeTab === 'settings') fetchSubaccounts();
@@ -2944,6 +2951,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
               </table>
             </div>
           )}
+
+          <Suspense fallback={null}>
+            <SellerBountyProposalsPanel getHeaders={getHeaders} products={products} />
+          </Suspense>
         </div>
       )}
 
@@ -3402,6 +3413,81 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 setSuccessMsg(t('sellerStoreStudio.saveSuccess'));
               }}
             />
+          )}
+
+          {subRole === 'OWNER' && sellerData?.slug && (
+            <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 max-w-3xl">
+              <div className="space-y-1">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Shield className="w-5 h-5 text-emerald-600" />
+                  <span>{t('trustBadge.title')}</span>
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  {t('trustBadge.subtitle')}
+                </p>
+              </div>
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {t('trustBadge.previewLabel')}
+                </div>
+                <img
+                  src={`/stores/${encodeURIComponent(sellerData.slug)}/trust-badge.svg`}
+                  alt={sellerData.name}
+                  className="h-[76px] w-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white"
+                />
+              </div>
+              {(() => {
+                const origin = typeof window !== 'undefined' ? window.location.origin : 'https://universal-mall-shop.pages.dev';
+                const badgeUrl = `${origin}/stores/${encodeURIComponent(sellerData.slug)}/trust-badge.svg`;
+                const storeUrl = `${origin}/gian-hang/${encodeURIComponent(sellerData.slug)}`;
+                const htmlSnippet = `<a href="${storeUrl}" target="_blank" rel="noopener"><img src="${badgeUrl}" alt="${sellerData.name}" /></a>`;
+                const mdSnippet = `[![${sellerData.name}](${badgeUrl})](${storeUrl})`;
+                return (
+                  <div className="space-y-3 text-xs">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">{t('trustBadge.htmlLabel')}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(htmlSnippet).catch(() => {});
+                            setCopiedTrustBadge('html');
+                            setTimeout(() => setCopiedTrustBadge(null), 2000);
+                          }}
+                          className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Copy className="w-3 h-3" />
+                          <span>{copiedTrustBadge === 'html' ? t('trustBadge.copied') : t('trustBadge.copyHtml')}</span>
+                        </button>
+                      </div>
+                      <pre className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-[11px] overflow-x-auto text-slate-800 dark:text-slate-200">
+                        {htmlSnippet}
+                      </pre>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">{t('trustBadge.markdownLabel')}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(mdSnippet).catch(() => {});
+                            setCopiedTrustBadge('md');
+                            setTimeout(() => setCopiedTrustBadge(null), 2000);
+                          }}
+                          className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Copy className="w-3 h-3" />
+                          <span>{copiedTrustBadge === 'md' ? t('trustBadge.copied') : t('trustBadge.copyMarkdown')}</span>
+                        </button>
+                      </div>
+                      <pre className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-[11px] overflow-x-auto text-slate-800 dark:text-slate-200">
+                        {mdSnippet}
+                      </pre>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
           )}
 
           <div className="p-6 rounded-2xl bg-card border border-border space-y-4 max-w-3xl">

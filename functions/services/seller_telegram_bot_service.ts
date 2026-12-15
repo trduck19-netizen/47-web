@@ -1807,6 +1807,8 @@ export async function cancelTelegramBotPendingOrder(
 
   try {
     await db.batch(stmts);
+    const { revertExpiredBountyOrders } = await import('./buyer_bounty_service');
+    await revertExpiredBountyOrders(db, [row.order_id], nowIso).catch(() => {});
     return { ok: true, cancelled: true };
   } catch {
     return { ok: false, cancelled: false, reason: 'CONCURRENT_STATE_CHANGE' };

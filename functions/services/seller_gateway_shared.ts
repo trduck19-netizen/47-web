@@ -26,6 +26,7 @@ import {
   checkAnyProductStockDepleted,
   type WaitUntilContextLike,
 } from './cache_service';
+import { completeBountyForPaidOrders, revertExpiredBountyOrders } from './buyer_bounty_service';
 
 export async function hasOrderGatewayPayeeColumn(db: D1Database): Promise<boolean> {
   try {
@@ -698,6 +699,10 @@ export async function settleDirectGatewayOrders(
       settledProductIds.push(String(co.product_id));
     }
 
+    if (co.bounty_id) {
+      await completeBountyForPaidOrders(db, [String(co.id)], nowIso).catch(() => {});
+    }
+
     try {
       const { enrollPaidOrderIntoDailyBillingIfApplicable } = await import('./billing_service');
       await enrollPaidOrderIntoDailyBillingIfApplicable(db, co, gatewayTransId);
@@ -780,8 +785,13 @@ export async function settleDirectGatewayOrders(
 }
 
 export async function expireMatchedPendingOrders(db: D1Database, matchedOrders: any[]): Promise<void> {
+  const orderIds: string[] = [];
   for (const o of matchedOrders) {
+    if (o?.id) orderIds.push(String(o.id));
     await checkAndExpireSellerOrdersD1(db, o.id).catch(() => {});
+  }
+  if (orderIds.length > 0) {
+    await revertExpiredBountyOrders(db, orderIds, new Date().toISOString()).catch(() => {});
   }
 }
 

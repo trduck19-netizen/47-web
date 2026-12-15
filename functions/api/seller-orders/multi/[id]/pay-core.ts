@@ -18,6 +18,7 @@ import { creditOrderSponsoredAttribution, logSponsoredRoasSyncError } from '../.
 import { enforceSellerNotExpired } from '../../../../services/seller_lifecycle_service';
 import { enforceUserApiPaymentGuard, parseUserAiWalletPermissions } from '../../../../services/user_ai_api_service';
 import { checkAnyProductStockDepleted } from '../../../../services/cache_service';
+import { completeBountyForPaidOrders } from '../../../../services/buyer_bounty_service';
 
 interface Env {
   DB: D1Database;
@@ -633,6 +634,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       `)
         .bind(settledIso, JSON.stringify(Array.from(recordedIds)), settledIso, attemptRow.id, attemptOwner, attemptOwner)
         .run();
+
+      await completeBountyForPaidOrders(
+        env.DB,
+        settledChildren.map((ch: any) => String(ch?.id || '')).filter(Boolean),
+        settledIso
+      ).catch(() => {});
 
       // P2 #4: Idempotently credit verified ROAS attribution for paid child orders (1x per order_id)
       await creditOrderSponsoredAttribution({

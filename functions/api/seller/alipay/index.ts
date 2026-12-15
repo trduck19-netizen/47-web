@@ -17,6 +17,7 @@ import {
   validateAndNormalizeSpkiPublicKey,
 } from '../../../services/seller_alipay_service';
 import { activateDormantSellerClockIfNeeded, enforceSellerNotExpired } from '../../../services/seller_lifecycle_service';
+import { logAdminAudit } from '../../../services/d1_service';
 
 interface Env {
   DB: D1Database;
@@ -140,8 +141,23 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được cấu hình cổng Alipay.' }),
+        JSON.stringify({
+          success: false,
+          ...(storeAuth.code ? { code: storeAuth.code } : {}),
+          error: storeAuth.error || 'Chỉ chủ gian hàng mới được cấu hình cổng Alipay.',
+        }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
+      );
+    }
+
+    if (storeAuth.authType === 'STORE_API_KEY' && request.method !== 'GET' && request.method !== 'HEAD') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'INTERACTIVE_SESSION_REQUIRED',
+          error: 'Thay đổi cấu hình cổng Alipay bắt buộc dùng phiên đăng nhập Web tương tác.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
       );
     }
 
@@ -157,6 +173,44 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     }
 
     const sellerId = storeAuth.seller.id;
+
+    const [sellerRiskState, riskRow] = await Promise.all([
+      env.DB.prepare('SELECT fraud_banned FROM sellers WHERE id = ? LIMIT 1')
+        .bind(sellerId)
+        .first<{ fraud_banned?: number }>()
+        .catch(() => null),
+      env.DB.prepare('SELECT risk_tier FROM shop_risk_assessments WHERE seller_id = ? LIMIT 1')
+        .bind(sellerId)
+        .first<{ risk_tier?: string }>()
+        .catch(() => null),
+    ]);
+    const isFraudBanned = Number(sellerRiskState?.fraud_banned ?? (storeAuth.seller as any).fraud_banned ?? 0) === 1;
+    const riskTier = String(riskRow?.risk_tier || '').toUpperCase();
+    if (isFraudBanned || riskTier === 'BLOCKED') {
+      const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || 'cloudflare-edge';
+      await logAdminAudit(env.DB, {
+        actorName: storeAuth.member?.username || storeAuth.member?.email || storeAuth.seller.name,
+        actorEmail: storeAuth.member?.email || '',
+        action: 'SELLER_PAYOUT_RISK_BLOCKED',
+        targetId: sellerId,
+        severity: 'WARN',
+        ipAddress: clientIp,
+        details: {
+          gateway: 'ALIPAY',
+          fraud_banned: isFraudBanned ? 1 : 0,
+          risk_tier: riskTier || null,
+        },
+      });
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'SELLER_PAYOUT_RISK_BLOCKED',
+          error: 'Gian hàng đang bị chặn rủi ro hoặc khóa gian lận, không thể thay đổi cấu hình cổng Alipay.',
+          error_en: 'Seller payout gateway changes are blocked due to fraud ban or BLOCKED risk tier.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
     const expCheck = await enforceSellerNotExpired(env.DB, storeAuth.seller, env);
     if (!expCheck.allowed) {
       return new Response(
@@ -350,6 +404,16 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     if (isActive || hasValidCreds) {
       await activateDormantSellerClockIfNeeded(env.DB, sellerId, 'payment_setup').catch(() => {});
     }
+
+    await logAdminAudit(env.DB, {
+      actorName: storeAuth.member?.username || storeAuth.member?.email || storeAuth.seller.name,
+      actorEmail: storeAuth.member?.email || '',
+      action: 'SELLER_PAYOUT_GATEWAY_UPDATED',
+      targetId: sellerId,
+      severity: 'INFO',
+      ipAddress: request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || 'cloudflare-edge',
+      details: { gateway: 'ALIPAY', provider_mode: providerMode, environment, is_active: isActive },
+    });
 
     const [updatedCfg, mConfig, fxRates] = await Promise.all([
       env.DB.prepare('SELECT * FROM seller_alipay_config WHERE seller_id = ? LIMIT 1')

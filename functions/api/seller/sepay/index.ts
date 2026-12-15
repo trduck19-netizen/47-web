@@ -147,7 +147,11 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được cập nhật cấu hình SePay riêng.' }),
+        JSON.stringify({
+          success: false,
+          ...(storeAuth.code ? { code: storeAuth.code } : {}),
+          error: storeAuth.error || 'Chỉ chủ gian hàng mới được cập nhật cấu hình SePay riêng.',
+        }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
     }

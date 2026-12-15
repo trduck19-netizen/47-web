@@ -76,6 +76,32 @@ CREATE TABLE cart_items (
           updated_at TEXT NOT NULL DEFAULT (datetime('now')),
           UNIQUE(user_id, product_id, variant_id)
         );
+CREATE TABLE buyer_bounty_proposals (
+  id TEXT PRIMARY KEY,
+  bounty_id TEXT NOT NULL,
+  seller_id TEXT NOT NULL,
+  product_id TEXT NOT NULL,
+  offered_price_core INTEGER NOT NULL,
+  note_clean TEXT,
+  status TEXT NOT NULL DEFAULT 'PENDING',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE buyer_bounty_requests (
+  id TEXT PRIMARY KEY,
+  buyer_member_id TEXT NOT NULL,
+  category_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  requirements_clean TEXT NOT NULL,
+  required_format_hint TEXT,
+  budget_max_core INTEGER NOT NULL,
+  source_zero_query TEXT,
+  status TEXT NOT NULL DEFAULT 'OPEN',
+  accepted_proposal_id TEXT,
+  matched_order_id TEXT,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 CREATE TABLE categories (
     id TEXT PRIMARY KEY,
     industry_id TEXT NOT NULL,
@@ -1615,7 +1641,7 @@ CREATE TABLE seller_orders (
         expires_at TEXT,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-      , parent_order_id TEXT, payment_method TEXT DEFAULT 'CORE', sepay_transaction_id TEXT, hold_until TEXT, released_at TEXT, fee_core REAL DEFAULT 0, refund_core REAL DEFAULT 0, deleted_at TEXT, pending_manual_code INTEGER DEFAULT 0, product_type TEXT DEFAULT 'digital', supplier_seller_id TEXT DEFAULT NULL, is_affiliate_order INTEGER DEFAULT 0, affiliate_breakdown TEXT DEFAULT NULL, payment_channel TEXT DEFAULT 'CORE', shop_qr_group_code TEXT DEFAULT NULL, affiliate_wholesale_reserved_core REAL DEFAULT 0, direct_fee_core REAL DEFAULT 0, selected_variant_json TEXT DEFAULT NULL, buyer_note TEXT DEFAULT NULL, tracking_code TEXT DEFAULT NULL, shipping_carrier TEXT DEFAULT NULL, fulfillment_note TEXT DEFAULT NULL, shipping_address TEXT DEFAULT NULL, voucher_code TEXT DEFAULT NULL, discount_core INTEGER NOT NULL DEFAULT 0, platform_voucher_code TEXT DEFAULT NULL, platform_discount_core INTEGER NOT NULL DEFAULT 0, gateway_fee_core INTEGER NOT NULL DEFAULT 0, gateway_trans_id TEXT DEFAULT NULL, bundle_campaign_id TEXT DEFAULT NULL, bundle_quote_id TEXT DEFAULT NULL, gateway_payee_seller_id TEXT DEFAULT NULL, affiliate_settlement_mode TEXT DEFAULT NULL, affiliate_credit_reserved_vnd INTEGER NOT NULL DEFAULT 0, affiliate_partnership_id TEXT DEFAULT NULL);
+      , parent_order_id TEXT, payment_method TEXT DEFAULT 'CORE', sepay_transaction_id TEXT, hold_until TEXT, released_at TEXT, fee_core REAL DEFAULT 0, refund_core REAL DEFAULT 0, deleted_at TEXT, pending_manual_code INTEGER DEFAULT 0, product_type TEXT DEFAULT 'digital', supplier_seller_id TEXT DEFAULT NULL, is_affiliate_order INTEGER DEFAULT 0, affiliate_breakdown TEXT DEFAULT NULL, payment_channel TEXT DEFAULT 'CORE', shop_qr_group_code TEXT DEFAULT NULL, affiliate_wholesale_reserved_core REAL DEFAULT 0, direct_fee_core REAL DEFAULT 0, selected_variant_json TEXT DEFAULT NULL, buyer_note TEXT DEFAULT NULL, tracking_code TEXT DEFAULT NULL, shipping_carrier TEXT DEFAULT NULL, fulfillment_note TEXT DEFAULT NULL, shipping_address TEXT DEFAULT NULL, voucher_code TEXT DEFAULT NULL, discount_core INTEGER NOT NULL DEFAULT 0, platform_voucher_code TEXT DEFAULT NULL, platform_discount_core INTEGER NOT NULL DEFAULT 0, gateway_fee_core INTEGER NOT NULL DEFAULT 0, gateway_trans_id TEXT DEFAULT NULL, bundle_campaign_id TEXT DEFAULT NULL, bundle_quote_id TEXT DEFAULT NULL, gateway_payee_seller_id TEXT DEFAULT NULL, affiliate_settlement_mode TEXT DEFAULT NULL, affiliate_credit_reserved_vnd INTEGER NOT NULL DEFAULT 0, affiliate_partnership_id TEXT DEFAULT NULL, bounty_id TEXT DEFAULT NULL, bounty_proposal_id TEXT DEFAULT NULL);
 CREATE TABLE seller_parent_orders (
         id TEXT PRIMARY KEY,
         parent_order_code TEXT UNIQUE,
@@ -2688,7 +2714,11 @@ CREATE INDEX idx_seller_ledger_order ON seller_ledger(order_id);
 CREATE INDEX idx_seller_ledger_seller ON seller_ledger(seller_id, created_at);
 CREATE INDEX idx_seller_ledger_type ON seller_ledger(type, created_at);
 CREATE INDEX idx_seller_media_seller_hash ON seller_media_assets(seller_id, sha256_hash);
+CREATE INDEX idx_seller_orders_bounty_id ON seller_orders(bounty_id);
 CREATE INDEX idx_seller_orders_buyer ON seller_orders(buyer_member_id, created_at);
+CREATE UNIQUE INDEX idx_buyer_bounty_proposals_seller_unique ON buyer_bounty_proposals(bounty_id, seller_id);
+CREATE INDEX idx_buyer_bounty_requests_status_cat ON buyer_bounty_requests(status, category_id, created_at DESC);
+CREATE INDEX idx_buyer_bounty_requests_buyer ON buyer_bounty_requests(buyer_member_id, status);
 CREATE INDEX idx_seller_orders_code ON seller_orders(order_code);
 CREATE INDEX idx_seller_orders_deleted_created ON seller_orders(deleted_at, created_at DESC);
 CREATE INDEX idx_seller_orders_hold ON seller_orders(status, hold_until);

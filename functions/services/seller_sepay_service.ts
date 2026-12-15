@@ -22,6 +22,7 @@ import {
   checkAnyProductStockDepleted,
   type WaitUntilContextLike,
 } from './cache_service';
+import { completeBountyForPaidOrders } from './buyer_bounty_service';
 
 export class SellerSepayConfigError extends Error {
   code: string;
@@ -1160,6 +1161,11 @@ export async function settleDirectSepayTransfer(
         logSponsoredRoasSyncError(db, { operation: 'credit', source: 'seller_sepay_service', orderId: String(po.id), parentOrderId }, err)
       );
     }
+    await completeBountyForPaidOrders(
+      db,
+      pendingOrders.map((po) => String(po.id)),
+      nowIso
+    ).catch(() => {});
   } catch (error: any) {
     const settled = await findExistingTx();
     if (settled && terminalStatuses.includes(settled.status)) return duplicateResult();

@@ -105,6 +105,8 @@ import {
 } from './services/d1_billing_guard_service';
 import { enforceEdgeRateLimit } from './services/edge_rate_limit_service';
 import { resolveEdgeGeoLanguageRedirect } from './services/geo_language_service';
+import { handleTrustBadgeRequest } from './routes/trust_badge_routes';
+import { handleBountyRoutes } from './routes/bounty_routes';
 
 // Marketplace Phase 2 Pinned Admin Trust
 import * as adminTrustApi from './api/admin/trust';
@@ -2678,6 +2680,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       const customerExpRes = await handleCustomerExperienceRoutes(routeCtx);
       if (customerExpRes) return customerExpRes;
 
+      // Buyer Bounty Board (/api/bounties, /api/bounties/*)
+      const bountyRes = await handleBountyRoutes(request, env as any, pathname);
+      if (bountyRes) return bountyRes;
+
       // Fallback for any unknown /api route
       if (pathname.startsWith('/api')) {
         return new Response(
@@ -2714,6 +2720,12 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       // Dynamic Server-Side Sitemap (XML) with real-time lastmod calculation
       if ((pathname === '/sitemap.xml' || pathname === '/sitemap') && (request.method === 'GET' || request.method === 'HEAD')) {
         return await handleDynamicSitemap(request, env, ctx, getStaticPolicySitemapEntries);
+      }
+
+      // Dynamic Storefront SVG Trust Badge (/stores/:slug/trust-badge.svg)
+      const trustBadgeRes = await handleTrustBadgeRequest(request, env as any, pathname);
+      if (trustBadgeRes) {
+        return trustBadgeRes;
       }
 
       // Edge IP Geo-Detection & Cookie Preference Redirect BEFORE cfCache.match (never cached in cfCache)

@@ -229,7 +229,7 @@ async function runTests() {
   await check('2. bank_alias_map >= 300 aliases & normalizers + hash determinism', async () => {
     const cnt = await db.prepare('SELECT COUNT(*) as c FROM bank_alias_map').first<{ c: number }>();
     assert.ok(Number(cnt?.c || 0) >= 300);
-    assert.deepEqual(ALLOWED_SCAM_ID_TYPES, ['BANK_ACCOUNT', 'PHONE', 'FACEBOOK', 'TIKTOK', 'DOMAIN', 'EMAIL']);
+    assert.deepEqual(ALLOWED_SCAM_ID_TYPES, ['BANK_ACCOUNT', 'PHONE', 'FACEBOOK', 'TIKTOK', 'DOMAIN', 'EMAIL', 'CRYPTO_WALLET']);
 
     const b1 = await normalizeScamIdentifier({ db, idType: 'BANK_ACCOUNT', rawValue: '999-000-111', bankName: 'VCB' });
     assert.ok(b1.ok && b1.normalizedValue === '970436:999000111');

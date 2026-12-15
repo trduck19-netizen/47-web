@@ -27,6 +27,12 @@ import {
 import { resolveServerEnforcedShippingFee } from '../../services/shipping_carrier_service';
 import { enforceSellerNotExpired } from '../../services/seller_lifecycle_service';
 import { enforceUserApiPaymentGuard, parseUserAiWalletPermissions } from '../../services/user_ai_api_service';
+import {
+  BountyQuotePayload,
+  completeBountyForPaidOrders,
+  ensureBountySchema,
+  verifyBountyQuoteToken,
+} from '../../services/buyer_bounty_service';
 
 interface Env {
   DB: D1Database;
@@ -73,6 +79,46 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const buyer = auth.member;
     const body = (await request.json().catch(() => ({}))) as any;
     const { product_id } = body;
+    const bountyQuoteToken = String(body?.bounty_quote_token || '').trim();
+    const reqQty = body?.quantity !== undefined ? Math.floor(Number(body.quantity)) : 1;
+
+    let validatedBounty: BountyQuotePayload | null = null;
+    if (bountyQuoteToken) {
+      await ensureBountySchema(env.DB);
+      const bVal = await verifyBountyQuoteToken(bountyQuoteToken, env, String(buyer.id));
+      if (!bVal.ok || !bVal.data) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: bVal.code || 'BOUNTY_QUOTE_INVALID',
+            error: bVal.error || 'Mã báo giá Bounty không hợp lệ.',
+            ...(bVal.error_en ? { error_en: bVal.error_en } : {}),
+          }),
+          { status: bVal.status || 400, headers: CORS_HEADERS }
+        );
+      }
+      if (reqQty !== 1 || (Array.isArray(body?.items) && body.items.length !== 1)) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'BOUNTY_SINGLE_ITEM_ONLY',
+            error: 'Đơn hàng Bounty chỉ cho phép thanh toán đúng 1 sản phẩm với số lượng 1.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      if (String(product_id || '').trim() !== bVal.data.product_id) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'BOUNTY_PRODUCT_MISMATCH',
+            error: 'Sản phẩm không khớp với lời chào hàng Bounty đã chọn.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      validatedBounty = bVal.data;
+    }
 
     if (!product_id) {
       return new Response(
@@ -358,8 +404,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     // Xác thực phân loại biến thể (nếu sản phẩm có variants_json)
     let selectedVariantObj: any = null;
-    let unitPriceCore =
-      isAffiliate && Number.isFinite(Number((product as any).__liveAffiliateSellingPrice))
+    let unitPriceCore = validatedBounty
+      ? Number(validatedBounty.offered_price_core)
+      : isAffiliate && Number.isFinite(Number((product as any).__liveAffiliateSellingPrice))
         ? Number((product as any).__liveAffiliateSellingPrice)
         : Number(product.price_core) || 0;
     if (!isAffiliate && product.variants_json) {
@@ -840,58 +887,114 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       ),
 
       // Thêm đơn hàng trạng thái PROCESSING (vật lý) hoặc PAID (hàng số) trong 168h giữ tiền
-      env.DB.prepare(`
-        INSERT INTO seller_orders (
-          id, order_code, buyer_member_id, buyer_name, buyer_email,
-          seller_id, product_id, product_name, game_slug, code_id,
-          delivered_code, price_core, discount_core, voucher_code,
-          payment_method, product_type, hold_until,
-          selected_variant_json, buyer_note,
-          status, supplier_seller_id, is_affiliate_order, affiliate_breakdown,
-          created_at, updated_at,
-          platform_voucher_code, platform_discount_core,
-          shipping_address, shipping_carrier, fulfillment_note
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CORE', ?, ?, ?, ?, '${isPhysical ? 'PROCESSING' : 'PAID'}', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).bind(
-        orderId,
-        orderCode,
-        buyer.id,
-        isPhysical ? reqShipName : (buyer.username || buyer.email),
-        buyer.email,
-        product.seller_id,
-        product.id,
-        selectedVariantObj ? `${product.name} (${selectedVariantObj.name})` : product.name,
-        product.game_slug,
-        availableCode ? availableCode.id : null,
-        plainDeliveredCode,
-        priceCore,
-        discountCore,
-        appliedVoucher ? appliedVoucher.code : null,
-        isPhysical ? 'physical' : 'digital',
-        holdUntil,
-        isPhysical
-          ? JSON.stringify({
-              ...(selectedVariantObj && typeof selectedVariantObj === 'object' ? selectedVariantObj : {}),
-              variant_id: selectedVariantObj?.id,
-              variant_name: selectedVariantObj?.name,
-              shipping_fee: resolvedShippingFee,
-              recipient_name: reqShipName,
-              recipient_phone: reqShipPhone,
-              shipping_note: reqShipNote || undefined,
-            })
-          : (selectedVariantObj ? JSON.stringify(selectedVariantObj) : null),
-        buyerNoteClean,
-        supplierSellerId,
-        isAffiliate ? 1 : 0,
-        affiliateBreakdownJson,
-        nowIso,
-        nowIso,
-        appliedPlatformVoucher ? appliedPlatformVoucher.code : null,
-        platformDiscountCore,
-        isPhysical ? reqShipAddress : null,
-        isPhysical ? normalizedShippingCarrier : null,
-        isPhysical ? (reqShipNote || null) : null
-      )
+      validatedBounty
+        ? env.DB.prepare(`
+            INSERT INTO seller_orders (
+              id, order_code, buyer_member_id, buyer_name, buyer_email,
+              seller_id, product_id, product_name, game_slug, code_id,
+              delivered_code, price_core, discount_core, voucher_code,
+              payment_method, product_type, hold_until,
+              selected_variant_json, buyer_note,
+              status, supplier_seller_id, is_affiliate_order, affiliate_breakdown,
+              created_at, updated_at,
+              platform_voucher_code, platform_discount_core,
+              bounty_id, bounty_proposal_id,
+              shipping_address, shipping_carrier, fulfillment_note
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CORE', ?, ?, ?, ?, '${isPhysical ? 'PROCESSING' : 'PAID'}', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).bind(
+            orderId,
+            orderCode,
+            buyer.id,
+            isPhysical ? reqShipName : (buyer.username || buyer.email),
+            buyer.email,
+            product.seller_id,
+            product.id,
+            selectedVariantObj ? `${product.name} (${selectedVariantObj.name})` : product.name,
+            product.game_slug,
+            availableCode ? availableCode.id : null,
+            plainDeliveredCode,
+            priceCore,
+            discountCore,
+            appliedVoucher ? appliedVoucher.code : null,
+            isPhysical ? 'physical' : 'digital',
+            holdUntil,
+            isPhysical
+              ? JSON.stringify({
+                  ...(selectedVariantObj && typeof selectedVariantObj === 'object' ? selectedVariantObj : {}),
+                  variant_id: selectedVariantObj?.id,
+                  variant_name: selectedVariantObj?.name,
+                  shipping_fee: resolvedShippingFee,
+                  recipient_name: reqShipName,
+                  recipient_phone: reqShipPhone,
+                  shipping_note: reqShipNote || undefined,
+                })
+              : (selectedVariantObj ? JSON.stringify(selectedVariantObj) : null),
+            buyerNoteClean,
+            supplierSellerId,
+            isAffiliate ? 1 : 0,
+            affiliateBreakdownJson,
+            nowIso,
+            nowIso,
+            appliedPlatformVoucher ? appliedPlatformVoucher.code : null,
+            platformDiscountCore,
+            validatedBounty.bounty_id,
+            validatedBounty.proposal_id,
+            isPhysical ? reqShipAddress : null,
+            isPhysical ? normalizedShippingCarrier : null,
+            isPhysical ? (reqShipNote || null) : null
+          )
+        : env.DB.prepare(`
+            INSERT INTO seller_orders (
+              id, order_code, buyer_member_id, buyer_name, buyer_email,
+              seller_id, product_id, product_name, game_slug, code_id,
+              delivered_code, price_core, discount_core, voucher_code,
+              payment_method, product_type, hold_until,
+              selected_variant_json, buyer_note,
+              status, supplier_seller_id, is_affiliate_order, affiliate_breakdown,
+              created_at, updated_at,
+              platform_voucher_code, platform_discount_core,
+              shipping_address, shipping_carrier, fulfillment_note
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CORE', ?, ?, ?, ?, '${isPhysical ? 'PROCESSING' : 'PAID'}', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).bind(
+            orderId,
+            orderCode,
+            buyer.id,
+            isPhysical ? reqShipName : (buyer.username || buyer.email),
+            buyer.email,
+            product.seller_id,
+            product.id,
+            selectedVariantObj ? `${product.name} (${selectedVariantObj.name})` : product.name,
+            product.game_slug,
+            availableCode ? availableCode.id : null,
+            plainDeliveredCode,
+            priceCore,
+            discountCore,
+            appliedVoucher ? appliedVoucher.code : null,
+            isPhysical ? 'physical' : 'digital',
+            holdUntil,
+            isPhysical
+              ? JSON.stringify({
+                  ...(selectedVariantObj && typeof selectedVariantObj === 'object' ? selectedVariantObj : {}),
+                  variant_id: selectedVariantObj?.id,
+                  variant_name: selectedVariantObj?.name,
+                  shipping_fee: resolvedShippingFee,
+                  recipient_name: reqShipName,
+                  recipient_phone: reqShipPhone,
+                  shipping_note: reqShipNote || undefined,
+                })
+              : (selectedVariantObj ? JSON.stringify(selectedVariantObj) : null),
+            buyerNoteClean,
+            supplierSellerId,
+            isAffiliate ? 1 : 0,
+            affiliateBreakdownJson,
+            nowIso,
+            nowIso,
+            appliedPlatformVoucher ? appliedPlatformVoucher.code : null,
+            platformDiscountCore,
+            isPhysical ? reqShipAddress : null,
+            isPhysical ? normalizedShippingCarrier : null,
+            isPhysical ? (reqShipNote || null) : null
+          )
     );
 
     const riskAckStatements = buildOrderRiskAckStatements({
@@ -906,11 +1009,51 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       finalizeStatements.push(...riskAckStatements);
     }
 
+    if (validatedBounty) {
+      finalizeStatements.push(
+        env.DB.prepare(`
+          UPDATE buyer_bounty_requests
+          SET status = 'MATCHED',
+              accepted_proposal_id = ?,
+              matched_order_id = ?,
+              updated_at = ?
+          WHERE id = ?
+            AND buyer_member_id = ?
+            AND status = 'OPEN'
+            AND expires_at > ?
+        `).bind(
+          validatedBounty.proposal_id,
+          orderId,
+          nowIso,
+          validatedBounty.bounty_id,
+          buyer.id,
+          nowIso
+        ),
+        env.DB.prepare(`
+          SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_bounty_invariant') END
+        `)
+      );
+    }
+
     try {
       await env.DB.batch(finalizeStatements);
     } catch (finalizeErr: any) {
       await rollbackAllOnVoucherRace();
+      if (validatedBounty && /malformed JSON|bad_bounty_invariant/i.test(String(finalizeErr?.message || ''))) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'BOUNTY_ALREADY_MATCHED',
+            error: 'Yêu cầu săn hàng Bounty vừa được khớp đơn khác hoặc đã hết hạn.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
       throw finalizeErr;
+    }
+
+    if (validatedBounty) {
+      await completeBountyForPaidOrders(env.DB, [orderId], nowIso).catch(() => {});
     }
 
     if (appliedPlatformVoucher?.id && platformDiscountCore > 0) {

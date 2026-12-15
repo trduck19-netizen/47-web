@@ -62,6 +62,7 @@ export interface StoreAuthResult {
   keyName?: string;
   scope?: string;
   role?: 'OWNER' | 'MANAGE_STOCK' | 'VIEW_ORDERS' | 'FULL';
+  code?: string;
   error?: string;
   status?: number;
 }
@@ -199,6 +200,27 @@ export async function verifyStoreApiAccess(
         authorized: false,
         status: 403,
         error: 'Từ chối truy cập: Khóa API không khớp với slug của gian hàng được yêu cầu.',
+      };
+    }
+
+    // Interactive-session-only guard: wcg_sk_* (even scope='FULL') cannot mutate payout gateways, webhooks, MCP endpoint, or manage/read API keys
+    const isInteractiveOnlyPath =
+      /\/api\/seller\/(sepay|crypto|momo|alipay|webhooks|mcp-endpoint|rotate-key|api-keys)(\/|$)/i.test(pathname) ||
+      /\/rotate-key(\/|$)/i.test(pathname);
+    const isApiKeysOrRotateRead =
+      /\/api\/seller\/(api-keys|rotate-key)(\/|$)/i.test(pathname) ||
+      /\/rotate-key(\/|$)/i.test(pathname);
+
+    if (
+      isInteractiveOnlyPath &&
+      ((method !== 'GET' && method !== 'HEAD') || isApiKeysOrRotateRead)
+    ) {
+      await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
+      return {
+        authorized: false,
+        status: 403,
+        code: 'INTERACTIVE_SESSION_REQUIRED',
+        error: 'Cấu hình cổng thanh toán, webhook hoặc quản lý khóa API bắt buộc dùng phiên đăng nhập Web tương tác (INTERACTIVE_SESSION_REQUIRED).',
       };
     }
 
@@ -562,7 +584,8 @@ export async function verifyStoreApiAccess(
         pLower.startsWith('/api/seller/subaccounts') ||
         pLower.includes('/rotate-key') ||
         pLower.includes('/test-connection') ||
-        (methodUpper !== 'GET' && /^\/api\/seller\/(sepay|momo)\/?$/.test(pLower))
+        /^\/api\/bounties\/[^/]+\/proposals(\/|$)/.test(pLower) ||
+        (methodUpper !== 'GET' && methodUpper !== 'HEAD' && /^\/api\/seller\/(sepay|momo|crypto|alipay)\/?$/.test(pLower))
       ) {
         return {
           authorized: false,
