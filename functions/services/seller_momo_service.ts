@@ -536,6 +536,7 @@ export async function processMomoIpnWebhook(params: {
   cfg: SellerMomoConfigRow;
   payload: Record<string, any>;
   rawBodyText: string;
+  ctx?: { waitUntil?: (promise: Promise<any>) => void } | null;
 }): Promise<{
   status:
     | 'COMPLETED'
@@ -835,6 +836,7 @@ export async function processMomoIpnWebhook(params: {
     parentOrderId,
     gatewayFeeVnd,
     actorTag: 'direct_momo_affiliate',
+    ctx: params.ctx,
   });
 
   if (outcome.settledCount === 0 && !outcome.anyManualCode) {

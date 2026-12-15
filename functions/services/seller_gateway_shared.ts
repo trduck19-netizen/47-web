@@ -20,6 +20,12 @@ import {
   maskSecretPrefix,
   timingSafeEqualStr,
 } from './seller_sepay_service';
+import {
+  ORDER_EPOCH_COALESCE_WINDOW_MS,
+  bumpCatalogEpochCoalesced,
+  checkAnyProductStockDepleted,
+  type WaitUntilContextLike,
+} from './cache_service';
 
 export async function hasOrderGatewayPayeeColumn(db: D1Database): Promise<boolean> {
   try {
@@ -312,12 +318,14 @@ export interface DirectGatewaySettlementInput {
   parentOrderId: string | null;
   gatewayFeeVnd: number;
   actorTag: string;
+  ctx?: WaitUntilContextLike | null;
 }
 
 export interface DirectGatewaySettlementOutcome {
   deliveredCodes: Array<{ orderId: string; orderCode: string; deliveredCode: string | null; productType: string }>;
   anyManualCode: boolean;
   settledCount: number;
+  stockDepleted?: boolean;
 }
 
 function buildDirectAffiliateHoldStmts(
@@ -389,6 +397,7 @@ export async function settleDirectGatewayOrders(
     parentOrderId,
     gatewayFeeVnd,
     actorTag,
+    ctx,
   } = input;
 
   const nowIso = new Date().toISOString();
@@ -396,6 +405,7 @@ export async function settleDirectGatewayOrders(
   const walletEnabled = walletGate.enabled === true;
   const totalOrderAmount = pendingOrders.reduce((s, o) => s + Math.max(0, Number(o.price_core || 0)), 0);
   const deliveredCodes: Array<{ orderId: string; orderCode: string; deliveredCode: string | null; productType: string }> = [];
+  const settledProductIds: string[] = [];
   let anyManualCode = false;
   let settledCount = 0;
 
@@ -684,6 +694,10 @@ export async function settleDirectGatewayOrders(
       continue;
     }
 
+    if (co.product_id) {
+      settledProductIds.push(String(co.product_id));
+    }
+
     try {
       const { enrollPaidOrderIntoDailyBillingIfApplicable } = await import('./billing_service');
       await enrollPaidOrderIntoDailyBillingIfApplicable(db, co, gatewayTransId);
@@ -742,6 +756,7 @@ export async function settleDirectGatewayOrders(
       .catch(() => {});
   }
 
+  let stockDepleted = false;
   if (settledCount > 0 || anyManualCode) {
     try {
       const { notifySellerTelegramBotOrderSettled } = await import('./seller_telegram_bot_service');
@@ -752,9 +767,16 @@ export async function settleDirectGatewayOrders(
         paymentChannel,
       });
     } catch {}
+
+    stockDepleted = await checkAnyProductStockDepleted(db, settledProductIds);
+    await bumpCatalogEpochCoalesced(db, `direct_gateway_settle:${paymentChannel}`, {
+      cooldownMs: ORDER_EPOCH_COALESCE_WINDOW_MS,
+      forceImmediate: stockDepleted,
+      ctx,
+    }).catch(() => {});
   }
 
-  return { deliveredCodes, anyManualCode, settledCount };
+  return { deliveredCodes, anyManualCode, settledCount, stockDepleted };
 }
 
 export async function expireMatchedPendingOrders(db: D1Database, matchedOrders: any[]): Promise<void> {
@@ -1075,6 +1097,11 @@ export async function resolveDirectGatewayExceptionTransaction(
         .bind(tx.id, sellerId, order.id, order.id, sellerId)
     );
     await runGuardedBatch(physicalStmts);
+    const depletedPhysical = await checkAnyProductStockDepleted(db, order.product_id ? [String(order.product_id)] : []);
+    await bumpCatalogEpochCoalesced(db, `direct_gateway_resolve:${paymentChannel}`, {
+      cooldownMs: ORDER_EPOCH_COALESCE_WINDOW_MS,
+      forceImmediate: depletedPhysical,
+    }).catch(() => {});
     return {
       success: true,
       status: 'RESOLVED_DELIVERED',
@@ -1276,6 +1303,11 @@ export async function resolveDirectGatewayExceptionTransaction(
   );
 
   await runGuardedBatch(digitalStmts);
+  const depletedDigital = await checkAnyProductStockDepleted(db, order.product_id ? [String(order.product_id)] : []);
+  await bumpCatalogEpochCoalesced(db, `direct_gateway_resolve:${paymentChannel}`, {
+    cooldownMs: ORDER_EPOCH_COALESCE_WINDOW_MS,
+    forceImmediate: depletedDigital,
+  }).catch(() => {});
   return {
     success: true,
     status: 'RESOLVED_DELIVERED',

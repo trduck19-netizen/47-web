@@ -196,6 +196,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       parsedJson: verifyRes.parsedJson,
       parsedForm: verifyRes.parsedForm,
       rawBodyText,
+      ctx: context,
     });
 
     if (mode === 'ALIPAY_CN') {

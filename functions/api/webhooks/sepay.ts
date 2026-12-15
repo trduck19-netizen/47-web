@@ -18,6 +18,11 @@ import {
   recordRateLimitedAuthFailure,
 } from '../../services/security_utils';
 import { isDummySepayApiKey } from '../admin/sepay/config';
+import {
+  ORDER_EPOCH_COALESCE_WINDOW_MS,
+  bumpCatalogEpochCoalesced,
+  checkAnyProductStockDepleted,
+} from '../../services/cache_service';
 
 interface Env {
   DB: D1Database;
@@ -446,6 +451,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             await broadcastRealDepositToHub(env, buyer, amount, amount);
           }
 
+          const nextAvailCode = matchedOrder.product_id
+            ? await env.DB
+                .prepare("SELECT 1 as ok FROM inventory_codes WHERE product_id = ? AND status = 'AVAILABLE' LIMIT 1")
+                .bind(matchedOrder.product_id)
+                .first<any>()
+                .catch(() => ({ ok: 1 }))
+            : { ok: 1 };
+          await bumpCatalogEpochCoalesced(env.DB, 'sepay_platform_qr_order', {
+            cooldownMs: ORDER_EPOCH_COALESCE_WINDOW_MS,
+            forceImmediate: !nextAvailCode,
+            ctx: context,
+          }).catch(() => {});
+
           return new Response(
             JSON.stringify({
               success: true,
@@ -704,6 +722,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             `Đơn sàn ${orderCode} đã thanh toán thành công nhưng thiếu MARKETPLACE_CODE_KEY để giải mã. Quản trị cần giao mã thủ công.`
           ).run().catch(() => {});
 
+          const manualDepleted = await checkAnyProductStockDepleted(
+            env.DB,
+            matchedSellerOrder.product_id ? [String(matchedSellerOrder.product_id)] : []
+          );
+          await bumpCatalogEpochCoalesced(env.DB, 'sepay_platform_seller_manual_order', {
+            cooldownMs: ORDER_EPOCH_COALESCE_WINDOW_MS,
+            forceImmediate: manualDepleted,
+            ctx: context,
+          }).catch(() => {});
+
           return new Response(
             JSON.stringify({
               success: true,
@@ -877,6 +905,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         if (buyer) {
           await broadcastRealDepositToHub(env, buyer, amount, requiredAmount);
         }
+
+        const sellerDepleted = await checkAnyProductStockDepleted(
+          env.DB,
+          matchedSellerOrder.product_id ? [String(matchedSellerOrder.product_id)] : []
+        );
+        await bumpCatalogEpochCoalesced(env.DB, 'sepay_platform_seller_order', {
+          cooldownMs: ORDER_EPOCH_COALESCE_WINDOW_MS,
+          forceImmediate: sellerDepleted,
+          ctx: context,
+        }).catch(() => {});
 
         return new Response(
           JSON.stringify({

@@ -221,6 +221,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       cfg,
       payload,
       rawBodyText,
+      ctx: context,
     });
 
     return new Response(

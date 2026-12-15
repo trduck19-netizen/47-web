@@ -25,6 +25,11 @@ export function resolveCanonicalDbKey(db?: unknown): object | null {
   return sessionToParentDb.get(db as object) || (db as object);
 }
 
+export function resolvePrimaryDb(db?: D1Database | null): D1Database | null {
+  if (!db || typeof db !== 'object') return null;
+  return (sessionToParentDb.get(db as object) as D1Database | undefined) || db;
+}
+
 export function isReadReplicaSessionAvailable(db?: unknown): boolean {
   return Boolean(db && typeof (db as any).withSession === 'function');
 }

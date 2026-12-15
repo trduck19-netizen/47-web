@@ -9,16 +9,46 @@
  * 4. Local PoP Edge Cache Invalidation (`caches.default.delete`) & optional Global Zone Purge.
  */
 
-import { resolveCanonicalDbKey } from './d1_read_replica_service';
+import { resolveCanonicalDbKey, resolvePrimaryDb } from './d1_read_replica_service';
 
 export const CATALOG_EPOCH_SETTING_KEY = 'wcg_catalog_epoch_v1';
 export const CATALOG_EPOCH_MICRO_TTL_MS = 3_000;
 export const ORDER_EPOCH_COALESCE_WINDOW_MS = 15_000;
 
+export interface WaitUntilContextLike {
+  waitUntil?: (promise: Promise<any>) => void;
+}
+
+interface OrderEpochCoalesceState {
+  lastBumpAt: number;
+  lastEpoch: string;
+  cooldownMs: number;
+  pendingDirty: boolean;
+  trailingTimerActive: boolean;
+  timerGeneration: number;
+  activeTimerCancel: (() => void) | null;
+  inFlightFlush: Promise<string> | null;
+  lastReason?: string;
+}
+
 const bumpedRequests = new WeakSet<Request>();
+const activeTrailingStates = new Set<OrderEpochCoalesceState>();
 let epochMicroCacheByDb = new WeakMap<object, { epoch: string; cachedAt: number }>();
 let inFlightEpochByDb = new WeakMap<object, Promise<string>>();
-let orderEpochCoalesceByDb = new WeakMap<object, { lastBumpAt: number; lastEpoch: string }>();
+let orderEpochCoalesceByDb = new WeakMap<object, OrderEpochCoalesceState>();
+
+function clearTrailingTimer(state?: OrderEpochCoalesceState | null): void {
+  if (!state) return;
+  const cancel = state.activeTimerCancel;
+  state.activeTimerCancel = null;
+  state.trailingTimerActive = false;
+  activeTrailingStates.delete(state);
+  if (typeof cancel === 'function') {
+    try {
+      cancel();
+    } catch {}
+  }
+}
 
 export function resetCatalogEpochMicroCacheForTests(db?: object | null): void {
   const key = resolveCanonicalDbKey(db);
@@ -34,8 +64,12 @@ export function resetCatalogEpochMicroCacheForTests(db?: object | null): void {
 export function resetOrderEpochCoalesceStateForTests(db?: object | null): void {
   const key = resolveCanonicalDbKey(db);
   if (key) {
+    clearTrailingTimer(orderEpochCoalesceByDb.get(key));
     orderEpochCoalesceByDb.delete(key);
   } else {
+    for (const st of Array.from(activeTrailingStates)) {
+      clearTrailingTimer(st);
+    }
     orderEpochCoalesceByDb = new WeakMap();
   }
 }
@@ -65,6 +99,21 @@ export async function getCatalogEpoch(
   const dbKey = resolveCanonicalDbKey(db);
   const isEdgeRuntime = typeof caches !== 'undefined' && Boolean((caches as any).default);
   const nowMs = typeof options?.nowMs === 'number' ? options.nowMs : Date.now();
+
+  const coalState = dbKey ? orderEpochCoalesceByDb.get(dbKey) : undefined;
+  if (coalState) {
+    if (coalState.inFlightFlush) {
+      await coalState.inFlightFlush;
+    } else if (coalState.pendingDirty && nowMs - coalState.lastBumpAt >= coalState.cooldownMs) {
+      await flushPendingCoalescedEpoch(
+        db,
+        coalState,
+        `${coalState.lastReason || 'lazy_flush'}:lazy`,
+        nowMs
+      );
+    }
+  }
+
   const effectiveTtlMs = options?.bypassMicroCache
     ? 0
     : typeof options?.microTtlMs === 'number'
@@ -113,17 +162,7 @@ export async function getCatalogEpoch(
   return readPromise;
 }
 
-/**
- * Tăng Catalog Epoch trong SQL D1 ngay lập tức sau mỗi thao tác ghi danh mục/sản phẩm/banner/tồn kho.
- * Đồng thời xóa RAM cache & micro-TTL epoch của isolate hiện tại.
- */
-export async function bumpCatalogEpoch(
-  db?: D1Database | null,
-  _reason?: string
-): Promise<string> {
-  const rand = Math.random().toString(36).slice(2, 6);
-  const newEpoch = `${Date.now()}_${rand}`;
-
+function clearGlobalCatalogCaches(newEpoch: string): void {
   const gScope = globalThis as any;
   gScope.__wcg_metrics_snapshot = null;
   gScope.__wcg_public_sync_cache = null;
@@ -134,17 +173,35 @@ export async function bumpCatalogEpoch(
   gScope.__wcg_sitemap_xml = null;
   gScope.__wcg_sitemap_time = 0;
   gScope.__wcg_catalog_epoch = newEpoch;
+}
+
+async function persistCatalogEpochToD1(
+  db: D1Database,
+  reason?: string,
+  nowMs?: number
+): Promise<string> {
+  const rand = Math.random().toString(36).slice(2, 6);
+  const newEpoch = `${Date.now()}_${rand}`;
+  clearGlobalCatalogCaches(newEpoch);
 
   const dbKey = resolveCanonicalDbKey(db);
+  const writeDb = resolvePrimaryDb(db) || db;
+  let existing: OrderEpochCoalesceState | undefined;
+  let wasPendingDirty = false;
   if (dbKey) {
     epochMicroCacheByDb.delete(dbKey);
     inFlightEpochByDb.delete(dbKey);
+    existing = orderEpochCoalesceByDb.get(dbKey);
+    if (existing) {
+      wasPendingDirty = existing.pendingDirty;
+      clearTrailingTimer(existing);
+      existing.timerGeneration += 1;
+      existing.pendingDirty = false;
+    }
   }
 
-  if (!db) return newEpoch;
-
   try {
-    await db
+    await writeDb
       .prepare(`
         INSERT INTO system_settings (key, value, updated_at)
         VALUES (?, ?, datetime('now'))
@@ -154,16 +211,114 @@ export async function bumpCatalogEpoch(
       `)
       .bind(CATALOG_EPOCH_SETTING_KEY, newEpoch)
       .run();
-    if (dbKey) {
-      const now = Date.now();
-      epochMicroCacheByDb.set(dbKey, { epoch: newEpoch, cachedAt: now });
-      orderEpochCoalesceByDb.set(dbKey, { lastBumpAt: now, lastEpoch: newEpoch });
+  } catch (err) {
+    if (existing) {
+      existing.pendingDirty = wasPendingDirty;
     }
-  } catch (err: any) {
-    console.warn('[CatalogEpoch] Failed to persist epoch in D1:', err?.message || err);
+    throw err;
+  }
+
+  const effectiveNow = typeof nowMs === 'number' ? nowMs : Date.now();
+  if (dbKey) {
+    epochMicroCacheByDb.set(dbKey, { epoch: newEpoch, cachedAt: effectiveNow });
+    const latestState = orderEpochCoalesceByDb.get(dbKey) || existing;
+    if (latestState) {
+      latestState.lastBumpAt = effectiveNow;
+      latestState.lastEpoch = newEpoch;
+      latestState.pendingDirty = false;
+      if (reason) latestState.lastReason = reason;
+    } else {
+      orderEpochCoalesceByDb.set(dbKey, {
+        lastBumpAt: effectiveNow,
+        lastEpoch: newEpoch,
+        cooldownMs: ORDER_EPOCH_COALESCE_WINDOW_MS,
+        pendingDirty: false,
+        trailingTimerActive: false,
+        timerGeneration: 1,
+        activeTimerCancel: null,
+        inFlightFlush: null,
+        lastReason: reason,
+      });
+    }
   }
 
   return newEpoch;
+}
+
+async function flushPendingCoalescedEpoch(
+  db: D1Database | null | undefined,
+  state: OrderEpochCoalesceState,
+  reason: string,
+  nowMs: number,
+  onFlushed?: (epoch: string) => Promise<void> | void
+): Promise<string> {
+  if (state.inFlightFlush) {
+    return state.inFlightFlush;
+  }
+  if (!state.pendingDirty) {
+    return state.lastEpoch;
+  }
+  const writeDb = resolvePrimaryDb(db);
+  if (!writeDb) {
+    return state.lastEpoch;
+  }
+
+  const prevLastBumpAt = state.lastBumpAt;
+  const prevCooldownMs = state.cooldownMs;
+  state.pendingDirty = false;
+  state.lastBumpAt = nowMs;
+  clearTrailingTimer(state);
+  state.timerGeneration += 1;
+
+  let flushPromise: Promise<string> | null = null;
+  flushPromise = (async (): Promise<string> => {
+    try {
+      const flushedEpoch = await persistCatalogEpochToD1(writeDb, reason, nowMs);
+      if (typeof onFlushed === 'function') {
+        await Promise.resolve(onFlushed(flushedEpoch)).catch(() => {});
+      }
+      return flushedEpoch;
+    } catch (err: any) {
+      state.pendingDirty = true;
+      state.lastBumpAt = prevLastBumpAt;
+      state.cooldownMs = prevCooldownMs;
+      console.warn('[CatalogEpoch] Failed to flush coalesced epoch in D1:', err?.message || err);
+      return state.lastEpoch;
+    } finally {
+      if (state.inFlightFlush === flushPromise) {
+        state.inFlightFlush = null;
+      }
+    }
+  })();
+
+  state.inFlightFlush = flushPromise;
+  return flushPromise;
+}
+
+/**
+ * Tăng Catalog Epoch trong SQL D1 ngay lập tức sau mỗi thao tác ghi danh mục/sản phẩm/banner/tồn kho.
+ * Đồng thời xóa RAM cache & micro-TTL epoch của isolate hiện tại.
+ */
+export async function bumpCatalogEpoch(
+  db?: D1Database | null,
+  reason?: string,
+  options?: { nowMs?: number }
+): Promise<string> {
+  if (!db) {
+    const rand = Math.random().toString(36).slice(2, 6);
+    const newEpoch = `${Date.now()}_${rand}`;
+    clearGlobalCatalogCaches(newEpoch);
+    return newEpoch;
+  }
+
+  try {
+    return await persistCatalogEpochToD1(db, reason, options?.nowMs);
+  } catch (err: any) {
+    const rand = Math.random().toString(36).slice(2, 6);
+    const fallbackEpoch = `${Date.now()}_${rand}`;
+    console.warn('[CatalogEpoch] Failed to persist epoch in D1:', err?.message || err);
+    return fallbackEpoch;
+  }
 }
 
 /**
@@ -178,18 +333,25 @@ export function isOrderCheckoutPath(pathname: string, method: string): boolean {
     p.startsWith('/api/orders/create/') ||
     p === '/api/seller-orders' ||
     p === '/api/seller-orders/multi' ||
-    /^\/api\/seller-orders\/[^/]+\/pay-core$/.test(p)
+    /^\/api\/seller-orders\/(?:multi\/)?[^/]+\/pay-core$/.test(p) ||
+    /^\/api\/seller-orders\/multi\/[^/]+\/verify-sepay$/.test(p)
   );
 }
 
 /**
  * Gộp lượt bumpCatalogEpoch trong cửa sổ cooldown (mặc định 15s) cho luồng checkout còn tồn kho,
- * tránh bão ghi `system_settings` và xóa cache hàng loạt trong Flash Sale.
+ * kèm Trailing Flush (ctx.waitUntil) và Lazy Flush (single-flight trên Primary DB) chống nuốt trạng thái đơn cuối.
  */
 export async function bumpCatalogEpochCoalesced(
   db?: D1Database | null,
   reason?: string,
-  options?: { cooldownMs?: number; forceImmediate?: boolean; nowMs?: number }
+  options?: {
+    cooldownMs?: number;
+    forceImmediate?: boolean;
+    nowMs?: number;
+    ctx?: WaitUntilContextLike | null;
+    onTrailingFlush?: (epoch: string) => Promise<void> | void;
+  }
 ): Promise<{ epoch: string; bumped: boolean; coalesced: boolean }> {
   const cooldownMs = Math.max(0, options?.cooldownMs ?? ORDER_EPOCH_COALESCE_WINDOW_MS);
   const nowMs = typeof options?.nowMs === 'number' ? options.nowMs : Date.now();
@@ -198,6 +360,64 @@ export async function bumpCatalogEpochCoalesced(
   if (!options?.forceImmediate && cooldownMs > 0 && dbKey) {
     const prev = orderEpochCoalesceByDb.get(dbKey);
     if (prev && nowMs - prev.lastBumpAt < cooldownMs) {
+      prev.pendingDirty = true;
+      prev.cooldownMs = cooldownMs;
+      prev.lastReason = reason || prev.lastReason || 'coalesced_order';
+
+      if (options?.ctx && typeof options.ctx.waitUntil === 'function' && !prev.trailingTimerActive) {
+        const remainingMs = Math.max(1, cooldownMs - Math.max(0, nowMs - prev.lastBumpAt));
+        prev.trailingTimerActive = true;
+        const scheduledGen = prev.timerGeneration;
+        const flushReason = `${prev.lastReason}:trailing`;
+        const flushCb = options.onTrailingFlush;
+
+        const trailingTask = new Promise<void>((resolve) => {
+          let finished = false;
+          let timerHandle: ReturnType<typeof setTimeout> | null = null;
+          const finish = () => {
+            if (finished) return;
+            finished = true;
+            resolve();
+          };
+          prev.activeTimerCancel = () => {
+            if (timerHandle !== null) {
+              clearTimeout(timerHandle);
+              timerHandle = null;
+            }
+            finish();
+          };
+          activeTrailingStates.add(prev);
+          timerHandle = setTimeout(async () => {
+            timerHandle = null;
+            prev.activeTimerCancel = null;
+            prev.trailingTimerActive = false;
+            activeTrailingStates.delete(prev);
+            try {
+              if (prev.timerGeneration === scheduledGen && prev.pendingDirty) {
+                await flushPendingCoalescedEpoch(
+                  db,
+                  prev,
+                  flushReason,
+                  Date.now(),
+                  flushCb
+                );
+              }
+            } finally {
+              finish();
+            }
+          }, remainingMs);
+          if (remainingMs > 1_000 && timerHandle && typeof (timerHandle as any).unref === 'function') {
+            (timerHandle as any).unref();
+          }
+        });
+
+        try {
+          options.ctx.waitUntil(trailingTask);
+        } catch {
+          clearTrailingTimer(prev);
+        }
+      }
+
       return {
         epoch: prev.lastEpoch,
         bumped: false,
@@ -206,9 +426,16 @@ export async function bumpCatalogEpochCoalesced(
     }
   }
 
-  const epoch = await bumpCatalogEpoch(db, reason);
+  const epoch = await bumpCatalogEpoch(db, reason, { nowMs });
   if (dbKey) {
-    orderEpochCoalesceByDb.set(dbKey, { lastBumpAt: nowMs, lastEpoch: epoch });
+    const st = orderEpochCoalesceByDb.get(dbKey);
+    if (st) {
+      st.lastBumpAt = nowMs;
+      st.lastEpoch = epoch;
+      st.cooldownMs = cooldownMs > 0 ? cooldownMs : ORDER_EPOCH_COALESCE_WINDOW_MS;
+      st.pendingDirty = false;
+      if (reason) st.lastReason = reason;
+    }
   }
   return {
     epoch,
@@ -281,7 +508,8 @@ export function shouldBumpCatalogEpoch(pathname: string, method: string): boolea
     p === '/api/seller/billing' ||
     p.startsWith('/api/seller/billing/') ||
     p.startsWith('/api/admin/seller-sepay/billing') ||
-    p.startsWith('/api/cron/')
+    p.startsWith('/api/cron/') ||
+    (m === 'POST' && /^\/api\/seller-orders\/multi\/[^/]+\/gateway-init$/.test(p))
   ) {
     return false;
   }
@@ -403,6 +631,107 @@ export async function purgeCloudflareGlobalCache(
 }
 
 /**
+ * Kiểm tra cạn kho dùng chung (1 batch SQL duy nhất) cho cả shop thường & Affiliate:
+ * - Hàng vật lý (`physical`) hoặc số giao thủ công (`MANUAL_SERVICE`): đọc `stock_quantity <= 0` trên SP gốc.
+ * - Hàng số tự động (`AUTO_VAULT`): kiểm tra `seller_codes` còn bản ghi `IN_STOCK` (`deleted_at IS NULL`) trên SP gốc.
+ */
+export async function checkAnyProductStockDepleted(
+  db: D1Database | null | undefined,
+  productIds: Array<string | null | undefined>
+): Promise<boolean> {
+  if (!db || !Array.isArray(productIds) || productIds.length === 0) {
+    return false;
+  }
+  const uniqIds = Array.from(
+    new Set(
+      productIds
+        .map((id) => String(id || '').trim())
+        .filter(Boolean)
+    )
+  ).slice(0, 24);
+  if (uniqIds.length === 0) return false;
+
+  try {
+    const placeholders = uniqIds.map(() => '?').join(', ');
+    const rowsRes = await db
+      .prepare(`
+        SELECT
+          sp.id,
+          LOWER(COALESCE(sp_orig.product_type, sp.product_type, '')) AS effective_type,
+          UPPER(COALESCE(sp_orig.fulfillment_mode, sp.fulfillment_mode, '')) AS effective_mode,
+          COALESCE(sp_orig.stock_quantity, sp.stock_quantity, 0) AS effective_stock_qty,
+          EXISTS (
+            SELECT 1 FROM seller_codes sc
+            WHERE sc.product_id = CASE
+              WHEN COALESCE(sp.is_affiliate, 0) = 1
+                AND sp.origin_product_id IS NOT NULL
+                AND TRIM(sp.origin_product_id) != ''
+              THEN sp.origin_product_id
+              ELSE sp.id
+            END
+              AND sc.status = 'IN_STOCK'
+              AND sc.deleted_at IS NULL
+          ) AS has_in_stock_code
+        FROM seller_products sp
+        LEFT JOIN seller_products sp_orig
+          ON COALESCE(sp.is_affiliate, 0) = 1
+          AND sp_orig.id = sp.origin_product_id
+        WHERE sp.id IN (${placeholders})
+      `)
+      .bind(...uniqIds)
+      .all<{
+        id: string;
+        effective_type: string;
+        effective_mode: string;
+        effective_stock_qty: number;
+        has_in_stock_code: number;
+      }>();
+
+    for (const row of rowsRes?.results || []) {
+      const usesStockQty = row.effective_type === 'physical' || row.effective_mode === 'MANUAL_SERVICE';
+      if (usesStockQty) {
+        if (Number(row.effective_stock_qty ?? 0) <= 0) {
+          return true;
+        }
+      } else if (Number(row.has_in_stock_code ?? 0) === 0) {
+        return true;
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+async function purgeLocalEdgeCacheUrls(
+  origin: string,
+  extraUrls: string[],
+  ctx?: ExecutionContext | null
+): Promise<void> {
+  if (typeof caches === 'undefined' || !(caches as any).default) return;
+  const cache = (caches as any).default;
+  const localDeleteUrls = Array.from(
+    new Set([
+      `${origin}/api/realtime-events`,
+      `${origin}/api/metrics/synced`,
+      ...extraUrls,
+    ])
+  );
+  const ops = localDeleteUrls.map((u) =>
+    Promise.resolve(cache.delete(new Request(u, { method: 'GET' }))).catch(() => false)
+  );
+  if (ctx && typeof ctx.waitUntil === 'function') {
+    for (const p of ops) {
+      try {
+        ctx.waitUntil(p);
+      } catch {}
+    }
+  } else {
+    await Promise.all(ops);
+  }
+}
+
+/**
  * Xóa cache đồng bộ: Tăng Catalog Epoch trên D1 chung + Xóa RAM isolate + Xóa PoP cục bộ + Global Purge API
  */
 export async function invalidateCatalogEdgeCache(
@@ -418,12 +747,29 @@ export async function invalidateCatalogEdgeCache(
   url.search = '';
   const cleanUrl = url.toString();
 
-  // 0. Tăng Catalog Epoch chung trong SQL D1 (hỗ trợ coalesce 15s khi đơn còn hàng)
+  const globalPurgeUrls = Array.from(
+    new Set([
+      cleanUrl,
+      'https://universal-mall-shop.pages.dev/sitemap.xml',
+      'https://universal-mall-shop.pages.dev/api/realtime-events',
+      'https://universal-mall-shop.pages.dev/api/metrics/synced',
+      ...extraUrls,
+    ])
+  );
+
+  // 0. Tăng Catalog Epoch chung trong SQL D1 (hỗ trợ coalesce 15s + Trailing Flush khi đơn còn hàng)
   let newEpoch: string;
   if (options?.coalesceCooldownMs && options.coalesceCooldownMs > 0 && !options.forceImmediate) {
     const res = await bumpCatalogEpochCoalesced(env?.DB, url.pathname, {
       cooldownMs: options.coalesceCooldownMs,
       forceImmediate: false,
+      ctx,
+      onTrailingFlush: async () => {
+        await purgeLocalEdgeCacheUrls(url.origin, extraUrls);
+        if (env?.CLOUDFLARE_ZONE_ID && env?.CLOUDFLARE_API_TOKEN) {
+          await purgeCloudflareGlobalCache(globalPurgeUrls, env).catch(() => null);
+        }
+      },
     });
     newEpoch = res.epoch;
     if (res.coalesced) {
@@ -436,35 +782,10 @@ export async function invalidateCatalogEdgeCache(
   // 1. Chỉ xóa các khóa PoP cục bộ thực sự lưu dưới URL tĩnh trên đúng origin hiện tại
   // (Các route /api/sync, /api/sync-lite, /api/homepage-sections, HTML shell đã cách ly theo Catalog Epoch
   // nên việc bumpCatalogEpoch ở trên tự động vô hiệu hóa tức thì mà không sinh 404 cache-delete miss!)
-  const origin = url.origin;
-  const localDeleteUrls = Array.from(
-    new Set([
-      `${origin}/api/realtime-events`,
-      `${origin}/api/metrics/synced`,
-      ...extraUrls,
-    ])
-  );
-
-  if (typeof caches !== 'undefined' && (caches as any).default) {
-    const cache = (caches as any).default;
-    for (const u of localDeleteUrls) {
-      try {
-        ctx.waitUntil(Promise.resolve(cache.delete(new Request(u, { method: 'GET' }))).catch(() => false));
-      } catch {}
-    }
-  }
+  await purgeLocalEdgeCacheUrls(url.origin, extraUrls, ctx);
 
   // 2. Kích hoạt Cloudflare Global Purge REST API không đồng bộ (chỉ khi có cấu hình Zone ID + Token)
   if (env?.CLOUDFLARE_ZONE_ID && env?.CLOUDFLARE_API_TOKEN && ctx && typeof ctx.waitUntil === 'function') {
-    const globalPurgeUrls = Array.from(
-      new Set([
-        cleanUrl,
-        'https://universal-mall-shop.pages.dev/sitemap.xml',
-        'https://universal-mall-shop.pages.dev/api/realtime-events',
-        'https://universal-mall-shop.pages.dev/api/metrics/synced',
-        ...extraUrls,
-      ])
-    );
     ctx.waitUntil(purgeCloudflareGlobalCache(globalPurgeUrls, env).catch(() => null));
   }
 

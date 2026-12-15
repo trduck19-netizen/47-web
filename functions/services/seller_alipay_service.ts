@@ -1074,6 +1074,7 @@ export async function processAlipayIpnWebhook(params: {
   parsedJson?: Record<string, any>;
   parsedForm?: Record<string, string>;
   rawBodyText: string;
+  ctx?: { waitUntil?: (promise: Promise<any>) => void } | null;
 }): Promise<{
   status:
     | 'COMPLETED'
@@ -1447,6 +1448,7 @@ export async function processAlipayIpnWebhook(params: {
       parentOrderId,
       gatewayFeeVnd,
       actorTag: 'direct_alipay_affiliate',
+      ctx: params.ctx,
     });
   } catch (err: any) {
     const errMsg = String(err?.message || err || '');

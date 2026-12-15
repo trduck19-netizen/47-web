@@ -3184,6 +3184,7 @@ export default {
         res.status < 300 &&
         pathname !== '/api/giveaways/claim' &&
         pathname !== '/api/giveaways/simulate' &&
+        res.headers.get('X-Epoch-Skip') !== '1' &&
         shouldBumpCatalogEpoch(pathname, method) &&
         !wasEpochBumpedForRequest(request)
       ) {

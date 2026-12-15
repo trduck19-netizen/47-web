@@ -1018,6 +1018,7 @@ export async function processCryptoIpnWebhook(params: {
   cfg: SellerCryptoConfigRow;
   payload: Record<string, any>;
   rawBodyText: string;
+  ctx?: { waitUntil?: (promise: Promise<any>) => void } | null;
 }): Promise<{
   status:
     | 'COMPLETED'
@@ -1404,6 +1405,7 @@ export async function processCryptoIpnWebhook(params: {
       parentOrderId,
       gatewayFeeVnd,
       actorTag: 'direct_crypto_affiliate',
+      ctx: params.ctx,
     });
   } catch (err: any) {
     const errMsg = String(err?.message || err || '');

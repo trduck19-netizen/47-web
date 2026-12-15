@@ -108,7 +108,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (pendingRows.length === 0) {
       return new Response(
         JSON.stringify({ success: true, matched: true, message: 'Đơn hàng đã được xác nhận thanh toán.' }),
-        { status: 200, headers: CORS_HEADERS }
+        { status: 200, headers: { ...CORS_HEADERS, 'X-Epoch-Skip': '1' } }
       );
     }
 
@@ -123,6 +123,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     let settledAny = false;
+    let newlySettledAny = false;
+    let anyStockDepleted = false;
     let waitingForCode = false;
     let checkedSellers = 0;
     const details: any[] = [];
@@ -160,10 +162,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           amount: tx.transferAmount,
           content: tx.content,
           source: 'api_poll',
+          skipEpochBump: true,
         });
         details.push(settle);
+        const newlySettled = settle.status === 'COMPLETED' || settle.status === 'PENDING_MANUAL_CODE';
+        if (newlySettled) {
+          newlySettledAny = true;
+          if (settle.stockDepleted) anyStockDepleted = true;
+        }
         if (settle.status === 'PENDING_MANUAL_CODE') waitingForCode = true;
-        if (settle.status === 'COMPLETED' || settle.status === 'DUPLICATE_IDEMPOTENT' || waitingForCode) {
+        if (newlySettled || settle.status === 'DUPLICATE_IDEMPOTENT') {
           settledAny = true;
         }
       }
@@ -183,7 +191,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             : 'Chưa thấy giao dịch chuyển khoản mới khớp mã đơn trong lịch sử SePay. Vui lòng chờ thêm vài giây rồi thử lại.',
         details,
       }),
-      { status: 200, headers: CORS_HEADERS }
+      {
+        status: 200,
+        headers: newlySettledAny
+          ? { ...CORS_HEADERS, 'X-Stock-Depleted': anyStockDepleted ? '1' : '0' }
+          : { ...CORS_HEADERS, 'X-Epoch-Skip': '1' },
+      }
     );
   } catch (err: any) {
     return new Response(

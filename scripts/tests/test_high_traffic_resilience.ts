@@ -5,17 +5,25 @@ import {
   CATALOG_EPOCH_SETTING_KEY,
   bumpCatalogEpoch,
   bumpCatalogEpochCoalesced,
+  checkAnyProductStockDepleted,
   getCatalogEpoch,
   invalidateCatalogEdgeCache,
   isOrderCheckoutPath,
   resetCatalogEpochMicroCacheForTests,
   resetOrderEpochCoalesceStateForTests,
+  shouldBumpCatalogEpoch,
 } from '../../functions/services/cache_service';
 import {
   getPublicReadDb,
   isReadReplicaSessionAvailable,
   resolveCanonicalDbKey,
+  resolvePrimaryDb,
 } from '../../functions/services/d1_read_replica_service';
+import { createProdSchemaD1Harness } from '../lib/d1-schema-test-helper.mjs';
+import { createSignedToken } from '../../functions/services/auth_service';
+import { encryptCode } from '../../functions/services/marketplace_service';
+import { settleDirectGatewayOrders } from '../../functions/services/seller_gateway_shared';
+import { onRequestPost as verifySepayPost } from '../../functions/api/seller-orders/multi/[id]/verify-sepay';
 import {
   onRequestGet as syncLiteGet,
   resetSyncLiteInFlightForTests,
@@ -52,6 +60,7 @@ function createCountingMockDb(options: { auditInsertDelayMs?: number } = {}) {
   const counts = {
     epochReads: 0,
     epochWrites: 0,
+    sessionWrites: 0,
     settingsBatchReads: 0,
     storeProductsReads: 0,
     tombstonesReads: 0,
@@ -65,7 +74,7 @@ function createCountingMockDb(options: { auditInsertDelayMs?: number } = {}) {
     withSessionConstraints: [] as string[],
   };
 
-  const makeAdapter = () => ({
+  const makeAdapter = (isReplicaSession = false) => ({
     prepare(sql: string) {
       let bound: any[] = [];
       const s = sql.replace(/\s+/g, ' ').trim();
@@ -183,6 +192,9 @@ function createCountingMockDb(options: { auditInsertDelayMs?: number } = {}) {
         },
         async run() {
           if (s.includes('INSERT INTO system_settings') && bound[0] === CATALOG_EPOCH_SETTING_KEY) {
+            if (isReplicaSession) {
+              counts.sessionWrites += 1;
+            }
             counts.epochWrites += 1;
             settingsMap.set(CATALOG_EPOCH_SETTING_KEY, String(bound[1]));
             return { success: true, meta: { changes: 1 } };
@@ -201,11 +213,11 @@ function createCountingMockDb(options: { auditInsertDelayMs?: number } = {}) {
     withSession(constraint: string) {
       counts.withSessionCalls += 1;
       counts.withSessionConstraints.push(constraint);
-      return makeAdapter();
+      return makeAdapter(true);
     },
   });
 
-  const db = makeAdapter() as any;
+  const db = makeAdapter(false) as any;
   return { db, settingsMap, counts };
 }
 
@@ -573,7 +585,347 @@ async function main(): Promise<void> {
     assert.ok(appLines <= 1500, `src/App.tsx line budget exceeded: ${appLines}`);
   });
 
-  console.log(`\n=== Suite #83 COMPLETE: ${passed}/10 checks passed ===`);
+  await step('checkAnyProductStockDepleted (real D1 schema) covers AUTO_VAULT, physical, MANUAL_SERVICE (no false-positive), & Affiliate origin', async () => {
+    const { db, raw } = createProdSchemaD1Harness();
+    try {
+      raw
+        .prepare(
+          `INSERT INTO members (id, email, full_name, password_hash, role, status) VALUES ('m_sup_83', 'sup83@example.com', 'Sup 83', 'hash', 'seller', 'active')`
+        )
+        .run();
+      raw
+        .prepare(
+          `INSERT INTO members (id, email, full_name, password_hash, role, status) VALUES ('m_res_83', 'res83@example.com', 'Res 83', 'hash', 'seller', 'active')`
+        )
+        .run();
+      raw
+        .prepare(
+          `INSERT INTO sellers (id, owner_member_id, name, slug, status) VALUES ('sel_sup_83', 'm_sup_83', 'Sup Shop 83', 'sup-shop-83', 'ACTIVE')`
+        )
+        .run();
+      raw
+        .prepare(
+          `INSERT INTO sellers (id, owner_member_id, name, slug, status) VALUES ('sel_res_83', 'm_res_83', 'Res Shop 83', 'res-shop-83', 'ACTIVE')`
+        )
+        .run();
+
+      const insertProd = raw.prepare(`
+        INSERT INTO seller_products (
+          id, seller_id, game_slug, name, cover_url, price_core, product_type, fulfillment_mode, stock_quantity, is_affiliate, origin_seller_id, origin_product_id, status
+        ) VALUES (?, ?, 'universal-digital', ?, '/img.webp', 10000, ?, ?, ?, ?, ?, ?, 'APPROVED')
+      `);
+      insertProd.run('sp_auto_83', 'sel_sup_83', 'Auto Key', 'digital', 'AUTO_VAULT', 0, 0, null, null);
+      insertProd.run('sp_phys_83', 'sel_sup_83', 'Phys Box', 'physical', 'SHIPPING', 2, 0, null, null);
+      insertProd.run('sp_manual_83', 'sel_sup_83', 'Manual Service', 'digital', 'MANUAL_SERVICE', 5, 0, null, null);
+      insertProd.run('sp_orig_aff_83', 'sel_sup_83', 'Orig Vault', 'digital', 'AUTO_VAULT', 0, 0, null, null);
+      insertProd.run('sp_res_aff_83', 'sel_res_83', 'Resell Vault', 'digital', 'AUTO_VAULT', 0, 1, 'sel_sup_83', 'sp_orig_aff_83');
+      insertProd.run('sp_orig_man_83', 'sel_sup_83', 'Orig Manual', 'digital', 'MANUAL_SERVICE', 3, 0, null, null);
+      insertProd.run('sp_res_man_83', 'sel_res_83', 'Resell Manual', 'digital', 'MANUAL_SERVICE', 0, 1, 'sel_sup_83', 'sp_orig_man_83');
+
+      const insertCode = raw.prepare(`
+        INSERT INTO seller_codes (id, seller_id, product_id, code_encrypted, status) VALUES (?, 'sel_sup_83', ?, 'enc_x', ?)
+      `);
+      insertCode.run('sc_auto_1', 'sp_auto_83', 'IN_STOCK');
+      insertCode.run('sc_auto_2', 'sp_auto_83', 'IN_STOCK');
+      insertCode.run('sc_orig_aff_1', 'sp_orig_aff_83', 'IN_STOCK');
+
+      assert.equal(await checkAnyProductStockDepleted(db as any, ['sp_auto_83']), false);
+      raw.prepare("UPDATE seller_codes SET status = 'RESERVED' WHERE id = 'sc_auto_1'").run();
+      assert.equal(await checkAnyProductStockDepleted(db as any, ['sp_auto_83']), false);
+      raw.prepare("UPDATE seller_codes SET status = 'RESERVED' WHERE id = 'sc_auto_2'").run();
+      assert.equal(await checkAnyProductStockDepleted(db as any, ['sp_auto_83']), true);
+
+      assert.equal(await checkAnyProductStockDepleted(db as any, ['sp_phys_83']), false);
+      raw.prepare("UPDATE seller_products SET stock_quantity = 0 WHERE id = 'sp_phys_83'").run();
+      assert.equal(await checkAnyProductStockDepleted(db as any, ['sp_phys_83']), true);
+
+      // MANUAL_SERVICE has 0 rows in seller_codes and tracks stock_quantity: must NOT false-positive!
+      assert.equal(await checkAnyProductStockDepleted(db as any, ['sp_manual_83']), false);
+      raw.prepare("UPDATE seller_products SET stock_quantity = 0 WHERE id = 'sp_manual_83'").run();
+      assert.equal(await checkAnyProductStockDepleted(db as any, ['sp_manual_83']), true);
+
+      // Affiliate checks origin product inventory (AUTO_VAULT + MANUAL_SERVICE)
+      assert.equal(await checkAnyProductStockDepleted(db as any, ['sp_res_aff_83']), false);
+      raw.prepare("UPDATE seller_codes SET status = 'SOLD' WHERE id = 'sc_orig_aff_1'").run();
+      assert.equal(await checkAnyProductStockDepleted(db as any, ['sp_res_aff_83']), true);
+
+      assert.equal(await checkAnyProductStockDepleted(db as any, ['sp_res_man_83']), false);
+      raw.prepare("UPDATE seller_products SET stock_quantity = 0 WHERE id = 'sp_orig_man_83'").run();
+      assert.equal(await checkAnyProductStockDepleted(db as any, ['sp_res_man_83']), true);
+    } finally {
+      raw.close();
+    }
+  });
+
+  await step('Wallet OFF flows: Affiliate settlement forces immediate epoch bump on last IN_STOCK code, & verify-sepay matched=false emits X-Epoch-Skip=1', async () => {
+    assert.equal(isOrderCheckoutPath('/api/seller-orders/multi/ord_1/pay-core', 'POST'), true);
+    assert.equal(isOrderCheckoutPath('/api/seller-orders/multi/ord_1/verify-sepay', 'POST'), true);
+    assert.equal(shouldBumpCatalogEpoch('/api/seller-orders/multi/ord_1/gateway-init', 'POST'), false);
+    assert.equal(shouldBumpCatalogEpoch('/api/seller-orders/multi/ord_1/verify-sepay', 'POST'), true);
+
+    const { db, raw } = createProdSchemaD1Harness();
+    let epochWrites = 0;
+    const trackedDb: any = {
+      prepare(sql: string) {
+        const stmt = db.prepare(sql);
+        const isEpochWrite = sql.includes('INSERT INTO system_settings');
+        return {
+          ...stmt,
+          bind(...args: any[]) {
+            const bound = stmt.bind(...args);
+            return {
+              ...bound,
+              async run() {
+                if (isEpochWrite && String(args[0] || '') === CATALOG_EPOCH_SETTING_KEY) {
+                  epochWrites += 1;
+                }
+                return bound.run();
+              },
+            };
+          },
+        };
+      },
+      batch: (stmts: any[]) => db.batch(stmts),
+      exec: (sql: string) => db.exec(sql),
+    };
+
+    try {
+      resetOrderEpochCoalesceStateForTests(trackedDb);
+      resetCatalogEpochMicroCacheForTests(trackedDb);
+
+      const jwtSecret = 'test_jwt_secret_suite_83_0123456789abcdef';
+      const codeKey = 'test_code_key_suite_83_0123456789abcdef';
+      const buyerToken = await createSignedToken('m_buyer_83', jwtSecret);
+      const futureIso = new Date(Date.now() + 15 * 60_000).toISOString();
+
+      raw
+        .prepare(
+          `INSERT INTO system_settings (key, value) VALUES ('wcg_marketplace_config_v1', ?)`
+        )
+        .run(JSON.stringify({ platform_wallet_enabled: false, affiliate_direct_settlement_enabled: true }));
+      raw
+        .prepare(
+          `INSERT INTO members (id, email, full_name, password_hash, role, status, session_token) VALUES ('m_buyer_83', 'buyer83@example.com', 'Buyer 83', 'hash', 'customer', 'active', ?)`
+        )
+        .run(buyerToken);
+      raw
+        .prepare(
+          `INSERT INTO members (id, email, full_name, password_hash, role, status) VALUES ('m_s_a83', 'sa83@example.com', 'Seller A', 'hash', 'seller', 'active')`
+        )
+        .run();
+      raw
+        .prepare(
+          `INSERT INTO members (id, email, full_name, password_hash, role, status) VALUES ('m_s_b83', 'sb83@example.com', 'Seller B', 'hash', 'seller', 'active')`
+        )
+        .run();
+      raw
+        .prepare(
+          `INSERT INTO sellers (id, owner_member_id, name, slug, status) VALUES ('sel_sup_direct', 'm_s_a83', 'Sup Direct', 'sup-direct-83', 'ACTIVE')`
+        )
+        .run();
+      raw
+        .prepare(
+          `INSERT INTO sellers (id, owner_member_id, name, slug, status) VALUES ('sel_res_direct', 'm_s_b83', 'Res Direct', 'res-direct-83', 'ACTIVE')`
+        )
+        .run();
+      raw
+        .prepare(`
+          INSERT INTO seller_affiliate_partnerships (
+            id, supplier_seller_id, reseller_seller_id, status, api_key_hash, api_key_prefix, settlement_mode
+          ) VALUES ('part_83', 'sel_sup_direct', 'sel_res_direct', 'ACTIVE', 'hash_83', 'wcg_shop_83', 'SUPPLIER_DIRECT')
+        `)
+        .run();
+      raw
+        .prepare(`
+          INSERT INTO seller_products (
+            id, seller_id, game_slug, name, cover_url, price_core, product_type, fulfillment_mode, stock_quantity, is_affiliate, origin_seller_id, origin_product_id, status
+          ) VALUES ('sp_sup_last_83', 'sel_sup_direct', 'universal-digital', 'Sup Last Key', '/a.webp', 50000, 'digital', 'AUTO_VAULT', 0, 0, NULL, NULL, 'APPROVED')
+        `)
+        .run();
+      raw
+        .prepare(`
+          INSERT INTO seller_products (
+            id, seller_id, game_slug, name, cover_url, price_core, product_type, fulfillment_mode, stock_quantity, is_affiliate, origin_seller_id, origin_product_id, resell_commission_pct, status
+          ) VALUES ('sp_res_last_83', 'sel_res_direct', 'universal-digital', 'Res Last Key', '/b.webp', 60000, 'digital', 'AUTO_VAULT', 0, 1, 'sel_sup_direct', 'sp_sup_last_83', 10, 'APPROVED')
+        `)
+        .run();
+
+      const encryptedLastCode = await encryptCode('LAST-KEY-SUITE-83', codeKey);
+      raw
+        .prepare(`
+          INSERT INTO seller_codes (id, seller_id, product_id, code_encrypted, status) VALUES ('sc_last_83', 'sel_sup_direct', 'sp_sup_last_83', ?, 'IN_STOCK')
+        `)
+        .run(encryptedLastCode);
+
+      raw
+        .prepare(`
+          INSERT INTO seller_parent_orders (
+            id, parent_order_code, buyer_member_id, total_amount, payment_method, payment_channel, status, expires_at
+          ) VALUES ('spo_83', 'SPO83', 'm_buyer_83', 60000, 'MOMO_DIRECT', 'DIRECT_MOMO', 'PENDING_PAYMENT', ?)
+        `)
+        .run(futureIso);
+      raw
+        .prepare(`
+          INSERT INTO seller_orders (
+            id, order_code, buyer_member_id, seller_id, product_id, product_name, price_core, status, parent_order_id, payment_method, payment_channel, product_type, supplier_seller_id, is_affiliate_order, gateway_payee_seller_id, affiliate_settlement_mode, affiliate_partnership_id, shop_qr_group_code, expires_at
+          ) VALUES ('so_aff_83', 'SO83AFF', 'm_buyer_83', 'sel_res_direct', 'sp_res_last_83', 'Res Last Key', 60000, 'PENDING_PAYMENT', 'spo_83', 'MOMO_DIRECT', 'DIRECT_MOMO', 'digital', 'sel_sup_direct', 1, 'sel_sup_direct', 'SUPPLIER_DIRECT', 'part_83', 'SHOP83', ?)
+        `)
+        .run(futureIso);
+
+      // 1) Window starts with initial checkout bump (epochWrites = 1)
+      await bumpCatalogEpochCoalesced(trackedDb, '/api/seller-orders/multi', { cooldownMs: 15_000 });
+      assert.equal(epochWrites, 1);
+
+      // 2) verify-sepay polling when seller has no API token (matched=false) MUST emit X-Epoch-Skip: 1 and 0 D1 writes
+      const pollRes = await verifySepayPost({
+        params: { id: 'spo_83' },
+        request: new Request('https://universal-mall-shop.pages.dev/api/seller-orders/multi/spo_83/verify-sepay', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${buyerToken}` },
+        }),
+        env: { DB: trackedDb, JWT_SECRET: jwtSecret, MARKETPLACE_CODE_KEY: codeKey },
+      } as any);
+      assert.equal(pollRes.status, 200);
+      const pollJson: any = await pollRes.json();
+      assert.equal(pollJson.matched, false);
+      assert.equal(pollRes.headers.get('X-Epoch-Skip'), '1');
+      assert.equal(epochWrites, 1, 'Unmatched verify-sepay poll must not write catalog epoch');
+
+      // 3) Direct gateway settlement claims LAST IN_STOCK affiliate code within <15s cooldown -> forceImmediate!
+      const pendingOrderRow = raw.prepare("SELECT * FROM seller_orders WHERE id = 'so_aff_83'").get();
+      const outcome = await settleDirectGatewayOrders({
+        db: trackedDb,
+        env: { MARKETPLACE_CODE_KEY: codeKey },
+        sellerId: 'sel_sup_direct',
+        paymentMethod: 'MOMO_DIRECT',
+        paymentChannel: 'DIRECT_MOMO',
+        gatewayTransId: 'MOMO_TX_83',
+        pendingOrders: [pendingOrderRow],
+        parentOrderId: 'spo_83',
+        gatewayFeeVnd: 0,
+        actorTag: 'direct_momo_affiliate',
+      });
+      assert.equal(outcome.settledCount, 1);
+      assert.equal(outcome.stockDepleted, true);
+      assert.equal(epochWrites, 2, 'Settling last affiliate IN_STOCK code via direct gateway must forceImmediate D1 epoch bump');
+
+      const workerSrc = fs.readFileSync(path.join(process.cwd(), 'functions/_worker.ts'), 'utf8');
+      const multiSrc = fs.readFileSync(path.join(process.cwd(), 'functions/api/seller-orders/multi.ts'), 'utf8');
+      assert.ok(workerSrc.includes("res.headers.get('X-Epoch-Skip') !== '1'"));
+      assert.ok(multiSrc.includes("'X-Stock-Depleted'"));
+    } finally {
+      resetOrderEpochCoalesceStateForTests(trackedDb);
+      raw.close();
+    }
+  });
+
+  await step('Trailing Flush (ctx.waitUntil) + Lazy Flush (Read Replica -> Primary DB + 50x single-flight)', async () => {
+    // Part A: Trailing Flush via ctx.waitUntil -> exact 1 initial write + 1 trailing flush write
+    {
+      const { db, counts } = createCountingMockDb();
+      resetOrderEpochCoalesceStateForTests(db);
+      resetCatalogEpochMicroCacheForTests(db);
+
+      const waitUntilTasks: Promise<any>[] = [];
+      const ctx = { waitUntil: (p: Promise<any>) => { waitUntilTasks.push(p); } };
+      let trailingHookCalls = 0;
+      const baseNow = Date.now();
+
+      const r1 = await bumpCatalogEpochCoalesced(db, '/api/seller-orders/multi', {
+        cooldownMs: 45,
+        nowMs: baseNow,
+        ctx,
+        onTrailingFlush: async () => { trailingHookCalls += 1; },
+      });
+      assert.equal(r1.bumped, true);
+      assert.equal(counts.epochWrites, 1);
+
+      for (let i = 1; i <= 3; i += 1) {
+        const r = await bumpCatalogEpochCoalesced(db, '/api/seller-orders/multi', {
+          cooldownMs: 45,
+          nowMs: baseNow + i * 5,
+          ctx,
+          onTrailingFlush: async () => { trailingHookCalls += 1; },
+        });
+        assert.equal(r.coalesced, true);
+      }
+      assert.equal(counts.epochWrites, 1);
+      assert.equal(waitUntilTasks.length, 1, 'Expected exactly 1 trailing waitUntil task armed per window');
+
+      await Promise.all(waitUntilTasks);
+      assert.equal(counts.epochWrites, 2, 'Trailing Flush must persist final coalesced state once');
+      assert.equal(trailingHookCalls, 1);
+      const latestEpoch = await getCatalogEpoch(db, { bypassMicroCache: true });
+      assert.notEqual(latestEpoch, r1.epoch);
+      resetOrderEpochCoalesceStateForTests(db);
+    }
+
+    // Part B: Lazy Flush without ctx on Read Replica session + 50 concurrent single-flight readers
+    {
+      const { db, counts } = createCountingMockDb();
+      resetOrderEpochCoalesceStateForTests(db);
+      resetCatalogEpochMicroCacheForTests(db);
+
+      const first = await bumpCatalogEpochCoalesced(db, '/api/seller-orders/multi', {
+        cooldownMs: 15_000,
+        nowMs: 5_000_000,
+      });
+      const coalescedNoCtx = await bumpCatalogEpochCoalesced(db, '/api/seller-orders/multi', {
+        cooldownMs: 15_000,
+        nowMs: 5_004_000,
+      });
+      assert.equal(coalescedNoCtx.coalesced, true);
+      assert.equal(counts.epochWrites, 1);
+
+      const readDb = getPublicReadDb({ DB: db });
+      assert.equal(resolvePrimaryDb(readDb), db);
+
+      // Still inside cooldown -> no Lazy Flush
+      const insideWindow = await getCatalogEpoch(readDb, { microTtlMs: 3_000, nowMs: 5_010_000 });
+      assert.equal(insideWindow, first.epoch);
+      assert.equal(counts.epochWrites, 1);
+
+      // Cooldown elapsed -> 50 concurrent readers coalesce into 1 single D1 write strictly on Primary DB
+      const afterWindow50 = await Promise.all(
+        Array.from({ length: 50 }, () =>
+          getCatalogEpoch(readDb, { microTtlMs: 3_000, nowMs: 5_016_000 })
+        )
+      );
+      assert.equal(counts.epochWrites, 2, '50 concurrent readers must trigger only 1 Lazy Flush write');
+      assert.equal(counts.sessionWrites, 0, 'Lazy Flush must write to Primary DB, never Read Replica session');
+      assert.ok(afterWindow50.every((ep) => ep === afterWindow50[0] && ep !== first.epoch));
+    }
+  });
+
+  await step('Mid-window forceImmediate cancels pending Trailing Flush immediately (0 duplicate D1 writes)', async () => {
+    const { db, counts } = createCountingMockDb();
+    resetOrderEpochCoalesceStateForTests(db);
+    resetCatalogEpochMicroCacheForTests(db);
+
+    const waitUntilTasks: Promise<any>[] = [];
+    const ctx = { waitUntil: (p: Promise<any>) => { waitUntilTasks.push(p); } };
+    const t0 = Date.now();
+
+    await bumpCatalogEpochCoalesced(db, '/api/orders/create', { cooldownMs: 10_000, nowMs: t0, ctx });
+    await bumpCatalogEpochCoalesced(db, '/api/seller-orders/multi', { cooldownMs: 10_000, nowMs: t0 + 10, ctx });
+    assert.equal(counts.epochWrites, 1);
+    assert.equal(waitUntilTasks.length, 1);
+
+    const startedWait = Date.now();
+    await bumpCatalogEpochCoalesced(db, '/api/seller-orders/multi', {
+      cooldownMs: 10_000,
+      forceImmediate: true,
+      nowMs: t0 + 50,
+    });
+    await Promise.all(waitUntilTasks);
+    const elapsedMs = Date.now() - startedWait;
+
+    assert.equal(counts.epochWrites, 2, 'Mid-window forceImmediate must cancel pending trailing timer without 3rd write');
+    assert.ok(elapsedMs < 1_000, `Expected immediate timer cancellation without waiting 10s, took ${elapsedMs}ms`);
+    resetOrderEpochCoalesceStateForTests(db);
+  });
+
+  console.log(`\n=== Suite #83 COMPLETE: ${passed}/14 checks passed ===`);
 }
 
 main().catch((err) => {

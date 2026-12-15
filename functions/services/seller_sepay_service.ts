@@ -16,6 +16,12 @@ import { checkAndExpireSellerOrdersD1, ensureMarketplaceSchema } from './d1_serv
 import { dispatchSupplierFulfillmentWebhook } from './supplier_connector_service';
 import { creditOrderSponsoredAttribution, logSponsoredRoasSyncError } from './sponsored_slots_service';
 import { hasOrderGatewayPayeeColumn, resolveDirectAffiliateOrderSettlement } from './seller_gateway_shared';
+import {
+  ORDER_EPOCH_COALESCE_WINDOW_MS,
+  bumpCatalogEpochCoalesced,
+  checkAnyProductStockDepleted,
+  type WaitUntilContextLike,
+} from './cache_service';
 
 export class SellerSepayConfigError extends Error {
   code: string;
@@ -455,6 +461,8 @@ export interface DirectSepayTransferInput {
   amount: number;
   content: string;
   source?: 'webhook' | 'api_poll';
+  ctx?: WaitUntilContextLike | null;
+  skipEpochBump?: boolean;
 }
 
 export interface DirectSepaySettleResult {
@@ -473,6 +481,8 @@ export interface DirectSepaySettleResult {
   matchedOrderIds?: string[];
   deliveredCodes?: Array<{ orderId: string; orderCode: string; deliveredCode: string | null; productType: string }>;
   feeChargedCore?: number;
+  settledProductIds?: string[];
+  stockDepleted?: boolean;
 }
 
 /**
@@ -1214,6 +1224,18 @@ export async function settleDirectSepayTransfer(
     });
   } catch {}
 
+  const settledProductIds = Array.from(
+    new Set(pendingOrders.map((o) => String(o.product_id || '').trim()).filter(Boolean))
+  );
+  const stockDepleted = await checkAnyProductStockDepleted(db, settledProductIds);
+  if (!input.skipEpochBump && input.source !== 'api_poll') {
+    await bumpCatalogEpochCoalesced(db, 'direct_sepay_webhook', {
+      cooldownMs: ORDER_EPOCH_COALESCE_WINDOW_MS,
+      forceImmediate: stockDepleted,
+      ctx: input.ctx,
+    }).catch(() => {});
+  }
+
   return {
     success: true,
     status: anyManualCode ? 'PENDING_MANUAL_CODE' : 'COMPLETED',
@@ -1222,5 +1244,7 @@ export async function settleDirectSepayTransfer(
     matchedOrderIds: pendingOrders.map((o) => o.id),
     deliveredCodes,
     feeChargedCore: totalFeeCore,
+    settledProductIds,
+    stockDepleted,
   };
 }

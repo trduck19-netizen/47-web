@@ -269,6 +269,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       amount,
       content,
       source: 'webhook',
+      ctx: context,
     });
 
     return new Response(JSON.stringify(result), { status: 200, headers: CORS_HEADERS });

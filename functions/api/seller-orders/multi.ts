@@ -1,4 +1,5 @@
 import { verifyMemberAuth } from '../../services/mission_service';
+import { checkAnyProductStockDepleted } from '../../services/cache_service';
 import { logAdminAudit, checkAndExpireSellerOrdersD1 } from '../../services/d1_service';
 import {
   assertAffiliateOperational,
@@ -2212,6 +2213,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       },
     }).catch(() => {});
 
+    const stockDepleted = await checkAnyProductStockDepleted(
+      env.DB,
+      childOrdersToInsert.map((co) => co.product_id)
+    );
+
     return new Response(
       JSON.stringify({
         success: true,
@@ -2276,7 +2282,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           has_api_token: co.has_api_token,
         })),
       }),
-      { status: 200, headers: CORS_HEADERS }
+      { status: 200, headers: { ...CORS_HEADERS, 'X-Stock-Depleted': stockDepleted ? '1' : '0' } }
     );
   } catch (err: any) {
     console.error('[createSellerMultiOrder error]', err);

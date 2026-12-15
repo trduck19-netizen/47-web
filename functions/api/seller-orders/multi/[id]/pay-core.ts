@@ -17,6 +17,7 @@ import {
 import { creditOrderSponsoredAttribution, logSponsoredRoasSyncError } from '../../../../services/sponsored_slots_service';
 import { enforceSellerNotExpired } from '../../../../services/seller_lifecycle_service';
 import { enforceUserApiPaymentGuard, parseUserAiWalletPermissions } from '../../../../services/user_ai_api_service';
+import { checkAnyProductStockDepleted } from '../../../../services/cache_service';
 
 interface Env {
   DB: D1Database;
@@ -694,44 +695,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const latestBalance = canExposePayBalance ? Number(latestMember?.balance ?? 0) : null;
       const deliveredResults = buildDeliveredResultsFromChildren(settledChildren);
 
-      let anyStockDepleted = false;
-      try {
-        const uniqProductIds = Array.from(
-          new Set(
-            settledChildren
-              .map((ch: any) => String(ch?.product_id || '').trim())
-              .filter(Boolean)
-          )
-        ).slice(0, 12);
-        if (uniqProductIds.length > 0) {
-          const placeholders = uniqProductIds.map(() => '?').join(', ');
-          const stockRowsRes = await env.DB
-            .prepare(
-              `SELECT id, COALESCE(stock_quantity, 0) as stock_quantity, product_type, origin_product_id, is_affiliate FROM seller_products WHERE id IN (${placeholders})`
-            )
-            .bind(...uniqProductIds)
-            .all<any>();
-          for (const sr of stockRowsRes.results || []) {
-            if (String(sr?.product_type || '').toLowerCase() === 'physical') {
-              if (Number(sr?.stock_quantity ?? 0) <= 0) {
-                anyStockDepleted = true;
-                break;
-              }
-            } else {
-              const targetPid = Boolean(sr?.is_affiliate) && sr?.origin_product_id ? String(sr.origin_product_id) : String(sr?.id);
-              const nextCode = await env.DB
-                .prepare("SELECT 1 as ok FROM seller_codes WHERE product_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL LIMIT 1")
-                .bind(targetPid)
-                .first<any>()
-                .catch(() => ({ ok: 1 }));
-              if (!nextCode) {
-                anyStockDepleted = true;
-                break;
-              }
-            }
-          }
-        }
-      } catch {}
+      const anyStockDepleted = await checkAnyProductStockDepleted(
+        env.DB,
+        settledChildren.map((ch: any) => ch?.product_id)
+      );
 
       return new Response(
         JSON.stringify({
