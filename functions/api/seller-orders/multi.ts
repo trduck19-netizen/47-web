@@ -59,6 +59,11 @@ import {
   validateDigitalBundleQuoteForOrder,
   ValidatedBundleCheckoutQuote,
 } from '../../services/digital_bundle_service';
+import {
+  BountyQuotePayload,
+  ensureBountySchema,
+  verifyBountyQuoteToken,
+} from '../../services/buyer_bounty_service';
 
 interface Env {
   DB: D1Database;
@@ -113,6 +118,12 @@ async function ensureSellerOrdersShippingColumns(db: D1Database): Promise<void> 
       if (!cols.has('affiliate_partnership_id')) {
         await db.prepare('ALTER TABLE seller_orders ADD COLUMN affiliate_partnership_id TEXT DEFAULT NULL').run().catch(() => {});
       }
+      if (!cols.has('bounty_id')) {
+        await db.prepare('ALTER TABLE seller_orders ADD COLUMN bounty_id TEXT DEFAULT NULL').run().catch(() => {});
+      }
+      if (!cols.has('bounty_proposal_id')) {
+        await db.prepare('ALTER TABLE seller_orders ADD COLUMN bounty_proposal_id TEXT DEFAULT NULL').run().catch(() => {});
+      }
       _checkedSellerOrdersDbSet.add(db);
     }
   } catch {
@@ -140,6 +151,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     await ensureSellerCryptoSchema(env.DB);
     await ensureSellerAlipaySchema(env.DB);
     await ensureSellerOrdersShippingColumns(env.DB);
+    await ensureBountySchema(env.DB);
 
     // 1. Xác thực người mua đăng nhập
     const auth = await verifyMemberAuth(request, env as any);
@@ -185,6 +197,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
     const bundleQuoteId = String(body?.bundle_quote_id || '').trim();
+    const bountyQuoteToken = String(body?.bounty_quote_token || '').trim();
     const rawShipName = String(body?.shipping_name ?? body?.shippingName ?? body?.shipping_info?.name ?? body?.shippingInfo?.name ?? '').trim();
     const rawShipPhone = String(body?.shipping_phone ?? body?.shippingPhone ?? body?.shipping_info?.phone ?? body?.shippingInfo?.phone ?? '')
       .trim()
@@ -273,6 +286,92 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({ success: false, error: 'Mỗi đơn hàng chỉ được chứa tối đa 20 đơn vị sản phẩm.' }),
         { status: 400, headers: CORS_HEADERS }
       );
+    }
+
+    let validatedBounty: BountyQuotePayload | null = null;
+    if (bountyQuoteToken) {
+      const bVal = await verifyBountyQuoteToken(bountyQuoteToken, env, String(buyer.id));
+      if (!bVal.ok || !bVal.data) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: bVal.code || 'BOUNTY_QUOTE_INVALID',
+            error: bVal.error || 'Mã báo giá Bounty không hợp lệ.',
+            ...(bVal.error_en ? { error_en: bVal.error_en } : {}),
+          }),
+          { status: bVal.status || 400, headers: CORS_HEADERS }
+        );
+      }
+      if (bundleQuoteId || expandedItems.length !== 1) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'BOUNTY_SINGLE_ITEM_ONLY',
+            error: 'Đơn hàng Bounty chỉ cho phép thanh toán đúng 1 sản phẩm với số lượng 1.',
+            error_en: 'Bounty checkout requires a single-item cart with quantity 1.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      if (expandedItems[0].product_id !== bVal.data.product_id) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'BOUNTY_PRODUCT_MISMATCH',
+            error: 'Sản phẩm trong giỏ không khớp với lời chào hàng Bounty đã chọn.',
+            error_en: 'Cart product does not match the selected bounty proposal.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const nowCheckIso = new Date().toISOString();
+      const [bountyRow, proposalRow] = await Promise.all([
+        env.DB.prepare('SELECT id, buyer_member_id, status, expires_at FROM buyer_bounty_requests WHERE id = ? LIMIT 1')
+          .bind(bVal.data.bounty_id)
+          .first<any>(),
+        env.DB.prepare('SELECT id, bounty_id, seller_id, product_id, offered_price_core, status FROM buyer_bounty_proposals WHERE id = ? AND bounty_id = ? LIMIT 1')
+          .bind(bVal.data.proposal_id, bVal.data.bounty_id)
+          .first<any>(),
+      ]);
+      if (!bountyRow) {
+        return new Response(
+          JSON.stringify({ success: false, code: 'BOUNTY_NOT_FOUND', error: 'Không tìm thấy yêu cầu săn hàng.' }),
+          { status: 404, headers: CORS_HEADERS }
+        );
+      }
+      if (bountyRow.status !== 'OPEN') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'BOUNTY_ALREADY_MATCHED',
+            error: 'Yêu cầu săn hàng này đã được khớp đơn hoặc đã đóng.',
+            error_en: 'This bounty request has already been matched or closed.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      if (String(bountyRow.expires_at) <= nowCheckIso) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'BOUNTY_EXPIRED',
+            error: 'Yêu cầu săn hàng này đã hết hạn.',
+            error_en: 'This bounty request has expired.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      if (!proposalRow || proposalRow.status !== 'PENDING') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'BOUNTY_PROPOSAL_NOT_PENDING',
+            error: 'Lời chào hàng Bounty không còn khả dụng.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      validatedBounty = bVal.data;
     }
 
     // Tự động thu hồi các đơn hàng chờ quá hạn 15 phút trước khi kiểm kho
@@ -966,7 +1065,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             ? variantResolvedPrice
             : Number(product.price_core) || 0;
       const isBundleItem = item.bundle_allocated_price_core !== undefined;
-      const priceCore = isBundleItem ? Number(item.bundle_allocated_price_core) : grossPriceCore;
+      if (validatedBounty && (product.seller_id !== validatedBounty.seller_id || isAffiliate)) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'BOUNTY_PRODUCT_MISMATCH',
+            error: 'Sản phẩm không khớp gian hàng chào thầu Bounty.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const priceCore = validatedBounty
+        ? Number(validatedBounty.offered_price_core)
+        : isBundleItem
+          ? Number(item.bundle_allocated_price_core)
+          : grossPriceCore;
       const bundleDiscountCore = isBundleItem ? Math.max(0, Number(item.bundle_allocated_discount_core || 0)) : 0;
       totalAmount += priceCore;
 
@@ -1046,6 +1159,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         platform_discount_core: 0,
         bundle_campaign_id: item.bundle_campaign_id || null,
         bundle_quote_id: item.bundle_quote_id || null,
+        bounty_id: validatedBounty ? validatedBounty.bounty_id : null,
+        bounty_proposal_id: validatedBounty ? validatedBounty.proposal_id : null,
         variant_id: item.variant_id || null,
         variant_name: variantResolvedName || null,
         unit_price_before_ship_core: priceCore,
@@ -1948,6 +2063,60 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             co.selected_variant_json || null
           )
         );
+      } else if (validatedBounty) {
+        batchStatements.push(
+          env.DB.prepare(`
+            INSERT INTO seller_orders (
+              id, order_code, parent_order_id, buyer_member_id, buyer_name, buyer_email,
+              seller_id, product_id, product_name, game_slug, code_id,
+              price_core, payment_method, payment_channel, shop_qr_group_code, product_type, status, expires_at, created_at, updated_at,
+              is_affiliate_order, affiliate_breakdown, supplier_seller_id, affiliate_wholesale_reserved_core,
+              affiliate_partnership_id, gateway_payee_seller_id, affiliate_settlement_mode, affiliate_credit_reserved_vnd,
+              discount_core, voucher_code, platform_voucher_code, platform_discount_core,
+              bounty_id, bounty_proposal_id,
+              shipping_address, shipping_carrier, fulfillment_note, buyer_note, selected_variant_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).bind(
+            co.id,
+            co.order_code,
+            parentOrderId,
+            buyer.id,
+            co.product_type === 'physical' && rawShipName ? rawShipName : (buyer.username || buyer.email),
+            buyer.email,
+            co.seller_id,
+            co.product_id,
+            co.product_name,
+            co.game_slug,
+            co.code_id,
+            co.price_core,
+            co.payment_method,
+            co.payment_channel,
+            co.shop_qr_group_code,
+            co.product_type || 'digital',
+            expiresAt,
+            nowIso,
+            nowIso,
+            co.is_affiliate_order || 0,
+            co.affiliate_breakdown || null,
+            co.supplier_seller_id || null,
+            co.affiliate_wholesale_reserved_core || 0,
+            co.affiliate_partnership_id || null,
+            co.gateway_payee_seller_id || null,
+            co.affiliate_settlement_mode || null,
+            co.affiliate_credit_reserved_vnd || 0,
+            co.discount_core || 0,
+            co.voucher_code || null,
+            co.platform_voucher_code || null,
+            co.platform_discount_core || 0,
+            co.bounty_id || null,
+            co.bounty_proposal_id || null,
+            co.shipping_address || null,
+            co.shipping_carrier || null,
+            co.fulfillment_note || null,
+            co.buyer_note || null,
+            co.selected_variant_json || null
+          )
+        );
       } else {
         batchStatements.push(
           env.DB.prepare(`
@@ -2073,11 +2242,51 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       batchStatements.push(...riskAckStatements);
     }
 
+    if (validatedBounty && childOrdersToInsert.length === 1) {
+      batchStatements.push(
+        env.DB.prepare(`
+          UPDATE buyer_bounty_requests
+          SET status = 'MATCHED',
+              accepted_proposal_id = ?,
+              matched_order_id = ?,
+              updated_at = ?
+          WHERE id = ?
+            AND buyer_member_id = ?
+            AND status = 'OPEN'
+            AND expires_at > ?
+        `).bind(
+          validatedBounty.proposal_id,
+          childOrdersToInsert[0].id,
+          nowIso,
+          validatedBounty.bounty_id,
+          buyer.id,
+          nowIso
+        ),
+        env.DB.prepare(`
+          SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_bounty_invariant') END
+        `)
+      );
+    }
+
     try {
       await env.DB.batch(batchStatements);
     } catch (batchErr: any) {
       await releaseSellerVoucherRedemptionsByOrder(env.DB, parentOrderId);
       await rollbackReservedItems();
+      if (
+        validatedBounty &&
+        /malformed JSON|bad_bounty_invariant/i.test(String(batchErr?.message || ''))
+      ) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'BOUNTY_ALREADY_MATCHED',
+            error: 'Yêu cầu săn hàng Bounty vừa được khớp với đơn hàng khác hoặc đã hết hạn. Toàn bộ giữ mã đã được giải phóng.',
+            error_en: 'Bounty request was already matched or expired. All reservations released.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
       if (
         creditReserveByPartnership.size > 0 &&
         /malformed JSON|bad_affiliate_credit_invariant/i.test(String(batchErr?.message || ''))

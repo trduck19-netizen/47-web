@@ -62,6 +62,7 @@ export interface StoreAuthResult {
   keyName?: string;
   scope?: string;
   role?: 'OWNER' | 'MANAGE_STOCK' | 'VIEW_ORDERS' | 'FULL';
+  code?: string;
   error?: string;
   errorCode?: string;
   status?: number;
@@ -257,6 +258,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 403,
+        code: 'INTERACTIVE_SESSION_REQUIRED',
         errorCode: 'INTERACTIVE_SESSION_REQUIRED',
         error: 'INTERACTIVE_SESSION_REQUIRED: Khóa API gian hàng (wcg_sk_*) không được phép thực hiện thao tác thay đổi cổng thanh toán, webhook, MCP endpoint hoặc khóa API. Vui lòng đăng nhập phiên Web tương tác.',
       };
@@ -622,7 +624,8 @@ export async function verifyStoreApiAccess(
         pLower.startsWith('/api/seller/subaccounts') ||
         pLower.includes('/rotate-key') ||
         pLower.includes('/test-connection') ||
-        (methodUpper !== 'GET' && /^\/api\/seller\/(sepay|momo)\/?$/.test(pLower))
+        /^\/api\/bounties\/[^/]+\/proposals(\/|$)/.test(pLower) ||
+        (methodUpper !== 'GET' && methodUpper !== 'HEAD' && /^\/api\/seller\/(sepay|momo|crypto|alipay)\/?$/.test(pLower))
       ) {
         return {
           authorized: false,

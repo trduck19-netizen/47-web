@@ -149,7 +149,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          ...(storeAuth.errorCode ? { code: storeAuth.errorCode } : {}),
+          ...((storeAuth.code || storeAuth.errorCode) ? { code: storeAuth.code || storeAuth.errorCode } : {}),
           error: storeAuth.error || 'Chỉ chủ gian hàng mới được cập nhật cấu hình SePay riêng.',
         }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }

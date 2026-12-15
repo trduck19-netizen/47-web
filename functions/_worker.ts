@@ -109,6 +109,8 @@ import { buildLegacyPortalGoneResponse, handleLegacyUiCutover, isLegacyGamePorta
 import { handleAgentProtocolRoutes } from './routes/agent_protocol_routes';
 import { handleBuyerMcpRequest } from './routes/mcp_buyer_routes';
 import { handleSellerMcpRequest } from './routes/mcp_seller_routes';
+import { handleTrustBadgeRequest } from './routes/trust_badge_routes';
+import { handleBountyRoutes } from './routes/bounty_routes';
 
 // Marketplace Phase 2 Pinned Admin Trust
 import * as adminTrustApi from './api/admin/trust';
@@ -2687,6 +2689,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       if (pathname === '/api/mcp/buyer') return await handleBuyerMcpRequest(routeCtx);
       if (pathname === '/api/mcp/seller') return await handleSellerMcpRequest(routeCtx);
 
+      // 27. Buyer Bounty Board (/api/bounties, /api/bounties/*)
+      const bountyRes = await handleBountyRoutes(request, env as any, pathname);
+      if (bountyRes) return bountyRes;
+
       // Fallback for any unknown /api route
       if (pathname.startsWith('/api')) {
         return new Response(
@@ -2727,6 +2733,12 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       const agentProtocolRes = await handleAgentProtocolRoutes(routeCtx);
       if (agentProtocolRes) return agentProtocolRes;
+
+      // Dynamic Storefront SVG Trust Badge (/stores/:slug/trust-badge.svg)
+      const trustBadgeRes = await handleTrustBadgeRequest(request, env as any, pathname);
+      if (trustBadgeRes) {
+        return trustBadgeRes;
+      }
 
       // Edge IP Geo-Detection & Cookie Preference Redirect BEFORE cfCache.match (never cached in cfCache)
       const geoRedirect = resolveEdgeGeoLanguageRedirect(request, url);

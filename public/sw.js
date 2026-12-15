@@ -74,7 +74,7 @@ self.addEventListener('fetch', (event) => {
   // Legacy /game_icons/ Cache-First handler removed in Chặng 1 Đợt 1.1.
 
   // Stale-while-revalidate for static assets (images, icons, fonts, css, js) — verify content-type is never SPA text/html
-  if (url.pathname.match(/\.(png|jpg|jpeg|svg|webp|ico|woff2?|css|js)$/i)) {
+  if (url.pathname.match(/\.(png|jpg|jpeg|svg|webp|ico|woff2?|css|js)$/i) && !url.pathname.endsWith('/trust-badge.svg')) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
         cache.match(event.request).then((cachedResponse) => {

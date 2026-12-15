@@ -98,6 +98,9 @@ const DealHunterPageView = React.lazy(() => import('../deal-hunter/DealHunterPag
 const UserAiKeysManager = lazyWithRetry(() =>
   import('../UserAiKeysManager').then((m) => ({ default: m.UserAiKeysManager }))
 );
+const BuyerBountyModal = lazyWithRetry(() =>
+  import('../bounty/BuyerBountyModal').then((m) => ({ default: m.BuyerBountyModal }))
+);
 
 export type MallSubView =
   | 'home'
@@ -401,6 +404,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   });
   const [externalLeaveTarget, setExternalLeaveTarget] = useState<ExternalSponsoredTarget | null>(null);
   const [externalLinkConfirmTarget, setExternalLinkConfirmTarget] = useState<ExternalLinkConfirmTarget | null>(null);
+  const [isBountyModalOpen, setIsBountyModalOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -2707,6 +2711,17 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   <p className="text-xs text-slate-500 max-w-md mx-auto">
                     {t('mall.products.emptyDesc')}
                   </p>
+                  <div className="mt-4 flex justify-center">
+                    <button
+                      type="button"
+                      data-testid="bounty-zero-result-cta"
+                      onClick={() => setIsBountyModalOpen(true)}
+                      className="px-4 py-2 rounded-xl bg-[#ee4d2d] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm hover:opacity-90 transition cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{t('bounty.ctaPostButton')}</span>
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
@@ -5146,6 +5161,24 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             }
           }}
         />
+      )}
+
+      {isBountyModalOpen && (
+        <Suspense fallback={null}>
+          <BuyerBountyModal
+            isOpen={isBountyModalOpen}
+            initialQuery={searchKeyword}
+            initialCategory={selectedCategory}
+            currentUser={currentUser}
+            onClose={() => setIsBountyModalOpen(false)}
+            onOpenAuth={onOpenAuth}
+            onShowToast={onShowToast}
+            onOrderCreated={() => {
+              setIsBountyModalOpen(false);
+              onOpenReceivedCodes?.('orders');
+            }}
+          />
+        </Suspense>
       )}
 
       {/* 7. SHOPEE-STYLE MOBILE BOTTOM NAVIGATION BAR (< 640px, >= 48px touch targets, safe-area inset, always visible incl. /messages) */}
