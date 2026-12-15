@@ -2734,11 +2734,8 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       const agentProtocolRes = await handleAgentProtocolRoutes(routeCtx);
       if (agentProtocolRes) return agentProtocolRes;
 
-      // Dynamic Storefront SVG Trust Badge (/stores/:slug/trust-badge.svg)
       const trustBadgeRes = await handleTrustBadgeRequest(request, env as any, pathname);
-      if (trustBadgeRes) {
-        return trustBadgeRes;
-      }
+      if (trustBadgeRes) return trustBadgeRes;
 
       // Edge IP Geo-Detection & Cookie Preference Redirect BEFORE cfCache.match (never cached in cfCache)
       const geoRedirect = resolveEdgeGeoLanguageRedirect(request, url);
@@ -3547,10 +3544,7 @@ function finalizeGameIconHeadResponse(res: Response, isHeadRequest: boolean): Re
 }
 
 async function fetchStaticGameIconAsset(
-  request: Request,
-  env: Env,
-  ctx: ExecutionContext,
-  opts: GameIconStaticAssetOpts
+  request: Request, env: Env, ctx: ExecutionContext, opts: GameIconStaticAssetOpts
 ): Promise<Response | null> {
   const { cache, cacheKey, buildTag, baseSlug, filename, isValidImageResponse } = opts;
   const isHeadRequest = request.method.toUpperCase() === 'HEAD';
@@ -3564,43 +3558,27 @@ async function fetchStaticGameIconAsset(
     headers.delete('Set-Cookie');
     const cachedOut = new Response(rawRes.body, { status: 200, headers });
     if (isHeadRequest) {
-      if (cache && cacheKey) {
-        ctx.waitUntil(Promise.resolve(cache.put(cacheKey, cachedOut)).catch(() => {}));
-      } else {
-        cachedOut.body?.cancel?.().catch(() => {});
-      }
+      if (cache && cacheKey) ctx.waitUntil(Promise.resolve(cache.put(cacheKey, cachedOut)).catch(() => {}));
+      else cachedOut.body?.cancel?.().catch(() => {});
       return new Response(null, { status: 200, headers });
     }
-    if (cache && cacheKey) {
-      ctx.waitUntil(Promise.resolve(cache.put(cacheKey, cachedOut.clone())).catch(() => {}));
-    }
+    if (cache && cacheKey) ctx.waitUntil(Promise.resolve(cache.put(cacheKey, cachedOut.clone())).catch(() => {}));
     return cachedOut;
   };
-
-  // Strip conditional headers (If-None-Match / If-Modified-Since) when reading static assets
-  // so ASSETS.fetch never returns 304 without Content-Type: image/* and triggers a false 404.
   const cleanAssetUrl = new URL(request.url);
   const assetRes = await env.ASSETS.fetch(new Request(cleanAssetUrl.toString(), { method: 'GET' }));
-  if (isValidImageResponse(assetRes)) {
-    return cacheAndReturnStaticAsset(assetRes, 'static-asset');
-  }
-  // Nếu yêu cầu -thumb-256.webp mà chưa có trong assets, thử -thumb.webp (128px nhẹ) thay vì file gốc
+  if (isValidImageResponse(assetRes)) return cacheAndReturnStaticAsset(assetRes, 'static-asset');
   if (filename.toLowerCase().endsWith('-thumb-256.webp')) {
     const origUrl = new URL(request.url);
     origUrl.pathname = `/game_icons/${baseSlug}-thumb.webp`;
     const origRes = await env.ASSETS.fetch(new Request(origUrl.toString(), { method: 'GET' }));
-    if (isValidImageResponse(origRes)) {
-      return cacheAndReturnStaticAsset(origRes, 'static-asset-thumb');
-    }
+    if (isValidImageResponse(origRes)) return cacheAndReturnStaticAsset(origRes, 'static-asset-thumb');
   }
-  // Nếu yêu cầu .jpg mà không có trong assets, thử .webp trong assets trước khi 404
   if (filename.toLowerCase().endsWith('.jpg')) {
     const webpUrl = new URL(request.url);
     webpUrl.pathname = `/game_icons/${baseSlug}.webp`;
     const webpRes = await env.ASSETS.fetch(new Request(webpUrl.toString(), { method: 'GET' }));
-    if (isValidImageResponse(webpRes)) {
-      return cacheAndReturnStaticAsset(webpRes, 'static-asset-webp');
-    }
+    if (isValidImageResponse(webpRes)) return cacheAndReturnStaticAsset(webpRes, 'static-asset-webp');
   }
   return null;
 }

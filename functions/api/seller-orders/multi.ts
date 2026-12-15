@@ -288,6 +288,34 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    // Chặn EXTERNAL_LINK (409 EXTERNAL_LISTING_REDIRECT_ONLY) TRƯỚC xử lý bounty_quote_token
+    {
+      const uniqueProdIds = Array.from(new Set(expandedItems.map((it) => it.product_id)));
+      const placeholders = uniqueProdIds.map(() => '?').join(',');
+      const extRow = await env.DB.prepare(
+        `SELECT id, external_platform, external_domain
+         FROM seller_products
+         WHERE id IN (${placeholders}) AND deleted_at IS NULL AND UPPER(COALESCE(fulfillment_mode, '')) = 'EXTERNAL_LINK'
+         LIMIT 1`
+      )
+        .bind(...uniqueProdIds)
+        .first<any>()
+        .catch(() => null);
+      if (extRow) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'EXTERNAL_LISTING_REDIRECT_ONLY',
+            error: 'Sản phẩm liên kết sàn ngoài chỉ hỗ trợ chuyển hướng mua trực tiếp trên sàn đích.',
+            external_platform: extRow.external_platform || null,
+            external_domain: extRow.external_domain || null,
+            outbound_path: `/api/out/${extRow.id}`,
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+    }
+
     let validatedBounty: BountyQuotePayload | null = null;
     if (bountyQuoteToken) {
       const bVal = await verifyBountyQuoteToken(bountyQuoteToken, env, String(buyer.id));

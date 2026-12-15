@@ -101,8 +101,8 @@ export const BUYER_MCP_TOOLS: McpToolDefinition[] = [
   },
 ];
 
-function toolErr(code: string, message: string) {
-  return { __mcpToolError: true, code, message };
+function toolErr(code: string, message: string, extra?: Record<string, any>) {
+  return { __mcpToolError: true, code, message, ...(extra || {}) };
 }
 
 function generateId(prefix: string): string {
@@ -188,6 +188,7 @@ export async function handleBuyerMcpRequest(routeCtx: WorkerRouteContext): Promi
           .prepare(
             `SELECT sp.id, sp.seller_id, sp.name, sp.product_type, sp.industry_id, sp.category_name,
                     sp.price_core, sp.original_price_core, sp.stock_quantity, sp.fulfillment_mode,
+                    sp.external_platform, sp.external_domain,
                     sp.warranty_type, sp.warranty_hours,
                     s.slug AS seller_slug, s.name AS seller_name,
                     COALESCE(s.reputation_score, 75) AS reputation_score,
@@ -204,11 +205,17 @@ export async function handleBuyerMcpRequest(routeCtx: WorkerRouteContext): Promi
         return {
           sandbox,
           count: (rows.results || []).length,
-          products: (rows.results || []).map((r: any) => ({
-            ...r,
-            mcp_eligible: Number(r.mcp_eligible || 0) === 1,
-            trust_tier: getTrustTierInfo(Number(r.reputation_score ?? 75)),
-          })),
+          products: (rows.results || []).map((r: any) => {
+            const isExt = String(r.fulfillment_mode || '').toUpperCase() === 'EXTERNAL_LINK';
+            return {
+              ...r,
+              external_platform: isExt ? r.external_platform || null : null,
+              external_domain: isExt ? r.external_domain || null : null,
+              outbound_path: isExt ? `/api/out/${r.id}` : null,
+              mcp_eligible: Number(r.mcp_eligible || 0) === 1,
+              trust_tier: getTrustTierInfo(Number(r.reputation_score ?? 75)),
+            };
+          }),
         };
       }
 
@@ -231,6 +238,7 @@ export async function handleBuyerMcpRequest(routeCtx: WorkerRouteContext): Promi
           .bind(productId)
           .first<any>();
         if (!row) return toolErr('PRODUCT_NOT_FOUND', 'Product not found');
+        const isExtDetail = String(row.fulfillment_mode || '').toUpperCase() === 'EXTERNAL_LINK';
         return {
           sandbox,
           product: {
@@ -242,6 +250,13 @@ export async function handleBuyerMcpRequest(routeCtx: WorkerRouteContext): Promi
             description: row.description || '',
             product_type: row.product_type || 'digital',
             fulfillment_mode: row.fulfillment_mode || 'AUTO_VAULT',
+            ...(isExtDetail
+              ? {
+                  external_platform: row.external_platform || null,
+                  external_domain: row.external_domain || null,
+                  outbound_path: `/api/out/${row.id}`,
+                }
+              : {}),
             price_core: Number(row.price_core || 0),
             original_price_core: row.original_price_core ? Number(row.original_price_core) : null,
             stock_quantity: Number(row.stock_quantity || 0),
@@ -309,6 +324,18 @@ export async function handleBuyerMcpRequest(routeCtx: WorkerRouteContext): Promi
           .first<any>();
 
         if (!product) return toolErr('PRODUCT_NOT_FOUND', 'Product not found');
+        if (String(product.fulfillment_mode || '').toUpperCase() === 'EXTERNAL_LINK') {
+          return toolErr(
+            'EXTERNAL_LISTING_REDIRECT_ONLY',
+            'External marketplace listings only support outbound redirect via outbound_path.',
+            {
+              http_status: 409,
+              external_platform: product.external_platform || null,
+              external_domain: product.external_domain || null,
+              outbound_path: `/api/out/${product.id}`,
+            }
+          );
+        }
         if (Number(product.is_paused || 0) === 1 || !['APPROVED', 'ACTIVE'].includes(String(product.status || '').toUpperCase())) {
           return toolErr('PRODUCT_UNAVAILABLE', 'Product is currently paused or not approved');
         }

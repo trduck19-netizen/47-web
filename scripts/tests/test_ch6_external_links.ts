@@ -80,7 +80,7 @@ async function run() {
   assert.equal(ALL_SELLER_TABS.length, 17, 'ALL_SELLER_TABS.length must remain 17');
 
   const migSql = fs.readFileSync(
-    path.join(process.cwd(), 'functions/migrations/0093_lane2_external_link_products.sql'),
+    path.join(process.cwd(), 'functions/migrations/0094_lane2_external_link_products.sql'),
     'utf8'
   );
   assert.ok(migSql.includes('ALTER TABLE seller_products ADD COLUMN external_url TEXT;'));

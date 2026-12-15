@@ -82,6 +82,47 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const bountyQuoteToken = String(body?.bounty_quote_token || '').trim();
     const reqQty = body?.quantity !== undefined ? Math.floor(Number(body.quantity)) : 1;
 
+    if (!product_id) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Thiếu mã sản phẩm (product_id).' }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    // 1. Kiểm tra sản phẩm và thông tin gian hàng (chặn EXTERNAL_LINK trước xử lý bounty_quote_token)
+    const product = await env.DB
+      .prepare(`
+        SELECT sp.*, s.name as seller_name, s.status as seller_status, s.is_vacation, s.owner_member_id,
+               s.pending_balance_core, s.available_balance_core, s.withdrawn_balance_core
+        FROM seller_products sp
+        JOIN sellers s ON sp.seller_id = s.id
+        WHERE sp.id = ? AND sp.deleted_at IS NULL AND s.deleted_at IS NULL
+        LIMIT 1
+      `)
+      .bind(product_id)
+      .first<any>();
+
+    if (!product) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Sản phẩm không tồn tại hoặc đã bị xóa.' }),
+        { status: 404, headers: CORS_HEADERS }
+      );
+    }
+
+    if (String(product.fulfillment_mode || '').toUpperCase() === 'EXTERNAL_LINK') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'EXTERNAL_LISTING_REDIRECT_ONLY',
+          error: 'Sản phẩm liên kết sàn ngoài chỉ hỗ trợ chuyển hướng mua trực tiếp trên sàn đích.',
+          external_platform: product.external_platform || null,
+          external_domain: product.external_domain || null,
+          outbound_path: `/api/out/${product.id}`,
+        }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
+
     let validatedBounty: BountyQuotePayload | null = null;
     if (bountyQuoteToken) {
       await ensureBountySchema(env.DB);
@@ -118,47 +159,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
       validatedBounty = bVal.data;
-    }
-
-    if (!product_id) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã sản phẩm (product_id).' }),
-        { status: 400, headers: CORS_HEADERS }
-      );
-    }
-
-    // 1. Kiểm tra sản phẩm và thông tin gian hàng
-    const product = await env.DB
-      .prepare(`
-        SELECT sp.*, s.name as seller_name, s.status as seller_status, s.is_vacation, s.owner_member_id,
-               s.pending_balance_core, s.available_balance_core, s.withdrawn_balance_core
-        FROM seller_products sp
-        JOIN sellers s ON sp.seller_id = s.id
-        WHERE sp.id = ? AND sp.deleted_at IS NULL AND s.deleted_at IS NULL
-        LIMIT 1
-      `)
-      .bind(product_id)
-      .first<any>();
-
-    if (!product) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Sản phẩm không tồn tại hoặc đã bị xóa.' }),
-        { status: 404, headers: CORS_HEADERS }
-      );
-    }
-
-    if (String(product.fulfillment_mode || '').toUpperCase() === 'EXTERNAL_LINK') {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          code: 'EXTERNAL_LISTING_REDIRECT_ONLY',
-          error: 'Sản phẩm liên kết sàn ngoài chỉ hỗ trợ chuyển hướng mua trực tiếp trên sàn đích.',
-          external_platform: product.external_platform || null,
-          external_domain: product.external_domain || null,
-          outbound_path: `/api/out/${product.id}`,
-        }),
-        { status: 409, headers: CORS_HEADERS }
-      );
     }
 
     if (product.status !== 'APPROVED') {

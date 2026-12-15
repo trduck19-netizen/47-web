@@ -122,7 +122,8 @@ export async function dispatchMcpJsonRpc(
     try {
       const outcome = await executeTool(toolName, args);
       if (outcome && outcome.__mcpToolError === true) {
-        return jsonRpcSuccess(id, mcpToolResult({ error: outcome.message, code: outcome.code }, true));
+        const { __mcpToolError: _errFlag, message, code, ...extra } = outcome;
+        return jsonRpcSuccess(id, mcpToolResult({ error: message, code, ...extra }, true));
       }
       return jsonRpcSuccess(id, mcpToolResult(outcome, false));
     } catch (err: any) {

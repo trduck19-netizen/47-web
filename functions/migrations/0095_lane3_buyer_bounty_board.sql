@@ -1,4 +1,4 @@
--- 0093_lane3_buyer_bounty_board.sql (placeholder 0093 for Lane 3 Đợt 7.3)
+-- 0095_lane3_buyer_bounty_board.sql (Lane 3 Đợt 7.3)
 -- Buyer Bounty Board ("Săn Hàng Số Theo Yêu Cầu" — /api/bounties/*)
 -- ISSUE-410: Separate CREATE INDEX / CREATE UNIQUE INDEX statements after CREATE TABLE / ALTER TABLE.
 
@@ -46,4 +46,4 @@ CREATE INDEX IF NOT EXISTS idx_seller_orders_bounty_id
   ON seller_orders(bounty_id);
 
 INSERT OR IGNORE INTO schema_migrations (id)
-VALUES ('0093_lane3_buyer_bounty_board');
+VALUES ('0095_lane3_buyer_bounty_board');

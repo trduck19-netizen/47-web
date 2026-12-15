@@ -19,6 +19,7 @@ import { encryptCode, hashCode } from '../services/marketplace_service';
 import { bumpCatalogEpoch } from '../services/cache_service';
 import { runDeterministicProductRules } from '../services/gemini_ai_service';
 import { extractUserAiKeyFromRequest } from '../services/user_ai_api_service';
+import { validateAndClassifyExternalUrl } from '../services/external_link_service';
 
 export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
@@ -45,13 +46,14 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
         industry_id: { type: 'string' },
         description: { type: 'string' },
         warranty_hours: { type: 'integer', minimum: 1, maximum: 720 },
-        fulfillment_mode: { type: 'string', enum: ['AUTO_VAULT', 'MANUAL_SERVICE'] },
+        fulfillment_mode: { type: 'string', enum: ['AUTO_VAULT', 'MANUAL_SERVICE', 'EXTERNAL_LINK'] },
+        external_url: { type: 'string' },
       },
     },
   },
   {
     name: 'update_product',
-    description: 'Update price, pause flag, or description of an existing store product.',
+    description: 'Update price, pause flag, fulfillment mode, external URL, or description of an existing store product.',
     inputSchema: {
       type: 'object',
       required: ['product_id'],
@@ -61,6 +63,27 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
         price_core: { type: 'number', minimum: 1000 },
         is_paused: { type: 'boolean' },
         description: { type: 'string' },
+        fulfillment_mode: { type: 'string', enum: ['AUTO_VAULT', 'MANUAL_SERVICE', 'EXTERNAL_LINK'] },
+        external_url: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'seller_upsert_product',
+    description: 'Create or update a store product (supports AUTO_VAULT, MANUAL_SERVICE, and EXTERNAL_LINK with SSRF/scam validation).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        product_id: { type: 'string' },
+        name: { type: 'string' },
+        price_core: { type: 'number', minimum: 1000 },
+        product_type: { type: 'string', enum: ['digital', 'physical'] },
+        industry_id: { type: 'string' },
+        description: { type: 'string' },
+        warranty_hours: { type: 'integer', minimum: 1, maximum: 720 },
+        fulfillment_mode: { type: 'string', enum: ['AUTO_VAULT', 'MANUAL_SERVICE', 'EXTERNAL_LINK'] },
+        external_url: { type: 'string' },
+        is_paused: { type: 'boolean' },
       },
     },
   },
@@ -111,8 +134,8 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   },
 ];
 
-function toolErr(code: string, message: string) {
-  return { __mcpToolError: true, code, message };
+function toolErr(code: string, message: string, extra?: Record<string, any>) {
+  return { __mcpToolError: true, code, message, ...(extra || {}) };
 }
 
 function generateId(prefix: string): string {
@@ -181,7 +204,7 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
       if (scope === 'READ_ONLY' && !readOnlyTools.has(toolName)) {
         return toolErr('SCOPE_READ_ONLY', 'Store API key with READ_ONLY scope cannot execute mutating tools');
       }
-      if (scope === 'ORDERS' && ['create_product', 'update_product', 'push_vault_codes'].includes(toolName)) {
+      if (scope === 'ORDERS' && ['create_product', 'update_product', 'seller_upsert_product', 'push_vault_codes'].includes(toolName)) {
         return toolErr('SCOPE_ORDERS_ONLY', 'ORDERS scoped key cannot mutate products or vault codes');
       }
       if ((scope === 'PRODUCTS' || scope === 'CODES') && toolName === 'fulfill_manual_order') {
@@ -249,17 +272,57 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
         }
       }
 
-      if (toolName === 'create_product') {
+      if (toolName === 'create_product' || (toolName === 'seller_upsert_product' && !args.product_id)) {
         const name = String(args.name || '').trim().slice(0, 120);
         const priceCore = Math.round(Number(args.price_core || 0));
-        const productType = args.product_type === 'physical' ? 'physical' : 'digital';
+        const rawMode = String(args.fulfillment_mode || '').trim().toUpperCase();
+        const fulfillmentMode =
+          rawMode === 'EXTERNAL_LINK'
+            ? 'EXTERNAL_LINK'
+            : rawMode === 'MANUAL_SERVICE'
+              ? 'MANUAL_SERVICE'
+              : 'AUTO_VAULT';
+        const productType =
+          fulfillmentMode === 'EXTERNAL_LINK'
+            ? 'digital'
+            : args.product_type === 'physical'
+              ? 'physical'
+              : 'digital';
         const industryId = String(args.industry_id || (productType === 'physical' ? 'physical_goods' : 'digital_service')).trim().toLowerCase();
         const description = String(args.description || '').trim().slice(0, 2000);
         const warrantyHours = Math.max(1, Math.min(720, Math.floor(Number(args.warranty_hours) || 24)));
-        const fulfillmentMode = args.fulfillment_mode === 'MANUAL_SERVICE' ? 'MANUAL_SERVICE' : 'AUTO_VAULT';
 
         if (!name || priceCore < 1000) {
           return toolErr('INVALID_PRODUCT', 'Product name and price_core (>= 1000) are required');
+        }
+
+        let externalUrlClean: string | null = null;
+        let externalPlatformClean: string | null = null;
+        let externalDomainClean: string | null = null;
+        if (fulfillmentMode === 'EXTERNAL_LINK') {
+          const sellerStatusUpper = String(seller.status || '').toUpperCase().trim();
+          if (sellerStatusUpper === 'TRIAL' || sellerStatusUpper === 'DORMANT') {
+            const extCountRow = await db
+              .prepare("SELECT COUNT(*) as c FROM seller_products WHERE seller_id = ? AND UPPER(COALESCE(fulfillment_mode, '')) = 'EXTERNAL_LINK' AND deleted_at IS NULL")
+              .bind(seller.id)
+              .first<{ c: number }>();
+            if (Number(extCountRow?.c || 0) >= 5) {
+              return toolErr('EXTERNAL_LINK_TRIAL_LIMIT_REACHED', 'Trial shops are limited to 5 EXTERNAL_LINK listings', { http_status: 400 });
+            }
+          }
+          const extCheck = await validateAndClassifyExternalUrl({
+            rawUrl: String(args.external_url || ''),
+            db,
+            env: env as any,
+            sellerId: seller.id,
+            actorName: seller.name,
+          });
+          if (!extCheck.ok) {
+            return toolErr(extCheck.code, extCheck.error, { http_status: extCheck.status || 400 });
+          }
+          externalUrlClean = extCheck.externalUrl;
+          externalPlatformClean = extCheck.externalPlatform;
+          externalDomainClean = extCheck.externalDomain;
         }
 
         const ruleResult = runDeterministicProductRules({
@@ -267,6 +330,8 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
           description,
           priceCore,
           productType,
+          fulfillmentMode,
+          externalPlatform: externalPlatformClean,
         });
         if (!ruleResult.passed || ruleResult.hardReject) {
           return toolErr(
@@ -284,6 +349,9 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
               name,
               price_core: priceCore,
               product_type: productType,
+              fulfillment_mode: fulfillmentMode,
+              external_platform: externalPlatformClean,
+              external_domain: externalDomainClean,
               game_slug: productType === 'physical' ? industryId : 'universal-digital',
               status: 'PENDING_REVIEW',
             },
@@ -293,13 +361,23 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
         const productId = generateId('sp');
         const coverUrl = productType === 'physical' ? '/game_icons/physical-default.webp?v=2' : '/package-placeholder.svg';
         const gameSlug = productType === 'physical' ? industryId : 'universal-digital';
+        const deliveryType =
+          fulfillmentMode === 'EXTERNAL_LINK' ? 'EXTERNAL' : fulfillmentMode === 'MANUAL_SERVICE' ? 'MANUAL' : 'AUTO';
+        const digitalDeliveryMode =
+          fulfillmentMode === 'EXTERNAL_LINK' ? 'EXTERNAL_LINK' : fulfillmentMode === 'MANUAL_SERVICE' ? 'MANUAL' : 'INVENTORY';
+        const spColInfo = await db.prepare('PRAGMA table_info(seller_products)').all<{ name?: string }>().catch(() => ({ results: [] as any[] }));
+        const hasRfqCol = (spColInfo?.results || []).some((c: any) => String(c?.name || '').toLowerCase() === 'rfq_enabled');
+        const extraCols = hasRfqCol ? ', rfq_enabled' : '';
+        const extraVals = hasRfqCol ? ', 0' : '';
+
         await db
           .prepare(
             `INSERT INTO seller_products (
               id, seller_id, game_slug, game_name, name, cover_url, description,
               price_core, warranty_type, warranty_hours, delivery_type, status,
-              product_type, industry_id, fulfillment_mode, stock_quantity, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_REVIEW', ?, ?, ?, 0, datetime('now'), datetime('now'))`
+              product_type, industry_id, fulfillment_mode, stock_quantity, resell_enabled,
+              external_url, external_platform, external_domain${extraCols}, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_REVIEW', ?, ?, ?, 0, 0, ?, ?, ?${extraVals}, datetime('now'), datetime('now'))`
           )
           .bind(
             productId,
@@ -312,12 +390,30 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
             priceCore,
             `${warrantyHours}H`,
             warrantyHours,
-            fulfillmentMode === 'MANUAL_SERVICE' ? 'MANUAL' : 'AUTO',
+            deliveryType,
             productType,
             industryId,
-            fulfillmentMode
+            fulfillmentMode,
+            externalUrlClean,
+            externalPlatformClean,
+            externalDomainClean
           )
           .run();
+
+        if (productType === 'digital') {
+          await db
+            .prepare(
+              `INSERT INTO seller_product_digital_configs (
+                product_id, seller_id, delivery_mode, warranty_hours, created_at, updated_at
+              ) VALUES (?, ?, ?, ?, datetime('now'), datetime('now'))
+              ON CONFLICT(product_id) DO UPDATE SET
+                delivery_mode = excluded.delivery_mode,
+                updated_at = datetime('now')`
+            )
+            .bind(productId, seller.id, digitalDeliveryMode, warrantyHours)
+            .run()
+            .catch(() => {});
+        }
         await bumpCatalogEpoch(db, '/api/mcp/seller:create_product').catch(() => {});
 
         return {
@@ -328,16 +424,20 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
             name,
             price_core: priceCore,
             game_slug: gameSlug,
+            fulfillment_mode: fulfillmentMode,
+            delivery_type: deliveryType,
+            external_platform: externalPlatformClean,
+            external_domain: externalDomainClean,
             status: 'PENDING_REVIEW',
           },
         };
       }
 
-      if (toolName === 'update_product') {
+      if (toolName === 'update_product' || (toolName === 'seller_upsert_product' && args.product_id)) {
         const productId = String(args.product_id || '').trim();
         if (!productId) return toolErr('MISSING_PRODUCT_ID', 'product_id is required');
         const existing = await db
-          .prepare('SELECT id, seller_id, name, price_core, is_paused, description FROM seller_products WHERE id = ? AND seller_id = ? AND deleted_at IS NULL LIMIT 1')
+          .prepare('SELECT id, seller_id, name, price_core, is_paused, description, product_type, fulfillment_mode, delivery_type, external_url, external_platform, external_domain, warranty_hours FROM seller_products WHERE id = ? AND seller_id = ? AND deleted_at IS NULL LIMIT 1')
           .bind(productId, seller.id)
           .first<any>();
         if (!existing) return toolErr('PRODUCT_NOT_FOUND', 'Product not found in this store');
@@ -349,22 +449,118 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
 
         if (!nextName || nextPrice < 1000) return toolErr('INVALID_PRODUCT', 'Invalid name or price_core (< 1000)');
 
+        const existingMode = String(existing.fulfillment_mode || 'AUTO_VAULT').toUpperCase();
+        const reqMode = args.fulfillment_mode !== undefined ? String(args.fulfillment_mode).trim().toUpperCase() : existingMode;
+        const nextMode =
+          reqMode === 'EXTERNAL_LINK'
+            ? 'EXTERNAL_LINK'
+            : reqMode === 'MANUAL_SERVICE'
+              ? 'MANUAL_SERVICE'
+              : reqMode === 'SHIPPING'
+                ? 'SHIPPING'
+                : 'AUTO_VAULT';
+
+        let nextExtUrl: string | null = existing.external_url || null;
+        let nextExtPlatform: string | null = existing.external_platform || null;
+        let nextExtDomain: string | null = existing.external_domain || null;
+        let nextDeliveryType =
+          nextMode === 'EXTERNAL_LINK' ? 'EXTERNAL' : nextMode === 'MANUAL_SERVICE' ? 'MANUAL' : 'AUTO';
+
+        if (nextMode === 'EXTERNAL_LINK') {
+          const rawUrl = args.external_url !== undefined ? String(args.external_url || '') : String(existing.external_url || '');
+          const extCheck = await validateAndClassifyExternalUrl({
+            rawUrl,
+            db,
+            env: env as any,
+            sellerId: seller.id,
+            actorName: seller.name,
+          });
+          if (!extCheck.ok) {
+            return toolErr(extCheck.code, extCheck.error, { http_status: extCheck.status || 400 });
+          }
+          nextExtUrl = extCheck.externalUrl;
+          nextExtPlatform = extCheck.externalPlatform;
+          nextExtDomain = extCheck.externalDomain;
+        } else {
+          nextExtUrl = null;
+          nextExtPlatform = null;
+          nextExtDomain = null;
+        }
+
         if (sandbox) {
           return {
             sandbox: true,
-            updated: { id: productId, name: nextName, price_core: nextPrice, is_paused: nextPaused === 1 },
+            updated: {
+              id: productId,
+              name: nextName,
+              price_core: nextPrice,
+              is_paused: nextPaused === 1,
+              fulfillment_mode: nextMode,
+              external_platform: nextExtPlatform,
+              external_domain: nextExtDomain,
+            },
           };
         }
 
+        const spColInfo = await db.prepare('PRAGMA table_info(seller_products)').all<{ name?: string }>().catch(() => ({ results: [] as any[] }));
+        const hasRfqCol = (spColInfo?.results || []).some((c: any) => String(c?.name || '').toLowerCase() === 'rfq_enabled');
+        const rfqSetSql = nextMode === 'EXTERNAL_LINK' && hasRfqCol ? ', rfq_enabled = 0' : '';
+        const extResellSql = nextMode === 'EXTERNAL_LINK' ? ', resell_enabled = 0, stock_quantity = 0' : '';
+
         await db
-          .prepare(`UPDATE seller_products SET name = ?, price_core = ?, is_paused = ?, description = ?, updated_at = datetime('now') WHERE id = ? AND seller_id = ?`)
-          .bind(nextName, nextPrice, nextPaused, nextDesc, productId, seller.id)
+          .prepare(
+            `UPDATE seller_products
+             SET name = ?, price_core = ?, is_paused = ?, description = ?,
+                 fulfillment_mode = ?, delivery_type = ?,
+                 external_url = ?, external_platform = ?, external_domain = ?${extResellSql}${rfqSetSql},
+                 updated_at = datetime('now')
+             WHERE id = ? AND seller_id = ?`
+          )
+          .bind(
+            nextName,
+            nextPrice,
+            nextPaused,
+            nextDesc,
+            nextMode,
+            nextDeliveryType,
+            nextExtUrl,
+            nextExtPlatform,
+            nextExtDomain,
+            productId,
+            seller.id
+          )
           .run();
+
+        const digitalDeliveryMode =
+          nextMode === 'EXTERNAL_LINK' ? 'EXTERNAL_LINK' : nextMode === 'MANUAL_SERVICE' ? 'MANUAL' : 'INVENTORY';
+        if (String(existing.product_type || 'digital').toLowerCase() !== 'physical') {
+          await db
+            .prepare(
+              `INSERT INTO seller_product_digital_configs (
+                product_id, seller_id, delivery_mode, warranty_hours, created_at, updated_at
+              ) VALUES (?, ?, ?, ?, datetime('now'), datetime('now'))
+              ON CONFLICT(product_id) DO UPDATE SET
+                delivery_mode = excluded.delivery_mode,
+                updated_at = datetime('now')`
+            )
+            .bind(productId, seller.id, digitalDeliveryMode, Number(existing.warranty_hours || 24))
+            .run()
+            .catch(() => {});
+        }
         await bumpCatalogEpoch(db, '/api/mcp/seller:update_product').catch(() => {});
 
         return {
           sandbox: false,
-          updated: { id: productId, name: nextName, price_core: nextPrice, is_paused: nextPaused === 1 },
+          updated: {
+            id: productId,
+            name: nextName,
+            price_core: nextPrice,
+            is_paused: nextPaused === 1,
+            fulfillment_mode: nextMode,
+            delivery_type: nextDeliveryType,
+            external_platform: nextExtPlatform,
+            external_domain: nextExtDomain,
+          },
         };
       }
 

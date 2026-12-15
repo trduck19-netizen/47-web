@@ -383,6 +383,141 @@ async function main() {
     assert.equal((sqlite.prepare('SELECT COUNT(*) AS cnt FROM seller_orders').get() as any).cnt, ordersBeforeSbx);
     assert.equal((sqlite.prepare('SELECT COUNT(*) AS cnt FROM seller_codes').get() as any).cnt, codesBeforeSbx);
 
+    // 6.5 Cross-lane Lane 1 + Lane 2: Seller MCP EXTERNAL_LINK validation & Buyer MCP redirect block
+    const origFetchCh2 = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const uStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (uStr.startsWith('https://cloudflare-dns.com/dns-query')) {
+        const u = new URL(uStr);
+        const type = u.searchParams.get('type') === 'AAAA' ? 28 : 1;
+        return new Response(
+          JSON.stringify({ Status: 0, Answer: [{ type, data: type === 1 ? '104.18.2.1' : '2606:4700:10::6812:201' }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return origFetchCh2(input, init);
+    }) as typeof fetch;
+    try {
+      const blindExtRes = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/seller',
+        { 'X-Store-Key': storeSk },
+        env,
+        {
+          jsonrpc: '2.0',
+          id: 161,
+          method: 'tools/call',
+          params: {
+            name: 'seller_upsert_product',
+            arguments: {
+              name: '__TEST_VERIFY__ Blind Ext',
+              price_core: 50000,
+              fulfillment_mode: 'EXTERNAL_LINK',
+              external_url: 'https://bit.ly/blind123',
+            },
+          },
+        }
+      );
+      const blindExtJson: any = await blindExtRes.json();
+      assert.equal(blindExtJson.result.isError, true);
+      assert.equal(blindExtJson.result.structuredContent.code, 'BLIND_SHORTENER_NOT_ALLOWED');
+
+      const okExtRes = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/seller',
+        { 'X-Store-Key': storeSk },
+        env,
+        {
+          jsonrpc: '2.0',
+          id: 162,
+          method: 'tools/call',
+          params: {
+            name: 'seller_upsert_product',
+            arguments: {
+              name: '__TEST_VERIFY__ Shopee Ext Item',
+              price_core: 120000,
+              fulfillment_mode: 'EXTERNAL_LINK',
+              external_url: 'https://shopee.vn/product/111/222',
+            },
+          },
+        }
+      );
+      const okExtJson: any = await okExtRes.json();
+      assert.equal(okExtJson.result.isError, undefined);
+      const extProdId = okExtJson.result.structuredContent.product.id;
+      assert.equal(okExtJson.result.structuredContent.product.fulfillment_mode, 'EXTERNAL_LINK');
+      assert.equal(okExtJson.result.structuredContent.product.delivery_type, 'EXTERNAL');
+      assert.equal(okExtJson.result.structuredContent.product.external_platform, 'SHOPEE');
+
+      const extRowDb = sqlite
+        .prepare('SELECT fulfillment_mode, delivery_type, external_platform, external_domain, resell_enabled FROM seller_products WHERE id = ?')
+        .get(extProdId) as any;
+      assert.equal(extRowDb.fulfillment_mode, 'EXTERNAL_LINK');
+      assert.equal(extRowDb.delivery_type, 'EXTERNAL');
+      assert.equal(extRowDb.external_platform, 'SHOPEE');
+      assert.equal(Number(extRowDb.resell_enabled), 0);
+
+      sqlite.prepare("UPDATE seller_products SET status = 'APPROVED' WHERE id = ?").run(extProdId);
+
+      const buyerExtDetail = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/buyer',
+        { 'X-User-AI-Key': buyerKeyUnlimited },
+        env,
+        {
+          jsonrpc: '2.0',
+          id: 163,
+          method: 'tools/call',
+          params: { name: 'get_product_detail', arguments: { product_id: extProdId } },
+        }
+      );
+      const buyerExtDetailJson: any = await buyerExtDetail.json();
+      assert.equal(buyerExtDetailJson.result.structuredContent.product.external_platform, 'SHOPEE');
+      assert.equal(buyerExtDetailJson.result.structuredContent.product.outbound_path, `/api/out/${extProdId}`);
+      assert.equal(buyerExtDetailJson.result.structuredContent.product.external_url, undefined);
+
+      const buyerExtOrder = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/buyer',
+        { 'X-User-AI-Key': buyerKeyUnlimited },
+        env,
+        {
+          jsonrpc: '2.0',
+          id: 164,
+          method: 'tools/call',
+          params: { name: 'create_direct_order', arguments: { product_id: extProdId, quantity: 1 } },
+        }
+      );
+      const buyerExtOrderJson: any = await buyerExtOrder.json();
+      assert.equal(buyerExtOrderJson.result.isError, true);
+      assert.equal(buyerExtOrderJson.result.structuredContent.code, 'EXTERNAL_LISTING_REDIRECT_ONLY');
+      assert.equal(buyerExtOrderJson.result.structuredContent.outbound_path, `/api/out/${extProdId}`);
+
+      // Switch back to internal AUTO_VAULT clears external_* columns
+      const switchBackRes = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/seller',
+        { 'X-Store-Key': storeSk },
+        env,
+        {
+          jsonrpc: '2.0',
+          id: 165,
+          method: 'tools/call',
+          params: {
+            name: 'seller_upsert_product',
+            arguments: { product_id: extProdId, fulfillment_mode: 'AUTO_VAULT' },
+          },
+        }
+      );
+      const switchBackJson: any = await switchBackRes.json();
+      assert.equal(switchBackJson.result.structuredContent.updated.fulfillment_mode, 'AUTO_VAULT');
+      const clearedExt = sqlite
+        .prepare('SELECT fulfillment_mode, delivery_type, external_url, external_platform, external_domain FROM seller_products WHERE id = ?')
+        .get(extProdId) as any;
+      assert.equal(clearedExt.fulfillment_mode, 'AUTO_VAULT');
+      assert.equal(clearedExt.delivery_type, 'AUTO');
+      assert.equal(clearedExt.external_url, null);
+      assert.equal(clearedExt.external_platform, null);
+      assert.equal(clearedExt.external_domain, null);
+    } finally {
+      globalThis.fetch = origFetchCh2;
+    }
+
     // 7. Soft-Quarantine: >= 2 REPORTED orders from >= 2 distinct trusted buyers (trust_score >= 70) in 24h
     await callMcp(
       'https://universal-mall-shop.pages.dev/api/mcp/buyer',

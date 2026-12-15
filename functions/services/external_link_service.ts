@@ -33,37 +33,23 @@ const fail = (code: string, error: string, status = 400): ValidateExternalLinkRe
 
 function parseBasicUrl(raw: string): { ok: true; url: URL; host: string } | { ok: false; res: ValidateExternalLinkResult } {
   const trimmed = String(raw || '').trim();
-  if (!trimmed || trimmed.length > 2048) {
-    return { ok: false, res: fail('INVALID_EXTERNAL_URL', 'Liên kết ngoài không hợp lệ hoặc quá dài.') };
-  }
+  if (!trimmed || trimmed.length > 2048) return { ok: false, res: fail('INVALID_EXTERNAL_URL', 'Liên kết ngoài không hợp lệ.') };
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
   } catch {
     return { ok: false, res: fail('INVALID_EXTERNAL_URL', 'Định dạng URL không hợp lệ.') };
   }
-  if (parsed.protocol !== 'https:') {
-    return { ok: false, res: fail('EXTERNAL_URL_HTTPS_REQUIRED', 'Chỉ chấp nhận liên kết HTTPS.') };
-  }
-  if (parsed.port !== '' && parsed.port !== '443') {
-    return { ok: false, res: fail('EXTERNAL_URL_INVALID_PORT', 'Chỉ chấp nhận cổng mặc định HTTPS (443).') };
-  }
-  if (parsed.username || parsed.password) {
-    return { ok: false, res: fail('EXTERNAL_URL_USERINFO_FORBIDDEN', 'URL không được chứa thông tin đăng nhập.') };
-  }
+  if (parsed.protocol !== 'https:') return { ok: false, res: fail('EXTERNAL_URL_HTTPS_REQUIRED', 'Chỉ chấp nhận liên kết HTTPS.') };
+  if (parsed.port !== '' && parsed.port !== '443') return { ok: false, res: fail('EXTERNAL_URL_INVALID_PORT', 'Chỉ chấp nhận cổng HTTPS (443).') };
+  if (parsed.username || parsed.password) return { ok: false, res: fail('EXTERNAL_URL_USERINFO_FORBIDDEN', 'URL không được chứa thông tin đăng nhập.') };
   const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
   if (!host || !host.includes('.') || host.length < 4 || parseIpv4ToNumber(host) !== null || host.includes(':')) {
     return { ok: false, res: fail('EXTERNAL_URL_RAW_IP_FORBIDDEN', 'Không chấp nhận IP trần hoặc tên miền nội bộ.') };
   }
-  if (!isSafeExternalUrl(parsed.toString())) {
-    return { ok: false, res: fail('EXTERNAL_URL_SSRF_BLOCKED', 'URL không vượt qua kiểm tra an toàn SSRF.') };
-  }
-  if (isOwnPlatformHost(host)) {
-    return { ok: false, res: fail('SELF_PLATFORM_URL_NOT_ALLOWED', 'Không thể gắn liên kết nội bộ của chính sàn.') };
-  }
-  if (isBlindShortenerHost(host)) {
-    return { ok: false, res: fail('BLIND_SHORTENER_NOT_ALLOWED', 'Không chấp nhận dịch vụ rút gọn link mù bên thứ 3.') };
-  }
+  if (!isSafeExternalUrl(parsed.toString())) return { ok: false, res: fail('EXTERNAL_URL_SSRF_BLOCKED', 'URL không qua kiểm tra SSRF.') };
+  if (isOwnPlatformHost(host)) return { ok: false, res: fail('SELF_PLATFORM_URL_NOT_ALLOWED', 'Không thể gắn liên kết của chính sàn.') };
+  if (isBlindShortenerHost(host)) return { ok: false, res: fail('BLIND_SHORTENER_NOT_ALLOWED', 'Không chấp nhận link rút gọn mù.') };
   return { ok: true, url: parsed, host };
 }
 
@@ -158,9 +144,7 @@ export async function validateAndClassifyExternalUrl(
         return fail('SCAM_DOMAIN_BLOCKED', 'Đích chuyển hướng thuộc tên miền cảnh báo lừa đảo.');
       }
       const destClass = classifyExternalHost(nextParsed.host);
-      if (destClass.platform !== initialClass.platform) {
-        return fail('SHORTLINK_DESTINATION_MISMATCH', `Shortlink ${initialClass.platform} chuyển hướng lệch hệ sinh thái (${destClass.platform}).`);
-      }
+      if (destClass.platform !== initialClass.platform) return fail('SHORTLINK_DESTINATION_MISMATCH', `Shortlink lệch hệ sinh thái (${destClass.platform}).`);
       resolvedDomain = nextParsed.host;
       if (!destClass.isOfficialShortener) break;
       currentUrl = nextParsed.url.toString();

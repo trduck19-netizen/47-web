@@ -2,6 +2,7 @@ import fallbackGiveawaysData from '../../src/data/giveaways.json';
 import { recordEscrowHold } from './escrow_service';
 import { bumpCatalogEpoch } from './cache_service';
 import { SELLER_INITIAL_REPUTATION } from './trust_service';
+import { revertExpiredBountyOrders } from './buyer_bounty_service';
 import { computeDirectAffiliateSplit } from './seller_affiliate_service';
 import { releasePlatformVoucherAtomic, releaseSellerVoucherRedemptionsByOrder } from './voucher_helper';
 import {
@@ -10220,6 +10221,7 @@ export async function checkAndExpireSellerOrdersD1(
   }
 
   let count = 0;
+  const expiredOrderIds: string[] = [];
   for (const ord of expiredRes.results) {
     const oId = String(ord.id);
     const parentId = ord.parent_order_id ? String(ord.parent_order_id) : null;
@@ -10370,6 +10372,7 @@ export async function checkAndExpireSellerOrdersD1(
 
       if (orderExpiredChanges === 1) {
         await releaseSellerVoucherRedemptionsByOrder(db, oId).catch(() => {});
+        expiredOrderIds.push(oId);
         count++;
       }
 
@@ -10411,6 +10414,10 @@ export async function checkAndExpireSellerOrdersD1(
     } catch (err) {
       console.warn(`[ExpireSellerOrder] Error expiring seller order ${oId}:`, err);
     }
+  }
+
+  if (expiredOrderIds.length > 0 && soCols.has('bounty_id')) {
+    await revertExpiredBountyOrders(db, expiredOrderIds, nowIso).catch(() => {});
   }
 
   if (count > 0 && !options?.skipEpochBump) {

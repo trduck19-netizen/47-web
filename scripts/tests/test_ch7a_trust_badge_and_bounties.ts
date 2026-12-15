@@ -18,6 +18,7 @@ import * as sellerOrdersMultiApi from '../../functions/api/seller-orders/multi';
 import { handleTrustBadgeRequest } from '../../functions/routes/trust_badge_routes';
 import { handleBountyRoutes } from '../../functions/routes/bounty_routes';
 import { expireMatchedPendingOrders, settleDirectGatewayOrders } from '../../functions/services/seller_gateway_shared';
+import { checkAndExpireSellerOrdersD1 } from '../../functions/services/d1_service';
 
 const JWT_SECRET = 'test_ch7a_jwt_secret_key_0123456789abcdef';
 const MARKETPLACE_CODE_KEY = 'test_ch7a_code_key_0123456789abcdef';
@@ -512,6 +513,49 @@ async function run(): Promise<void> {
       .first<{ status: string; matched_order_id: string | null }>();
     assert.equal(revertedRow?.status, 'OPEN', 'Expired matched order must revert bounty back to OPEN');
     assert.equal(revertedRow?.matched_order_id, null);
+
+    // 16.5 Cross-lane: seller-orders/multi blocks EXTERNAL_LINK 409 BEFORE bounty_quote_token
+    const extOrderWithBountyRes = await sellerOrdersMultiApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller-orders/multi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyer1Token}` },
+        body: JSON.stringify({
+          bounty_quote_token: 'invalid.token.should_not_run_first',
+          items: [{ product_id: 'prod_ch7a_ext', quantity: 1 }],
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(extOrderWithBountyRes.status, 409);
+    assert.equal(((await extOrderWithBountyRes.json()) as any).code, 'EXTERNAL_LISTING_REDIRECT_ONLY');
+
+    // 16.6 Cross-lane: checkAndExpireSellerOrdersD1 directly reverts expired MATCHED bounty order -> OPEN
+    const checkoutForD1ExpireRes = await sellerOrdersMultiApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller-orders/multi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyer1Token}` },
+        body: JSON.stringify({
+          bounty_quote_token: quoteToken,
+          items: [{ product_id: 'prod_ch7a_1', quantity: 1 }],
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(checkoutForD1ExpireRes.status, 200);
+    const checkoutForD1ExpireJson: any = await checkoutForD1ExpireRes.json();
+    const d1ExpOrderId = checkoutForD1ExpireJson.child_orders[0].id;
+    await db
+      .prepare("UPDATE seller_orders SET expires_at = '2020-01-01T00:00:00.000Z' WHERE id = ?")
+      .bind(d1ExpOrderId)
+      .run();
+    const d1ExpCount = await checkAndExpireSellerOrdersD1(db, d1ExpOrderId, { skipEpochBump: true });
+    assert.equal(d1ExpCount, 1);
+    const revertedAfterD1Exp = await db
+      .prepare('SELECT status, matched_order_id FROM buyer_bounty_requests WHERE id = ?')
+      .bind(bountyId)
+      .first<{ status: string; matched_order_id: string | null }>();
+    assert.equal(revertedAfterD1Exp?.status, 'OPEN', 'checkAndExpireSellerOrdersD1 must revert expired matched order back to OPEN');
+    assert.equal(revertedAfterD1Exp?.matched_order_id, null);
 
     // 17. Re-checkout and settle via settleDirectGatewayOrders -> bounty COMPLETED & proposal ACCEPTED
     const reCheckoutRes = await sellerOrdersMultiApi.onRequestPost({
