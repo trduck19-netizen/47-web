@@ -7093,5 +7093,25 @@
     "colOutcome": "ຜົນລັບ",
     "colLatency": "ຄວາມຊ້າ",
     "colSummary": "ລາຍລະອຽດ / Idempotency"
+  },
+  "r2Releases": {
+    "autoSourceR2File": "ໄຟລ໌ດິຈິຕອນ Cloudflare R2 (ລິ້ງລົງນາມ 15 ນາທີ)",
+    "title": "ຈັດການເວີຊັນໄຟລ໌ດິຈິຕອນ (R2)",
+    "subtitle": "ອັບໂຫຼດໄຟລ໌ຕາມ SemVer (ຫ້າມ .exe/.bat/.msi/.ps1). ຜູ້ຊື້ດາວໂຫຼດຜ່ານລິ້ງ 15 ນາທີ.",
+    "r2Ready": "R2 ພ້ອມແລ້ວ",
+    "r2OptionalPending": "ຍັງບໍ່ໄດ້ຜູກ R2 ()",
+    "saveProductFirst": "ກະລຸນາບັນທຶກສິນຄ້າກ່ອນອັບໂຫຼດເວີຊັນ R2.",
+    "versionLabel": "ເວີຊັນ SemVer",
+    "changelogLabel": "ບັນທຶກການປ່ຽນແປງ",
+    "changelogPlaceholder": "ການປ່ຽນແປງໃນເວີຊັນນີ້ (ທາງເລືອກ)...",
+    "chooseFile": "ເລືອກໄຟລ໌",
+    "uploadBtn": "ອັບໂຫຼດເວີຊັນ",
+    "uploading": "ກຳລັງອັບໂຫຼດ...",
+    "fileRequired": "ກະລຸນາເລືອກໄຟລ໌ກ່ອນ.",
+    "uploadSuccess": "ອັບໂຫຼດເວີຊັນສຳເລັດແລ້ວ.",
+    "uploadFailed": "ອັບໂຫຼດບໍ່ສຳເລັດ. ກວດສອບ SemVer ຫຼື R2.",
+    "loading": "ກຳລັງໂຫຼດເວີຊັນ...",
+    "empty": "ຍັງບໍ່ມີເວີຊັນໄຟລ໌.",
+    "deleteRelease": "ລຶບ / ເກັບຖາວອນ"
   }
 }

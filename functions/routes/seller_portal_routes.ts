@@ -46,6 +46,7 @@ import * as mySellerOrdersApi from '../api/my-seller-orders';
 import * as sellerDigitalBundlesIndexApi from '../api/seller/digital-bundles/index';
 import * as sellerDigitalBundlesIdApi from '../api/seller/digital-bundles/[id]';
 import * as sellerDigitalWatchSummaryApi from '../api/seller/digital-watch-summary';
+import { handleSellerProductReleasesRoute } from '../services/r2_digital_delivery_service';
 import { methodNotAllowedText, type WorkerRouteContext } from './route_types';
 
 /**
@@ -130,6 +131,15 @@ export async function handleSellerPortalRoutes(routeCtx: WorkerRouteContext): Pr
     if (method === 'OPTIONS') return await sellerProductsResellApi.onRequestOptions();
     if (method === 'PUT') return await sellerProductsResellApi.onRequestPut(ctxAny);
     return methodNotAllowedText();
+  }
+
+  const matchSellerProdReleases = pathname.match(/^\/api\/seller\/products\/([^/]+)\/releases(?:\/([^/]+))?$/);
+  if (matchSellerProdReleases) {
+    return await handleSellerProductReleasesRoute(
+      ctxAny,
+      decodeURIComponent(matchSellerProdReleases[1]),
+      matchSellerProdReleases[2] ? decodeURIComponent(matchSellerProdReleases[2]) : undefined
+    );
   }
 
   const matchSellerProdId = pathname.match(/^\/api\/seller\/products\/([^/]+)$/);

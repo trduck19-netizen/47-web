@@ -7093,5 +7093,25 @@
     "colOutcome": "Outcome",
     "colLatency": "Latency",
     "colSummary": "Details / Idempotency"
+  },
+  "r2Releases": {
+    "autoSourceR2File": "Cloudflare R2 Digital File (15m Signed URL)",
+    "title": "Digital File Releases (R2)",
+    "subtitle": "Upload SemVer archives (.exe/.bat/.msi/.ps1 blocked). Buyers download via 15-min HMAC signed URL.",
+    "r2Ready": "R2 Ready",
+    "r2OptionalPending": "R2 Optional ( Mode)",
+    "saveProductFirst": "Save product first before uploading R2 file releases.",
+    "versionLabel": "SemVer Version",
+    "changelogLabel": "Release Changelog",
+    "changelogPlaceholder": "What changed in this release (optional)...",
+    "chooseFile": "Choose release file",
+    "uploadBtn": "Upload Release",
+    "uploading": "Uploading...",
+    "fileRequired": "Please select a file before uploading.",
+    "uploadSuccess": "Release uploaded successfully.",
+    "uploadFailed": "Upload failed. Check SemVer or R2 binding.",
+    "loading": "Loading releases...",
+    "empty": "No file releases uploaded yet.",
+    "deleteRelease": "Delete / Archive release"
   }
 }

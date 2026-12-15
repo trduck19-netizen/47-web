@@ -2,6 +2,30 @@
  * Shared types and route dispatcher helpers for modular Cloudflare Edge Worker routes.
  */
 
+export interface R2ObjectBodyLike {
+  key: string;
+  size: number;
+  body: ReadableStream<Uint8Array> | null;
+  httpMetadata?: Record<string, string>;
+  customMetadata?: Record<string, string>;
+  text?: () => Promise<string>;
+  arrayBuffer?: () => Promise<ArrayBuffer>;
+}
+
+export interface R2BucketLike {
+  put: (
+    key: string,
+    value: ReadableStream<Uint8Array> | Uint8Array | ArrayBuffer | string,
+    options?: {
+      httpMetadata?: { contentType?: string; contentDisposition?: string; cacheControl?: string };
+      customMetadata?: Record<string, string>;
+    }
+  ) => Promise<any>;
+  get: (key: string) => Promise<R2ObjectBodyLike | null>;
+  delete: (key: string | string[]) => Promise<void>;
+  list?: (options?: { prefix?: string; cursor?: string; limit?: number }) => Promise<any>;
+}
+
 export interface Env {
   DB?: D1Database;
   ASSETS: {
@@ -33,6 +57,16 @@ export interface Env {
   RECEIPT_SIGNING_PRIVATE_KEY?: string;
   RECEIPT_SIGNING_KEY_ID?: string;
   MCP_CREDENTIAL_MASTER_KEY?: string;
+  DIGITAL_ASSETS_BUCKET?: R2BucketLike;
+  BACKUP_R2_BUCKET?: R2BucketLike;
+  BACKUP_ENCRYPTION_KEY?: string;
+  PRODUCT_VECTOR_INDEX?: any;
+  AI?: any;
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
+  SAAS_OPERATOR_SEPAY_WEBHOOK_SECRET?: string;
+  SAAS_BILLING_ENABLED?: string;
 }
 
 export interface WorkerEventContext {

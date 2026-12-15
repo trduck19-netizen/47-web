@@ -7093,5 +7093,25 @@
     "colOutcome": "结果",
     "colLatency": "耗时",
     "colSummary": "详情 / 幂等键"
+  },
+  "r2Releases": {
+    "autoSourceR2File": "Cloudflare R2 数字文件（15分钟签名链接）",
+    "title": "数字文件版本管理 (R2)",
+    "subtitle": "按 SemVer 上传文件包（禁止 .exe/.bat/.msi/.ps1）。买家通过 15 分钟签名链接下载。",
+    "r2Ready": "R2 已就绪",
+    "r2OptionalPending": "R2 未绑定（ 模式）",
+    "saveProductFirst": "请先保存商品后再上传 R2 文件版本。",
+    "versionLabel": "SemVer 版本号",
+    "changelogLabel": "版本更新说明",
+    "changelogPlaceholder": "本次更新内容（可选）...",
+    "chooseFile": "选择版本文件",
+    "uploadBtn": "上传版本",
+    "uploading": "正在上传...",
+    "fileRequired": "请先选择要上传的文件。",
+    "uploadSuccess": "文件版本上传成功。",
+    "uploadFailed": "上传失败，请检查版本号或 R2 绑定。",
+    "loading": "正在加载版本列表...",
+    "empty": "尚未上传任何文件版本。",
+    "deleteRelease": "删除 / 归档版本"
   }
 }

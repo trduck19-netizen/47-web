@@ -115,6 +115,7 @@ const IN_SCOPE_UI_FILES = [
   'src/components/bounty/BuyerBountyModal.tsx',
   'src/components/seller/SellerBountyProposalsPanel.tsx',
   'src/components/seller/SellerRemoteMcpCard.tsx',
+  'src/components/seller/SellerR2ReleasesPanel.tsx',
 ];
 
 // Danh mục toàn bộ thư mục mã nguồn giao diện UI (quét 100% src/**/*.{tsx,jsx})

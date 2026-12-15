@@ -76,12 +76,31 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
     }
   } catch {}
 
+  const spFulfillmentUpper = String(sp.fulfillment_mode || '').toUpperCase();
+  const isR2FileMode = spFulfillmentUpper === 'R2_FILE';
+  let latestR2Release: any = null;
+  if (isR2FileMode) {
+    latestR2Release = await db
+      .prepare(
+        `SELECT id, version, file_name, file_size_bytes, sha256_hex, changelog, created_at
+         FROM seller_product_releases
+         WHERE product_id = ? AND status = 'ACTIVE'
+         ORDER BY created_at DESC, rowid DESC LIMIT 1`
+      )
+      .bind(sp.id)
+      .first<any>()
+      .catch(() => null);
+  }
   const isStockQtyMode =
     String(sp.product_type || '').toLowerCase() === 'physical' ||
-    String(sp.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
-  const resolvedStock = isStockQtyMode
-    ? Number(sp.stock_quantity ?? 0)
-    : Number(sp.stock_count ?? 0);
+    spFulfillmentUpper === 'MANUAL_SERVICE';
+  const resolvedStock = isR2FileMode
+    ? latestR2Release
+      ? Math.max(Number(sp.stock_quantity ?? 0), 999)
+      : 0
+    : isStockQtyMode
+      ? Number(sp.stock_quantity ?? 0)
+      : Number(sp.stock_count ?? 0);
 
   const resolvedSellerStatus = String(sp.seller_status || '').trim().toUpperCase();
   const isOfficialStore = String(sp.seller_id || '').trim() === 'seller_universal_mall' && resolvedSellerStatus === 'ACTIVE';
@@ -99,6 +118,8 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
     category_name: sp.category_name || sp.game_name || '',
     product_type: sp.product_type || 'digital',
     fulfillment_mode: sp.fulfillment_mode || (String(sp.product_type || '').toLowerCase() === 'physical' ? 'SHIPPING' : 'AUTO_VAULT'),
+    delivery_mode: isR2FileMode ? 'R2_FILE' : undefined,
+    latest_release: latestR2Release || undefined,
     external_platform: sp.external_platform || null,
     external_domain: sp.external_domain || null,
     delivery_type: sp.delivery_type || 'AUTO',

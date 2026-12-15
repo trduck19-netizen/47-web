@@ -1647,6 +1647,36 @@ CREATE TABLE seller_mcp_call_logs (
   error_summary TEXT,
   created_at TEXT NOT NULL
 );
+CREATE TABLE seller_product_releases (
+  id TEXT PRIMARY KEY,
+  product_id TEXT NOT NULL,
+  seller_id TEXT NOT NULL,
+  version TEXT NOT NULL,
+  file_name TEXT NOT NULL,
+  r2_key TEXT NOT NULL,
+  content_type TEXT NOT NULL DEFAULT 'application/octet-stream',
+  file_size_bytes INTEGER NOT NULL,
+  sha256_hex TEXT NOT NULL,
+  changelog TEXT DEFAULT NULL,
+  status TEXT NOT NULL DEFAULT 'ACTIVE',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE digital_file_grants (
+  id TEXT PRIMARY KEY,
+  order_id TEXT NOT NULL,
+  product_id TEXT NOT NULL,
+  seller_id TEXT NOT NULL,
+  buyer_member_id TEXT NOT NULL,
+  release_id TEXT NOT NULL,
+  updates_policy TEXT NOT NULL DEFAULT 'PINNED_VERSION',
+  max_downloads INTEGER NOT NULL DEFAULT 5,
+  download_count INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'ACTIVE',
+  last_downloaded_at TEXT DEFAULT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 CREATE TABLE seller_orders (
         id TEXT PRIMARY KEY,
         order_code TEXT NOT NULL UNIQUE,
@@ -2775,6 +2805,10 @@ CREATE INDEX idx_seller_media_seller_hash ON seller_media_assets(seller_id, sha2
 CREATE UNIQUE INDEX idx_seller_mcp_endpoints_seller_unique ON seller_mcp_endpoints(seller_id);
 CREATE INDEX idx_seller_mcp_call_logs_seller_created ON seller_mcp_call_logs(seller_id, created_at DESC);
 CREATE INDEX idx_seller_mcp_call_logs_seller_idem ON seller_mcp_call_logs(seller_id, idempotency_key);
+CREATE UNIQUE INDEX idx_spr_product_version_unique ON seller_product_releases(product_id, version) WHERE status != 'DELETED';
+CREATE INDEX idx_spr_seller_product ON seller_product_releases(seller_id, product_id, created_at DESC);
+CREATE UNIQUE INDEX idx_dfg_order_product_unique ON digital_file_grants(order_id, product_id);
+CREATE INDEX idx_dfg_buyer_status ON digital_file_grants(buyer_member_id, status, created_at DESC);
 CREATE INDEX idx_seller_orders_bounty_id ON seller_orders(bounty_id);
 CREATE INDEX idx_seller_orders_buyer ON seller_orders(buyer_member_id, created_at);
 CREATE UNIQUE INDEX idx_buyer_bounty_proposals_seller_unique ON buyer_bounty_proposals(bounty_id, seller_id);

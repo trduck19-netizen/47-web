@@ -7093,5 +7093,25 @@
     "colOutcome": "ผลลัพธ์",
     "colLatency": "ความหน่วง",
     "colSummary": "รายละเอียด / Idempotency"
+  },
+  "r2Releases": {
+    "autoSourceR2File": "ไฟล์ดิจิทัล Cloudflare R2 (ลิงก์ลงนาม 15 นาที)",
+    "title": "จัดการเวอร์ชันไฟล์ดิจิทัล (R2)",
+    "subtitle": "อัปโหลดไฟล์ตาม SemVer (บล็อก .exe/.bat/.msi/.ps1) ผู้ซื้อดาวน์โหลดผ่านลิงก์ลงนาม 15 นาที",
+    "r2Ready": "R2 พร้อมใช้งาน",
+    "r2OptionalPending": "ยังไม่ผูก R2 (โหมด )",
+    "saveProductFirst": "บันทึกสินค้าก่อนจึงจะอัปโหลดไฟล์เวอร์ชัน R2 ได้",
+    "versionLabel": "เวอร์ชัน SemVer",
+    "changelogLabel": "บันทึกการเปลี่ยนแปลง",
+    "changelogPlaceholder": "รายละเอียดการเปลี่ยนแปลง (ไม่บังคับ)...",
+    "chooseFile": "เลือกไฟล์เวอร์ชัน",
+    "uploadBtn": "อัปโหลดเวอร์ชัน",
+    "uploading": "กำลังอัปโหลด...",
+    "fileRequired": "กรุณาเลือกไฟล์ก่อนอัปโหลด",
+    "uploadSuccess": "อัปโหลดเวอร์ชันไฟล์สำเร็จแล้ว",
+    "uploadFailed": "อัปโหลดไม่สำเร็จ โปรดตรวจสอบ SemVer หรือ R2",
+    "loading": "กำลังโหลดรายการเวอร์ชัน...",
+    "empty": "ยังไม่มีเวอร์ชันไฟล์ที่อัปโหลด",
+    "deleteRelease": "ลบ / เก็บถาวรเวอร์ชัน"
   }
 }

@@ -7093,5 +7093,25 @@
     "colOutcome": "Kết quả",
     "colLatency": "Độ trễ",
     "colSummary": "Chi tiết / Idempotency"
+  },
+  "r2Releases": {
+    "autoSourceR2File": "Tệp số Cloudflare R2 (Link ký 15 phút)",
+    "title": "Quản lý phiên bản tệp số (R2)",
+    "subtitle": "Tải lên gói tệp theo chuẩn SemVer (chặn .exe/.bat/.msi/.ps1). Khách tải qua link ký 15 phút.",
+    "r2Ready": "R2 đã sẵn sàng",
+    "r2OptionalPending": "Chưa gắn R2 (Chế độ )",
+    "saveProductFirst": "Lưu sản phẩm trước để tải lên phiên bản tệp R2.",
+    "versionLabel": "Phiên bản SemVer",
+    "changelogLabel": "Ghi chú phiên bản",
+    "changelogPlaceholder": "Thay đổi ở bản này (tùy chọn)...",
+    "chooseFile": "Chọn tệp tải lên",
+    "uploadBtn": "Tải phiên bản lên",
+    "uploading": "Đang tải lên...",
+    "fileRequired": "Vui lòng chọn tệp trước khi tải lên.",
+    "uploadSuccess": "Đã tải phiên bản tệp lên thành công.",
+    "uploadFailed": "Tải lên thất bại. Kiểm tra SemVer hoặc cấu hình R2.",
+    "loading": "Đang tải danh sách phiên bản...",
+    "empty": "Chưa có phiên bản tệp nào được tải lên.",
+    "deleteRelease": "Xóa / Lưu trữ phiên bản"
   }
 }

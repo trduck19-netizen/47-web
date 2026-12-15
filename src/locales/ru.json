@@ -7093,5 +7093,25 @@
     "colOutcome": "Статус",
     "colLatency": "Задержка",
     "colSummary": "Детали / Idempotency"
+  },
+  "r2Releases": {
+    "autoSourceR2File": "Цифровой файл Cloudflare R2 (подпись 15 мин)",
+    "title": "Релизы цифровых файлов (R2)",
+    "subtitle": "Загрузка архивов SemVer (.exe/.bat/.msi/.ps1 запрещены). Скачивание по HMAC-ссылке на 15 мин.",
+    "r2Ready": "R2 готов",
+    "r2OptionalPending": "R2 не подключён ()",
+    "saveProductFirst": "Сначала сохраните товар, чтобы загрузить релизы R2.",
+    "versionLabel": "Версия SemVer",
+    "changelogLabel": "Список изменений",
+    "changelogPlaceholder": "Что изменилось в этом релизе (необязательно)...",
+    "chooseFile": "Выбрать файл релиза",
+    "uploadBtn": "Загрузить релиз",
+    "uploading": "Загрузка...",
+    "fileRequired": "Выберите файл перед загрузкой.",
+    "uploadSuccess": "Релиз успешно загружен.",
+    "uploadFailed": "Ошибка загрузки. Проверьте SemVer или привязку R2.",
+    "loading": "Загрузка релизов...",
+    "empty": "Релизы ещё не загружены.",
+    "deleteRelease": "Удалить / архивировать релиз"
   }
 }

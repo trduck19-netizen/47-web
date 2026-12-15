@@ -23,6 +23,11 @@ import {
 } from './receipt_signing_service';
 import { provisionSellerRemoteMcpItem } from './seller_remote_mcp_service';
 import {
+  getLatestActiveReleaseForProduct,
+  prepareIssueDigitalFileGrantStatement,
+  signDownloadGrantUrl,
+} from './r2_digital_delivery_service';
+import {
   AffiliateSettlementMode,
   buildDirectAffiliateSettlementStatements,
   computeDirectAffiliateSplit,
@@ -828,6 +833,7 @@ export async function settleDirectGatewayOrders(
 
       let isManualService = false;
       let isRemoteMcp = false;
+      let isR2File = false;
       let remoteMcpSku = '';
       let remoteMcpLeaseHours = 0;
       let originProductId = '';
@@ -857,13 +863,14 @@ export async function settleDirectGatewayOrders(
         const digMode = String(prodModeRow?.digital_delivery_mode || '').toUpperCase();
         isManualService = effMode === 'MANUAL_SERVICE';
         isRemoteMcp = effMode === 'REMOTE_MCP' || digMode === 'REMOTE_MCP';
+        isR2File = effMode === 'R2_FILE' || digMode === 'R2_FILE';
         remoteMcpSku = String(prodModeRow?.sku || '').trim();
         if (String(prodModeRow?.billing_mode || '').toUpperCase() === 'PREPAID_CYCLE') {
           remoteMcpLeaseHours = Math.max(0, Number(prodModeRow?.billing_interval_hours || 0));
         }
         originProductId = String(prodModeRow?.origin_product_id || '').trim();
       }
-      if (!reservedCode && !isManualService && affDirect.isDirectAffiliate && originProductId) {
+      if (!reservedCode && !isManualService && !isR2File && affDirect.isDirectAffiliate && originProductId) {
         const originSellerForCode = affDirect.supplierSellerId || String(co.supplier_seller_id || '').trim();
         if (originSellerForCode) {
           reservedCode = await db
@@ -876,7 +883,115 @@ export async function settleDirectGatewayOrders(
         }
       }
 
-      if (isRemoteMcp) {
+      if (isR2File) {
+        const targetProductId = originProductId || String(co.product_id || '');
+        const latestRelease = targetProductId
+          ? await getLatestActiveReleaseForProduct(db, targetProductId)
+          : null;
+        const holdHours = co.warranty_hours === null || co.warranty_hours === undefined ? 24 : Number(co.warranty_hours);
+        const holdUntil = new Date(Date.now() + Math.max(0, holdHours) * 3600 * 1000).toISOString();
+        if (latestRelease) {
+          const grantPrepared = prepareIssueDigitalFileGrantStatement({
+            db,
+            orderId: String(co.id),
+            productId: targetProductId,
+            sellerId: String(latestRelease.seller_id || co.seller_id || sellerId),
+            buyerMemberId: String(co.buyer_member_id || ''),
+            releaseId: latestRelease.id,
+            nowIso,
+          });
+          const deliveredMarker = `R2_GRANT:${grantPrepared.grantId}`;
+          orderSettled = await runOrderBatch([
+            db
+              .prepare(`
+                SELECT CASE
+                  WHEN EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT')
+                  THEN 1
+                  ELSE json('{"bad_invariant')
+                END
+              `)
+              .bind(co.id),
+            db
+              .prepare(`
+                UPDATE seller_orders
+                SET status = 'PAID',
+                    delivered_code = ?,
+                    gateway_trans_id = ?,
+                    payment_method = ?,
+                    payment_channel = ?,
+                    gateway_fee_core = ?,
+                    pending_manual_code = 0,
+                    hold_until = ?,
+                    updated_at = ?
+                WHERE id = ? AND status = 'PENDING_PAYMENT'
+              `)
+              .bind(deliveredMarker, gatewayTransId, paymentMethod, paymentChannel, orderFee, holdUntil, nowIso, co.id),
+            db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`),
+            grantPrepared.statement,
+            ...affHoldStmts,
+          ]);
+          if (orderSettled) {
+            settledCount++;
+            const signedDl = await signDownloadGrantUrl({ grantId: grantPrepared.grantId, env }).catch(() => null);
+            const signedReceipt = await signOrderReceiptEcdsaP256(
+              {
+                order_id: String(co.id),
+                order_code: String(co.order_code || ''),
+                seller_id: String(co.seller_id || sellerId),
+                product_id: co.product_id ? String(co.product_id) : null,
+                code_id: grantPrepared.grantId,
+                code_sha256: latestRelease.sha256_hex,
+                payment_method: paymentMethod,
+                payment_channel: paymentChannel,
+                gateway_trans_id: gatewayTransId,
+                liveness_status: 'NOT_CONFIGURED',
+                issued_at: nowIso,
+              },
+              env
+            ).catch(() => null);
+            deliveredCodes.push({
+              orderId: co.id,
+              orderCode: co.order_code,
+              deliveredCode: signedDl && signedDl.ok ? signedDl.url : deliveredMarker,
+              productType: 'digital',
+              livenessStatus: 'NOT_CONFIGURED',
+              signedReceipt,
+            });
+          }
+        } else {
+          orderSettled = await runOrderBatch([
+            db
+              .prepare(`
+                SELECT CASE
+                  WHEN EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT')
+                  THEN 1
+                  ELSE json('{"bad_invariant')
+                END
+              `)
+              .bind(co.id),
+            db
+              .prepare(`
+                UPDATE seller_orders
+                SET status = 'PAID',
+                    gateway_trans_id = ?,
+                    payment_method = ?,
+                    payment_channel = ?,
+                    gateway_fee_core = ?,
+                    pending_manual_code = 1,
+                    hold_until = ?,
+                    updated_at = ?
+                WHERE id = ? AND status = 'PENDING_PAYMENT'
+              `)
+              .bind(gatewayTransId, paymentMethod, paymentChannel, orderFee, holdUntil, nowIso, co.id),
+            db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`),
+            ...affHoldStmts,
+          ]);
+          if (orderSettled) {
+            anyManualCode = true;
+            settledCount++;
+          }
+        }
+      } else if (isRemoteMcp) {
         // Đợt 4.5 2-Phase Transaction:
         // Phase 1: Atomic D1 CAS lock PENDING_PAYMENT -> PAID + pending_manual_code = 1 BEFORE network fetch
         const holdHours = co.warranty_hours === null || co.warranty_hours === undefined ? 24 : Number(co.warranty_hours);

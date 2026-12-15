@@ -245,17 +245,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           ? 'digital'
           : industryOpt.defaultProductType;
 
-    const fulfillmentMode: 'SHIPPING' | 'AUTO_VAULT' | 'WEBHOOK' | 'REMOTE_MCP' | 'MANUAL_SERVICE' | 'EXTERNAL_LINK' = isExternalLink
+    const fulfillmentMode: 'SHIPPING' | 'AUTO_VAULT' | 'WEBHOOK' | 'REMOTE_MCP' | 'R2_FILE' | 'MANUAL_SERVICE' | 'EXTERNAL_LINK' = isExternalLink
       ? 'EXTERNAL_LINK'
       : productType === 'physical'
         ? 'SHIPPING'
         : rawFulfillment === 'MANUAL_SERVICE' || rawDeliveryType === 'MANUAL'
           ? 'MANUAL_SERVICE'
-          : rawFulfillment === 'REMOTE_MCP' || rawDeliveryMode === 'REMOTE_MCP'
-            ? 'REMOTE_MCP'
-            : rawFulfillment === 'WEBHOOK' || rawDeliveryMode === 'WEBHOOK'
-              ? 'WEBHOOK'
-              : 'AUTO_VAULT';
+          : rawFulfillment === 'R2_FILE' || rawDeliveryMode === 'R2_FILE'
+            ? 'R2_FILE'
+            : rawFulfillment === 'REMOTE_MCP' || rawDeliveryMode === 'REMOTE_MCP'
+              ? 'REMOTE_MCP'
+              : rawFulfillment === 'WEBHOOK' || rawDeliveryMode === 'WEBHOOK'
+                ? 'WEBHOOK'
+                : 'AUTO_VAULT';
 
     let externalUrlClean: string | null = null;
     let externalPlatformClean: string | null = null;
@@ -337,13 +339,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       deliveryModeClean =
         fulfillmentMode === 'EXTERNAL_LINK'
           ? 'EXTERNAL_LINK'
-          : fulfillmentMode === 'REMOTE_MCP'
-            ? 'REMOTE_MCP'
-            : fulfillmentMode === 'WEBHOOK'
-              ? 'WEBHOOK'
-              : fulfillmentMode === 'MANUAL_SERVICE'
-                ? 'MANUAL'
-                : 'INVENTORY';
+          : fulfillmentMode === 'R2_FILE'
+            ? 'R2_FILE'
+            : fulfillmentMode === 'REMOTE_MCP'
+              ? 'REMOTE_MCP'
+              : fulfillmentMode === 'WEBHOOK'
+                ? 'WEBHOOK'
+                : fulfillmentMode === 'MANUAL_SERVICE'
+                  ? 'MANUAL'
+                  : 'INVENTORY';
       if (deliveryModeClean === 'WEBHOOK') {
         webhookUrlClean = String(body.webhook_url || '').trim();
         if (!webhookUrlClean) {

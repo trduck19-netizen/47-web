@@ -24,6 +24,7 @@ import {
 } from '../../config/sellerIndustries';
 import { useBrand } from '../../context/BrandContext';
 import { SellerProductGalleryUploader } from './SellerProductGalleryUploader';
+import { SellerR2ReleasesPanel } from './SellerR2ReleasesPanel';
 import { getExternalPlatformMeta, previewExternalUrlClient } from '../../utils/externalLinkClassifier';
 
 interface SellerProductEditorModalProps {
@@ -38,7 +39,7 @@ interface SellerProductEditorModalProps {
   onSaved: (message: string, savedStatus?: string) => void;
 }
 
-type FulfillmentModeUi = 'SHIPPING' | 'AUTO_VAULT' | 'MANUAL_SERVICE' | 'WEBHOOK' | 'EXTERNAL_LINK';
+type FulfillmentModeUi = 'SHIPPING' | 'AUTO_VAULT' | 'MANUAL_SERVICE' | 'WEBHOOK' | 'R2_FILE' | 'EXTERNAL_LINK';
 
 export function resolveDefaultFulfillmentModeForIndustry(defaultProductType?: string): FulfillmentModeUi {
   return defaultProductType === 'physical' ? 'SHIPPING' : 'MANUAL_SERVICE';
@@ -144,9 +145,11 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
             ? 'SHIPPING'
             : rawFMode === 'MANUAL_SERVICE' || rawDType === 'MANUAL'
               ? 'MANUAL_SERVICE'
-              : rawFMode === 'WEBHOOK' || rawDMode === 'WEBHOOK'
-                ? 'WEBHOOK'
-                : 'AUTO_VAULT';
+              : rawFMode === 'R2_FILE' || rawDMode === 'R2_FILE'
+                ? 'R2_FILE'
+                : rawFMode === 'WEBHOOK' || rawDMode === 'WEBHOOK'
+                  ? 'WEBHOOK'
+                  : 'AUTO_VAULT';
       setFulfillmentMode(resolvedMode);
 
       setWeightGrams(String(p.weight_grams || 500));
@@ -362,6 +365,9 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
         payload.stock_quantity = Math.max(0, parseInt(stockQuantity, 10) || 0);
         payload.delivery_type = 'MANUAL';
         payload.delivery_mode = 'MANUAL';
+      } else if (fulfillmentMode === 'R2_FILE') {
+        payload.delivery_type = 'AUTO';
+        payload.delivery_mode = 'R2_FILE';
       } else if (fulfillmentMode === 'WEBHOOK') {
         payload.delivery_type = 'AUTO';
         payload.delivery_mode = 'WEBHOOK';
@@ -609,7 +615,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary"
                   />
                 </div>
-                {fulfillmentMode !== 'AUTO_VAULT' && fulfillmentMode !== 'EXTERNAL_LINK' && (
+                {fulfillmentMode !== 'AUTO_VAULT' && fulfillmentMode !== 'EXTERNAL_LINK' && fulfillmentMode !== 'R2_FILE' && (
                   <div>
                     <label className="block font-semibold mb-1">{t('sellerProductEditor.stockQuantityLabel')} *</label>
                     <input
@@ -777,7 +783,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                   type="button"
                   onClick={() => setFulfillmentMode('AUTO_VAULT')}
                   className={`p-3 rounded-xl border text-left transition cursor-pointer ${
-                    fulfillmentMode === 'AUTO_VAULT' || fulfillmentMode === 'WEBHOOK'
+                    fulfillmentMode === 'AUTO_VAULT' || fulfillmentMode === 'WEBHOOK' || fulfillmentMode === 'R2_FILE'
                       ? 'border-primary bg-primary/10 text-foreground'
                       : 'border-border bg-background text-muted-foreground hover:text-foreground'
                   }`}
@@ -910,7 +916,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                 </div>
               )}
 
-              {(fulfillmentMode === 'AUTO_VAULT' || fulfillmentMode === 'WEBHOOK') && (
+              {(fulfillmentMode === 'AUTO_VAULT' || fulfillmentMode === 'WEBHOOK' || fulfillmentMode === 'R2_FILE') && (
                 <div className="space-y-3 pt-1">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
@@ -921,6 +927,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                         className="w-full px-3 py-2 rounded-xl border border-border bg-background"
                       >
                         <option value="AUTO_VAULT">{t('sellerProductEditor.autoSourceVault')}</option>
+                        <option value="R2_FILE">{t('r2Releases.autoSourceR2File')}</option>
                         <option value="WEBHOOK">{t('sellerProductEditor.autoSourceWebhook')}</option>
                       </select>
                     </div>
@@ -948,6 +955,10 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                       />
                     </div>
                   </div>
+
+                  {fulfillmentMode === 'R2_FILE' && (
+                    <SellerR2ReleasesPanel productId={editingProduct?.id} getHeaders={getHeaders} />
+                  )}
 
                   {fulfillmentMode === 'WEBHOOK' && (
                     <div>

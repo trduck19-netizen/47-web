@@ -606,15 +606,17 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       const delMode =
         resolvedFulfillmentMode === 'EXTERNAL_LINK'
           ? 'EXTERNAL_LINK'
-          : resolvedFulfillmentMode === 'REMOTE_MCP' || rawDeliveryMode === 'REMOTE_MCP'
-            ? 'REMOTE_MCP'
-            : resolvedFulfillmentMode === 'WEBHOOK'
-              ? 'WEBHOOK'
-              : resolvedFulfillmentMode === 'MANUAL_SERVICE'
-                ? 'MANUAL'
-                : body.delivery_mode && String(body.delivery_mode).toUpperCase() !== 'EXTERNAL_LINK'
-                  ? String(body.delivery_mode).toUpperCase()
-                  : 'INVENTORY';
+          : resolvedFulfillmentMode === 'R2_FILE' || rawDeliveryMode === 'R2_FILE'
+            ? 'R2_FILE'
+            : resolvedFulfillmentMode === 'REMOTE_MCP' || rawDeliveryMode === 'REMOTE_MCP'
+              ? 'REMOTE_MCP'
+              : resolvedFulfillmentMode === 'WEBHOOK'
+                ? 'WEBHOOK'
+                : resolvedFulfillmentMode === 'MANUAL_SERVICE'
+                  ? 'MANUAL'
+                  : body.delivery_mode && String(body.delivery_mode).toUpperCase() !== 'EXTERNAL_LINK'
+                    ? String(body.delivery_mode).toUpperCase()
+                    : 'INVENTORY';
       const webUrl = body.webhook_url !== undefined ? String(body.webhook_url).trim() : null;
       const wHours = body.warranty_hours !== undefined ? parseInt(body.warranty_hours, 10) : 24;
       await env.DB
