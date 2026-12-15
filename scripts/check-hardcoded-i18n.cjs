@@ -112,14 +112,34 @@ const IN_SCOPE_UI_FILES = [
   'src/components/seller/SellerAlipayPanel.tsx',
 ];
 
-// Danh mục toàn bộ các thư mục giao diện UI (khi chạy ở chế độ audit toàn sàn --all)
+// Danh mục toàn bộ thư mục mã nguồn giao diện UI (quét 100% src/**/*.{tsx,jsx})
 const ALL_SCAN_PATHS = [
-  path.join(__dirname, '..', 'src', 'App.tsx'),
-  path.join(__dirname, '..', 'src', 'admin', 'AdminApp.tsx'),
-  path.join(__dirname, '..', 'src', 'admin', 'components'),
-  path.join(__dirname, '..', 'src', 'admin', 'modules'),
-  path.join(__dirname, '..', 'src', 'components'),
+  path.join(__dirname, '..', 'src'),
 ];
+
+const STRICT_NO_TERNARY_FILES = [
+  'src/components/Header.tsx',
+  'src/components/AuthModal.tsx',
+  'src/admin/components/AdminSidebar.tsx',
+  'src/components/wishlist/WishlistDrawerModal.tsx',
+  'src/admin/modules/AutomationCenterModule.tsx',
+  'src/admin/modules/D1BillingGuardCard.tsx',
+  'src/components/ProductDetailModal.tsx',
+  'src/components/deal-hunter/DealHunterPageView.tsx',
+  'src/components/deal-hunter/DealHunterWorkspace.tsx',
+  'src/components/StoreView.tsx',
+  'src/components/ProductCard.tsx',
+  'src/admin/modules/SellerMarketplaceConfigPanel.tsx',
+  'src/components/UserProfileModal.tsx',
+];
+
+const REPO_ROOT = path.join(__dirname, '..');
+const DEFAULT_BASELINE_PATH = path.join(__dirname, 'i18n-baseline.json');
+
+function toRepoPosixPath(absOrRelPath, rootDir = REPO_ROOT) {
+  const rel = path.isAbsolute(absOrRelPath) ? path.relative(rootDir, absOrRelPath) : absOrRelPath;
+  return String(rel || '').replace(/\\/g, '/').replace(/^\.\//, '');
+}
 
 // Whitelist các từ khóa hợp lệ (tên game bản quyền, tên thương hiệu, mã đơn, công nghệ, ngân hàng)
 const ALLOWED_KEYWORDS = [
@@ -436,14 +456,165 @@ function collectLeafKeys(obj, prefix = '', out = []) {
   return out;
 }
 
+function loadI18nBaseline(baselinePath = DEFAULT_BASELINE_PATH) {
+  if (!fs.existsSync(baselinePath)) return null;
+  const parsed = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
+  const normalizedByFile = {};
+  for (const [k, v] of Object.entries(parsed?.byFile || {})) {
+    const cleanKey = toRepoPosixPath(k);
+    if (cleanKey && typeof v === 'number' && v >= 0) {
+      normalizedByFile[cleanKey] = v;
+    }
+  }
+  return {
+    schemaVersion: parsed?.schemaVersion || 1,
+    updatedAt: parsed?.updatedAt || null,
+    totalScannedFiles: parsed?.totalScannedFiles ?? null,
+    filesWithDebtCount: Object.keys(normalizedByFile).length,
+    maxTotalViolations: typeof parsed?.maxTotalViolations === 'number' ? parsed.maxTotalViolations : 0,
+    byFile: normalizedByFile,
+  };
+}
+
+function scanStrictNoTernary(absPath) {
+  if (!fs.existsSync(absPath)) return [];
+  const lines = fs.readFileSync(absPath, 'utf8').split('\n');
+  const ternaryViolations = [];
+  lines.forEach((line, idx) => {
+    if (/\bisEn\s*\?/.test(line)) {
+      ternaryViolations.push({
+        line: idx + 1,
+        type: 'TERNARY_IS_EN',
+        content: 'isEn ? ... : ...',
+        snippet: line.trim().slice(0, 120),
+      });
+    }
+  });
+  return ternaryViolations;
+}
+
+function evaluateRepoI18nRatchet({
+  inScopeFiles = IN_SCOPE_UI_FILES,
+  strictNoTernaryFiles = STRICT_NO_TERNARY_FILES,
+  currentByFile = {},
+  strictTernaryByFile = {},
+  baseline = null,
+}) {
+  const inScopeSet = new Set(inScopeFiles.map((f) => toRepoPosixPath(f)));
+  const strictTernarySet = new Set(strictNoTernaryFiles.map((f) => toRepoPosixPath(f)));
+
+  const sortedCurrent = {};
+  let totalViolations = 0;
+  for (const rawKey of Object.keys(currentByFile).sort()) {
+    const rel = toRepoPosixPath(rawKey);
+    const count = Number(currentByFile[rawKey] || 0);
+    sortedCurrent[rel] = count;
+    totalViolations += count;
+  }
+
+  const inScopeRegressions = [];
+  for (const rel of inScopeSet) {
+    const cnt = sortedCurrent[rel] || 0;
+    if (cnt > 0) {
+      inScopeRegressions.push({ file: rel, current: cnt, allowed: 0, delta: cnt });
+    }
+  }
+
+  const ternaryRegressions = [];
+  for (const rel of strictTernarySet) {
+    const cnt = Number(strictTernaryByFile[rel] || 0);
+    if (cnt > 0) {
+      ternaryRegressions.push({ file: rel, current: cnt, allowed: 0, delta: cnt });
+    }
+  }
+
+  const baselineMap = baseline?.byFile || {};
+  const perFileRegressions = [];
+  let canRatchetDown = false;
+
+  for (const [rel, cnt] of Object.entries(sortedCurrent)) {
+    const allowed = inScopeSet.has(rel) ? 0 : (baseline ? (baselineMap[rel] ?? 0) : 0);
+    if (cnt > allowed) {
+      perFileRegressions.push({
+        file: rel,
+        current: cnt,
+        allowed,
+        delta: cnt - allowed,
+        isNewOrCleanFile: !Object.prototype.hasOwnProperty.call(baselineMap, rel),
+      });
+    } else if (baseline && cnt < allowed) {
+      canRatchetDown = true;
+    }
+  }
+  for (const [rel, allowed] of Object.entries(baselineMap)) {
+    if ((sortedCurrent[rel] || 0) < allowed) {
+      canRatchetDown = true;
+    }
+  }
+
+  const maxTotalViolations = baseline ? baseline.maxTotalViolations : 0;
+  const totalCeilingExceeded = baseline ? totalViolations > maxTotalViolations : totalViolations > 0;
+  if (baseline && totalViolations < maxTotalViolations) {
+    canRatchetDown = true;
+  }
+
+  const passed =
+    Boolean(baseline) &&
+    inScopeRegressions.length === 0 &&
+    ternaryRegressions.length === 0 &&
+    perFileRegressions.length === 0 &&
+    !totalCeilingExceeded;
+
+  return {
+    passed,
+    totalFilesScanned: Object.keys(sortedCurrent).length,
+    filesWithDebtCount: Object.values(sortedCurrent).filter((n) => n > 0).length,
+    totalViolations,
+    maxTotalViolations,
+    totalCeilingExceeded,
+    inScopeRegressions,
+    ternaryRegressions,
+    perFileRegressions,
+    canRatchetDown,
+  };
+}
+
+function buildBaselinePayload(currentByFile, totalFilesScanned) {
+  const byFile = {};
+  let total = 0;
+  for (const rawKey of Object.keys(currentByFile).sort()) {
+    const rel = toRepoPosixPath(rawKey);
+    const cnt = Number(currentByFile[rawKey] || 0);
+    if (cnt > 0) {
+      byFile[rel] = cnt;
+      total += cnt;
+    }
+  }
+  return {
+    schemaVersion: 1,
+    updatedAt: new Date().toISOString(),
+    totalScannedFiles: totalFilesScanned,
+    filesWithDebtCount: Object.keys(byFile).length,
+    maxTotalViolations: total,
+    byFile,
+  };
+}
+
 function runScanner() {
-  const isAll = process.argv.includes('--all');
-  console.log('🛡️  [I18N GUARD SCANNER] Khởi chạy máy kiểm tự động chuỗi tiếng Việt ghi cứng...');
+  const argv = process.argv.slice(2);
+  const isStrictAll = argv.includes('--strict-all');
+  const isInitBaseline = argv.includes('--init-baseline');
+  const isUpdateBaseline = argv.includes('--update-baseline');
+  const isVerboseAll = argv.includes('--all');
+  const baselineArg = argv.find((a) => a.startsWith('--baseline='));
+  const baselinePath = baselineArg ? path.resolve(REPO_ROOT, baselineArg.slice('--baseline='.length)) : DEFAULT_BASELINE_PATH;
+
+  console.log('🛡️  [I18N GUARD SCANNER] Khởi chạy máy kiểm tự động đa ngôn ngữ toàn sàn (IN_SCOPE + src/**/*.{tsx,jsx} ratchet)...');
   const nowUtc = new Date().toISOString();
   console.log(`   Timestamp: ${nowUtc}`);
 
-  const viJsonPath = path.join(__dirname, '..', 'src', 'locales', 'vi.json');
-  const enJsonPath = path.join(__dirname, '..', 'src', 'locales', 'en.json');
+  const viJsonPath = path.join(REPO_ROOT, 'src', 'locales', 'vi.json');
+  const enJsonPath = path.join(REPO_ROOT, 'src', 'locales', 'en.json');
   const viObj = JSON.parse(fs.readFileSync(viJsonPath, 'utf8'));
   const enObj = JSON.parse(fs.readFileSync(enJsonPath, 'utf8'));
   const viKeys = collectLeafKeys(viObj);
@@ -463,95 +634,166 @@ function runScanner() {
     process.exit(1);
   }
 
-  let filesToScan = [];
-  if (isAll) {
-    filesToScan = collectUiFiles(ALL_SCAN_PATHS);
-    console.log(`   [CHẾ ĐỘ AUDIT TOÀN SÀN] Đang quét toàn bộ ${filesToScan.length} file giao diện (.tsx)...`);
-  } else {
-    filesToScan = IN_SCOPE_UI_FILES.map((rel) => path.join(__dirname, '..', rel));
-    console.log(`   [PHẠM VI ĐA NGÔN NGỮ CHUẨN] Đang quét ${filesToScan.length} file giao diện cốt lõi (Web Khách & Bảng Quản Trị)...`);
-    console.log(`   [DANH SÁCH FILE QUÉT]: ${IN_SCOPE_UI_FILES.join(', ')}`);
+  const allRepoFiles = collectUiFiles(ALL_SCAN_PATHS).sort();
+  const inScopeSet = new Set(IN_SCOPE_UI_FILES.map((f) => toRepoPosixPath(f)));
+
+  // Scan 100% src/**/*.{tsx,jsx} (plus ensure every IN_SCOPE file is included even if renamed/external)
+  const fileMap = new Map();
+  for (const f of allRepoFiles) {
+    fileMap.set(toRepoPosixPath(f), f);
+  }
+  for (const rel of IN_SCOPE_UI_FILES) {
+    const abs = path.join(REPO_ROOT, rel);
+    if (fs.existsSync(abs)) fileMap.set(toRepoPosixPath(rel), abs);
   }
 
-  let totalViolations = 0;
-  const violationResults = [];
-
-  for (const f of filesToScan) {
-    if (!fs.existsSync(f)) continue;
-    const violations = scanUiFile(f);
+  const currentByFile = {};
+  const detailsByFile = {};
+  for (const [rel, abs] of [...fileMap.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const violations = scanUiFile(abs);
+    currentByFile[rel] = violations.length;
     if (violations.length > 0) {
-      totalViolations += violations.length;
-      violationResults.push({ file: f, violations });
+      detailsByFile[rel] = violations;
     }
   }
 
-  // Strict zero-ternary guard cho các file đã chuẩn hóa 100% sang t()
-  const STRICT_NO_TERNARY_FILES = [
-    'src/components/Header.tsx',
-    'src/components/AuthModal.tsx',
-    'src/admin/components/AdminSidebar.tsx',
-    'src/components/wishlist/WishlistDrawerModal.tsx',
-    'src/admin/modules/AutomationCenterModule.tsx',
-  'src/admin/modules/D1BillingGuardCard.tsx',
-    'src/components/ProductDetailModal.tsx',
-    'src/components/deal-hunter/DealHunterPageView.tsx',
-    'src/components/deal-hunter/DealHunterWorkspace.tsx',
-    'src/components/StoreView.tsx',
-    'src/components/ProductCard.tsx',
-    'src/admin/modules/SellerMarketplaceConfigPanel.tsx',
-    'src/components/UserProfileModal.tsx',
-  ];
+  const strictTernaryByFile = {};
+  const strictTernaryDetails = {};
   for (const rel of STRICT_NO_TERNARY_FILES) {
-    const abs = path.join(__dirname, '..', rel);
-    if (!fs.existsSync(abs)) continue;
-    const lines = fs.readFileSync(abs, 'utf8').split('\n');
-    const ternaryViolations = [];
-    lines.forEach((line, idx) => {
-      if (/\bisEn\s*\?/.test(line)) {
-        ternaryViolations.push({
-          line: idx + 1,
-          type: 'TERNARY_IS_EN',
-          content: 'isEn ? ... : ...',
-          snippet: line.trim().slice(0, 120),
-        });
-      }
-    });
-    if (ternaryViolations.length > 0) {
-      totalViolations += ternaryViolations.length;
-      violationResults.push({ file: abs, violations: ternaryViolations });
+    const abs = path.join(REPO_ROOT, rel);
+    const tv = scanStrictNoTernary(abs);
+    strictTernaryByFile[toRepoPosixPath(rel)] = tv.length;
+    if (tv.length > 0) {
+      strictTernaryDetails[toRepoPosixPath(rel)] = tv;
     }
   }
 
-  if (totalViolations > 0) {
-    console.error('\n' + '='.repeat(80));
-    console.error('🚨 [I18N SCANNER FAILED] PHÁT HIỆN CHUỖI TIẾNG VIỆT GHI CỨNG NGOÀI TỪ ĐIỂN!');
-    console.error('   Quy trình Build / Deploy bị CHẶN ĐỨNG theo tiêu chuẩn đa ngôn ngữ Excel/Word.');
-    console.error(`   Tổng số vi phạm: ${totalViolations} chuỗi.\n`);
+  const totalFilesScanned = Object.keys(currentByFile).length;
 
-    violationResults.forEach((res) => {
-      const relPath = path.relative(path.join(__dirname, '..'), res.file).replace(/\\/g, '/');
-      console.error(`📁 File: ${relPath} (${res.violations.length} lỗi):`);
-      res.violations.forEach((v) => {
+  if (isInitBaseline) {
+    const evalInit = evaluateRepoI18nRatchet({
+      inScopeFiles: IN_SCOPE_UI_FILES,
+      strictNoTernaryFiles: STRICT_NO_TERNARY_FILES,
+      currentByFile,
+      strictTernaryByFile,
+      baseline: buildBaselinePayload(currentByFile, totalFilesScanned),
+    });
+    if (evalInit.inScopeRegressions.length > 0 || evalInit.ternaryRegressions.length > 0) {
+      console.error('🚨 [I18N BASELINE INIT FAILED] IN_SCOPE_UI_FILES hoặc STRICT_NO_TERNARY_FILES đang có vi phạm, phải bằng 0 trước khi chốt baseline.');
+      process.exit(1);
+    }
+    const payload = buildBaselinePayload(currentByFile, totalFilesScanned);
+    fs.writeFileSync(baselinePath, JSON.stringify(payload, null, 2) + '\n', 'utf8');
+    console.log(
+      `✅ [I18N BASELINE INITIALIZED] ${toRepoPosixPath(baselinePath)} | scanned=${payload.totalScannedFiles} debtFiles=${payload.filesWithDebtCount} maxTotalViolations=${payload.maxTotalViolations}`
+    );
+    return;
+  }
+
+  const existingBaseline = isStrictAll ? null : loadI18nBaseline(baselinePath);
+  if (!isStrictAll && !existingBaseline) {
+    console.error(`🚨 [I18N BASELINE MISSING] Không tìm thấy tệp bánh cóc ${toRepoPosixPath(baselinePath)}. Chạy --init-baseline trước.`);
+    process.exit(1);
+  }
+
+  const evalRes = evaluateRepoI18nRatchet({
+    inScopeFiles: IN_SCOPE_UI_FILES,
+    strictNoTernaryFiles: STRICT_NO_TERNARY_FILES,
+    currentByFile,
+    strictTernaryByFile,
+    baseline: isStrictAll ? { maxTotalViolations: 0, byFile: {} } : existingBaseline,
+  });
+
+  console.log(
+    `   [PHẠM VI ĐA NGÔN NGỮ CHUẨN] IN_SCOPE_UI_FILES: ${IN_SCOPE_UI_FILES.length}/${IN_SCOPE_UI_FILES.length} tệp (vi phạm=${evalRes.inScopeRegressions.length})`
+  );
+  console.log(
+    `   [RATCHET TOÀN SÀN src/**/*.{tsx,jsx}] Đã quét ${evalRes.totalFilesScanned} tệp | Tệp còn nợ: ${evalRes.filesWithDebtCount} | Tổng vi phạm: ${evalRes.totalViolations} / Trần baseline: ${evalRes.maxTotalViolations} | Hồi quy: ${evalRes.perFileRegressions.length}`
+  );
+
+  if (isVerboseAll) {
+    console.log(`   [DANH SÁCH NỢ HIỆN TẠI (${evalRes.filesWithDebtCount} tệp)]:`);
+    for (const rel of Object.keys(detailsByFile)) {
+      const allowed = inScopeSet.has(rel) ? 0 : (existingBaseline?.byFile?.[rel] ?? 0);
+      console.log(`      - ${rel}: ${detailsByFile[rel].length} (baseline=${allowed})`);
+    }
+  }
+
+  if (isUpdateBaseline) {
+    if (!evalRes.passed) {
+      console.error('🚨 [I18N BASELINE UPDATE REJECTED] Có vi phạm tăng thêm so với baseline hiện tại — từ chối nới trần một chiều!');
+      process.exit(1);
+    }
+    const nextPayload = buildBaselinePayload(currentByFile, totalFilesScanned);
+    fs.writeFileSync(baselinePath, JSON.stringify(nextPayload, null, 2) + '\n', 'utf8');
+    console.log(
+      `✅ [I18N BASELINE RATCHETED] total=${existingBaseline.maxTotalViolations} -> ${nextPayload.maxTotalViolations} (debtFiles=${nextPayload.filesWithDebtCount})`
+    );
+    return;
+  }
+
+  if (!evalRes.passed) {
+    console.error('\n' + '='.repeat(80));
+    console.error('🚨 [I18N SCANNER FAILED] PHÁT HIỆN HỒI QUY CHUỖI TIẾNG VIỆT GHI CỨNG NGOÀI TỪ ĐIỂN!');
+    console.error('   Quy trình Build / Deploy bị CHẶN ĐỨNG theo chuẩn bánh cóc 1 chiều.');
+    console.error(
+      `   IN_SCOPE lỗi=${evalRes.inScopeRegressions.length} | TERNARY_IS_EN lỗi=${evalRes.ternaryRegressions.length} | Hồi quy toàn sàn=${evalRes.perFileRegressions.length} | Tổng=${evalRes.totalViolations}/${evalRes.maxTotalViolations}\n`
+    );
+
+    const filesToReport = new Set([
+      ...evalRes.inScopeRegressions.map((r) => r.file),
+      ...evalRes.perFileRegressions.map((r) => r.file),
+    ]);
+    for (const rel of filesToReport) {
+      const violations = detailsByFile[rel] || [];
+      const reg = evalRes.perFileRegressions.find((r) => r.file === rel);
+      const headerMeta = reg ? `current=${reg.current}, allowed=${reg.allowed}` : `strict=0`;
+      console.error(`📁 File: ${rel} (${headerMeta}):`);
+      violations.slice(0, 25).forEach((v) => {
         console.error(`   • Dòng ${v.line} [${v.type}]: "${v.content}"`);
         console.error(`     Snippet: ${v.snippet}`);
       });
       console.error('');
-    });
+    }
+    for (const tr of evalRes.ternaryRegressions) {
+      const violations = strictTernaryDetails[tr.file] || [];
+      console.error(`📁 File (STRICT_NO_TERNARY): ${tr.file} (${violations.length} lỗi):`);
+      violations.slice(0, 25).forEach((v) => {
+        console.error(`   • Dòng ${v.line} [${v.type}]: "${v.content}"`);
+        console.error(`     Snippet: ${v.snippet}`);
+      });
+      console.error('');
+    }
 
     console.error('💡 Hướng dẫn sửa chữa:');
-    console.error('   1. Đưa chuỗi vào src/locales/vi.json & en.json hoặc glossary.json.');
-    console.error('   2. Gọi hiển thị qua hàm dịch: t("key") hoặc {isEn ? "English" : "Tiếng Việt"}.');
-    console.error('   3. Với tên riêng/mã đơn ngoại lệ: thêm từ vào ALLOWED_KEYWORDS hoặc ghi chú // @i18n-ignore.');
+    console.error('   1. Đưa chuỗi vào src/locales/vi.json & en.json (đủ 6 locales).');
+    console.error('   2. Dùng hàm dịch t("key") / pickLocaleText(...) thay cho tiếng Việt ghi cứng.');
+    console.error('   3. Nếu vừa giảm nợ i18n hợp lệ, chạy `node scripts/check-hardcoded-i18n.cjs --update-baseline` để siết giảm trần.');
     console.error('='.repeat(80) + '\n');
     process.exit(1);
   }
 
-  console.log(`✅ [I18N SCANNER PASSED] Đã quét sạch ${filesToScan.length} file giao diện.`);
-  console.log('   🎉 0 chuỗi tiếng Việt ghi cứng ngoài từ điển! Sẵn sàng cho quy trình build & deploy.\n');
+  console.log(
+    `✅ [I18N SCANNER PASSED] IN_SCOPE ${IN_SCOPE_UI_FILES.length}/${IN_SCOPE_UI_FILES.length} sạch 0 lỗi & Toàn sàn ${evalRes.totalFilesScanned} tệp đạt chuẩn bánh cóc (${evalRes.totalViolations}/${evalRes.maxTotalViolations} vi phạm, 0 hồi quy).`
+  );
+  if (evalRes.canRatchetDown) {
+    console.log('   📉 Phát hiện nợ i18n đã giảm! Bạn có thể chạy `node scripts/check-hardcoded-i18n.cjs --update-baseline` để khóa trần mới thấp hơn.');
+  }
+  console.log('');
 }
 
 if (require.main === module) {
   runScanner();
 }
 
-module.exports = { runScanner, scanUiFile, collectUiFiles, IN_SCOPE_UI_FILES };
+module.exports = {
+  runScanner,
+  scanUiFile,
+  scanStrictNoTernary,
+  collectUiFiles,
+  IN_SCOPE_UI_FILES,
+  STRICT_NO_TERNARY_FILES,
+  DEFAULT_BASELINE_PATH,
+  loadI18nBaseline,
+  evaluateRepoI18nRatchet,
+};

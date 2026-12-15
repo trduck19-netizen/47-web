@@ -16,19 +16,9 @@ const crypto = require('crypto');
 
 const root = path.join(__dirname, '..');
 
-// Đọc tham số dòng lệnh
-const args = process.argv.slice(2);
-const stageArg = args.find(a => a.startsWith('--stage='));
-const stage = stageArg ? stageArg.split('=')[1] : (args.includes('--post') ? 'post' : (args.includes('--pre') ? 'pre' : 'all'));
-
-console.log('='.repeat(80));
-console.log(`🛡️  LEAN GUARD SCANNER — HỆ THỐNG GIÁM SÁT NGÂN SÁCH KÍCH THƯỚC DỰ ÁN`);
-console.log(`   Chế độ kiểm tra: [${stage.toUpperCase()}] | Thư mục gốc: <REPO_ROOT>`);
-console.log('='.repeat(80));
-
-let failures = [];
-let warnings = [];
-let passCount = 0;
+const WORKER_HARD_LIMIT_MB = 10.0;
+const WORKER_WARN_MIB = 8.20;
+const WORKER_JUMP_WARN_BYTES = 35 * 1024;
 
 function formatMB(bytes) {
   return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
@@ -37,6 +27,78 @@ function formatMB(bytes) {
 function formatKB(bytes) {
   return (bytes / 1024).toFixed(2) + ' KB';
 }
+
+function resolvePreviousWorkerBytes(args = [], env = process.env, rootDir = root) {
+  const baselineArg = args.find((a) => a.startsWith('--baseline-summary='));
+  const explicitPath = baselineArg ? baselineArg.slice('--baseline-summary='.length).trim() : (env.LEAN_BASELINE_SUMMARY_PATH || '').trim();
+  if (explicitPath === 'none' || args.includes('--no-prev-worker-compare')) {
+    return null;
+  }
+  const summaryPath = explicitPath
+    ? path.resolve(rootDir, explicitPath)
+    : path.join(rootDir, 'docs', 'release_verification_summary.json');
+  try {
+    if (!fs.existsSync(summaryPath)) return null;
+    const raw = JSON.parse(fs.readFileSync(summaryPath, 'utf8'));
+    const bytes =
+      raw?.checks?.lean?.canonicalLeanMetrics?.workerBytes ??
+      raw?.canonicalLeanMetrics?.workerBytes ??
+      null;
+    return typeof bytes === 'number' && Number.isFinite(bytes) && bytes > 0 ? bytes : null;
+  } catch {
+    return null;
+  }
+}
+
+function evaluateWorkerBundleBudget(workerBytes, prevWorkerBytes = null) {
+  const failures = [];
+  const warnings = [];
+  const workerMiB = workerBytes / (1024 * 1024);
+  const deltaBytes =
+    typeof prevWorkerBytes === 'number' && Number.isFinite(prevWorkerBytes) && prevWorkerBytes > 0
+      ? workerBytes - prevWorkerBytes
+      : null;
+
+  if (workerMiB > WORKER_HARD_LIMIT_MB) {
+    failures.push(
+      `[Check 7 FAIL] dist/_worker.js (${formatMB(workerBytes)}) vượt trần giới hạn tinh gọn Bước 6 (${WORKER_HARD_LIMIT_MB.toFixed(2)} MB)!`
+    );
+  } else if (workerMiB > WORKER_WARN_MIB) {
+    warnings.push(
+      `[Check 7 WARN] dist/_worker.js (${workerMiB.toFixed(2)} MiB) vượt ngưỡng cảnh báo theo dõi (${WORKER_WARN_MIB.toFixed(2)} MiB).`
+    );
+  }
+
+  if (deltaBytes !== null && deltaBytes > WORKER_JUMP_WARN_BYTES) {
+    warnings.push(
+      `[Check 7.1 WARN] dist/_worker.js tăng đột biến +${formatKB(deltaBytes)} (> +${formatKB(WORKER_JUMP_WARN_BYTES)}) so với bản xác minh trước (${(prevWorkerBytes / (1024 * 1024)).toFixed(2)} MiB).`
+    );
+  }
+
+  return {
+    passed: failures.length === 0,
+    workerBytes,
+    workerMiB: Number(workerMiB.toFixed(4)),
+    prevWorkerBytes: prevWorkerBytes ?? null,
+    deltaBytes,
+    failures,
+    warnings,
+  };
+}
+
+function runLeanGuardCli(argv = process.argv.slice(2)) {
+  const args = argv;
+  const stageArg = args.find((a) => a.startsWith('--stage='));
+  const stage = stageArg ? stageArg.split('=')[1] : (args.includes('--post') ? 'post' : (args.includes('--pre') ? 'pre' : 'all'));
+
+  console.log('='.repeat(80));
+  console.log(`🛡️  LEAN GUARD SCANNER — HỆ THỐNG GIÁM SÁT NGÂN SÁCH KÍCH THƯỚC DỰ ÁN`);
+  console.log(`   Chế độ kiểm tra: [${stage.toUpperCase()}] | Thư mục gốc: <REPO_ROOT>`);
+  console.log('='.repeat(80));
+
+  let failures = [];
+  let warnings = [];
+  let passCount = 0;
 
 function getDirStats(dir) {
   if (!fs.existsSync(dir)) return { bytes: 0, fileCount: 0 };
@@ -317,15 +379,21 @@ if (stage === 'post' || stage === 'all') {
       if (fs.existsSync(workerFile)) {
         workerBytes = fs.statSync(workerFile).size;
         workerSha256 = sha256File(workerFile);
-        const workerMB = workerBytes / (1024 * 1024);
-        console.log(`   ⚡ Edge Worker Bundle (dist/_worker.js): ${formatMB(workerBytes)}`);
-        if (workerMB > 10.0) {
-          failures.push(`[Check 7 FAIL] dist/_worker.js (${formatMB(workerBytes)}) vượt trần giới hạn tinh gọn Bước 6 (10.00 MB)!`);
-        } else if (workerMB > 8.0) {
-          warnings.push(`[Check 7 WARN] dist/_worker.js (${formatMB(workerBytes)}) tiệm cận ngưỡng 8 MB.`);
-          passCount++;
+        const prevWorkerBytes = resolvePreviousWorkerBytes(args, process.env, root);
+        const evalRes = evaluateWorkerBundleBudget(workerBytes, prevWorkerBytes);
+        const deltaInfo =
+          evalRes.deltaBytes !== null
+            ? ` | delta=${evalRes.deltaBytes >= 0 ? '+' : ''}${formatKB(evalRes.deltaBytes)}`
+            : '';
+        console.log(`   ⚡ Edge Worker Bundle (dist/_worker.js): ${evalRes.workerMiB.toFixed(2)} MiB (${workerBytes} B${deltaInfo})`);
+        if (!evalRes.passed) {
+          failures.push(...evalRes.failures);
         } else {
-          console.log(`   ✅ [Check 7 PASS] Edge Worker Bundle (${formatMB(workerBytes)}) đạt chuẩn tinh gọn tối ưu (<= 10.00 MB).`);
+          if (evalRes.warnings.length > 0) {
+            warnings.push(...evalRes.warnings);
+          } else {
+            console.log(`   ✅ [Check 7 PASS] Edge Worker Bundle (${evalRes.workerMiB.toFixed(2)} MiB) đạt chuẩn tinh gọn tối ưu (cảnh báo > ${WORKER_WARN_MIB.toFixed(2)} MiB, trần ${WORKER_HARD_LIMIT_MB.toFixed(2)} MB).`);
+          }
           passCount++;
         }
       } else {
@@ -385,14 +453,28 @@ if (warnings.length > 0) {
   warnings.forEach(w => console.log(`   ${w}`));
 }
 
-if (failures.length > 0) {
-  console.log('\n❌ DANH SÁCH VI PHẠM CẦN KHẮC PHỤC NGAY:');
-  failures.forEach(f => console.log(`   ${f}`));
-  console.log('\n🛑 [LEAN GUARD BLOCKED] Quy trình dừng lại do vi phạm ngân sách kích thước.');
-  console.log('='.repeat(80));
-  process.exit(1);
-} else {
-  console.log('\n🎉 [LEAN GUARD PASSED] Toàn bộ ngân sách kích thước hệ thống đạt chuẩn 100%!');
-  console.log('='.repeat(80));
-  process.exit(0);
+  if (failures.length > 0) {
+    console.log('\n❌ DANH SÁCH VI PHẠM CẦN KHẮC PHỤC NGAY:');
+    failures.forEach(f => console.log(`   ${f}`));
+    console.log('\n🛑 [LEAN GUARD BLOCKED] Quy trình dừng lại do vi phạm ngân sách kích thước.');
+    console.log('='.repeat(80));
+    return 1;
+  } else {
+    console.log('\n🎉 [LEAN GUARD PASSED] Toàn bộ ngân sách kích thước hệ thống đạt chuẩn 100%!');
+    console.log('='.repeat(80));
+    return 0;
+  }
 }
+
+if (require.main === module) {
+  process.exit(runLeanGuardCli(process.argv.slice(2)));
+}
+
+module.exports = {
+  WORKER_HARD_LIMIT_MB,
+  WORKER_WARN_MIB,
+  WORKER_JUMP_WARN_BYTES,
+  resolvePreviousWorkerBytes,
+  evaluateWorkerBundleBudget,
+  runLeanGuardCli,
+};

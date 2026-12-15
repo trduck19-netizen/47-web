@@ -38,6 +38,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -48,9 +49,136 @@ const argv = process.argv.slice(2);
 const isFixture = argv.includes('--fixture');
 const onlyPost65 = argv.includes('--only-post65');
 const isLive = argv.includes('--live');
+const warnOnlyAnomalies = argv.includes('--warn-only-anomalies');
+const auditHtmlArg = argv.find((a) => a.startsWith('--audit-html='))?.slice('--audit-html='.length) || null;
 const shaArg = argv.find((a) => a.startsWith('--sha='))?.slice('--sha='.length) || 'local';
 const logFileArg = argv.find((a) => a.startsWith('--log-file='))?.slice('--log-file='.length) || null;
 const screenshotDirArg = argv.find((a) => a.startsWith('--screenshots='))?.slice('--screenshots='.length) || null;
+
+// Ch0 Visual Anomaly Audit:
+// 1. Garbled/replacement font glyphs (\uFFFD replacement char, \u25AF '▯', \u2612 '☒') in visible text.
+// 2. Two identical adjacent <svg> icons inside the same button/[role="button"] (exempting >=3 star rating groups).
+export const AUDIT_GARBLED_GLYPHS_AND_DUP_SVG_EXPR = `(() => {
+  const garbledRe = /[\\uFFFD\\u25AF\\u2612]/g;
+  const garbledGlyphSamples = [];
+  let garbledGlyphCount = 0;
+
+  if (document.body) {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let textNode;
+    while ((textNode = walker.nextNode())) {
+      const val = textNode.nodeValue || '';
+      const matches = val.match(garbledRe);
+      if (!matches || matches.length === 0) continue;
+      const parent = textNode.parentElement;
+      if (!parent) continue;
+      if (parent.closest('script, style, noscript, template, svg, [data-cdp-ignore-glyph-check]')) continue;
+      const cs = getComputedStyle(parent);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') === 0) continue;
+      const rect = parent.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      garbledGlyphCount += matches.length;
+      if (garbledGlyphSamples.length < 10) {
+        garbledGlyphSamples.push({
+          tag: parent.tagName.toLowerCase(),
+          charCodes: matches.map((c) => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')),
+          sample: val.replace(/\\s+/g, ' ').trim().slice(0, 80),
+        });
+      }
+    }
+  }
+
+  const isVisibleEl = (el) => {
+    if (!el) return false;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+
+  const getSvgSignature = (svg) => {
+    const vb = (svg.getAttribute('viewBox') || '').trim();
+    const lucideClasses = Array.from(svg.classList || [])
+      .filter((c) => c.startsWith('lucide-') && c !== 'lucide')
+      .sort()
+      .join(',');
+    const shapes = Array.from(svg.querySelectorAll('path, circle, rect, line, polyline, polygon, ellipse')).map((el) => {
+      const t = el.tagName.toLowerCase();
+      if (t === 'path') return 'path:' + (el.getAttribute('d') || '').replace(/\\s+/g, ' ').trim();
+      if (t === 'circle') return 'circle:' + ['cx', 'cy', 'r'].map((a) => el.getAttribute(a) || '').join(',');
+      if (t === 'rect') return 'rect:' + ['x', 'y', 'width', 'height', 'rx', 'ry'].map((a) => el.getAttribute(a) || '').join(',');
+      if (t === 'line') return 'line:' + ['x1', 'y1', 'x2', 'y2'].map((a) => el.getAttribute(a) || '').join(',');
+      if (t === 'polyline' || t === 'polygon') return t + ':' + (el.getAttribute('points') || '').replace(/\\s+/g, ' ').trim();
+      return 'ellipse:' + ['cx', 'cy', 'rx', 'ry'].map((a) => el.getAttribute(a) || '').join(',');
+    });
+    return [vb, lucideClasses, shapes.join('|')].join('::');
+  };
+
+  const areSvgsAdjacentInButton = (btn, prevSvg, currSvg) => {
+    const w = document.createTreeWalker(btn, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    w.currentNode = prevSvg;
+    let passedPrevSubtree = false;
+    while (w.nextNode()) {
+      const node = w.currentNode;
+      if (node === currSvg) return true;
+      if (!passedPrevSubtree) {
+        if (prevSvg.contains(node)) continue;
+        passedPrevSubtree = true;
+      }
+      if (node.nodeType === Node.TEXT_NODE) {
+        if ((node.nodeValue || '').trim().length > 0) return false;
+      } else if (node.nodeType === Node.ELEMENT_NODE) {
+        const el = node;
+        if (!el.contains(currSvg) && el.tagName.toLowerCase() !== 'svg' && isVisibleEl(el)) {
+          return false;
+        }
+      }
+    }
+    return false;
+  };
+
+  const duplicateAdjacentSvgSamples = [];
+  let duplicateAdjacentSvgCount = 0;
+
+  const buttons = Array.from(document.querySelectorAll('button, [role="button"]')).filter(isVisibleEl);
+  for (const btn of buttons) {
+    const svgs = Array.from(btn.querySelectorAll('svg')).filter(isVisibleEl);
+    if (svgs.length < 2) continue;
+    const starCount = svgs.filter((s) => s.classList.contains('lucide-star')).length;
+    for (let i = 0; i < svgs.length - 1; i++) {
+      const prev = svgs[i];
+      const curr = svgs[i + 1];
+      if (starCount >= 3 && prev.classList.contains('lucide-star') && curr.classList.contains('lucide-star')) {
+        continue;
+      }
+      const sigPrev = getSvgSignature(prev);
+      const sigCurr = getSvgSignature(curr);
+      if (sigPrev && sigPrev === sigCurr && areSvgsAdjacentInButton(btn, prev, curr)) {
+        duplicateAdjacentSvgCount += 1;
+        if (duplicateAdjacentSvgSamples.length < 10) {
+          duplicateAdjacentSvgSamples.push({
+            buttonTag: btn.tagName.toLowerCase(),
+            buttonText: (btn.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 60),
+            ariaLabel: btn.getAttribute('aria-label') || '',
+            signature: sigPrev.slice(0, 120),
+          });
+        }
+        i += 1;
+      }
+    }
+  }
+
+  return {
+    garbledGlyphCount,
+    garbledGlyphSamples,
+    duplicateAdjacentSvgCount,
+    duplicateAdjacentSvgSamples,
+  };
+})()`;
+
+export async function auditPageGlyphsAndDuplicateSvgs(cdp) {
+  return await cdp.evaluate(AUDIT_GARBLED_GLYPHS_AND_DUP_SVG_EXPR);
+}
 
 // Two-tier EN body + headings + FAQ Vietnamese-leak scanner (§1(a)):
 // Tier 1: Unambiguous Vietnamese legal/FAQ/UI stopwords with Unicode-safe boundaries.
@@ -157,7 +285,7 @@ function resolveChromeBinary() {
   return 'chromium';
 }
 
-async function launchCdpBrowser(width = 1366, height = 768) {
+export async function launchCdpBrowser(width = 1366, height = 768) {
   const profile = await mkdtemp(path.join(os.tmpdir(), 'um-cdp-profile-'));
   const chromeBin = resolveChromeBinary();
   const chrome = spawn(
@@ -4568,7 +4696,7 @@ async function runLiveSuite(expectedSha) {
         );
         return true;
       })()`);
-      return await cdp.evaluate(`(() => {
+      const baseAudit = await cdp.evaluate(`(() => {
         const imgs = Array.from(document.querySelectorAll('img'));
         const broken = imgs
           .filter((img) => !(img.complete && img.naturalWidth > 0))
@@ -4588,6 +4716,11 @@ async function runLiveSuite(expectedSha) {
           overflowPx: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         };
       })()`);
+      const anomalyAudit = await auditPageGlyphsAndDuplicateSvgs(cdp);
+      return {
+        ...baseAudit,
+        ...anomalyAudit,
+      };
     };
     const liveEnHomeDesktopAudit = await scrollAndAuditEnHome(1366, 768, false);
     assert.equal(liveEnHomeDesktopAudit.brokenImagesCount, 0, `Live /en/ 1366x768 has broken images: ${JSON.stringify(liveEnHomeDesktopAudit)}`);
@@ -4597,10 +4730,18 @@ async function runLiveSuite(expectedSha) {
     assert.match(liveEnHomeDesktopAudit.newsViewAllText, new RegExp(`View\\s+all\\s+${newsScopeMatch[1]}\\s+articles`, 'i'));
     assert.equal(liveEnHomeDesktopAudit.newsCards, 3);
     assert.ok(liveEnHomeDesktopAudit.overflowPx <= 0, `Live /en/ 1366x768 overflowPx=${liveEnHomeDesktopAudit.overflowPx}`);
+    if (!warnOnlyAnomalies) {
+      assert.equal(liveEnHomeDesktopAudit.garbledGlyphCount, 0, `Live /en/ 1366x768 has garbled font glyphs: ${JSON.stringify(liveEnHomeDesktopAudit.garbledGlyphSamples)}`);
+      assert.equal(liveEnHomeDesktopAudit.duplicateAdjacentSvgCount, 0, `Live /en/ 1366x768 has duplicate adjacent SVGs in buttons: ${JSON.stringify(liveEnHomeDesktopAudit.duplicateAdjacentSvgSamples)}`);
+    }
 
     const liveEnHomeMobileAudit = await scrollAndAuditEnHome(390, 844, true);
     assert.equal(liveEnHomeMobileAudit.brokenImagesCount, 0, `Live /en/ 390x844 has broken images: ${JSON.stringify(liveEnHomeMobileAudit)}`);
     assert.ok(liveEnHomeMobileAudit.overflowPx <= 0, `Live /en/ 390x844 overflowPx=${liveEnHomeMobileAudit.overflowPx}`);
+    if (!warnOnlyAnomalies) {
+      assert.equal(liveEnHomeMobileAudit.garbledGlyphCount, 0, `Live /en/ 390x844 has garbled font glyphs: ${JSON.stringify(liveEnHomeMobileAudit.garbledGlyphSamples)}`);
+      assert.equal(liveEnHomeMobileAudit.duplicateAdjacentSvgCount, 0, `Live /en/ 390x844 has duplicate adjacent SVGs in buttons: ${JSON.stringify(liveEnHomeMobileAudit.duplicateAdjacentSvgSamples)}`);
+    }
 
     // Live /vi/admin preserves /vi/admin URL path
     await cdp.setViewport(1366, 768, false);
@@ -4838,7 +4979,34 @@ async function runLiveSuite(expectedSha) {
   }
 }
 
+async function runAuditHtmlCli(targetUrlOrFile) {
+  const targetUrl =
+    /^https?:|^data:|^file:/i.test(targetUrlOrFile)
+      ? targetUrlOrFile
+      : `file:///${path.resolve(REPO_ROOT, targetUrlOrFile).replace(/\\/g, '/')}`;
+  const cdp = await launchCdpBrowser(1366, 768);
+  try {
+    await cdp.send('Page.navigate', { url: targetUrl });
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.readyState === 'complete' && Boolean(document.body)`),
+      `Loaded audit target ${targetUrl}`,
+      12000
+    );
+    return await auditPageGlyphsAndDuplicateSvgs(cdp);
+  } finally {
+    await cdp.close();
+  }
+}
+
 async function main() {
+  if (auditHtmlArg) {
+    const audit = await runAuditHtmlCli(auditHtmlArg);
+    const out = `${JSON.stringify({ mode: 'audit-html', audit }, null, 2)}\n`;
+    process.stdout.write(out);
+    process.exit(
+      !warnOnlyAnomalies && (audit.garbledGlyphCount > 0 || audit.duplicateAdjacentSvgCount > 0) ? 1 : 0
+    );
+  }
   const results = {};
   if (isFixture || (!isFixture && !isLive)) {
     results.fixture = await runFixtureSuite();
@@ -4856,7 +5024,13 @@ async function main() {
   process.exit(0);
 }
 
-main().catch((err) => {
-  console.error('VISUAL_CDP_VERIFY_ERROR:', err?.stack || err);
-  process.exit(1);
-});
+const isMainModule =
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isMainModule) {
+  main().catch((err) => {
+    console.error('VISUAL_CDP_VERIFY_ERROR:', err?.stack || err);
+    process.exit(1);
+  });
+}
