@@ -233,6 +233,7 @@ import {
 import { handleSignedDownloadRoute } from './services/r2_digital_delivery_service';
 import { handleIpCopyrightReportRoute } from './services/contract_sla_service';
 import { handleZeroResultDemandRoute } from './services/hybrid_search_service';
+import { handleUserAiApprovalsRoute } from './services/agent_hitl_service';
 
 // P1-3 (H3-8 + H4-3a): /api/health hardening — cached KV kill-switch read, D1 probe skipped while the
 // kill switch is active, healthy D1 probe memoized per isolate for 4s, and both 2000ms timers cleared.
@@ -2724,6 +2725,20 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       // 27d. Admin Zero-Result Search Demand Stats (Đợt 5.3)
       if (pathname === '/api/admin/search-demand') {
         return await handleZeroResultDemandRoute(request, env as any, 'admin');
+      }
+
+      // 27e. Human-in-the-Loop Agent Action Approvals — Interactive Web Session ONLY (Đợt 5.4)
+      if (pathname === '/api/user/ai-approvals') {
+        return await handleUserAiApprovalsRoute(request, env as any);
+      }
+      const matchAiApprovalAction = pathname.match(/^\/api\/user\/ai-approvals\/([^/]+)\/(approve|reject)$/);
+      if (matchAiApprovalAction) {
+        return await handleUserAiApprovalsRoute(
+          request,
+          env as any,
+          decodeURIComponent(matchAiApprovalAction[1]),
+          matchAiApprovalAction[2]
+        );
       }
 
       // Fallback for any unknown /api route

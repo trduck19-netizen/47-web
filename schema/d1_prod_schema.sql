@@ -1549,6 +1549,25 @@ CREATE TABLE zero_result_search_stats (
   last_searched_at TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+CREATE TABLE agent_action_approvals (
+  id TEXT PRIMARY KEY,
+  actor_type TEXT NOT NULL,
+  owner_member_id TEXT NOT NULL,
+  seller_id TEXT DEFAULT NULL,
+  api_key_id TEXT DEFAULT NULL,
+  action_level INTEGER NOT NULL DEFAULT 3,
+  action_type TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  payload_json TEXT NOT NULL,
+  estimated_amount_core INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'PENDING',
+  approval_reason TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  decided_by_member_id TEXT DEFAULT NULL,
+  decided_at TEXT DEFAULT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 CREATE TABLE seller_disputes_new (
             id TEXT PRIMARY KEY,
             order_id TEXT NOT NULL,
@@ -2513,6 +2532,7 @@ CREATE TABLE user_ai_api_keys (
             daily_withdrawn_today INTEGER NOT NULL DEFAULT 0,
             max_devices INTEGER NOT NULL DEFAULT 3,
             min_seller_trust_score INTEGER NOT NULL DEFAULT 0,
+            require_confirm_new_seller INTEGER NOT NULL DEFAULT 1,
             is_active INTEGER NOT NULL DEFAULT 1,
             call_count INTEGER NOT NULL DEFAULT 0,
             expires_at TEXT,
@@ -2839,6 +2859,8 @@ CREATE INDEX idx_dfg_buyer_status ON digital_file_grants(buyer_member_id, status
 CREATE INDEX idx_seller_disputes_sla_open ON seller_disputes(status, seller_sla_deadline_at);
 CREATE INDEX idx_ip_copyright_reports_status ON ip_copyright_reports(status, created_at DESC);
 CREATE INDEX idx_zrss_hits_recent ON zero_result_search_stats(hit_count DESC, last_searched_at DESC);
+CREATE INDEX idx_aaa_owner_status ON agent_action_approvals(owner_member_id, status, expires_at DESC);
+CREATE INDEX idx_aaa_seller_status ON agent_action_approvals(seller_id, status, expires_at DESC);
 CREATE INDEX idx_seller_orders_bounty_id ON seller_orders(bounty_id);
 CREATE INDEX idx_seller_orders_buyer ON seller_orders(buyer_member_id, created_at);
 CREATE UNIQUE INDEX idx_buyer_bounty_proposals_seller_unique ON buyer_bounty_proposals(bounty_id, seller_id);

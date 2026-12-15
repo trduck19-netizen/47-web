@@ -15,7 +15,6 @@ import {
 } from '../services/mcp_rpc_service';
 import {
   extractUserAiKeyFromRequest,
-  parseUserAiWalletPermissions,
   verifyUserAiApiAccess,
 } from '../services/user_ai_api_service';
 import { verifyMemberAuth } from '../services/mission_service';
@@ -27,6 +26,7 @@ import {
   normalizeRefundPolicyCode,
   normalizeWarrantyHours,
 } from '../services/contract_sla_service';
+import { evaluateBuyerOrderHitlGate } from '../services/agent_hitl_service';
 import { getCatalogEpoch } from '../services/cache_service';
 import { convertVndToMinorUnits, getFxRates } from '../services/fx_rate_service';
 import {
@@ -666,18 +666,8 @@ export async function handleBuyerMcpRequest(
           );
         }
 
-        // Enforce per_order_spend_limit & daily_spend_limit if configured on User AI Key
-        // Note: wallet_permissions.payment_enabled is NOT required for non-custodial PENDING_PAYMENT direct orders.
+        // Enforce daily_spend_limit & Đợt 5.4 HITL approval gate (per_order_spend_limit, !auto_approve_pay, require_confirm_new_seller)
         const todayStr = new Date().toISOString().slice(0, 10);
-        const perms = keyRecord ? parseUserAiWalletPermissions(keyRecord.wallet_permissions) : null;
-        const perOrderCap = Number(perms?.per_order_spend_limit || 0);
-        if (keyRecord && perOrderCap > 0 && totalCore > perOrderCap) {
-          return toolErr(
-            'WALLET_PER_ORDER_LIMIT_EXCEEDED',
-            `Order total ${totalCore} exceeds key per_order_spend_limit ${perOrderCap}`
-          );
-        }
-
         const dailyCap = keyRecord ? Number(keyRecord.daily_spend_limit || 0) : 0;
         if (keyRecord && dailyCap > 0) {
           const spentToday = keyRecord.daily_spent_date === todayStr ? Number(keyRecord.daily_spent_today || 0) : 0;
@@ -686,6 +676,35 @@ export async function handleBuyerMcpRequest(
               'WALLET_DAILY_LIMIT_EXCEEDED',
               `Order total ${totalCore} exceeds remaining daily_spend_limit (${Math.max(0, dailyCap - spentToday)} / ${dailyCap})`
             );
+          }
+        }
+
+        if (keyRecord && !sandbox) {
+          const hitlGate = await evaluateBuyerOrderHitlGate({
+            db,
+            memberId: member.id,
+            keyRecord,
+            sellerId: String(product.seller_id),
+            sellerName: String(product.seller_name || product.seller_slug || product.seller_id),
+            productId: String(product.id),
+            productName: String(product.name || product.id),
+            quantity,
+            totalCore,
+            approvalId: args.approval_id ? String(args.approval_id) : null,
+            requireAutonomousApproval: args.require_autonomous_approval === true,
+          });
+          if (!hitlGate.allowed) {
+            return {
+              sandbox: false,
+              status: hitlGate.status,
+              code: 'AWAITING_HUMAN_APPROVAL',
+              action_level: hitlGate.action_level,
+              approval_id: hitlGate.approval_id,
+              approval_url: hitlGate.approval_url,
+              approval_reason: hitlGate.approval_reason,
+              expires_at: hitlGate.expires_at,
+              message: 'Order requires human confirmation via Web session before execution.',
+            };
           }
         }
 

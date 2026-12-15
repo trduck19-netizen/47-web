@@ -7138,5 +7138,14 @@
     "colQuery": "搜索词",
     "colCategory": "分类",
     "colHits": "搜索次数"
+  },
+  "agentHitl": {
+    "title": "AI 操作人工审批网关 (HITL)",
+    "awaitingApproval": "等待账户持有人在网页端确认（有效期 15 分钟）",
+    "approveBtn": "批准",
+    "rejectBtn": "拒绝",
+    "newSellerConfirm": "AI 首次向新店铺下单时需人工确认",
+    "deepDiscountDraft": "降价超过 30% 已转为草稿待店主审批",
+    "bulkEditDraft": "每分钟批量修改超过 20 件商品已转为草稿待审批"
   }
 }

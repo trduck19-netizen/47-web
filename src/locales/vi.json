@@ -7138,5 +7138,14 @@
     "colQuery": "Từ khóa khách tìm",
     "colCategory": "Ngành",
     "colHits": "Lượt tìm"
+  },
+  "agentHitl": {
+    "title": "Cổng duyệt hành động AI (HITL)",
+    "awaitingApproval": "Đang chờ xác nhận từ chủ tài khoản trên Web (hiệu lực 15 phút)",
+    "approveBtn": "Phê duyệt",
+    "rejectBtn": "Từ chối",
+    "newSellerConfirm": "Yêu cầu xác nhận khi AI mua lần đầu ở shop mới",
+    "deepDiscountDraft": "Giảm giá sâu > 30% đã chuyển sang bản nháp chờ duyệt",
+    "bulkEditDraft": "Sửa hàng loạt > 20 sản phẩm/phút đã chuyển sang bản nháp chờ duyệt"
   }
 }

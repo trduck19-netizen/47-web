@@ -21,6 +21,7 @@ import { runDeterministicProductRules } from '../services/gemini_ai_service';
 import { extractUserAiKeyFromRequest } from '../services/user_ai_api_service';
 import { validateAndClassifyExternalUrl } from '../services/external_link_service';
 import { configureSellerProductRfq } from '../services/auto_rfq_service';
+import { evaluateSellerMcpMutationGuard } from '../services/agent_hitl_service';
 
 export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
@@ -587,6 +588,31 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
           };
         }
 
+        // Đợt 5.4 HITL Guard: deep discount > 30% or bulk edit > 20/min -> draft pending owner approval
+        const sellerHitl = await evaluateSellerMcpMutationGuard({
+          db,
+          sellerId: String(seller.id),
+          ownerMemberId: String(seller.owner_member_id || ''),
+          productId,
+          productName: nextName,
+          oldPriceCore: Number(existing.price_core || 0),
+          newPriceCore: nextPrice,
+          draftPayload: { name: nextName, price_core: nextPrice, description: nextDesc, is_paused: nextPaused },
+        });
+        if (sellerHitl.requiresDraftApproval) {
+          return {
+            sandbox: false,
+            status: 'DRAFT_PENDING_APPROVAL',
+            code: sellerHitl.code,
+            action_level: sellerHitl.action_level,
+            approval_id: sellerHitl.approval_id,
+            approval_url: sellerHitl.approval_url,
+            discount_pct: sellerHitl.discount_pct,
+            mutations_last_60s: sellerHitl.mutations_last_60s,
+            expires_at: sellerHitl.expires_at,
+          };
+        }
+
         const spColInfo = await db.prepare('PRAGMA table_info(seller_products)').all<{ name?: string }>().catch(() => ({ results: [] as any[] }));
         const hasRfqCol = (spColInfo?.results || []).some((c: any) => String(c?.name || '').toLowerCase() === 'rfq_enabled');
         const rfqSetSql = nextMode === 'EXTERNAL_LINK' && hasRfqCol ? ', rfq_enabled = 0' : '';
@@ -677,6 +703,29 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
           return {
             sandbox: true,
             updated: { id: productId, price_core: nextPrice, original_price_core: nextOriginalPrice },
+          };
+        }
+        const pricingHitl = await evaluateSellerMcpMutationGuard({
+          db,
+          sellerId: String(seller.id),
+          ownerMemberId: String(seller.owner_member_id || ''),
+          productId,
+          productName: String(existing.name || productId),
+          oldPriceCore: Number(existing.price_core || 0),
+          newPriceCore: nextPrice,
+          draftPayload: { price_core: nextPrice, original_price_core: nextOriginalPrice ?? null },
+        });
+        if (pricingHitl.requiresDraftApproval) {
+          return {
+            sandbox: false,
+            status: 'DRAFT_PENDING_APPROVAL',
+            code: pricingHitl.code,
+            action_level: pricingHitl.action_level,
+            approval_id: pricingHitl.approval_id,
+            approval_url: pricingHitl.approval_url,
+            discount_pct: pricingHitl.discount_pct,
+            mutations_last_60s: pricingHitl.mutations_last_60s,
+            expires_at: pricingHitl.expires_at,
           };
         }
         await db

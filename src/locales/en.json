@@ -7138,5 +7138,14 @@
     "colQuery": "Search Query",
     "colCategory": "Category",
     "colHits": "Searches"
+  },
+  "agentHitl": {
+    "title": "AI Action Approval Gate (HITL)",
+    "awaitingApproval": "Awaiting human approval via Web session (15-min TTL)",
+    "approveBtn": "Approve",
+    "rejectBtn": "Reject",
+    "newSellerConfirm": "Require confirmation on AI first order with a new seller",
+    "deepDiscountDraft": "Deep discount > 30% saved as draft pending owner approval",
+    "bulkEditDraft": "Bulk edit > 20 products/min saved as draft pending owner approval"
   }
 }

@@ -1,5 +1,6 @@
 import { verifyMemberAuth } from '../../services/mission_service';
 import { buildOrderContractSnapshot } from '../../services/contract_sla_service';
+import { buildUserAiDailySpendBatchStatements } from '../../services/agent_hitl_service';
 import { checkAnyProductStockDepleted } from '../../services/cache_service';
 import { logAdminAudit, checkAndExpireSellerOrdersD1 } from '../../services/d1_service';
 import {
@@ -2312,6 +2313,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         env.DB.prepare(`
           SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_bounty_invariant') END
         `)
+      );
+    }
+
+    // Đợt 5.4: Accumulate daily_spent_today on user_ai_api_keys even for Non-Custodial direct orders (Platform Wallet OFF)
+    const userAiKeyIdForSpend = auth.authSource === 'USER_API_KEY' && auth.apiKey?.id ? String(auth.apiKey.id) : '';
+    if (userAiKeyIdForSpend) {
+      const totalAiOrderCore = childOrdersToInsert.reduce(
+        (sum, co) => sum + Math.max(0, Number(co.price_core || 0)),
+        0
+      );
+      batchStatements.push(
+        ...buildUserAiDailySpendBatchStatements(env.DB, userAiKeyIdForSpend, totalAiOrderCore, nowIso.slice(0, 10))
       );
     }
 
