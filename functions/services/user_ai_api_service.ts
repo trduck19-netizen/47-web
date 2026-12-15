@@ -236,6 +236,7 @@ export function resolveUserAiEndpointPolicy(pathname: string, method: string): U
     p.startsWith('/api/checkout') ||
     p.startsWith('/api/bounties') ||
     p.startsWith('/api/downloads') ||
+    p.startsWith('/api/trials') ||
     p.startsWith('/api/my-seller-orders') ||
     p === '/api/store/my-offer' ||
     p === '/api/vouchers/redeem'

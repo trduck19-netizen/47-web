@@ -7160,5 +7160,13 @@
     "activeGrants": "Активные доступы",
     "disputeSla": "Открытые споры (SLA)",
     "openBounties": "Открытые баунти"
+  },
+  "productTrial": {
+    "modeLabel": "Режим пробного доступа",
+    "modeNone": "Отключено",
+    "modeR2Preview": "Превью-файл R2 (до 15 МБ)",
+    "modeRemoteMcp": "Пробный токен Remote MCP",
+    "maxCallsLabel": "Макс. попыток/загрузок",
+    "dailyQuotaLabel": "Дневная квота магазина"
   }
 }

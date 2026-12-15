@@ -7160,5 +7160,13 @@
     "activeGrants": "Quyền tải đang mở",
     "disputeSla": "Khiếu nại mở (Vi phạm SLA)",
     "openBounties": "Bounty đang mở"
+  },
+  "productTrial": {
+    "modeLabel": "Chế độ Dùng thử 1 chạm",
+    "modeNone": "Tắt dùng thử",
+    "modeR2Preview": "Xem trước tệp R2 (tối đa 15 MB)",
+    "modeRemoteMcp": "Dùng thử Remote MCP (Token ngắn hạn)",
+    "maxCallsLabel": "Số lượt tải/gọi thử tối đa",
+    "dailyQuotaLabel": "Hạn mức dùng thử / ngày (shop)"
   }
 }

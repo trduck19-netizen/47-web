@@ -7160,5 +7160,13 @@
     "activeGrants": "ສິດດາວໂຫຼດ",
     "disputeSla": "ຂໍ້ຂັດແຍ່ງ (ເກີນ SLA)",
     "openBounties": "Bounty ເປີດຢູ່"
+  },
+  "productTrial": {
+    "modeLabel": "ໂໝດທົດລອງໃຊ້ 1 ແຕະ",
+    "modeNone": "ປິດການທົດລອງ",
+    "modeR2Preview": "ໄຟລ໌ຕົວຢ່າງ R2 (ສູງສຸດ 15 MB)",
+    "modeRemoteMcp": "ທົດລອງ Remote MCP",
+    "maxCallsLabel": "ຈຳນວນຄັ້ງທົດລອງສູງສຸດ",
+    "dailyQuotaLabel": "ໂຄຕ້າທົດລອງຕໍ່ມື້"
   }
 }

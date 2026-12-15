@@ -7160,5 +7160,13 @@
     "activeGrants": "Active file grants",
     "disputeSla": "Open Disputes (SLA Breached)",
     "openBounties": "Open bounties"
+  },
+  "productTrial": {
+    "modeLabel": "One-Tap Trial Mode",
+    "modeNone": "Disabled",
+    "modeR2Preview": "R2 Preview File (max 15 MB)",
+    "modeRemoteMcp": "Remote MCP Short-Lived Trial",
+    "maxCallsLabel": "Max Trial Calls / Downloads",
+    "dailyQuotaLabel": "Daily Shop Trial Quota"
   }
 }

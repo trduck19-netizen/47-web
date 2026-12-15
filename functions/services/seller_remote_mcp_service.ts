@@ -761,6 +761,8 @@ export async function provisionSellerRemoteMcpItem(params: {
   sku: string;
   quantity: number;
   expiresAtUnix?: number | null;
+  isTrial?: boolean;
+  trialMaxCalls?: number | null;
   fetchImpl?: typeof fetch;
   skipDnsCheck?: boolean;
 }): Promise<
@@ -784,6 +786,7 @@ export async function provisionSellerRemoteMcpItem(params: {
       sku: params.sku,
       quantity: Math.max(1, Math.min(100, Math.floor(params.quantity || 1))),
       ...(params.expiresAtUnix ? { expires_at: params.expiresAtUnix } : {}),
+      ...(params.isTrial ? { is_trial: true, trial_max_calls: Math.max(1, Math.floor(Number(params.trialMaxCalls || 3))) } : {}),
     },
     idempotencyKey: idemKey,
     orderId: params.orderId,

@@ -49,6 +49,7 @@ import * as sellerDigitalWatchSummaryApi from '../api/seller/digital-watch-summa
 import { handleSellerProductReleasesRoute } from '../services/r2_digital_delivery_service';
 import { handleSellerDisputeQuickResolveRoute } from '../services/contract_sla_service';
 import { handleZeroResultDemandRoute } from '../services/hybrid_search_service';
+import { handleSellerTrialPreviewUploadRoute } from '../services/product_trial_service';
 import { methodNotAllowedText, type WorkerRouteContext } from './route_types';
 
 /**
@@ -153,6 +154,14 @@ export async function handleSellerPortalRoutes(routeCtx: WorkerRouteContext): Pr
     return await handleSellerDisputeQuickResolveRoute(
       ctxAny,
       decodeURIComponent(matchSellerDisputeQuickResolve[1])
+    );
+  }
+
+  const matchSellerProdTrialPreview = pathname.match(/^\/api\/seller\/products\/([^/]+)\/trial-preview$/);
+  if (matchSellerProdTrialPreview) {
+    return await handleSellerTrialPreviewUploadRoute(
+      ctxAny,
+      decodeURIComponent(matchSellerProdTrialPreview[1])
     );
   }
 

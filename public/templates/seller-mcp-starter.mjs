@@ -1,12 +1,12 @@
 /**
- * PINE UNIVERSAL MALL — FILE MẪU REMOTE MCP SERVER CHO CHỦ SHOP (v2.0.1)
+ * PINE UNIVERSAL MALL — FILE MẪU REMOTE MCP SERVER CHO CHỦ SHOP (v2.0.2)
  * 0 thư viện ngoài — Chạy trên Cloudflare Workers (kèm D1 chống bán trùng) hoặc Node.js 18+/24+ (VPS).
  *
  * CÁCH A — DEPLOY LÊN CLOUDFLARE WORKERS (BỀN VỮNG VỚI D1 SQLITE MIỄN PHÍ):
  *   1. Tạo D1 database: `npx wrangler d1 create my-shop-mcp-db` và chạy SQL tạo 4 bảng:
  *      CREATE TABLE IF NOT EXISTS shop_products (sku TEXT PRIMARY KEY, mode TEXT NOT NULL DEFAULT 'STATIC_CODES', max_concurrent_leases INTEGER NOT NULL DEFAULT 50, instructions TEXT);
  *      CREATE TABLE IF NOT EXISTS shop_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, sku TEXT NOT NULL, code TEXT NOT NULL, instructions TEXT, status TEXT NOT NULL DEFAULT 'IN_STOCK', order_id TEXT);
- *      CREATE TABLE IF NOT EXISTS shop_leases (lease_key TEXT PRIMARY KEY, order_id TEXT NOT NULL, sku TEXT NOT NULL, token TEXT NOT NULL, instructions TEXT, expires_at INTEGER);
+ *      CREATE TABLE IF NOT EXISTS shop_leases (lease_key TEXT PRIMARY KEY, order_id TEXT NOT NULL, sku TEXT NOT NULL, token TEXT NOT NULL, instructions TEXT, expires_at INTEGER, remaining_calls INTEGER DEFAULT NULL);
  *      CREATE TABLE IF NOT EXISTS shop_idempotency (idem_key TEXT PRIMARY KEY, response_json TEXT NOT NULL, created_at INTEGER NOT NULL);
  *   2. Khai báo binding `SHOP_D1` trong `wrangler.toml`, đặt `MALL_SIGNING_SECRET` và `MALL_SELLER_ID`.
  *   3. Deploy: `npx wrangler deploy seller-mcp-starter.mjs`
@@ -362,6 +362,8 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
     const sku = String(args.sku || "");
     const quantity = Math.max(1, Math.min(100, Math.floor(Number(args.quantity || 1))));
     const expiresAt = args.expires_at ? Number(args.expires_at) : null;
+    const isTrial = args.is_trial === true;
+    const remainingCalls = isTrial ? Math.max(1, Math.min(50, Math.floor(Number(args.trial_max_calls || 3)))) : null;
 
     if (env.SHOP_D1) {
       let prodMeta = null;
@@ -390,13 +392,14 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
           const leaseToken = "lease_" + Array.from(randomBytes, (b) => b.toString(16).padStart(2, "0")).join("");
           const leaseKey = `${orderId}:${i}`;
           await env.SHOP_D1.prepare(
-            "INSERT OR REPLACE INTO shop_leases (lease_key, order_id, sku, token, instructions, expires_at) VALUES (?, ?, ?, ?, ?, ?)"
-          ).bind(leaseKey, orderId, sku, leaseToken, leaseInstructions, expiresAt).run();
+            "INSERT OR REPLACE INTO shop_leases (lease_key, order_id, sku, token, instructions, expires_at, remaining_calls) VALUES (?, ?, ?, ?, ?, ?, ?)"
+          ).bind(leaseKey, orderId, sku, leaseToken, leaseInstructions, expiresAt, remainingCalls).run();
           deliverables.push({
             unit_index: i,
             code_or_token: leaseToken,
             instructions: leaseInstructions,
             expires_at: expiresAt,
+            ...(remainingCalls !== null ? { remaining_calls: remainingCalls } : {}),
           });
         }
         responsePayload = {
@@ -458,8 +461,19 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
         for (let i = 0; i < quantity; i++) {
           const randomBytes = crypto.getRandomValues(new Uint8Array(18));
           const leaseToken = "lease_" + Array.from(randomBytes, (b) => b.toString(16).padStart(2, "0")).join("");
-          entry.activeLeases.set(`${orderId}:${i}`, { order_id: orderId, token: leaseToken, expires_at: expiresAt });
-          deliverables.push({ unit_index: i, code_or_token: leaseToken, instructions: entry.instructions, expires_at: expiresAt });
+          entry.activeLeases.set(`${orderId}:${i}`, {
+            order_id: orderId,
+            token: leaseToken,
+            expires_at: expiresAt,
+            remaining_calls: remainingCalls,
+          });
+          deliverables.push({
+            unit_index: i,
+            code_or_token: leaseToken,
+            instructions: entry.instructions,
+            expires_at: expiresAt,
+            ...(remainingCalls !== null ? { remaining_calls: remainingCalls } : {}),
+          });
         }
       }
       responsePayload = {
@@ -517,6 +531,58 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
   return res;
 }
 
+/**
+ * v2.0.2 Helper cho API riêng của chủ shop: kiểm tra & trừ 1 lượt gọi trên lease/trial token.
+ * Hỗ trợ đồng thời Cloudflare D1 (`env.SHOP_D1`) và chế độ DEMO_INVENTORY trong bộ nhớ.
+ */
+export async function verifyAndConsumeLeaseToken(env, token) {
+  const cleanToken = String(token || "").trim();
+  if (!cleanToken) return { ok: false, code: "TOKEN_REQUIRED" };
+  const nowSec = Math.floor(Date.now() / 1000);
+
+  if (env && env.SHOP_D1) {
+    const row = await env.SHOP_D1.prepare(
+      "SELECT lease_key, sku, expires_at, remaining_calls FROM shop_leases WHERE token = ? LIMIT 1"
+    ).bind(cleanToken).first();
+    if (!row) return { ok: false, code: "TOKEN_NOT_FOUND" };
+    if (row.expires_at !== null && row.expires_at !== undefined && Number(row.expires_at) <= nowSec) {
+      return { ok: false, code: "TOKEN_EXPIRED" };
+    }
+    if (row.remaining_calls !== null && row.remaining_calls !== undefined) {
+      const upd = await env.SHOP_D1.prepare(
+        "UPDATE shop_leases SET remaining_calls = remaining_calls - 1 WHERE lease_key = ? AND remaining_calls > 0"
+      ).bind(row.lease_key).run();
+      if (Number(upd?.meta?.changes || 0) !== 1) {
+        return { ok: false, code: "TRIAL_CALLS_EXHAUSTED" };
+      }
+      return { ok: true, sku: row.sku, remaining_calls: Math.max(0, Number(row.remaining_calls) - 1) };
+    }
+    return { ok: true, sku: row.sku, remaining_calls: null };
+  }
+
+  for (const [sku, item] of Object.entries(DEMO_INVENTORY)) {
+    if (item.type !== "DYNAMIC_LEASE" || !(item.activeLeases instanceof Map)) continue;
+    for (const [leaseKey, lease] of item.activeLeases.entries()) {
+      if (lease && lease.token === cleanToken) {
+        if (lease.expires_at !== null && lease.expires_at !== undefined && Number(lease.expires_at) <= nowSec) {
+          item.activeLeases.delete(leaseKey);
+          return { ok: false, code: "TOKEN_EXPIRED" };
+        }
+        if (lease.remaining_calls !== null && lease.remaining_calls !== undefined) {
+          if (Number(lease.remaining_calls) <= 0) {
+            return { ok: false, code: "TRIAL_CALLS_EXHAUSTED" };
+          }
+          lease.remaining_calls = Number(lease.remaining_calls) - 1;
+          item.activeLeases.set(leaseKey, lease);
+          return { ok: true, sku, remaining_calls: lease.remaining_calls };
+        }
+        return { ok: true, sku, remaining_calls: null };
+      }
+    }
+  }
+  return { ok: false, code: "TOKEN_NOT_FOUND" };
+}
+
 export default {
   async fetch(request, env) {
     return handleMcpRequest(request, env);
@@ -570,7 +636,7 @@ if (isRunningOnNode()) {
       res.writeHead(webRes.status, Object.fromEntries(webRes.headers.entries()));
       res.end(Buffer.from(await webRes.arrayBuffer()));
     }).listen(port, () => {
-      console.log(`[Pine Mall Seller MCP v2.0.1] Node 18+/24+ đang chạy tại http://0.0.0.0:${port}/mcp (State: ${stateFile})`);
+      console.log(`[Pine Mall Seller MCP v2.0.2] Node 18+/24+ đang chạy tại http://0.0.0.0:${port}/mcp (State: ${stateFile})`);
     });
   });
 }

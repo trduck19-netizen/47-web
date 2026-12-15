@@ -27,6 +27,7 @@ import {
   normalizeWarrantyHours,
 } from '../services/contract_sla_service';
 import { evaluateBuyerOrderHitlGate } from '../services/agent_hitl_service';
+import { issueProductTrialGrant } from '../services/product_trial_service';
 import { getCatalogEpoch } from '../services/cache_service';
 import { convertVndToMinorUnits, getFxRates } from '../services/fx_rate_service';
 import {
@@ -175,6 +176,17 @@ export const BUYER_MCP_TOOLS: McpToolDefinition[] = [
         order_id: { type: 'string' },
         reason: { type: 'string' },
         note: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'request_product_trial',
+    description: 'Request a one-tap product trial (R2_PREVIEW signed link or REMOTE_MCP_TRIAL short-lived lease token).',
+    inputSchema: {
+      type: 'object',
+      required: ['product_id'],
+      properties: {
+        product_id: { type: 'string' },
       },
     },
   },
@@ -1083,6 +1095,32 @@ export async function handleBuyerMcpRequest(
           status: 'REPORTED',
           seller_mcp_trust: trustAfter,
         };
+      }
+
+      // 7. request_product_trial (Đợt 7.1)
+      if (toolName === 'request_product_trial') {
+        const productId = String(args.product_id || '').trim();
+        if (!productId) return toolErr('MISSING_PRODUCT_ID', 'product_id is required');
+        if (sandbox) {
+          return {
+            sandbox: true,
+            grant_id: `sbx_trg_${Date.now()}`,
+            trial_mode: 'R2_PREVIEW',
+            preview_url: `/api/trials/preview/sbx?exp=${Math.floor(Date.now() / 1000) + 600}&sig=sandbox`,
+            trial_max_calls: 3,
+          };
+        }
+        const trialRes = await issueProductTrialGrant({
+          db,
+          env,
+          member,
+          productId,
+          request,
+        });
+        if (!trialRes.ok) {
+          return toolErr(trialRes.code, trialRes.error, { http_status: trialRes.status });
+        }
+        return { sandbox: false, ...trialRes };
       }
 
       return toolErr('UNKNOWN_TOOL', `Unsupported tool: ${toolName}`);

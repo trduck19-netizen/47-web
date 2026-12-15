@@ -7160,5 +7160,13 @@
     "activeGrants": "สิทธิ์ดาวน์โหลดที่ใช้งาน",
     "disputeSla": "ข้อพิพาทค้าง (เกิน SLA)",
     "openBounties": "Bounty ที่เปิดอยู่"
+  },
+  "productTrial": {
+    "modeLabel": "โหมดทดลองใช้ 1 แตะ",
+    "modeNone": "ปิดการทดลอง",
+    "modeR2Preview": "ไฟล์ตัวอย่าง R2 (สูงสุด 15 MB)",
+    "modeRemoteMcp": "ทดลองใช้ Remote MCP ระยะสั้น",
+    "maxCallsLabel": "จำนวนครั้งทดลองสูงสุด",
+    "dailyQuotaLabel": "โควต้าทดลองรายวันของร้าน"
   }
 }

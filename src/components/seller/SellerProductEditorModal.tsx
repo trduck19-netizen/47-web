@@ -86,6 +86,9 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
   const [licenseType, setLicenseType] = useState<string>('PERSONAL');
   const [refundPolicyCode, setRefundPolicyCode] = useState<string>('REPLACE_ON_DEFECT');
   const [artifactFormat, setArtifactFormat] = useState<string>('');
+  const [trialMode, setTrialMode] = useState<string>('NONE');
+  const [trialMaxCalls, setTrialMaxCalls] = useState<string>('3');
+  const [trialDailyShopQuota, setTrialDailyShopQuota] = useState<string>('20');
   const [lowStockThreshold, setLowStockThreshold] = useState<number>(2);
   const [webhookUrl, setWebhookUrl] = useState<string>('');
   const [externalUrl, setExternalUrl] = useState<string>('');
@@ -166,6 +169,9 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       setLicenseType(String(p.license_type || 'PERSONAL'));
       setRefundPolicyCode(String(p.refund_policy_code || 'REPLACE_ON_DEFECT'));
       setArtifactFormat(String(p.artifact_format || ''));
+      setTrialMode(String(p.trial_mode || 'NONE'));
+      setTrialMaxCalls(String(p.trial_max_calls ?? 3));
+      setTrialDailyShopQuota(String(p.trial_daily_shop_quota ?? 20));
       setLowStockThreshold(Number(p.low_stock_threshold || 2));
       setWebhookUrl(p.webhook_url || '');
       setExternalUrl(p.external_url || '');
@@ -344,6 +350,9 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
         license_type: licenseType,
         refund_policy_code: refundPolicyCode,
         artifact_format: artifactFormat.trim() || null,
+        trial_mode: fulfillmentMode === 'R2_FILE' ? trialMode : 'NONE',
+        trial_max_calls: Math.max(1, Math.min(50, parseInt(trialMaxCalls, 10) || 3)),
+        trial_daily_shop_quota: Math.max(1, Math.min(1000, parseInt(trialDailyShopQuota, 10) || 20)),
         low_stock_threshold: lowStockThreshold,
         specs: cleanSpecs,
         variants: cleanVars,
@@ -1006,7 +1015,45 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                   </div>
 
                   {fulfillmentMode === 'R2_FILE' && (
-                    <SellerR2ReleasesPanel productId={editingProduct?.id} getHeaders={getHeaders} />
+                    <div className="space-y-3">
+                      <SellerR2ReleasesPanel productId={editingProduct?.id} getHeaders={getHeaders} />
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl border border-border bg-background/60">
+                        <div>
+                          <label className="block font-semibold mb-1">{t('productTrial.modeLabel')}</label>
+                          <select
+                            value={trialMode}
+                            onChange={(e) => setTrialMode(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-border bg-background"
+                          >
+                            <option value="NONE">{t('productTrial.modeNone')}</option>
+                            <option value="R2_PREVIEW">{t('productTrial.modeR2Preview')}</option>
+                            <option value="REMOTE_MCP_TRIAL">{t('productTrial.modeRemoteMcp')}</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block font-semibold mb-1">{t('productTrial.maxCallsLabel')}</label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={50}
+                            value={trialMaxCalls}
+                            onChange={(e) => setTrialMaxCalls(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-border bg-background"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-semibold mb-1">{t('productTrial.dailyQuotaLabel')}</label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={1000}
+                            value={trialDailyShopQuota}
+                            onChange={(e) => setTrialDailyShopQuota(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-border bg-background"
+                          />
+                        </div>
+                      </div>
+                    </div>
                   )}
 
                   {fulfillmentMode === 'WEBHOOK' && (

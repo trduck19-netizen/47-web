@@ -7160,5 +7160,13 @@
     "activeGrants": "有效下载授权",
     "disputeSla": "未决纠纷 (SLA 逾期)",
     "openBounties": "进行中悬赏"
+  },
+  "productTrial": {
+    "modeLabel": "一键试用模式",
+    "modeNone": "关闭试用",
+    "modeR2Preview": "R2 预览文件（最大 15 MB）",
+    "modeRemoteMcp": "Remote MCP 短期试用",
+    "maxCallsLabel": "最大试用次数",
+    "dailyQuotaLabel": "店铺每日试用配额"
   }
 }

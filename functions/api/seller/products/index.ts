@@ -22,6 +22,7 @@ import {
   normalizeProductLicenseMetadata,
   normalizeWarrantyHours,
 } from '../../../services/contract_sla_service';
+import { normalizeTrialMode } from '../../../services/product_trial_service';
 import fallbackGamesData from '../../../data/compact_games_fallback.json';
 import {
   getSellerIndustryById,
@@ -602,18 +603,43 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     if (productType === 'digital') {
+      const trialModeClean =
+        deliveryModeClean === 'EXTERNAL_LINK' || deliveryModeClean === 'INVENTORY'
+          ? 'NONE'
+          : normalizeTrialMode(body.trial_mode);
+      const trialDurationSec = Math.max(60, Math.min(86400, Number(body.trial_duration_seconds || 900) || 900));
+      const trialMaxCalls = Math.max(1, Math.min(50, Number(body.trial_max_calls || 3) || 3));
+      const trialDailyQuota = Math.max(1, Math.min(1000, Number(body.trial_daily_shop_quota || 20) || 20));
       await env.DB
         .prepare(`
           INSERT INTO seller_product_digital_configs (
-            product_id, seller_id, delivery_mode, webhook_url, warranty_hours, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            product_id, seller_id, delivery_mode, webhook_url, warranty_hours,
+            trial_mode, trial_duration_seconds, trial_max_calls, trial_daily_shop_quota,
+            created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(product_id) DO UPDATE SET
             delivery_mode = excluded.delivery_mode,
             webhook_url = excluded.webhook_url,
             warranty_hours = excluded.warranty_hours,
+            trial_mode = excluded.trial_mode,
+            trial_duration_seconds = excluded.trial_duration_seconds,
+            trial_max_calls = excluded.trial_max_calls,
+            trial_daily_shop_quota = excluded.trial_daily_shop_quota,
             updated_at = excluded.updated_at
         `)
-        .bind(prodId, sellerRow.id, deliveryModeClean, webhookUrlClean, warrantyHoursParsed, nowIso, nowIso)
+        .bind(
+          prodId,
+          sellerRow.id,
+          deliveryModeClean,
+          webhookUrlClean,
+          warrantyHoursParsed,
+          trialModeClean,
+          trialDurationSec,
+          trialMaxCalls,
+          trialDailyQuota,
+          nowIso,
+          nowIso
+        )
         .run()
         .catch(() => {});
     } else {

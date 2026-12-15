@@ -1568,6 +1568,20 @@ CREATE TABLE agent_action_approvals (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+CREATE TABLE product_trial_grants (
+  id TEXT PRIMARY KEY,
+  product_id TEXT NOT NULL,
+  seller_id TEXT NOT NULL,
+  buyer_member_id TEXT NOT NULL,
+  trial_mode TEXT NOT NULL,
+  trial_token TEXT DEFAULT NULL,
+  trial_max_calls INTEGER NOT NULL DEFAULT 3,
+  trial_calls_used INTEGER NOT NULL DEFAULT 0,
+  expires_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'ACTIVE',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 CREATE TABLE seller_disputes_new (
             id TEXT PRIMARY KEY,
             order_id TEXT NOT NULL,
@@ -1768,6 +1782,13 @@ CREATE TABLE seller_product_digital_configs (
             delivery_mode TEXT NOT NULL DEFAULT 'INVENTORY',
             webhook_url TEXT,
             warranty_hours INTEGER NOT NULL DEFAULT 24,
+            trial_mode TEXT NOT NULL DEFAULT 'NONE',
+            trial_duration_seconds INTEGER NOT NULL DEFAULT 900,
+            trial_max_calls INTEGER NOT NULL DEFAULT 3,
+            trial_daily_shop_quota INTEGER NOT NULL DEFAULT 20,
+            preview_r2_key TEXT DEFAULT NULL,
+            preview_file_name TEXT DEFAULT NULL,
+            preview_size_bytes INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL DEFAULT (datetime('now')),
             updated_at TEXT NOT NULL DEFAULT (datetime('now'))
           );
@@ -2861,6 +2882,8 @@ CREATE INDEX idx_ip_copyright_reports_status ON ip_copyright_reports(status, cre
 CREATE INDEX idx_zrss_hits_recent ON zero_result_search_stats(hit_count DESC, last_searched_at DESC);
 CREATE INDEX idx_aaa_owner_status ON agent_action_approvals(owner_member_id, status, expires_at DESC);
 CREATE INDEX idx_aaa_seller_status ON agent_action_approvals(seller_id, status, expires_at DESC);
+CREATE UNIQUE INDEX idx_ptg_product_buyer_unique ON product_trial_grants(product_id, buyer_member_id);
+CREATE INDEX idx_ptg_seller_created ON product_trial_grants(seller_id, created_at DESC);
 CREATE INDEX idx_seller_orders_bounty_id ON seller_orders(bounty_id);
 CREATE INDEX idx_seller_orders_buyer ON seller_orders(buyer_member_id, created_at);
 CREATE UNIQUE INDEX idx_buyer_bounty_proposals_seller_unique ON buyer_bounty_proposals(bounty_id, seller_id);

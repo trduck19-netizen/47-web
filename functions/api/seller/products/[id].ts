@@ -26,6 +26,7 @@ import {
   normalizeRefundPolicyCode,
   normalizeWarrantyHours,
 } from '../../../services/contract_sla_service';
+import { normalizeTrialMode } from '../../../services/product_trial_service';
 import {
   MAX_PRODUCT_IMAGES,
   getSellerIndustryById,
@@ -646,18 +647,56 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         body.warranty_hours !== undefined && body.warranty_hours !== null && body.warranty_hours !== ''
           ? normalizeWarrantyHours(body.warranty_hours, 24)
           : normalizeWarrantyHours(product.warranty_hours, 24);
+      const trialModeNext =
+        delMode === 'EXTERNAL_LINK' || delMode === 'INVENTORY'
+          ? 'NONE'
+          : body.trial_mode !== undefined
+            ? normalizeTrialMode(body.trial_mode)
+            : null;
+      const trialDurNext =
+        body.trial_duration_seconds !== undefined
+          ? Math.max(60, Math.min(86400, Number(body.trial_duration_seconds) || 900))
+          : null;
+      const trialMaxNext =
+        body.trial_max_calls !== undefined ? Math.max(1, Math.min(50, Number(body.trial_max_calls) || 3)) : null;
+      const trialQuotaNext =
+        body.trial_daily_shop_quota !== undefined
+          ? Math.max(1, Math.min(1000, Number(body.trial_daily_shop_quota) || 20))
+          : null;
       await env.DB
         .prepare(`
           INSERT INTO seller_product_digital_configs (
-            product_id, seller_id, delivery_mode, webhook_url, warranty_hours, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            product_id, seller_id, delivery_mode, webhook_url, warranty_hours,
+            trial_mode, trial_duration_seconds, trial_max_calls, trial_daily_shop_quota,
+            created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, COALESCE(?, 'NONE'), COALESCE(?, 900), COALESCE(?, 3), COALESCE(?, 20), ?, ?)
           ON CONFLICT(product_id) DO UPDATE SET
             delivery_mode = COALESCE(excluded.delivery_mode, delivery_mode),
             webhook_url = COALESCE(excluded.webhook_url, webhook_url),
             warranty_hours = COALESCE(excluded.warranty_hours, warranty_hours),
+            trial_mode = COALESCE(?, trial_mode),
+            trial_duration_seconds = COALESCE(?, trial_duration_seconds),
+            trial_max_calls = COALESCE(?, trial_max_calls),
+            trial_daily_shop_quota = COALESCE(?, trial_daily_shop_quota),
             updated_at = excluded.updated_at
         `)
-        .bind(productId, sellerId, delMode, webUrl, wHours, nowIso, nowIso)
+        .bind(
+          productId,
+          sellerId,
+          delMode,
+          webUrl,
+          wHours,
+          trialModeNext,
+          trialDurNext,
+          trialMaxNext,
+          trialQuotaNext,
+          nowIso,
+          nowIso,
+          trialModeNext,
+          trialDurNext,
+          trialMaxNext,
+          trialQuotaNext
+        )
         .run()
         .catch(() => {});
     } else {
