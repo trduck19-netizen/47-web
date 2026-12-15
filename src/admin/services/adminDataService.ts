@@ -472,7 +472,6 @@ class AdminDataService {
         this.upcomingGames = this.getDefaultUpcomingGames();
         this.safeSetItem(this.KEYS.UPCOMING_GAMES, JSON.stringify(this.upcomingGames));
       }
-      this.fetchUpcomingGamesFromServer().catch(() => {});
 
       const savedUpcomingLogs = localStorage.getItem(this.KEYS.UPCOMING_GAMES_LOGS);
       if (savedUpcomingLogs) {
@@ -1766,7 +1765,7 @@ class AdminDataService {
               });
               this.safeSetItem(this.KEYS.GAMES, JSON.stringify(this.games));
               hasUpdates = true;
-            } else if (json.games_omitted === true) {
+            } else if (json.games_omitted === true && json.legacy_game_portal_enabled !== false) {
               // P2-8 (H4-5): never leave the Admin games catalog empty when /api/sync omits games —
               // hydrate from the paginated /api/games endpoint (keeps the cached list on failure).
               const hydratedGames = await this.hydrateGamesFromCatalogApi();
@@ -6803,30 +6802,9 @@ class AdminDataService {
   }
 
   /**
-   * Tải toàn bộ danh sách upcoming games mới nhất từ server Cloudflare D1
+   * Tải danh sách upcoming games (cổng game cũ đã ngừng phục vụ API crawler -> trả cache cục bộ, 0 request 410)
    */
   public async fetchUpcomingGamesFromServer(): Promise<UpcomingGameAdminRecord[]> {
-    const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
-    const isLocalhost = currentHost === 'localhost' || currentHost === '127.0.0.1';
-    const endpoints = isLocalhost
-      ? ['https://admin-universal-mall.pages.dev/api/crawler/ingest-upcoming-games?status=ALL', '/api/crawler/ingest-upcoming-games?status=ALL']
-      : ['/api/crawler/ingest-upcoming-games?status=ALL', 'https://admin-universal-mall.pages.dev/api/crawler/ingest-upcoming-games?status=ALL'];
-
-    for (const url of endpoints) {
-      try {
-        const res = await fetch(url);
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.success && Array.isArray(data.games) && data.games.length > 0) {
-            this.upcomingGames = data.games;
-            this.safeSetItem(this.KEYS.UPCOMING_GAMES, JSON.stringify(this.upcomingGames));
-            crossOriginSync.setItem(this.KEYS.UPCOMING_GAMES, this.upcomingGames);
-            this.broadcastSync('UPCOMING_GAMES_UPDATED', this.upcomingGames);
-            return [...this.upcomingGames];
-          }
-        }
-      } catch {}
-    }
     return [...this.upcomingGames];
   }
 

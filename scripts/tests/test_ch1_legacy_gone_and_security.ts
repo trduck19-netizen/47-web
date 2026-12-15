@@ -12,6 +12,7 @@ import * as sellerApiKeysIndexApi from '../../functions/api/seller/api-keys/inde
 import * as sellerApiKeysIdApi from '../../functions/api/seller/api-keys/[id]';
 import * as sellerProductsApi from '../../functions/api/seller/products/index';
 import { handleSellerWebhooksRequest } from '../../functions/api/seller/webhooks/index';
+import { onRequestGet as gameIconsFnGet } from '../../functions/game_icons/[file]';
 
 const TEST_JWT_SECRET = 'synthetic_ch1_jwt_secret_key_32_chars_0001';
 const TEST_PEPPER = 'synthetic_ch1_pepper_key_32_chars_0001';
@@ -117,6 +118,43 @@ async function main() {
     assert.equal(physRes.status, 200);
     const newsRes = await worker.fetch(new Request('https://universal-mall-shop.pages.dev/news/tin-tuc-moi'), env, noopCtx);
     assert.notEqual(newsRes.status, 410);
+
+    // Active APPROVED commercial seller_products referencing /game_icons/<slug>.webp are exempted (200),
+    // while unreferenced legacy game icons (/game_icons/genshin-impact.webp) still return 410.
+    sqlite
+      .prepare(
+        `INSERT INTO seller_products (
+           id, seller_id, game_slug, game_name, name, cover_url, price_core, status,
+           product_type, industry_id, fulfillment_mode, stock_quantity, created_at, updated_at
+         ) VALUES (
+           '__TEST_VERIFY__comm_icon_prod', '__TEST_VERIFY__sel1', 'universal-digital', 'Software & AI',
+           'Shadow Fight 4 VIP', '/game_icons/shadow-fight-4-arena-vtc-game.webp', 150000, 'APPROVED',
+           'digital', 'software_ai', 'AUTO_VAULT', 1, datetime('now'), datetime('now')
+         )`
+      )
+      .run();
+    const activeProdIconRes = await worker.fetch(
+      new Request('https://universal-mall-shop.pages.dev/game_icons/shadow-fight-4-arena-vtc-game.webp'),
+      env,
+      noopCtx
+    );
+    assert.equal(activeProdIconRes.status, 200, 'Active APPROVED seller_products icon must be exempted (200)');
+
+    const directFnActiveRes = await gameIconsFnGet({
+      request: new Request('https://universal-mall-shop.pages.dev/game_icons/shadow-fight-4-arena-vtc-game.webp'),
+      env,
+      params: { file: 'shadow-fight-4-arena-vtc-game.webp' },
+      waitUntil: () => {},
+    });
+    assert.equal(directFnActiveRes.status, 200, 'Direct Pages Function must serve active commercial product icon (200)');
+
+    const directFnLegacyRes = await gameIconsFnGet({
+      request: new Request('https://universal-mall-shop.pages.dev/game_icons/genshin-impact.webp'),
+      env,
+      params: { file: 'genshin-impact.webp' },
+      waitUntil: () => {},
+    });
+    assert.equal(directFnLegacyRes.status, 410, 'Unreferenced legacy game icon must still return 410');
 
     // Sitemap strips legacy game URLs when disabled
     const smRes = await worker.fetch(new Request('https://universal-mall-shop.pages.dev/sitemap.xml?fresh=1'), env, noopCtx);

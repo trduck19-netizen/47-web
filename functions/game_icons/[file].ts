@@ -10,6 +10,7 @@
 
 import {
   buildLegacyPortalGoneResponse,
+  hasActiveCommercialProductForIcon,
   isExemptCommercialAssetPath,
   isLegacyGamePortalEnabled,
 } from '../services/legacy_gate_service';
@@ -65,14 +66,17 @@ export const onRequestGet = async (context: {
   ) {
     return new Response('Not Found', { status: 404 });
   }
-  if (!isExemptCommercialAssetPath(filename) && !isLegacyGamePortalEnabled(env)) {
-    return buildLegacyPortalGoneResponse(CORS_HEADERS);
-  }
-
   const dotIndex = filename.lastIndexOf('.');
   const slug = (dotIndex >= 0 ? filename.slice(0, dotIndex) : filename).toLowerCase().trim();
   const isThumb = slug.includes('-thumb');
   const baseSlug = slug.replace(/-thumb(?:-256)?$/i, '');
+
+  if (!isExemptCommercialAssetPath(filename) && !isLegacyGamePortalEnabled(env)) {
+    const isActiveProductIcon = await hasActiveCommercialProductForIcon(env.DB, baseSlug);
+    if (!isActiveProductIcon) {
+      return buildLegacyPortalGoneResponse(CORS_HEADERS);
+    }
+  }
 
   // 1. Kiểm tra Cloudflare Edge Cache (bỏ qua nếu client yêu cầu làm mới ?nocache/?fresh hoặc Cache-Control: no-cache)
   const urlObj = new URL(request.url);

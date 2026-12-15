@@ -1,6 +1,7 @@
 import type { Env } from './route_types';
 import {
   buildLegacyPortalGoneResponse,
+  hasActiveCommercialProductForIcon,
   isExemptCommercialAssetPath,
   isLegacyGamePortalEnabled,
 } from '../services/legacy_gate_service';
@@ -51,14 +52,17 @@ export async function handleGameIconRequest(
   ) {
     return new Response('Not Found', { status: 404 });
   }
-  if (!isExemptCommercialAssetPath(filename) && !isLegacyGamePortalEnabled(env)) {
-    return buildLegacyPortalGoneResponse();
-  }
-
   const dotIndex = filename.lastIndexOf('.');
   const slug = (dotIndex >= 0 ? filename.slice(0, dotIndex) : filename).toLowerCase().trim();
   const isThumb = slug.includes('-thumb');
   const baseSlug = slug.replace(/-thumb(?:-256)?$/i, '');
+
+  if (!isExemptCommercialAssetPath(filename) && !isLegacyGamePortalEnabled(env)) {
+    const isActiveProductIcon = await hasActiveCommercialProductForIcon(env.DB, baseSlug);
+    if (!isActiveProductIcon) {
+      return buildLegacyPortalGoneResponse();
+    }
+  }
 
   // 1. Kiểm tra Cloudflare Edge Cache (gắn khóa theo __BUILD_ID__ để tự động cách ly cache cũ sau mỗi đợt deploy)
   const buildTag = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : 'live';

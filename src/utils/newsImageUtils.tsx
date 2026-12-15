@@ -85,28 +85,33 @@ export const resolveArticleCover = (article: NewsArticle): string => {
     return raw;
   }
 
-  // 2. Giữ nguyên 100% cover_url từ dữ liệu (kể cả link CDN, link ngoài hay icon)
-  if (raw && raw !== '/og-image.jpg') {
+  // 2. Giữ nguyên cover_url ngoài/CDN hợp lệ (tránh /game_icons/* vốn đã ngừng hoạt động ở Chặng 1)
+  if (raw && raw !== '/og-image.jpg' && !raw.includes('/game_icons/')) {
     return raw;
   }
 
-  // 3. Nếu là tựa game cụ thể có slug chuẩn -> Sử dụng icon game
-  if (article.game_slug && article.game_slug.length < 32 && !article.game_slug.includes('sinh-vien') && !article.game_slug.includes('chuan-bi') && !article.game_slug.includes('suc-hut')) {
-    return `/game_icons/${article.game_slug}.webp`;
-  }
-
-  // 4. Phân tích chủ đề theo từ khóa bài viết khi bài viết hoàn toàn không có cover_url
+  // 3. Phân tích chủ đề theo từ khóa bài viết (thay thế cả trường hợp raw/game_slug trỏ về /game_icons/)
   const topicCover = resolveTopicCoverByKeywords(article.title, article.slug, article.game_name);
   if (topicCover) {
     return topicCover;
   }
 
-  // 5. Thư viện ảnh nếu có
-  if (article.gallery_urls && article.gallery_urls.length > 0 && article.gallery_urls[0] && !article.gallery_urls[0].startsWith('http')) {
+  // 4. Thư viện ảnh nội bộ nếu có
+  if (
+    article.gallery_urls &&
+    article.gallery_urls.length > 0 &&
+    article.gallery_urls[0] &&
+    !article.gallery_urls[0].startsWith('http') &&
+    !article.gallery_urls[0].includes('/game_icons/')
+  ) {
     return article.gallery_urls[0];
   }
 
-  // 6. Tuyệt đối KHÔNG trả về ảnh neon /news_covers/thi-truong-game-viet-nam.webp làm fallback chung
+  // 5. Fallback ảnh chuyên đề nếu dữ liệu cũ từng dùng /game_icons/* hoặc game_slug
+  if (raw.includes('/game_icons/') || article.game_slug) {
+    return '/news_covers/thi-truong-game-viet-nam.webp';
+  }
+
   return '';
 };
 
@@ -143,16 +148,16 @@ export const SafeNewsCover: React.FC<{
   }, [article.id, article.cover_url, article.cover_image, article.game_slug, article.title]);
 
   const handleError = () => {
-    // Dự phòng cục bộ cho riêng từng thẻ (per-card local state):
-    // Tầng 1: Thử icon game của đúng bài đó nếu có game_slug và chưa thử
-    const gameIconUrl = article.game_slug ? `/game_icons/${article.game_slug}.webp` : '';
-    if (fallbackStage === 0 && gameIconUrl && src !== gameIconUrl) {
+    // Dự phòng cục bộ cho riêng từng thẻ (không bao giờ rơi về /game_icons/*.webp vốn trả 410):
+    const fallbackCover =
+      resolveTopicCoverByKeywords(article.title, article.slug, article.game_name) ||
+      '/news_covers/thi-truong-game-viet-nam.webp';
+    if (fallbackStage === 0 && src !== fallbackCover) {
       setFallbackStage(1);
-      setSrc(gameIconUrl);
+      setSrc(fallbackCover);
       return;
     }
 
-    // Tầng 2: Nếu không có game_slug hoặc icon game cũng lỗi -> fallback sang ảnh chung /news_covers/thi-truong-game-viet-nam.webp
     const defaultCover = '/news_covers/thi-truong-game-viet-nam.webp';
     if (fallbackStage < 2 && src !== defaultCover) {
       setFallbackStage(2);
@@ -160,7 +165,6 @@ export const SafeNewsCover: React.FC<{
       return;
     }
 
-    // Tầng 3: Nếu ảnh chung cũng lỗi thì mới hiện placeholder trung tính
     if (!hasError) {
       setHasError(true);
     }

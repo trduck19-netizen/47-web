@@ -29,6 +29,35 @@ export function isExemptCommercialAssetPath(pathnameOrFilename: string): boolean
   return EXEMPT_COMMERCIAL_ICON_SLUGS.has(slug);
 }
 
+export async function hasActiveCommercialProductForIcon(
+  db: D1Database | undefined,
+  baseSlug: string
+): Promise<boolean> {
+  const cleanSlug = String(baseSlug || '').trim().toLowerCase();
+  if (!db || !cleanSlug) return false;
+  try {
+    const pattern = `%/game_icons/${cleanSlug}.%`;
+    const row = await db
+      .prepare(
+        `SELECT 1 AS hit
+         FROM seller_products
+         WHERE deleted_at IS NULL
+           AND UPPER(COALESCE(status, '')) IN ('APPROVED', 'ACTIVE')
+           AND (
+             LOWER(COALESCE(game_slug, '')) = ?
+             OR LOWER(COALESCE(cover_url, '')) LIKE ?
+             OR LOWER(COALESCE(images_json, '')) LIKE ?
+           )
+         LIMIT 1`
+      )
+      .bind(cleanSlug, pattern, pattern)
+      .first<{ hit?: number }>();
+    return Boolean(row);
+  } catch {
+    return false;
+  }
+}
+
 export function buildLegacyPortalGoneResponse(extraHeaders?: Record<string, string>): Response {
   return new Response(
     JSON.stringify({

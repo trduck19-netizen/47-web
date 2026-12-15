@@ -952,6 +952,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       timestamp: masterState.timestamp || new Date().toISOString(),
       serverTime: new Date().toISOString(),
       games_omitted: !includeGames,
+      legacy_game_portal_enabled: legacyEnabled,
       games_endpoint: '/api/games',
       games: includeGames ? (() => {
         const rawGames = (Array.isArray(d1Settings['wcg_admin_games_v5']) && d1Settings['wcg_admin_games_v5'].length > 0)
