@@ -254,7 +254,7 @@ export function resolveUserAiEndpointPolicy(pathname: string, method: string): U
   ) {
     return { kind: 'SCOPED', scope: 'profile' };
   }
-  if (p.startsWith('/api/mcp/buyer')) {
+  if (p.startsWith('/api/mcp/buyer') || p.startsWith('/api/mcp/stores/')) {
     return { kind: 'SCOPED', scope: 'shopping' };
   }
 

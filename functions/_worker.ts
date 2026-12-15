@@ -108,7 +108,7 @@ import { enforceEdgeRateLimit } from './services/edge_rate_limit_service';
 import { resolveEdgeGeoLanguageRedirect } from './services/geo_language_service';
 import { buildLegacyPortalGoneResponse, handleLegacyUiCutover, isLegacyGamePortalEnabled } from './services/legacy_gate_service';
 import { handleAgentProtocolRoutes } from './routes/agent_protocol_routes';
-import { handleBuyerMcpRequest } from './routes/mcp_buyer_routes';
+import { handleBuyerMcpRequest, handleStoreScopedMcpRequest } from './routes/mcp_buyer_routes';
 import { handleSellerMcpRequest } from './routes/mcp_seller_routes';
 import { handleTrustBadgeRequest } from './routes/trust_badge_routes';
 import { handleBountyRoutes } from './routes/bounty_routes';
@@ -2690,9 +2690,13 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       const customerExpRes = await handleCustomerExperienceRoutes(routeCtx);
       if (customerExpRes) return customerExpRes;
 
-      // 26. Model Context Protocol (MCP) JSON-RPC 2.0 Endpoints (Buyer & Seller)
+      // 26. Model Context Protocol (MCP) JSON-RPC 2.0 Endpoints (Buyer, Seller & Per-Shop)
       if (pathname === '/api/mcp/buyer') return await handleBuyerMcpRequest(routeCtx);
       if (pathname === '/api/mcp/seller') return await handleSellerMcpRequest(routeCtx);
+      const matchStoreMcp = pathname.match(/^\/api\/mcp\/stores\/([^/]+)$/);
+      if (matchStoreMcp) {
+        return await handleStoreScopedMcpRequest(routeCtx, decodeURIComponent(matchStoreMcp[1]));
+      }
 
       // 27. Buyer Bounty Board (/api/bounties, /api/bounties/*)
       const bountyRes = await handleBountyRoutes(request, env as any, pathname);
