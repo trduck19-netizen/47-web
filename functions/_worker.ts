@@ -20,6 +20,7 @@ import * as turnstileConfigApi from './api/auth/turnstile-config';
 import * as meApi from './api/auth/me';
 import * as resetPasswordApi from './api/auth/reset-password';
 import * as verifyEmailApi from './api/auth/verify-email';
+import { handlePasskeyRoutes } from './routes/passkey_routes';
 import * as ordersCreateApi from './api/orders/create';
 import * as ordersCreateQrApi from './api/orders/create-qr';
 import * as ordersStatusApi from './api/orders/status';
@@ -1328,6 +1329,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       if (pathname === '/api/auth/turnstile-config') {
         if (method === 'OPTIONS') return await turnstileConfigApi.onRequestOptions(context);
         if (method === 'GET') return await turnstileConfigApi.onRequestGet(context);
+      }
+      if (pathname.startsWith('/api/auth/passkey')) {
+        const passkeyRes = await handlePasskeyRoutes(routeCtx);
+        if (passkeyRes) return passkeyRes;
       }
 
       // 5. /api/orders/*

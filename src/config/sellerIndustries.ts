@@ -29,6 +29,25 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
     ],
   },
   {
+    id: 'agent_consumables',
+    labelVi: 'Tài Nguyên & Tiện Ích Cho AI Agent',
+    labelEn: 'AI Agent Consumables & Credits',
+    icon: '⚡',
+    defaultProductType: 'digital',
+    suggestedSpecsVi: [
+      { label: 'Loại tài nguyên', placeholder: 'VD: API Credit / Proxy / Compute / Sandbox Token' },
+      { label: 'Chuẩn kết nối', placeholder: 'VD: HTTP API / MCP / Bearer Token' },
+      { label: 'Thời hạn / Hạn mức', placeholder: 'VD: Theo giờ / Theo lượt gọi / 1M tokens' },
+      { label: 'Chế độ cấp phát', placeholder: 'VD: Tự động 0s qua Kho mã / Webhook / Remote MCP' },
+    ],
+    suggestedSpecsEn: [
+      { label: 'Resource Type', placeholder: 'e.g. API Credits / Proxy / Compute / Sandbox Token' },
+      { label: 'Protocol', placeholder: 'e.g. HTTP API / MCP / Bearer Token' },
+      { label: 'Quota / TTL', placeholder: 'e.g. Hourly Lease / Per-call / 1M tokens' },
+      { label: 'Provisioning', placeholder: 'e.g. Instant Auto Vault / Webhook / Remote MCP' },
+    ],
+  },
+  {
     id: 'accounts_keys',
     labelVi: 'Tài Khoản Premium & Key Bản Quyền',
     labelEn: 'Premium Accounts & License Keys',

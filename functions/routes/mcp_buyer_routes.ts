@@ -21,6 +21,14 @@ import {
 import { verifyMemberAuth } from '../services/mission_service';
 import { generateVietQrPayload } from '../services/marketplace_service';
 import { getTrustTierInfo } from '../services/trust_service';
+import { convertVndToMinorUnits, getFxRates } from '../services/fx_rate_service';
+import {
+  SellerCryptoConfigRow,
+  buildX402PaymentChallenge,
+  isValidEvmWalletAddress,
+  normalizeCryptoProvider,
+  normalizeX402Network,
+} from '../services/seller_crypto_service';
 
 export const BUYER_MCP_TOOLS: McpToolDefinition[] = [
   {
@@ -230,6 +238,11 @@ export async function handleBuyerMcpRequest(routeCtx: WorkerRouteContext): Promi
         if (mcpOnly && !sandbox) {
           conds.push('COALESCE(s.mcp_eligible, 0) = 1');
         }
+        const keyMinSellerTrust = Math.max(0, Math.min(100, Number(keyRecord?.min_seller_trust_score || 0)));
+        if (keyMinSellerTrust > 0 && !sandbox) {
+          conds.push('COALESCE(s.reputation_score, 75) >= ?');
+          binds.push(keyMinSellerTrust);
+        }
 
         const rows = await db
           .prepare(
@@ -285,6 +298,14 @@ export async function handleBuyerMcpRequest(routeCtx: WorkerRouteContext): Promi
           .bind(productId)
           .first<any>();
         if (!row) return toolErr('PRODUCT_NOT_FOUND', 'Product not found');
+        const detailKeyMinTrust = Math.max(0, Math.min(100, Number(keyRecord?.min_seller_trust_score || 0)));
+        if (detailKeyMinTrust > 0 && !sandbox && Number(row.seller_reputation_score ?? 75) < detailKeyMinTrust) {
+          return toolErr(
+            'SELLER_TRUST_SCORE_BELOW_KEY_MIN',
+            `Seller reputation ${Number(row.seller_reputation_score ?? 75)} is below API key min_seller_trust_score (${detailKeyMinTrust})`,
+            { http_status: 403 }
+          );
+        }
         const effectiveMode = String(row.fulfillment_mode || 'AUTO_VAULT').toUpperCase();
         const isExtDetail = effectiveMode === 'EXTERNAL_LINK';
         let liveStockQty = Number(row.stock_quantity || 0);
@@ -378,6 +399,7 @@ export async function handleBuyerMcpRequest(routeCtx: WorkerRouteContext): Promi
           .prepare(
             `SELECT sp.*, s.id AS s_id, s.slug AS seller_slug, s.name AS seller_name,
                     s.status AS seller_status, s.is_vacation AS seller_is_vacation,
+                    COALESCE(s.reputation_score, 75) AS seller_reputation_score,
                     s.bank_name AS seller_bank_name, s.bank_account AS seller_bank_account,
                     s.bank_account_name AS seller_bank_account_name
              FROM seller_products sp
@@ -406,6 +428,14 @@ export async function handleBuyerMcpRequest(routeCtx: WorkerRouteContext): Promi
         }
         if (String(product.seller_status || '').toUpperCase() !== 'ACTIVE' || Number(product.seller_is_vacation || 0) === 1) {
           return toolErr('SELLER_UNAVAILABLE', 'Seller store is not active or is on vacation');
+        }
+        const orderKeyMinTrust = Math.max(0, Math.min(100, Number(keyRecord?.min_seller_trust_score || 0)));
+        if (orderKeyMinTrust > 0 && !sandbox && Number(product.seller_reputation_score ?? 75) < orderKeyMinTrust) {
+          return toolErr(
+            'SELLER_TRUST_SCORE_BELOW_KEY_MIN',
+            `Seller reputation ${Number(product.seller_reputation_score ?? 75)} is below API key min_seller_trust_score (${orderKeyMinTrust})`,
+            { http_status: 403 }
+          );
         }
 
         const unitPrice = Number(product.price_core || 0);
@@ -495,11 +525,18 @@ export async function handleBuyerMcpRequest(routeCtx: WorkerRouteContext): Promi
           return toolErr('OUT_OF_STOCK', `Insufficient stock: available ${availableStock}, requested ${quantity}`);
         }
 
-        const sepayCfg = await db
-          .prepare('SELECT is_enabled, bank_name, account_number, account_holder, payment_prefix FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
-          .bind(product.seller_id)
-          .first<any>()
-          .catch(() => null);
+        const [sepayCfg, x402CryptoCfg] = await Promise.all([
+          db
+            .prepare('SELECT is_enabled, bank_name, account_number, account_holder, payment_prefix FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
+            .bind(product.seller_id)
+            .first<any>()
+            .catch(() => null),
+          db
+            .prepare('SELECT * FROM seller_crypto_config WHERE seller_id = ? AND is_active = 1 AND admin_locked = 0 LIMIT 1')
+            .bind(product.seller_id)
+            .first<SellerCryptoConfigRow>()
+            .catch(() => null),
+        ]);
 
         const bankName = String(sepayCfg?.bank_name || product.seller_bank_name || '').trim();
         const bankAccount = String(sepayCfg?.account_number || product.seller_bank_account || '').trim();
@@ -603,6 +640,29 @@ export async function handleBuyerMcpRequest(routeCtx: WorkerRouteContext): Promi
               })
             : null;
 
+        let x402Challenge: ReturnType<typeof buildX402PaymentChallenge> | null = null;
+        if (
+          x402CryptoCfg &&
+          normalizeCryptoProvider(x402CryptoCfg.provider) === 'X402_DIRECT' &&
+          isValidEvmWalletAddress(x402CryptoCfg.x402_wallet_address)
+        ) {
+          const xNet = normalizeX402Network(x402CryptoCfg.x402_network);
+          if (xNet) {
+            const fxRates = await getFxRates(db);
+            const fxConv = convertVndToMinorUnits(totalCore, 'USD', fxRates);
+            const origin = new URL(request.url).origin;
+            x402Challenge = buildX402PaymentChallenge({
+              sellerId: String(product.seller_id),
+              walletAddress: String(x402CryptoCfg.x402_wallet_address),
+              network: xNet,
+              orderRef: orderCode,
+              amountVnd: totalCore,
+              amountUsdCents: fxConv.amountMinor,
+              resource: `${origin}/api/seller-orders/multi/${encodeURIComponent(parentOrderId)}/x402-verify`,
+            });
+          }
+        }
+
         return {
           sandbox: false,
           order_id: orderId,
@@ -616,13 +676,19 @@ export async function handleBuyerMcpRequest(routeCtx: WorkerRouteContext): Promi
           total_core: totalCore,
           expires_at: expiresAt,
           payment_instructions: {
-            channel: 'DIRECT_SEPAY',
+            channel: x402Challenge ? 'X402_DIRECT' : 'DIRECT_SEPAY',
             bank_name: bankName || null,
             account_number: bankAccount || null,
             account_holder: accountHolder || null,
             amount_vnd: totalCore,
             transfer_content: orderCode,
             vietqr_payload: qrPayload,
+            ...(x402Challenge
+              ? {
+                  x402: x402Challenge,
+                  x402_verify_endpoint: `/api/seller-orders/multi/${parentOrderId}/x402-verify`,
+                }
+              : {}),
           },
         };
       }

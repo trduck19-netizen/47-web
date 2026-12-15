@@ -12,6 +12,7 @@ import { detectExplicitLanguageFromUrl, useLanguage } from './context/LanguageCo
 import { DEFAULT_LANGUAGE } from './i18n/config';
 import { useBrand } from './context/BrandContext';
 import { getActivePlatformWalletEnabled } from './utils/brandRuntime';
+import { registerStorefrontWebMcp } from './utils/webMcpRegistration';
 import { homepageSectionsService } from './services/homepageSectionsService';
 import type { MallSubView } from './components/mall/UniversalMallView';
 import {
@@ -435,6 +436,9 @@ export const App: React.FC = () => {
 
   // Initialize & synchronize Storefront Theme across tabs & same-tab controls (Admin owns pine_theme; Seller owns allow_dark_mode gate)
   useEffect(() => {
+    if (currentTab === 'mall') {
+      registerStorefrontWebMcp();
+    }
     if (currentTab === 'admin') return;
     if (currentTab === 'seller') return;
     const initialTheme = readStorefrontThemePreference();

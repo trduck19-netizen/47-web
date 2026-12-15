@@ -20,7 +20,8 @@ interface SellerCryptoPanelProps {
   onRefreshSeller?: () => void;
 }
 
-type CryptoProvider = 'NOWPAYMENTS' | 'OXAPAY' | 'BINANCE_PAY';
+type CryptoProvider = 'NOWPAYMENTS' | 'OXAPAY' | 'BINANCE_PAY' | 'X402_DIRECT';
+type X402Network = 'BASE_USDC' | 'ARB_USDC' | 'BSC_USDT';
 
 const COIN_OPTIONS = ['USDTTRC20', 'USDTBEP20', 'USDTSOL', 'USDC', 'BTC', 'ETH', 'TRX', 'TON', 'BNB', 'SOL', 'USDT'] as const;
 
@@ -70,6 +71,8 @@ export const SellerCryptoPanel: React.FC<SellerCryptoPanelProps> = ({ getHeaders
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [ipnSecretInput, setIpnSecretInput] = useState('');
   const [publicKeyInput, setPublicKeyInput] = useState('');
+  const [x402WalletAddress, setX402WalletAddress] = useState('');
+  const [x402Network, setX402Network] = useState<X402Network>('BASE_USDC');
   const [acceptedCurrencies, setAcceptedCurrencies] = useState<string[]>(['USDTTRC20', 'USDTBEP20', 'USDTSOL', 'USDC', 'BTC']);
   const [settlementCurrency, setSettlementCurrency] = useState('USDT');
   const [minOrderUsd, setMinOrderUsd] = useState<number>(2);
@@ -99,7 +102,10 @@ export const SellerCryptoPanel: React.FC<SellerCryptoPanelProps> = ({ getHeaders
     if (Number.isFinite(rate) && rate > 0) setFxRateUsd(rate);
 
     const p = String(cfg.provider || 'NOWPAYMENTS').toUpperCase();
-    setProvider(p === 'OXAPAY' || p === 'BINANCE_PAY' ? p : 'NOWPAYMENTS');
+    setProvider(p === 'OXAPAY' || p === 'BINANCE_PAY' || p === 'X402_DIRECT' ? p : 'NOWPAYMENTS');
+    setX402WalletAddress(String(cfg.x402_wallet_address || ''));
+    const net = String(cfg.x402_network || 'BASE_USDC').toUpperCase();
+    setX402Network(net === 'ARB_USDC' || net === 'BSC_USDT' ? net : 'BASE_USDC');
     setEnvironment(cfg.environment === 'production' ? 'production' : 'sandbox');
     setMerchantId(String(cfg.merchant_id || ''));
     setAcceptedCurrencies(parseCurrenciesList(cfg.accepted_currencies));
@@ -183,9 +189,11 @@ export const SellerCryptoPanel: React.FC<SellerCryptoPanelProps> = ({ getHeaders
           provider,
           environment,
           merchant_id: merchantId.trim() || undefined,
-          api_key: apiKeyInput.trim() || undefined,
-          ipn_secret: ipnSecretInput.trim() || undefined,
-          public_key: publicKeyInput.trim() || undefined,
+          api_key: provider === 'X402_DIRECT' ? undefined : apiKeyInput.trim() || undefined,
+          ipn_secret: provider === 'X402_DIRECT' ? undefined : ipnSecretInput.trim() || undefined,
+          public_key: provider === 'X402_DIRECT' ? undefined : publicKeyInput.trim() || undefined,
+          x402_wallet_address: provider === 'X402_DIRECT' ? x402WalletAddress.trim() : undefined,
+          x402_network: provider === 'X402_DIRECT' ? x402Network : undefined,
           accepted_currencies: acceptedCurrencies,
           settlement_currency: settlementCurrency.trim().toUpperCase() || 'USDT',
           min_order_usd: Math.max(1, Number(minOrderUsd) || 2),
@@ -438,13 +446,14 @@ export const SellerCryptoPanel: React.FC<SellerCryptoPanelProps> = ({ getHeaders
               value={provider}
               onChange={(e) => {
                 const v = e.target.value as CryptoProvider;
-                setProvider(v === 'OXAPAY' || v === 'BINANCE_PAY' ? v : 'NOWPAYMENTS');
+                setProvider(v === 'OXAPAY' || v === 'BINANCE_PAY' || v === 'X402_DIRECT' ? v : 'NOWPAYMENTS');
               }}
               className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold"
             >
               <option value="NOWPAYMENTS">{t('sellerCrypto.providerNowpayments')}</option>
               <option value="OXAPAY">{t('sellerCrypto.providerOxapay')}</option>
               <option value="BINANCE_PAY">{t('sellerCrypto.providerBinance')}</option>
+              <option value="X402_DIRECT">{t('sellerCrypto.providerX402Direct')}</option>
             </select>
           </div>
 
@@ -460,37 +469,73 @@ export const SellerCryptoPanel: React.FC<SellerCryptoPanelProps> = ({ getHeaders
             </select>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold mb-1">{t('sellerCrypto.apiKeyLabel')}</label>
-            <input
-              type="password"
-              autoComplete="off"
-              value={apiKeyInput}
-              onChange={(e) => setApiKeyInput(e.target.value)}
-              placeholder={
-                config?.has_api_key && config?.api_key_prefix
-                  ? t('sellerCrypto.apiKeySaved', { prefix: config.api_key_prefix })
-                  : t('sellerCrypto.apiKeyPlaceholder')
-              }
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono"
-            />
-          </div>
+          {provider === 'X402_DIRECT' ? (
+            <>
+              <div>
+                <label className="block text-xs font-bold mb-1">{t('sellerCrypto.x402NetworkLabel')}</label>
+                <select
+                  value={x402Network}
+                  onChange={(e) => {
+                    const n = e.target.value as X402Network;
+                    setX402Network(n === 'ARB_USDC' || n === 'BSC_USDT' ? n : 'BASE_USDC');
+                  }}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold"
+                >
+                  <option value="BASE_USDC">Base — USDC (Chain 8453)</option>
+                  <option value="ARB_USDC">Arbitrum — USDC (Chain 42161)</option>
+                  <option value="BSC_USDT">BNB Smart Chain — USDT (Chain 56)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">{t('sellerCrypto.x402WalletLabel')}</label>
+                <input
+                  type="text"
+                  autoComplete="off"
+                  value={x402WalletAddress}
+                  onChange={(e) => setX402WalletAddress(e.target.value)}
+                  placeholder={t('sellerCrypto.x402WalletPlaceholder')}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono"
+                />
+              </div>
+              <div className="md:col-span-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs">
+                {t('sellerCrypto.x402DirectHint')}
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <label className="block text-xs font-bold mb-1">{t('sellerCrypto.apiKeyLabel')}</label>
+                <input
+                  type="password"
+                  autoComplete="off"
+                  value={apiKeyInput}
+                  onChange={(e) => setApiKeyInput(e.target.value)}
+                  placeholder={
+                    config?.has_api_key && config?.api_key_prefix
+                      ? t('sellerCrypto.apiKeySaved', { prefix: config.api_key_prefix })
+                      : t('sellerCrypto.apiKeyPlaceholder')
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono"
+                />
+              </div>
 
-          <div>
-            <label className="block text-xs font-bold mb-1">{t('sellerCrypto.ipnSecretLabel')}</label>
-            <input
-              type="password"
-              autoComplete="off"
-              value={ipnSecretInput}
-              onChange={(e) => setIpnSecretInput(e.target.value)}
-              placeholder={
-                config?.has_ipn_secret && config?.ipn_secret_prefix
-                  ? t('sellerCrypto.ipnSecretSaved', { prefix: config.ipn_secret_prefix })
-                  : t('sellerCrypto.ipnSecretPlaceholder')
-              }
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono"
-            />
-          </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">{t('sellerCrypto.ipnSecretLabel')}</label>
+                <input
+                  type="password"
+                  autoComplete="off"
+                  value={ipnSecretInput}
+                  onChange={(e) => setIpnSecretInput(e.target.value)}
+                  placeholder={
+                    config?.has_ipn_secret && config?.ipn_secret_prefix
+                      ? t('sellerCrypto.ipnSecretSaved', { prefix: config.ipn_secret_prefix })
+                      : t('sellerCrypto.ipnSecretPlaceholder')
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono"
+                />
+              </div>
+            </>
+          )}
 
           {provider === 'BINANCE_PAY' && (
             <>

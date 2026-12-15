@@ -6193,7 +6193,8 @@
     "digital_service": "ซอฟต์แวร์ คอร์สเรียน และบริการออนไลน์",
     "voucher_ticket": "อีวอยเชอร์ ตั๋วงาน และบัตรของขวัญ",
     "entertainment": "ความบันเทิงดิจิทัลและบัตรเติมเงิน",
-    "other": "สินค้าหลากหลายหมวดหมู่อื่นๆ"
+    "other": "สินค้าหลากหลายหมวดหมู่อื่นๆ",
+    "agent_consumables": "ทรัพยากรและเครดิตสำหรับ AI Agent"
   },
   "userProfile": {
     "otpSentTitle": "ส่งรหัส OTP แล้ว",
@@ -6732,7 +6733,12 @@
     "waitIpnHint": "กำลังรอยืนยันบนบล็อกเชน — ส่งโค้ดทันที 0 วินาที",
     "platformVoucherBlocked": "Crypto ใช้ได้เฉพาะคูปองร้านค้า (ไม่รวมคูปองแพลตฟอร์ม)",
     "fallbackLabel": "หรือสลับ:",
-    "switchBtn": "เปลี่ยนเป็น Crypto"
+    "switchBtn": "เปลี่ยนเป็น Crypto",
+    "providerX402Direct": "X402_DIRECT (P2P ไม่ผ่านตัวกลาง — ค่าธรรมเนียม 0%)",
+    "x402NetworkLabel": "เครือข่าย On-Chain X402_DIRECT",
+    "x402WalletLabel": "ที่อยู่กระเป๋า EVM รับเงิน (0x...)",
+    "x402WalletPlaceholder": "0x1234... (กระเป๋ารับ USDC/USDT โดยตรงของร้าน)",
+    "x402DirectHint": "X402_DIRECT รับเงินเข้ากระเป๋า EVM ของร้านโดยตรง ไม่ต้องใช้ API Key/IPN Secret ตัวกลาง และรองรับมาตรฐาน HTTP 402 สำหรับ AI Agent"
   },
   "sellerAlipay": {
     "tabLabel": "Alipay",

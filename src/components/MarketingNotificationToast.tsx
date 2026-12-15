@@ -18,6 +18,7 @@ import { dataService } from '../services/dataService';
 import { contentTranslationService } from '../services/contentTranslationService';
 import { useLanguage } from '../context/LanguageContext';
 import { getActivePlatformWalletEnabled } from '../utils/brandRuntime';
+import { isAutomatedBrowserAgent } from '../utils/webMcpRegistration';
 
 const MARKETING_SNOOZE_KEY = 'pine_marketing_toast_snooze_until';
 
@@ -150,6 +151,7 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
 
   // Display a notification
   const displayNotification = useCallback((notif: MarketingNotification, customDurationMs?: number) => {
+    if (isAutomatedBrowserAgent()) return;
     if (isSnoozed()) return;
     if (!getActivePlatformWalletEnabled() && notif.type === 'DEPOSIT_WALLET') return;
     const isTest = Boolean(notif.id && notif.id.startsWith('test_'));

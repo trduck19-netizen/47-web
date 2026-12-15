@@ -6193,7 +6193,8 @@
     "digital_service": "ຊອບແວ, ຫຼັກສູດ ແລະ ບໍລິການອອນລາຍ",
     "voucher_ticket": "ບັດກຳນັນອີເລັກໂຕຣນິກ, ປີ້ງານ ແລະ ບັດຂອງຂວັນ",
     "entertainment": "ຄວາມບັນເທີງດິຈິຕອນ ແລະ ບັດເຕີມເງິນ",
-    "other": "ສິນຄ້າຫຼາກຫຼາຍປະເພດອື່ນໆ"
+    "other": "ສິນຄ້າຫຼາກຫຼາຍປະເພດອື່ນໆ",
+    "agent_consumables": "ຊັບພະຍາກອນ ແລະ ເຄຣດິດສຳລັບ AI Agent"
   },
   "userProfile": {
     "otpSentTitle": "ສົ່ງລະຫັດ OTP ແລ້ວ",
@@ -6732,7 +6733,12 @@
     "waitIpnHint": "ລໍຖ້າການຢືນຢັນບລັອກເຊນ — ສົ່ງລະຫັດທັນທີ 0 ວິນາທີ.",
     "platformVoucherBlocked": "Crypto ໃຊ້ໄດ້ສະເພາະຄູປອງຮ້ານ (ບໍ່ລວມຄູປອງແພລດຟອມ).",
     "fallbackLabel": "ຫຼື ປ່ຽນ:",
-    "switchBtn": "ປ່ຽນເປັນ Crypto"
+    "switchBtn": "ປ່ຽນເປັນ Crypto",
+    "providerX402Direct": "X402_DIRECT (P2P ບໍ່ຜ່ານຄົນກາງ — ຄ່າທຳນຽມ 0%)",
+    "x402NetworkLabel": "ເຄືອຂ່າຍ On-Chain X402_DIRECT",
+    "x402WalletLabel": "ທີ່ຢູ່ກະເປົາ EVM ຮັບເງິນ (0x...)",
+    "x402WalletPlaceholder": "0x1234... (ກະເປົາຮັບ USDC/USDT ໂດຍກົງຂອງຮ້ານ)",
+    "x402DirectHint": "X402_DIRECT ຮັບເງິນເຂົ້າກະເປົາ EVM ຂອງຮ້ານໂດຍກົງ ບໍ່ຕ້ອງໃຊ້ API Key/IPN Secret ແລະ ຮອງຮັບ HTTP 402 ສຳລັບ AI Agent."
   },
   "sellerAlipay": {
     "tabLabel": "Alipay",

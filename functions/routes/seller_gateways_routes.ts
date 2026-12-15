@@ -3,6 +3,7 @@ import * as sellerOrdersMultiIdApi from '../api/seller-orders/multi/[id]';
 import * as sellerOrdersMultiPayCoreApi from '../api/seller-orders/multi/[id]/pay-core';
 import * as sellerOrdersMultiVerifySepayApi from '../api/seller-orders/multi/[id]/verify-sepay';
 import * as sellerOrdersMultiGatewayInitApi from '../api/seller-orders/multi/[id]/gateway-init';
+import * as sellerOrdersMultiX402VerifyApi from '../api/seller-orders/multi/[id]/x402-verify';
 import * as sellerSepayIndexApi from '../api/seller/sepay/index';
 import * as sellerSepayRotateKeyApi from '../api/seller/sepay/rotate-key';
 import * as sellerSepayTestConnApi from '../api/seller/sepay/test-connection';
@@ -158,6 +159,14 @@ export async function handleSellerGatewaysRoutes(routeCtx: WorkerRouteContext): 
     context.params = { ...(context.params || {}), id: matchSellerOrderMultiGatewayInit[1] };
     if (method === 'OPTIONS') return await sellerOrdersMultiGatewayInitApi.onRequestOptions(ctxAny);
     if (method === 'POST') return await sellerOrdersMultiGatewayInitApi.onRequestPost(ctxAny);
+    return methodNotAllowedText();
+  }
+
+  const matchSellerOrderMultiX402Verify = pathname.match(/^\/api\/seller-orders\/multi\/([^/]+)\/x402-verify$/);
+  if (matchSellerOrderMultiX402Verify) {
+    context.params = { ...(context.params || {}), id: matchSellerOrderMultiX402Verify[1] };
+    if (method === 'OPTIONS') return await sellerOrdersMultiX402VerifyApi.onRequestOptions(ctxAny);
+    if (method === 'POST') return await sellerOrdersMultiX402VerifyApi.onRequestPost(ctxAny);
     return methodNotAllowedText();
   }
 

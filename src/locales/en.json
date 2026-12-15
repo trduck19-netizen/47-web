@@ -6193,7 +6193,8 @@
     "digital_service": "Software, Courses & Online Services",
     "voucher_ticket": "E-Vouchers, Tickets & Gift Cards",
     "entertainment": "Digital Entertainment & Top-Up Cards",
-    "other": "Other Multi-Category Goods"
+    "other": "Other Multi-Category Goods",
+    "agent_consumables": "AI Agent Consumables & Credits"
   },
   "userProfile": {
     "otpSentTitle": "OTP code sent",
@@ -6732,7 +6733,12 @@
     "waitIpnHint": "Waiting for blockchain confirmation — 0s code delivery.",
     "platformVoucherBlocked": "Crypto supports Shop vouchers only (no Platform vouchers).",
     "fallbackLabel": "Or switch:",
-    "switchBtn": "Switch to Crypto"
+    "switchBtn": "Switch to Crypto",
+    "providerX402Direct": "X402_DIRECT (P2P Non-Custodial — 0% intermediary fee)",
+    "x402NetworkLabel": "X402_DIRECT On-Chain Network",
+    "x402WalletLabel": "EVM Payout Wallet Address (0x...)",
+    "x402WalletPlaceholder": "0x1234... (Direct shop USDC/USDT payout wallet)",
+    "x402DirectHint": "X402_DIRECT routes on-chain payments straight to your shop EVM wallet with no intermediary API Key/IPN Secret, compatible with HTTP 402 AI Agents."
   },
   "sellerAlipay": {
     "tabLabel": "Alipay",

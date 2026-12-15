@@ -9,6 +9,7 @@
 import { ensureMarketplaceSchema } from './d1_service';
 import { convertVndToMinorUnits, getFxRates } from './fx_rate_service';
 import { getMarketplaceConfig, MarketplaceConfig } from './marketplace_service';
+import { isSafeExternalUrl } from './ssrf_service';
 import {
   SellerGatewayConfigError,
   decryptGatewaySecret,
@@ -21,7 +22,9 @@ import {
 } from './seller_gateway_shared';
 import { creditOrderSponsoredAttribution, logSponsoredRoasSyncError } from './sponsored_slots_service';
 
-export type CryptoGatewayProvider = 'NOWPAYMENTS' | 'OXAPAY' | 'BINANCE_PAY';
+export type CryptoGatewayProvider = 'NOWPAYMENTS' | 'OXAPAY' | 'BINANCE_PAY' | 'X402_DIRECT';
+
+export type X402Network = 'BASE_USDC' | 'ARB_USDC' | 'BSC_USDT';
 
 export const ALLOWED_CRYPTO_HOSTS = new Set<string>([
   'api.nowpayments.io',
@@ -29,6 +32,125 @@ export const ALLOWED_CRYPTO_HOSTS = new Set<string>([
   'api.oxapay.com',
   'bpay.binanceapi.com',
 ]);
+
+export const ALLOWED_X402_RPC_HOSTS = new Set<string>([
+  'mainnet.base.org',
+  'base-rpc.publicnode.com',
+  'arb1.arbitrum.io',
+  'arbitrum-one-rpc.publicnode.com',
+  'bsc-dataseed.binance.org',
+  'bsc-rpc.publicnode.com',
+]);
+
+export interface X402NetworkSpec {
+  network: X402Network;
+  chainId: number;
+  chainName: string;
+  tokenSymbol: 'USDC' | 'USDT';
+  decimals: number;
+  tokenContract: string;
+  minConfirmations: number;
+  defaultRpcUrl: string;
+}
+
+export const X402_NETWORK_SPECS: Record<X402Network, X402NetworkSpec> = {
+  BASE_USDC: {
+    network: 'BASE_USDC',
+    chainId: 8453,
+    chainName: 'base',
+    tokenSymbol: 'USDC',
+    decimals: 6,
+    tokenContract: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
+    minConfirmations: 2,
+    defaultRpcUrl: 'https://mainnet.base.org',
+  },
+  ARB_USDC: {
+    network: 'ARB_USDC',
+    chainId: 42161,
+    chainName: 'arbitrum',
+    tokenSymbol: 'USDC',
+    decimals: 6,
+    tokenContract: '0xaf88d065e77c8cc2239327c5edb3a432268e5831',
+    minConfirmations: 2,
+    defaultRpcUrl: 'https://arb1.arbitrum.io/rpc',
+  },
+  BSC_USDT: {
+    network: 'BSC_USDT',
+    chainId: 56,
+    chainName: 'bsc',
+    tokenSymbol: 'USDT',
+    decimals: 18,
+    tokenContract: '0x55d398326f99059ff775485246999027b3197955',
+    minConfirmations: 3,
+    defaultRpcUrl: 'https://bsc-dataseed.binance.org',
+  },
+};
+
+const ERC20_TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+
+export function normalizeX402Network(raw: unknown): X402Network | null {
+  const upper = String(raw || '').trim().toUpperCase();
+  if (upper === 'BASE_USDC' || upper === 'ARB_USDC' || upper === 'BSC_USDT') {
+    return upper;
+  }
+  return null;
+}
+
+export function isValidEvmWalletAddress(raw: unknown): boolean {
+  const s = String(raw || '').trim();
+  if (!/^0x[0-9a-fA-F]{40}$/.test(s)) return false;
+  return s.toLowerCase() !== '0x0000000000000000000000000000000000000000';
+}
+
+export function isValidEvmTxHash(raw: unknown): boolean {
+  return /^0x[0-9a-fA-F]{64}$/.test(String(raw || '').trim());
+}
+
+export function assertOfficialX402RpcUrl(urlStr: string): URL {
+  if (!isSafeExternalUrl(urlStr)) {
+    throw new SellerGatewayConfigError(
+      'X402_RPC_SSRF_BLOCKED',
+      'URL RPC x402 không vượt qua bộ lọc SSRF an toàn.',
+      400
+    );
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(urlStr);
+  } catch {
+    throw new SellerGatewayConfigError('X402_RPC_INVALID_URL', 'URL RPC x402 không hợp lệ.', 400);
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new SellerGatewayConfigError('X402_RPC_HTTPS_REQUIRED', 'RPC x402 bắt buộc dùng HTTPS.', 400);
+  }
+  if (parsed.username || parsed.password || (parsed.port && parsed.port !== '443')) {
+    throw new SellerGatewayConfigError('X402_RPC_URL_REJECTED', 'URL RPC x402 không hợp lệ.', 400);
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (!ALLOWED_X402_RPC_HOSTS.has(host)) {
+    throw new SellerGatewayConfigError(
+      'X402_RPC_HOST_NOT_ALLOWED',
+      `Host RPC "${host}" không nằm trong danh sách ALLOWED_X402_RPC_HOSTS.`,
+      400
+    );
+  }
+  return parsed;
+}
+
+export function usdCentsToTokenRawUnits(amountUsdCents: number, decimals: number): bigint {
+  const safeCents = BigInt(Math.max(1, Math.ceil(Number(amountUsdCents || 0))));
+  const scale = decimals >= 2 ? 10n ** BigInt(decimals - 2) : 1n;
+  return safeCents * scale;
+}
+
+export function tokenRawUnitsToUsdCents(rawUnits: bigint, decimals: number): number {
+  const scale = decimals >= 2 ? 10n ** BigInt(decimals - 2) : 1n;
+  return Number(rawUnits / scale);
+}
+
+export function formatTokenAmountFromUsdCents(amountUsdCents: number): string {
+  return (Math.max(1, Math.ceil(amountUsdCents)) / 100).toFixed(2);
+}
 
 export const DEFAULT_CRYPTO_ACCEPTED_CURRENCIES = ['USDTTRC20', 'USDTBEP20', 'USDTSOL', 'USDC', 'BTC'];
 
@@ -60,6 +182,8 @@ export interface SellerCryptoConfigRow {
   total_orders: number;
   total_volume_vnd: number;
   total_fee_vnd: number;
+  x402_wallet_address?: string | null;
+  x402_network?: X402Network | string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -109,6 +233,8 @@ export async function ensureSellerCryptoSchema(db: D1Database): Promise<void> {
       total_orders INTEGER NOT NULL DEFAULT 0,
       total_volume_vnd INTEGER NOT NULL DEFAULT 0,
       total_fee_vnd INTEGER NOT NULL DEFAULT 0,
+      x402_wallet_address TEXT DEFAULT NULL,
+      x402_network TEXT DEFAULT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );`,
@@ -158,6 +284,7 @@ export async function ensureSellerCryptoSchema(db: D1Database): Promise<void> {
     );`,
     'CREATE INDEX IF NOT EXISTS idx_sct_shop_time ON seller_crypto_transactions(shop_id, created_at DESC);',
     'CREATE INDEX IF NOT EXISTS idx_sct_order ON seller_crypto_transactions(order_id);',
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_sct_currency_tx_hash_unique ON seller_crypto_transactions(pay_currency, tx_hash) WHERE tx_hash IS NOT NULL;',
   ];
   for (const sql of ddlStmts) {
     await db.prepare(sql).run().catch(() => {});
@@ -169,6 +296,7 @@ export function normalizeCryptoProvider(raw: unknown): CryptoGatewayProvider {
   const upper = String(raw || '').toUpperCase().trim();
   if (upper === 'OXAPAY') return 'OXAPAY';
   if (upper === 'BINANCE_PAY') return 'BINANCE_PAY';
+  if (upper === 'X402_DIRECT') return 'X402_DIRECT';
   return 'NOWPAYMENTS';
 }
 
@@ -421,14 +549,20 @@ export function evaluateSellerCryptoEligibility(params: {
     return { eligible: false, reason: 'SELLER_CRYPTO_ADMIN_LOCKED' };
   }
   const provider = normalizeCryptoProvider(cryptoConfig.provider);
-  if (!cryptoConfig.api_key_encrypted) {
-    return { eligible: false, reason: 'SELLER_CRYPTO_INCOMPLETE_CREDENTIALS' };
-  }
-  if (provider === 'NOWPAYMENTS' && !cryptoConfig.ipn_secret_encrypted) {
-    return { eligible: false, reason: 'SELLER_CRYPTO_MISSING_IPN_SECRET' };
-  }
-  if (provider === 'BINANCE_PAY' && (!cryptoConfig.ipn_secret_encrypted || !cryptoConfig.public_key_encrypted)) {
-    return { eligible: false, reason: 'SELLER_CRYPTO_MISSING_BINANCE_KEYS' };
+  if (provider === 'X402_DIRECT') {
+    if (!isValidEvmWalletAddress(cryptoConfig.x402_wallet_address) || !normalizeX402Network(cryptoConfig.x402_network)) {
+      return { eligible: false, reason: 'SELLER_X402_INCOMPLETE_CONFIG' };
+    }
+  } else {
+    if (!cryptoConfig.api_key_encrypted) {
+      return { eligible: false, reason: 'SELLER_CRYPTO_INCOMPLETE_CREDENTIALS' };
+    }
+    if (provider === 'NOWPAYMENTS' && !cryptoConfig.ipn_secret_encrypted) {
+      return { eligible: false, reason: 'SELLER_CRYPTO_MISSING_IPN_SECRET' };
+    }
+    if (provider === 'BINANCE_PAY' && (!cryptoConfig.ipn_secret_encrypted || !cryptoConfig.public_key_encrypted)) {
+      return { eligible: false, reason: 'SELLER_CRYPTO_MISSING_BINANCE_KEYS' };
+    }
   }
   const bypassCoreWholesaleCheck = Boolean(
     params.skipCoreWholesaleCheck ||
@@ -519,6 +653,7 @@ export async function createCryptoPaymentSession(params: {
   payAmountCrypto?: string;
   payCurrency?: string;
   providerPaymentId?: string;
+  x402Challenge?: X402PaymentChallenge;
   message?: string;
 }> {
   const {
@@ -541,6 +676,38 @@ export async function createCryptoPaymentSession(params: {
       `Cổng Crypto yêu cầu giá trị đơn hàng tối thiểu $${minUsd.toFixed(2)} USD.`,
       400
     );
+  }
+  if (provider === 'X402_DIRECT') {
+    const wallet = String(cfg.x402_wallet_address || '').trim();
+    const network = normalizeX402Network(cfg.x402_network);
+    if (!isValidEvmWalletAddress(wallet) || !network) {
+      throw new SellerGatewayConfigError(
+        'X402_NOT_CONFIGURED',
+        'Gian hàng chưa cấu hình đầy đủ địa chỉ ví EVM và mạng X402_DIRECT.',
+        400
+      );
+    }
+    const spec = X402_NETWORK_SPECS[network];
+    const challenge = buildX402PaymentChallenge({
+      sellerId: cfg.seller_id,
+      walletAddress: wallet,
+      network,
+      orderRef: orderId,
+      amountVnd: params.amountVnd,
+      amountUsdCents,
+      resource: redirectUrl,
+    });
+    const payUrl = `ethereum:${spec.tokenContract}@${spec.chainId}/transfer?address=${wallet}&uint256=${challenge.max_amount_required}`;
+    return {
+      success: true,
+      provider: 'X402_DIRECT',
+      payUrl,
+      payAddress: wallet,
+      payAmountCrypto: challenge.amount_token_display,
+      payCurrency: network,
+      providerPaymentId: `x402_${orderId}`,
+      x402Challenge: challenge,
+    };
   }
   if (!cfg.api_key_encrypted) {
     throw new SellerGatewayConfigError('CRYPTO_NOT_CONFIGURED', 'Gian hàng chưa cấu hình API Key Crypto.', 400);
@@ -730,6 +897,34 @@ export async function testCryptoConnection(params: {
 }> {
   const { cfg, secretKeyMaster, livePing = false, fetchImpl = fetch } = params;
   const provider = normalizeCryptoProvider(cfg.provider);
+  if (provider === 'X402_DIRECT') {
+    const wallet = String(cfg.x402_wallet_address || '').trim();
+    const network = normalizeX402Network(cfg.x402_network);
+    if (!isValidEvmWalletAddress(wallet) || !network) {
+      throw new SellerGatewayConfigError(
+        'X402_NOT_CONFIGURED',
+        'Vui lòng lưu địa chỉ ví EVM (0x...) và mạng X402_DIRECT (BASE_USDC | ARB_USDC | BSC_USDT) trước khi kiểm tra.',
+        400
+      );
+    }
+    const spec = X402_NETWORK_SPECS[network];
+    if (livePing) {
+      const blockHex = await safeX402RpcCall(spec.defaultRpcUrl, 'eth_blockNumber', [], fetchImpl);
+      if (typeof blockHex !== 'string' || !blockHex.startsWith('0x')) {
+        throw new SellerGatewayConfigError('X402_RPC_PING_FAILED', `RPC ${spec.network} trả về dữ liệu không hợp lệ.`, 502);
+      }
+    }
+    return {
+      success: true,
+      provider: 'X402_DIRECT',
+      environment: cfg.environment === 'production' ? 'production' : 'sandbox',
+      livePing,
+      signaturePreview: `${wallet.slice(0, 6)}...${wallet.slice(-4)} (${network})`,
+      message: livePing
+        ? `Kết nối RPC chính thức ${network} thành công cho ví ${wallet.slice(0, 6)}...${wallet.slice(-4)}!`
+        : `Đã xác thực định dạng ví EVM & mạng ${network} (Non-Custodial P2P).`,
+    };
+  }
   if (!cfg.api_key_encrypted) {
     throw new SellerGatewayConfigError('CRYPTO_NOT_CONFIGURED', 'Vui lòng lưu API Key trước khi kiểm tra kết nối.', 400);
   }
@@ -1512,4 +1707,472 @@ export async function resolveCryptoExceptionTransaction(params: {
     paymentChannel: 'DIRECT_CRYPTO',
     gatewayLabel: 'Crypto',
   });
+}
+
+export interface X402PaymentChallenge {
+  x402_version: 1;
+  scheme: 'exact';
+  protocol: 'X402_DIRECT';
+  network: X402Network;
+  chain_id: number;
+  chain_name: string;
+  asset_symbol: 'USDC' | 'USDT';
+  asset_contract: string;
+  asset_decimals: number;
+  pay_to: string;
+  gateway_payee_seller_id: string;
+  max_amount_required: string;
+  amount_token_display: string;
+  amount_usd_cents: number;
+  amount_vnd: number;
+  min_confirmations: number;
+  order_ref: string;
+  resource: string;
+}
+
+export function buildX402PaymentChallenge(params: {
+  sellerId: string;
+  walletAddress: string;
+  network: X402Network;
+  orderRef: string;
+  amountVnd: number;
+  amountUsdCents: number;
+  resource: string;
+}): X402PaymentChallenge {
+  const spec = X402_NETWORK_SPECS[params.network];
+  const rawUnits = usdCentsToTokenRawUnits(params.amountUsdCents, spec.decimals);
+  return {
+    x402_version: 1,
+    scheme: 'exact',
+    protocol: 'X402_DIRECT',
+    network: spec.network,
+    chain_id: spec.chainId,
+    chain_name: spec.chainName,
+    asset_symbol: spec.tokenSymbol,
+    asset_contract: spec.tokenContract,
+    asset_decimals: spec.decimals,
+    pay_to: params.walletAddress.trim(),
+    gateway_payee_seller_id: params.sellerId,
+    max_amount_required: rawUnits.toString(),
+    amount_token_display: formatTokenAmountFromUsdCents(params.amountUsdCents),
+    amount_usd_cents: Math.max(1, Math.ceil(params.amountUsdCents)),
+    amount_vnd: Math.max(0, Math.round(params.amountVnd)),
+    min_confirmations: spec.minConfirmations,
+    order_ref: params.orderRef,
+    resource: params.resource,
+  };
+}
+
+export async function safeX402RpcCall(
+  rpcUrl: string,
+  method: string,
+  params: unknown[],
+  fetchImpl: typeof fetch = fetch
+): Promise<any> {
+  const url = assertOfficialX402RpcUrl(rpcUrl);
+  const res = await fetchImpl(url.toString(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    redirect: 'manual',
+    signal: AbortSignal.timeout(5000),
+  });
+  if (res.status >= 300 && res.status < 400) {
+    throw new SellerGatewayConfigError(
+      'X402_RPC_REDIRECT_BLOCKED',
+      `Từ chối chuyển hướng HTTP ${res.status} từ RPC x402.`,
+      502
+    );
+  }
+  if (!res.ok) {
+    throw new SellerGatewayConfigError(
+      'X402_RPC_HTTP_ERROR',
+      `RPC x402 trả lỗi HTTP ${res.status}.`,
+      502
+    );
+  }
+  const json: any = await res.json().catch(() => null);
+  if (!json || json.error) {
+    throw new SellerGatewayConfigError(
+      'X402_RPC_CALL_FAILED',
+      String(json?.error?.message || 'Lỗi truy vấn JSON-RPC on-chain x402.'),
+      502
+    );
+  }
+  return json.result;
+}
+
+function parseHexBigInt(hex: unknown): bigint | null {
+  const s = String(hex || '').trim();
+  if (!/^0x[0-9a-fA-F]+$/.test(s)) return null;
+  try {
+    return BigInt(s);
+  } catch {
+    return null;
+  }
+}
+
+export function extractErc20TransferAmountToWallet(
+  receipt: { status?: string; logs?: Array<{ address?: string; topics?: string[]; data?: string }> },
+  tokenContract: string,
+  targetWallet: string
+): bigint {
+  const expectedToken = tokenContract.toLowerCase();
+  const expectedTo = targetWallet.toLowerCase().replace(/^0x/, '');
+  let total = 0n;
+  for (const log of receipt.logs || []) {
+    if (String(log.address || '').toLowerCase() !== expectedToken) continue;
+    const topics = Array.isArray(log.topics) ? log.topics : [];
+    if (topics.length < 3) continue;
+    if (String(topics[0] || '').toLowerCase() !== ERC20_TRANSFER_TOPIC) continue;
+    const toTopic = String(topics[2] || '').toLowerCase().replace(/^0x/, '');
+    if (toTopic.length < 40 || toTopic.slice(-40) !== expectedTo) continue;
+    const val = parseHexBigInt(log.data);
+    if (val !== null && val > 0n) {
+      total += val;
+    }
+  }
+  return total;
+}
+
+export interface VerifyAndSettleX402Result {
+  httpStatus: number;
+  status:
+    | 'COMPLETED'
+    | 'PENDING_MANUAL_CODE'
+    | 'CONFIRMING_ONCHAIN'
+    | 'DUPLICATE_IDEMPOTENT'
+    | 'REPLAY_BLOCKED'
+    | 'INVALID_TX'
+    | 'UNDERPAID'
+    | 'ORDER_NOT_PENDING';
+  code?: string;
+  retryAfter?: number;
+  confirmations?: number;
+  requiredConfirmations?: number;
+  paidUsdCents?: number;
+  expectedUsdCents?: number;
+  txHash: string;
+  network: X402Network;
+  message: string;
+  matchedOrderIds?: string[];
+  deliveredCodes?: any[];
+}
+
+export async function verifyAndSettleX402DirectPayment(params: {
+  db: D1Database;
+  env: { MARKETPLACE_CODE_KEY?: string; [k: string]: any };
+  cfg: SellerCryptoConfigRow;
+  parentOrderId: string;
+  pendingOrders: any[];
+  txHash: string;
+  rpcUrlOverride?: string;
+  fetchImpl?: typeof fetch;
+  ctx?: { waitUntil?: (promise: Promise<any>) => void } | null;
+}): Promise<VerifyAndSettleX402Result> {
+  const { db, env, cfg, parentOrderId, pendingOrders, fetchImpl = fetch } = params;
+  const sellerId = cfg.seller_id;
+  const txHash = String(params.txHash || '').trim().toLowerCase();
+  const network = normalizeX402Network(cfg.x402_network);
+  const sellerWallet = String(cfg.x402_wallet_address || '').trim();
+
+  if (!network || !isValidEvmWalletAddress(sellerWallet)) {
+    throw new SellerGatewayConfigError('X402_NOT_CONFIGURED', 'Cấu hình X402_DIRECT của gian hàng chưa đầy đủ.', 400);
+  }
+  if (!isValidEvmTxHash(txHash)) {
+    return {
+      httpStatus: 400,
+      status: 'INVALID_TX',
+      code: 'X402_INVALID_TX_HASH',
+      txHash,
+      network,
+      message: 'Mã giao dịch tx_hash không hợp lệ (yêu cầu 0x + 64 ký tự hex).',
+    };
+  }
+  if (pendingOrders.length === 0) {
+    return {
+      httpStatus: 409,
+      status: 'ORDER_NOT_PENDING',
+      code: 'X402_ORDER_NOT_PENDING',
+      txHash,
+      network,
+      message: 'Không còn đơn hàng PENDING_PAYMENT nào để tất toán x402.',
+    };
+  }
+
+  const spec = X402_NETWORK_SPECS[network];
+  const rpcUrl = params.rpcUrlOverride || spec.defaultRpcUrl;
+  const primaryOrder = pendingOrders[0];
+  const buyerId = primaryOrder.buyer_member_id || null;
+  const requiredAmountVnd = pendingOrders.reduce((sum, o) => sum + (Number(o.price_core) || 0), 0);
+
+  // Resolve FX spread-protected USD cents (prefer locked payment session)
+  const sessionRow = await db
+    .prepare(
+      'SELECT amount_usd_cents FROM seller_crypto_payment_sessions WHERE parent_order_id = ? AND seller_id = ? AND provider = ? ORDER BY created_at DESC LIMIT 1'
+    )
+    .bind(parentOrderId, sellerId, 'X402_DIRECT')
+    .first<{ amount_usd_cents?: number }>()
+    .catch(() => null);
+  let expectedUsdCents = Number(sessionRow?.amount_usd_cents || 0);
+  if (expectedUsdCents <= 0) {
+    const fxRates = await getFxRates(db);
+    expectedUsdCents = convertVndToMinorUnits(requiredAmountVnd, 'USD', fxRates).amountMinor;
+  }
+
+  // Fast replay check before external RPC call
+  const existingTx = await db
+    .prepare(
+      'SELECT id, parent_order_id, status FROM seller_crypto_transactions WHERE pay_currency = ? AND LOWER(tx_hash) = ? LIMIT 1'
+    )
+    .bind(network, txHash)
+    .first<{ id: string; parent_order_id?: string | null; status?: string }>()
+    .catch(() => null);
+  if (existingTx) {
+    if (
+      String(existingTx.parent_order_id || '') === parentOrderId &&
+      (existingTx.status === 'SUCCESS' || existingTx.status === 'PENDING_MANUAL_CODE')
+    ) {
+      return {
+        httpStatus: 200,
+        status: 'DUPLICATE_IDEMPOTENT',
+        code: 'X402_ALREADY_SETTLED',
+        txHash,
+        network,
+        message: 'Giao dịch x402 này đã được tất toán thành công cho đơn hàng hiện tại.',
+        matchedOrderIds: pendingOrders.map((o) => String(o.id)),
+      };
+    }
+    return {
+      httpStatus: 409,
+      status: 'REPLAY_BLOCKED',
+      code: 'X402_TX_REPLAY_DETECTED',
+      txHash,
+      network,
+      message: 'Mã giao dịch on-chain (tx_hash) đã được sử dụng cho đơn hàng khác — từ chối replay.',
+    };
+  }
+
+  const [receipt, latestBlockHex] = await Promise.all([
+    safeX402RpcCall(rpcUrl, 'eth_getTransactionReceipt', [txHash], fetchImpl),
+    safeX402RpcCall(rpcUrl, 'eth_blockNumber', [], fetchImpl),
+  ]);
+
+  if (!receipt || !receipt.blockNumber) {
+    return {
+      httpStatus: 202,
+      status: 'CONFIRMING_ONCHAIN',
+      code: 'CONFIRMING_ONCHAIN',
+      retryAfter: 3,
+      confirmations: 0,
+      requiredConfirmations: spec.minConfirmations,
+      txHash,
+      network,
+      message: 'Giao dịch chưa xuất hiện trên block — vui lòng kiểm tra lại sau 3 giây.',
+    };
+  }
+
+  if (String(receipt.status || '').toLowerCase() !== '0x1') {
+    return {
+      httpStatus: 400,
+      status: 'INVALID_TX',
+      code: 'X402_TX_REVERTED',
+      txHash,
+      network,
+      message: 'Giao dịch on-chain đã bị revert (status != 0x1).',
+    };
+  }
+
+  const txBlock = parseHexBigInt(receipt.blockNumber);
+  const latestBlock = parseHexBigInt(latestBlockHex);
+  const confirmations =
+    txBlock !== null && latestBlock !== null && latestBlock >= txBlock
+      ? Number(latestBlock - txBlock + 1n)
+      : 0;
+  if (confirmations < spec.minConfirmations) {
+    return {
+      httpStatus: 202,
+      status: 'CONFIRMING_ONCHAIN',
+      code: 'CONFIRMING_ONCHAIN',
+      retryAfter: 3,
+      confirmations,
+      requiredConfirmations: spec.minConfirmations,
+      txHash,
+      network,
+      message: `Đang chờ xác nhận finality (${confirmations}/${spec.minConfirmations} blocks).`,
+    };
+  }
+
+  const receivedRawUnits = extractErc20TransferAmountToWallet(receipt, spec.tokenContract, sellerWallet);
+  const expectedRawUnits = usdCentsToTokenRawUnits(expectedUsdCents, spec.decimals);
+  const paidUsdCents = tokenRawUnitsToUsdCents(receivedRawUnits, spec.decimals);
+  if (receivedRawUnits < expectedRawUnits) {
+    return {
+      httpStatus: 400,
+      status: 'UNDERPAID',
+      code: receivedRawUnits === 0n ? 'X402_WALLET_OR_TOKEN_MISMATCH' : 'X402_AMOUNT_INSUFFICIENT',
+      paidUsdCents,
+      expectedUsdCents,
+      txHash,
+      network,
+      message:
+        receivedRawUnits === 0n
+          ? `Không tìm thấy giao dịch chuyển ${spec.tokenSymbol} vào ví người bán ${sellerWallet}.`
+          : `Số tiền on-chain ($${(paidUsdCents / 100).toFixed(2)}) thấp hơn mức yêu cầu ($${(expectedUsdCents / 100).toFixed(2)}).`,
+    };
+  }
+
+  // Atomic replay lock inside db.batch() with entry/exit json('{"bad_invariant') guards (ISSUE-419)
+  const txId = `sx402_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const nowIso = new Date().toISOString();
+  const gatewayTransId = `${network}:${txHash}`;
+  const rawPayloadHash = await hashSecretSha256(`${network}:${txHash}:${parentOrderId}:${receivedRawUnits.toString()}`);
+
+  try {
+    await db.batch([
+      db
+        .prepare(`
+          SELECT CASE
+            WHEN NOT EXISTS (
+              SELECT 1 FROM seller_crypto_transactions
+              WHERE pay_currency = ? AND LOWER(tx_hash) = ?
+            )
+            AND EXISTS (
+              SELECT 1 FROM seller_orders
+              WHERE parent_order_id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
+            )
+            THEN 1
+            ELSE json('{"bad_x402_claim_invariant')
+          END
+        `)
+        .bind(network, txHash, parentOrderId),
+      db
+        .prepare(`
+          INSERT INTO seller_crypto_transactions (
+            id, order_id, parent_order_id, shop_id, buyer_member_id,
+            provider, amount_vnd, expected_usd_cents, paid_usd_cents,
+            pay_currency, pay_amount_crypto, tx_hash, gateway_trans_id,
+            gateway_fee_vnd, status, exception_code, raw_payload_hash, seller_resolution_note, created_at
+          ) VALUES (?, ?, ?, ?, ?, 'X402_DIRECT', ?, ?, ?, ?, ?, ?, ?, 0, 'PROCESSING', NULL, ?, ?, ?)
+        `)
+        .bind(
+          txId,
+          String(primaryOrder.id),
+          parentOrderId,
+          sellerId,
+          buyerId,
+          requiredAmountVnd,
+          expectedUsdCents,
+          paidUsdCents,
+          network,
+          formatTokenAmountFromUsdCents(paidUsdCents),
+          txHash,
+          gatewayTransId,
+          rawPayloadHash,
+          `X402_DIRECT ${network} finality (${confirmations} blocks)`,
+          nowIso
+        ),
+      db
+        .prepare(`
+          SELECT CASE
+            WHEN EXISTS (
+              SELECT 1 FROM seller_crypto_transactions
+              WHERE id = ? AND pay_currency = ? AND LOWER(tx_hash) = ?
+            )
+            THEN 1
+            ELSE json('{"bad_x402_claim_post_invariant')
+          END
+        `)
+        .bind(txId, network, txHash),
+    ]);
+  } catch (err: any) {
+    const errMsg = String(err?.message || err || '');
+    if (/(?:bad_.*invariant|malformed JSON|UNIQUE constraint failed)/i.test(errMsg)) {
+      return {
+        httpStatus: 409,
+        status: 'REPLAY_BLOCKED',
+        code: 'X402_TX_REPLAY_DETECTED',
+        txHash,
+        network,
+        message: 'Giao dịch on-chain đã được khóa hoặc đang được tất toán (chặn replay).',
+      };
+    }
+    throw err;
+  }
+
+  let outcome: Awaited<ReturnType<typeof settleDirectGatewayOrders>>;
+  try {
+    outcome = await settleDirectGatewayOrders({
+      db,
+      env,
+      sellerId,
+      paymentMethod: 'CRYPTO_DIRECT',
+      paymentChannel: 'DIRECT_CRYPTO',
+      gatewayTransId,
+      pendingOrders,
+      parentOrderId,
+      gatewayFeeVnd: 0,
+      actorTag: 'direct_x402_affiliate',
+      ctx: params.ctx,
+    });
+  } catch (err: any) {
+    const errMsg = String(err?.message || err || '');
+    if (/(?:bad_.*invariant|malformed JSON|UNIQUE constraint failed)/i.test(errMsg)) {
+      return {
+        httpStatus: 409,
+        status: 'REPLAY_BLOCKED',
+        code: 'X402_CONCURRENT_SETTLEMENT',
+        txHash,
+        network,
+        message: 'Đơn hàng đang được tất toán đồng thời bởi tiến trình khác.',
+      };
+    }
+    throw err;
+  }
+
+  const countedOrders = outcome.anyManualCode ? pendingOrders.length : outcome.settledCount;
+  const finalStatus = outcome.anyManualCode ? 'PENDING_MANUAL_CODE' : 'SUCCESS';
+  const note = outcome.anyManualCode
+    ? `X402_DIRECT (${network}) nhận đủ $${(paidUsdCents / 100).toFixed(2)} — chờ cấp mã thủ công.`
+    : `X402_DIRECT (${network}) thành công $${(paidUsdCents / 100).toFixed(2)} (${countedOrders} đơn, 0% phí trung gian).`;
+
+  await db
+    .batch([
+      db
+        .prepare(
+          'UPDATE seller_crypto_transactions SET status = ?, exception_code = ?, seller_resolution_note = ? WHERE id = ?'
+        )
+        .bind(finalStatus, outcome.anyManualCode ? 'PAID_WAITING_MANUAL_CODE' : null, note, txId),
+      db
+        .prepare(`
+          UPDATE seller_crypto_config
+          SET total_orders = total_orders + ?,
+              total_volume_vnd = total_volume_vnd + ?,
+              last_webhook_at = ?,
+              updated_at = ?
+          WHERE seller_id = ?
+        `)
+        .bind(countedOrders, requiredAmountVnd, nowIso, nowIso, sellerId),
+    ])
+    .catch(() => {});
+
+  for (const po of pendingOrders) {
+    await creditOrderSponsoredAttribution({ db, orderId: String(po.id) }).catch((err) =>
+      logSponsoredRoasSyncError(db, { operation: 'credit', source: 'x402_direct', orderId: String(po.id), parentOrderId }, err)
+    );
+  }
+
+  return {
+    httpStatus: 200,
+    status: outcome.anyManualCode ? 'PENDING_MANUAL_CODE' : 'COMPLETED',
+    confirmations,
+    requiredConfirmations: spec.minConfirmations,
+    paidUsdCents,
+    expectedUsdCents,
+    txHash,
+    network,
+    message: note,
+    matchedOrderIds: pendingOrders.map((o) => String(o.id)),
+    deliveredCodes: outcome.deliveredCodes,
+  };
 }

@@ -6193,7 +6193,8 @@
     "digital_service": "ПО, курсы и онлайн-услуги",
     "voucher_ticket": "Электронные ваучеры, билеты и подарочные карты",
     "entertainment": "Цифровые развлечения и карты пополнения",
-    "other": "Прочие товары разных категорий"
+    "other": "Прочие товары разных категорий",
+    "agent_consumables": "Ресурсы и кредиты для AI-агентов"
   },
   "userProfile": {
     "otpSentTitle": "Код OTP отправлен",
@@ -6732,7 +6733,12 @@
     "waitIpnHint": "Ожидание блокчейн-подтверждения — выдача за 0 сек.",
     "platformVoucherBlocked": "Crypto принимает только купоны магазина.",
     "fallbackLabel": "Или смените:",
-    "switchBtn": "Выбрать Crypto"
+    "switchBtn": "Выбрать Crypto",
+    "providerX402Direct": "X402_DIRECT (P2P Non-Custodial — 0% комиссии посредника)",
+    "x402NetworkLabel": "Сеть On-Chain X402_DIRECT",
+    "x402WalletLabel": "Адрес EVM-кошелька для выплат (0x...)",
+    "x402WalletPlaceholder": "0x1234... (Прямой кошелек магазина USDC/USDT)",
+    "x402DirectHint": "X402_DIRECT направляет on-chain платежи прямо на EVM-кошелек магазина без API Key/IPN Secret посредника и поддерживает HTTP 402 для AI-агентов."
   },
   "sellerAlipay": {
     "tabLabel": "Alipay",

@@ -1435,6 +1435,8 @@ CREATE TABLE seller_crypto_config (
       total_orders INTEGER NOT NULL DEFAULT 0,
       total_volume_vnd INTEGER NOT NULL DEFAULT 0,
       total_fee_vnd INTEGER NOT NULL DEFAULT 0,
+      x402_wallet_address TEXT DEFAULT NULL,
+      x402_network TEXT DEFAULT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
@@ -1481,6 +1483,7 @@ CREATE TABLE seller_crypto_transactions (
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       UNIQUE(provider, gateway_trans_id)
     );
+CREATE UNIQUE INDEX idx_sct_currency_tx_hash_unique ON seller_crypto_transactions(pay_currency, tx_hash) WHERE tx_hash IS NOT NULL;
 CREATE TABLE seller_deal_hunter_configs (
     seller_id TEXT PRIMARY KEY,
     enabled INTEGER NOT NULL DEFAULT 0,
@@ -2424,6 +2427,7 @@ CREATE TABLE user_ai_api_keys (
             daily_withdraw_limit INTEGER NOT NULL DEFAULT 1000000,
             daily_withdrawn_today INTEGER NOT NULL DEFAULT 0,
             max_devices INTEGER NOT NULL DEFAULT 3,
+            min_seller_trust_score INTEGER NOT NULL DEFAULT 0,
             is_active INTEGER NOT NULL DEFAULT 1,
             call_count INTEGER NOT NULL DEFAULT 0,
             expires_at TEXT,
@@ -2434,6 +2438,32 @@ CREATE TABLE user_ai_api_keys (
             created_at TEXT NOT NULL DEFAULT (datetime('now')),
             updated_at TEXT NOT NULL DEFAULT (datetime('now'))
           );
+CREATE TABLE member_passkeys (
+  id TEXT PRIMARY KEY,
+  member_id TEXT NOT NULL,
+  credential_id TEXT NOT NULL,
+  public_key_spki_b64 TEXT NOT NULL,
+  alg INTEGER NOT NULL DEFAULT -7,
+  sign_count INTEGER NOT NULL DEFAULT 0,
+  transports_json TEXT NOT NULL DEFAULT '[]',
+  label TEXT NOT NULL DEFAULT 'Passkey',
+  last_used_at TEXT DEFAULT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE UNIQUE INDEX idx_member_passkeys_cred_unique ON member_passkeys(credential_id);
+CREATE INDEX idx_member_passkeys_member ON member_passkeys(member_id, created_at DESC);
+CREATE TABLE webauthn_challenges (
+  id TEXT PRIMARY KEY,
+  challenge TEXT NOT NULL,
+  member_id TEXT DEFAULT NULL,
+  flow TEXT NOT NULL,
+  rp_id TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used_at TEXT DEFAULT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE UNIQUE INDEX idx_webauthn_challenges_value ON webauthn_challenges(challenge);
+CREATE INDEX idx_webauthn_challenges_expires ON webauthn_challenges(expires_at);
 CREATE TABLE user_ai_api_security_alerts (
             id TEXT PRIMARY KEY,
             key_id TEXT NOT NULL,

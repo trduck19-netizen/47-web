@@ -69,7 +69,8 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
       .prepare(`
         SELECT id, member_id, name, key_prefix, scopes, wallet_permissions,
                daily_spend_limit, daily_spent_today, daily_spent_date, daily_withdraw_limit, daily_withdrawn_today,
-               max_devices, is_active, call_count, expires_at, revoked_at,
+               max_devices, COALESCE(min_seller_trust_score, 0) AS min_seller_trust_score,
+               is_active, call_count, expires_at, revoked_at,
                last_used_at, last_used_endpoint, last_used_ip, created_at, updated_at
         FROM user_ai_api_keys
         WHERE member_id = ?
@@ -112,6 +113,7 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
           daily_withdraw_limit: k.daily_withdraw_limit,
           daily_withdrawn_today: k.daily_withdrawn_today || 0,
           max_devices: k.max_devices,
+          min_seller_trust_score: Math.max(0, Math.min(100, Number(k.min_seller_trust_score || 0))),
           connected_devices: devCountRes?.count || 0,
           unacknowledged_alerts: alertCountRes?.count || 0,
           is_active: Boolean(k.is_active),
@@ -230,6 +232,10 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
 
     // Giới hạn số thiết bị / kết nối (Nhóm 4): mặc định 3, tối thiểu 1
     const maxDevices = Math.max(1, parseInt(body.max_devices, 10) || 3);
+    const minSellerTrustScore =
+      body.min_seller_trust_score !== undefined
+        ? Math.max(0, Math.min(100, Math.floor(Number(body.min_seller_trust_score) || 0)))
+        : 0;
 
     // Sinh khóa ngẫu nhiên
     const { rawKey, keyPrefix, keyHash } = await generateUserAiApiKey(memberId);
@@ -242,11 +248,11 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
         INSERT INTO user_ai_api_keys (
           id, member_id, name, key_hash, key_prefix, scopes, wallet_permissions,
           daily_spend_limit, daily_spent_today, daily_spent_date, daily_withdraw_limit, daily_withdrawn_today,
-          max_devices, is_active, call_count, expires_at, revoked_at, created_at, updated_at
+          max_devices, min_seller_trust_score, is_active, call_count, expires_at, revoked_at, created_at, updated_at
         ) VALUES (
           ?, ?, ?, ?, ?, ?, ?,
           ?, 0, '', ?, 0,
-          ?, 1, 0, ?, NULL, ?, ?
+          ?, ?, 1, 0, ?, NULL, ?, ?
         )
       `)
       .bind(
@@ -260,6 +266,7 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
         dailySpendLimit,
         dailyWithdrawLimit,
         maxDevices,
+        minSellerTrustScore,
         expiresAt,
         nowIso,
         nowIso
@@ -280,6 +287,7 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
           daily_spend_limit: dailySpendLimit,
           daily_withdraw_limit: dailyWithdrawLimit,
           max_devices: maxDevices,
+          min_seller_trust_score: minSellerTrustScore,
           expires_at: expiresAt,
           created_at: nowIso,
         },

@@ -23,6 +23,7 @@ export const INDUSTRY_PRESETS: Record<string, IndustryPreset> = {
     categories: [
       { id: 'all', label: 'Tất Cả Sản Phẩm', icon: '🛍️', description: 'Toàn bộ sản phẩm số trên sàn Universal Mall', isSystem: true },
       { id: 'software_ai', label: 'Phần Mềm & AI', icon: '🤖', description: 'ChatGPT Plus, Claude, Canva Pro, công cụ AI & SaaS', matchKeywords: ['ai', 'chatgpt', 'claude', 'canva', 'saas', 'phần mềm', 'software', 'copilot', 'midjourney', 'adobe', 'software_ai'] },
+      { id: 'agent_consumables', label: 'Tài Nguyên AI Agent', icon: '⚡', description: 'API credits, token thuê giờ, proxy & tài nguyên tiêu hao cho AI Agent', matchKeywords: ['agent', 'mcp', 'x402', 'api credit', 'proxy', 'compute', 'sandbox', 'agent_consumables'] },
       { id: 'accounts_keys', label: 'Tài Khoản & Key', icon: '🔑', description: 'Key Windows, Office 365, VPN, tài khoản nâng cấp chính chủ', matchKeywords: ['key', 'license', 'windows', 'office', 'vpn', 'tài khoản', 'account', 'premium', 'bản quyền', 'icloud', 'accounts_keys'] },
       { id: 'evouchers', label: 'Thẻ Quà & Voucher', icon: '🎟️', description: 'E-voucher, thẻ quà tặng Steam, Apple, Grab & mã ưu đãi', matchKeywords: ['voucher', 'e-voucher', 'gift card', 'giftcard', 'thẻ quà', 'vé', 'ticket', 'steam', 'apple', 'evouchers', 'voucher_ticket'] },
       { id: 'services', label: 'Khóa Học & Dịch Vụ', icon: '🎓', description: 'Khóa học online, tài khoản VIP, thiết kế, marketing', matchKeywords: ['khóa học', 'canva', 'office', 'chatgpt', 'vpn', 'dịch vụ', 'vip', 'tài khoản', 'digital_service'] },

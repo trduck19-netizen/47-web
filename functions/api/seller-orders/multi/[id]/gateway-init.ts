@@ -161,7 +161,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const body = (await request.json().catch(() => ({}))) as any;
     const rawGateway = String(body.gateway || 'MOMO').toUpperCase().trim();
-    const gateway = rawGateway === 'QR_SEPAY' ? 'SEPAY_QR' : rawGateway;
+    const isX402Requested =
+      rawGateway === 'X402_DIRECT' ||
+      rawGateway === 'X402' ||
+      String(request.headers.get('X-Payment-Protocol') || '').toLowerCase() === 'x402';
+    const gateway = rawGateway === 'QR_SEPAY' ? 'SEPAY_QR' : isX402Requested ? 'CRYPTO' : rawGateway;
     const targetSellerId = String(body.seller_id || '').trim();
     const requestedPayCurrency = typeof body.pay_currency === 'string' ? body.pay_currency.toUpperCase().trim() : '';
 
@@ -457,9 +461,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       cryptoProvider = normalizeCryptoProvider(cryptoCfg.provider);
       const acceptedList = parseAcceptedCurrencies(cryptoCfg.accepted_currencies);
       chosenPayCurrency =
-        requestedPayCurrency && /^[A-Z0-9_-]{2,20}$/.test(requestedPayCurrency)
-          ? requestedPayCurrency
-          : acceptedList[0] || 'USDTTRC20';
+        cryptoProvider === 'X402_DIRECT' && cryptoCfg.x402_network
+          ? String(cryptoCfg.x402_network).toUpperCase()
+          : requestedPayCurrency && /^[A-Z0-9_-]{2,20}$/.test(requestedPayCurrency)
+            ? requestedPayCurrency
+            : acceptedList[0] || 'USDTTRC20';
       cryptoFxConv = convertVndToMinorUnits(totalAmountVnd, 'USD', fxRates);
       const minUsd = getCryptoMinOrderUsd(cryptoCfg);
       const minUsdCents = Math.round(minUsd * 100);
@@ -990,13 +996,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         .run()
         .catch(() => {});
 
+      const use402Response = isX402Requested && cryptoProvider === 'X402_DIRECT';
       return new Response(
         JSON.stringify({
           success: true,
           reused: false,
-          gateway: 'CRYPTO',
+          gateway: use402Response ? 'X402_DIRECT' : 'CRYPTO',
           provider: cryptoProvider,
           seller_id: sellerId,
+          gateway_payee_seller_id: sellerId,
           order_ref: groupRef,
           parent_order_id: parentOrder.id,
           pay_url: session.payUrl,
@@ -1005,6 +1013,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           pay_address: session.payAddress || null,
           pay_amount_crypto: session.payAmountCrypto || null,
           pay_currency: session.payCurrency || chosenPayCurrency,
+          x402: session.x402Challenge || null,
           amount_vnd: totalAmountVnd,
           amount_foreign: cryptoFxConv!.amountMajor,
           amount_minor: cryptoFxConv!.amountMinor,
@@ -1014,7 +1023,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           expires_at: sessionExpiresIso,
           fallback_methods: fallbackMethods,
         }),
-        { status: 200, headers: CORS_HEADERS }
+        {
+          status: use402Response ? 402 : 200,
+          headers: use402Response
+            ? {
+                ...CORS_HEADERS,
+                'X-Payment-Required': 'x402',
+                'X-Payment-Network': String(session.payCurrency || chosenPayCurrency),
+              }
+            : CORS_HEADERS,
+        }
       );
     }
 

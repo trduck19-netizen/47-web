@@ -938,6 +938,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     if (selectedCategory !== 'all') {
       const DEFAULT_CAT_KEYWORDS: Record<string, string[]> = {
         software_ai: ['ai', 'chatgpt', 'claude', 'canva', 'saas', 'phần mềm', 'software', 'copilot', 'midjourney', 'adobe', 'software_ai'],
+        agent_consumables: ['agent', 'mcp', 'x402', 'api credit', 'proxy', 'compute', 'sandbox', 'agent_consumables'],
         accounts_keys: ['key', 'license', 'windows', 'office', 'vpn', 'tài khoản', 'account', 'premium', 'bản quyền', 'icloud', 'accounts_keys'],
         evouchers: ['voucher', 'e-voucher', 'gift card', 'giftcard', 'thẻ quà', 'vé', 'ticket', 'steam', 'apple', 'cgv', 'grab', 'evouchers', 'voucher_ticket'],
         fashion: ['áo', 'quần', 'váy', 'giày', 'túi', 'polo', 'hoodie', 'thời trang', 'phụ kiện'],
@@ -2094,6 +2095,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         const CATEGORY_EMOJI_FALLBACK: Record<string, string> = {
           all: '🛍️',
           software_ai: '🤖',
+          agent_consumables: '⚡',
           accounts_keys: '🔑',
           evouchers: '🎫',
           services: '⚡',

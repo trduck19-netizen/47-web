@@ -170,10 +170,14 @@ export async function onRequestPut(context: {
       }
     }
 
-    // Giới hạn thiết bị
+    // Giới hạn thiết bị & ngưỡng tín nhiệm người bán tối thiểu (Chặng 3.2)
     let newMaxDevices = current.max_devices;
     if (body.max_devices !== undefined) {
       newMaxDevices = Math.max(1, parseInt(body.max_devices, 10) || 3);
+    }
+    let newMinSellerTrustScore = Math.max(0, Math.min(100, Number(current.min_seller_trust_score || 0)));
+    if (body.min_seller_trust_score !== undefined) {
+      newMinSellerTrustScore = Math.max(0, Math.min(100, Math.floor(Number(body.min_seller_trust_score) || 0)));
     }
 
     // Scopes (12 quyền phi-thanh-toán)
@@ -274,7 +278,7 @@ export async function onRequestPut(context: {
     const updateStmt = env.DB
       .prepare(`
         UPDATE user_ai_api_keys
-        SET name = ?, expires_at = ?, max_devices = ?, scopes = ?, wallet_permissions = ?,
+        SET name = ?, expires_at = ?, max_devices = ?, min_seller_trust_score = ?, scopes = ?, wallet_permissions = ?,
             daily_spend_limit = ?, daily_withdraw_limit = ?, updated_at = datetime('now')
         WHERE id = ? AND member_id = ?
       `)
@@ -282,6 +286,7 @@ export async function onRequestPut(context: {
         newName,
         newExpiresAt,
         newMaxDevices,
+        newMinSellerTrustScore,
         newScopes,
         newWalletPermsStr,
         newDailySpendLimit,
@@ -332,6 +337,7 @@ export async function onRequestPut(context: {
         wallet_permissions: nextWallet,
         daily_spend_limit: newDailySpendLimit,
         daily_withdraw_limit: newDailyWithdrawLimit,
+        min_seller_trust_score: newMinSellerTrustScore,
       }),
       { headers: CORS_HEADERS }
     );

@@ -6193,7 +6193,8 @@
     "digital_service": "软件、课程与在线服务",
     "voucher_ticket": "电子券、活动门票与礼品卡",
     "entertainment": "数字娱乐与充值卡",
-    "other": "其他多品类商品"
+    "other": "其他多品类商品",
+    "agent_consumables": "AI 智能体耗材与额度"
   },
   "userProfile": {
     "otpSentTitle": "OTP 验证码已发送",
@@ -6732,7 +6733,12 @@
     "waitIpnHint": "等待链上确认 — 到账后 0 秒自动发码。",
     "platformVoucherBlocked": "Crypto 仅支持店铺券（不可用平台券）。",
     "fallbackLabel": "或切换：",
-    "switchBtn": "改用 Crypto"
+    "switchBtn": "改用 Crypto",
+    "providerX402Direct": "X402_DIRECT（点对点非托管 — 0% 中介费）",
+    "x402NetworkLabel": "X402_DIRECT 链上网络",
+    "x402WalletLabel": "EVM 收款钱包地址 (0x...)",
+    "x402WalletPlaceholder": "0x1234...（店铺直收 USDC/USDT 钱包）",
+    "x402DirectHint": "X402_DIRECT 直接将链上资金打入店铺 EVM 钱包，无需第三方 API Key/IPN Secret，原生支持 HTTP 402 AI 智能体支付。"
   },
   "sellerAlipay": {
     "tabLabel": "支付宝",

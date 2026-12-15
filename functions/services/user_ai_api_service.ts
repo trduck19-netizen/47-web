@@ -15,6 +15,7 @@ export interface UserAiApiKeyRecord {
   daily_withdraw_limit: number;
   daily_withdrawn_today: number;
   max_devices: number;
+  min_seller_trust_score?: number;
   is_active: number;
   call_count: number;
   expires_at: string | null;
@@ -170,6 +171,7 @@ export function resolveUserAiEndpointPolicy(pathname: string, method: string): U
     { re: /^\/api\/auth\/change-password(\/|$)/, reason: 'Đổi mật khẩu bắt buộc thực hiện trực tiếp trên phiên Web.' },
     { re: /^\/api\/auth\/change-email(\/|$)/, reason: 'Đổi email bắt buộc thực hiện trực tiếp trên phiên Web.' },
     { re: /^\/api\/auth\/verify-email(\/|$)/, reason: 'Xác minh email bắt buộc thực hiện trực tiếp trên phiên Web.' },
+    { re: /^\/api\/auth\/passkey(\/|$)/, reason: 'Quản lý và đăng nhập Passkey WebAuthn bắt buộc thực hiện trực tiếp trên phiên Web.' },
     { re: /^\/api\/seller\/api-keys(\/|$)/, reason: 'Quản lý khóa API gian hàng (wcg_sk_*) bắt buộc dùng phiên Web.' },
     { re: /^\/api\/seller\/apps(\/|$)/, reason: 'Quản lý ứng dụng bên thứ 3 gian hàng bắt buộc dùng phiên Web.' },
     { re: /^\/api\/seller\/subaccounts(\/|$)/, reason: 'Quản lý tài khoản phụ gian hàng bắt buộc dùng phiên Web.' },

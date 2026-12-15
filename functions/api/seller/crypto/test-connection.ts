@@ -3,6 +3,7 @@ import { SellerGatewayConfigError } from '../../../services/seller_gateway_share
 import {
   SellerCryptoConfigRow,
   ensureSellerCryptoSchema,
+  normalizeCryptoProvider,
   testCryptoConnection,
 } from '../../../services/seller_crypto_service';
 
@@ -55,9 +56,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .bind(sellerId)
       .first<SellerCryptoConfigRow>();
 
-    if (!cfg || !cfg.api_key_encrypted) {
+    const isX402 = cfg && normalizeCryptoProvider(cfg.provider) === 'X402_DIRECT';
+    if (!cfg || (!isX402 && !cfg.api_key_encrypted) || (isX402 && (!cfg.x402_wallet_address || !cfg.x402_network))) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vui lòng lưu API Key Crypto trước khi kiểm tra kết nối.' }),
+        JSON.stringify({
+          success: false,
+          error: isX402
+            ? 'Vui lòng lưu ví EVM và mạng X402_DIRECT trước khi kiểm tra kết nối.'
+            : 'Vui lòng lưu API Key Crypto trước khi kiểm tra kết nối.',
+        }),
         { status: 400, headers: CORS_HEADERS }
       );
     }

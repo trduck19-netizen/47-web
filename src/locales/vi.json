@@ -6193,7 +6193,8 @@
     "digital_service": "Phần Mềm, Khóa Học & Dịch Vụ Online",
     "voucher_ticket": "E-Voucher, Vé Sự Kiện & Thẻ Quà Tặng",
     "entertainment": "Giải Trí Số & Thẻ Nạp Đa Năng",
-    "other": "Ngành Hàng Đa Dạng Khác"
+    "other": "Ngành Hàng Đa Dạng Khác",
+    "agent_consumables": "Tài Nguyên & Tiện Ích Cho AI Agent"
   },
   "userProfile": {
     "otpSentTitle": "Đã gửi mã OTP",
@@ -6732,7 +6733,12 @@
     "waitIpnHint": "Đang chờ xác nhận blockchain — giao mã tức thì 0 giây.",
     "platformVoucherBlocked": "Crypto chỉ áp dụng Mã Shop (không dùng Mã Sàn).",
     "fallbackLabel": "Hoặc đổi cổng:",
-    "switchBtn": "Đổi sang Crypto"
+    "switchBtn": "Đổi sang Crypto",
+    "providerX402Direct": "X402_DIRECT (P2P Non-Custodial — 0% phí trung gian)",
+    "x402NetworkLabel": "Mạng On-Chain X402_DIRECT",
+    "x402WalletLabel": "Địa Chỉ Ví EVM Nhận Tiền (0x...)",
+    "x402WalletPlaceholder": "0x1234... (Ví nhận USDC/USDT trực tiếp của Shop)",
+    "x402DirectHint": "Chế độ X402_DIRECT nhận tiền thẳng về ví EVM của gian hàng không cần API Key/IPN Secret trung gian và tương thích chuẩn HTTP 402 cho AI Agent."
   },
   "sellerAlipay": {
     "tabLabel": "Alipay",

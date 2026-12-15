@@ -12,7 +12,9 @@ import {
   ensureSellerCryptoSchema,
   evaluateSellerCryptoEligibility,
   getCryptoMinOrderUsd,
+  isValidEvmWalletAddress,
   normalizeCryptoProvider,
+  normalizeX402Network,
   parseAcceptedCurrencies,
   validateCryptoSpkiPublicKey,
 } from '../../../services/seller_crypto_service';
@@ -56,6 +58,8 @@ function serializeCryptoConfig(
     has_api_key: Boolean(cfg?.api_key_encrypted),
     has_ipn_secret: Boolean(cfg?.ipn_secret_encrypted),
     has_public_key: Boolean(cfg?.public_key_encrypted),
+    x402_wallet_address: cfg?.x402_wallet_address || null,
+    x402_network: normalizeX402Network(cfg?.x402_network),
     accepted_currencies: parseAcceptedCurrencies(cfg?.accepted_currencies),
     settlement_currency: cfg?.settlement_currency || 'USD',
     min_order_usd: getCryptoMinOrderUsd(cfg),
@@ -286,11 +290,59 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     let ipnSecretPrefix = switchedProvider ? null : existing?.ipn_secret_prefix || null;
     let publicKeyEncrypted = switchedProvider ? null : existing?.public_key_encrypted || null;
     let publicKeyPrefix = switchedProvider ? null : existing?.public_key_prefix || null;
+    let x402WalletAddress: string | null =
+      provider === 'X402_DIRECT'
+        ? body.x402_wallet_address !== undefined
+          ? String(body.x402_wallet_address || '').trim() || null
+          : existing?.x402_wallet_address || null
+        : null;
+    let x402Network: string | null =
+      provider === 'X402_DIRECT'
+        ? body.x402_network !== undefined
+          ? normalizeX402Network(body.x402_network)
+          : normalizeX402Network(existing?.x402_network)
+        : null;
     let credentialsChanged = switchedProvider;
 
-    const rawApiKey = typeof body.api_key === 'string' ? body.api_key.trim() : '';
-    const rawIpnSecret = typeof body.ipn_secret === 'string' ? body.ipn_secret.trim() : '';
-    const rawPublicKey = typeof body.public_key === 'string' ? body.public_key.trim() : '';
+    if (provider === 'X402_DIRECT') {
+      // Xóa sạch secret của provider cũ khi chuyển sang X402_DIRECT (ISSUE-426)
+      apiKeyEncrypted = null;
+      apiKeyPrefix = null;
+      ipnSecretEncrypted = null;
+      ipnSecretPrefix = null;
+      publicKeyEncrypted = null;
+      publicKeyPrefix = null;
+      if (x402WalletAddress && !isValidEvmWalletAddress(x402WalletAddress)) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'INVALID_X402_WALLET',
+            error: 'Địa chỉ ví EVM X402_DIRECT không hợp lệ (yêu cầu dạng 0x + 40 ký tự hex).',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      if (body.x402_network !== undefined && body.x402_network !== '' && !x402Network) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'INVALID_X402_NETWORK',
+            error: 'Mạng X402_DIRECT chỉ hỗ trợ BASE_USDC, ARB_USDC hoặc BSC_USDT.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      if (
+        x402WalletAddress !== (existing?.x402_wallet_address || null) ||
+        x402Network !== normalizeX402Network(existing?.x402_network)
+      ) {
+        credentialsChanged = true;
+      }
+    }
+
+    const rawApiKey = provider === 'X402_DIRECT' ? '' : typeof body.api_key === 'string' ? body.api_key.trim() : '';
+    const rawIpnSecret = provider === 'X402_DIRECT' ? '' : typeof body.ipn_secret === 'string' ? body.ipn_secret.trim() : '';
+    const rawPublicKey = provider === 'X402_DIRECT' ? '' : typeof body.public_key === 'string' ? body.public_key.trim() : '';
 
     if (rawApiKey) {
       if (rawApiKey.length < 6) {
@@ -324,33 +376,50 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     }
 
     if (isActive) {
-      if (!apiKeyEncrypted) {
-        return new Response(
-          JSON.stringify({ success: false, error: 'Vui lòng nhập API Key trước khi bật cổng Crypto.' }),
-          { status: 400, headers: CORS_HEADERS }
-        );
-      }
-      if (provider === 'NOWPAYMENTS' && !ipnSecretEncrypted) {
-        return new Response(
-          JSON.stringify({ success: false, error: 'NOWPayments yêu cầu IPN Secret Key trước khi kích hoạt.' }),
-          { status: 400, headers: CORS_HEADERS }
-        );
-      }
-      if (provider === 'BINANCE_PAY' && (!ipnSecretEncrypted || !publicKeyEncrypted)) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: 'Binance Pay yêu cầu đầy đủ API Key, API Secret và Binance Public Key (SPKI PEM).',
-          }),
-          { status: 400, headers: CORS_HEADERS }
-        );
+      if (provider === 'X402_DIRECT') {
+        if (!x402WalletAddress || !isValidEvmWalletAddress(x402WalletAddress) || !x402Network) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'X402_INCOMPLETE_CONFIG',
+              error: 'Vui lòng nhập ví EVM (0x...) và chọn mạng BASE_USDC / ARB_USDC / BSC_USDT trước khi bật X402_DIRECT.',
+            }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
+      } else {
+        if (!apiKeyEncrypted) {
+          return new Response(
+            JSON.stringify({ success: false, error: 'Vui lòng nhập API Key trước khi bật cổng Crypto.' }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
+        if (provider === 'NOWPAYMENTS' && !ipnSecretEncrypted) {
+          return new Response(
+            JSON.stringify({ success: false, error: 'NOWPayments yêu cầu IPN Secret Key trước khi kích hoạt.' }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
+        if (provider === 'BINANCE_PAY' && (!ipnSecretEncrypted || !publicKeyEncrypted)) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: 'Binance Pay yêu cầu đầy đủ API Key, API Secret và Binance Public Key (SPKI PEM).',
+            }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
       }
     }
 
     const connectionVerified =
-      credentialsChanged || (existing && provider !== normalizeCryptoProvider(existing.provider))
-        ? 0
-        : Number(existing?.connection_verified || 0);
+      provider === 'X402_DIRECT'
+        ? x402WalletAddress && x402Network
+          ? 1
+          : 0
+        : credentialsChanged || (existing && provider !== normalizeCryptoProvider(existing.provider))
+          ? 0
+          : Number(existing?.connection_verified || 0);
 
     await env.DB.prepare(`
       INSERT INTO seller_crypto_config (
@@ -361,8 +430,9 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         accepted_currencies, settlement_currency,
         min_order_usd, underpaid_tolerance_pct,
         environment, is_active, connection_verified,
+        x402_wallet_address, x402_network,
         created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(seller_id) DO UPDATE SET
         provider = excluded.provider,
         merchant_id = excluded.merchant_id,
@@ -379,6 +449,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         environment = excluded.environment,
         is_active = excluded.is_active,
         connection_verified = ?,
+        x402_wallet_address = excluded.x402_wallet_address,
+        x402_network = excluded.x402_network,
         updated_at = excluded.updated_at
     `)
       .bind(
@@ -399,6 +471,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         environment,
         isActive ? 1 : 0,
         connectionVerified,
+        x402WalletAddress,
+        x402Network,
         nowIso,
         nowIso,
         connectionVerified
@@ -406,10 +480,12 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       .run();
 
     const hasValidCreds =
-      Boolean(apiKeyEncrypted) &&
-      (provider === 'OXAPAY' ||
-        (provider === 'NOWPAYMENTS' && Boolean(ipnSecretEncrypted)) ||
-        (provider === 'BINANCE_PAY' && Boolean(ipnSecretEncrypted && publicKeyEncrypted)));
+      provider === 'X402_DIRECT'
+        ? Boolean(x402WalletAddress && x402Network)
+        : Boolean(apiKeyEncrypted) &&
+          (provider === 'OXAPAY' ||
+            (provider === 'NOWPAYMENTS' && Boolean(ipnSecretEncrypted)) ||
+            (provider === 'BINANCE_PAY' && Boolean(ipnSecretEncrypted && publicKeyEncrypted)));
     if (isActive || hasValidCreds) {
       await activateDormantSellerClockIfNeeded(env.DB, sellerId, 'payment_setup').catch(() => {});
     }
