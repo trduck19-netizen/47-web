@@ -345,10 +345,10 @@ async function upsertSellerEntity(env: Env, sellerId: string, body: any, isUpdat
   if (body?.linked_internal_product_id) {
     const candidatePid = String(body.linked_internal_product_id).trim();
     const ownProd = await env.DB.prepare(
-      'SELECT id FROM seller_products WHERE id = ? AND seller_id = ? AND deleted_at IS NULL LIMIT 1'
+      'SELECT id, fulfillment_mode FROM seller_products WHERE id = ? AND seller_id = ? AND deleted_at IS NULL LIMIT 1'
     )
       .bind(candidatePid, sellerId)
-      .first<{ id: string }>();
+      .first<{ id: string; fulfillment_mode?: string }>();
     if (!ownProd) {
       return new Response(
         JSON.stringify({
@@ -357,6 +357,16 @@ async function upsertSellerEntity(env: Env, sellerId: string, body: any, isUpdat
           error: 'Sản phẩm nội sàn liên kết phải thuộc chính gian hàng của bạn.',
         }),
         { status: 403, headers: HEADERS }
+      );
+    }
+    if (String(ownProd.fulfillment_mode || '').toUpperCase() === 'EXTERNAL_LINK') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'EXTERNAL_LINK_DEAL_FORBIDDEN',
+          error: 'Không thể gắn sản phẩm liên kết sàn ngoài (EXTERNAL_LINK) vào Kho Săn Giá.',
+        }),
+        { status: 400, headers: HEADERS }
       );
     }
     linkedInternalProductId = ownProd.id;

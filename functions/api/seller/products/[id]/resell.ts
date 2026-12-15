@@ -49,6 +49,22 @@ export async function onRequestPut(context: { request: Request; params: any; env
       return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền chỉnh sửa sản phẩm này.' }), { status: 403, headers: CORS_HEADERS });
     }
 
+    const extModeRow = await env.DB
+      .prepare('SELECT fulfillment_mode FROM seller_products WHERE id = ? AND deleted_at IS NULL LIMIT 1')
+      .bind(productId)
+      .first<{ fulfillment_mode?: string }>()
+      .catch(() => null);
+    if (String(extModeRow?.fulfillment_mode || '').toUpperCase() === 'EXTERNAL_LINK') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: 'Sản phẩm liên kết sàn ngoài không được phép mở bán lại liên shop (Resell).',
+          code: 'EXTERNAL_LINK_RESELL_FORBIDDEN',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
     // CHẶN GÁN LẠI TẦNG 2 (Single-tier guard):
     // Sản phẩm đã là listing gán từ shop khác thì tuyệt đối không được phép mở bán lại
     if (existing.is_affiliate === 1 || existing.origin_product_id) {

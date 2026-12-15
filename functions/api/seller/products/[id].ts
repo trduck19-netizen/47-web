@@ -17,6 +17,7 @@ import {
   recordLayer1ProductPassForActiveShop,
   runDeterministicProductRules,
 } from '../../../services/gemini_ai_service';
+import { validateAndClassifyExternalUrl } from '../../../services/external_link_service';
 import {
   MAX_PRODUCT_IMAGES,
   getSellerIndustryById,
@@ -98,6 +99,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         success: true,
         product: {
           ...product,
+          external_url: product.external_url ?? null,
+          external_platform: product.external_platform ?? null,
+          external_domain: product.external_domain ?? null,
+          outbound_click_count: Number(product.outbound_click_count || 0),
           images: images.length > 0 ? images.slice(0, 10) : product.cover_url ? [product.cover_url] : [],
           specs: parseSafeJsonArray(product.specs_json),
           variants: parseSafeJsonArray(product.variants_json),
@@ -257,23 +262,90 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     }
 
     const nowIso = new Date().toISOString();
-    const resolvedProductType = body.product_type
-      ? String(body.product_type).toLowerCase() === 'physical'
-        ? 'physical'
-        : 'digital'
-      : product.product_type || 'digital';
-    const resolvedFulfillmentMode =
-      resolvedProductType === 'physical'
+    const rawFulfillment = body.fulfillment_mode !== undefined ? String(body.fulfillment_mode).toUpperCase().trim() : '';
+    const rawDeliveryType = body.delivery_type !== undefined ? String(body.delivery_type).toUpperCase().trim() : '';
+    const rawDeliveryMode = body.delivery_mode !== undefined ? String(body.delivery_mode).toUpperCase().trim() : '';
+    const requestedExternal =
+      rawFulfillment === 'EXTERNAL_LINK' ||
+      rawDeliveryType === 'EXTERNAL' ||
+      rawDeliveryMode === 'EXTERNAL_LINK';
+    const explicitNonExternalMode =
+      (rawFulfillment !== '' && rawFulfillment !== 'EXTERNAL_LINK') ||
+      (body.product_type !== undefined && String(body.product_type).toLowerCase() === 'physical');
+    const keepExistingExternal =
+      !explicitNonExternalMode &&
+      rawFulfillment === '' &&
+      String(product.fulfillment_mode || '').toUpperCase() === 'EXTERNAL_LINK';
+    const isExternalLink = requestedExternal || keepExistingExternal;
+
+    const resolvedProductType = isExternalLink
+      ? 'digital'
+      : body.product_type
+        ? String(body.product_type).toLowerCase() === 'physical'
+          ? 'physical'
+          : 'digital'
+        : product.product_type || 'digital';
+    const resolvedFulfillmentMode = isExternalLink
+      ? 'EXTERNAL_LINK'
+      : resolvedProductType === 'physical'
         ? 'SHIPPING'
-        : body.fulfillment_mode
-          ? String(body.fulfillment_mode).toUpperCase()
-          : product.fulfillment_mode || 'AUTO_VAULT';
+        : rawFulfillment
+          ? rawFulfillment
+          : String(product.fulfillment_mode || '').toUpperCase() === 'EXTERNAL_LINK'
+            ? 'AUTO_VAULT'
+            : product.fulfillment_mode || 'AUTO_VAULT';
+
+    let nextExternalUrl: string | null = null;
+    let nextExternalPlatform: string | null = null;
+    let nextExternalDomain: string | null = null;
+    let nextResellEnabled: number = Number(product.resell_enabled || 0);
+
+    if (resolvedFulfillmentMode === 'EXTERNAL_LINK') {
+      const sellerStatusUpper = String(product.seller_status || '').toUpperCase().trim();
+      const wasExternal = String(product.fulfillment_mode || '').toUpperCase() === 'EXTERNAL_LINK';
+      if (!wasExternal && (sellerStatusUpper === 'TRIAL' || sellerStatusUpper === 'DORMANT')) {
+        const extCountRow = await env.DB
+          .prepare("SELECT COUNT(*) as c FROM seller_products WHERE seller_id = ? AND UPPER(COALESCE(fulfillment_mode, '')) = 'EXTERNAL_LINK' AND id != ? AND deleted_at IS NULL")
+          .bind(sellerId, productId)
+          .first<{ c: number }>();
+        if (Number(extCountRow?.c || 0) >= 5) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'EXTERNAL_LINK_TRIAL_LIMIT_REACHED',
+              error: 'Gian hàng dùng thử chỉ được đăng tối đa 5 sản phẩm liên kết sàn ngoài.',
+            }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
+      }
+      const extValidation = await validateAndClassifyExternalUrl({
+        rawUrl: String(body.external_url !== undefined ? body.external_url : product.external_url || ''),
+        db: env.DB,
+        env,
+        sellerId,
+        actorName: storeAuth.seller?.name || null,
+      });
+      if (!extValidation.ok) {
+        return new Response(
+          JSON.stringify({ success: false, code: extValidation.code, error: extValidation.error }),
+          { status: extValidation.status, headers: CORS_HEADERS }
+        );
+      }
+      nextExternalUrl = extValidation.externalUrl;
+      nextExternalPlatform = extValidation.externalPlatform;
+      nextExternalDomain = extValidation.externalDomain;
+      nextResellEnabled = 0;
+      if (nextExternalPlatform === 'OTHER_EXTERNAL' || sellerStatusUpper !== 'ACTIVE') {
+        newStatus = 'PENDING_REVIEW';
+      }
+    }
 
     const parsedWeight = body.weight_grams !== undefined ? parseInt(body.weight_grams, 10) : undefined;
     const cleanWarehouse = body.warehouse_address !== undefined ? String(body.warehouse_address).trim() : undefined;
 
-    let parsedStockQty: number | undefined = undefined;
-    if (body.stock_quantity !== undefined && body.stock_quantity !== null && body.stock_quantity !== '') {
+    let parsedStockQty: number | undefined = resolvedFulfillmentMode === 'EXTERNAL_LINK' ? 0 : undefined;
+    if (resolvedFulfillmentMode !== 'EXTERNAL_LINK' && body.stock_quantity !== undefined && body.stock_quantity !== null && body.stock_quantity !== '') {
       const numStock = Number(body.stock_quantity);
       if (!Number.isFinite(numStock) || !Number.isInteger(numStock) || numStock < 0) {
         return new Response(
@@ -332,6 +404,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       description: effectiveDescription,
       priceCore: newPrice,
       productType: resolvedProductType,
+      fulfillmentMode: resolvedFulfillmentMode,
+      externalPlatform: nextExternalPlatform,
     });
     const editScamMatch = !editRuleOutcome.hardReject
       ? await checkProductTextAgainstScamReports({
@@ -366,6 +440,17 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       nextRejectReason = null;
     }
 
+    const nextDeliveryType =
+      resolvedFulfillmentMode === 'EXTERNAL_LINK'
+        ? 'EXTERNAL'
+        : resolvedFulfillmentMode === 'MANUAL_SERVICE'
+          ? 'MANUAL'
+          : body.delivery_type && String(body.delivery_type).toUpperCase() !== 'EXTERNAL'
+            ? String(body.delivery_type).toUpperCase()
+            : String(product.delivery_type || '').toUpperCase() === 'EXTERNAL'
+              ? 'AUTO'
+              : null;
+
     await env.DB
       .prepare(`
         UPDATE seller_products
@@ -399,6 +484,10 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
             billing_unit_price_core = ?,
             billing_deposit_core = ?,
             billing_grace_minutes = ?,
+            resell_enabled = ?,
+            external_url = ?,
+            external_platform = ?,
+            external_domain = ?,
             status = ?,
             reject_reason = ?,
             updated_at = ?
@@ -428,7 +517,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           : product.original_price_core,
         body.warranty_type || null,
         body.warranty_hours !== undefined ? parseInt(body.warranty_hours, 10) : null,
-        resolvedFulfillmentMode === 'MANUAL_SERVICE' ? 'MANUAL' : body.delivery_type || null,
+        nextDeliveryType,
         body.low_stock_threshold !== undefined ? parseInt(body.low_stock_threshold, 10) : null,
         resolvedProductType,
         parsedStockQty !== undefined ? parsedStockQty : null,
@@ -439,6 +528,10 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         billingCfg.values.billing_unit_price_core,
         billingCfg.values.billing_deposit_core,
         billingCfg.values.billing_grace_minutes,
+        nextResellEnabled,
+        nextExternalUrl,
+        nextExternalPlatform,
+        nextExternalDomain,
         newStatus,
         nextRejectReason,
         nowIso,
@@ -471,13 +564,15 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (resolvedProductType === 'digital') {
       const delMode =
-        resolvedFulfillmentMode === 'WEBHOOK'
-          ? 'WEBHOOK'
-          : resolvedFulfillmentMode === 'MANUAL_SERVICE'
-            ? 'MANUAL'
-            : body.delivery_mode
-              ? String(body.delivery_mode).toUpperCase()
-              : 'INVENTORY';
+        resolvedFulfillmentMode === 'EXTERNAL_LINK'
+          ? 'EXTERNAL_LINK'
+          : resolvedFulfillmentMode === 'WEBHOOK'
+            ? 'WEBHOOK'
+            : resolvedFulfillmentMode === 'MANUAL_SERVICE'
+              ? 'MANUAL'
+              : body.delivery_mode && String(body.delivery_mode).toUpperCase() !== 'EXTERNAL_LINK'
+                ? String(body.delivery_mode).toUpperCase()
+                : 'INVENTORY';
       const webUrl = body.webhook_url !== undefined ? String(body.webhook_url).trim() : null;
       const wHours = body.warranty_hours !== undefined ? parseInt(body.warranty_hours, 10) : 24;
       await env.DB
@@ -554,6 +649,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         description: effectiveDescription,
         priceCore: newPrice,
         productType: resolvedProductType,
+        fulfillmentMode: resolvedFulfillmentMode,
+        externalPlatform: nextExternalPlatform,
       }).catch((e) => console.warn('[SellerProducts Edit Rule Engine Log warning]', e?.message));
     } else if (editScamMatch?.matched) {
       // Đã ghi ai_automation_logs trong checkProductTextAgainstScamReports
@@ -587,6 +684,11 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
             : 'Đã lưu cập nhật sản phẩm thành công!',
         status: newStatus,
         reject_reason: nextRejectReason,
+        fulfillment_mode: resolvedFulfillmentMode,
+        delivery_type: nextDeliveryType || (resolvedFulfillmentMode === 'EXTERNAL_LINK' ? 'EXTERNAL' : product.delivery_type),
+        external_url: nextExternalUrl,
+        external_platform: nextExternalPlatform,
+        external_domain: nextExternalDomain,
         ai_rule_flags: [...editRuleOutcome.flags, ...(editScamMatch?.flags || [])],
         ...(parsedStockQty !== undefined ? { stock_quantity: parsedStockQty } : {}),
       }),

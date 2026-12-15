@@ -172,6 +172,10 @@ export function matchEdgeRateLimitPolicy(
     return { bucketName: 'sync_lite', windowMs: MINUTE_MS, ipLimit: 60, apiKeyLimit: 120 };
   }
 
+  if (isRead && (lower.startsWith('/api/out/') || lower === '/api/out')) {
+    return { bucketName: 'outbound_redirect', windowMs: MINUTE_MS, ipLimit: 60, apiKeyLimit: 120 };
+  }
+
   if (
     isRead &&
     (lower === '/api/games' ||

@@ -1000,6 +1000,10 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
         await db.prepare("ALTER TABLE seller_products ADD COLUMN buyer_note_prompt TEXT DEFAULT NULL;").run().catch(() => {});
         await db.prepare("ALTER TABLE seller_products ADD COLUMN is_paused INTEGER NOT NULL DEFAULT 0;").run().catch(() => {});
         await db.prepare("ALTER TABLE seller_products ADD COLUMN is_featured INTEGER NOT NULL DEFAULT 0;").run().catch(() => {});
+        await db.prepare("ALTER TABLE seller_products ADD COLUMN external_url TEXT;").run().catch(() => {});
+        await db.prepare("ALTER TABLE seller_products ADD COLUMN external_platform TEXT;").run().catch(() => {});
+        await db.prepare("ALTER TABLE seller_products ADD COLUMN external_domain TEXT;").run().catch(() => {});
+        await db.prepare("ALTER TABLE seller_products ADD COLUMN outbound_click_count INTEGER NOT NULL DEFAULT 0;").run().catch(() => {});
         await db.prepare("ALTER TABLE seller_orders ADD COLUMN selected_variant_json TEXT DEFAULT NULL;").run().catch(() => {});
         await db.prepare("ALTER TABLE seller_orders ADD COLUMN buyer_note TEXT DEFAULT NULL;").run().catch(() => {});
         await db.prepare("ALTER TABLE seller_orders ADD COLUMN tracking_code TEXT DEFAULT NULL;").run().catch(() => {});
@@ -4323,6 +4327,10 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       await db.prepare("ALTER TABLE seller_products ADD COLUMN buyer_note_prompt TEXT DEFAULT NULL;").run().catch(() => {});
       await db.prepare("ALTER TABLE seller_products ADD COLUMN is_paused INTEGER NOT NULL DEFAULT 0;").run().catch(() => {});
       await db.prepare("ALTER TABLE seller_products ADD COLUMN is_featured INTEGER NOT NULL DEFAULT 0;").run().catch(() => {});
+      await db.prepare("ALTER TABLE seller_products ADD COLUMN external_url TEXT;").run().catch(() => {});
+      await db.prepare("ALTER TABLE seller_products ADD COLUMN external_platform TEXT;").run().catch(() => {});
+      await db.prepare("ALTER TABLE seller_products ADD COLUMN external_domain TEXT;").run().catch(() => {});
+      await db.prepare("ALTER TABLE seller_products ADD COLUMN outbound_click_count INTEGER NOT NULL DEFAULT 0;").run().catch(() => {});
       await db.prepare("ALTER TABLE seller_orders ADD COLUMN selected_variant_json TEXT DEFAULT NULL;").run().catch(() => {});
       await db.prepare("ALTER TABLE seller_orders ADD COLUMN buyer_note TEXT DEFAULT NULL;").run().catch(() => {});
       await db.prepare("ALTER TABLE seller_orders ADD COLUMN tracking_code TEXT DEFAULT NULL;").run().catch(() => {});
@@ -7975,6 +7983,8 @@ export async function loadAllStoreProductsD1(
           sp.specs_json,
           sp.variants_json,
           sp.fulfillment_mode,
+          sp.external_platform,
+          sp.external_domain,
           sp.buyer_note_prompt,
           COALESCE(sp.is_featured, 0) AS is_featured,
           sp.name AS title,
@@ -8123,11 +8133,11 @@ export async function loadAllStoreProductsD1(
     if (sellerRes === null) {
       try {
         await ensureMarketplaceSchema(db);
-        sellerRes = await db.prepare(`
+        const fallbackSql = `
           SELECT
             sp.id, sp.seller_id, s.name AS seller_name, s.slug AS seller_slug,
             sp.game_slug, sp.game_name, sp.industry_id, sp.category_name, sp.shop_category, sp.sku,
-            sp.images_json, sp.specs_json, sp.variants_json, sp.fulfillment_mode, sp.buyer_note_prompt,
+            sp.images_json, sp.specs_json, sp.variants_json, sp.fulfillment_mode, sp.external_platform, sp.external_domain, sp.buyer_note_prompt,
             COALESCE(sp.is_featured, 0) AS is_featured,
             sp.name AS title, sp.name, sp.cover_url AS cover_image_url, sp.cover_url AS game_icon_url,
             sp.description, sp.price_core, sp.price_core AS current_price,
@@ -8170,7 +8180,10 @@ export async function loadAllStoreProductsD1(
           WHERE sp.status = 'APPROVED' AND COALESCE(sp.is_paused, 0) = 0
             AND sp.deleted_at IS NULL AND s.deleted_at IS NULL AND s.status IN ('ACTIVE', 'TRIAL')
           ORDER BY COALESCE(sp.is_featured, 0) DESC, sp.created_at DESC
-        `).all().catch(() => null);
+        `;
+        sellerRes = await db.prepare(fallbackSql).all().catch(async () =>
+          db.prepare(fallbackSql.replace('sp.external_platform, sp.external_domain, ', '')).all().catch(() => null)
+        );
       } catch {}
     }
     let directSepayGlobalEnabled = true;

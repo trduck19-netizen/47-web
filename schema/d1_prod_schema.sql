@@ -1671,7 +1671,7 @@ CREATE TABLE seller_products (
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         deleted_at TEXT
-      , product_type TEXT DEFAULT 'digital', weight_grams INTEGER, warehouse_address TEXT, resell_enabled INTEGER DEFAULT 0, resell_discount_pct REAL DEFAULT 0, resell_commission_pct REAL DEFAULT 0, resell_map_price INTEGER DEFAULT 0, is_affiliate INTEGER DEFAULT 0, origin_seller_id TEXT DEFAULT NULL, origin_product_id TEXT DEFAULT NULL, stock_quantity INTEGER NOT NULL DEFAULT 0, industry_id TEXT DEFAULT 'other', category_name TEXT DEFAULT NULL, shop_category TEXT DEFAULT NULL, sku TEXT DEFAULT NULL, images_json TEXT DEFAULT NULL, specs_json TEXT DEFAULT NULL, variants_json TEXT DEFAULT NULL, fulfillment_mode TEXT DEFAULT 'AUTO_VAULT', buyer_note_prompt TEXT DEFAULT NULL, is_paused INTEGER NOT NULL DEFAULT 0, is_featured INTEGER NOT NULL DEFAULT 0, billing_mode TEXT NOT NULL DEFAULT 'ONE_TIME', billing_interval_hours INTEGER NOT NULL DEFAULT 24, billing_unit_price_core INTEGER, billing_deposit_core INTEGER NOT NULL DEFAULT 0, billing_grace_minutes INTEGER NOT NULL DEFAULT 60);
+      , product_type TEXT DEFAULT 'digital', weight_grams INTEGER, warehouse_address TEXT, resell_enabled INTEGER DEFAULT 0, resell_discount_pct REAL DEFAULT 0, resell_commission_pct REAL DEFAULT 0, resell_map_price INTEGER DEFAULT 0, is_affiliate INTEGER DEFAULT 0, origin_seller_id TEXT DEFAULT NULL, origin_product_id TEXT DEFAULT NULL, stock_quantity INTEGER NOT NULL DEFAULT 0, industry_id TEXT DEFAULT 'other', category_name TEXT DEFAULT NULL, shop_category TEXT DEFAULT NULL, sku TEXT DEFAULT NULL, images_json TEXT DEFAULT NULL, specs_json TEXT DEFAULT NULL, variants_json TEXT DEFAULT NULL, fulfillment_mode TEXT DEFAULT 'AUTO_VAULT', buyer_note_prompt TEXT DEFAULT NULL, is_paused INTEGER NOT NULL DEFAULT 0, is_featured INTEGER NOT NULL DEFAULT 0, billing_mode TEXT NOT NULL DEFAULT 'ONE_TIME', billing_interval_hours INTEGER NOT NULL DEFAULT 24, billing_unit_price_core INTEGER, billing_deposit_core INTEGER NOT NULL DEFAULT 0, billing_grace_minutes INTEGER NOT NULL DEFAULT 60, external_url TEXT, external_platform TEXT, external_domain TEXT, outbound_click_count INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE seller_promo_codes (
       id TEXT PRIMARY KEY,
       seller_id TEXT NOT NULL,
@@ -2703,6 +2703,7 @@ CREATE INDEX idx_seller_products_seller_status_del_created ON seller_products(se
 CREATE INDEX idx_seller_products_status ON seller_products(status, deleted_at);
 CREATE INDEX idx_seller_products_status_del_created ON seller_products(status, deleted_at, created_at DESC);
 CREATE INDEX idx_seller_products_storefront_featured_created ON seller_products(seller_id, status, deleted_at, COALESCE(is_featured, 0) DESC, created_at DESC);
+CREATE INDEX idx_seller_products_ext_platform_status ON seller_products(external_platform, status);
 CREATE INDEX idx_seller_promo_codes_seller ON seller_promo_codes(seller_id, status, expires_at);
 CREATE INDEX idx_seller_promo_sub_audit ON seller_promo_submissions(status, audit_status, audit_due_at);
 CREATE INDEX idx_seller_promo_sub_author ON seller_promo_submissions(author_key_hash, status);

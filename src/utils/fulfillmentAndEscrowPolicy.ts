@@ -15,6 +15,7 @@ export type FulfillmentPolicyCode =
   | 'DIGITAL_AUTO_INSTANT'
   | 'DIGITAL_MANUAL'
   | 'DIGITAL_SUPPLIER_API'
+  | 'DIGITAL_EXTERNAL_LINK'
   | 'PHYSICAL_COURIER';
 
 export type PaymentEscrowMethod =
@@ -69,11 +70,14 @@ export interface ResolvedProductPolicy {
 
 export function resolveFulfillmentPolicyCode(product?: ProductPolicyInput | null): FulfillmentPolicyCode {
   if (!product) return 'DIGITAL_AUTO_INSTANT';
+  const fMode = String(product.fulfillment_mode || '').toUpperCase().trim();
+  const dType = String(product.delivery_type || '').toUpperCase().trim();
+  if (fMode === 'EXTERNAL_LINK' || dType === 'EXTERNAL') {
+    return 'DIGITAL_EXTERNAL_LINK';
+  }
   if (String(product.product_type || '').toLowerCase() === 'physical') {
     return 'PHYSICAL_COURIER';
   }
-  const fMode = String(product.fulfillment_mode || '').toUpperCase().trim();
-  const dType = String(product.delivery_type || '').toUpperCase().trim();
 
   if (fMode === 'SUPPLIER_API' || fMode === 'API_SUPPLIER' || dType === 'API') {
     return 'DIGITAL_SUPPLIER_API';
@@ -130,6 +134,17 @@ export function resolveProductFulfillmentAndEscrow(
       },
       etaLabel: { vi: '0–2 phút (tự động NCC)', en: '0–2 min (supplier API)', i18nKey: 'productPolicy.fulfillment.supplierApi.eta' },
     },
+    DIGITAL_EXTERNAL_LINK: {
+      code: 'DIGITAL_EXTERNAL_LINK',
+      badge: { vi: 'Liên kết ngoài', en: 'External Link', i18nKey: 'externalLink.badgeLabel' },
+      headline: { vi: 'MUA TẠI SÀN ĐÍCH', en: 'PARTNER CHECKOUT', i18nKey: 'externalLink.headline' },
+      detail: {
+        vi: 'Chuyển hướng trực tiếp sang trang sản phẩm đối tác',
+        en: 'Redirects directly to the partner marketplace listing',
+        i18nKey: 'externalLink.detail',
+      },
+      etaLabel: { vi: 'Mở trang đối tác ↗', en: 'Opens partner site ↗', i18nKey: 'externalLink.eta' },
+    },
     PHYSICAL_COURIER: {
       code: 'PHYSICAL_COURIER',
       badge: { vi: 'Giao toàn quốc', en: 'Nationwide Ship', i18nKey: 'productPolicy.fulfillment.physicalCourier.badge' },
@@ -144,7 +159,21 @@ export function resolveProductFulfillmentAndEscrow(
   };
 
   let escrow: ResolvedProductPolicy['escrow'];
-  if (
+  if (code === 'DIGITAL_EXTERNAL_LINK') {
+    escrow = {
+      eligible: false,
+      hours: 0,
+      shortBadge: { vi: 'Mua ngoài sàn', en: 'Partner site', i18nKey: 'externalLink.escrowShortBadge' },
+      headline: { vi: 'Giao dịch trên sàn/trang đối tác', en: 'Checkout on partner marketplace', i18nKey: 'externalLink.escrowHeadline' },
+      detail: {
+        vi: 'Thanh toán và giao hàng được thực hiện trực tiếp tại trang đối tác.',
+        en: 'Payment and fulfillment are completed directly on the partner site.',
+        i18nKey: 'externalLink.escrowDetail',
+      },
+      policyPathVi: '/chinh-sach-cung-cap-va-hoan-tien',
+      policyPathEn: '/en/delivery-and-refund-policy',
+    };
+  } else if (
     paymentMethod === 'DIRECT_SEPAY' ||
     paymentMethod === 'DIRECT_MOMO' ||
     paymentMethod === 'DIRECT_CRYPTO' ||

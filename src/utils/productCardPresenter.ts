@@ -52,6 +52,7 @@ export interface StorefrontTrustBadge {
 
 export interface ProductCardPresentation {
   isPhysical: boolean;
+  isExternalLink: boolean;
   isOutOfStock: boolean;
   /** Platform-verified trust certification (`Mall` or `Verified`), or `null` when evidence is absent/unverified. */
   trustBadge: StorefrontTrustBadge | null;
@@ -63,7 +64,7 @@ export interface ProductCardPresentation {
   formattedCurrentPrice: string;
   formattedOriginalPrice: string | null;
   actionLabel: string;
-  actionKind: 'out_of_stock' | 'select_package' | 'add_to_cart' | 'buy_now';
+  actionKind: 'out_of_stock' | 'select_package' | 'add_to_cart' | 'buy_now' | 'external_redirect';
 }
 
 export interface PresentProductCardOptions {
@@ -234,12 +235,13 @@ export function presentStorefrontProductCard(
 ): ProductCardPresentation {
   const policy = resolveProductFulfillmentAndEscrow(product, 'CORE_WALLET');
   const isPhysical = policy.isPhysical;
+  const isExternalLink = policy.fulfillment.code === 'DIGITAL_EXTERNAL_LINK';
 
   const stock =
     typeof options.effectiveStock === 'number'
       ? options.effectiveStock
       : Number(product.stock_quantity ?? 0);
-  const isOutOfStock = stock <= 0;
+  const isOutOfStock = isExternalLink ? false : stock <= 0;
 
   const currentPrice =
     typeof options.effectivePrice === 'number'
@@ -264,7 +266,10 @@ export function presentStorefrontProductCard(
 
   let actionKind: ProductCardPresentation['actionKind'];
   let actionLabel: string;
-  if (isOutOfStock) {
+  if (isExternalLink) {
+    actionKind = 'external_redirect';
+    actionLabel = translateForLanguage(options.language, 'externalLink.viewAtExternal');
+  } else if (isOutOfStock) {
     actionKind = 'out_of_stock';
     actionLabel = translateForLanguage(options.language, 'productCard.outOfStock');
   } else if (options.hasMultiplePackages) {
@@ -282,6 +287,7 @@ export function presentStorefrontProductCard(
 
   return {
     isPhysical,
+    isExternalLink,
     isOutOfStock,
     trustBadge,
     promoBadge,

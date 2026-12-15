@@ -1,5 +1,6 @@
 import { verifyAdminAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
+import { bumpCatalogEpoch } from '../../../../services/cache_service';
 
 interface Env {
   DB: D1Database;
@@ -57,6 +58,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       targetId: productId,
       details: { product_name: prod.name, seller_id: prod.seller_id },
     });
+
+    await bumpCatalogEpoch(env.DB, 'admin_approve_product').catch(() => {});
 
     return new Response(
       JSON.stringify({

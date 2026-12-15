@@ -101,6 +101,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    if (String(product.fulfillment_mode || '').toUpperCase() === 'EXTERNAL_LINK') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'EXTERNAL_LISTING_REDIRECT_ONLY',
+          error: 'Sản phẩm liên kết sàn ngoài chỉ hỗ trợ chuyển hướng mua trực tiếp trên sàn đích.',
+          external_platform: product.external_platform || null,
+          external_domain: product.external_domain || null,
+          outbound_path: `/api/out/${product.id}`,
+        }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
+
     if (product.status !== 'APPROVED') {
       return new Response(
         JSON.stringify({ success: false, error: 'Sản phẩm hiện chưa được mở bán.' }),

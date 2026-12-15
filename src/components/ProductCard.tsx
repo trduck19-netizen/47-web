@@ -1,10 +1,15 @@
 import React from 'react';
-import { MapPin, ShieldCheck, ShoppingCart, Star, Truck, Zap } from 'lucide-react';
+import { ExternalLink, MapPin, ShieldCheck, ShoppingCart, Star, Truck, Zap } from 'lucide-react';
 import type { UniversalProduct } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage } from '../utils/safeImageUrl';
 import { presentStorefrontProductCard } from '../utils/productCardPresenter';
 import { dataService } from '../services/dataService';
+import {
+  getExternalOutboundPath,
+  getExternalPlatformMeta,
+  isExternalLinkProduct,
+} from '../utils/externalLinkClassifier';
 
 interface ProductCardProps {
   product: UniversalProduct;
@@ -29,7 +34,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     buttonBehavior: 'buy_now',
   });
   const isPhysical = presented.isPhysical;
-  const isOutOfStock = presented.isOutOfStock;
+  const isExternal = presented.isExternalLink || isExternalLinkProduct(product);
+  const extPlatformCode = String((product as any).external_platform || 'OTHER_EXTERNAL').toUpperCase();
+  const extDomain = String((product as any).external_domain || '').trim();
+  const extPlatformMeta = getExternalPlatformMeta(extPlatformCode);
+  const extPlatformLabel = extPlatformMeta?.label || t('externalLink.otherExternalLabel');
+  const isOutOfStock = isExternal ? false : presented.isOutOfStock;
   const shipOrigin = (product as any).warehouse_address || (product as any).origin || t('shopeePhysical.warehouseDefault');
   const rawCoverSrc = resolveProductCoverImage(product, '/package-placeholder.svg');
   const coverSrc = rawCoverSrc.includes('test-game.webp') ? '/package-placeholder.svg' : rawCoverSrc;
@@ -112,7 +122,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
           {/* Clean Micro-Tag Row below 2-line title (Fulfillment + Escrow/Guarantee) */}
           <div className="flex items-center gap-1 flex-wrap">
-            {isPhysical ? (
+            {isExternal ? (
+              <span
+                data-testid="product-fulfillment-tag"
+                className={`text-[9px] leading-tight font-semibold border px-1 py-0.5 rounded-xs inline-flex items-center gap-0.5 max-w-full ${extPlatformMeta?.badgeClass || 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-500/30'}`}
+              >
+                <ExternalLink className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{extPlatformLabel}</span>
+              </span>
+            ) : isPhysical ? (
               <span
                 data-testid="product-fulfillment-tag"
                 className="text-[9px] leading-tight font-semibold bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-500/30 px-1 py-0.5 rounded-xs inline-flex items-center gap-0.5 max-w-full"
@@ -129,12 +147,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 <span className="truncate">{presented.fulfillmentBadge}</span>
               </span>
             )}
-            {presented.escrowShortBadge && (
+            {isExternal && extDomain ? (
+              <span className="text-[9px] leading-tight font-mono text-slate-500 dark:text-slate-400 px-1 py-0.5 rounded-xs truncate max-w-full">
+                ↗ {extDomain}
+              </span>
+            ) : presented.escrowShortBadge ? (
               <span className="text-[9px] leading-tight font-medium bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-1 py-0.5 rounded-xs inline-flex items-center gap-0.5 max-w-full">
                 <ShieldCheck className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">{presented.escrowShortBadge}</span>
               </span>
-            )}
+            ) : null}
           </div>
         </div>
 
@@ -160,31 +182,64 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="truncate">
-                  {isOutOfStock
-                    ? t('shopeePhysical.outOfStock')
-                    : `${t('shopeePhysical.soldPrefix')} ${product.sold_count}`}
+                  {isExternal
+                    ? extDomain || extPlatformLabel
+                    : isOutOfStock
+                      ? t('shopeePhysical.outOfStock')
+                      : `${t('shopeePhysical.soldPrefix')} ${product.sold_count}`}
                 </span>
               </div>
             </div>
 
-            <button
-              type="button"
-              data-testid="store-card-add-to-cart-btn"
-              disabled={isOutOfStock}
-              onClick={(e) => {
-                e.stopPropagation();
-                onQuickBuy(product);
-              }}
-              title={isOutOfStock ? t('shopeePhysical.outOfStock') : t('productDetailModal.addToCartTitle')}
-              aria-label={isOutOfStock ? t('shopeePhysical.outOfStock') : t('productDetailModal.addToCart')}
-              className={`w-[34px] h-[34px] rounded-full relative after:content-[''] after:absolute after:-inset-1.5 flex items-center justify-center shrink-0 transition-colors ${
-                isOutOfStock
-                  ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
-                  : 'bg-[#ee4d2d]/10 hover:bg-[#ee4d2d] text-[#ee4d2d] hover:text-white border border-[#ee4d2d]/35 cursor-pointer'
-              }`}
-            >
-              <ShoppingCart className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
+            {isExternal ? (
+              extPlatformCode === 'OTHER_EXTERNAL' ? (
+                <button
+                  type="button"
+                  data-testid="store-card-external-link-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelect(product);
+                  }}
+                  title={t('externalLink.buyAtPlatform', { platform: extPlatformLabel })}
+                  aria-label={t('externalLink.buyAtPlatform', { platform: extPlatformLabel })}
+                  className="w-[34px] h-[34px] rounded-full relative after:content-[''] after:absolute after:-inset-1.5 flex items-center justify-center shrink-0 transition-colors bg-[#ee4d2d]/10 hover:bg-[#ee4d2d] text-[#ee4d2d] hover:text-white border border-[#ee4d2d]/35 cursor-pointer"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              ) : (
+                <a
+                  href={getExternalOutboundPath(product.id)}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow sponsored"
+                  data-testid="store-card-external-link-btn"
+                  onClick={(e) => e.stopPropagation()}
+                  title={t('externalLink.buyAtPlatform', { platform: extPlatformLabel })}
+                  aria-label={t('externalLink.buyAtPlatform', { platform: extPlatformLabel })}
+                  className="w-[34px] h-[34px] rounded-full relative after:content-[''] after:absolute after:-inset-1.5 flex items-center justify-center shrink-0 transition-colors bg-[#ee4d2d]/10 hover:bg-[#ee4d2d] text-[#ee4d2d] hover:text-white border border-[#ee4d2d]/35"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                </a>
+              )
+            ) : (
+              <button
+                type="button"
+                data-testid="store-card-add-to-cart-btn"
+                disabled={isOutOfStock}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onQuickBuy(product);
+                }}
+                title={isOutOfStock ? t('shopeePhysical.outOfStock') : t('productDetailModal.addToCartTitle')}
+                aria-label={isOutOfStock ? t('shopeePhysical.outOfStock') : t('productDetailModal.addToCart')}
+                className={`w-[34px] h-[34px] rounded-full relative after:content-[''] after:absolute after:-inset-1.5 flex items-center justify-center shrink-0 transition-colors ${
+                  isOutOfStock
+                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                    : 'bg-[#ee4d2d]/10 hover:bg-[#ee4d2d] text-[#ee4d2d] hover:text-white border border-[#ee4d2d]/35 cursor-pointer'
+                }`}
+              >
+                <ShoppingCart className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
           </div>
 
           {isPhysical && (

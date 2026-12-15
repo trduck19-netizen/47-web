@@ -63,6 +63,17 @@ import {
 } from '../../config/sellerIndustries';
 import { getStorefrontBannerPreset, isHolidayPresetId } from './storefrontThemes';
 import { HolidayEmblemSvg, HolidayParticlesLayer } from './StorefrontHolidayFx';
+import {
+  EXTERNAL_PLATFORMS,
+  getExternalOutboundPath,
+  getExternalPlatformMeta,
+  isExternalLinkProduct,
+  type ExternalPlatformCode,
+} from '../../utils/externalLinkClassifier';
+import {
+  ExternalLinkConfirmDialog,
+  type ExternalLinkConfirmTarget,
+} from '../mall/ExternalLinkConfirmDialog';
 import { ShopRiskBanner } from '../ShopRiskBanner';
 import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 import type { StoreProduct } from '../../types/game';
@@ -193,6 +204,8 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   } | null>(null);
   const [storeTrackingModalOrderId, setStoreTrackingModalOrderId] = useState<string>('');
   const [storeTrackingModalInitialOrder, setStoreTrackingModalInitialOrder] = useState<ShippingOrderRecord | null>(null);
+  const [selectedSourceFilter, setSelectedSourceFilter] = useState<'all' | 'internal' | ExternalPlatformCode>('all');
+  const [externalLinkConfirmTarget, setExternalLinkConfirmTarget] = useState<ExternalLinkConfirmTarget | null>(null);
   const activeModalSessionRef = useRef<number>(0);
 
   const requestStorePhysicalWaybill = (orderIdRaw: string, carrierRaw?: string | null) => {
@@ -560,12 +573,43 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       .sort((a, b) => b.count - a.count);
   }, [products, store?.shop_categories, store?.shop_categories_json, t]);
 
+  const storeSourceFilterChips = useMemo(() => {
+    let internalCount = 0;
+    const platformCounts = new Map<ExternalPlatformCode, number>();
+    for (const p of products) {
+      if (isExternalLinkProduct(p)) {
+        const code = (String(p.external_platform || 'OTHER_EXTERNAL').toUpperCase() as ExternalPlatformCode);
+        platformCounts.set(code, (platformCounts.get(code) || 0) + 1);
+      } else {
+        internalCount += 1;
+      }
+    }
+    const chips: Array<{ id: 'all' | 'internal' | ExternalPlatformCode; label: string; count: number }> = [
+      { id: 'all', label: t('externalLink.sourceFilterAll'), count: products.length },
+      { id: 'internal', label: t('externalLink.sourceFilterInternal'), count: internalCount },
+    ];
+    for (const meta of EXTERNAL_PLATFORMS) {
+      const cnt = platformCounts.get(meta.code) || 0;
+      if (cnt > 0) chips.push({ id: meta.code, label: meta.label, count: cnt });
+    }
+    const otherCnt = platformCounts.get('OTHER_EXTERNAL') || 0;
+    if (otherCnt > 0) chips.push({ id: 'OTHER_EXTERNAL', label: t('externalLink.otherExternalLabel'), count: otherCnt });
+    return { chips, hasExternal: Array.from(platformCounts.values()).some((c) => c > 0) };
+  }, [products, t]);
+
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = products.filter((p) => {
+      const pIsExternal = isExternalLinkProduct(p);
       const pType = p.product_type === 'physical' ? 'physical' : 'digital';
       if (activeTab === 'digital' && pType !== 'digital') return false;
-      if (activeTab === 'physical' && pType !== 'physical') return false;
+      if (activeTab === 'physical' && (pType !== 'physical' || pIsExternal)) return false;
+      if (selectedSourceFilter === 'internal' && pIsExternal) return false;
+      if (selectedSourceFilter !== 'all' && selectedSourceFilter !== 'internal') {
+        if (!pIsExternal || String(p.external_platform || 'OTHER_EXTERNAL').toUpperCase() !== selectedSourceFilter) {
+          return false;
+        }
+      }
       if (selectedCollection !== 'all') {
         const pCol = String(
           p.shop_category || p.category_name || p.game_name || t('publicStore.otherCategory')
@@ -574,7 +618,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
           .toLowerCase();
         if (pCol !== selectedCollection) return false;
       }
-      if (inStockOnly && !p.has_stock) return false;
+      if (inStockOnly && !pIsExternal && !p.has_stock) return false;
       if (q) {
         const hay = `${p.name || ''} ${p.shop_category || ''} ${p.category_name || ''} ${p.sku || ''} ${p.game_name || ''} ${p.description || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -590,7 +634,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       if (featDiff !== 0) return featDiff;
       return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
     });
-  }, [products, activeTab, selectedCollection, inStockOnly, searchQuery, sortBy, t]);
+  }, [products, activeTab, selectedSourceFilter, selectedCollection, inStockOnly, searchQuery, sortBy, t]);
 
   // Active Modal Derived Data (10-Photo Gallery, Variants, Specs & Live Voucher Discount)
   const activeGalleryImages = useMemo(
@@ -1692,6 +1736,25 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                 ))}
               </div>
             )}
+
+            {storeSourceFilterChips.hasExternal && (
+              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+                {storeSourceFilterChips.chips.map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={() => setSelectedSourceFilter(chip.id)}
+                    className={`flex-none px-3 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                      selectedSourceFilter === chip.id
+                        ? 'bg-[#ee4d2d] text-white border-[#ee4d2d] shadow-xs'
+                        : 'bg-background text-muted-foreground border-border hover:text-foreground'
+                    }`}
+                  >
+                    {chip.label} ({chip.count})
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -1733,7 +1796,12 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {filteredProducts.map((p) => {
-                    const isPhysical = p.product_type === 'physical';
+                    const isExternal = isExternalLinkProduct(p);
+                    const extPlatformCode = String(p.external_platform || 'OTHER_EXTERNAL').toUpperCase();
+                    const extDomain = String(p.external_domain || '').trim();
+                    const extPlatformMeta = getExternalPlatformMeta(extPlatformCode);
+                    const extPlatformLabel = extPlatformMeta?.label || t('externalLink.otherExternalLabel');
+                    const isPhysical = !isExternal && p.product_type === 'physical';
                     const gallery = extractProductGallery(p);
                     const resolvedImg = gallery[0];
                     const isImgBroken = Boolean(brokenImages[p.id]);
@@ -1801,16 +1869,25 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                                   <span>{t('publicStore.featuredBadge')}</span>
                                 </span>
                               )}
-                              <span
-                                className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold backdrop-blur-md border inline-flex items-center gap-1 ${
-                                  isPhysical
-                                    ? 'bg-amber-950/75 text-amber-200 border-amber-400/40'
-                                    : 'bg-slate-950/75 text-sky-200 border-sky-400/40'
-                                }`}
-                              >
-                                {isPhysical ? <Truck className="w-3 h-3" /> : <Zap className="w-3 h-3" />}
-                                {isPhysical ? t('publicStore.typePhysical') : t('publicStore.typeDigital')}
-                              </span>
+                              {isExternal ? (
+                                <span
+                                  className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold backdrop-blur-md border inline-flex items-center gap-1 ${extPlatformMeta?.badgeClass || 'bg-emerald-950/75 text-emerald-200 border-emerald-400/40'}`}
+                                >
+                                  <ExternalLink className="w-3 h-3" />
+                                  {extPlatformLabel}
+                                </span>
+                              ) : (
+                                <span
+                                  className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold backdrop-blur-md border inline-flex items-center gap-1 ${
+                                    isPhysical
+                                      ? 'bg-amber-950/75 text-amber-200 border-amber-400/40'
+                                      : 'bg-slate-950/75 text-sky-200 border-sky-400/40'
+                                  }`}
+                                >
+                                  {isPhysical ? <Truck className="w-3 h-3" /> : <Zap className="w-3 h-3" />}
+                                  {isPhysical ? t('publicStore.typePhysical') : t('publicStore.typeDigital')}
+                                </span>
+                              )}
                             </div>
 
                             {/* Photo Count + Discount Badges */}
@@ -1832,7 +1909,11 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                               <span className="px-2 py-0.5 rounded-md bg-black/65 backdrop-blur-sm text-white text-[10px] font-bold uppercase truncate max-w-[68%]">
                                 {categoryDisplay}
                               </span>
-                              {p.has_stock ? (
+                              {isExternal ? (
+                                <span className="px-2 py-0.5 rounded-md bg-sky-600/90 text-white text-[10px] font-extrabold shrink-0 truncate max-w-[140px]">
+                                  {extDomain ? `↗ ${extDomain}` : extPlatformLabel}
+                                </span>
+                              ) : p.has_stock ? (
                                 <span className="px-2 py-0.5 rounded-md bg-emerald-500/90 text-white text-[10px] font-extrabold shrink-0">
                                   {t('publicStore.inStockBadge')}
                                 </span>
@@ -1904,24 +1985,57 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                           </div>
 
                           <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              disabled={!p.has_stock || isVacation}
-                              onClick={() => handleAddToCart(p)}
-                              className="p-2 rounded-xl bg-background hover:bg-muted border border-border hover:border-primary text-foreground hover:text-primary transition disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
-                              title={t('publicStore.addToCartBtn')}
-                              aria-label={t('publicStore.addToCartBtn')}
-                            >
-                              <ShoppingCart className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isVacation}
-                              onClick={() => openProductModal(p)}
-                              className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold hover:opacity-95 transition shadow-sm disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap cursor-pointer"
-                            >
-                              {p.has_stock ? t('publicStore.buyNowBtn') : t('publicStore.viewDetailBtn')}
-                            </button>
+                            {isExternal ? (
+                              extPlatformCode === 'OTHER_EXTERNAL' ? (
+                                <button
+                                  type="button"
+                                  disabled={isVacation}
+                                  onClick={() =>
+                                    setExternalLinkConfirmTarget({
+                                      productId: p.id,
+                                      title: p.name,
+                                      domain: extDomain,
+                                      platform: extPlatformCode,
+                                    })
+                                  }
+                                  className="px-3.5 py-2 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white text-xs font-extrabold transition shadow-sm disabled:opacity-40 whitespace-nowrap cursor-pointer inline-flex items-center gap-1"
+                                >
+                                  <span>{t('externalLink.buyAtPlatform', { platform: extPlatformLabel })}</span>
+                                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                                </button>
+                              ) : (
+                                <a
+                                  href={getExternalOutboundPath(p.id)}
+                                  target="_blank"
+                                  rel="noopener noreferrer nofollow sponsored"
+                                  className="px-3.5 py-2 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white text-xs font-extrabold transition shadow-sm whitespace-nowrap inline-flex items-center gap-1"
+                                >
+                                  <span>{t('externalLink.buyAtPlatform', { platform: extPlatformLabel })}</span>
+                                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                                </a>
+                              )
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={!p.has_stock || isVacation}
+                                  onClick={() => handleAddToCart(p)}
+                                  className="p-2 rounded-xl bg-background hover:bg-muted border border-border hover:border-primary text-foreground hover:text-primary transition disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                                  title={t('publicStore.addToCartBtn')}
+                                  aria-label={t('publicStore.addToCartBtn')}
+                                >
+                                  <ShoppingCart className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isVacation}
+                                  onClick={() => openProductModal(p)}
+                                  className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold hover:opacity-95 transition shadow-sm disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap cursor-pointer"
+                                >
+                                  {p.has_stock ? t('publicStore.buyNowBtn') : t('publicStore.viewDetailBtn')}
+                                </button>
+                              </>
+                            )}
                           </div>
                         </footer>
                       </article>
@@ -2604,11 +2718,13 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                       <div className={`flex justify-between ${platformWalletEnabled ? 'pt-1 border-t border-border/60' : ''}`}>
                         <span className="text-muted-foreground">{t('publicStore.checkoutDeliveryLabel')}:</span>
                         <strong className="text-emerald-500">
-                          {selectedProduct.product_type === 'physical'
-                            ? t('publicStore.typePhysical')
-                            : selectedProduct.delivery_type === 'AUTO'
-                              ? t('publicStore.checkoutDeliveryInstant')
-                              : t('publicStore.deliveryManual')}
+                          {isExternalLinkProduct(selectedProduct)
+                            ? (getExternalPlatformMeta(selectedProduct.external_platform)?.label || t('externalLink.otherExternalLabel'))
+                            : selectedProduct.product_type === 'physical'
+                              ? t('publicStore.typePhysical')
+                              : selectedProduct.delivery_type === 'AUTO'
+                                ? t('publicStore.checkoutDeliveryInstant')
+                                : t('publicStore.deliveryManual')}
                         </strong>
                       </div>
                     </div>
@@ -2631,15 +2747,51 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
 
                     {/* Action Buttons */}
                     <div className="space-y-2 pt-1">
-                      <button
-                        type="button"
-                        disabled={!selectedProduct.has_stock || isVacation || isStoreRiskBlocked}
-                        onClick={() => handleAddToCart(selectedProduct, activeVariantObj)}
-                        className="w-full py-2.5 rounded-xl border border-primary/40 bg-primary/10 hover:bg-primary/15 text-primary font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer"
-                      >
-                        <ShoppingCart className="w-4 h-4" />
-                        <span>{t('publicStore.addToCartBtn')}</span>
-                      </button>
+                      {isExternalLinkProduct(selectedProduct) ? (
+                        (() => {
+                          const extCode = String(selectedProduct.external_platform || 'OTHER_EXTERNAL').toUpperCase();
+                          const extDom = String(selectedProduct.external_domain || '').trim();
+                          const extLbl = getExternalPlatformMeta(extCode)?.label || t('externalLink.otherExternalLabel');
+                          return extCode === 'OTHER_EXTERNAL' ? (
+                            <button
+                              type="button"
+                              disabled={isVacation || isStoreRiskBlocked}
+                              onClick={() =>
+                                setExternalLinkConfirmTarget({
+                                  productId: selectedProduct.id,
+                                  title: selectedProduct.name,
+                                  domain: extDom,
+                                  platform: extCode,
+                                })
+                              }
+                              className="w-full py-3 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                            >
+                              <span>{t('externalLink.buyAtPlatform', { platform: extLbl })}</span>
+                              <ExternalLink className="w-4 h-4" />
+                            </button>
+                          ) : (
+                            <a
+                              href={getExternalOutboundPath(selectedProduct.id)}
+                              target="_blank"
+                              rel="noopener noreferrer nofollow sponsored"
+                              className="w-full py-3 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-extrabold inline-flex items-center justify-center gap-1.5"
+                            >
+                              <span>{t('externalLink.buyAtPlatform', { platform: extLbl })}</span>
+                              <ExternalLink className="w-4 h-4" />
+                            </a>
+                          );
+                        })()
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!selectedProduct.has_stock || isVacation || isStoreRiskBlocked}
+                          onClick={() => handleAddToCart(selectedProduct, activeVariantObj)}
+                          className="w-full py-2.5 rounded-xl border border-primary/40 bg-primary/10 hover:bg-primary/15 text-primary font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                        >
+                          <ShoppingCart className="w-4 h-4" />
+                          <span>{t('publicStore.addToCartBtn')}</span>
+                        </button>
+                      )}
 
                       {onFindSimilar && (
                         <button
@@ -2685,7 +2837,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                         </button>
                       )}
 
-                      {!currentUser ? (
+                      {isExternalLinkProduct(selectedProduct) ? null : !currentUser ? (
                         <button
                           type="button"
                           onClick={() => {
@@ -3003,6 +3155,10 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
           </div>
         </div>
       )}
+      <ExternalLinkConfirmDialog
+        target={externalLinkConfirmTarget}
+        onClose={() => setExternalLinkConfirmTarget(null)}
+      />
     </div>
   );
 };

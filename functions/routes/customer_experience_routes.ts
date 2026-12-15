@@ -51,6 +51,7 @@ import * as searchIndexApi from '../api/search/index';
 import * as wishlistIndexApi from '../api/user/wishlist/index';
 import * as wishlistToggleApi from '../api/user/wishlist/toggle';
 import * as wishlistSyncApi from '../api/user/wishlist/sync';
+import { handleOutboundProductRedirect } from '../api/out/[productId]';
 import { methodNotAllowedText, type WorkerRouteContext } from './route_types';
 
 /**
@@ -417,6 +418,28 @@ export async function handleCustomerExperienceRoutes(routeCtx: WorkerRouteContex
   if (pathname === '/api/user/wishlist/sync') {
     if (method === 'OPTIONS' && wishlistSyncApi.onRequestOptions) return await wishlistSyncApi.onRequestOptions(ctxAny);
     if (method === 'POST' && wishlistSyncApi.onRequestPost) return await wishlistSyncApi.onRequestPost(ctxAny);
+  }
+
+  // 26. Outbound Affiliate / External Marketplace Redirect (GET & HEAD /api/out/:productId)
+  const outMatch = pathname.match(/^\/api\/out\/([^/]+)$/);
+  if (outMatch) {
+    if (method === 'OPTIONS') {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type',
+        },
+      });
+    }
+    if (method === 'GET' || method === 'HEAD') {
+      return await handleOutboundProductRedirect(routeCtx.request, routeCtx.env, routeCtx.ctx, decodeURIComponent(outMatch[1]));
+    }
+    return new Response(JSON.stringify({ success: false, error: 'Method Not Allowed' }), {
+      status: 405,
+      headers: { 'Content-Type': 'application/json', Allow: 'GET, HEAD, OPTIONS' },
+    });
   }
 
   return null;

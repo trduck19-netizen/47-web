@@ -69,6 +69,15 @@ import {
   fetchPublicDigitalFeatures,
   type PublicDigitalFeaturesState,
 } from '../services/digitalFeaturesService';
+import {
+  getExternalOutboundPath,
+  getExternalPlatformMeta,
+  isExternalLinkProduct,
+} from '../utils/externalLinkClassifier';
+import {
+  ExternalLinkConfirmDialog,
+  type ExternalLinkConfirmTarget,
+} from './mall/ExternalLinkConfirmDialog';
 
 const OfferComparePanel = React.lazy(() =>
   import('./digital/OfferComparePanel').then((m) => ({ default: m.OfferComparePanel }))
@@ -118,6 +127,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const [digitalFlags, setDigitalFlags] = useState<PublicDigitalFeaturesState>(DEFAULT_PUBLIC_DIGITAL_FEATURES);
   const [showWatchModal, setShowWatchModal] = useState(false);
   const [showBundleModal, setShowBundleModal] = useState(false);
+  const [externalConfirmTarget, setExternalConfirmTarget] = useState<ExternalLinkConfirmTarget | null>(null);
   const addingToCartRef = useRef(false);
 
   useEffect(() => {
@@ -473,6 +483,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       : (product?.stock_quantity ?? 0));
 
   useEffect(() => {
+    if (isExternalLinkProduct(product)) {
+      setQuantity(1);
+      return;
+    }
     if (realStock <= 0) {
       setQuantity(0);
     } else if (quantity > realStock) {
@@ -480,7 +494,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     } else if (quantity < 1) {
       setQuantity(1);
     }
-  }, [realStock, selectedPackage?.id]);
+  }, [realStock, selectedPackage?.id, product]);
 
   const [reviewsLoadInfo, setReviewsLoadInfo] = useState<{
     productId: string;
@@ -660,7 +674,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     created_at: product.created_at,
     fomo_anchor_time: (product as any).fomo_anchor_time,
   } as any);
-  const isOutOfStock = realStock <= 0 || displayStock <= 0;
+  const isExternalLink = isExternalLinkProduct(product);
+  const extPlatformCode = String((product as any).external_platform || 'OTHER_EXTERNAL').toUpperCase();
+  const extDomain = String((product as any).external_domain || '').trim();
+  const extPlatformMeta = getExternalPlatformMeta(extPlatformCode);
+  const extPlatformLabel = extPlatformMeta?.label || t('externalLink.otherExternalLabel');
+  const isOutOfStock = isExternalLink ? false : (realStock <= 0 || displayStock <= 0);
 
   // Quyết định hiển thị "Đã bán" dựa trên: Cấu hình toàn cục + Cấu hình sản phẩm riêng lẻ
   const isGlobalSoldEnabled = isStoreProduct
@@ -668,7 +687,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     : (typeof window !== 'undefined' ? (localStorage.getItem('pine_utilities_global_show_sold') !== 'false' && localStorage.getItem('pine_admin_show_sold_util') !== 'false') : true);
   const isSoldVisible = isGlobalSoldEnabled && (product as any).show_sold_count !== false;
 
-  const isPhysicalProduct = (product as any).product_type === 'physical';
+  const isPhysicalProduct = !isExternalLink && (product as any).product_type === 'physical';
   const isVnd = isPhysicalProduct || dataService.getWebsiteBranding()?.currencyMode === 'VND' || (product as any)?.industry !== 'gaming';
   const formatPriceVal = (amount: number) => (isVnd ? formatCurrency(amount) : formatCore(amount, language));
 
@@ -763,7 +782,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           : 0);
 
   // Tổng tiền: Gói Nâng Giá khóa ở 1 gói; số lượng tính tiền được kẹp đúng bằng tồn kho thật
-  const effectiveSafeQty = isSelectedEscalating ? 1 : (realStock > 0 ? Math.min(Math.max(1, quantity), realStock) : 0);
+  const effectiveSafeQty = isExternalLink ? 1 : isSelectedEscalating ? 1 : (realStock > 0 ? Math.min(Math.max(1, quantity), realStock) : 0);
   const totalPrice = isSelectedEscalating
     ? displayCurrentPrice
     : (effectiveSafeQty > 0
@@ -1374,7 +1393,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     </div>
 
                     <div className="shrink-0">
-                      {isOutOfStock ? (
+                      {isExternalLink ? (
+                        <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-bold whitespace-nowrap shrink-0 ${extPlatformMeta?.badgeClass || 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400'}`}>
+                          <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>{extDomain ? `${extPlatformLabel} · ↗ ${extDomain}` : extPlatformLabel}</span>
+                        </span>
+                      ) : isOutOfStock ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-400 text-xs font-bold whitespace-nowrap shrink-0">
                           <span>{t('productDetailModal.outOfStockShort')}</span>
                         </span>
@@ -1632,7 +1656,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     {packages.map((pkg) => {
                       const isSelected = pkg.id === selectedPackage.id;
                       const pkgStock = typeof pkg.stock_quantity === 'number' ? pkg.stock_quantity : product.stock_quantity;
-                      const isPkgOut = pkgStock <= 0;
+                      const isPkgOut = isExternalLink ? false : pkgStock <= 0;
 
                       const pkgOffer = offerData.offers[pkg.id];
                       const isPkgEscalating = pkg.sale_mode === 'escalating' || Boolean(pkgOffer?.escalating?.is_escalating);
@@ -1825,7 +1849,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   </div>
                 </div>
 
-                {/* 4. Unified Quantity Selector (Right Below Package Selector, >=44x44px Touch Targets, Zero Duplication) */}
+                {/* 4. Unified Quantity Selector (Hidden for EXTERNAL_LINK partner redirect items) */}
+                {!isExternalLink && (
                 <div
                   data-testid="product-detail-quantity-selector"
                   className="pt-2.5 border-t border-slate-200 dark:border-slate-800"
@@ -1884,6 +1909,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     </div>
                   )}
                 </div>
+                )}
 
                 {/* 5. Compact Physical Shipping/Voucher Summary + ShopRiskBanner + Desktop Inline CTA Row + Mobile Collapsible Note */}
                 {isPhysicalProduct && (
@@ -1944,72 +1970,107 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   {/* Desktop Inline CTA Row (Hidden on mobile because mobile uses pinned bottom action bar) */}
                   <div className="hidden lg:block pt-0.5 space-y-1.5">
                     <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        data-testid="product-detail-add-to-cart-btn"
-                        aria-busy={isRiskChecking}
-                        disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
-                        onClick={handleAddToCart}
-                        className="flex-1 min-w-0 px-3 min-h-[44px] h-[46px] rounded-lg font-bold text-xs sm:text-sm border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                        title={isRiskChecking ? t('shopRisk.checkingRiskHint') : t('productDetailModal.addToCartTitle')}
-                      >
-                        <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span className="truncate">
-                          {isRiskChecking
-                            ? t('shopRisk.checkingRiskHint')
-                            : isPhysicalProduct
-                              ? t('shopeePhysical.addToCart')
-                              : t('productDetailModal.addToCart')}
-                        </span>
-                      </button>
-                      {!currentUser ? (
-                        <button
-                          type="button"
-                          data-auth-trigger="desktop-buy"
-                          aria-busy={isRiskChecking}
-                          disabled={isRiskChecking || isRiskBlocked}
-                          onClick={() => handleTriggerBuyNow('desktop-buy')}
-                          className="flex-1 min-w-0 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
-                        >
-                          <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
-                          <span className="truncate">
-                            {isRiskChecking
-                              ? t('shopRisk.checkingRiskHint')
-                              : offerData.campaign?.enabled
-                                ? t('productDetailModal.loginForOffer', { price: formatPriceVal(totalPrice) })
-                                : t('productDetailModal.loginToBuy', { price: formatPriceVal(totalPrice) })}
-                          </span>
-                        </button>
+                      {isExternalLink ? (
+                        extPlatformCode === 'OTHER_EXTERNAL' ? (
+                          <button
+                            type="button"
+                            data-testid="product-detail-external-link-btn"
+                            disabled={isRiskChecking || isRiskBlocked}
+                            onClick={() =>
+                              setExternalConfirmTarget({
+                                productId: product.id,
+                                title: product.title,
+                                domain: extDomain,
+                                platform: extPlatformCode,
+                              })
+                            }
+                            className="min-w-0 flex-1 min-h-[44px] h-[46px] py-2.5 px-4 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45"
+                          >
+                            <span className="truncate">{t('externalLink.buyAtPlatform', { platform: extPlatformLabel })}</span>
+                            <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          </button>
+                        ) : (
+                          <a
+                            href={getExternalOutboundPath(product.id)}
+                            target="_blank"
+                            rel="noopener noreferrer nofollow sponsored"
+                            data-testid="product-detail-external-link-btn"
+                            className="min-w-0 flex-1 min-h-[44px] h-[46px] py-2.5 px-4 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all flex items-center justify-center gap-1.5"
+                          >
+                            <span className="truncate">{t('externalLink.buyAtPlatform', { platform: extPlatformLabel })}</span>
+                            <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          </a>
+                        )
                       ) : (
-                        <button
-                          type="button"
-                          data-auth-trigger="desktop-buy"
-                          aria-busy={isRiskChecking}
-                          disabled={isOutOfStock || isRiskChecking || isRiskBlocked || isRiskHighUnacked}
-                          onClick={() => handleTriggerBuyNow('desktop-buy')}
-                          className={`flex-1 min-w-0 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-                            !isOutOfStock && !isRiskBlocked && !isRiskHighUnacked
-                              ? isSelectedEscalating
-                                ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-slate-950 font-black'
-                                : 'bg-[#ee4d2d] hover:bg-[#d73211] text-white'
-                              : 'bg-slate-200 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
-                          }`}
-                        >
-                          {isRiskChecking ? (
-                            <span className="truncate">{t('shopRisk.checkingRiskHint')}</span>
-                          ) : (
-                            <>
-                              {isPhysicalProduct ? <Truck className="w-4 h-4 shrink-0" aria-hidden="true" /> : <Zap className={`w-4 h-4 shrink-0 ${isSelectedEscalating ? 'fill-slate-950 text-slate-950' : ''}`} aria-hidden="true" />}
+                        <>
+                          <button
+                            type="button"
+                            data-testid="product-detail-add-to-cart-btn"
+                            aria-busy={isRiskChecking}
+                            disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
+                            onClick={handleAddToCart}
+                            className="flex-1 min-w-0 px-3 min-h-[44px] h-[46px] rounded-lg font-bold text-xs sm:text-sm border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                            title={isRiskChecking ? t('shopRisk.checkingRiskHint') : t('productDetailModal.addToCartTitle')}
+                          >
+                            <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            <span className="truncate">
+                              {isRiskChecking
+                                ? t('shopRisk.checkingRiskHint')
+                                : isPhysicalProduct
+                                  ? t('shopeePhysical.addToCart')
+                                  : t('productDetailModal.addToCart')}
+                            </span>
+                          </button>
+                          {!currentUser ? (
+                            <button
+                              type="button"
+                              data-auth-trigger="desktop-buy"
+                              aria-busy={isRiskChecking}
+                              disabled={isRiskChecking || isRiskBlocked}
+                              onClick={() => handleTriggerBuyNow('desktop-buy')}
+                              className="flex-1 min-w-0 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+                            >
+                              <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
                               <span className="truncate">
-                                {!isOutOfStock
-                                  ? (isSelectedEscalating || isSelectedOfferEligible
-                                      ? t('productDetailModal.buyNowOffer', { price: formatPriceVal(totalPrice) })
-                                      : t('productDetailModal.buyNow', { price: formatPriceVal(totalPrice) }))
-                                  : (t('productDetailModal.outOfStock'))}
+                                {isRiskChecking
+                                  ? t('shopRisk.checkingRiskHint')
+                                  : offerData.campaign?.enabled
+                                    ? t('productDetailModal.loginForOffer', { price: formatPriceVal(totalPrice) })
+                                    : t('productDetailModal.loginToBuy', { price: formatPriceVal(totalPrice) })}
                               </span>
-                            </>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              data-auth-trigger="desktop-buy"
+                              aria-busy={isRiskChecking}
+                              disabled={isOutOfStock || isRiskChecking || isRiskBlocked || isRiskHighUnacked}
+                              onClick={() => handleTriggerBuyNow('desktop-buy')}
+                              className={`flex-1 min-w-0 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                                !isOutOfStock && !isRiskBlocked && !isRiskHighUnacked
+                                  ? isSelectedEscalating
+                                    ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-slate-950 font-black'
+                                    : 'bg-[#ee4d2d] hover:bg-[#d73211] text-white'
+                                  : 'bg-slate-200 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
+                              }`}
+                            >
+                              {isRiskChecking ? (
+                                <span className="truncate">{t('shopRisk.checkingRiskHint')}</span>
+                              ) : (
+                                <>
+                                  {isPhysicalProduct ? <Truck className="w-4 h-4 shrink-0" aria-hidden="true" /> : <Zap className={`w-4 h-4 shrink-0 ${isSelectedEscalating ? 'fill-slate-950 text-slate-950' : ''}`} aria-hidden="true" />}
+                                  <span className="truncate">
+                                    {!isOutOfStock
+                                      ? (isSelectedEscalating || isSelectedOfferEligible
+                                          ? t('productDetailModal.buyNowOffer', { price: formatPriceVal(totalPrice) })
+                                          : t('productDetailModal.buyNow', { price: formatPriceVal(totalPrice) }))
+                                      : (t('productDetailModal.outOfStock'))}
+                                  </span>
+                                </>
+                              )}
+                            </button>
                           )}
-                        </button>
+                        </>
                       )}
                       <button
                         type="button"
@@ -2445,74 +2506,109 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             >
               <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#ee4d2d] text-[#ee4d2d]' : ''}`} aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              data-testid="product-detail-mobile-add-to-cart-btn"
-              aria-busy={isRiskChecking}
-              disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
-              onClick={handleAddToCart}
-              className="min-h-[44px] px-2.5 max-w-[112px] sm:max-w-none rounded-xl font-bold text-xs border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1 cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
-              aria-label={t('productDetailModal.addToCart')}
-            >
-              <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">{isRiskChecking ? t('shopRisk.checkingRiskHint') : t('productDetailModal.addToCart')}</span>
-            </button>
-            {!currentUser ? (
-              <button
-                type="button"
-                data-auth-trigger="mobile-buy"
-                aria-busy={isRiskChecking}
-                disabled={isRiskChecking || isRiskBlocked}
-                onClick={() => handleTriggerBuyNow('mobile-buy')}
-                className="flex-1 min-w-0 min-h-[44px] py-2.5 px-2.5 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
-              >
-                <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">
-                  {isRiskChecking
-                    ? t('shopRisk.checkingRiskHint')
-                    : offerData.campaign?.enabled
-                      ? t('productDetailModal.loginForOffer', { price: formatPriceVal(totalPrice) })
-                      : t('productDetailModal.loginToBuy', { price: formatPriceVal(totalPrice) })}
-                </span>
-              </button>
+            {isExternalLink ? (
+              extPlatformCode === 'OTHER_EXTERNAL' ? (
+                <button
+                  type="button"
+                  data-testid="product-detail-mobile-external-link-btn"
+                  disabled={isRiskChecking || isRiskBlocked}
+                  onClick={() =>
+                    setExternalConfirmTarget({
+                      productId: product.id,
+                      title: product.title,
+                      domain: extDomain,
+                      platform: extPlatformCode,
+                    })
+                  }
+                  className="flex-1 min-w-0 min-h-[44px] py-2.5 px-3 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45"
+                >
+                  <span className="truncate">{t('externalLink.buyAtPlatform', { platform: extPlatformLabel })}</span>
+                  <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </button>
+              ) : (
+                <a
+                  href={getExternalOutboundPath(product.id)}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow sponsored"
+                  data-testid="product-detail-mobile-external-link-btn"
+                  className="flex-1 min-w-0 min-h-[44px] py-2.5 px-3 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all flex items-center justify-center gap-1.5"
+                >
+                  <span className="truncate">{t('externalLink.buyAtPlatform', { platform: extPlatformLabel })}</span>
+                  <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </a>
+              )
             ) : (
-              <button
-                type="button"
-                data-auth-trigger="mobile-buy"
-                aria-busy={isRiskChecking}
-                disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
-                onClick={() => handleTriggerBuyNow('mobile-buy')}
-                className={`flex-1 min-w-0 min-h-[44px] py-2.5 px-2.5 rounded-xl font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-                  !isOutOfStock && !isRiskBlocked
-                    ? isRiskHighUnacked
-                      ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                      : isSelectedEscalating
-                        ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black'
-                        : 'bg-[#ee4d2d] hover:bg-[#d73211] text-white'
-                    : 'bg-slate-200 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
-                }`}
-              >
-                {isRiskChecking ? (
-                  <span className="truncate">{t('shopRisk.checkingRiskHint')}</span>
-                ) : isOutOfStock ? (
-                  <span className="truncate">{t('productDetailModal.outOfStock')}</span>
-                ) : isRiskHighUnacked ? (
-                  <span className="truncate">{t('shopRisk.highAckRequiredHint')}</span>
-                ) : (
-                  <>
-                    {isPhysicalProduct ? (
-                      <Truck className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <Zap className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    )}
+              <>
+                <button
+                  type="button"
+                  data-testid="product-detail-mobile-add-to-cart-btn"
+                  aria-busy={isRiskChecking}
+                  disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
+                  onClick={handleAddToCart}
+                  className="min-h-[44px] px-2.5 max-w-[112px] sm:max-w-none rounded-xl font-bold text-xs border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1 cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                  aria-label={t('productDetailModal.addToCart')}
+                >
+                  <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{isRiskChecking ? t('shopRisk.checkingRiskHint') : t('productDetailModal.addToCart')}</span>
+                </button>
+                {!currentUser ? (
+                  <button
+                    type="button"
+                    data-auth-trigger="mobile-buy"
+                    aria-busy={isRiskChecking}
+                    disabled={isRiskChecking || isRiskBlocked}
+                    onClick={() => handleTriggerBuyNow('mobile-buy')}
+                    className="flex-1 min-w-0 min-h-[44px] py-2.5 px-2.5 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+                  >
+                    <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span className="truncate">
-                      {isSelectedEscalating || isSelectedOfferEligible
-                        ? t('productDetailModal.buyNowOffer', { price: formatPriceVal(totalPrice) })
-                        : t('productDetailModal.buyNow', { price: formatPriceVal(totalPrice) })}
+                      {isRiskChecking
+                        ? t('shopRisk.checkingRiskHint')
+                        : offerData.campaign?.enabled
+                          ? t('productDetailModal.loginForOffer', { price: formatPriceVal(totalPrice) })
+                          : t('productDetailModal.loginToBuy', { price: formatPriceVal(totalPrice) })}
                     </span>
-                  </>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    data-auth-trigger="mobile-buy"
+                    aria-busy={isRiskChecking}
+                    disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
+                    onClick={() => handleTriggerBuyNow('mobile-buy')}
+                    className={`flex-1 min-w-0 min-h-[44px] py-2.5 px-2.5 rounded-xl font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                      !isOutOfStock && !isRiskBlocked
+                        ? isRiskHighUnacked
+                          ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                          : isSelectedEscalating
+                            ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black'
+                            : 'bg-[#ee4d2d] hover:bg-[#d73211] text-white'
+                        : 'bg-slate-200 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
+                    }`}
+                  >
+                    {isRiskChecking ? (
+                      <span className="truncate">{t('shopRisk.checkingRiskHint')}</span>
+                    ) : isOutOfStock ? (
+                      <span className="truncate">{t('productDetailModal.outOfStock')}</span>
+                    ) : isRiskHighUnacked ? (
+                      <span className="truncate">{t('shopRisk.highAckRequiredHint')}</span>
+                    ) : (
+                      <>
+                        {isPhysicalProduct ? (
+                          <Truck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <Zap className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        )}
+                        <span className="truncate">
+                          {isSelectedEscalating || isSelectedOfferEligible
+                            ? t('productDetailModal.buyNowOffer', { price: formatPriceVal(totalPrice) })
+                            : t('productDetailModal.buyNow', { price: formatPriceVal(totalPrice) })}
+                        </span>
+                      </>
+                    )}
+                  </button>
                 )}
-              </button>
+              </>
             )}
           </div>
         </div>
@@ -2559,6 +2655,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             onShowToast={onShowToast || (() => {})}
           />
         )}
+
+        <ExternalLinkConfirmDialog
+          target={externalConfirmTarget}
+          onClose={() => setExternalConfirmTarget(null)}
+        />
     </AccessibleModalShell>
   );
 };

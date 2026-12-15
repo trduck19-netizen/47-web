@@ -2482,17 +2482,23 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                                   <Star className="w-3 h-3 text-amber-500 fill-amber-500 shrink-0" aria-hidden="true" />
                                 )}
                                 <span className={`inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold shrink-0 ${
-                                  fMode === 'SHIPPING'
-                                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
-                                    : fMode === 'MANUAL_SERVICE'
-                                      ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30'
-                                      : 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30'
+                                  fMode === 'EXTERNAL_LINK'
+                                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
+                                    : fMode === 'SHIPPING'
+                                      ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
+                                      : fMode === 'MANUAL_SERVICE'
+                                        ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30'
+                                        : 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30'
                                 }`}>
-                                  {fMode === 'SHIPPING'
-                                    ? t('sellerProductEditor.modeBadgeShipping')
-                                    : fMode === 'MANUAL_SERVICE'
-                                      ? t('sellerProductEditor.modeBadgeService')
-                                      : t('sellerProductEditor.modeBadgeAuto')}
+                                  {fMode === 'EXTERNAL_LINK'
+                                    ? (p.external_platform && p.external_platform !== 'OTHER_EXTERNAL'
+                                        ? p.external_platform
+                                        : t('externalLink.otherExternalLabel'))
+                                    : fMode === 'SHIPPING'
+                                      ? t('sellerProductEditor.modeBadgeShipping')
+                                      : fMode === 'MANUAL_SERVICE'
+                                        ? t('sellerProductEditor.modeBadgeService')
+                                        : t('sellerProductEditor.modeBadgeAuto')}
                                 </span>
                                 {p.is_affiliate === 1 && (
                                   <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold shrink-0 bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30">
@@ -2529,17 +2535,30 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                           )}
                         </td>
                         <td className="p-3 text-center">
-                          <span className={`px-2 py-0.5 rounded-full font-bold text-[11px] ${
-                            displayStock > (p.low_stock_threshold || 2)
-                              ? 'bg-emerald-500/10 text-emerald-500'
-                              : displayStock > 0
-                              ? 'bg-amber-500/10 text-amber-500'
-                              : 'bg-destructive/10 text-destructive'
-                          }`}>
-                            {displayStock > 0
-                              ? t('sellerCenter.physicalStockBadge', { count: displayStock })
-                              : t('sellerCenter.physicalOutOfStockBadge')}
-                          </span>
+                          {fMode === 'EXTERNAL_LINK' ? (
+                            <div className="flex flex-col items-center gap-0.5">
+                              <span className="px-2 py-0.5 rounded-full font-bold text-[11px] bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                                {t('externalLink.clicksCountBadge', { count: Number(p.outbound_click_count || 0) })}
+                              </span>
+                              {p.external_domain && (
+                                <span className="text-[10px] font-mono text-muted-foreground truncate max-w-full" title={p.external_domain}>
+                                  ↗ {p.external_domain}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className={`px-2 py-0.5 rounded-full font-bold text-[11px] ${
+                              displayStock > (p.low_stock_threshold || 2)
+                                ? 'bg-emerald-500/10 text-emerald-500'
+                                : displayStock > 0
+                                ? 'bg-amber-500/10 text-amber-500'
+                                : 'bg-destructive/10 text-destructive'
+                            }`}>
+                              {displayStock > 0
+                                ? t('sellerCenter.physicalStockBadge', { count: displayStock })
+                                : t('sellerCenter.physicalOutOfStockBadge')}
+                            </span>
+                          )}
                         </td>
                         <td className="p-3 text-center">
                           <div className="flex flex-col items-center gap-1">
@@ -2618,15 +2637,17 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                             )}
                             {p.is_affiliate !== 1 && (
                               <>
-                                <button
-                                  type="button"
-                                  onClick={() => setResellModalProduct(p)}
-                                  className="px-1.5 py-0.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-semibold flex items-center gap-0.5 whitespace-nowrap cursor-pointer"
-                                  title={t('sellerAffiliate.resellSettingsTitle', 'Cài đặt bán lại')}
-                                >
-                                  <Share2 className="w-2.5 h-2.5 shrink-0" />
-                                  <span>{isEn ? 'Resell' : 'Bán Lại'}</span>
-                                </button>
+                                {fMode !== 'EXTERNAL_LINK' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setResellModalProduct(p)}
+                                    className="px-1.5 py-0.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-semibold flex items-center gap-0.5 whitespace-nowrap cursor-pointer"
+                                    title={t('sellerAffiliate.resellSettingsTitle', 'Cài đặt bán lại')}
+                                  >
+                                    <Share2 className="w-2.5 h-2.5 shrink-0" />
+                                    <span>{isEn ? 'Resell' : 'Bán Lại'}</span>
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => handleOpenEditProductModal(p)}

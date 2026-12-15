@@ -3193,17 +3193,27 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         }
       } catch {}
       const resolvedCover = resolveProductCoverImage(p, '/package-placeholder.svg');
+      const rawFulfillmentMode = p.fulfillment_mode || (p as any).fulfillmentMode;
+      const rawExternalPlatform = p.external_platform ?? (p as any).externalPlatform;
+      const rawExternalDomain = p.external_domain ?? (p as any).externalDomain;
+      const rawOutboundClickCount = p.outbound_click_count ?? (p as any).outboundClickCount;
       return {
         ...p,
+        ...(rawFulfillmentMode !== undefined ? { fulfillment_mode: rawFulfillmentMode } : {}),
+        ...(rawExternalPlatform !== undefined ? { external_platform: rawExternalPlatform } : {}),
+        ...(rawExternalDomain !== undefined ? { external_domain: rawExternalDomain } : {}),
+        ...(rawOutboundClickCount !== undefined ? { outbound_click_count: Number(rawOutboundClickCount || 0) } : {}),
         stock_quantity: stock,
         game_icon_url: sanitizeImageUrl(p.game_icon_url) || resolvedCover,
         cover_image_url: sanitizeImageUrl(p.cover_image_url) || resolvedCover,
       };
     }).sort((a, b) => {
-      const inStockA = (a.stock_quantity || 0) > 0 ? 1 : 0;
-      const inStockB = (b.stock_quantity || 0) > 0 ? 1 : 0;
+      const isExtA = String(a.fulfillment_mode || (a as any).fulfillmentMode || '').toUpperCase() === 'EXTERNAL_LINK';
+      const isExtB = String(b.fulfillment_mode || (b as any).fulfillmentMode || '').toUpperCase() === 'EXTERNAL_LINK';
+      const inStockA = isExtA || (a.stock_quantity || 0) > 0 ? 1 : 0;
+      const inStockB = isExtB || (b.stock_quantity || 0) > 0 ? 1 : 0;
       if (inStockA !== inStockB) return inStockB - inStockA;
-      if (inStockA > 0 && a.stock_quantity !== b.stock_quantity) {
+      if (!isExtA && !isExtB && inStockA > 0 && a.stock_quantity !== b.stock_quantity) {
         return (b.stock_quantity || 0) - (a.stock_quantity || 0);
       }
       const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;

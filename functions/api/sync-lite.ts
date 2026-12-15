@@ -426,6 +426,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             ? Number(p.first_purchase_max_price)
             : (meta.first_purchase_max_price !== undefined && meta.first_purchase_max_price !== null ? Number(meta.first_purchase_max_price) : null),
           product_type: p.product_type || meta.product_type || 'digital',
+          ...(p.fulfillment_mode ? { fulfillment_mode: p.fulfillment_mode } : {}),
+          ...(p.external_platform ? { external_platform: p.external_platform } : {}),
+          ...(p.external_domain ? { external_domain: p.external_domain } : {}),
           ...(p.weight_grams !== undefined && p.weight_grams !== null
             ? { weight_grams: Number(p.weight_grams) }
             : (meta.weight_grams !== undefined && meta.weight_grams !== null ? { weight_grams: Number(meta.weight_grams) } : {})),
