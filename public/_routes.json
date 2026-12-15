@@ -5,6 +5,7 @@
   ],
   "exclude": [
     "/assets/*",
+    "/templates/*",
     "/game_banners/*",
     "/data/*",
     "/favicon.ico",

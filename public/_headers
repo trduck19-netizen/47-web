@@ -60,6 +60,12 @@
   Cache-Control: public, max-age=3600
   Access-Control-Allow-Origin: *
 
+/templates/*
+  Content-Type: text/javascript; charset=utf-8
+  Content-Disposition: attachment
+  Cache-Control: public, max-age=3600
+  Access-Control-Allow-Origin: *
+
 /index.html
   Cache-Control: public, max-age=0, must-revalidate
 

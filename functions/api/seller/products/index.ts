@@ -17,6 +17,7 @@ import {
   runDeterministicProductRules,
 } from '../../../services/gemini_ai_service';
 import { validateAndClassifyExternalUrl } from '../../../services/external_link_service';
+import { isValidRemoteMcpSku } from '../../../services/seller_remote_mcp_service';
 import fallbackGamesData from '../../../data/compact_games_fallback.json';
 import {
   getSellerIndustryById,
@@ -381,7 +382,34 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       String(body.category_name || '').trim().slice(0, 80) ||
       (legacyGame ? legacyGame.name : industryOpt.labelVi);
     const shopCategory = String(body.shop_category || '').trim().slice(0, 60) || null;
-    const skuClean = String(body.sku || '').trim().slice(0, 50) || null;
+    const skuClean = String(body.sku || '').trim().slice(0, 64) || null;
+    if (deliveryModeClean === 'REMOTE_MCP' || fulfillmentMode === 'REMOTE_MCP') {
+      if (!skuClean || !isValidRemoteMcpSku(skuClean)) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'REMOTE_MCP_SKU_REQUIRED',
+            error: 'Sản phẩm giao qua REMOTE_MCP bắt buộc có mã SKU hợp lệ (^[A-Za-z0-9._-]{1,64}$).',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const dupSku = await env.DB
+        .prepare('SELECT id FROM seller_products WHERE seller_id = ? AND sku = ? AND deleted_at IS NULL LIMIT 1')
+        .bind(sellerRow.id, skuClean)
+        .first<{ id?: string }>()
+        .catch(() => null);
+      if (dupSku?.id) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'DUPLICATE_REMOTE_MCP_SKU',
+            error: `Mã SKU "${skuClean}" đã tồn tại trên một sản phẩm khác của gian hàng.`,
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+    }
     const buyerNotePrompt = String(body.buyer_note_prompt || '').trim().slice(0, 180) || null;
     const isPaused = body.is_paused ? 1 : 0;
     const isFeatured = body.is_featured ? 1 : 0;

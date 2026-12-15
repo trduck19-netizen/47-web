@@ -18,6 +18,7 @@ import {
   runDeterministicProductRules,
 } from '../../../services/gemini_ai_service';
 import { validateAndClassifyExternalUrl } from '../../../services/external_link_service';
+import { isValidRemoteMcpSku } from '../../../services/seller_remote_mcp_service';
 import {
   MAX_PRODUCT_IMAGES,
   getSellerIndustryById,
@@ -365,7 +366,34 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         : product.category_name || product.game_name || indOpt.labelVi;
     const nextShopCategory =
       body.shop_category !== undefined ? String(body.shop_category).trim().slice(0, 60) || null : product.shop_category;
-    const nextSku = body.sku !== undefined ? String(body.sku).trim().slice(0, 50) || null : product.sku;
+    const nextSku = body.sku !== undefined ? String(body.sku).trim().slice(0, 64) || null : product.sku;
+    if (resolvedFulfillmentMode === 'REMOTE_MCP' || rawDeliveryMode === 'REMOTE_MCP') {
+      if (!nextSku || !isValidRemoteMcpSku(nextSku)) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'REMOTE_MCP_SKU_REQUIRED',
+            error: 'Sản phẩm giao qua REMOTE_MCP bắt buộc có mã SKU hợp lệ (^[A-Za-z0-9._-]{1,64}$).',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const dupSku = await env.DB
+        .prepare('SELECT id FROM seller_products WHERE seller_id = ? AND sku = ? AND id != ? AND deleted_at IS NULL LIMIT 1')
+        .bind(sellerId, nextSku, productId)
+        .first<{ id?: string }>()
+        .catch(() => null);
+      if (dupSku?.id) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'DUPLICATE_REMOTE_MCP_SKU',
+            error: `Mã SKU "${nextSku}" đã tồn tại trên một sản phẩm khác của gian hàng.`,
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+    }
     const nextBuyerPrompt =
       body.buyer_note_prompt !== undefined
         ? String(body.buyer_note_prompt).trim().slice(0, 180) || null

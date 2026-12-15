@@ -1619,6 +1619,34 @@ CREATE TABLE seller_momo_transactions (
       seller_resolution_note TEXT DEFAULT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     , refund_request_id TEXT DEFAULT NULL);
+CREATE TABLE seller_mcp_endpoints (
+  id TEXT PRIMARY KEY,
+  seller_id TEXT NOT NULL,
+  endpoint_url TEXT NOT NULL,
+  secret_encrypted TEXT NOT NULL,
+  enabled_capabilities TEXT NOT NULL DEFAULT '["INVENTORY","LIVENESS","PROVISION","REVOKE"]',
+  status TEXT NOT NULL DEFAULT 'PENDING',
+  consecutive_failures INTEGER NOT NULL DEFAULT 0,
+  circuit_open_until TEXT,
+  last_verified_at TEXT,
+  last_sync_at TEXT,
+  last_error_code TEXT,
+  last_error_message TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE seller_mcp_call_logs (
+  id TEXT PRIMARY KEY,
+  seller_id TEXT NOT NULL,
+  tool_name TEXT NOT NULL,
+  idempotency_key TEXT NOT NULL,
+  order_id TEXT,
+  http_status INTEGER,
+  duration_ms INTEGER NOT NULL,
+  outcome TEXT NOT NULL,
+  error_summary TEXT,
+  created_at TEXT NOT NULL
+);
 CREATE TABLE seller_orders (
         id TEXT PRIMARY KEY,
         order_code TEXT NOT NULL UNIQUE,
@@ -2744,6 +2772,9 @@ CREATE INDEX idx_seller_ledger_order ON seller_ledger(order_id);
 CREATE INDEX idx_seller_ledger_seller ON seller_ledger(seller_id, created_at);
 CREATE INDEX idx_seller_ledger_type ON seller_ledger(type, created_at);
 CREATE INDEX idx_seller_media_seller_hash ON seller_media_assets(seller_id, sha256_hash);
+CREATE UNIQUE INDEX idx_seller_mcp_endpoints_seller_unique ON seller_mcp_endpoints(seller_id);
+CREATE INDEX idx_seller_mcp_call_logs_seller_created ON seller_mcp_call_logs(seller_id, created_at DESC);
+CREATE INDEX idx_seller_mcp_call_logs_seller_idem ON seller_mcp_call_logs(seller_id, idempotency_key);
 CREATE INDEX idx_seller_orders_bounty_id ON seller_orders(bounty_id);
 CREATE INDEX idx_seller_orders_buyer ON seller_orders(buyer_member_id, created_at);
 CREATE UNIQUE INDEX idx_buyer_bounty_proposals_seller_unique ON buyer_bounty_proposals(bounty_id, seller_id);

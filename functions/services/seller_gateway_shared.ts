@@ -21,6 +21,7 @@ import {
   sha256HexString,
   signOrderReceiptEcdsaP256,
 } from './receipt_signing_service';
+import { provisionSellerRemoteMcpItem } from './seller_remote_mcp_service';
 import {
   AffiliateSettlementMode,
   buildDirectAffiliateSettlementStatements,
@@ -826,20 +827,40 @@ export async function settleDirectGatewayOrders(
       }
 
       let isManualService = false;
+      let isRemoteMcp = false;
+      let remoteMcpSku = '';
+      let remoteMcpLeaseHours = 0;
       let originProductId = '';
       if (co.product_id) {
         const prodModeRow = await db
           .prepare(`
-            SELECT sp.fulfillment_mode, sp.origin_product_id, sp_orig.fulfillment_mode AS orig_fulfillment_mode
+            SELECT sp.fulfillment_mode, sp.origin_product_id, sp.sku, sp.billing_mode, sp.billing_interval_hours,
+                   sp_orig.fulfillment_mode AS orig_fulfillment_mode,
+                   dc.delivery_mode AS digital_delivery_mode
             FROM seller_products sp
             LEFT JOIN seller_products sp_orig ON sp_orig.id = sp.origin_product_id
+            LEFT JOIN seller_product_digital_configs dc ON dc.product_id = sp.id
             WHERE sp.id = ? LIMIT 1
           `)
           .bind(co.product_id)
-          .first<{ fulfillment_mode?: string; origin_product_id?: string; orig_fulfillment_mode?: string }>()
+          .first<{
+            fulfillment_mode?: string;
+            origin_product_id?: string;
+            sku?: string;
+            billing_mode?: string;
+            billing_interval_hours?: number;
+            orig_fulfillment_mode?: string;
+            digital_delivery_mode?: string;
+          }>()
           .catch(() => null);
-        isManualService =
-          String(prodModeRow?.orig_fulfillment_mode || prodModeRow?.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
+        const effMode = String(prodModeRow?.orig_fulfillment_mode || prodModeRow?.fulfillment_mode || '').toUpperCase();
+        const digMode = String(prodModeRow?.digital_delivery_mode || '').toUpperCase();
+        isManualService = effMode === 'MANUAL_SERVICE';
+        isRemoteMcp = effMode === 'REMOTE_MCP' || digMode === 'REMOTE_MCP';
+        remoteMcpSku = String(prodModeRow?.sku || '').trim();
+        if (String(prodModeRow?.billing_mode || '').toUpperCase() === 'PREPAID_CYCLE') {
+          remoteMcpLeaseHours = Math.max(0, Number(prodModeRow?.billing_interval_hours || 0));
+        }
         originProductId = String(prodModeRow?.origin_product_id || '').trim();
       }
       if (!reservedCode && !isManualService && affDirect.isDirectAffiliate && originProductId) {
@@ -855,7 +876,98 @@ export async function settleDirectGatewayOrders(
         }
       }
 
-      if (isManualService) {
+      if (isRemoteMcp) {
+        // Đợt 4.5 2-Phase Transaction:
+        // Phase 1: Atomic D1 CAS lock PENDING_PAYMENT -> PAID + pending_manual_code = 1 BEFORE network fetch
+        const holdHours = co.warranty_hours === null || co.warranty_hours === undefined ? 24 : Number(co.warranty_hours);
+        const holdUntil = new Date(Date.now() + Math.max(0, holdHours) * 3600 * 1000).toISOString();
+        orderSettled = await runOrderBatch([
+          db
+            .prepare(`
+              SELECT CASE
+                WHEN EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT')
+                THEN 1
+                ELSE json('{"bad_invariant')
+              END
+            `)
+            .bind(co.id),
+          db
+            .prepare(`
+              UPDATE seller_orders
+              SET status = 'PAID',
+                  gateway_trans_id = ?,
+                  payment_method = ?,
+                  payment_channel = ?,
+                  gateway_fee_core = ?,
+                  pending_manual_code = 1,
+                  hold_until = ?,
+                  updated_at = ?
+              WHERE id = ? AND status = 'PENDING_PAYMENT'
+            `)
+            .bind(gatewayTransId, paymentMethod, paymentChannel, orderFee, holdUntil, nowIso, co.id),
+          db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`),
+          ...affHoldStmts,
+        ]);
+
+        if (orderSettled) {
+          settledCount++;
+          // Phase 2: Call Seller Remote MCP mall_provision_item AFTER D1 CAS committed
+          const expiresAtUnix =
+            remoteMcpLeaseHours > 0 ? Math.floor(Date.now() / 1000) + remoteMcpLeaseHours * 3600 : null;
+          const provRes = await provisionSellerRemoteMcpItem({
+            db,
+            env,
+            sellerId: String(co.seller_id || sellerId),
+            orderId: String(co.id),
+            itemId: String(co.product_id || '0'),
+            sku: remoteMcpSku,
+            quantity: 1,
+            expiresAtUnix,
+            fetchImpl: input.fetchImpl,
+            skipDnsCheck: input.skipDnsCheck,
+          });
+          if (provRes.ok) {
+            const deliveredText = provRes.deliverables.map((d) => d.code_or_token).join('\n');
+            await db
+              .prepare(
+                `UPDATE seller_orders
+                 SET delivered_code = ?, pending_manual_code = 0, updated_at = ?
+                 WHERE id = ? AND status = 'PAID' AND pending_manual_code = 1`
+              )
+              .bind(deliveredText, new Date().toISOString(), co.id)
+              .run()
+              .catch(() => {});
+            const codeSha256 = await sha256HexString(deliveredText).catch(() => null);
+            const signedReceipt = await signOrderReceiptEcdsaP256(
+              {
+                order_id: String(co.id),
+                order_code: String(co.order_code || ''),
+                seller_id: String(co.seller_id || sellerId),
+                product_id: co.product_id ? String(co.product_id) : null,
+                code_id: null,
+                code_sha256: codeSha256,
+                payment_method: paymentMethod,
+                payment_channel: paymentChannel,
+                gateway_trans_id: gatewayTransId,
+                liveness_status: 'NOT_CONFIGURED',
+                issued_at: nowIso,
+              },
+              env
+            ).catch(() => null);
+            deliveredCodes.push({
+              orderId: co.id,
+              orderCode: co.order_code,
+              deliveredCode: deliveredText,
+              productType: 'digital',
+              livenessStatus: 'NOT_CONFIGURED',
+              signedReceipt,
+            });
+          } else {
+            // Keep PAID + pending_manual_code = 1 so seller/cron can retry idempotently
+            anyManualCode = true;
+          }
+        }
+      } else if (isManualService) {
         const holdHours = Number(co.warranty_hours) || 48;
         const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
         orderSettled = await runOrderBatch([

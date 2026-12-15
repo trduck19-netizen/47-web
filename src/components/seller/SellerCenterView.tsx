@@ -78,6 +78,7 @@ const SellerDealHunterManager = lazyWithRetry(() =>
   import('./SellerDealHunterManager').then((m) => ({ default: m.SellerDealHunterManager }))
 );
 const SellerPromoExtensionPanel = lazyWithRetry(() => import('./SellerPromoExtensionPanel'));
+const SellerRemoteMcpCard = lazyWithRetry(() => import('./SellerRemoteMcpCard'));
 
 export interface SellerPortalContextSnapshot {
   loading: boolean;
@@ -3576,6 +3577,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       {/* Tab 7: API Keys & Integrations */}
       {activeTab === 'api_keys' && (
         <div className="space-y-6">
+          <Suspense fallback={null}>
+            <SellerRemoteMcpCard getHeaders={getHeaders} />
+          </Suspense>
+
           {/* Top Banner */}
           <div className="p-6 rounded-2xl bg-card border border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="space-y-1">

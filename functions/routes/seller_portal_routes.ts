@@ -33,6 +33,7 @@ import * as sellerAffiliateInventoryPushApi from '../api/seller/affiliate/invent
 import * as sellerAffiliateOrdersApi from '../api/seller/affiliate/orders';
 import * as sellerAffiliateSettlementsApi from '../api/seller/affiliate/settlements';
 import * as sellerWebhooksApi from '../api/seller/webhooks/index';
+import * as sellerMcpEndpointApi from '../api/seller/mcp-endpoint/index';
 import * as sellerAffiliateListingsApi from '../api/seller/affiliate/listings/index';
 import * as sellerAffiliateListingIdApi from '../api/seller/affiliate/listings/[id]';
 import * as sellerSubaccountsIndexApi from '../api/seller/subaccounts/index';
@@ -362,6 +363,15 @@ export async function handleSellerPortalRoutes(routeCtx: WorkerRouteContext): Pr
       .filter(Boolean)
       .map((s) => decodeURIComponent(s));
     return await sellerWebhooksApi.handleSellerWebhooksRequest(ctxAny, subSegs);
+  }
+
+  if (pathname === '/api/seller/mcp-endpoint' || pathname.startsWith('/api/seller/mcp-endpoint/')) {
+    const subSegs = pathname
+      .slice('/api/seller/mcp-endpoint'.length)
+      .split('/')
+      .filter(Boolean)
+      .map((s) => decodeURIComponent(s));
+    return await sellerMcpEndpointApi.handleSellerRemoteMcpEndpointRequest(ctxAny, subSegs);
   }
 
   if (pathname === '/api/seller/affiliate/listings') {
