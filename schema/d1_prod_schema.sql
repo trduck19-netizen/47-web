@@ -1965,7 +1965,7 @@ CREATE TABLE sellers (
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         deleted_at TEXT
       , available_balance_core REAL NOT NULL DEFAULT 0, withdrawn_balance_core REAL NOT NULL DEFAULT 0, banner_preset TEXT DEFAULT 'aurora_indigo', pinned_notice TEXT DEFAULT NULL, shop_categories_json TEXT DEFAULT NULL, reputation_updated_at TEXT NOT NULL DEFAULT '', holiday_opt_in INTEGER NOT NULL DEFAULT 0, holiday_fx_enabled INTEGER NOT NULL DEFAULT 1, holiday_preset TEXT NOT NULL DEFAULT '', fraud_banned INTEGER NOT NULL DEFAULT 0, suspended_from_status TEXT DEFAULT NULL
-  CHECK (suspended_from_status IS NULL OR suspended_from_status IN ('ACTIVE', 'TRIAL')), approval_mode TEXT DEFAULT NULL, auto_approved_at TEXT DEFAULT NULL, auto_approved_risk_score INTEGER DEFAULT NULL, is_auto_provisioned INTEGER NOT NULL DEFAULT 0, trial_clock_started_at TEXT DEFAULT NULL, expires_at TEXT DEFAULT NULL, max_products_override INTEGER DEFAULT NULL, max_images_per_product_override INTEGER DEFAULT NULL, promo_abuse_strikes INTEGER NOT NULL DEFAULT 0, promo_extension_banned INTEGER NOT NULL DEFAULT 0);
+  CHECK (suspended_from_status IS NULL OR suspended_from_status IN ('ACTIVE', 'TRIAL')), approval_mode TEXT DEFAULT NULL, auto_approved_at TEXT DEFAULT NULL, auto_approved_risk_score INTEGER DEFAULT NULL, is_auto_provisioned INTEGER NOT NULL DEFAULT 0, trial_clock_started_at TEXT DEFAULT NULL, expires_at TEXT DEFAULT NULL, max_products_override INTEGER DEFAULT NULL, max_images_per_product_override INTEGER DEFAULT NULL, promo_abuse_strikes INTEGER NOT NULL DEFAULT 0, promo_extension_banned INTEGER NOT NULL DEFAULT 0, mcp_eligible INTEGER NOT NULL DEFAULT 0, mcp_quarantined_until TEXT);
 CREATE TABLE sepay_transactions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         transaction_id INTEGER NOT NULL UNIQUE,
@@ -2722,6 +2722,7 @@ CREATE INDEX idx_seller_subaccounts_seller ON seller_subaccounts(seller_id);
 CREATE INDEX idx_seller_withdrawals_seller ON seller_withdrawals(seller_id, created_at);
 CREATE INDEX idx_seller_withdrawals_status ON seller_withdrawals(status, created_at);
 CREATE INDEX idx_sellers_deleted_created ON sellers(deleted_at, created_at DESC);
+CREATE INDEX idx_sellers_mcp_eligible ON sellers(mcp_eligible, status, deleted_at);
 CREATE INDEX idx_sellers_owner ON sellers(owner_member_id);
 CREATE INDEX idx_sellers_slug ON sellers(slug);
 CREATE INDEX idx_sellers_status ON sellers(status, deleted_at);

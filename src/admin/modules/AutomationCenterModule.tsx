@@ -34,7 +34,8 @@ interface AutomationService {
   name: string;
   category: string;
   enabled: boolean;
-  status: 'connected' | 'configuring' | 'disconnected' | 'error';
+  status: 'connected' | 'configuring' | 'disconnected' | 'error' | 'disabled';
+  statusLabel?: string;
   maskedKey?: string;
   latencyMs?: number;
   description: string;
@@ -375,6 +376,8 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
                               ? 'bg-emerald-400 animate-pulse'
                               : service.status === 'configuring'
                               ? 'bg-amber-400'
+                              : service.status === 'disabled'
+                              ? 'bg-slate-400'
                               : 'bg-rose-400'
                           }`}
                         />
@@ -383,6 +386,8 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
                             ? t('automationCenter.connected')
                             : service.status === 'configuring'
                             ? t('automationCenter.configuring')
+                            : service.status === 'disabled'
+                            ? (service.statusLabel || 'DISABLED (Non-Custodial Direct Mode)')
                             : t('automationCenter.disconnected')}
                         </span>
                         {service.latencyMs !== undefined && (

@@ -1,3 +1,4 @@
+import { isLegacyGamePortalEnabled } from '../../../services/legacy_gate_service';
 import { ensureMarketplaceSchema } from '../../../services/d1_service';
 import { getMarketplaceConfig } from '../../../services/marketplace_service';
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
@@ -292,9 +293,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // Tương thích ngược nếu client cũ vẫn truyền game_slug, nhưng KHÔNG BẮT BUỘC nữa
+    // Tương thích ngược nếu client cũ vẫn truyền game_slug (chỉ kích hoạt khi legacy portal bật)
     let legacyGame: any = null;
-    if (body.game_slug) {
+    if (body.game_slug && isLegacyGamePortalEnabled(env as any)) {
       legacyGame = await env.DB
         .prepare('SELECT slug, name, icon_url FROM games WHERE slug = ? LIMIT 1')
         .bind(String(body.game_slug).trim())
@@ -329,9 +330,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         ? imgCheck.images
         : legacyGame?.icon_url
           ? [legacyGame.icon_url]
-          : ['/game_icons/physical-default.webp?v=2'];
+          : productType === 'physical'
+            ? ['/game_icons/physical-default.webp?v=2']
+            : ['/package-placeholder.svg'];
     const officialCoverUrl = finalImages[0];
-    const officialGameSlug = legacyGame ? legacyGame.slug : industryId || (productType === 'physical' ? 'physical_goods' : 'digital_service');
+    const officialGameSlug = legacyGame
+      ? legacyGame.slug
+      : productType === 'physical'
+        ? (industryId || 'physical_goods')
+        : (body.game_slug ? String(body.game_slug).trim().toLowerCase() : 'universal-digital');
     const officialGameName = categoryName;
 
     const cleanSpecs = sanitizeProductSpecs(body.specs ?? body.specs_json);
@@ -574,6 +581,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         product: {
           id: prodId,
           seller_id: sellerRow.id,
+          game_slug: officialGameSlug,
           name: prodName,
           industry_id: industryId,
           category_name: categoryName,

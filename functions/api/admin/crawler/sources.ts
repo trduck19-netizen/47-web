@@ -1,5 +1,9 @@
 import { ensureSchemaUpgrades, logAdminAudit } from '../../../services/d1_service';
 import { verifyAdminAuth } from '../../../services/mission_service';
+import {
+  buildLegacyPortalGoneResponse,
+  isLegacyGamePortalEnabled,
+} from '../../../services/legacy_gate_service';
 const defaultSources = [
   { id: "src_gamek", name: "GameK Giftcode", url: "https://gamek.vn", game_slug: "*", active: true },
   { id: "src_gameland", name: "Gameland VN", url: "https://gamelandvn.com", game_slug: "*", active: true }
@@ -47,6 +51,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền CRAWLER_MANAGE, GAMES_FULL hoặc ADMIN_FULL.' }),
         { status: 401, headers: CORS_HEADERS }
       );
+    }
+
+    if (!isLegacyGamePortalEnabled(env as any)) {
+      return buildLegacyPortalGoneResponse(CORS_HEADERS);
     }
 
     await ensureSchemaUpgrades(env.DB);
@@ -117,6 +125,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền CRAWLER_MANAGE, GAMES_FULL hoặc ADMIN_FULL.' }),
         { status: 401, headers: CORS_HEADERS }
       );
+    }
+
+    if (!isLegacyGamePortalEnabled(env as any)) {
+      return buildLegacyPortalGoneResponse(CORS_HEADERS);
     }
 
     await ensureSchemaUpgrades(env.DB);

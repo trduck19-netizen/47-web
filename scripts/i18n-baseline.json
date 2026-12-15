@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "updatedAt": "2026-12-15T16:48:50.162Z",
   "totalScannedFiles": 191,
-  "filesWithDebtCount": 62,
-  "maxTotalViolations": 3282,
+  "filesWithDebtCount": 61,
+  "maxTotalViolations": 3277,
   "byFile": {
     "src/admin/components/LuckyWheelAdminManager.tsx": 26,
     "src/admin/components/TemporaryAuditTokenManager.tsx": 17,
@@ -35,7 +35,6 @@
     "src/admin/modules/PrivateCodesModule.tsx": 194,
     "src/admin/modules/ProfileModule.tsx": 5,
     "src/admin/modules/SePayModule.tsx": 47,
-    "src/admin/modules/SecurityLogsModule.tsx": 5,
     "src/admin/modules/SellerModerationModule.tsx": 155,
     "src/admin/modules/TelegramModule.tsx": 45,
     "src/admin/modules/TranslationsModule.tsx": 29,

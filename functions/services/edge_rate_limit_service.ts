@@ -134,6 +134,17 @@ export function matchEdgeRateLimitPolicy(
 
   const collapsed = String(pathname || '/').replace(/\/{2,}/g, '/');
   const lower = (collapsed.length > 1 ? collapsed.replace(/\/+$/, '') : collapsed).toLowerCase();
+  const isRead = upperMethod === 'GET' || upperMethod === 'HEAD';
+  const isWrite = !isRead;
+
+  // Agent Discovery endpoints (/.well-known/ucp, /llms.txt, */llms.txt): 60 req/min/IP
+  if (
+    isRead &&
+    (lower === '/.well-known/ucp' || lower === '/llms.txt' || lower.endsWith('/llms.txt'))
+  ) {
+    return { bucketName: 'agent_discovery', windowMs: MINUTE_MS, ipLimit: 60, apiKeyLimit: 120 };
+  }
+
   // Never rate-limit Admin console APIs, verified webhooks, or non-API static/page routes
   if (
     lower.startsWith('/api/admin/') ||
@@ -143,8 +154,6 @@ export function matchEdgeRateLimitPolicy(
   ) {
     return null;
   }
-  const isRead = upperMethod === 'GET' || upperMethod === 'HEAD';
-  const isWrite = !isRead;
 
   // P1-3 (H3-8 + H4-3a): /api/health is exempt from the kill switch but NOT from flood protection.
   if (lower === '/api/health') {
@@ -224,6 +233,9 @@ export function matchEdgeRateLimitPolicy(
   }
   if (lower === '/api/ai' || lower.startsWith('/api/ai/')) {
     return { bucketName: 'ai', windowMs: MINUTE_MS, ipLimit: 20, apiKeyLimit: 40 };
+  }
+  if (lower === '/api/mcp/buyer' || lower === '/api/mcp/seller') {
+    return { bucketName: 'mcp_rpc', windowMs: MINUTE_MS, ipLimit: 60, apiKeyLimit: 120 };
   }
 
   return null;

@@ -1,4 +1,4 @@
-import { verifyStoreApiAccess } from '../../../services/store_api_service';
+import { insertSecurityAuditLog, verifyStoreApiAccess } from '../../../services/store_api_service';
 import {
   ensureSellerSepaySchema,
   generateSellerWebhookKey,
@@ -28,7 +28,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được xoay khóa Webhook SePay.' }),
+        JSON.stringify({
+          success: false,
+          ...(storeAuth.errorCode ? { code: storeAuth.errorCode } : {}),
+          error: storeAuth.error || 'Chỉ chủ gian hàng mới được xoay khóa Webhook SePay.',
+        }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
     }
@@ -61,6 +65,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         nowIso
       )
       .run();
+
+    await insertSecurityAuditLog(env.DB, {
+      actorName: seller.name || seller.slug || seller.id,
+      action: 'SELLER_SEPAY_KEY_ROTATED',
+      targetId: seller.id,
+      severity: 'WARN',
+      ipAddress: request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For'),
+      details: { gateway: 'SEPAY', webhook_key_prefix: keyPrefix },
+    });
 
     const origin = new URL(request.url).origin;
     return new Response(

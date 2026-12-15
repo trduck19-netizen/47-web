@@ -44,7 +44,8 @@ export function safeGameIconUrl(
 ): string {
   if (typeof slug !== 'string') return fallback;
   const clean = slug.trim();
-  if (!clean || INVALID_TOKENS.has(clean.toLowerCase())) {
+  const lowerClean = clean.toLowerCase();
+  if (!clean || INVALID_TOKENS.has(lowerClean) || lowerClean === 'universal-digital' || lowerClean === 'digital_service') {
     return fallback;
   }
   return `/game_icons/${clean}.webp`;
@@ -113,6 +114,10 @@ export function resolveProductCoverImage(
   for (const candidate of candidates) {
     const clean = sanitizeImageUrl(candidate);
     if (clean) {
+      const loweredClean = clean.toLowerCase();
+      if (loweredClean.includes('/game_icons/universal-digital') || loweredClean.includes('/game_icons/digital_service')) {
+        continue;
+      }
       if (
         EXTERNAL_APPLE_ICON_HOST_RE.test(clean) &&
         cleanGameSlug &&

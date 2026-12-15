@@ -8,11 +8,18 @@
  * 3. Nếu 404, nạp từ D1 bảng uploaded_game_icons
  */
 
+import {
+  buildLegacyPortalGoneResponse,
+  isExemptCommercialAssetPath,
+  isLegacyGamePortalEnabled,
+} from '../services/legacy_gate_service';
+
 interface Env {
   DB?: D1Database;
   ASSETS?: {
     fetch: (request: Request) => Promise<Response>;
   };
+  ENABLE_LEGACY_GAME_PORTAL?: string;
 }
 
 const CORS_HEADERS = {
@@ -57,6 +64,9 @@ export const onRequestGet = async (context: {
     filename.includes('%5c')
   ) {
     return new Response('Not Found', { status: 404 });
+  }
+  if (!isExemptCommercialAssetPath(filename) && !isLegacyGamePortalEnabled(env)) {
+    return buildLegacyPortalGoneResponse(CORS_HEADERS);
   }
 
   const dotIndex = filename.lastIndexOf('.');

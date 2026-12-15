@@ -655,6 +655,11 @@ export function findMatchingGameInList(list: any[], cleanSlug: string, cleanWith
   return found || null;
 }
 
+import {
+  buildLegacyPortalGoneResponse,
+  isLegacyGamePortalEnabled,
+} from '../services/legacy_gate_service';
+
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, {
     status: 204,
@@ -688,6 +693,10 @@ function runGamesListSingleFlight(
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
+
+  if (!isLegacyGamePortalEnabled(env as any)) {
+    return buildLegacyPortalGoneResponse(CORS_HEADERS);
+  }
 
   if (!env.DB) {
     return new Response(

@@ -561,7 +561,7 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
             <input
               type="checkbox"
               checked={aiCskhEnabled}
-              disabled={savingAiConfig}
+              disabled={savingAiConfig || !geminiConfigured}
               onChange={(e) => handleToggleAiCskh({ ai_cskh_enabled: e.target.checked })}
               className="h-3.5 w-3.5 rounded accent-violet-600 cursor-pointer"
             />

@@ -1,7 +1,12 @@
 import { ensureSchemaUpgrades } from '../../services/d1_service';
+import {
+  buildLegacyPortalGoneResponse,
+  isLegacyGamePortalEnabled,
+} from '../../services/legacy_gate_service';
 
 interface Env {
   DB: D1Database;
+  ENABLE_LEGACY_GAME_PORTAL?: string;
 }
 
 const CORS_HEADERS = {
@@ -22,6 +27,10 @@ export const onRequestOptions: PagesFunction = async () => {
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
+
+  if (!isLegacyGamePortalEnabled(env)) {
+    return buildLegacyPortalGoneResponse(CORS_HEADERS);
+  }
 
   try {
     if (!env.DB) {

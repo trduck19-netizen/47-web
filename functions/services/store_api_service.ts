@@ -63,7 +63,48 @@ export interface StoreAuthResult {
   scope?: string;
   role?: 'OWNER' | 'MANAGE_STOCK' | 'VIEW_ORDERS' | 'FULL';
   error?: string;
+  errorCode?: string;
   status?: number;
+}
+
+export async function insertSecurityAuditLog(
+  db: D1Database,
+  opts: {
+    actorName: string;
+    actorEmail?: string | null;
+    action: string;
+    targetId?: string | null;
+    targetUser?: string | null;
+    severity?: 'INFO' | 'WARN' | 'CRITICAL';
+    ipAddress?: string | null;
+    details?: Record<string, any> | string;
+  }
+): Promise<void> {
+  try {
+    const id = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const sev = opts.severity === 'CRITICAL' || opts.severity === 'WARN' ? opts.severity : 'INFO';
+    const detailsStr =
+      typeof opts.details === 'string'
+        ? opts.details.slice(0, 2000)
+        : JSON.stringify(opts.details || {}).slice(0, 2000);
+    await db
+      .prepare(
+        `INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, target_user, severity, ip_address, details, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
+      )
+      .bind(
+        id,
+        String(opts.actorName || 'system').slice(0, 120),
+        opts.actorEmail ? String(opts.actorEmail).slice(0, 160) : null,
+        String(opts.action).slice(0, 120),
+        opts.targetId ? String(opts.targetId).slice(0, 120) : null,
+        opts.targetUser ? String(opts.targetUser).slice(0, 160) : null,
+        sev,
+        opts.ipAddress ? String(opts.ipAddress).slice(0, 80) : null,
+        detailsStr
+      )
+      .run();
+  } catch {}
 }
 
 /**
@@ -199,6 +240,25 @@ export async function verifyStoreApiAccess(
         authorized: false,
         status: 403,
         error: 'Từ chối truy cập: Khóa API không khớp với slug của gian hàng được yêu cầu.',
+      };
+    }
+
+    // Hard block STORE_API_KEY (wcg_sk_*, even scope=FULL) on sensitive payment/webhook/MCP/key writes,
+    // and also block GET/HEAD on api-keys & rotate-key; preserve GET/HEAD masked read-only on sepay|crypto|momo|alipay|webhooks.
+    const isSensitiveSellerPath =
+      /^\/api\/seller\/(sepay|crypto|momo|alipay|webhooks|mcp-endpoint|rotate-key|api-keys)(\/|$)/i.test(pathname) ||
+      /\/rotate-key(\/|$)/i.test(pathname);
+    const isKeyManagementPath =
+      /^\/api\/seller\/(api-keys|rotate-key)(\/|$)/i.test(pathname) ||
+      /\/rotate-key(\/|$)/i.test(pathname);
+    const isReadOnlyMethod = method === 'GET' || method === 'HEAD';
+    if (isSensitiveSellerPath && (!isReadOnlyMethod || isKeyManagementPath)) {
+      await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
+      return {
+        authorized: false,
+        status: 403,
+        errorCode: 'INTERACTIVE_SESSION_REQUIRED',
+        error: 'INTERACTIVE_SESSION_REQUIRED: Khóa API gian hàng (wcg_sk_*) không được phép thực hiện thao tác thay đổi cổng thanh toán, webhook, MCP endpoint hoặc khóa API. Vui lòng đăng nhập phiên Web tương tác.',
       };
     }
 

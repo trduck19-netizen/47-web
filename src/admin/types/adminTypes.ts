@@ -294,8 +294,9 @@ export interface SecurityLog {
   action: string;
   targetId?: string;
   ipAddress: string;
-  severity: 'INFO' | 'WARNING' | 'CRITICAL';
+  severity: 'INFO' | 'WARN' | 'WARNING' | 'CRITICAL';
   details?: any;
+  targetUser?: string;
   createdAt: string;
 }
 

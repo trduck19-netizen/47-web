@@ -1,8 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   LayoutDashboard,
-  Gamepad2,
-  Gift,
   CheckSquare,
   Users,
   Wallet,
@@ -213,19 +211,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           badgeColor: 'bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-bold',
         },
         {
-          id: 'games',
-          label: t('adminSidebarStrict.k4'),
-          icon: Gamepad2,
-        },
-        {
           id: 'news',
           label: t('adminSidebarStrict.k5'),
           icon: Newspaper,
-        },
-        {
-          id: 'free-codes',
-          label: t('adminSidebarStrict.k6'),
-          icon: Gift,
         },
         {
           id: 'giftcodes',
@@ -233,11 +221,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           icon: CheckSquare,
           badge: pendingGiftcodesCount,
           badgeColor: 'bg-amber-500 text-white',
-        },
-        {
-          id: 'crawler',
-          label: t('adminSidebarStrict.k8'),
-          icon: Bot,
         },
         {
           id: 'content',

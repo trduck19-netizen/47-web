@@ -1292,6 +1292,7 @@ Body:
                 <span className="font-medium text-slate-700 dark:text-slate-300">{t('supplierConnectors.fieldApiKey')}</span>
                 <input
                   type="password"
+                  autoComplete="off"
                   value={supplierForm.api_key}
                   onChange={(e) => setSupplierForm({ ...supplierForm, api_key: e.target.value })}
                   placeholder={t('supplierConnectors.fieldApiKeyHint')}
@@ -1302,6 +1303,7 @@ Body:
                 <span className="font-medium text-slate-700 dark:text-slate-300">{t('supplierConnectors.fieldWebhookSecret')}</span>
                 <input
                   type="password"
+                  autoComplete="off"
                   value={supplierForm.webhook_secret}
                   onChange={(e) => setSupplierForm({ ...supplierForm, webhook_secret: e.target.value })}
                   placeholder={t('supplierConnectors.fieldApiKeyHint')}
@@ -1438,6 +1440,7 @@ Body:
               <span className="font-medium">{t('supplierConnectors.fieldHmacSecret')}</span>
               <input
                 type="password"
+                autoComplete="off"
                 value={webhookForm.hmac_secret}
                 onChange={(e) => setWebhookForm({ ...webhookForm, hmac_secret: e.target.value })}
                 className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"

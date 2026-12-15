@@ -1,6 +1,7 @@
 import { ensureSchemaUpgrades, lastSchemaTiming } from '../../../services/d1_service';
 import { verifyAdminAuth } from '../../../services/mission_service';
 import { resolveShippingCredentials } from '../../../services/shipping_carrier_service';
+import { readPlatformWalletEnabledStrict } from '../../../services/marketplace_service';
 
 interface Env {
   DB: D1Database;
@@ -130,7 +131,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     };
 
     const parallelStart = Date.now();
-    const [probeRes, tablesResult, sysRes, toggleRes] = await Promise.all([
+    const [probeRes, tablesResult, sysRes, toggleRes, walletGateRes] = await Promise.all([
       (async () => {
         const t0 = Date.now();
         try {
@@ -164,11 +165,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           .catch(() => null);
         return { val, ms: Date.now() - t0 };
       })(),
+      readPlatformWalletEnabledStrict(env.DB).catch(() => ({ ok: false, enabled: false })),
     ]);
     const parallelMs = Date.now() - parallelStart;
     const tablesRes = tablesResult.val;
     const sysRows = sysRes.val;
     const toggleRow = toggleRes.val;
+    const platformWalletEnabled = Boolean(walletGateRes?.ok && walletGateRes?.enabled === true);
 
     d1Healthy = probeRes.ok;
     d1Latency = probeRes.ms;
@@ -228,16 +231,26 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         id: 'sepay',
         name: 'SePay VietQR Gateway',
         category: 'payment',
-        enabled: automationToggles.sepay ?? true,
-        status: sepayConnected ? 'connected' : (sepayValidKey ? 'configuring' : 'disconnected'),
+        enabled: platformWalletEnabled ? (automationToggles.sepay ?? true) : false,
+        status: !platformWalletEnabled
+          ? 'disabled'
+          : sepayConnected
+            ? 'connected'
+            : sepayValidKey
+              ? 'configuring'
+              : 'disconnected',
+        statusLabel: !platformWalletEnabled ? 'DISABLED (Non-Custodial Direct Mode)' : undefined,
         maskedKey: sepayValidKey ? maskSecret(sepayKey) : '',
         latencyMs: undefined,
-        description: 'Cổng thanh toán tự động VietQR nhận tiền 0 giây và kích hoạt đơn hàng.',
+        description: platformWalletEnabled
+          ? 'Cổng thanh toán tự động VietQR nhận tiền 0 giây và kích hoạt đơn hàng.'
+          : 'DISABLED (Non-Custodial Direct Mode) — Ví Sàn đang tắt, đơn hàng thanh toán trực tiếp về cổng người bán.',
         lastChecked: new Date().toISOString(),
         details: {
           accountNumber: sepayConfig?.accountNumber || sepayConfig?.account_number || '',
           bankName: sepayConfig?.bankName || sepayConfig?.bank_name || '',
           autoFulfill: Boolean(sepayConfig?.autoConfirm ?? sepayConfig?.auto_confirm_order),
+          platformWalletEnabled,
         },
       },
       {
@@ -316,18 +329,22 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       },
     ];
 
-    const activeCount = services.filter((s) => s.status === 'connected').length;
-    const latencies = services.map((s) => s.latencyMs).filter((n): n is number => typeof n === 'number');
+    const operationalServices = services.filter((s) => s.status !== 'disabled');
+    const activeCount = operationalServices.filter((s) => s.status === 'connected').length;
+    const latencies = operationalServices.map((s) => s.latencyMs).filter((n): n is number => typeof n === 'number');
     const avgLatency = latencies.length > 0 ? Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length) : 0;
+    const healthyMinCount = Math.max(1, Math.min(4, operationalServices.length));
 
     return new Response(
       JSON.stringify({
         success: true,
         summary: {
-          totalServices: services.length,
+          totalServices: operationalServices.length,
+          disabledCount: services.length - operationalServices.length,
           activeCount,
+          platformWalletEnabled,
           averageLatencyMs: avgLatency,
-          overallStatus: activeCount >= 4 ? 'healthy' : 'degraded',
+          overallStatus: activeCount >= healthyMinCount ? 'healthy' : 'degraded',
           timestamp: new Date().toISOString(),
         },
         services,

@@ -419,24 +419,7 @@ export const NewsView: React.FC<NewsViewProps> = ({
             <span>{t('news.tabNews')}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setSubTab('today-codes');
-              if (typeof window !== 'undefined' && window.history?.pushState) {
-                window.history.pushState(null, '', prefixNewsPath('/ma-hom-nay'));
-              }
-              document.title = t('mall.pageTitles.todayCodes');
-            }}
-            className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer ${
-              subTab === 'today-codes'
-                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black shadow-md'
-                : 'text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 hover:bg-muted/50'
-            }`}
-          >
-            <Flame className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-            <span>{t('news.tabTodayCodes')}</span>
-          </button>
+          {/* Legacy today-codes tab hidden when Game & Giftcode Portal is retired (Chặng 1 Đợt 1.1) */}
 
           <button
             type="button"

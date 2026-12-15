@@ -6,8 +6,14 @@
  * chống lỗi cross-origin (CORS) và tối ưu hóa thời gian tải bằng Cloudflare Edge Cache.
  */
 
+import {
+  buildLegacyPortalGoneResponse,
+  isLegacyGamePortalEnabled,
+} from '../services/legacy_gate_service';
+
 interface Env {
   DB?: D1Database;
+  ENABLE_LEGACY_GAME_PORTAL?: string;
 }
 
 const CORS_HEADERS = {
@@ -70,6 +76,9 @@ export const onRequestOptions = async () => {
 };
 
 export const onRequestGet = async (context: { request: Request; env: Env }) => {
+  if (!isLegacyGamePortalEnabled(context.env)) {
+    return buildLegacyPortalGoneResponse(CORS_HEADERS);
+  }
   const urlObj = new URL(context.request.url);
   const targetUrl = urlObj.searchParams.get('url') || '';
   const slug = urlObj.searchParams.get('slug') || '';

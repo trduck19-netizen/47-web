@@ -31,6 +31,7 @@ export type StatusType =
   | 'SUCCESS'
   | 'FAILED'
   | 'INFO'
+  | 'WARN'
   | 'WARNING'
   | 'CRITICAL'
   | 'SUPER_ADMIN'
@@ -224,6 +225,13 @@ const statusConfig: Record<
     border: 'border-sky-500/30',
     dotColor: 'bg-sky-500',
     defaultLabel: 'Thông tin',
+  },
+  WARN: {
+    bg: 'bg-amber-500/10 dark:bg-amber-500/15',
+    text: 'text-amber-700 dark:text-amber-300',
+    border: 'border-amber-500/30',
+    dotColor: 'bg-amber-500',
+    defaultLabel: 'WARN',
   },
   WARNING: {
     bg: 'bg-amber-500/10 dark:bg-amber-500/15',

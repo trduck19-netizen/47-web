@@ -1,10 +1,15 @@
 import { ensureSchemaUpgrades, ensureGameCommentsSchema } from '../../../../services/d1_service';
 import { verifyMemberAuth } from '../../../../services/mission_service';
+import {
+  buildLegacyPortalGoneResponse,
+  isLegacyGamePortalEnabled,
+} from '../../../../services/legacy_gate_service';
 
 interface Env {
   DB: D1Database;
   JWT_SECRET?: string;
   ADMIN_SYNC_SECRET?: string;
+  ENABLE_LEGACY_GAME_PORTAL?: string;
 }
 
 const CORS_HEADERS = {
@@ -33,6 +38,10 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
       return new Response(JSON.stringify({ success: false, error: auth.error || 'Unauthorized' }), { status: 401, headers: CORS_HEADERS });
+    }
+
+    if (!isLegacyGamePortalEnabled(env)) {
+      return buildLegacyPortalGoneResponse(CORS_HEADERS);
     }
 
     const commentId = String(params.id || '').trim();
@@ -113,6 +122,10 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
       return new Response(JSON.stringify({ success: false, error: auth.error || 'Unauthorized' }), { status: 401, headers: CORS_HEADERS });
+    }
+
+    if (!isLegacyGamePortalEnabled(env)) {
+      return buildLegacyPortalGoneResponse(CORS_HEADERS);
     }
 
     const commentId = String(params.id || '').trim();

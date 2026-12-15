@@ -1,6 +1,7 @@
 import fallbackGiveawaysData from '../../src/data/giveaways.json';
 import { recordEscrowHold } from './escrow_service';
 import { bumpCatalogEpoch } from './cache_service';
+import { SELLER_INITIAL_REPUTATION } from './trust_service';
 import { computeDirectAffiliateSplit } from './seller_affiliate_service';
 import { releasePlatformVoucherAtomic, releaseSellerVoucherRedemptionsByOrder } from './voucher_helper';
 import {
@@ -2388,13 +2389,13 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
           await db.prepare(`
             INSERT INTO sellers (
               id, owner_member_id, name, slug, contact_phone, bank_name, bank_account, bank_account_name,
-              description, status, pending_balance_core, available_balance_core, withdrawn_balance_core, created_at, updated_at
+              description, status, reputation_score, pending_balance_core, available_balance_core, withdrawn_balance_core, created_at, updated_at
             ) VALUES (
               'seller_universal_mall', 'admin', 'Universal Mall Official Store', 'universal-mall-official',
               '0987654321', 'TPBANK', '00000000000', 'UNIVERSAL MALL',
-              'Gian hàng chính hãng sàn Universal Mall - Bảo chứng giữ tiền 168 giờ', 'ACTIVE', 0, 0, 0, datetime('now'), datetime('now')
+              'Gian hàng chính hãng sàn Universal Mall - Bảo chứng giữ tiền 168 giờ', 'ACTIVE', ?, 0, 0, 0, datetime('now'), datetime('now')
             )
-          `).run().catch(() => {});
+          `).bind(SELLER_INITIAL_REPUTATION).run().catch(() => {});
         }
 
         await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0033_product_reviews_and_escrow_v1');").run().catch(() => {});
@@ -2488,13 +2489,13 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
           await db.prepare(`
             INSERT OR IGNORE INTO sellers (
               id, owner_member_id, name, slug, contact_phone, bank_name, bank_account, bank_account_name,
-              description, support_hours, status, pending_balance_core, available_balance_core, withdrawn_balance_core, created_at, updated_at
+              description, support_hours, status, reputation_score, pending_balance_core, available_balance_core, withdrawn_balance_core, created_at, updated_at
             ) VALUES (
               'seller_universal_mall', 'usr_admin', 'Universal Mall Official Store', 'universal-mall-official',
               '0987654321', 'TPBANK', '00000000000', 'UNIVERSAL MALL OFFICIAL',
-              'Gian hàng chính hãng sàn Universal Mall - Bảo chứng giữ tiền 168 giờ', '24/7', 'ACTIVE', 0, 0, 0, datetime('now'), datetime('now')
+              'Gian hàng chính hãng sàn Universal Mall - Bảo chứng giữ tiền 168 giờ', '24/7', 'ACTIVE', ?, 0, 0, 0, datetime('now'), datetime('now')
             )
-          `).run().catch(() => {});
+          `).bind(SELLER_INITIAL_REPUTATION).run().catch(() => {});
         }
 
         await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0034_seller_api_keys_and_third_party_apps_v1');").run().catch(() => {});

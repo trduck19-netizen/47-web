@@ -529,17 +529,9 @@ class DataService {
    * P2-8 (H4-5): hydrate the full games catalog from the paginated, edge-cached `/api/games`
    * endpoint (max 100/page) when `/api/sync` returns `games_omitted: true`.
    */
-  private async hydrateGamesFromCatalogApi(maxPages: number = 12): Promise<any[]> {
-    const collected: any[] = [];
-    for (let page = 1; page <= maxPages; page += 1) {
-      const res = await fetch(`/api/games?page=${page}&limit=100`);
-      if (!res.ok) break;
-      const json: any = await res.json().catch(() => null);
-      if (!json || !json.success || !Array.isArray(json.games) || json.games.length === 0) break;
-      collected.push(...json.games);
-      if (!json.hasMore) break;
-    }
-    return collected;
+  private async hydrateGamesFromCatalogApi(_maxPages: number = 12): Promise<any[]> {
+    // Legacy Game/Giftcode portal retired (Chặng 1 Đợt 1.1) — skip /api/games calls so UI triggers zero 410s.
+    return [];
   }
 
 public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
@@ -1624,60 +1616,12 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     pageSize: number = 24,
     bookmarks: string[] = []
   ): Promise<{ items: GameItem[]; total: number; totalPages: number; hasMore: boolean; categories?: string[] }> {
-    // 1. Server-Side Pagination Endpoint (Cloudflare D1 & Edge Cache)
-    try {
-      const params = new URLSearchParams();
-      params.set('page', String(page));
-      params.set('limit', String(pageSize));
-      if (filter.search && filter.search.trim()) params.set('search', filter.search.trim());
-      if (filter.category && filter.category !== 'all' && filter.category !== 'Tất cả') params.set('category', filter.category);
-      if (filter.tag && filter.tag !== 'all') params.set('tag', filter.tag);
-      if (filter.sortBy) params.set('sortBy', filter.sortBy);
-      if (filter.sortOrder) params.set('sortOrder', filter.sortOrder);
-      if (filter.tag === 'bookmarked' && bookmarks.length > 0) {
-        params.set('slugs', bookmarks.join(','));
-      }
-
-      const res = await fetch(`/api/games?${params.toString()}`);
-      if (res.ok) {
-        const json = await res.json();
-        if (json && json.success && Array.isArray(json.games)) {
-          if (Array.isArray(json.categories) && json.categories.length > 0) {
-            this.categories = normalizeAndDeduplicateCategories(json.categories);
-          }
-          // Enrich and cache retrieved games into memory (P0/P1: High-speed, avoids slow getCodesForGame scan)
-          const enrichedGames = json.games.map((g: any) => {
-            if (!g || !g.slug) return g;
-            const authoritativeCount = typeof g.codes_count === 'number'
-              ? g.codes_count
-              : (typeof g.active_codes_count === 'number' ? g.active_codes_count : (Array.isArray(g.codes) ? g.codes.length : 0));
-
-            const enriched: GameItem = {
-              ...g,
-              codes: Array.isArray(g.codes) ? g.codes : [],
-              codes_count: authoritativeCount,
-              icon_url: sanitizeImageUrl(g.icon_url) || safeGameIconUrl(g.slug, '/package-placeholder.svg'),
-              is_partial_preview: true,
-            };
-            const existingCache = this.cachedServerGames.get(g.slug.toLowerCase());
-            if (!existingCache || !(existingCache as any).is_full_detail) {
-              this.cachedServerGames.set(g.slug.toLowerCase(), enriched);
-              if (g.id) this.cachedServerGames.set(String(g.id).toLowerCase(), enriched);
-            }
-            return enriched;
-          });
-          return {
-            items: enrichedGames,
-            total: typeof json.total === 'number' ? json.total : json.games.length,
-            totalPages: typeof json.totalPages === 'number' ? json.totalPages : 1,
-            hasMore: Boolean(json.hasMore),
-            categories: json.categories,
-          };
-        }
-      }
-    } catch {
-      // Graceful fallback to client-side in-memory dataset if offline or local dev
-    }
+    // Legacy Game/Giftcode portal retired (Chặng 1 Đợt 1.1) — avoid /api/games 410 requests.
+    void filter;
+    void page;
+    void pageSize;
+    void bookmarks;
+    return { items: [], total: 0, totalPages: 1, hasMore: false, categories: [] };
 
     // 2. Client-side fallback logic
     await this.init();
@@ -2042,137 +1986,8 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       return memCached;
     }
 
-    // 2. Fetch full game details with complete giftcode pool from Serverless D1 API
-    try {
-      const fetchUrl = `/api/games?slug=${encodeURIComponent(slug)}&_t=${Date.now()}${forceFresh ? '&fresh=1' : ''}`;
-      const res = await fetch(fetchUrl, { cache: 'no-store' });
-      if (res.ok) {
-        const json = await res.json();
-        if (json && json.success && json.game) {
-          const game = json.game;
-          const serverCodes = Array.isArray(game.codes) ? game.codes : [];
-          const localCodes = this.getCodesForGame(game);
-
-          // Merge server authoritative codes with local backup codes
-          const mergedCodesMap = new Map<string, GiftCode>();
-          serverCodes.forEach((c: any) => {
-            const codeVal = String(c.code || c.codeValue || '').trim().toUpperCase();
-            if (codeVal && !mergedCodesMap.has(codeVal)) {
-              mergedCodesMap.set(codeVal, c);
-            }
-          });
-          localCodes.forEach((c: any) => {
-            const codeVal = String(c.code || c.codeValue || '').trim().toUpperCase();
-            if (codeVal && !mergedCodesMap.has(codeVal)) {
-              mergedCodesMap.set(codeVal, c);
-            }
-          });
-
-          const fullCodes = Array.from(mergedCodesMap.values());
-          fullCodes.sort((a, b) => {
-            const aExp = isCodeExpired(a) ? 1 : 0;
-            const bExp = isCodeExpired(b) ? 1 : 0;
-            if (aExp !== bExp) return aExp - bExp;
-            const timeA = a.added_at ? new Date(a.added_at).getTime() : 0;
-            const timeB = b.added_at ? new Date(b.added_at).getTime() : 0;
-            return timeB - timeA;
-          });
-
-          const activeFullCodes = fullCodes.filter((c: any) => !isCodeExpired(c));
-          const finalActiveCount = typeof game.active_codes_count === 'number' ? game.active_codes_count : activeFullCodes.length;
-          const finalGame: GameItem = {
-            ...game,
-            codes: fullCodes,
-            codes_count: typeof game.codes_count === 'number' ? game.codes_count : activeFullCodes.length,
-            active_codes_count: finalActiveCount,
-            free_codes_count: typeof game.free_codes_count === 'number' ? game.free_codes_count : finalActiveCount,
-            expired_codes_count: fullCodes.length - activeFullCodes.length,
-            total_codes_count: fullCodes.length,
-            icon_url: sanitizeImageUrl(game.icon_url) || safeGameIconUrl(game.slug, '/package-placeholder.svg'),
-            is_full_detail: true,
-            is_partial_preview: false,
-          };
-          this.cachedServerGames.set(game.slug.toLowerCase(), finalGame);
-          if (game.id) this.cachedServerGames.set(String(game.id).toLowerCase(), finalGame);
-          this.cachedGameFetchTime.set(game.slug.toLowerCase(), Date.now());
-          if (game.id) this.cachedGameFetchTime.set(String(game.id).toLowerCase(), Date.now());
-
-          // Synchronize back to this.games array
-          const inMemory = this.games.find(
-            (g) => (g.slug && g.slug.toLowerCase() === normSlug) || (g.id && g.id.toLowerCase() === normSlug)
-          );
-          if (inMemory) {
-            inMemory.codes = fullCodes.slice(0, 3);
-            inMemory.codes_count = finalGame.codes_count;
-            inMemory.active_codes_count = finalGame.active_codes_count;
-            inMemory.total_codes_count = finalGame.total_codes_count;
-          }
-
-          return finalGame;
-        }
-      }
-    } catch {
-      // Fallback to local
-    }
-
-    // 3. Fallback to local memory / bundled dataset with tiered priority lookup
-    await this.init();
-    await this.ensureFallbackCodesLoaded();
-
-    // Tier 1: Exact Match on slug or id
-    let game = this.games.find(
-      (g) => (g.slug && g.slug.toLowerCase() === normSlug) || (g.id && g.id.toLowerCase() === normSlug)
-    );
-
-    // Tier 2: Exact Match on generated nameSlug
-    if (!game) {
-      game = this.games.find(
-        (g) => g.name && g.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') === normSlug
-      );
-    }
-
-    // Tier 3: Known Specific Aliases
-    if (!game) {
-      if (normSlug === 'huyen-thoai-hai-tac' || normSlug === 'pirate-legends') {
-        game = this.games.find(
-          (g) =>
-            g.slug === 'huyen-thoai-hai-tac' ||
-            g.slug === 'pirate-legends' ||
-            g.id === 'huyen-thoai-hai-tac' ||
-            g.id === 'pirate-legends'
-        );
-      }
-    }
-
-    // Tier 4: Match without -mobile suffix (Only if no exact match found above)
-    if (!game) {
-      game = this.games.find(
-        (g) =>
-          (g.slug && g.slug.toLowerCase().replace(/-mobile$/i, '').trim() === cleanWithoutMobile) ||
-          (g.id && g.id.toLowerCase().replace(/-mobile$/i, '').trim() === cleanWithoutMobile)
-      );
-    }
-    if (!game) return null;
-
-    const codes = this.getCodesForGame(game);
-    const finalCodes = codes.length > 0 ? codes : (game.codes || []);
-    const usableFinalCodes = finalCodes.filter((c: any) => !isCodeExpired(c));
-    const localActiveCount = typeof game.active_codes_count === 'number' ? game.active_codes_count : usableFinalCodes.length;
-    const localResult: GameItem = {
-      ...game,
-      codes: finalCodes,
-      codes_count: typeof game.codes_count === 'number' ? game.codes_count : usableFinalCodes.length,
-      active_codes_count: localActiveCount,
-      free_codes_count: typeof game.free_codes_count === 'number' ? game.free_codes_count : localActiveCount,
-      expired_codes_count: finalCodes.length - usableFinalCodes.length,
-      total_codes_count: finalCodes.length,
-      icon_url: sanitizeImageUrl(game.icon_url) || safeGameIconUrl(game.slug, '/package-placeholder.svg'),
-      is_full_detail: true,
-      is_partial_preview: false,
-    };
-    this.cachedServerGames.set(normSlug, localResult);
-    this.cachedGameFetchTime.set(normSlug, Date.now());
-    return localResult;
+    // Legacy Game/Giftcode portal retired (Chặng 1 Đợt 1.1) — skip /api/games fetch and return null.
+    return null;
   }
 
   /**
@@ -2180,16 +1995,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
    */
   async getBookmarkedGames(bookmarks: string[]): Promise<GameItem[]> {
     if (!bookmarks || bookmarks.length === 0) return [];
-    try {
-      const res = await fetch(`/api/games?slugs=${encodeURIComponent(bookmarks.join(','))}`);
-      if (res.ok) {
-        const json = await res.json();
-        if (json && json.success && Array.isArray(json.games)) {
-          return json.games;
-        }
-      }
-    } catch {}
-
+    // Legacy Game/Giftcode portal retired (Chặng 1 Đợt 1.1) — skip /api/games fetch
     await this.init();
     const bSet = new Set(bookmarks.map((s) => s.toLowerCase()));
     return this.games.filter((g) => bSet.has(g.id.toLowerCase()) || bSet.has(g.slug.toLowerCase()));
@@ -2235,18 +2041,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         }
       }
 
-      // 2. Fallback sang autocomplete games truyền thống
-      const res = await fetch(`/api/games?autocomplete=1&search=${encodeURIComponent(q)}&limit=${limit}`);
-      if (res.ok) {
-        const json = await res.json();
-        if (json && json.success) {
-          return {
-            games: json.games || [],
-            codes: json.codes || [],
-            totalMatches: json.totalMatches || 0,
-          };
-        }
-      }
+      // Legacy /api/games autocomplete retired (Chặng 1 Đợt 1.1)
     } catch {}
 
     return this.searchAllGamesAndCodes(query, limit);
@@ -2378,20 +2173,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         });
     };
 
-    // 1. Try fetching from Cloudflare Pages API
-    try {
-      const res = await fetch('/api/crawler/ingest-upcoming-games?status=UPCOMING');
-      if (res.ok) {
-        const json = await res.json();
-        if (json && json.success && Array.isArray(json.games) && json.games.length > 0) {
-          const processed = sortAndFilter(json.games);
-          try {
-            localStorage.setItem('pine_cached_upcoming_games_v1', JSON.stringify(processed));
-          } catch {}
-          return processed;
-        }
-      }
-    } catch {}
+    // Legacy /api/crawler/ingest-upcoming-games retired (Chặng 1 Đợt 1.1) — skip network call.
 
     // 2. Try reading from cached or admin storage in LocalStorage
     try {
@@ -2465,18 +2247,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
    * Lấy toàn bộ danh sách game sắp ra mắt nguyên bản (kể cả PENDING, APPROVED, RELEASED - 90 bản ghi)
    */
   async getAllUpcomingGamesRaw(): Promise<UpcomingGame[]> {
-    try {
-      const res = await fetch('/api/crawler/ingest-upcoming-games?status=ALL');
-      if (res.ok) {
-        const json = await res.json();
-        if (json && json.success && Array.isArray(json.games) && json.games.length > 0) {
-          try {
-            localStorage.setItem('pine_admin_upcoming_games_v1', JSON.stringify(json.games));
-          } catch {}
-          return json.games;
-        }
-      }
-    } catch {}
+    // Legacy /api/crawler/ingest-upcoming-games retired (Chặng 1 Đợt 1.1) — skip network call.
 
     try {
       const cached = localStorage.getItem('pine_admin_upcoming_games_v1');

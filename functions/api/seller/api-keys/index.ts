@@ -27,7 +27,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!auth.authorized || !auth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({
+          success: false,
+          ...(auth.errorCode ? { code: auth.errorCode } : {}),
+          error: auth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.',
+        }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -86,7 +90,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!auth.authorized || !auth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập bằng tài khoản chủ gian hàng.' }),
+        JSON.stringify({
+          success: false,
+          ...(auth.errorCode ? { code: auth.errorCode } : {}),
+          error: auth.error || 'Vui lòng đăng nhập bằng tài khoản chủ gian hàng.',
+        }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       );
     }

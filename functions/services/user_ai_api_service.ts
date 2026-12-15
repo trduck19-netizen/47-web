@@ -175,6 +175,7 @@ export function resolveUserAiEndpointPolicy(pathname: string, method: string): U
     { re: /^\/api\/seller\/subaccounts(\/|$)/, reason: 'Quản lý tài khoản phụ gian hàng bắt buộc dùng phiên Web.' },
     { re: /^\/api\/seller\/(sepay|momo|crypto|alipay)\/(rotate-key|test-connection)(\/|$)/, reason: 'Xoay khóa bí mật hoặc kiểm tra kết nối cổng thanh toán gian hàng bắt buộc dùng phiên Web.' },
     { re: /^\/api\/(db-status|init-database|migrate|sync|translations)(\/|$)/, reason: 'Endpoint hệ thống quản trị không cho phép Khóa API cá nhân.' },
+    { re: /^\/api\/mcp\/seller(\/|$)/, reason: 'Khóa API cá nhân không được truy cập cổng MCP người bán (/api/mcp/seller).' },
   ];
   for (const item of forbidden) {
     if (item.re.test(p)) return { kind: 'FORBIDDEN', reason: item.reason };
@@ -248,6 +249,9 @@ export function resolveUserAiEndpointPolicy(pathname: string, method: string): U
     p === '/api/legal/terms-acceptance'
   ) {
     return { kind: 'SCOPED', scope: 'profile' };
+  }
+  if (p.startsWith('/api/mcp/buyer')) {
+    return { kind: 'SCOPED', scope: 'shopping' };
   }
 
   return { kind: 'PUBLIC' };

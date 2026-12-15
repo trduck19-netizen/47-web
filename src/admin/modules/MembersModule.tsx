@@ -854,6 +854,7 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
             </label>
             <input
               type="password"
+              autoComplete="new-password"
               required
               minLength={6}
               value={newMemberPassword}

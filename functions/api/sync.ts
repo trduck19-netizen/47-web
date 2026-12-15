@@ -26,6 +26,7 @@ import {
   logAdminAudit,
 } from '../services/d1_service';
 import { readPlatformWalletEnabledStrict } from '../services/marketplace_service';
+import { isLegacyGamePortalEnabled } from '../services/legacy_gate_service';
 import { verifyToken, computeHash, verifyTemporaryAuditToken, isEdgeTokenRevoked } from '../services/auth_service';
 import { invalidateGamesCatalogCache, SQL_JUNK_CODE_CONDITION } from './games';
 import { invalidateCatalogEdgeCache } from '../services/cache_service';
@@ -336,10 +337,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
     // P1-2: cache-bypass hints are honored ONLY for authorized callers (anonymous floods stay cache-served).
     const isNoCache = authorized && requestedNoCache;
+    const legacyEnabled = isLegacyGamePortalEnabled(env as any);
     const includeGames =
-      authorized ||
-      url.searchParams.get('include_games') === '1' ||
-      url.searchParams.get('include_games') === 'true';
+      legacyEnabled &&
+      (authorized ||
+        url.searchParams.get('include_games') === '1' ||
+        url.searchParams.get('include_games') === 'true');
 
     // Public allowed keys for unauthenticated queries
     // NOTE: 'wcg_master_state_v4' and 'wcg_admin_giveaways_v4' are STRICTLY EXCLUDED
@@ -506,7 +509,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const nowMs = Date.now();
     const isPublicCacheable = !authorized && !isNoCache;
     const reqEpoch = request.headers.get('X-Internal-Catalog-Epoch') || '';
-    const cacheEpochKey = reqEpoch ? `${reqEpoch}:g=${includeGames ? '1' : '0'}` : '';
+    const cacheEpochKey = reqEpoch ? `${reqEpoch}:g=${includeGames ? '1' : '0'}:lg=${legacyEnabled ? '1' : '0'}` : '';
     const PUBLIC_CACHE_TTL_MS = 300000;
 
     if (isPublicCacheable && cacheEpochKey) {
@@ -566,10 +569,22 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             [
               'wcg_master_state_v4',
               ...(includeGames ? ['wcg_admin_games_v5', 'wcg_admin_games_v4'] : []),
-              'wcg_admin_free_codes_v5',
-              'wcg_admin_free_codes_v4',
-              'wcg_admin_custom_free_codes_v1',
-              'wcg_deleted_free_codes',
+              ...(legacyEnabled
+                ? [
+                    'wcg_admin_free_codes_v5',
+                    'wcg_admin_free_codes_v4',
+                    'wcg_admin_custom_free_codes_v1',
+                    'wcg_deleted_free_codes',
+                    'wcg_crawler_pending_codes_v1',
+                    'wcg_crawler_pending_games_v1',
+                    'wcg_crawler_auto_publish_games_v1',
+                    'wcg_crawler_sources_v1',
+                    'wcg_crawler_logs_v1',
+                    'wcg_crawler_api_config_v1',
+                    'wcg_crawler_api_logs_v1',
+                    'wcg_admin_upcoming_games_v1',
+                  ]
+                : []),
               'wcg_admin_content_v4',
               'wcg_marketing_config_v1',
               'wcg_growth_config_v1',
@@ -585,24 +600,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               'wcg_admin_store_categories_v1',
               'wcg_admin_store_products_v4',
               'wcg_admin_giveaways_v4',
-              'wcg_crawler_pending_codes_v1',
-              'wcg_crawler_pending_games_v1',
-              'wcg_crawler_auto_publish_games_v1',
-              'wcg_crawler_sources_v1',
-              'wcg_crawler_logs_v1',
-              'wcg_crawler_api_config_v1',
-              'wcg_crawler_api_logs_v1',
               'wcg_news_articles_v1',
               'wcg_deleted_news_articles_v1',
               'wcg_news_auto_sources_v1',
               'wcg_news_schedule_config_v1',
               'wcg_event_schedules_v1',
-              'wcg_admin_upcoming_games_v1',
               'wcg_universal_templates_v1',
               'wcg_game_events_v1',
               'wcg_deleted_game_events_v1',
             ],
-            new Set(['wcg_news_articles_v1', 'wcg_deleted_news_articles_v1', 'wcg_admin_upcoming_games_v1', 'wcg_marketing_config_v1', 'wcg_game_events_v1', 'wcg_deleted_game_events_v1'])
+            new Set(['wcg_news_articles_v1', 'wcg_deleted_news_articles_v1', ...(legacyEnabled ? ['wcg_admin_upcoming_games_v1'] : []), 'wcg_marketing_config_v1', 'wcg_game_events_v1', 'wcg_deleted_game_events_v1'])
           ),
           authorized ? Promise.resolve({ enabled: true }) : readPlatformWalletEnabledStrict(env.DB),
         ]);
@@ -1033,7 +1040,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         }
         return filterOutTombstones(normalized, 'game', tombstonesMap, (g: any) => ({ id: g?.id, slug: g?.slug }));
       })() : [],
-      freeCodes: authorized ? (() => {
+      codes: [],
+      freeCodes: (authorized && legacyEnabled) ? (() => {
         const d1Fc = (Array.isArray(d1Settings['wcg_admin_free_codes_v5']) && d1Settings['wcg_admin_free_codes_v5'].length > 0)
           ? d1Settings['wcg_admin_free_codes_v5']
           : ((Array.isArray(d1Settings['wcg_admin_free_codes_v4']) && d1Settings['wcg_admin_free_codes_v4'].length > 0)
@@ -1093,9 +1101,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           });
         }
         return Array.from(mergedMap.values());
-      })() : undefined,
-      customFreeCodes: d1Settings['wcg_admin_custom_free_codes_v1'] || masterState.customFreeCodes || [],
-      deletedFreeCodes: d1Settings['wcg_deleted_free_codes'] || masterState.deletedFreeCodes || [],
+      })() : [],
+      customFreeCodes: legacyEnabled ? (d1Settings['wcg_admin_custom_free_codes_v1'] || masterState.customFreeCodes || []) : [],
+      deletedFreeCodes: legacyEnabled ? (d1Settings['wcg_deleted_free_codes'] || masterState.deletedFreeCodes || []) : [],
       content: (() => {
         const d1Content = d1Settings['wcg_admin_content_v4'];
         if (Array.isArray(d1Content) && d1Content.length > 0) return d1Content;
@@ -1153,11 +1161,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       newsAutoSources: d1Settings['wcg_news_auto_sources_v1'] || masterState.newsAutoSources || [],
       newsScheduleConfig: d1Settings['wcg_news_schedule_config_v1'] || masterState.newsScheduleConfig || null,
       eventSchedules: d1Settings['wcg_event_schedules_v1'] || masterState.eventSchedules || [],
-      upcomingGames: (() => {
+      upcomingGames: legacyEnabled ? (() => {
         const raw = d1Settings['wcg_admin_upcoming_games_v1'] || masterState.upcomingGames;
         const list = (Array.isArray(raw) && raw.length > 0) ? raw : fallbackUpcomingGames;
         return filterOutTombstones(list, 'upcoming_game', tombstonesMap, (g: any) => ({ id: g?.id, slug: g?.slug }));
-      })(),
+      })() : [],
       universalTemplates: d1Settings['wcg_universal_templates_v1'] || masterState.universalTemplates || null,
       gameEvents: (() => {
         const raw = d1Settings['wcg_game_events_v1'] || masterState.gameEvents;

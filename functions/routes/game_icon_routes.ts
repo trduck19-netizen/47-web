@@ -1,4 +1,9 @@
 import type { Env } from './route_types';
+import {
+  buildLegacyPortalGoneResponse,
+  isExemptCommercialAssetPath,
+  isLegacyGamePortalEnabled,
+} from '../services/legacy_gate_service';
 
 export interface GameIconStaticAssetOpts {
   cache: any;
@@ -45,6 +50,9 @@ export async function handleGameIconRequest(
     filename.includes('%5c')
   ) {
     return new Response('Not Found', { status: 404 });
+  }
+  if (!isExemptCommercialAssetPath(filename) && !isLegacyGamePortalEnabled(env)) {
+    return buildLegacyPortalGoneResponse();
   }
 
   const dotIndex = filename.lastIndexOf('.');

@@ -1,4 +1,4 @@
-import { verifyStoreApiAccess } from '../../../services/store_api_service';
+import { insertSecurityAuditLog, verifyStoreApiAccess } from '../../../services/store_api_service';
 import { parseUserAiWalletPermissions } from '../../../services/user_ai_api_service';
 import { getEffectiveDirectSepayFeePct, getMarketplaceConfig } from '../../../services/marketplace_service';
 import {
@@ -147,7 +147,11 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được cập nhật cấu hình SePay riêng.' }),
+        JSON.stringify({
+          success: false,
+          ...(storeAuth.errorCode ? { code: storeAuth.errorCode } : {}),
+          error: storeAuth.error || 'Chỉ chủ gian hàng mới được cập nhật cấu hình SePay riêng.',
+        }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
     }
@@ -346,6 +350,21 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         })
       );
     }
+
+    await insertSecurityAuditLog(env.DB, {
+      actorName: seller.name || seller.slug || seller.id,
+      action: 'SELLER_PAYOUT_GATEWAY_UPDATED',
+      targetId: seller.id,
+      severity: isChangingSepayIdentifiers ? 'WARN' : 'INFO',
+      ipAddress: request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For'),
+      details: {
+        gateway: 'SEPAY',
+        is_enabled: isEnabled === 1,
+        bank_name: bankName,
+        account_masked: accountNumber ? `***${accountNumber.slice(-4)}` : '',
+        changed_identifiers: isChangingSepayIdentifiers,
+      },
+    });
 
     const updated = await env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
       .bind(seller.id)

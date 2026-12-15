@@ -170,6 +170,11 @@ async function authenticateCaller(
   return { authorized: false, callerName: '', isAdmin: false, error: 'Khóa API không có quyền cập nhật icon game.' };
 }
 
+import {
+  buildLegacyPortalGoneResponse,
+  isLegacyGamePortalEnabled,
+} from '../../services/legacy_gate_service';
+
 export const onRequestOptions = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
@@ -279,13 +284,17 @@ export const onRequestPost = async (context: {
     }
   }
 
-  // 3. Xác thực quyền gọi API
+  // 3. Xác thực quyền gọi API (Auth BEFORE feature gate per ISSUE-424)
   const auth = await authenticateCaller(request, env, bodyApiKey);
   if (!auth.authorized) {
     return new Response(
       JSON.stringify({ success: false, error: auth.error || 'Yêu cầu không được cấp quyền.' }),
       { status: 401, headers: CORS_HEADERS }
     );
+  }
+
+  if (!isLegacyGamePortalEnabled(env as any)) {
+    return buildLegacyPortalGoneResponse(CORS_HEADERS);
   }
 
   // 4. Kiểm tra Slug hợp lệ

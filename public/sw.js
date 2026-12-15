@@ -52,6 +52,9 @@ self.addEventListener('fetch', (event) => {
     event.request.method !== 'GET' ||
     url.origin !== self.location.origin ||
     url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/.well-known/') ||
+    url.pathname === '/llms.txt' ||
+    url.pathname.endsWith('/llms.txt') ||
     url.hostname.includes('fonts.googleapis.com') ||
     url.hostname.includes('fonts.gstatic.com')
   ) {
@@ -68,28 +71,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-First for game icons (/game_icons/*.webp) — BẮT BUỘC xác thực content-type: image/* (chống đầu độc cache bởi SPA HTML)
-  if (url.pathname.startsWith('/game_icons/')) {
-    event.respondWith(
-      caches.open(CACHE_NAME).then((cache) =>
-        cache.match(event.request).then((cachedResponse) => {
-          if (isValidImageResponse(cachedResponse)) {
-            return cachedResponse;
-          }
-          if (cachedResponse) {
-            cache.delete(event.request).catch(() => {});
-          }
-          return fetch(event.request).then((networkResponse) => {
-            if (isValidImageResponse(networkResponse)) {
-              cache.put(event.request, networkResponse.clone()).catch(() => {});
-            }
-            return networkResponse;
-          }).catch(() => Response.error());
-        })
-      )
-    );
-    return;
-  }
+  // Legacy /game_icons/ Cache-First handler removed in Chặng 1 Đợt 1.1.
 
   // Stale-while-revalidate for static assets (images, icons, fonts, css, js) — verify content-type is never SPA text/html
   if (url.pathname.match(/\.(png|jpg|jpeg|svg|webp|ico|woff2?|css|js)$/i)) {

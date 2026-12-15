@@ -92,7 +92,24 @@ async function main() {
       D1_GUARD_KV: kv as any,
       ADMIN_API_KEY: TEST_MASTER_KEY,
       JWT_SECRET: TEST_JWT_SECRET,
+      ENABLE_LEGACY_GAME_PORTAL: 'true',
     };
+
+    // 0. When ENABLE_LEGACY_GAME_PORTAL is unset, ?include_games=1 returns games: [], codes: []
+    const disabledFullRes = await syncApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/sync?include_games=1'),
+      env: {
+        DB: harness.db,
+        D1_GUARD_KV: kv as any,
+        ADMIN_API_KEY: TEST_MASTER_KEY,
+        JWT_SECRET: TEST_JWT_SECRET,
+      } as any,
+      waitUntil: () => {},
+    } as any);
+    assert.equal(disabledFullRes.status, 200);
+    const disabledFullJson: any = await disabledFullRes.json();
+    assert.deepEqual(disabledFullJson.games, []);
+    assert.deepEqual(disabledFullJson.codes, []);
 
     // 1. Default public /api/sync -> games omitted, < 300 KB, SWR Cache-Control
     const pubRes = await syncApi.onRequestGet({
@@ -711,20 +728,19 @@ async function main() {
     harness.raw.close();
   });
 
-  await step('P2-8 (H4-5): client services recognize admin-universal-mall, hydrate games via /api/games when games_omitted, and handle 401/403 cleanly', async () => {
+  await step('P2-8 (H4-5): client services recognize admin-universal-mall, skip retired /api/games on storefront, and handle 401/403 cleanly', async () => {
     resetEdgeRateLimitStoreForTests();
     const dataSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/services/dataService.ts'), 'utf8');
     const adminSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/admin/services/adminDataService.ts'), 'utf8');
     assert.ok(dataSrc.includes("window.location.hostname.includes('admin-universal-mall')"));
-    assert.ok(/json\.games_omitted === true[\s\S]{0,400}hydrateGamesFromCatalogApi\(\)/.test(dataSrc));
-    assert.ok(dataSrc.includes('/api/games?page=${page}&limit=100'));
+    assert.ok(dataSrc.includes('Legacy Game/Giftcode portal retired'));
     assert.ok(/res\.status === 401 \|\| res\.status === 403/.test(dataSrc));
     assert.ok(/json\.games_omitted === true[\s\S]{0,400}hydrateGamesFromCatalogApi\(\)/.test(adminSrc));
     assert.ok(adminSrc.includes('/api/games?page=${page}&limit=100'));
     assert.ok(adminSrc.includes("res.status === 401 || res.status === 403"));
     assert.ok(adminSrc.includes('pine_admin_sync_auth_rejected'));
 
-    // Server contract used by the fallback: anonymous /api/sync flags omission + /api/games pages with hasMore
+    // Server contract: /api/games returns 410 when disabled and 200 when ENABLE_LEGACY_GAME_PORTAL='true'
     (globalThis as any).__wcg_public_sync_cache = null;
     const harness = await createProdSchemaD1Harness();
     const env = { DB: harness.db, ADMIN_API_KEY: TEST_MASTER_KEY, JWT_SECRET: TEST_JWT_SECRET };
@@ -732,15 +748,23 @@ async function main() {
     const syncJson: any = await syncRes.json();
     assert.equal(syncJson.games_omitted, true);
     assert.equal(syncJson.games_endpoint, '/api/games');
-    const gamesRes = await workerEntry.fetch(
+
+    const gamesGoneRes = await workerEntry.fetch(
       new Request('https://admin-universal-mall.pages.dev/api/games?page=1&limit=100', { headers: { 'CF-Connecting-IP': '203.0.113.120' } }),
       env as any,
+      makeCtx()
+    );
+    assert.equal(gamesGoneRes.status, 410);
+
+    const gamesRes = await workerEntry.fetch(
+      new Request('https://admin-universal-mall.pages.dev/api/games?page=1&limit=100', { headers: { 'CF-Connecting-IP': '203.0.113.120' } }),
+      { ...env, ENABLE_LEGACY_GAME_PORTAL: 'true' } as any,
       makeCtx()
     );
     assert.equal(gamesRes.status, 200);
     const gamesJson: any = await gamesRes.json();
     assert.equal(gamesJson.success, true);
-    assert.ok(Array.isArray(gamesJson.games) && gamesJson.games.length > 0, 'Fallback catalog page must contain games');
+    assert.ok(Array.isArray(gamesJson.games) && gamesJson.games.length > 0, 'Legacy catalog page must contain games when flag enabled');
     assert.equal(typeof gamesJson.hasMore, 'boolean');
     (globalThis as any).__wcg_public_sync_cache = null;
     harness.raw.close();

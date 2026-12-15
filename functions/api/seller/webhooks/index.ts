@@ -1,5 +1,5 @@
 import { ensureSchemaUpgrades } from '../../../services/d1_service';
-import { verifyStoreApiAccess } from '../../../services/store_api_service';
+import { insertSecurityAuditLog, verifyStoreApiAccess } from '../../../services/store_api_service';
 import {
   SUPPLIER_WEBHOOK_SAFE_SELECT,
   SupplierConfigError,
@@ -75,7 +75,11 @@ export async function handleSellerWebhooksRequest(
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!auth.authorized || !auth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu đăng nhập chủ gian hàng để quản lý Webhook.' }),
+        JSON.stringify({
+          success: false,
+          ...(auth.errorCode ? { code: auth.errorCode } : {}),
+          error: auth.error || 'Yêu cầu đăng nhập chủ gian hàng để quản lý Webhook.',
+        }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -235,6 +239,15 @@ export async function handleSellerWebhooksRequest(
           nowIso
         )
         .run();
+
+      await insertSecurityAuditLog(env.DB, {
+        actorName: auth.seller.name || auth.seller.slug || mySellerId,
+        action: 'SELLER_WEBHOOK_CREATED',
+        targetId: id,
+        severity: 'INFO',
+        ipAddress: request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For'),
+        details: { seller_id: mySellerId, name, webhook_url: urlCheck.normalizedUrl },
+      });
 
       const created = await env.DB
         .prepare(`SELECT ${SUPPLIER_WEBHOOK_SAFE_SELECT} FROM supplier_fulfillment_webhooks WHERE id = ? AND seller_id = ? LIMIT 1`)

@@ -1,6 +1,7 @@
 import fallbackGiveawaysData from '../../src/data/giveaways.json';
 import fallbackGamesData from '../data/compact_games_fallback.json';
 import type { Env } from './route_types';
+import { isLegacyGamePortalEnabled } from '../services/legacy_gate_service';
 
 export interface PinnedLegalSeoTitles {
   termsVi: string;
@@ -356,7 +357,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
             : `Buy ${matchedPkg.title} ${gName} for ${priceStr}${matchedPkg.discount_percent ? ` (${matchedPkg.discount_percent}% off)` : ''}. Status: ${matchedPkg.stock_quantity > 0 ? 'In Stock' : 'Out of Stock'}. Instant 0s delivery on ${brandName}.`;
           canonical = `${storePrefix}/store?game=${encodeURIComponent(gameSlugParam || matchedPkg.game_slug || '')}&pkg=${encodeURIComponent(matchedPkg.id)}`;
           ogImage = matchedPkg.game_icon_url || (matchedPkg.game_slug ? `/game_icons/${matchedPkg.game_slug}.webp` : '') || matchedPkg.cover_image_url || '/og-image.jpg';
-        } else if (gameSlugParam) {
+        } else if (gameSlugParam && isLegacyGamePortalEnabled(env)) {
           const matchedGame = await env.DB.prepare(
             'SELECT slug, name, icon_url FROM games WHERE slug = ? OR id = ? LIMIT 1'
           ).bind(gameSlugParam, gameSlugParam).first<any>().catch(() => null);
