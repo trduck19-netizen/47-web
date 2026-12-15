@@ -7147,5 +7147,18 @@
     "newSellerConfirm": "ຕ້ອງຢືນຢັນເມື່ອ AI ຊື້ຄັ້ງທຳອິດຈາກຮ້ານໃໝ່",
     "deepDiscountDraft": "ຫຼຸດລາຄາ > 30% ຖືກບັນທຶກເປັນຮ່າງລໍຖ້າອະນຸມັດ",
     "bulkEditDraft": "ແກ້ໄຂຫຼາຍກວ່າ 20 ສິນຄ້າ/ນາທີ ຖືກບັນທຶກເປັນຮ່າງ"
+  },
+  "aiKpis": {
+    "title": "ຕົວຊີ້ວັດ KPI ຕະຫຼາດ ແລະ AI",
+    "loading": "ກຳລັງໂຫຼດ KPI...",
+    "unavailable": "ບໍ່ສາມາດໂຫຼດ KPI ໄດ້.",
+    "mcpSellers": "ຮ້ານ MCP / ໃຊ້ງານຢູ່",
+    "pendingHitl": "ລໍຖ້າອະນຸມັດ HITL",
+    "gmv30d": "ຍອດຂາຍ 30 ມື້",
+    "ordersToday": "ອໍເດີມື້ນີ້",
+    "r2Assets": "ເວີຊັນ R2 ໃຊ້ງານຢູ່",
+    "activeGrants": "ສິດດາວໂຫຼດ",
+    "disputeSla": "ຂໍ້ຂັດແຍ່ງ (ເກີນ SLA)",
+    "openBounties": "Bounty ເປີດຢູ່"
   }
 }

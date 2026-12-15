@@ -14,6 +14,7 @@ import { MultiLineAnalyticsChart } from '../components/MultiLineAnalyticsChart';
 import { RecentBalanceChangesWidget } from '../components/RecentBalanceChangesWidget';
 
 const LazyZeroResultDemandCard = React.lazy(() => import('../../components/shared/ZeroResultDemandCard'));
+const LazyAiMarketplaceKpiCard = React.lazy(() => import('../components/AiMarketplaceKpiCard'));
 import { adminDataService } from '../services/adminDataService';
 import { DashboardMetrics, GameAdminRecord, WalletTransaction, GiftcodeSubmission } from '../types/adminTypes';
 import { AdminModuleTab } from '../components/AdminSidebar';
@@ -637,8 +638,16 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
         />
       </div>
 
-      {/* Đợt 5.3: Top Zero-Result Search Demand Card (React.lazy) */}
+      {/* Đợt 5.3 & 5.5: Top Zero-Result Search Demand + AI Marketplace KPIs (React.lazy) */}
       <React.Suspense fallback={null}>
+        <LazyAiMarketplaceKpiCard
+          getHeaders={() => {
+            const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+            const tok = typeof window !== 'undefined' ? localStorage.getItem('wcg_session_token') : null;
+            if (tok) headers.Authorization = `Bearer ${tok}`;
+            return headers;
+          }}
+        />
         <LazyZeroResultDemandCard
           audience="admin"
           getHeaders={() => {

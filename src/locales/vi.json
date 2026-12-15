@@ -7147,5 +7147,18 @@
     "newSellerConfirm": "Yêu cầu xác nhận khi AI mua lần đầu ở shop mới",
     "deepDiscountDraft": "Giảm giá sâu > 30% đã chuyển sang bản nháp chờ duyệt",
     "bulkEditDraft": "Sửa hàng loạt > 20 sản phẩm/phút đã chuyển sang bản nháp chờ duyệt"
+  },
+  "aiKpis": {
+    "title": "KPI Sàn & Hệ Sinh Thái AI (Giờ Việt Nam)",
+    "loading": "Đang tải chỉ số KPI...",
+    "unavailable": "Chưa thể tải chỉ số KPI.",
+    "mcpSellers": "Shop chuẩn MCP / Active",
+    "pendingHitl": "Chờ duyệt HITL",
+    "gmv30d": "GMV 30 ngày",
+    "ordersToday": "Đơn hôm nay",
+    "r2Assets": "Bản phát hành R2",
+    "activeGrants": "Quyền tải đang mở",
+    "disputeSla": "Khiếu nại mở (Vi phạm SLA)",
+    "openBounties": "Bounty đang mở"
   }
 }

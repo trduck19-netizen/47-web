@@ -234,6 +234,8 @@ import { handleSignedDownloadRoute } from './services/r2_digital_delivery_servic
 import { handleIpCopyrightReportRoute } from './services/contract_sla_service';
 import { handleZeroResultDemandRoute } from './services/hybrid_search_service';
 import { handleUserAiApprovalsRoute } from './services/agent_hitl_service';
+import { handleAdminDrBackupRoute } from './services/d1_backup_service';
+import { handleAdminAiMarketplaceKpisRoute } from './services/ai_marketplace_kpi_service';
 
 // P1-3 (H3-8 + H4-3a): /api/health hardening — cached KV kill-switch read, D1 probe skipped while the
 // kill switch is active, healthy D1 probe memoized per isolate for 4s, and both 2000ms timers cleared.
@@ -2739,6 +2741,14 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           decodeURIComponent(matchAiApprovalAction[1]),
           matchAiApprovalAction[2]
         );
+      }
+
+      // 27f. Admin AI & Marketplace KPIs + Encrypted DR Backup (Đợt 5.5)
+      if (pathname === '/api/admin/analytics/ai-marketplace-kpis') {
+        return await handleAdminAiMarketplaceKpisRoute(request, env as any);
+      }
+      if (pathname === '/api/admin/dr-backup') {
+        return await handleAdminDrBackupRoute(request, env as any);
       }
 
       // Fallback for any unknown /api route

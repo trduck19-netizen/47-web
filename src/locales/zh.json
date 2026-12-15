@@ -7147,5 +7147,18 @@
     "newSellerConfirm": "AI 首次向新店铺下单时需人工确认",
     "deepDiscountDraft": "降价超过 30% 已转为草稿待店主审批",
     "bulkEditDraft": "每分钟批量修改超过 20 件商品已转为草稿待审批"
+  },
+  "aiKpis": {
+    "title": "平台与 AI 生态核心指标 (KPI)",
+    "loading": "正在加载指标...",
+    "unavailable": "暂无法加载指标。",
+    "mcpSellers": "MCP 达标 / 活跃店铺",
+    "pendingHitl": "待人工审批",
+    "gmv30d": "30 天成交额",
+    "ordersToday": "今日订单",
+    "r2Assets": "R2 活跃版本",
+    "activeGrants": "有效下载授权",
+    "disputeSla": "未决纠纷 (SLA 逾期)",
+    "openBounties": "进行中悬赏"
   }
 }

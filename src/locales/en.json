@@ -7147,5 +7147,18 @@
     "newSellerConfirm": "Require confirmation on AI first order with a new seller",
     "deepDiscountDraft": "Deep discount > 30% saved as draft pending owner approval",
     "bulkEditDraft": "Bulk edit > 20 products/min saved as draft pending owner approval"
+  },
+  "aiKpis": {
+    "title": "Marketplace & AI Ecosystem KPIs",
+    "loading": "Loading KPIs...",
+    "unavailable": "KPI metrics unavailable.",
+    "mcpSellers": "MCP-Eligible / Active Shops",
+    "pendingHitl": "Pending HITL",
+    "gmv30d": "30-Day GMV",
+    "ordersToday": "Orders today",
+    "r2Assets": "R2 Active Releases",
+    "activeGrants": "Active file grants",
+    "disputeSla": "Open Disputes (SLA Breached)",
+    "openBounties": "Open bounties"
   }
 }
