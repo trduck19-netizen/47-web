@@ -7099,7 +7099,7 @@
     "title": "Digital File Releases (R2)",
     "subtitle": "Upload SemVer archives (.exe/.bat/.msi/.ps1 blocked). Buyers download via 15-min HMAC signed URL.",
     "r2Ready": "R2 Ready",
-    "r2OptionalPending": "R2 Optional ( Mode)",
+    "r2OptionalPending": "R2 Optional ($0 Mode)",
     "saveProductFirst": "Save product first before uploading R2 file releases.",
     "versionLabel": "SemVer Version",
     "changelogLabel": "Release Changelog",
@@ -7178,7 +7178,7 @@
     "disabledOk": "Browser push notifications disabled.",
     "enableFailed": "Failed to enable push notifications.",
     "permissionDenied": "Notification permission was denied in browser settings.",
-    "notConfigured": "VAPID push keys are not configured on this server ( optional mode).",
+    "notConfigured": "VAPID push keys are not configured on this server ($0 optional mode).",
     "unsupported": "This browser does not support PWA Web Push."
   },
   "sellerSaas": {

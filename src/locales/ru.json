@@ -7099,7 +7099,7 @@
     "title": "Релизы цифровых файлов (R2)",
     "subtitle": "Загрузка архивов SemVer (.exe/.bat/.msi/.ps1 запрещены). Скачивание по HMAC-ссылке на 15 мин.",
     "r2Ready": "R2 готов",
-    "r2OptionalPending": "R2 не подключён ()",
+    "r2OptionalPending": "R2 не подключён ($0)",
     "saveProductFirst": "Сначала сохраните товар, чтобы загрузить релизы R2.",
     "versionLabel": "Версия SemVer",
     "changelogLabel": "Список изменений",
@@ -7178,7 +7178,7 @@
     "disabledOk": "Push-уведомления браузера отключены.",
     "enableFailed": "Не удалось включить push-уведомления.",
     "permissionDenied": "Разрешение на уведомления отклонено в браузере.",
-    "notConfigured": "Ключи VAPID не настроены на сервере ().",
+    "notConfigured": "Ключи VAPID не настроены на сервере ($0).",
     "unsupported": "Этот браузер не поддерживает PWA Web Push."
   },
   "sellerSaas": {

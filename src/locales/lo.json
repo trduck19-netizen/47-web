@@ -7099,7 +7099,7 @@
     "title": "ຈັດການເວີຊັນໄຟລ໌ດິຈິຕອນ (R2)",
     "subtitle": "ອັບໂຫຼດໄຟລ໌ຕາມ SemVer (ຫ້າມ .exe/.bat/.msi/.ps1). ຜູ້ຊື້ດາວໂຫຼດຜ່ານລິ້ງ 15 ນາທີ.",
     "r2Ready": "R2 ພ້ອມແລ້ວ",
-    "r2OptionalPending": "ຍັງບໍ່ໄດ້ຜູກ R2 ()",
+    "r2OptionalPending": "ຍັງບໍ່ໄດ້ຜູກ R2 ($0)",
     "saveProductFirst": "ກະລຸນາບັນທຶກສິນຄ້າກ່ອນອັບໂຫຼດເວີຊັນ R2.",
     "versionLabel": "ເວີຊັນ SemVer",
     "changelogLabel": "ບັນທຶກການປ່ຽນແປງ",
@@ -7178,7 +7178,7 @@
     "disabledOk": "ປິດການແຈ້ງເຕືອນແລ້ວ.",
     "enableFailed": "ບໍ່ສາມາດເປີດການແຈ້ງເຕືອນໄດ້.",
     "permissionDenied": "ສິດການແຈ້ງເຕືອນຖືກປະຕິເສດ.",
-    "notConfigured": "ເຊີບເວີຍັງບໍ່ໄດ້ຕັ້ງຄ່າ VAPID ().",
+    "notConfigured": "ເຊີບເວີຍັງບໍ່ໄດ້ຕັ້ງຄ່າ VAPID ($0).",
     "unsupported": "ເບຣົາເຊີນີ້ບໍ່ຮອງຮັບ Web Push PWA."
   },
   "sellerSaas": {

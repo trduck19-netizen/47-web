@@ -7099,7 +7099,7 @@
     "title": "Quản lý phiên bản tệp số (R2)",
     "subtitle": "Tải lên gói tệp theo chuẩn SemVer (chặn .exe/.bat/.msi/.ps1). Khách tải qua link ký 15 phút.",
     "r2Ready": "R2 đã sẵn sàng",
-    "r2OptionalPending": "Chưa gắn R2 (Chế độ )",
+    "r2OptionalPending": "Chưa gắn R2 (Chế độ $0)",
     "saveProductFirst": "Lưu sản phẩm trước để tải lên phiên bản tệp R2.",
     "versionLabel": "Phiên bản SemVer",
     "changelogLabel": "Ghi chú phiên bản",
@@ -7178,7 +7178,7 @@
     "disabledOk": "Đã tắt thông báo đẩy trình duyệt.",
     "enableFailed": "Không thể bật thông báo đẩy. Vui lòng thử lại.",
     "permissionDenied": "Bạn đã từ chối quyền thông báo trên trình duyệt.",
-    "notConfigured": "Máy chủ chưa gắn cặp khóa VAPID (Chế độ  tùy chọn).",
+    "notConfigured": "Máy chủ chưa cấu hình khóa VAPID (chế độ tùy chọn $0).",
     "unsupported": "Trình duyệt hiện tại không hỗ trợ Web Push PWA."
   },
   "sellerSaas": {

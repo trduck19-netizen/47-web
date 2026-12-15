@@ -7099,7 +7099,7 @@
     "title": "数字文件版本管理 (R2)",
     "subtitle": "按 SemVer 上传文件包（禁止 .exe/.bat/.msi/.ps1）。买家通过 15 分钟签名链接下载。",
     "r2Ready": "R2 已就绪",
-    "r2OptionalPending": "R2 未绑定（ 模式）",
+    "r2OptionalPending": "未绑定 R2（$0 模式）",
     "saveProductFirst": "请先保存商品后再上传 R2 文件版本。",
     "versionLabel": "SemVer 版本号",
     "changelogLabel": "版本更新说明",
@@ -7178,7 +7178,7 @@
     "disabledOk": "已关闭浏览器推送通知。",
     "enableFailed": "开启推送通知失败，请重试。",
     "permissionDenied": "浏览器通知权限已被拒绝。",
-    "notConfigured": "服务器尚未配置 VAPID 密钥（ 可选模式）。",
+    "notConfigured": "服务器尚未配置 VAPID 密钥（$0 可选模式）。",
     "unsupported": "当前浏览器不支持 PWA 推送通知。"
   },
   "sellerSaas": {
