@@ -7180,5 +7180,28 @@
     "permissionDenied": "Разрешение на уведомления отклонено в браузере.",
     "notConfigured": "Ключи VAPID не настроены на сервере ().",
     "unsupported": "Этот браузер не поддерживает PWA Web Push."
+  },
+  "sellerSaas": {
+    "title": "Тариф Seller Pro SaaS и хранилище R2",
+    "subtitle": "0% комиссии с заказов при выключенном кошельке площадки. Расширение хранилища R2, приоритетные уведомления Bounty и купон 100% на фиксированный рекламный слот.",
+    "tierFree": "БЕСПЛАТНЫЙ (200 МБ)",
+    "tierPro": "SELLER PRO (10 ГБ)",
+    "refreshBtn": "Обновить статус тарифа",
+    "storageLabel": "Использовано хранилища R2",
+    "zeroCommissionNote": "0% комиссии • 100% прямых выплат магазину",
+    "expiresLabel": "Действует до",
+    "proVouchersTitle": "Включённые PRO-купоны на рекламный слот",
+    "voucherDetail": "Скидка {pct}% • Использовано {used}/{max}",
+    "copyCode": "Скопировать код",
+    "copied": "Скопировано",
+    "invoiceReadyTitle": "Счёт на оплату Seller Pro создан",
+    "memoLabel": "Назначение платежа B2B",
+    "amountLabel": "Сумма к оплате",
+    "proBenefitsSummary": "Тариф PRO ({price} VND/30 дн.): 10 ГБ R2 + приоритет Bounty + 1 купон 100% на рекламу.",
+    "billingPausedNote": "Биллинг SaaS временно отключён в текущей среде.",
+    "upgradeBtn": "Перейти на Seller Pro",
+    "creatingInvoice": "Создание счёта...",
+    "loadError": "Не удалось загрузить статус Seller Pro SaaS.",
+    "upgradeError": "Не удалось создать счёт на Seller Pro."
   }
 }

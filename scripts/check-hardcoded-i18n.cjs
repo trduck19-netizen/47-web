@@ -119,6 +119,7 @@ const IN_SCOPE_UI_FILES = [
   'src/components/shared/ZeroResultDemandCard.tsx',
   'src/admin/components/AiMarketplaceKpiCard.tsx',
   'src/components/shared/WebPushToggleCard.tsx',
+  'src/components/seller/SellerSaasProCard.tsx',
 ];
 
 // Danh mục toàn bộ thư mục mã nguồn giao diện UI (quét 100% src/**/*.{tsx,jsx})

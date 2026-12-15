@@ -7180,5 +7180,28 @@
     "permissionDenied": "Notification permission was denied in browser settings.",
     "notConfigured": "VAPID push keys are not configured on this server ( optional mode).",
     "unsupported": "This browser does not support PWA Web Push."
+  },
+  "sellerSaas": {
+    "title": "Seller Pro SaaS & R2 Storage",
+    "subtitle": "Keeps 0% order commission with Platform Wallet OFF. Upgrade R2 digital asset storage, get priority Bounty alerts, and receive a 100% fixed ad slot voucher.",
+    "tierFree": "FREE (200 MB)",
+    "tierPro": "SELLER PRO (10 GB)",
+    "refreshBtn": "Refresh plan status",
+    "storageLabel": "R2 storage used",
+    "zeroCommissionNote": "0% order commission • 100% direct seller payout",
+    "expiresLabel": "Active until",
+    "proVouchersTitle": "Included PRO fixed sponsored slot vouchers",
+    "voucherDetail": "{pct}% off (up to 100% fixed slot) • Used {used}/{max}",
+    "copyCode": "Copy code",
+    "copied": "Copied",
+    "invoiceReadyTitle": "Seller Pro upgrade invoice created",
+    "memoLabel": "B2B transfer memo",
+    "amountLabel": "Amount due",
+    "proBenefitsSummary": "PRO plan ({price} VND/30 days): 10 GB R2 + priority Bounty alerts + 1x 100% fixed ad voucher.",
+    "billingPausedNote": "SaaS upgrade billing is currently disabled in this environment.",
+    "upgradeBtn": "Upgrade to Seller Pro",
+    "creatingInvoice": "Creating invoice...",
+    "loadError": "Failed to load Seller Pro SaaS status.",
+    "upgradeError": "Failed to create Seller Pro upgrade invoice."
   }
 }

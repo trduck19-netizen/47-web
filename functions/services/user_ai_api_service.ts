@@ -177,6 +177,7 @@ export function resolveUserAiEndpointPolicy(pathname: string, method: string): U
     { re: /^\/api\/seller\/api-keys(\/|$)/, reason: 'Quản lý khóa API gian hàng (wcg_sk_*) bắt buộc dùng phiên Web.' },
     { re: /^\/api\/seller\/apps(\/|$)/, reason: 'Quản lý ứng dụng bên thứ 3 gian hàng bắt buộc dùng phiên Web.' },
     { re: /^\/api\/seller\/subaccounts(\/|$)/, reason: 'Quản lý tài khoản phụ gian hàng bắt buộc dùng phiên Web.' },
+    { re: /^\/api\/seller\/saas(\/|$)/, reason: 'Quản lý gói Seller Pro SaaS (/api/seller/saas/*) bắt buộc dùng phiên Web.' },
     { re: /^\/api\/seller\/(sepay|momo|crypto|alipay)\/(rotate-key|test-connection)(\/|$)/, reason: 'Xoay khóa bí mật hoặc kiểm tra kết nối cổng thanh toán gian hàng bắt buộc dùng phiên Web.' },
     { re: /^\/api\/bounties\/[^/]+\/proposals(\/|$)/, reason: 'Khóa API cá nhân không được phép gửi chào hàng thay mặt Gian hàng.' },
     { re: /^\/api\/(db-status|init-database|migrate|sync|translations)(\/|$)/, reason: 'Endpoint hệ thống quản trị không cho phép Khóa API cá nhân.' },

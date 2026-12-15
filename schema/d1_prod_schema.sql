@@ -2132,7 +2132,7 @@ CREATE TABLE sellers (
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         deleted_at TEXT
       , available_balance_core REAL NOT NULL DEFAULT 0, withdrawn_balance_core REAL NOT NULL DEFAULT 0, banner_preset TEXT DEFAULT 'aurora_indigo', pinned_notice TEXT DEFAULT NULL, shop_categories_json TEXT DEFAULT NULL, reputation_updated_at TEXT NOT NULL DEFAULT '', holiday_opt_in INTEGER NOT NULL DEFAULT 0, holiday_fx_enabled INTEGER NOT NULL DEFAULT 1, holiday_preset TEXT NOT NULL DEFAULT '', fraud_banned INTEGER NOT NULL DEFAULT 0, suspended_from_status TEXT DEFAULT NULL
-  CHECK (suspended_from_status IS NULL OR suspended_from_status IN ('ACTIVE', 'TRIAL')), approval_mode TEXT DEFAULT NULL, auto_approved_at TEXT DEFAULT NULL, auto_approved_risk_score INTEGER DEFAULT NULL, is_auto_provisioned INTEGER NOT NULL DEFAULT 0, trial_clock_started_at TEXT DEFAULT NULL, expires_at TEXT DEFAULT NULL, max_products_override INTEGER DEFAULT NULL, max_images_per_product_override INTEGER DEFAULT NULL, promo_abuse_strikes INTEGER NOT NULL DEFAULT 0, promo_extension_banned INTEGER NOT NULL DEFAULT 0, mcp_eligible INTEGER NOT NULL DEFAULT 0, mcp_quarantined_until TEXT, seller_kyc_tier TEXT NOT NULL DEFAULT 'BASIC');
+  CHECK (suspended_from_status IS NULL OR suspended_from_status IN ('ACTIVE', 'TRIAL')), approval_mode TEXT DEFAULT NULL, auto_approved_at TEXT DEFAULT NULL, auto_approved_risk_score INTEGER DEFAULT NULL, is_auto_provisioned INTEGER NOT NULL DEFAULT 0, trial_clock_started_at TEXT DEFAULT NULL, expires_at TEXT DEFAULT NULL, max_products_override INTEGER DEFAULT NULL, max_images_per_product_override INTEGER DEFAULT NULL, promo_abuse_strikes INTEGER NOT NULL DEFAULT 0, promo_extension_banned INTEGER NOT NULL DEFAULT 0, mcp_eligible INTEGER NOT NULL DEFAULT 0, mcp_quarantined_until TEXT, seller_kyc_tier TEXT NOT NULL DEFAULT 'BASIC', saas_plan_tier TEXT NOT NULL DEFAULT 'FREE', saas_plan_expires_at TEXT DEFAULT NULL, r2_quota_bytes INTEGER NOT NULL DEFAULT 209715200, r2_used_bytes INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE sepay_transactions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         transaction_id INTEGER NOT NULL UNIQUE,
@@ -2231,7 +2231,24 @@ CREATE TABLE sponsored_ad_vouchers (
   is_active INTEGER NOT NULL DEFAULT 1,
   expires_at TEXT,
   created_by TEXT NOT NULL DEFAULT '',
+  target_seller_id TEXT DEFAULT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE seller_saas_invoices (
+  id TEXT PRIMARY KEY,
+  invoice_code TEXT NOT NULL,
+  seller_id TEXT NOT NULL,
+  owner_member_id TEXT NOT NULL,
+  plan_tier TEXT NOT NULL DEFAULT 'PRO',
+  duration_days INTEGER NOT NULL DEFAULT 30,
+  amount_vnd INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'PENDING',
+  sepay_tx_id TEXT DEFAULT NULL,
+  issued_voucher_code TEXT DEFAULT NULL,
+  paid_at TEXT DEFAULT NULL,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
 );
 CREATE TABLE sponsored_auction_bids (
   id TEXT PRIMARY KEY,
@@ -2978,6 +2995,9 @@ CREATE INDEX idx_sponsored_dedup_created
   ON sponsored_click_dedup_logs(created_at);
 CREATE INDEX idx_sponsored_fin_ops_ref ON sponsored_financial_ops(ref_id, op_type);
 CREATE INDEX idx_sponsored_fin_ops_status ON sponsored_financial_ops(status, updated_at DESC);
+CREATE INDEX idx_sponsored_ad_vouchers_target_seller ON sponsored_ad_vouchers(target_seller_id);
+CREATE UNIQUE INDEX idx_ssi_invoice_code_unique ON seller_saas_invoices(invoice_code);
+CREATE INDEX idx_ssi_seller_status ON seller_saas_invoices(seller_id, status, created_at DESC);
 CREATE INDEX idx_sponsored_settlements_date ON sponsored_auction_settlements(auction_date, status);
 CREATE INDEX idx_sra_appeals_seller ON shop_risk_appeals(seller_id, created_at DESC);
 CREATE INDEX idx_sra_appeals_status ON shop_risk_appeals(status, sla_deadline_at ASC);

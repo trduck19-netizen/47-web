@@ -61,6 +61,7 @@ import * as sellerAlipayWebhookApi from '../api/webhooks/alipay/seller/[sellerId
 import * as sellerTelegramBotWebhookApi from '../api/webhooks/telegram/seller/[botPublicId]';
 import * as telegramSellerLinkApi from '../api/telegram/seller-link';
 import * as telegramMiniAppAuthApi from '../api/telegram/miniapp-auth';
+import { handlePlatformSaasSepayWebhookRoute } from '../services/seller_saas_service';
 import { methodNotAllowedText, type WorkerRouteContext } from './route_types';
 
 /**
@@ -73,6 +74,11 @@ import { methodNotAllowedText, type WorkerRouteContext } from './route_types';
 export async function handleSellerGatewaysRoutes(routeCtx: WorkerRouteContext): Promise<Response | null> {
   const { context, pathname, method } = routeCtx;
   const ctxAny = context as any;
+
+  // Đợt 7.5: Independent B2B Seller Pro SaaS SePay Webhook (registered BEFORE /api/webhooks/sepay/seller/:sellerId)
+  if (pathname === '/api/webhooks/sepay/platform-saas') {
+    return await handlePlatformSaasSepayWebhookRoute(context.request, context.env);
+  }
 
   // Per-Seller Direct Gateway Webhooks (SePay, MoMo, Crypto, Alipay) & Seller Telegram Webhooks/Auth
   const matchSellerSepayWebhook = pathname.match(/^\/api\/webhooks\/sepay\/seller\/([^/]+)$/);

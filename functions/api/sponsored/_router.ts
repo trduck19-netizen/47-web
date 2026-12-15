@@ -186,8 +186,19 @@ export async function handleSponsoredRequest(
       const advType: SponsoredAdvertiserType =
         body.advertiser_type === 'EXTERNAL_PARTNER' ? 'EXTERNAL_PARTNER' : 'INTERNAL_SHOP';
       const subtotal = Math.max(0, Math.round(Number(body.subtotal_core) || 0));
-      const preview = await previewAdVoucher(env.DB, String(body.code || ''), subtotal, advType);
-      if (!preview.ok) return jsonRes({ success: false, code: preview.code, error: preview.error }, 400);
+      let previewSellerId: string | null = null;
+      const softAuth = await verifyMemberAuth(request, env as any).catch(() => null);
+      if (softAuth?.authorized && softAuth.member?.id) {
+        const sRow = await env.DB.prepare('SELECT id FROM sellers WHERE owner_member_id = ? AND deleted_at IS NULL LIMIT 1')
+          .bind(String(softAuth.member.id))
+          .first<{ id?: string }>()
+          .catch(() => null);
+        previewSellerId = sRow?.id ? String(sRow.id) : null;
+      }
+      const preview = await previewAdVoucher(env.DB, String(body.code || ''), subtotal, advType, previewSellerId);
+      if (!preview.ok) {
+        return jsonRes({ success: false, code: preview.code, error: preview.error }, preview.code === 'VOUCHER_NOT_OWNED' ? 403 : 400);
+      }
       return jsonRes({ success: true, ...preview });
     }
 
@@ -336,21 +347,53 @@ export async function handleSponsoredRequest(
 
     // 6. POST /api/sponsored/purchase — Buy Fixed Package (1/3/7/30d) [Rate-limited 10/h + Idempotency-Key]
     if (method === 'POST' && sub === 'purchase') {
-      const walletGateRes = await assertPlatformWalletEnabled(env.DB, buildSponsoredCorsHeaders(request));
-      if (walletGateRes) return walletGateRes;
+      const read = await readJsonBodyWithLimit(request, 260000);
+      if (!read.ok) return jsonRes({ success: false, error: read.error }, read.status);
+      const body = (read.data && typeof read.data === 'object' ? read.data : {}) as Record<string, any>;
+      const rawVoucherCode = String(body.voucher_code || '').trim();
+      const advType: SponsoredAdvertiserType =
+        body.advertiser_type === 'EXTERNAL_PARTNER' ? 'EXTERNAL_PARTNER' : 'INTERNAL_SHOP';
+      const zoneIdRaw = String(body.zone_id || '').trim().toUpperCase();
+
+      // Đợt 7.5: 100%-discount PRO voucher (finalCore === 0) bypasses Platform Wallet OFF check
+      // because prepareAtomicDebitParts (L909) debits 0 Core from Platform Wallet.
+      let isZeroCoreVoucherPurchase = false;
+      let callerSellerId: string | null = null;
+      if (advType === 'INTERNAL_SHOP') {
+        const sRow = await env.DB.prepare('SELECT id FROM sellers WHERE owner_member_id = ? AND deleted_at IS NULL LIMIT 1')
+          .bind(memberId)
+          .first<{ id?: string }>()
+          .catch(() => null);
+        callerSellerId = sRow?.id ? String(sRow.id) : null;
+      }
+      if (rawVoucherCode && isValidZoneId(zoneIdRaw)) {
+        const zones = await listSponsoredZones(env.DB);
+        const z = zones.find((item: any) => item.zone_id === zoneIdRaw);
+        if (z) {
+          const days = [1, 3, 7, 30].includes(Number(body.duration_days || 1)) ? Number(body.duration_days || 1) : 1;
+          const discPct = Number((z.package_discounts || {})[String(days)] || 0);
+          const grossCore = Math.max(0, Math.round(Number(z.base_daily_core || 0) * days * (1 - discPct / 100)));
+          const vCheck = await previewAdVoucher(env.DB, rawVoucherCode, grossCore, advType, callerSellerId).catch(() => null);
+          if (vCheck && !vCheck.ok && vCheck.code === 'VOUCHER_NOT_OWNED') {
+            return jsonRes({ success: false, code: vCheck.code, error: vCheck.error }, 403);
+          }
+          if (vCheck && vCheck.ok && vCheck.finalCore === 0) {
+            isZeroCoreVoucherPurchase = true;
+          }
+        }
+      }
+      if (!isZeroCoreVoucherPurchase) {
+        const walletGateRes = await assertPlatformWalletEnabled(env.DB, buildSponsoredCorsHeaders(request));
+        if (walletGateRes) return walletGateRes;
+      }
       const rl = await checkSponsoredRateLimit(env.DB, `usr:${memberId}`, 'SPONSORED_PURCHASE');
       if (!rl.ok) {
         return jsonRes({ success: false, code: rl.code, error: rl.error }, rl.status, 'no-store', rl.headers);
       }
-      const read = await readJsonBodyWithLimit(request, 260000);
-      if (!read.ok) return jsonRes({ success: false, error: read.error }, read.status);
-      const body = (read.data && typeof read.data === 'object' ? read.data : {}) as Record<string, any>;
-      const zoneId = String(body.zone_id || '').trim().toUpperCase();
+      const zoneId = zoneIdRaw;
       if (!isValidZoneId(zoneId)) {
         return jsonRes({ success: false, error: 'Khu vực quảng cáo (zone_id) không hợp lệ.' }, 400);
       }
-      const advType: SponsoredAdvertiserType =
-        body.advertiser_type === 'EXTERNAL_PARTNER' ? 'EXTERNAL_PARTNER' : 'INTERNAL_SHOP';
       const walletSource =
         body.wallet_source === 'SELLER_REVENUE' ? 'SELLER_REVENUE' : 'MEMBER_CORE';
       const idempotencyKey =
@@ -368,7 +411,7 @@ export async function handleSponsoredRequest(
         const discPct = Number((z.package_discounts || {})[String(days)] || 0);
         estimatedSpendCore = Math.max(1, Math.round(Number(z.base_daily_core || 0) * days * (1 - discPct / 100)));
         if (body.voucher_code) {
-          const vPrev = await previewAdVoucher(env.DB, String(body.voucher_code), estimatedSpendCore, advType).catch(() => null);
+          const vPrev = await previewAdVoucher(env.DB, String(body.voucher_code), estimatedSpendCore, advType, callerSellerId).catch(() => null);
           if (vPrev && vPrev.ok && typeof vPrev.finalCore === 'number') {
             estimatedSpendCore = Math.max(0, Math.round(vPrev.finalCore));
           }
@@ -426,7 +469,7 @@ export async function handleSponsoredRequest(
             code: result.code,
             error: !canViewBuyWallet && isBalErr ? 'Số dư không đủ để mua gói tài trợ này.' : result.error,
           },
-          400
+          result.code === 'VOUCHER_NOT_OWNED' ? 403 : 400
         );
       }
       if (result.replayed) {

@@ -13,6 +13,7 @@
 import { verifyMemberAuth } from './mission_service';
 import { verifyStoreApiAccess } from './store_api_service';
 import { extractUserAiKeyFromRequest } from './user_ai_api_service';
+import { releaseSellerR2QuotaAtomic, reserveSellerR2QuotaAtomic } from './seller_saas_service';
 import type { R2BucketLike } from '../routes/route_types';
 
 export const BLOCKED_RELEASE_EXTENSIONS = new Set([
@@ -459,6 +460,7 @@ export async function handleSellerProductReleasesRoute(
     if (env.DIGITAL_ASSETS_BUCKET) {
       await (env.DIGITAL_ASSETS_BUCKET as R2BucketLike).delete(existing.r2_key).catch(() => {});
     }
+    await releaseSellerR2QuotaAtomic(db, sellerId, Number(existing.file_size_bytes || 0)).catch(() => {});
     return jsonRes({ success: true, release_id: releaseId, status: 'DELETED' });
   }
 
@@ -561,6 +563,23 @@ export async function handleSellerProductReleasesRoute(
       return jsonRes({ success: false, code: 'EMPTY_FILE_BODY', error: 'Uploaded file is empty.' }, 400);
     }
 
+    // Đợt 7.5: Atomic R2 storage quota CAS based on actual streamed byteLength
+    const quotaRes = await reserveSellerR2QuotaAtomic(db, sellerId, uploadMeta.byteLength);
+    if (!quotaRes.ok) {
+      await bucket.delete(r2Key).catch(() => {});
+      return jsonRes(
+        {
+          success: false,
+          code: 'R2_QUOTA_EXCEEDED',
+          error: 'R2 storage quota exceeded. Delete unused draft releases or upgrade to Seller Pro.',
+          used_bytes: quotaRes.usedBytes,
+          quota_bytes: quotaRes.quotaBytes,
+          plan_tier: quotaRes.planTier,
+        },
+        413
+      );
+    }
+
     const releaseNewId = generateSecureId('rel');
     const nowIso = new Date().toISOString();
     try {
@@ -588,6 +607,7 @@ export async function handleSellerProductReleasesRoute(
         .run();
     } catch (dbErr) {
       await bucket.delete(r2Key).catch(() => {});
+      await releaseSellerR2QuotaAtomic(db, sellerId, uploadMeta.byteLength).catch(() => {});
       return jsonRes({ success: false, code: 'RELEASE_DB_SAVE_FAILED', error: 'Could not save release metadata.' }, 409);
     }
 

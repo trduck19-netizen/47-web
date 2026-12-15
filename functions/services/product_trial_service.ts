@@ -18,6 +18,7 @@ import {
   streamUploadToR2WithSha256,
 } from './r2_digital_delivery_service';
 import { provisionSellerRemoteMcpItem } from './seller_remote_mcp_service';
+import { releaseSellerR2QuotaAtomic, reserveSellerR2QuotaAtomic } from './seller_saas_service';
 import { verifyStoreApiAccess } from './store_api_service';
 import { extractUserAiKeyFromRequest } from './user_ai_api_service';
 
@@ -202,6 +203,14 @@ export async function handleSellerTrialPreviewUploadRoute(
     return jsonRes({ success: false, code: 'EMPTY_FILE_BODY', error: 'Preview stream body is required.' }, 400);
   }
 
+  const prevCfg = await db
+    .prepare('SELECT preview_r2_key, preview_size_bytes FROM seller_product_digital_configs WHERE product_id = ? LIMIT 1')
+    .bind(productId)
+    .first<{ preview_r2_key?: string | null; preview_size_bytes?: number }>()
+    .catch(() => null);
+  const oldPreviewKey = prevCfg?.preview_r2_key ? String(prevCfg.preview_r2_key) : null;
+  const oldPreviewSize = Math.max(0, Number(prevCfg?.preview_size_bytes || 0));
+
   const contentType = String(request.headers.get('Content-Type') || 'application/octet-stream').split(';')[0].trim();
   const r2Key = buildTrialPreviewR2Key(sellerId, productId, safeFileName);
   let meta: { sha256Hex: string; byteLength: number };
@@ -233,22 +242,57 @@ export async function handleSellerTrialPreviewUploadRoute(
     return jsonRes({ success: false, code: 'EMPTY_FILE_BODY', error: 'Preview file is empty.' }, 400);
   }
 
+  // Đợt 7.5: Atomic R2 storage quota CAS for trial preview upload as well
+  const deltaBytes = meta.byteLength - oldPreviewSize;
+  if (deltaBytes > 0) {
+    const quotaRes = await reserveSellerR2QuotaAtomic(db, sellerId, deltaBytes);
+    if (!quotaRes.ok) {
+      await bucket.delete(r2Key).catch(() => {});
+      return jsonRes(
+        {
+          success: false,
+          code: 'R2_QUOTA_EXCEEDED',
+          error: 'R2 storage quota exceeded. Free up space or upgrade to Seller Pro.',
+          used_bytes: quotaRes.usedBytes,
+          quota_bytes: quotaRes.quotaBytes,
+          plan_tier: quotaRes.planTier,
+        },
+        413
+      );
+    }
+  }
+
   const nowIso = new Date().toISOString();
-  await db
-    .prepare(
-      `INSERT INTO seller_product_digital_configs (
-         product_id, seller_id, delivery_mode, trial_mode, preview_r2_key, preview_file_name, preview_size_bytes,
-         created_at, updated_at
-       ) VALUES (?, ?, 'R2_FILE', 'R2_PREVIEW', ?, ?, ?, ?, ?)
-       ON CONFLICT(product_id) DO UPDATE SET
-         trial_mode = 'R2_PREVIEW',
-         preview_r2_key = excluded.preview_r2_key,
-         preview_file_name = excluded.preview_file_name,
-         preview_size_bytes = excluded.preview_size_bytes,
-         updated_at = excluded.updated_at`
-    )
-    .bind(productId, sellerId, r2Key, safeFileName, meta.byteLength, nowIso, nowIso)
-    .run();
+  try {
+    await db
+      .prepare(
+        `INSERT INTO seller_product_digital_configs (
+           product_id, seller_id, delivery_mode, trial_mode, preview_r2_key, preview_file_name, preview_size_bytes,
+           created_at, updated_at
+         ) VALUES (?, ?, 'R2_FILE', 'R2_PREVIEW', ?, ?, ?, ?, ?)
+         ON CONFLICT(product_id) DO UPDATE SET
+           trial_mode = 'R2_PREVIEW',
+           preview_r2_key = excluded.preview_r2_key,
+           preview_file_name = excluded.preview_file_name,
+           preview_size_bytes = excluded.preview_size_bytes,
+           updated_at = excluded.updated_at`
+      )
+      .bind(productId, sellerId, r2Key, safeFileName, meta.byteLength, nowIso, nowIso)
+      .run();
+  } catch (dbErr) {
+    await bucket.delete(r2Key).catch(() => {});
+    if (deltaBytes > 0) {
+      await releaseSellerR2QuotaAtomic(db, sellerId, deltaBytes).catch(() => {});
+    }
+    return jsonRes({ success: false, code: 'PREVIEW_DB_SAVE_FAILED', error: 'Could not save trial preview metadata.' }, 500);
+  }
+
+  if (deltaBytes < 0) {
+    await releaseSellerR2QuotaAtomic(db, sellerId, -deltaBytes).catch(() => {});
+  }
+  if (oldPreviewKey && oldPreviewKey !== r2Key) {
+    await bucket.delete(oldPreviewKey).catch(() => {});
+  }
 
   return jsonRes(
     {

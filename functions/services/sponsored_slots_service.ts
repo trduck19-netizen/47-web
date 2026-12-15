@@ -603,6 +603,11 @@ export async function ensureSponsoredHardeningTables(db: D1Database): Promise<vo
     if (cols.size > 0 && !cols.has('current_term_paid_core')) {
       await db.prepare('ALTER TABLE sponsored_campaigns ADD COLUMN current_term_paid_core INTEGER DEFAULT NULL').run();
     }
+    const vInfo = await db.prepare('PRAGMA table_info(sponsored_ad_vouchers)').all<{ name?: string }>();
+    const vCols = new Set((vInfo.results || []).map((r) => String(r.name || '')));
+    if (vCols.size > 0 && !vCols.has('target_seller_id')) {
+      await db.prepare('ALTER TABLE sponsored_ad_vouchers ADD COLUMN target_seller_id TEXT DEFAULT NULL').run();
+    }
   } catch {
     // Column already exists or table not yet created
   }
@@ -1711,7 +1716,8 @@ export async function previewAdVoucher(
   db: D1Database,
   rawCode: string,
   subtotalCore: number,
-  advertiserType: SponsoredAdvertiserType
+  advertiserType: SponsoredAdvertiserType,
+  sellerId?: string | null
 ): Promise<
   | { ok: true; code: string; discountPct: number; discountCore: number; finalCore: number }
   | { ok: false; code: string; error: string }
@@ -1735,6 +1741,13 @@ export async function previewAdVoucher(
   }
   if (v.allowed_advertiser_type !== 'ALL' && v.allowed_advertiser_type !== advertiserType) {
     return { ok: false, code: 'VOUCHER_WRONG_GROUP', error: 'Mã Voucher này không áp dụng cho nhóm nhà quảng cáo của bạn.' };
+  }
+  if (v.target_seller_id && String(v.target_seller_id) !== String(sellerId || '')) {
+    return {
+      ok: false,
+      code: 'VOUCHER_NOT_OWNED',
+      error: 'Mã Voucher Quảng Cáo này thuộc quyền sở hữu riêng của gian hàng khác.',
+    };
   }
   if (subtotalCore < Number(v.min_order_core || 0)) {
     return {
@@ -1907,7 +1920,7 @@ export async function purchaseFixedSponsoredSlot(params: {
   let voucherDiscountCore = 0;
 
   if (params.voucherCode && params.voucherCode.trim()) {
-    const vp = await previewAdVoucher(params.db, params.voucherCode, grossCore, params.advertiserType);
+    const vp = await previewAdVoucher(params.db, params.voucherCode, grossCore, params.advertiserType, sellerId);
     if (!vp.ok) return vp;
     voucherCodeUsed = vp.code;
     voucherDiscountCore = vp.discountCore;
@@ -1985,16 +1998,25 @@ export async function purchaseFixedSponsoredSlot(params: {
         .prepare(
           `UPDATE sponsored_financial_ops
            SET status = CASE
-             WHEN EXISTS (SELECT 1 FROM sponsored_ad_vouchers WHERE code = ? AND is_active = 1 AND used_count < max_uses)
+             WHEN EXISTS (
+               SELECT 1 FROM sponsored_ad_vouchers
+               WHERE code = ? AND is_active = 1 AND used_count < max_uses
+                 AND (target_seller_id IS NULL OR target_seller_id = ?)
+             )
              THEN 'PENDING'
              ELSE NULL
            END
            WHERE id = ?`
         )
-        .bind(voucherCodeUsed, opId),
+        .bind(voucherCodeUsed, sellerId || '', opId),
       params.db
-        .prepare('UPDATE sponsored_ad_vouchers SET used_count = used_count + 1 WHERE code = ? AND used_count < max_uses')
-        .bind(voucherCodeUsed)
+        .prepare(
+          `UPDATE sponsored_ad_vouchers
+           SET used_count = used_count + 1
+           WHERE code = ? AND used_count < max_uses
+             AND (target_seller_id IS NULL OR target_seller_id = ?)`
+        )
+        .bind(voucherCodeUsed, sellerId || '')
     );
   }
 
@@ -2068,10 +2090,17 @@ export async function purchaseFixedSponsoredSlot(params: {
     }
     if (voucherCodeUsed) {
       const vRow = await params.db
-        .prepare('SELECT used_count, max_uses FROM sponsored_ad_vouchers WHERE code = ? LIMIT 1')
+        .prepare('SELECT used_count, max_uses, target_seller_id FROM sponsored_ad_vouchers WHERE code = ? LIMIT 1')
         .bind(voucherCodeUsed)
-        .first<{ used_count?: number; max_uses?: number }>()
+        .first<{ used_count?: number; max_uses?: number; target_seller_id?: string | null }>()
         .catch(() => null);
+      if (vRow?.target_seller_id && String(vRow.target_seller_id) !== String(sellerId || '')) {
+        return {
+          ok: false,
+          code: 'VOUCHER_NOT_OWNED',
+          error: 'Mã Voucher Quảng Cáo này thuộc quyền sở hữu riêng của gian hàng khác.',
+        };
+      }
       if (vRow && Number(vRow.used_count || 0) >= Number(vRow.max_uses || 0)) {
         return { ok: false, code: 'VOUCHER_EXHAUSTED', error: 'Voucher vừa hết lượt sử dụng. Giao dịch đã tự hủy an toàn.' };
       }

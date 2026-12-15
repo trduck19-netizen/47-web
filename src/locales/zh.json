@@ -7180,5 +7180,28 @@
     "permissionDenied": "浏览器通知权限已被拒绝。",
     "notConfigured": "服务器尚未配置 VAPID 密钥（ 可选模式）。",
     "unsupported": "当前浏览器不支持 PWA 推送通知。"
+  },
+  "sellerSaas": {
+    "title": "Seller Pro SaaS 与 R2 存储空间",
+    "subtitle": "保持 0% 订单佣金与平台钱包关闭。升级数字资产 R2 存储空间，优先获取悬赏通知及 100% 固定广告位抵扣券。",
+    "tierFree": "免费版 (200 MB)",
+    "tierPro": "SELLER PRO (10 GB)",
+    "refreshBtn": "刷新套餐状态",
+    "storageLabel": "已用 R2 存储空间",
+    "zeroCommissionNote": "0% 订单佣金 • 货款 100% 直达店铺",
+    "expiresLabel": "有效期至",
+    "proVouchersTitle": "PRO 套餐赠送固定广告位抵扣券",
+    "voucherDetail": "折扣 {pct}%（最高全额抵扣）• 已用 {used}/{max}",
+    "copyCode": "复制券码",
+    "copied": "已复制",
+    "invoiceReadyTitle": "Seller Pro 升级账单已生成",
+    "memoLabel": "B2B 转账备注",
+    "amountLabel": "应付金额",
+    "proBenefitsSummary": "PRO 套餐（{price} VND/30天）：10 GB R2 + 优先悬赏通知 + 1张 100% 固定广告券。",
+    "billingPausedNote": "当前环境暂未开启 SaaS 升级计费通道。",
+    "upgradeBtn": "升级 Seller Pro",
+    "creatingInvoice": "正在生成账单...",
+    "loadError": "无法加载 Seller Pro SaaS 状态。",
+    "upgradeError": "无法创建 Seller Pro 升级账单。"
   }
 }

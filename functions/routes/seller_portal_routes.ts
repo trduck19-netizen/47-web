@@ -50,6 +50,7 @@ import { handleSellerProductReleasesRoute } from '../services/r2_digital_deliver
 import { handleSellerDisputeQuickResolveRoute } from '../services/contract_sla_service';
 import { handleZeroResultDemandRoute } from '../services/hybrid_search_service';
 import { handleSellerTrialPreviewUploadRoute } from '../services/product_trial_service';
+import { handleSellerSaasRoute } from '../services/seller_saas_service';
 import { methodNotAllowedText, type WorkerRouteContext } from './route_types';
 
 /**
@@ -147,6 +148,11 @@ export async function handleSellerPortalRoutes(routeCtx: WorkerRouteContext): Pr
 
   if (pathname === '/api/seller/search-demand') {
     return await handleZeroResultDemandRoute(context.request, context.env, 'seller');
+  }
+
+  const matchSellerSaas = pathname.match(/^\/api\/seller\/saas\/(status|upgrade)$/);
+  if (matchSellerSaas) {
+    return await handleSellerSaasRoute(ctxAny, matchSellerSaas[1]);
   }
 
   const matchSellerDisputeQuickResolve = pathname.match(/^\/api\/seller\/disputes\/([^/]+)\/quick-resolve$/);

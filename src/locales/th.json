@@ -7180,5 +7180,28 @@
     "permissionDenied": "คุณได้ปฏิเสธสิทธิ์การแจ้งเตือนในเบราว์เซอร์",
     "notConfigured": "เซิร์ฟเวอร์ยังไม่ได้ตั้งค่าคีย์ VAPID (โหมด )",
     "unsupported": "เบราว์เซอร์นี้ไม่รองรับ PWA Web Push"
+  },
+  "sellerSaas": {
+    "title": "แพ็กเกจ Seller Pro SaaS และพื้นที่ R2",
+    "subtitle": "คงค่าคอมมิชชัน 0% และปิดกระเป๋าแพลตฟอร์ม อัปเกรดพื้นที่เก็บไฟล์ดิจิทัล R2 รับแจ้งเตือน Bounty ก่อนใคร และคูปองสล็อตโฆษณาคงที่ 100%",
+    "tierFree": "ฟรี (200 MB)",
+    "tierPro": "SELLER PRO (10 GB)",
+    "refreshBtn": "รีเฟรชสถานะแพ็กเกจ",
+    "storageLabel": "พื้นที่ R2 ที่ใช้งานแล้ว",
+    "zeroCommissionNote": "ค่าคอมมิชชัน 0% • รับเงินตรงเข้าร้าน 100%",
+    "expiresLabel": "ใช้งานได้ถึง",
+    "proVouchersTitle": "คูปองสล็อตโฆษณาคงที่สำหรับแพ็กเกจ PRO",
+    "voucherDetail": "ส่วนลด {pct}% • ใช้แล้ว {used}/{max}",
+    "copyCode": "คัดลอกโค้ด",
+    "copied": "คัดลอกแล้ว",
+    "invoiceReadyTitle": "สร้างใบแจ้งหนี้อัปเกรด Seller Pro แล้ว",
+    "memoLabel": "บันทึกช่วยจำโอนเงิน B2B",
+    "amountLabel": "ยอดชำระ",
+    "proBenefitsSummary": "แพ็กเกจ PRO ({price} VND/30 วัน): 10 GB R2 + แจ้งเตือน Bounty + คูปองโฆษณาคงที่ 100%",
+    "billingPausedNote": "ระบบเรียกเก็บเงินอัปเกรด SaaS ปิดใช้งานชั่วคราวในสภาพแวดล้อมนี้",
+    "upgradeBtn": "อัปเกรดเป็น Seller Pro",
+    "creatingInvoice": "กำลังสร้างใบแจ้งหนี้...",
+    "loadError": "ไม่สามารถโหลดสถานะ Seller Pro SaaS ได้",
+    "upgradeError": "ไม่สามารถสร้างใบแจ้งหนี้อัปเกรด Seller Pro ได้"
   }
 }

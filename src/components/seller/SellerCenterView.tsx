@@ -80,6 +80,7 @@ const SellerDealHunterManager = lazyWithRetry(() =>
 const SellerPromoExtensionPanel = lazyWithRetry(() => import('./SellerPromoExtensionPanel'));
 const SellerRemoteMcpCard = lazyWithRetry(() => import('./SellerRemoteMcpCard'));
 const ZeroResultDemandCard = lazyWithRetry(() => import('../shared/ZeroResultDemandCard'));
+const SellerSaasProCard = lazyWithRetry(() => import('./SellerSaasProCard'));
 
 export interface SellerPortalContextSnapshot {
   loading: boolean;
@@ -3514,6 +3515,12 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 );
               })()}
             </div>
+          )}
+
+          {subRole === 'OWNER' && sellerData && (
+            <Suspense fallback={null}>
+              <SellerSaasProCard getHeaders={getHeaders} />
+            </Suspense>
           )}
 
           <div className="p-6 rounded-2xl bg-card border border-border space-y-4 max-w-3xl">

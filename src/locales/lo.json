@@ -7180,5 +7180,28 @@
     "permissionDenied": "ສິດການແຈ້ງເຕືອນຖືກປະຕິເສດ.",
     "notConfigured": "ເຊີບເວີຍັງບໍ່ໄດ້ຕັ້ງຄ່າ VAPID ().",
     "unsupported": "ເບຣົາເຊີນີ້ບໍ່ຮອງຮັບ Web Push PWA."
+  },
+  "sellerSaas": {
+    "title": "ແພັກເກັດ Seller Pro SaaS & ພື້ນທີ່ R2",
+    "subtitle": "ຮັກສາຄ່າຄອມມິດຊັນ 0% ແລະ ປິດກະເປົາແພລດຟອມ. ອັບເກຣດພື້ນທີ່ R2 ສຳລັບໄຟລ໌ດິຈິຕອນ, ແຈ້ງເຕືອນ Bounty ກ່ອນໃຜ ແລະ ຄູປອງໂຄສະນາ 100%.",
+    "tierFree": "ຟຣີ (200 MB)",
+    "tierPro": "SELLER PRO (10 GB)",
+    "refreshBtn": "ໂຫຼດສະຖານະໃໝ່",
+    "storageLabel": "ພື້ນທີ່ R2 ທີ່ໃຊ້ແລ້ວ",
+    "zeroCommissionNote": "ຄ່າຄອມມິດຊັນ 0% • ຮັບເງິນໂດຍກົງ 100%",
+    "expiresLabel": "ໝົດອາຍຸວັນທີ",
+    "proVouchersTitle": "ຄູປອງຕຳແໜ່ງໂຄສະນາ PRO ທີ່ແຖມໃຫ້",
+    "voucherDetail": "ຫຼຸດ {pct}% • ໃຊ້ແລ້ວ {used}/{max}",
+    "copyCode": "ຄັດລອກລະຫັດ",
+    "copied": "ຄັດລອກແລ້ວ",
+    "invoiceReadyTitle": "ສ້າງໃບເກັບເງິນ Seller Pro ສຳເລັດ",
+    "memoLabel": "ເນື້ອໃນການໂອນ B2B",
+    "amountLabel": "ຈຳນວນເງິນ",
+    "proBenefitsSummary": "ແພັກເກັດ PRO ({price} VND/30 ມື້): 10 GB R2 + ແຈ້ງເຕືອນ Bounty + ຄູປອງໂຄສະນາ 100%.",
+    "billingPausedNote": "ລະບົບຊຳລະ SaaS ກຳລັງປິດຊົ່ວຄາວໃນສະພາບແວດລ້ອມນີ້.",
+    "upgradeBtn": "ອັບເກຣດ Seller Pro",
+    "creatingInvoice": "ກຳລັງສ້າງໃບເກັບເງິນ...",
+    "loadError": "ບໍ່ສາມາດໂຫຼດຂໍ້ມູນ Seller Pro SaaS ໄດ້.",
+    "upgradeError": "ບໍ່ສາມາດສ້າງໃບເກັບເງິນ Seller Pro ໄດ້."
   }
 }

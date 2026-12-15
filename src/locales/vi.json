@@ -7180,5 +7180,28 @@
     "permissionDenied": "Bạn đã từ chối quyền thông báo trên trình duyệt.",
     "notConfigured": "Máy chủ chưa gắn cặp khóa VAPID (Chế độ  tùy chọn).",
     "unsupported": "Trình duyệt hiện tại không hỗ trợ Web Push PWA."
+  },
+  "sellerSaas": {
+    "title": "Gói Seller Pro SaaS & Dung Lượng R2",
+    "subtitle": "Giữ nguyên 0% hoa hồng đơn hàng và Ví Sàn TẮT. Nâng cấp không gian lưu trữ R2 cho sản phẩm số, nhận cảnh báo Bounty sớm và phiếu quảng cáo cố định 100%.",
+    "tierFree": "MIỄN PHÍ (200 MB)",
+    "tierPro": "SELLER PRO (10 GB)",
+    "refreshBtn": "Làm mới trạng thái gói",
+    "storageLabel": "Dung lượng lưu trữ R2 đã dùng",
+    "zeroCommissionNote": "0% hoa hồng đơn hàng • Thanh toán trực tiếp 100% về Shop",
+    "expiresLabel": "Hiệu lực đến",
+    "proVouchersTitle": "Phiếu vị trí quảng cáo cố định tặng kèm gói PRO",
+    "voucherDetail": "Giảm {pct}% (tối đa 100% gói cố định) • Đã dùng {used}/{max}",
+    "copyCode": "Sao chép mã",
+    "copied": "Đã chép",
+    "invoiceReadyTitle": "Hóa đơn nâng cấp Seller Pro đã sẵn sàng",
+    "memoLabel": "Nội dung chuyển khoản B2B",
+    "amountLabel": "Số tiền thanh toán",
+    "proBenefitsSummary": "Gói PRO ({price} VNĐ/30 ngày): 10 GB R2 + ưu tiên Bounty + 1 phiếu quảng cáo cố định 100%.",
+    "billingPausedNote": "Cổng thu phí nâng cấp SaaS đang tạm đóng ở môi trường hiện tại.",
+    "upgradeBtn": "Nâng cấp Seller Pro",
+    "creatingInvoice": "Đang tạo hóa đơn...",
+    "loadError": "Không thể tải thông tin gói Seller Pro SaaS.",
+    "upgradeError": "Không thể tạo hóa đơn nâng cấp Seller Pro."
   }
 }
