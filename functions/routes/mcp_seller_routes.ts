@@ -20,6 +20,7 @@ import { bumpCatalogEpoch } from '../services/cache_service';
 import { runDeterministicProductRules } from '../services/gemini_ai_service';
 import { extractUserAiKeyFromRequest } from '../services/user_ai_api_service';
 import { validateAndClassifyExternalUrl } from '../services/external_link_service';
+import { configureSellerProductRfq } from '../services/auto_rfq_service';
 
 export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
@@ -166,6 +167,20 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
     },
   },
   {
+    name: 'seller_configure_rfq',
+    description: 'Configure Standing Sealed-Floor Auto-RFQ settings (rfq_enabled, rfq_floor_price_core, rfq_min_qty) for a store product.',
+    inputSchema: {
+      type: 'object',
+      required: ['product_id', 'rfq_enabled'],
+      properties: {
+        product_id: { type: 'string' },
+        rfq_enabled: { type: 'boolean' },
+        rfq_floor_price_core: { type: 'integer', minimum: 1000 },
+        rfq_min_qty: { type: 'integer', minimum: 1, maximum: 1000 },
+      },
+    },
+  },
+  {
     name: 'get_shop_trust_status',
     description: 'Inspect current seller reputation score, MCP eligibility, and quarantine status.',
     inputSchema: {
@@ -255,6 +270,7 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
           'seller_sync_vault_codes',
           'seller_dynamic_pricing',
           'seller_affiliate_auto_resell',
+          'seller_configure_rfq',
         ].includes(toolName)
       ) {
         return toolErr('SCOPE_ORDERS_ONLY', 'ORDERS scoped key cannot mutate products or vault codes');
@@ -902,6 +918,31 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
           order_id: orderId,
           status: nextStatus,
           tracking_code: tracking,
+        };
+      }
+
+      if (toolName === 'seller_configure_rfq') {
+        const res = await configureSellerProductRfq({
+          db,
+          sellerId: seller.id,
+          productId: String(args.product_id || '').trim(),
+          rfqEnabled: Boolean(args.rfq_enabled),
+          rfqFloorPriceCore:
+            args.rfq_floor_price_core !== undefined && args.rfq_floor_price_core !== null
+              ? Number(args.rfq_floor_price_core)
+              : null,
+          rfqMinQty: args.rfq_min_qty !== undefined ? Number(args.rfq_min_qty) : 1,
+          sandbox,
+        });
+        if (!res.ok) {
+          return toolErr(res.code, res.message, res.httpStatus ? { http_status: res.httpStatus } : undefined);
+        }
+        return {
+          sandbox: res.sandbox,
+          product_id: res.product_id,
+          rfq_enabled: res.rfq_enabled,
+          rfq_floor_price_core: res.rfq_floor_price_core,
+          rfq_min_qty: res.rfq_min_qty,
         };
       }
 

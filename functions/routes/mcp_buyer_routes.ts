@@ -30,6 +30,7 @@ import {
   normalizeCryptoProvider,
   normalizeX402Network,
 } from '../services/seller_crypto_service';
+import { matchStandingAutoRfq, verifyAutoRfqQuoteToken } from '../services/auto_rfq_service';
 
 export const BUYER_MCP_TOOLS: McpToolDefinition[] = [
   {
@@ -105,6 +106,21 @@ export const BUYER_MCP_TOOLS: McpToolDefinition[] = [
     },
   },
   {
+    name: 'submit_buy_intent',
+    description:
+      'Instant (<50ms) Standing Sealed-Floor Auto-RFQ matching across MCP-verified stores using Vickrey second-price clearing without locking stock.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        catalog_item: { type: 'string' },
+        query: { type: 'string' },
+        category: { type: 'string' },
+        quantity: { type: 'integer', minimum: 1, maximum: 100 },
+        max_unit_core: { type: 'number', minimum: 1000 },
+      },
+    },
+  },
+  {
     name: 'create_direct_order',
     description:
       'Create a non-custodial PENDING_PAYMENT direct-to-shop order (VietQR / direct gateway) without platform wallet custody.',
@@ -115,6 +131,7 @@ export const BUYER_MCP_TOOLS: McpToolDefinition[] = [
         product_id: { type: 'string' },
         quantity: { type: 'integer', minimum: 1, maximum: 20 },
         max_total_core: { type: 'number', minimum: 0 },
+        rfq_quote_token: { type: 'string' },
         buyer_note: { type: 'string' },
         shipping_address: { type: 'string' },
       },
@@ -525,6 +542,33 @@ export async function handleBuyerMcpRequest(
         };
       }
 
+      // 3b. submit_buy_intent (Standing Sealed-Floor Auto-RFQ <50ms, Vickrey second-price, 0 stock lock)
+      if (toolName === 'submit_buy_intent') {
+        const keyMinTrust = Math.max(0, Math.min(100, Number(keyRecord?.min_seller_trust_score || 0)));
+        const rfqRes = await matchStandingAutoRfq({
+          db,
+          env,
+          buyerMemberId: member.id,
+          catalogItem: args.catalog_item ? String(args.catalog_item).trim() : undefined,
+          query: args.query ? String(args.query).trim() : undefined,
+          category: args.category ? String(args.category).trim() : undefined,
+          quantity: Math.max(1, Math.min(100, Math.floor(Number(args.quantity) || 1))),
+          maxUnitCore:
+            args.max_unit_core !== undefined && args.max_unit_core !== null ? Number(args.max_unit_core) : null,
+          minSellerTrustScore: keyMinTrust,
+          scopedSellerId: scopedSeller ? scopedSeller.id : null,
+        });
+        if (!rfqRes.matched) {
+          return toolErr(rfqRes.code, rfqRes.message, {
+            competing_sources_count: rfqRes.competing_sources_count,
+          });
+        }
+        return {
+          sandbox,
+          ...rfqRes,
+        };
+      }
+
       // 4. create_direct_order (Non-custodial PENDING_PAYMENT; does NOT require wallet_permissions.payment_enabled)
       if (toolName === 'create_direct_order') {
         const productId = String(args.product_id || '').trim();
@@ -582,8 +626,24 @@ export async function handleBuyerMcpRequest(
           );
         }
 
-        const unitPrice = Number(product.price_core || 0);
-        const totalCore = Math.round(unitPrice * quantity);
+        let unitPrice = Number(product.price_core || 0);
+        let totalCore = Math.round(unitPrice * quantity);
+        let rfqApplied = false;
+        const rfqQuoteToken = args.rfq_quote_token ? String(args.rfq_quote_token).trim() : '';
+        if (rfqQuoteToken) {
+          const quoteCheck = await verifyAutoRfqQuoteToken(rfqQuoteToken, env, {
+            buyerMemberId: member.id,
+            productId: String(product.id),
+            sellerId: String(product.seller_id),
+            quantity,
+          });
+          if (!quoteCheck.ok) {
+            return toolErr(quoteCheck.code, quoteCheck.message);
+          }
+          unitPrice = quoteCheck.payload.quoted_unit_core;
+          totalCore = quoteCheck.payload.quoted_total_core;
+          rfqApplied = true;
+        }
         if (totalCore <= 0) return toolErr('INVALID_PRICE', 'Invalid product price');
 
         if (maxTotalCore !== null && Number.isFinite(maxTotalCore) && totalCore > maxTotalCore) {
@@ -764,12 +824,45 @@ export async function handleBuyerMcpRequest(
             )
         );
 
+        let reservedCodeIds: string[] = [];
+        if (isAutoVaultDigital && rfqApplied) {
+          const stockRows = await db
+            .prepare(
+              `SELECT id FROM seller_codes
+               WHERE product_id = COALESCE(?, ?) AND status = 'IN_STOCK' AND deleted_at IS NULL
+               ORDER BY created_at ASC LIMIT ?`
+            )
+            .bind(product.origin_product_id || null, product.id, quantity)
+            .all<{ id: string }>();
+          reservedCodeIds = (stockRows?.results || []).map((r) => String(r.id));
+          if (reservedCodeIds.length < quantity) {
+            return toolErr('OUT_OF_STOCK', `Insufficient IN_STOCK codes to lock RFQ order (${reservedCodeIds.length}/${quantity})`);
+          }
+          for (const cid of reservedCodeIds) {
+            batchStmts.push(
+              db
+                .prepare(
+                  `UPDATE seller_codes
+                   SET status = 'RESERVED', order_id = ?, updated_at = ?
+                   WHERE id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL`
+                )
+                .bind(orderId, nowIso, cid),
+              db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`)
+            );
+          }
+        }
+
         try {
           await db.batch(batchStmts);
         } catch (err: any) {
           const msg = String(err?.message || err);
-          if (msg.includes('bad_invariant') || msg.includes('incomplete input')) {
-            return toolErr('WALLET_DAILY_LIMIT_EXCEEDED', 'Daily spend limit exceeded concurrently');
+          if (msg.includes('bad_invariant') || msg.includes('incomplete input') || msg.includes('malformed JSON')) {
+            return toolErr(
+              rfqApplied ? 'RFQ_STOCK_OR_LIMIT_CONFLICT' : 'WALLET_DAILY_LIMIT_EXCEEDED',
+              rfqApplied
+                ? 'RFQ stock reservation or daily spend limit conflict occurred concurrently'
+                : 'Daily spend limit exceeded concurrently'
+            );
           }
           throw err;
         }
@@ -818,6 +911,7 @@ export async function handleBuyerMcpRequest(
           product_id: product.id,
           quantity,
           total_core: totalCore,
+          ...(rfqApplied ? { rfq_applied: true, reserved_codes_count: reservedCodeIds.length } : {}),
           expires_at: expiresAt,
           payment_instructions: {
             channel: x402Challenge ? 'X402_DIRECT' : 'DIRECT_SEPAY',
