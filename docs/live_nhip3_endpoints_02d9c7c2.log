@@ -1,0 +1,27 @@
+[NHIP3-LIVE-PROBES] sha=02d9c7c2 utc=2026-12-15T22:34:51.610Z
+PASS | shop_root_build_id | status=200 (expect=200) | buildId=02d9c7c2 | contains=true
+PASS | admin_root_build_id | status=200 (expect=200) | buildId=02d9c7c2 | contains=true
+PASS | api_health | status=200 (expect=200) | buildId=02d9c7c2 | contains=true
+PASS | ucp_dispute_sla_24h | status=200 (expect=200) | buildId=02d9c7c2 | contains=true
+PASS | mcp_starter_v2_0_2 | status=200 (expect=200) | buildId=- | contains=true
+PASS | ch5_1_releases_unauth_401 | status=401 (expect=401) | buildId=02d9c7c2 | contains=true
+PASS | ch5_1_download_sign_401 | status=401 (expect=401) | buildId=02d9c7c2 | contains=true
+PASS | ch5_1_download_nosig_403 | status=403 (expect=403) | buildId=02d9c7c2 | contains=true
+PASS | ch5_2_quick_resolve_401 | status=401 (expect=401) | buildId=02d9c7c2 | contains=true
+PASS | ch5_2_ip_report_post_validate_400 | status=400 (expect=400) | buildId=02d9c7c2 | contains=true
+PASS | ch5_2_ip_report_get_405 | status=405 (expect=405) | buildId=02d9c7c2 | contains=true
+PASS | ch5_3_seller_demand_401 | status=401 (expect=401) | buildId=02d9c7c2 | contains=true
+PASS | ch5_3_admin_demand_401 | status=401 (expect=401) | buildId=02d9c7c2 | contains=true
+PASS | ch5_3_search_lexical_fallback | status=200 (expect=200) | buildId=02d9c7c2 | contains=true
+PASS | ch5_4_ai_approvals_401 | status=401 (expect=401) | buildId=02d9c7c2 | contains=true
+PASS | ch5_5_ai_kpis_401 | status=401 (expect=401) | buildId=02d9c7c2 | contains=true
+PASS | ch5_5_dr_backup_401 | status=401 (expect=401) | buildId=02d9c7c2 | contains=true
+PASS | ch7_1_trial_claim_401 | status=401 (expect=401) | buildId=02d9c7c2 | contains=true
+PASS | ch7_1_trial_preview_nosig_403 | status=403 (expect=403) | buildId=02d9c7c2 | contains=true
+PASS | ch7_1_trial_upload_401 | status=401 (expect=401) | buildId=02d9c7c2 | contains=true
+PASS | ch7_4_web_push_vapid_401 | status=401 (expect=401) | buildId=02d9c7c2 | contains=true
+PASS | ch7_5_saas_status_401 | status=401 (expect=401) | buildId=02d9c7c2 | contains=true
+PASS | ch7_5_saas_upgrade_401 | status=401 (expect=401) | buildId=02d9c7c2 | contains=true
+PASS | ch7_5_saas_webhook_fail_closed_503 | status=503 (expect=503) | buildId=02d9c7c2 | contains=true
+SUMMARY | passed=24/24 failed=0
+NHIP3_LIVE_PROBES_EXIT=0

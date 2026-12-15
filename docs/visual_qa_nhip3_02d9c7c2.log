@@ -1,0 +1,10 @@
+[NHIP3-VISUAL-QA] sha=02d9c7c2 browser=chrome.exe utc=2026-12-15T22:37:19.374Z
+[METHOD_NOTE] Headless Chromium CDP fallback (Chrome DevTools MCP not attached in this session; transparent GEMINI.md §1 disclosure)
+PASS | desktop_vi_1366x768 (1366x768) | lang=vi | overflowPx=0 | brokenImgs=0/9 | consoleErr=0 | pageErr=0 | net4xx5xx=0 | webp=71.8KB
+PASS | desktop_en_1366x768 (1366x768) | lang=en | overflowPx=0 | brokenImgs=0/9 | consoleErr=0 | pageErr=0 | net4xx5xx=0 | webp=69.5KB
+PASS | desktop_admin_1366x768 (1366x768) | lang=en | overflowPx=0 | brokenImgs=0/0 | consoleErr=0 | pageErr=0 | net4xx5xx=0 | webp=16KB
+PASS | mobile_vi_390x844 (390x844) | lang=vi | overflowPx=0 | brokenImgs=0/8 | consoleErr=0 | pageErr=0 | net4xx5xx=0 | webp=81.7KB
+PASS | mobile_en_390x844 (390x844) | lang=en | overflowPx=0 | brokenImgs=0/8 | consoleErr=0 | pageErr=0 | net4xx5xx=0 | webp=77.9KB
+PASS | interactive_f5_en_persistence | clicked=true beforeLang=en afterLang=en path=/ hasSearch=true overflowPx=0 consoleErr=0 pageErr=0 net4xx5xx=0
+VISUAL_QA_SUMMARY | checks=6 failed=0
+VISUAL_QA_EXIT=0
