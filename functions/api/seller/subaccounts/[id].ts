@@ -1,5 +1,4 @@
-import { verifyMemberAuth } from '../../../services/mission_service';
-import { ensureMarketplaceSchema, logAdminAudit } from '../../../services/d1_service';
+import { ensureMarketplaceSchema } from '../../../services/d1_service';
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
 
 interface Env {

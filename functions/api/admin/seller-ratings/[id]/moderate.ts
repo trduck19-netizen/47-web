@@ -1,4 +1,3 @@
-import { PagesFunction } from '@cloudflare/workers-types';
 import { verifyAdminAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
 import {
@@ -154,11 +153,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     await logAdminAudit(env.DB, {
-      adminEmail: moderatorName,
+      actorEmail: moderatorName,
       action: 'MODERATE_SELLER_RATING',
-      targetType: 'seller_ratings',
       targetId: ratingId,
       details: {
+        target_type: 'seller_ratings',
         seller_id: rating.seller_id,
         order_id: rating.order_id,
         stars: rating.stars,

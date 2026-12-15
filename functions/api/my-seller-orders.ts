@@ -1,4 +1,3 @@
-import { verifyMemberAuth } from '../services/mission_service';
 import { ensureMarketplaceSchema } from '../services/d1_service';
 import { authenticateCaller } from '../services/auth_service';
 

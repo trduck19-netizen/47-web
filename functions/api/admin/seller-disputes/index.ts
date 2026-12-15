@@ -1,4 +1,3 @@
-import { PagesFunction } from '@cloudflare/workers-types';
 import { verifyAdminAuth } from '../../../services/mission_service';
 import { ensureMarketplaceSchema } from '../../../services/d1_service';
 

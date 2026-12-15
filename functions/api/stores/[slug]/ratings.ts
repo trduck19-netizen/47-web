@@ -1,5 +1,13 @@
-import { PagesFunction } from '@cloudflare/workers-types';
 import { ensureMarketplaceSchema } from '../../../services/d1_service';
+
+interface PublicSellerRatingRow {
+  id: string;
+  stars: number;
+  comment?: string | null;
+  created_at: string;
+  username?: string | null;
+  email?: string | null;
+}
 
 interface Env {
   DB: D1Database;
@@ -81,7 +89,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         LIMIT ? OFFSET ?
       `)
       .bind(seller.id, limit, offset)
-      .all<any>();
+      .all<PublicSellerRatingRow>();
 
     const ratings = (rows?.results || []).map((r) => {
       const rawName = r.username || (r.email ? r.email.split('@')[0] : 'Khách hàng');

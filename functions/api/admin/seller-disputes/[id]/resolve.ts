@@ -1,4 +1,3 @@
-import { PagesFunction } from '@cloudflare/workers-types';
 import { verifyAdminAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
 import { resolveAdminDispute } from '../../../../services/escrow_service';
@@ -195,11 +194,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       const sellerTargetId = String(dispute.order_seller_id || dispute.seller_id || '').trim();
       await logAdminAudit(env.DB, {
-        adminEmail: adminActor,
+        actorEmail: adminActor,
         action: 'RESOLVE_DISPUTE_REFUND',
-        targetType: 'seller_disputes',
         targetId: disputeId,
         details: {
+          target_type: 'seller_disputes',
           order_id: dispute.order_id,
           order_code: dispute.order_code,
           seller_id: sellerTargetId,
@@ -312,11 +311,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       const sellerTargetId = String(dispute.order_seller_id || dispute.seller_id || '').trim();
       await logAdminAudit(env.DB, {
-        adminEmail: adminActor,
+        actorEmail: adminActor,
         action: 'RESOLVE_DISPUTE_REPLACE',
-        targetType: 'seller_disputes',
         targetId: disputeId,
         details: {
+          target_type: 'seller_disputes',
           order_id: dispute.order_id,
           order_code: dispute.order_code,
           seller_id: sellerTargetId,
@@ -398,11 +397,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       const sellerTargetId = String(dispute.order_seller_id || dispute.seller_id || '').trim();
       await logAdminAudit(env.DB, {
-        adminEmail: adminActor,
+        actorEmail: adminActor,
         action: 'RESOLVE_DISPUTE_REJECT',
-        targetType: 'seller_disputes',
         targetId: disputeId,
         details: {
+          target_type: 'seller_disputes',
           order_id: dispute.order_id,
           order_code: dispute.order_code,
           seller_id: sellerTargetId,

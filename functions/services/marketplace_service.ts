@@ -44,6 +44,8 @@ export interface SellerRecord {
   promo_extension_banned?: number;
   reputation_score: number;
   pending_balance_core: number;
+  available_balance_core?: number;
+  withdrawn_balance_core?: number;
   banner_preset?: string | null;
   pinned_notice?: string | null;
   holiday_opt_in?: number | boolean | null;
@@ -1994,7 +1996,7 @@ export async function releaseDueSellerOrders(
 export async function runDailyReconciliation(
   db: D1Database,
   targetDateStr?: string,
-  actor = 'system'
+  _actor = 'system'
 ): Promise<{
   runId: string;
   runDate: string;

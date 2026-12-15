@@ -1,4 +1,3 @@
-import { verifyMemberAuth } from '../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../services/d1_service';
 import { getMarketplaceConfig, SellerRecord } from '../../../services/marketplace_service';
 import { authenticateCaller, checkAiScope } from '../../../services/auth_service';

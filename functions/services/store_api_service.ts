@@ -110,7 +110,7 @@ export async function verifyStoreApiAccess(
     allowReadOnly?: boolean;
   } = {}
 ): Promise<StoreAuthResult> {
-  const { targetSellerId, targetSlug, requiredRole = 'ANY', allowReadOnly = true } = options;
+  const { targetSellerId, targetSlug, requiredRole = 'ANY' } = options;
 
   if (!env.DB) {
     return { authorized: false, status: 500, error: 'Cơ sở dữ liệu chưa sẵn sàng.' };

@@ -1,4 +1,3 @@
-import { verifyMemberAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema } from '../../../../services/d1_service';
 import { decryptCode } from '../../../../services/marketplace_service';
 import { verifyStoreApiAccess } from '../../../../services/store_api_service';
@@ -67,7 +66,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const viewLogId = `scv_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const ipAddress = request.headers.get('cf-connecting-ip') || '127.0.0.1';
 
-    const viewerMemberId = storeAuth.member?.id || storeAuth.seller.member_id || 'system';
+    const viewerMemberId = storeAuth.member?.id || storeAuth.seller.owner_member_id || 'system';
     const viewerName = storeAuth.authType === 'STORE_API_KEY'
       ? `API_KEY:${storeAuth.keyName || 'StoreKey'}`
       : storeAuth.authType === 'THIRD_PARTY_TOKEN'

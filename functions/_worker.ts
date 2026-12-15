@@ -1626,7 +1626,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // 7c. /api/giveaways/manage & /api/giveaways (Giveaway Full Management Edge API)
       if (pathname === '/api/giveaways/manage' || pathname === '/api/giveaways') {
-        if (method === 'OPTIONS') return await giveawaysManageApi.onRequestOptions();
+        if (method === 'OPTIONS') return await giveawaysManageApi.onRequestOptions(context);
         if (method === 'POST') return await giveawaysManageApi.onRequestPost(context);
         if (method === 'PUT') return await giveawaysManageApi.onRequestPut(context);
         if (method === 'DELETE') return await giveawaysManageApi.onRequestDelete(context);
@@ -1651,13 +1651,13 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // 7f. /api/store/my-offer (First Purchase Offer Eligibility Check API)
       if (pathname === '/api/store/my-offer') {
-        if (method === 'OPTIONS') return await storeMyOfferApi.onRequestOptions();
+        if (method === 'OPTIONS') return await storeMyOfferApi.onRequestOptions(context);
         return await storeMyOfferApi.onRequestGet(context);
       }
 
       // 7g. /api/store/escalating (Escalating Price Query API)
       if (pathname === '/api/store/escalating') {
-        if (method === 'OPTIONS') return await escalatingApi.onRequestOptions();
+        if (method === 'OPTIONS') return await escalatingApi.onRequestOptions(context);
         return await escalatingApi.onRequestGet(context);
       }
 
@@ -1705,7 +1705,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // Homepage Sections Public API (/api/homepage-sections)
       if (pathname === '/api/homepage-sections') {
-        if (method === 'OPTIONS') return await homepageSectionsPublicApi.onRequestOptions();
+        if (method === 'OPTIONS') return await homepageSectionsPublicApi.onRequestOptions(context);
         if (method === 'GET') return await homepageSectionsPublicApi.onRequestGet(context);
         if (method === 'PUT') return await homepageSectionsPublicApi.onRequestPut(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
@@ -1713,7 +1713,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // Vouchers API (/api/vouchers, /api/admin/vouchers, /api/vouchers/verify, /api/vouchers/redeem & /api/vouchers/:id)
       if (pathname === '/api/vouchers/redeem' || pathname === '/api/admin/vouchers/redeem') {
-        if (method === 'OPTIONS') return await vouchersRedeemApi.onRequestOptions();
+        if (method === 'OPTIONS') return await vouchersRedeemApi.onRequestOptions(context);
         if (method === 'POST') return await vouchersRedeemApi.onRequestPost(context);
       }
       if (pathname === '/api/vouchers/verify' || pathname === '/api/admin/vouchers/verify') {
@@ -1943,14 +1943,14 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         pathname === '/api/admin/escalating/reset' ||
         pathname === '/api/admin/escalating/packages'
       ) {
-        if (method === 'OPTIONS') return await escalatingApi.onRequestOptions();
+        if (method === 'OPTIONS') return await escalatingApi.onRequestOptions(context);
         if (method === 'POST') return await escalatingApi.onRequestPost(context);
         return await escalatingApi.onRequestGet(context);
       }
 
       // 8c-6. /api/admin/audit-log (Security & Audit Logs API)
       if (pathname === '/api/admin/audit-log') {
-        if (method === 'OPTIONS') return await auditLogAdminApi.onRequestOptions();
+        if (method === 'OPTIONS') return await auditLogAdminApi.onRequestOptions(context);
         return await auditLogAdminApi.onRequestGet(context);
       }
 
@@ -1959,7 +1959,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         pathname === '/api/admin/members/adjust-balance' ||
         pathname === '/api/admin/members/adjust'
       ) {
-        if (method === 'OPTIONS') return await adminMembersAdjustBalanceApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminMembersAdjustBalanceApi.onRequestOptions(context);
         if (method === 'POST') return await adminMembersAdjustBalanceApi.onRequestPost(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), {
           status: 405,
@@ -1997,7 +1997,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // 8c-10. /api/admin/members (Dedicated Members Management API)
       if (pathname === '/api/admin/members') {
-        if (method === 'OPTIONS') return await adminMembersIndexApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminMembersIndexApi.onRequestOptions(context);
         if (method === 'GET') return await adminMembersIndexApi.onRequestGet(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
@@ -2006,11 +2006,11 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         if (pathname === '/api/admin/members/adjust-balance' || pathname === '/api/admin/members/adjust') {
           // Handled in 8c-7
         } else if (pathname.endsWith('/ban')) {
-          if (method === 'OPTIONS') return await adminMembersBanApi.onRequestOptions();
+          if (method === 'OPTIONS') return await adminMembersBanApi.onRequestOptions(context);
           if (method === 'POST') return await adminMembersBanApi.onRequestPost(context);
           return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
         } else if (pathname.endsWith('/unban')) {
-          if (method === 'OPTIONS') return await adminMembersUnbanApi.onRequestOptions();
+          if (method === 'OPTIONS') return await adminMembersUnbanApi.onRequestOptions(context);
           if (method === 'POST') return await adminMembersUnbanApi.onRequestPost(context);
           return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
         } else if (pathname.endsWith('/reset-password')) {
@@ -2019,7 +2019,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
         } else {
           // /api/admin/members/:id
-          if (method === 'OPTIONS') return await adminMembersIdApi.onRequestOptions();
+          if (method === 'OPTIONS') return await adminMembersIdApi.onRequestOptions(context);
           if (method === 'GET') return await adminMembersIdApi.onRequestGet(context);
           if (method === 'PUT') return await adminMembersIdApi.onRequestPut(context);
           return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
@@ -2028,19 +2028,19 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // 8c-11. /api/admin/wallets (Dedicated Wallet & Ledger API)
       if (pathname === '/api/admin/wallets/transactions') {
-        if (method === 'OPTIONS') return await adminWalletsTransactionsApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminWalletsTransactionsApi.onRequestOptions(context);
         if (method === 'GET') return await adminWalletsTransactionsApi.onRequestGet(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
       if (pathname.startsWith('/api/admin/wallets/')) {
-        if (method === 'OPTIONS') return await adminWalletsMemberIdApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminWalletsMemberIdApi.onRequestOptions(context);
         if (method === 'GET') return await adminWalletsMemberIdApi.onRequestGet(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
 
       // 8c-12. /api/admin/orders (Dedicated Orders API)
       if (pathname === '/api/admin/orders') {
-        if (method === 'OPTIONS') return await adminOrdersIndexApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminOrdersIndexApi.onRequestOptions(context);
         if (method === 'GET') return await adminOrdersIndexApi.onRequestGet(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
@@ -2065,12 +2065,12 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // 8c-13. /api/admin/sepay (Dedicated SePay Transactions & Config API)
       if (pathname === '/api/admin/sepay/transactions') {
-        if (method === 'OPTIONS') return await adminSepayTransactionsApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminSepayTransactionsApi.onRequestOptions(context);
         if (method === 'GET') return await adminSepayTransactionsApi.onRequestGet(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
       if (pathname === '/api/admin/sepay/config') {
-        if (method === 'OPTIONS') return await adminSepayConfigApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminSepayConfigApi.onRequestOptions(context);
         if (method === 'GET') return await adminSepayConfigApi.onRequestGet(context);
         if (method === 'PUT') return await adminSepayConfigApi.onRequestPut(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
@@ -2084,14 +2084,14 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // 8c-14. /api/admin/free-codes (Dedicated Free Giftcodes API)
       if (pathname === '/api/admin/free-codes') {
-        if (method === 'OPTIONS') return await adminFreeCodesIndexApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminFreeCodesIndexApi.onRequestOptions(context);
         if (method === 'GET') return await adminFreeCodesIndexApi.onRequestGet(context);
         if (method === 'POST') return await adminFreeCodesIndexApi.onRequestPost(context);
         if (method === 'DELETE') return await adminFreeCodesIndexApi.onRequestDelete(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
       if (pathname.startsWith('/api/admin/free-codes/')) {
-        if (method === 'OPTIONS') return await adminFreeCodesIdApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminFreeCodesIdApi.onRequestOptions(context);
         if (method === 'PUT') return await adminFreeCodesIdApi.onRequestPut(context);
         if (method === 'DELETE') return await adminFreeCodesIdApi.onRequestDelete(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
@@ -2099,18 +2099,18 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // 8c-15. /api/admin/submissions (Dedicated Giftcode Submissions API)
       if (pathname === '/api/admin/submissions') {
-        if (method === 'OPTIONS') return await adminSubmissionsIndexApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminSubmissionsIndexApi.onRequestOptions(context);
         if (method === 'GET') return await adminSubmissionsIndexApi.onRequestGet(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
       if (pathname.startsWith('/api/admin/submissions/')) {
         if (pathname.endsWith('/approve')) {
-          if (method === 'OPTIONS') return await adminSubmissionsApproveApi.onRequestOptions();
+          if (method === 'OPTIONS') return await adminSubmissionsApproveApi.onRequestOptions(context);
           if (method === 'POST') return await adminSubmissionsApproveApi.onRequestPost(context);
           return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
         }
         if (pathname.endsWith('/reject')) {
-          if (method === 'OPTIONS') return await adminSubmissionsRejectApi.onRequestOptions();
+          if (method === 'OPTIONS') return await adminSubmissionsRejectApi.onRequestOptions(context);
           if (method === 'POST') return await adminSubmissionsRejectApi.onRequestPost(context);
           return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
         }
@@ -2118,12 +2118,12 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // 8c-16. /api/admin/content (Dedicated Web CMS Content API)
       if (pathname === '/api/admin/content') {
-        if (method === 'OPTIONS') return await adminContentIndexApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminContentIndexApi.onRequestOptions(context);
         if (method === 'GET') return await adminContentIndexApi.onRequestGet(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
       if (pathname.startsWith('/api/admin/content/')) {
-        if (method === 'OPTIONS') return await adminContentKeyApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminContentKeyApi.onRequestOptions(context);
         if (method === 'GET') return await adminContentKeyApi.onRequestGet(context);
         if (method === 'PUT') return await adminContentKeyApi.onRequestPut(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
@@ -2131,7 +2131,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // 8c-17. /api/admin/utilities (Dedicated Utilities Management API)
       if (pathname === '/api/admin/utilities') {
-        if (method === 'OPTIONS') return await adminUtilitiesIndexApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminUtilitiesIndexApi.onRequestOptions(context);
         if (method === 'GET') return await adminUtilitiesIndexApi.onRequestGet(context);
         if (method === 'POST') return await adminUtilitiesIndexApi.onRequestPost(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
@@ -2141,12 +2141,12 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         if (pathname === '/api/admin/utilities/first-purchase' || pathname.startsWith('/api/admin/utilities/first-purchase/')) {
           // Handled in 8c-8
         } else if (pathname.endsWith('/stock')) {
-          if (method === 'OPTIONS') return await adminUtilitiesStockApi.onRequestOptions();
+          if (method === 'OPTIONS') return await adminUtilitiesStockApi.onRequestOptions(context);
           if (method === 'PUT' || method === 'POST') return await adminUtilitiesStockApi.onRequestPut(context);
           return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
         } else {
           // /api/admin/utilities/:id
-          if (method === 'OPTIONS') return await adminUtilitiesIdApi.onRequestOptions();
+          if (method === 'OPTIONS') return await adminUtilitiesIdApi.onRequestOptions(context);
           if (method === 'GET') return await adminUtilitiesIdApi.onRequestGet(context);
           if (method === 'PUT') return await adminUtilitiesIdApi.onRequestPut(context);
           if (method === 'DELETE') return await adminUtilitiesIdApi.onRequestDelete(context);
@@ -2156,7 +2156,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // 8c-18. /api/admin/growth (Dedicated Growth & Viral API)
       if (pathname === '/api/admin/growth') {
-        if (method === 'OPTIONS') return await adminGrowthApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminGrowthApi.onRequestOptions(context);
         if (method === 'GET') return await adminGrowthApi.onRequestGet(context);
         if (method === 'PUT') return await adminGrowthApi.onRequestPut(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
@@ -2164,7 +2164,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // 8c-19. /api/admin/dashboard/stats (Dashboard Stats API)
       if (pathname === '/api/admin/dashboard/stats') {
-        if (method === 'OPTIONS') return await adminDashboardStatsApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminDashboardStatsApi.onRequestOptions(context);
         if (method === 'GET') return await adminDashboardStatsApi.onRequestGet(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
@@ -2173,7 +2173,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       if (pathname.startsWith('/api/admin/store/products/') && pathname.endsWith('/codes')) {
         const productId = pathname.replace('/api/admin/store/products/', '').replace('/codes', '').trim();
         const customContext = { ...context, params: { id: productId } };
-        if (method === 'OPTIONS') return await adminStoreProductCodesApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminStoreProductCodesApi.onRequestOptions(context);
         if (method === 'GET') return await adminStoreProductCodesApi.onRequestGet(customContext);
         if (method === 'POST') return await adminStoreProductCodesApi.onRequestPost(customContext);
         if (method === 'DELETE') return await adminStoreProductCodesApi.onRequestDelete(customContext);
@@ -2182,20 +2182,20 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // 8c-21. /api/admin/marketing (Marketing Config & Realtime Trigger API)
       if (pathname === '/api/admin/marketing/config') {
-        if (method === 'OPTIONS') return await adminMarketingConfigApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminMarketingConfigApi.onRequestOptions(context);
         if (method === 'GET') return await adminMarketingConfigApi.onRequestGet(context);
         if (method === 'PUT') return await adminMarketingConfigApi.onRequestPut(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
       if (pathname === '/api/admin/marketing/trigger') {
-        if (method === 'OPTIONS') return await adminMarketingTriggerApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminMarketingTriggerApi.onRequestOptions(context);
         if (method === 'POST') return await adminMarketingTriggerApi.onRequestPost(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
 
       // 8c-22. /api/admin/crawler (Crawler Sources & Trigger API)
       if (pathname === '/api/admin/crawler/sources') {
-        if (method === 'OPTIONS') return await adminCrawlerSourcesApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminCrawlerSourcesApi.onRequestOptions(context);
         if (method === 'GET') return await adminCrawlerSourcesApi.onRequestGet(context);
         if (method === 'POST') return await adminCrawlerSourcesApi.onRequestPost(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
@@ -2203,31 +2203,31 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       if (pathname.startsWith('/api/admin/crawler/sources/') && pathname !== '/api/admin/crawler/sources') {
         const sourceId = pathname.replace('/api/admin/crawler/sources/', '').trim();
         const customContext = { ...context, params: { id: sourceId } };
-        if (method === 'OPTIONS') return await adminCrawlerSourcesIdApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminCrawlerSourcesIdApi.onRequestOptions(context);
         if (method === 'PUT') return await adminCrawlerSourcesIdApi.onRequestPut(customContext);
         if (method === 'DELETE') return await adminCrawlerSourcesIdApi.onRequestDelete(customContext);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
       if (pathname === '/api/admin/crawler/trigger') {
-        if (method === 'OPTIONS') return await adminCrawlerTriggerApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminCrawlerTriggerApi.onRequestOptions(context);
         if (method === 'POST') return await adminCrawlerTriggerApi.onRequestPost(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
 
       // 8c-23. /api/admin/notifications (Subscribers, Broadcast & Settings API)
       if (pathname === '/api/admin/notifications/subscribers') {
-        if (method === 'OPTIONS') return await adminNotificationsSubscribersApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminNotificationsSubscribersApi.onRequestOptions(context);
         if (method === 'GET') return await adminNotificationsSubscribersApi.onRequestGet(context);
         if (method === 'DELETE') return await adminNotificationsSubscribersApi.onRequestDelete(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
       if (pathname === '/api/admin/notifications/broadcast') {
-        if (method === 'OPTIONS') return await adminNotificationsBroadcastApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminNotificationsBroadcastApi.onRequestOptions(context);
         if (method === 'POST') return await adminNotificationsBroadcastApi.onRequestPost(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
       if (pathname === '/api/admin/notifications/settings') {
-        if (method === 'OPTIONS') return await adminNotificationsSettingsApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminNotificationsSettingsApi.onRequestOptions(context);
         if (method === 'GET') return await adminNotificationsSettingsApi.onRequestGet(context);
         if (method === 'PUT') return await adminNotificationsSettingsApi.onRequestPut(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
@@ -2235,7 +2235,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // 8c-24. /api/admin/security-logs (Security Logs & Audit API)
       if (pathname === '/api/admin/security-logs') {
-        if (method === 'OPTIONS') return await adminSecurityLogsIndexApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminSecurityLogsIndexApi.onRequestOptions(context);
         if (method === 'GET') return await adminSecurityLogsIndexApi.onRequestGet(context);
         if (method === 'POST') return await adminSecurityLogsIndexApi.onRequestPost(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
@@ -2243,7 +2243,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // 8c-25. /api/admin/settings (System Settings & Maintenance API)
       if (pathname === '/api/admin/settings') {
-        if (method === 'OPTIONS') return await adminSettingsIndexApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminSettingsIndexApi.onRequestOptions(context);
         if (method === 'GET') return await adminSettingsIndexApi.onRequestGet(context);
         if (method === 'PUT') return await adminSettingsIndexApi.onRequestPut(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
@@ -2251,7 +2251,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // 8c-26. /api/admin/homepage-sections (Homepage Sections Layout & Visibility API)
       if (pathname === '/api/admin/homepage-sections') {
-        if (method === 'OPTIONS') return await homepageSectionsAdminApi.onRequestOptions();
+        if (method === 'OPTIONS') return await homepageSectionsAdminApi.onRequestOptions(context);
         if (method === 'GET') return await homepageSectionsAdminApi.onRequestGet(context);
         if (method === 'PUT') return await homepageSectionsAdminApi.onRequestPut(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
@@ -2259,38 +2259,38 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // 8c-27. /api/admin/homepage-sections/upload-image (Section Image Upload & WebP Compressor)
       if (pathname === '/api/admin/homepage-sections/upload-image') {
-        if (method === 'OPTIONS') return await homepageSectionsUploadImageApi.onRequestOptions();
+        if (method === 'OPTIONS') return await homepageSectionsUploadImageApi.onRequestOptions(context);
         if (method === 'POST') return await homepageSectionsUploadImageApi.onRequestPost(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
 
       // 8c-28. /api/admin/homepage-sections/ai-suggest (AI Copywriting Suggestions)
       if (pathname === '/api/admin/homepage-sections/ai-suggest') {
-        if (method === 'OPTIONS') return await homepageSectionsAiSuggestApi.onRequestOptions();
+        if (method === 'OPTIONS') return await homepageSectionsAiSuggestApi.onRequestOptions(context);
         if (method === 'POST') return await homepageSectionsAiSuggestApi.onRequestPost(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
 
       // 8c-29. /api/admin/homepage-sections/ai-generate-image (AI Image Generation)
       if (pathname === '/api/admin/homepage-sections/ai-generate-image') {
-        if (method === 'OPTIONS') return await homepageSectionsAiGenerateImageApi.onRequestOptions();
+        if (method === 'OPTIONS') return await homepageSectionsAiGenerateImageApi.onRequestOptions(context);
         if (method === 'POST') return await homepageSectionsAiGenerateImageApi.onRequestPost(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
 
       // 8c-30. /api/admin/automation (Automation Center Hub API)
       if (pathname === '/api/admin/automation/status') {
-        if (method === 'OPTIONS') return await adminAutomationStatusApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminAutomationStatusApi.onRequestOptions(context);
         if (method === 'GET') return await adminAutomationStatusApi.onRequestGet(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
       if (pathname === '/api/admin/automation/test') {
-        if (method === 'OPTIONS') return await adminAutomationTestApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminAutomationTestApi.onRequestOptions(context);
         if (method === 'POST') return await adminAutomationTestApi.onRequestPost(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
       if (pathname === '/api/admin/automation/config') {
-        if (method === 'OPTIONS') return await adminAutomationConfigApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminAutomationConfigApi.onRequestOptions(context);
         if (method === 'GET') return await adminAutomationConfigApi.onRequestGet(context);
         if (method === 'POST' || method === 'PUT') return await adminAutomationConfigApi.onRequestPost(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
@@ -2351,7 +2351,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // 8f. /api/crawler/ingest-codes (Muse Bot & External Giftcode Ingestion API)
       if (pathname === '/api/crawler/ingest-codes') {
-        if (method === 'OPTIONS') return await ingestCodesApi.onRequestOptions();
+        if (method === 'OPTIONS') return await ingestCodesApi.onRequestOptions(context);
         if (method === 'POST') return await ingestCodesApi.onRequestPost(context);
         return await ingestCodesApi.onRequestGet(context);
       }
@@ -2365,7 +2365,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // 8h. /api/crawler/marketing (Muse Bot Marketing & FOMO Independent Audit API)
       if (pathname === '/api/crawler/marketing') {
-        if (method === 'OPTIONS') return await marketingApi.onRequestOptions();
+        if (method === 'OPTIONS') return await marketingApi.onRequestOptions(context);
         if (method === 'POST') return await marketingApi.onRequestPost(context);
         return await marketingApi.onRequestGet(context);
       }
@@ -2380,7 +2380,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       // 20.9. Admin Marketplace Moderation APIs
       if (pathname === '/api/admin/sellers') {
-        if (method === 'OPTIONS') return await adminSellersIndexApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminSellersIndexApi.onRequestOptions(context);
         if (method === 'GET') return await adminSellersIndexApi.onRequestGet(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
@@ -2388,7 +2388,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       const matchAdminSellerApprove = pathname.match(/^\/api\/admin\/sellers\/([^/]+)\/approve$/);
       if (matchAdminSellerApprove) {
         context.params = { ...(context.params || {}), id: matchAdminSellerApprove[1] };
-        if (method === 'OPTIONS') return await adminSellersApproveApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminSellersApproveApi.onRequestOptions(context);
         if (method === 'POST') return await adminSellersApproveApi.onRequestPost(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
@@ -2396,7 +2396,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       const matchAdminSellerReject = pathname.match(/^\/api\/admin\/sellers\/([^/]+)\/reject$/);
       if (matchAdminSellerReject) {
         context.params = { ...(context.params || {}), id: matchAdminSellerReject[1] };
-        if (method === 'OPTIONS') return await adminSellersRejectApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminSellersRejectApi.onRequestOptions(context);
         if (method === 'POST') return await adminSellersRejectApi.onRequestPost(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
@@ -2404,7 +2404,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       const matchAdminSellerReqInfo = pathname.match(/^\/api\/admin\/sellers\/([^/]+)\/request-info$/);
       if (matchAdminSellerReqInfo) {
         context.params = { ...(context.params || {}), id: matchAdminSellerReqInfo[1] };
-        if (method === 'OPTIONS') return await adminSellersRequestInfoApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminSellersRequestInfoApi.onRequestOptions(context);
         if (method === 'POST') return await adminSellersRequestInfoApi.onRequestPost(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
@@ -2412,7 +2412,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       const matchAdminSellerSuspend = pathname.match(/^\/api\/admin\/sellers\/([^/]+)\/suspend$/);
       if (matchAdminSellerSuspend) {
         context.params = { ...(context.params || {}), id: matchAdminSellerSuspend[1] };
-        if (method === 'OPTIONS') return await adminSellersSuspendApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminSellersSuspendApi.onRequestOptions(context);
         if (method === 'POST') return await adminSellersSuspendApi.onRequestPost(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
@@ -2420,7 +2420,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       const matchAdminSellerUnsuspend = pathname.match(/^\/api\/admin\/sellers\/([^/]+)\/unsuspend$/);
       if (matchAdminSellerUnsuspend) {
         context.params = { ...(context.params || {}), id: matchAdminSellerUnsuspend[1] };
-        if (method === 'OPTIONS') return await adminSellersUnsuspendApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminSellersUnsuspendApi.onRequestOptions(context);
         if (method === 'POST') return await adminSellersUnsuspendApi.onRequestPost(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
@@ -2441,7 +2441,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       }
 
       if (pathname === '/api/admin/seller-products') {
-        if (method === 'OPTIONS') return await adminSellerProductsIndexApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminSellerProductsIndexApi.onRequestOptions(context);
         if (method === 'GET') return await adminSellerProductsIndexApi.onRequestGet(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
@@ -2449,7 +2449,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       const matchAdminProdApprove = pathname.match(/^\/api\/admin\/seller-products\/([^/]+)\/approve$/);
       if (matchAdminProdApprove) {
         context.params = { ...(context.params || {}), id: matchAdminProdApprove[1] };
-        if (method === 'OPTIONS') return await adminSellerProductsApproveApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminSellerProductsApproveApi.onRequestOptions(context);
         if (method === 'POST') return await adminSellerProductsApproveApi.onRequestPost(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
@@ -2457,7 +2457,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       const matchAdminProdReject = pathname.match(/^\/api\/admin\/seller-products\/([^/]+)\/reject$/);
       if (matchAdminProdReject) {
         context.params = { ...(context.params || {}), id: matchAdminProdReject[1] };
-        if (method === 'OPTIONS') return await adminSellerProductsRejectApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminSellerProductsRejectApi.onRequestOptions(context);
         if (method === 'POST') return await adminSellerProductsRejectApi.onRequestPost(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
@@ -2629,7 +2629,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       }
 
       if (pathname === '/api/admin/seller-config') {
-        if (method === 'OPTIONS') return await adminSellerConfigApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminSellerConfigApi.onRequestOptions(context);
         if (method === 'GET') return await adminSellerConfigApi.onRequestGet(context);
         if (method === 'PUT') return await adminSellerConfigApi.onRequestPut(context);
         return new Response('Method Not Allowed', { status: 405 });
@@ -2644,7 +2644,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       }
 
       if (pathname === '/api/admin/seller-vouchers') {
-        if (method === 'OPTIONS') return await adminSellerVouchersIndexApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminSellerVouchersIndexApi.onRequestOptions(context);
         if (method === 'GET') return await adminSellerVouchersIndexApi.onRequestGet(context);
         if (method === 'PUT') return await adminSellerVouchersIndexApi.onRequestPut(context);
         return new Response('Method Not Allowed', { status: 405 });
@@ -2652,7 +2652,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       const matchAdminSellerVoucherId = pathname.match(/^\/api\/admin\/seller-vouchers\/([^/]+)$/);
       if (matchAdminSellerVoucherId) {
         context.params = { ...(context.params || {}), id: matchAdminSellerVoucherId[1] };
-        if (method === 'OPTIONS') return await adminSellerVouchersIdApi.onRequestOptions();
+        if (method === 'OPTIONS') return await adminSellerVouchersIdApi.onRequestOptions(context);
         if (method === 'PATCH') return await adminSellerVouchersIdApi.onRequestPatch(context);
         if (method === 'DELETE') return await adminSellerVouchersIdApi.onRequestDelete(context);
         return new Response('Method Not Allowed', { status: 405 });

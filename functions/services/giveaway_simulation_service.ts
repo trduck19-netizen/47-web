@@ -1,4 +1,3 @@
-import { D1Database } from '@cloudflare/workers-types';
 import { getSettingD1, setSettingD1, invalidateSettingMemoryCache } from './d1_service';
 import { getRealEventsHub, saveRealEventsHub } from './realEventsHub';
 
@@ -262,8 +261,8 @@ export async function runGiveawaySimulation(
             is_last_claim_simulated = 1,
             updated_at = ?
         WHERE id = ?
-      `).bind(nowIso, simulatedName, additionConfig, currentAdditionAfter, nowIso, nowIso, gw.id).run().catch((e) => {
-        console.warn(`[Simulation D1 Update Error: ${gw.id}]`, e?.message);
+      `).bind(nowIso, simulatedName, additionConfig, currentAdditionAfter, nowIso, nowIso, gw.id).run().catch((e: unknown) => {
+        console.warn(`[Simulation D1 Update Error: ${gw.id}]`, e instanceof Error ? e.message : String(e));
       });
 
       // 6.5 Bắn sự kiện vào RealEventsHub để toast thông báo chạy mượt mà
