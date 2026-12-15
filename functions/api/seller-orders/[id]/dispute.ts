@@ -1,6 +1,11 @@
 import { verifyMemberAuth } from '../../../services/mission_service';
 import { ensureMarketplaceSchema } from '../../../services/d1_service';
 import { getMarketplaceConfig } from '../../../services/marketplace_service';
+import {
+  computeDisputeSlaDeadlineIso,
+  parseOrderContractSnapshot,
+  readWarrantyHoursFromOrderSnapshot,
+} from '../../../services/contract_sla_service';
 
 interface Env {
   DB: D1Database;
@@ -60,7 +65,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // 1. Kiểm tra đơn hàng thuộc về chính khách hàng
     const order = await env.DB
       .prepare(`
-        SELECT id, order_code, seller_id, buyer_member_id, status, price_core, hold_until, released_at, is_affiliate_order, supplier_seller_id
+        SELECT id, order_code, seller_id, buyer_member_id, status, price_core, hold_until, released_at,
+               is_affiliate_order, supplier_seller_id, contract_snapshot_json, created_at, updated_at
         FROM seller_orders
         WHERE id = ? AND buyer_member_id = ?
         LIMIT 1
@@ -96,6 +102,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (order.status === 'REFUNDED') {
       return new Response(
         JSON.stringify({ success: false, error: 'Đơn hàng này đã được hoàn tiền trước đó.' }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    // Đợt 5.2: Ưu tiên đọc warranty_hours đã đóng băng trong contract_snapshot_json (bảo toàn đúng 0h!)
+    const frozenSnapshot = parseOrderContractSnapshot(order.contract_snapshot_json);
+    const effectiveWarrantyHours = readWarrantyHoursFromOrderSnapshot(order, 24);
+    if (
+      frozenSnapshot &&
+      effectiveWarrantyHours === 0 &&
+      frozenSnapshot.refund_policy_code === 'FINAL_AFTER_REVEAL' &&
+      order.status === 'DELIVERED'
+    ) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'WARRANTY_ZERO_FINAL_AFTER_REVEAL',
+          error: 'Đơn hàng thuộc chính sách FINAL_AFTER_REVEAL với thời hạn bảo hành 0 giờ sau khi giao mã.',
+        }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -146,8 +171,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const disputeId = `sdisp_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
+    const slaDeadlineIso = computeDisputeSlaDeadlineIso(nowIso);
 
-    // 4. Batch nguyên tử: Guard trạng thái đơn chưa giải ngân + tạo seller_disputes + cập nhật trạng thái đơn con sang DISPUTED
+    // 4. Batch nguyên tử: Guard trạng thái đơn chưa giải ngân + tạo seller_disputes (gắn SLA 24h) + cập nhật trạng thái đơn con sang DISPUTED
     const batchStatements: any[] = [
       env.DB.prepare(`
         SELECT CASE
@@ -168,8 +194,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       env.DB.prepare(`
         INSERT INTO seller_disputes (
           id, order_id, buyer_member_id, seller_id, reason, detail,
-          status, is_flagged_abusive, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 'OPEN', ?, ?, ?)
+          status, is_flagged_abusive, seller_sla_deadline_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 'OPEN', ?, ?, ?, ?)
       `).bind(
         disputeId,
         orderId,
@@ -178,6 +204,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         reason,
         detail || null,
         isFlaggedAbusive,
+        slaDeadlineIso,
         nowIso,
         nowIso
       ),
@@ -200,8 +227,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         env.DB.prepare(`
           INSERT INTO seller_disputes (
             id, order_id, buyer_member_id, seller_id, reason, detail,
-            status, is_flagged_abusive, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, 'OPEN', ?, ?, ?)
+            status, is_flagged_abusive, seller_sla_deadline_at, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, 'OPEN', ?, ?, ?, ?)
         `).bind(
           supplierDisputeId,
           orderId,
@@ -210,6 +237,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           reason,
           detail || null,
           isFlaggedAbusive,
+          slaDeadlineIso,
           nowIso,
           nowIso
         )

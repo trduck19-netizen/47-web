@@ -7113,5 +7113,19 @@
     "loading": "กำลังโหลดรายการเวอร์ชัน...",
     "empty": "ยังไม่มีเวอร์ชันไฟล์ที่อัปโหลด",
     "deleteRelease": "ลบ / เก็บถาวรเวอร์ชัน"
+  },
+  "contractSla": {
+    "noWarrantyZero": "ไม่มีการรับประกัน",
+    "licenseTypeLabel": "ประเภทสิทธิ์ใช้งาน",
+    "licensePersonal": "ส่วนตัว (Personal)",
+    "licenseCommercial": "เชิงพาณิชย์ (Commercial)",
+    "licenseTeam": "ทีม (Team)",
+    "licenseExtendedResell": "ขยายสิทธิ์ / ขายต่อ",
+    "refundPolicyLabel": "นโยบายคืนเงิน / เปลี่ยน",
+    "refundReplaceOnDefect": "เปลี่ยนใหม่เมื่อพบปัญหา",
+    "refundProRataLease": "คืนตามระยะเวลาเช่า",
+    "refundFinalAfterReveal": "ไม่คืนหลังเปิดรหัส",
+    "artifactFormatLabel": "รูปแบบไฟล์",
+    "artifactFormatPlaceholder": "เช่น ZIP, PDF, Key, Token"
   }
 }

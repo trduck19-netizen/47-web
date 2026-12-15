@@ -7113,5 +7113,19 @@
     "loading": "Đang tải danh sách phiên bản...",
     "empty": "Chưa có phiên bản tệp nào được tải lên.",
     "deleteRelease": "Xóa / Lưu trữ phiên bản"
+  },
+  "contractSla": {
+    "noWarrantyZero": "Không bảo hành",
+    "licenseTypeLabel": "Loại giấy phép",
+    "licensePersonal": "Cá nhân (Personal)",
+    "licenseCommercial": "Thương mại (Commercial)",
+    "licenseTeam": "Đội nhóm (Team)",
+    "licenseExtendedResell": "Mở rộng / Bán lại",
+    "refundPolicyLabel": "Chính sách hoàn / đổi",
+    "refundReplaceOnDefect": "Đổi mới khi lỗi",
+    "refundProRataLease": "Hoàn theo thời lượng thuê",
+    "refundFinalAfterReveal": "Không hoàn sau khi lộ mã",
+    "artifactFormatLabel": "Định dạng sản phẩm",
+    "artifactFormatPlaceholder": "VD: ZIP, PDF, Key, Token"
   }
 }

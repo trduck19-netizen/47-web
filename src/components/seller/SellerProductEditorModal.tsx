@@ -83,6 +83,9 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
   const [heightCm, setHeightCm] = useState<string>('10');
   const [warehouseAddress, setWarehouseAddress] = useState<string>('');
   const [warrantyHours, setWarrantyHours] = useState<number>(24);
+  const [licenseType, setLicenseType] = useState<string>('PERSONAL');
+  const [refundPolicyCode, setRefundPolicyCode] = useState<string>('REPLACE_ON_DEFECT');
+  const [artifactFormat, setArtifactFormat] = useState<string>('');
   const [lowStockThreshold, setLowStockThreshold] = useState<number>(2);
   const [webhookUrl, setWebhookUrl] = useState<string>('');
   const [externalUrl, setExternalUrl] = useState<string>('');
@@ -159,7 +162,10 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       setWarehouseAddress(
         p.warehouse_address || t('sellerProductEditor.defaultWarehouse')
       );
-      setWarrantyHours(Number(p.warranty_hours || 24));
+      setWarrantyHours(p.warranty_hours !== undefined && p.warranty_hours !== null ? Number(p.warranty_hours) : 24);
+      setLicenseType(String(p.license_type || 'PERSONAL'));
+      setRefundPolicyCode(String(p.refund_policy_code || 'REPLACE_ON_DEFECT'));
+      setArtifactFormat(String(p.artifact_format || ''));
       setLowStockThreshold(Number(p.low_stock_threshold || 2));
       setWebhookUrl(p.webhook_url || '');
       setExternalUrl(p.external_url || '');
@@ -335,6 +341,9 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
         fulfillment_mode: fulfillmentMode,
         warranty_hours: warrantyHours,
         warranty_type: `${warrantyHours}H`,
+        license_type: licenseType,
+        refund_policy_code: refundPolicyCode,
+        artifact_format: artifactFormat.trim() || null,
         low_stock_threshold: lowStockThreshold,
         specs: cleanSpecs,
         variants: cleanVars,
@@ -938,6 +947,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                         onChange={(e) => setWarrantyHours(parseInt(e.target.value, 10))}
                         className="w-full px-3 py-2 rounded-xl border border-border bg-background"
                       >
+                        <option value={0}>0h ({t('contractSla.noWarrantyZero')})</option>
                         <option value={24}>24h</option>
                         <option value={48}>48h</option>
                         <option value={72}>72h</option>
@@ -951,6 +961,45 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                         min={1}
                         value={lowStockThreshold}
                         onChange={(e) => setLowStockThreshold(parseInt(e.target.value, 10) || 2)}
+                        className="w-full px-3 py-2 rounded-xl border border-border bg-background"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block font-semibold mb-1">{t('contractSla.licenseTypeLabel')}</label>
+                      <select
+                        value={licenseType}
+                        onChange={(e) => setLicenseType(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-border bg-background"
+                      >
+                        <option value="PERSONAL">{t('contractSla.licensePersonal')}</option>
+                        <option value="COMMERCIAL">{t('contractSla.licenseCommercial')}</option>
+                        <option value="TEAM">{t('contractSla.licenseTeam')}</option>
+                        <option value="EXTENDED_RESELL">{t('contractSla.licenseExtendedResell')}</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">{t('contractSla.refundPolicyLabel')}</label>
+                      <select
+                        value={refundPolicyCode}
+                        onChange={(e) => setRefundPolicyCode(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-border bg-background"
+                      >
+                        <option value="REPLACE_ON_DEFECT">{t('contractSla.refundReplaceOnDefect')}</option>
+                        <option value="PRO_RATA_LEASE">{t('contractSla.refundProRataLease')}</option>
+                        <option value="FINAL_AFTER_REVEAL">{t('contractSla.refundFinalAfterReveal')}</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">{t('contractSla.artifactFormatLabel')}</label>
+                      <input
+                        type="text"
+                        maxLength={48}
+                        value={artifactFormat}
+                        onChange={(e) => setArtifactFormat(e.target.value)}
+                        placeholder={t('contractSla.artifactFormatPlaceholder')}
                         className="w-full px-3 py-2 rounded-xl border border-border bg-background"
                       />
                     </div>

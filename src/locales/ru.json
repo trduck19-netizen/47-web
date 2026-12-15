@@ -7113,5 +7113,19 @@
     "loading": "Загрузка релизов...",
     "empty": "Релизы ещё не загружены.",
     "deleteRelease": "Удалить / архивировать релиз"
+  },
+  "contractSla": {
+    "noWarrantyZero": "Без гарантии",
+    "licenseTypeLabel": "Тип лицензии",
+    "licensePersonal": "Личная (Personal)",
+    "licenseCommercial": "Коммерческая (Commercial)",
+    "licenseTeam": "Командная (Team)",
+    "licenseExtendedResell": "Расширенная / Перепродажа",
+    "refundPolicyLabel": "Политика возврата",
+    "refundReplaceOnDefect": "Замена при дефекте",
+    "refundProRataLease": "Пропорционально аренде",
+    "refundFinalAfterReveal": "Без возврата после выдачи",
+    "artifactFormatLabel": "Формат артефакта",
+    "artifactFormatPlaceholder": "Напр.: ZIP, PDF, Key, Token"
   }
 }

@@ -263,6 +263,9 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
         payment: {
           settlement_model: 'NON_CUSTODIAL_DIRECT_TO_SHOP',
           currencies: ['VND'],
+          dispute_sla_hours: 24,
+          license_types: ['PERSONAL', 'COMMERCIAL', 'TEAM', 'EXTENDED_RESELL'],
+          refund_policies: ['REPLACE_ON_DEFECT', 'PRO_RATA_LEASE', 'FINAL_AFTER_REVEAL'],
           handlers: [
             { id: 'vietqr_direct', type: 'BANK_TRANSFER_VIETQR', label: 'Direct Seller VietQR / SePay' },
             { id: 'momo_direct', type: 'EWALLET_MOMO', label: 'Direct Seller MoMo' },

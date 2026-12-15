@@ -21,6 +21,12 @@ import {
 import { verifyMemberAuth } from '../services/mission_service';
 import { generateVietQrPayload } from '../services/marketplace_service';
 import { getTrustTierInfo } from '../services/trust_service';
+import {
+  normalizeCompatibilityTags,
+  normalizeLicenseType,
+  normalizeRefundPolicyCode,
+  normalizeWarrantyHours,
+} from '../services/contract_sla_service';
 import { getCatalogEpoch } from '../services/cache_service';
 import { convertVndToMinorUnits, getFxRates } from '../services/fx_rate_service';
 import {
@@ -446,6 +452,7 @@ export async function handleBuyerMcpRequest(
           .prepare(
             `SELECT sp.*, s.slug AS seller_slug, s.name AS seller_name, s.status AS seller_status,
                     s.is_vacation AS seller_is_vacation,
+                    COALESCE(s.seller_kyc_tier, 'BASIC') AS seller_kyc_tier,
                     COALESCE(s.reputation_score, 75) AS seller_reputation_score,
                     COALESCE(s.mcp_eligible, 0) AS seller_mcp_eligible,
                     s.mcp_quarantined_until AS seller_mcp_quarantined_until
@@ -507,7 +514,13 @@ export async function handleBuyerMcpRequest(
             original_price_core: row.original_price_core ? Number(row.original_price_core) : null,
             stock_quantity: isExtDetail ? 0 : liveStockQty,
             warranty_type: row.warranty_type || '24H',
-            warranty_hours: Number(row.warranty_hours || 24),
+            warranty_hours: normalizeWarrantyHours(row.warranty_hours, 24),
+            license_type: normalizeLicenseType(row.license_type),
+            artifact_format: row.artifact_format || null,
+            refund_policy_code: normalizeRefundPolicyCode(row.refund_policy_code),
+            compatibility_tags: normalizeCompatibilityTags(row.compatibility_tags_json),
+            seller_kyc_tier: String(row.seller_kyc_tier || 'BASIC').toUpperCase(),
+            dispute_sla_hours: 24,
             status: row.status,
             is_paused: Number(row.is_paused || 0) === 1,
             mcp_eligible: Number(row.seller_mcp_eligible || 0) === 1,

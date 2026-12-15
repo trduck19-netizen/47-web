@@ -1520,8 +1520,27 @@ CREATE TABLE "seller_disputes" (
             is_flagged_abusive INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL DEFAULT (datetime('now')),
             updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+            seller_sla_deadline_at TEXT DEFAULT NULL,
+            sla_breached_at TEXT DEFAULT NULL,
+            evidence_json TEXT DEFAULT NULL,
+            resolution_action TEXT DEFAULT NULL,
             UNIQUE(order_id, seller_id)
           );
+CREATE TABLE ip_copyright_reports (
+  id TEXT PRIMARY KEY,
+  reporter_member_id TEXT DEFAULT NULL,
+  reporter_email TEXT NOT NULL,
+  product_id TEXT NOT NULL,
+  seller_id TEXT NOT NULL,
+  claim_type TEXT NOT NULL DEFAULT 'IP_COPYRIGHT_REPORT',
+  evidence_url TEXT DEFAULT NULL,
+  description TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'OPEN',
+  resolved_by TEXT DEFAULT NULL,
+  resolution_note TEXT DEFAULT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 CREATE TABLE seller_disputes_new (
             id TEXT PRIMARY KEY,
             order_id TEXT NOT NULL,
@@ -1702,7 +1721,7 @@ CREATE TABLE seller_orders (
         expires_at TEXT,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-      , parent_order_id TEXT, payment_method TEXT DEFAULT 'CORE', sepay_transaction_id TEXT, hold_until TEXT, released_at TEXT, fee_core REAL DEFAULT 0, refund_core REAL DEFAULT 0, deleted_at TEXT, pending_manual_code INTEGER DEFAULT 0, product_type TEXT DEFAULT 'digital', supplier_seller_id TEXT DEFAULT NULL, is_affiliate_order INTEGER DEFAULT 0, affiliate_breakdown TEXT DEFAULT NULL, payment_channel TEXT DEFAULT 'CORE', shop_qr_group_code TEXT DEFAULT NULL, affiliate_wholesale_reserved_core REAL DEFAULT 0, direct_fee_core REAL DEFAULT 0, selected_variant_json TEXT DEFAULT NULL, buyer_note TEXT DEFAULT NULL, tracking_code TEXT DEFAULT NULL, shipping_carrier TEXT DEFAULT NULL, fulfillment_note TEXT DEFAULT NULL, shipping_address TEXT DEFAULT NULL, voucher_code TEXT DEFAULT NULL, discount_core INTEGER NOT NULL DEFAULT 0, platform_voucher_code TEXT DEFAULT NULL, platform_discount_core INTEGER NOT NULL DEFAULT 0, gateway_fee_core INTEGER NOT NULL DEFAULT 0, gateway_trans_id TEXT DEFAULT NULL, bundle_campaign_id TEXT DEFAULT NULL, bundle_quote_id TEXT DEFAULT NULL, gateway_payee_seller_id TEXT DEFAULT NULL, affiliate_settlement_mode TEXT DEFAULT NULL, affiliate_credit_reserved_vnd INTEGER NOT NULL DEFAULT 0, affiliate_partnership_id TEXT DEFAULT NULL, bounty_id TEXT DEFAULT NULL, bounty_proposal_id TEXT DEFAULT NULL);
+      , parent_order_id TEXT, payment_method TEXT DEFAULT 'CORE', sepay_transaction_id TEXT, hold_until TEXT, released_at TEXT, fee_core REAL DEFAULT 0, refund_core REAL DEFAULT 0, deleted_at TEXT, pending_manual_code INTEGER DEFAULT 0, product_type TEXT DEFAULT 'digital', supplier_seller_id TEXT DEFAULT NULL, is_affiliate_order INTEGER DEFAULT 0, affiliate_breakdown TEXT DEFAULT NULL, payment_channel TEXT DEFAULT 'CORE', shop_qr_group_code TEXT DEFAULT NULL, affiliate_wholesale_reserved_core REAL DEFAULT 0, direct_fee_core REAL DEFAULT 0, selected_variant_json TEXT DEFAULT NULL, buyer_note TEXT DEFAULT NULL, tracking_code TEXT DEFAULT NULL, shipping_carrier TEXT DEFAULT NULL, fulfillment_note TEXT DEFAULT NULL, shipping_address TEXT DEFAULT NULL, voucher_code TEXT DEFAULT NULL, discount_core INTEGER NOT NULL DEFAULT 0, platform_voucher_code TEXT DEFAULT NULL, platform_discount_core INTEGER NOT NULL DEFAULT 0, gateway_fee_core INTEGER NOT NULL DEFAULT 0, gateway_trans_id TEXT DEFAULT NULL, bundle_campaign_id TEXT DEFAULT NULL, bundle_quote_id TEXT DEFAULT NULL, gateway_payee_seller_id TEXT DEFAULT NULL, affiliate_settlement_mode TEXT DEFAULT NULL, affiliate_credit_reserved_vnd INTEGER NOT NULL DEFAULT 0, affiliate_partnership_id TEXT DEFAULT NULL, bounty_id TEXT DEFAULT NULL, bounty_proposal_id TEXT DEFAULT NULL, contract_snapshot_json TEXT DEFAULT NULL);
 CREATE TABLE seller_parent_orders (
         id TEXT PRIMARY KEY,
         parent_order_code TEXT UNIQUE,
@@ -1758,7 +1777,7 @@ CREATE TABLE seller_products (
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         deleted_at TEXT
-      , product_type TEXT DEFAULT 'digital', weight_grams INTEGER, warehouse_address TEXT, resell_enabled INTEGER DEFAULT 0, resell_discount_pct REAL DEFAULT 0, resell_commission_pct REAL DEFAULT 0, resell_map_price INTEGER DEFAULT 0, is_affiliate INTEGER DEFAULT 0, origin_seller_id TEXT DEFAULT NULL, origin_product_id TEXT DEFAULT NULL, stock_quantity INTEGER NOT NULL DEFAULT 0, industry_id TEXT DEFAULT 'other', category_name TEXT DEFAULT NULL, shop_category TEXT DEFAULT NULL, sku TEXT DEFAULT NULL, images_json TEXT DEFAULT NULL, specs_json TEXT DEFAULT NULL, variants_json TEXT DEFAULT NULL, fulfillment_mode TEXT DEFAULT 'AUTO_VAULT', buyer_note_prompt TEXT DEFAULT NULL, is_paused INTEGER NOT NULL DEFAULT 0, is_featured INTEGER NOT NULL DEFAULT 0, billing_mode TEXT NOT NULL DEFAULT 'ONE_TIME', billing_interval_hours INTEGER NOT NULL DEFAULT 24, billing_unit_price_core INTEGER, billing_deposit_core INTEGER NOT NULL DEFAULT 0, billing_grace_minutes INTEGER NOT NULL DEFAULT 60, external_url TEXT, external_platform TEXT, external_domain TEXT, outbound_click_count INTEGER NOT NULL DEFAULT 0, rfq_enabled INTEGER NOT NULL DEFAULT 0, rfq_floor_price_core INTEGER DEFAULT NULL, rfq_min_qty INTEGER NOT NULL DEFAULT 1);
+      , product_type TEXT DEFAULT 'digital', weight_grams INTEGER, warehouse_address TEXT, resell_enabled INTEGER DEFAULT 0, resell_discount_pct REAL DEFAULT 0, resell_commission_pct REAL DEFAULT 0, resell_map_price INTEGER DEFAULT 0, is_affiliate INTEGER DEFAULT 0, origin_seller_id TEXT DEFAULT NULL, origin_product_id TEXT DEFAULT NULL, stock_quantity INTEGER NOT NULL DEFAULT 0, industry_id TEXT DEFAULT 'other', category_name TEXT DEFAULT NULL, shop_category TEXT DEFAULT NULL, sku TEXT DEFAULT NULL, images_json TEXT DEFAULT NULL, specs_json TEXT DEFAULT NULL, variants_json TEXT DEFAULT NULL, fulfillment_mode TEXT DEFAULT 'AUTO_VAULT', buyer_note_prompt TEXT DEFAULT NULL, is_paused INTEGER NOT NULL DEFAULT 0, is_featured INTEGER NOT NULL DEFAULT 0, billing_mode TEXT NOT NULL DEFAULT 'ONE_TIME', billing_interval_hours INTEGER NOT NULL DEFAULT 24, billing_unit_price_core INTEGER, billing_deposit_core INTEGER NOT NULL DEFAULT 0, billing_grace_minutes INTEGER NOT NULL DEFAULT 60, external_url TEXT, external_platform TEXT, external_domain TEXT, outbound_click_count INTEGER NOT NULL DEFAULT 0, rfq_enabled INTEGER NOT NULL DEFAULT 0, rfq_floor_price_core INTEGER DEFAULT NULL, rfq_min_qty INTEGER NOT NULL DEFAULT 1, license_type TEXT NOT NULL DEFAULT 'PERSONAL', artifact_format TEXT DEFAULT NULL, refund_policy_code TEXT NOT NULL DEFAULT 'REPLACE_ON_DEFECT', compatibility_tags_json TEXT NOT NULL DEFAULT '[]');
 CREATE TABLE seller_promo_codes (
       id TEXT PRIMARY KEY,
       seller_id TEXT NOT NULL,
@@ -2052,7 +2071,7 @@ CREATE TABLE sellers (
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         deleted_at TEXT
       , available_balance_core REAL NOT NULL DEFAULT 0, withdrawn_balance_core REAL NOT NULL DEFAULT 0, banner_preset TEXT DEFAULT 'aurora_indigo', pinned_notice TEXT DEFAULT NULL, shop_categories_json TEXT DEFAULT NULL, reputation_updated_at TEXT NOT NULL DEFAULT '', holiday_opt_in INTEGER NOT NULL DEFAULT 0, holiday_fx_enabled INTEGER NOT NULL DEFAULT 1, holiday_preset TEXT NOT NULL DEFAULT '', fraud_banned INTEGER NOT NULL DEFAULT 0, suspended_from_status TEXT DEFAULT NULL
-  CHECK (suspended_from_status IS NULL OR suspended_from_status IN ('ACTIVE', 'TRIAL')), approval_mode TEXT DEFAULT NULL, auto_approved_at TEXT DEFAULT NULL, auto_approved_risk_score INTEGER DEFAULT NULL, is_auto_provisioned INTEGER NOT NULL DEFAULT 0, trial_clock_started_at TEXT DEFAULT NULL, expires_at TEXT DEFAULT NULL, max_products_override INTEGER DEFAULT NULL, max_images_per_product_override INTEGER DEFAULT NULL, promo_abuse_strikes INTEGER NOT NULL DEFAULT 0, promo_extension_banned INTEGER NOT NULL DEFAULT 0, mcp_eligible INTEGER NOT NULL DEFAULT 0, mcp_quarantined_until TEXT);
+  CHECK (suspended_from_status IS NULL OR suspended_from_status IN ('ACTIVE', 'TRIAL')), approval_mode TEXT DEFAULT NULL, auto_approved_at TEXT DEFAULT NULL, auto_approved_risk_score INTEGER DEFAULT NULL, is_auto_provisioned INTEGER NOT NULL DEFAULT 0, trial_clock_started_at TEXT DEFAULT NULL, expires_at TEXT DEFAULT NULL, max_products_override INTEGER DEFAULT NULL, max_images_per_product_override INTEGER DEFAULT NULL, promo_abuse_strikes INTEGER NOT NULL DEFAULT 0, promo_extension_banned INTEGER NOT NULL DEFAULT 0, mcp_eligible INTEGER NOT NULL DEFAULT 0, mcp_quarantined_until TEXT, seller_kyc_tier TEXT NOT NULL DEFAULT 'BASIC');
 CREATE TABLE sepay_transactions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         transaction_id INTEGER NOT NULL UNIQUE,
@@ -2809,6 +2828,8 @@ CREATE UNIQUE INDEX idx_spr_product_version_unique ON seller_product_releases(pr
 CREATE INDEX idx_spr_seller_product ON seller_product_releases(seller_id, product_id, created_at DESC);
 CREATE UNIQUE INDEX idx_dfg_order_product_unique ON digital_file_grants(order_id, product_id);
 CREATE INDEX idx_dfg_buyer_status ON digital_file_grants(buyer_member_id, status, created_at DESC);
+CREATE INDEX idx_seller_disputes_sla_open ON seller_disputes(status, seller_sla_deadline_at);
+CREATE INDEX idx_ip_copyright_reports_status ON ip_copyright_reports(status, created_at DESC);
 CREATE INDEX idx_seller_orders_bounty_id ON seller_orders(bounty_id);
 CREATE INDEX idx_seller_orders_buyer ON seller_orders(buyer_member_id, created_at);
 CREATE UNIQUE INDEX idx_buyer_bounty_proposals_seller_unique ON buyer_bounty_proposals(bounty_id, seller_id);

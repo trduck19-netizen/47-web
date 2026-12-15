@@ -1,4 +1,5 @@
 import { verifyMemberAuth } from '../../services/mission_service';
+import { buildOrderContractSnapshot } from '../../services/contract_sla_service';
 import { checkAnyProductStockDepleted } from '../../services/cache_service';
 import { logAdminAudit, checkAndExpireSellerOrdersD1 } from '../../services/d1_service';
 import {
@@ -1198,6 +1199,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         fulfillment_note: null as string | null,
         buyer_note: null as string | null,
         selected_variant_json: null as string | null,
+        contract_snapshot_json: JSON.stringify(
+          buildOrderContractSnapshot({
+            product,
+            paymentChannel: willUseDirectSepay
+              ? 'DIRECT_SEPAY'
+              : routeToDirectMomo
+                ? 'DIRECT_MOMO'
+                : routeToDirectCrypto
+                  ? 'DIRECT_CRYPTO'
+                  : routeToDirectAlipay
+                    ? 'DIRECT_ALIPAY'
+                    : 'CORE',
+            nowIso,
+          })
+        ),
       });
 
       itemsToReserve.push({
@@ -2048,8 +2064,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               affiliate_partnership_id, gateway_payee_seller_id, affiliate_settlement_mode, affiliate_credit_reserved_vnd,
               discount_core, voucher_code, platform_voucher_code, platform_discount_core,
               bundle_campaign_id, bundle_quote_id,
-              shipping_address, shipping_carrier, fulfillment_note, buyer_note, selected_variant_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              shipping_address, shipping_carrier, fulfillment_note, buyer_note, selected_variant_json, contract_snapshot_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).bind(
             co.id,
             co.order_code,
@@ -2088,7 +2104,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             co.shipping_carrier || null,
             co.fulfillment_note || null,
             co.buyer_note || null,
-            co.selected_variant_json || null
+            co.selected_variant_json || null,
+            co.contract_snapshot_json || null
           )
         );
       } else if (validatedBounty) {
@@ -2102,8 +2119,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               affiliate_partnership_id, gateway_payee_seller_id, affiliate_settlement_mode, affiliate_credit_reserved_vnd,
               discount_core, voucher_code, platform_voucher_code, platform_discount_core,
               bounty_id, bounty_proposal_id,
-              shipping_address, shipping_carrier, fulfillment_note, buyer_note, selected_variant_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              shipping_address, shipping_carrier, fulfillment_note, buyer_note, selected_variant_json, contract_snapshot_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).bind(
             co.id,
             co.order_code,
@@ -2142,7 +2159,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             co.shipping_carrier || null,
             co.fulfillment_note || null,
             co.buyer_note || null,
-            co.selected_variant_json || null
+            co.selected_variant_json || null,
+            co.contract_snapshot_json || null
           )
         );
       } else {
@@ -2155,8 +2173,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               is_affiliate_order, affiliate_breakdown, supplier_seller_id, affiliate_wholesale_reserved_core,
               affiliate_partnership_id, gateway_payee_seller_id, affiliate_settlement_mode, affiliate_credit_reserved_vnd,
               discount_core, voucher_code, platform_voucher_code, platform_discount_core,
-              shipping_address, shipping_carrier, fulfillment_note, buyer_note, selected_variant_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              shipping_address, shipping_carrier, fulfillment_note, buyer_note, selected_variant_json, contract_snapshot_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).bind(
             co.id,
             co.order_code,
@@ -2193,7 +2211,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             co.shipping_carrier || null,
             co.fulfillment_note || null,
             co.buyer_note || null,
-            co.selected_variant_json || null
+            co.selected_variant_json || null,
+            co.contract_snapshot_json || null
           )
         );
       }

@@ -7113,5 +7113,19 @@
     "loading": "正在加载版本列表...",
     "empty": "尚未上传任何文件版本。",
     "deleteRelease": "删除 / 归档版本"
+  },
+  "contractSla": {
+    "noWarrantyZero": "无质保",
+    "licenseTypeLabel": "许可类型",
+    "licensePersonal": "个人版 (Personal)",
+    "licenseCommercial": "商业版 (Commercial)",
+    "licenseTeam": "团队版 (Team)",
+    "licenseExtendedResell": "扩展 / 转售",
+    "refundPolicyLabel": "退款 / 换货政策",
+    "refundReplaceOnDefect": "故障换新",
+    "refundProRataLease": "按租期比例退款",
+    "refundFinalAfterReveal": "查看卡密后不可退",
+    "artifactFormatLabel": "文件格式",
+    "artifactFormatPlaceholder": "例: ZIP, PDF, Key, Token"
   }
 }

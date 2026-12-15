@@ -20,6 +20,12 @@ import {
 import { validateAndClassifyExternalUrl } from '../../../services/external_link_service';
 import { isValidRemoteMcpSku } from '../../../services/seller_remote_mcp_service';
 import {
+  normalizeCompatibilityTags,
+  normalizeLicenseType,
+  normalizeRefundPolicyCode,
+  normalizeWarrantyHours,
+} from '../../../services/contract_sla_service';
+import {
   MAX_PRODUCT_IMAGES,
   getSellerIndustryById,
   parseSafeJsonArray,
@@ -528,6 +534,10 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
             external_url = ?,
             external_platform = ?,
             external_domain = ?,
+            license_type = COALESCE(?, license_type),
+            artifact_format = CASE WHEN ? = 1 THEN ? ELSE artifact_format END,
+            refund_policy_code = COALESCE(?, refund_policy_code),
+            compatibility_tags_json = COALESCE(?, compatibility_tags_json),
             status = ?,
             reject_reason = ?,
             updated_at = ?
@@ -556,7 +566,9 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
             : null
           : product.original_price_core,
         body.warranty_type || null,
-        body.warranty_hours !== undefined ? parseInt(body.warranty_hours, 10) : null,
+        body.warranty_hours !== undefined && body.warranty_hours !== null && body.warranty_hours !== ''
+          ? normalizeWarrantyHours(body.warranty_hours, 24)
+          : null,
         nextDeliveryType,
         body.low_stock_threshold !== undefined ? parseInt(body.low_stock_threshold, 10) : null,
         resolvedProductType,
@@ -572,6 +584,17 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         nextExternalUrl,
         nextExternalPlatform,
         nextExternalDomain,
+        body.license_type !== undefined ? normalizeLicenseType(body.license_type) : null,
+        body.artifact_format !== undefined ? 1 : 0,
+        body.artifact_format !== undefined ? String(body.artifact_format || '').trim().slice(0, 48) || null : null,
+        body.refund_policy_code !== undefined ? normalizeRefundPolicyCode(body.refund_policy_code) : null,
+        body.compatibility_tags !== undefined || body.compatibility_tags_json !== undefined
+          ? JSON.stringify(
+              normalizeCompatibilityTags(
+                body.compatibility_tags !== undefined ? body.compatibility_tags : body.compatibility_tags_json
+              )
+            )
+          : null,
         newStatus,
         nextRejectReason,
         nowIso,
@@ -618,7 +641,10 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
                     ? String(body.delivery_mode).toUpperCase()
                     : 'INVENTORY';
       const webUrl = body.webhook_url !== undefined ? String(body.webhook_url).trim() : null;
-      const wHours = body.warranty_hours !== undefined ? parseInt(body.warranty_hours, 10) : 24;
+      const wHours =
+        body.warranty_hours !== undefined && body.warranty_hours !== null && body.warranty_hours !== ''
+          ? normalizeWarrantyHours(body.warranty_hours, 24)
+          : normalizeWarrantyHours(product.warranty_hours, 24);
       await env.DB
         .prepare(`
           INSERT INTO seller_product_digital_configs (

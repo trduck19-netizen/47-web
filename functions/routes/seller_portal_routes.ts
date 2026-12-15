@@ -47,6 +47,7 @@ import * as sellerDigitalBundlesIndexApi from '../api/seller/digital-bundles/ind
 import * as sellerDigitalBundlesIdApi from '../api/seller/digital-bundles/[id]';
 import * as sellerDigitalWatchSummaryApi from '../api/seller/digital-watch-summary';
 import { handleSellerProductReleasesRoute } from '../services/r2_digital_delivery_service';
+import { handleSellerDisputeQuickResolveRoute } from '../services/contract_sla_service';
 import { methodNotAllowedText, type WorkerRouteContext } from './route_types';
 
 /**
@@ -139,6 +140,14 @@ export async function handleSellerPortalRoutes(routeCtx: WorkerRouteContext): Pr
       ctxAny,
       decodeURIComponent(matchSellerProdReleases[1]),
       matchSellerProdReleases[2] ? decodeURIComponent(matchSellerProdReleases[2]) : undefined
+    );
+  }
+
+  const matchSellerDisputeQuickResolve = pathname.match(/^\/api\/seller\/disputes\/([^/]+)\/quick-resolve$/);
+  if (matchSellerDisputeQuickResolve) {
+    return await handleSellerDisputeQuickResolveRoute(
+      ctxAny,
+      decodeURIComponent(matchSellerDisputeQuickResolve[1])
     );
   }
 

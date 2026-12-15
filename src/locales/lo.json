@@ -7113,5 +7113,19 @@
     "loading": "ກຳລັງໂຫຼດເວີຊັນ...",
     "empty": "ຍັງບໍ່ມີເວີຊັນໄຟລ໌.",
     "deleteRelease": "ລຶບ / ເກັບຖາວອນ"
+  },
+  "contractSla": {
+    "noWarrantyZero": "ບໍ່ມີປະກັນ",
+    "licenseTypeLabel": "ປະເພດໃບອະນຸຍາດ",
+    "licensePersonal": "ສ່ວນຕົວ (Personal)",
+    "licenseCommercial": "ການຄ້າ (Commercial)",
+    "licenseTeam": "ທີມງານ (Team)",
+    "licenseExtendedResell": "ຂະຫຍາຍ / ຂາຍຕໍ່",
+    "refundPolicyLabel": "ນະໂຍບາຍຄືນເງິນ / ປ່ຽນ",
+    "refundReplaceOnDefect": "ປ່ຽນໃໝ່ເມື່ອມີບັນຫາ",
+    "refundProRataLease": "ຄືນຕາມເວລາເຊົ່າ",
+    "refundFinalAfterReveal": "ບໍ່ຄືນຫຼັງເປີດລະຫັດ",
+    "artifactFormatLabel": "ຮູບແບບໄຟລ໌",
+    "artifactFormatPlaceholder": "ເຊັ່ນ: ZIP, PDF, Key, Token"
   }
 }

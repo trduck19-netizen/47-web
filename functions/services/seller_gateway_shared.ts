@@ -46,6 +46,7 @@ import {
   type WaitUntilContextLike,
 } from './cache_service';
 import { completeBountyForPaidOrders, revertExpiredBountyOrders } from './buyer_bounty_service';
+import { readWarrantyHoursFromOrderSnapshot } from './contract_sla_service';
 
 export async function hasOrderGatewayPayeeColumn(db: D1Database): Promise<boolean> {
   try {
@@ -1083,7 +1084,7 @@ export async function settleDirectGatewayOrders(
           }
         }
       } else if (isManualService) {
-        const holdHours = Number(co.warranty_hours) || 48;
+        const holdHours = readWarrantyHoursFromOrderSnapshot(co, 24);
         const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
         orderSettled = await runOrderBatch([
           db
@@ -1170,7 +1171,7 @@ export async function settleDirectGatewayOrders(
         }
 
         if (keyMissingOrFailed) {
-          const holdHours = Number(co.warranty_hours) || 48;
+          const holdHours = readWarrantyHoursFromOrderSnapshot(co, 24);
           const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
           orderSettled = await runOrderBatch([
             db
@@ -1204,7 +1205,7 @@ export async function settleDirectGatewayOrders(
             settledCount++;
           }
         } else {
-          const holdHours = Number(co.warranty_hours) || 48;
+          const holdHours = readWarrantyHoursFromOrderSnapshot(co, 24);
           const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
           const codeStatusAllowsClaim = reservedCode?.status === 'IN_STOCK'
             ? `status = 'IN_STOCK' AND deleted_at IS NULL`
@@ -1808,7 +1809,7 @@ export async function resolveDirectGatewayExceptionTransaction(
     effectiveCodeProductId = stockCode.product_id ? String(stockCode.product_id) : effectiveCodeProductId;
   }
 
-  const holdUntil = new Date(Date.now() + (Number(order.warranty_hours) || 48) * 3600 * 1000).toISOString();
+  const holdUntil = new Date(Date.now() + readWarrantyHoursFromOrderSnapshot(order, 24) * 3600 * 1000).toISOString();
   const digitalStmts: D1PreparedStatement[] = [
     db
       .prepare(

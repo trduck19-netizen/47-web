@@ -1,5 +1,11 @@
 import { CORS_HEADERS, Env, verifyAdminAuth, verifyAiKeyAuth } from '../../services/mission_service';
 import { ensureMarketplaceSchema } from '../../services/d1_service';
+import {
+  normalizeCompatibilityTags,
+  normalizeLicenseType,
+  normalizeRefundPolicyCode,
+  normalizeWarrantyHours,
+} from '../../services/contract_sla_service';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -13,6 +19,7 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
   await ensureMarketplaceSchema(db);
   const sp = await db.prepare(`
     SELECT sp.*, s.slug AS seller_slug, s.name AS seller_name, s.status AS seller_status,
+      COALESCE(s.seller_kyc_tier, 'BASIC') AS seller_kyc_tier,
       (
         SELECT COUNT(*) FROM seller_codes sc
         WHERE sc.product_id = COALESCE(sp.origin_product_id, sp.id)
@@ -140,7 +147,12 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
     weight_grams: sp.weight_grams ?? null,
     warehouse_address: sp.warehouse_address || '',
     warranty_type: sp.warranty_type || '24H',
-    warranty_hours: Number(sp.warranty_hours || 24),
+    warranty_hours: normalizeWarrantyHours(sp.warranty_hours, 24),
+    license_type: normalizeLicenseType(sp.license_type),
+    artifact_format: sp.artifact_format || null,
+    refund_policy_code: normalizeRefundPolicyCode(sp.refund_policy_code),
+    compatibility_tags: normalizeCompatibilityTags(sp.compatibility_tags_json),
+    seller_kyc_tier: String(sp.seller_kyc_tier || 'BASIC').toUpperCase(),
     billing_mode: sp.billing_mode || 'ONE_TIME',
     billing_interval_hours: Number(sp.billing_interval_hours || 24),
     billing_unit_price_core: sp.billing_unit_price_core ?? null,

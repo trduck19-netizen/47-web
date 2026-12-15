@@ -18,6 +18,10 @@ import {
 } from '../../../services/gemini_ai_service';
 import { validateAndClassifyExternalUrl } from '../../../services/external_link_service';
 import { isValidRemoteMcpSku } from '../../../services/seller_remote_mcp_service';
+import {
+  normalizeProductLicenseMetadata,
+  normalizeWarrantyHours,
+} from '../../../services/contract_sla_service';
 import fallbackGamesData from '../../../data/compact_games_fallback.json';
 import {
   getSellerIndustryById,
@@ -318,7 +322,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     let warehouseAddressClean: string | null = null;
     let deliveryModeClean = 'INVENTORY';
     let webhookUrlClean: string | null = null;
-    const warrantyHoursParsed = body.warranty_hours ? parseInt(body.warranty_hours, 10) : 24;
+    const warrantyHoursParsed = normalizeWarrantyHours(body.warranty_hours, 24);
+    const contractMeta = normalizeProductLicenseMetadata(body);
 
     if (productType === 'physical') {
       weightGramsParsed = parseInt(body.weight_grams ?? '500', 10);
@@ -517,8 +522,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           weight_grams, warehouse_address,
           billing_mode, billing_interval_hours, billing_unit_price_core, billing_deposit_core, billing_grace_minutes,
           resell_enabled, external_url, external_platform, external_domain, outbound_click_count,
+          license_type, artifact_format, refund_policy_code, compatibility_tags_json,
           status, reject_reason, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
       .bind(
         prodId,
@@ -559,6 +565,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         externalPlatformClean,
         externalDomainClean,
         0,
+        contractMeta.license_type,
+        contractMeta.artifact_format,
+        contractMeta.refund_policy_code,
+        contractMeta.compatibility_tags_json,
         initialStatus,
         initialRejectReason,
         nowIso,

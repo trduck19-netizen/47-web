@@ -7113,5 +7113,19 @@
     "loading": "Loading releases...",
     "empty": "No file releases uploaded yet.",
     "deleteRelease": "Delete / Archive release"
+  },
+  "contractSla": {
+    "noWarrantyZero": "No warranty",
+    "licenseTypeLabel": "License Type",
+    "licensePersonal": "Personal",
+    "licenseCommercial": "Commercial",
+    "licenseTeam": "Team",
+    "licenseExtendedResell": "Extended / Resell",
+    "refundPolicyLabel": "Refund / Replacement Policy",
+    "refundReplaceOnDefect": "Replace on defect",
+    "refundProRataLease": "Pro-rata lease",
+    "refundFinalAfterReveal": "Final after reveal",
+    "artifactFormatLabel": "Artifact Format",
+    "artifactFormatPlaceholder": "e.g. ZIP, PDF, Key, Token"
   }
 }
