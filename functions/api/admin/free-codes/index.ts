@@ -1,12 +1,17 @@
 import { ensureSchemaUpgrades, logAdminAudit } from '../../../services/d1_service';
 import { verifyAdminAuth } from '../../../services/mission_service';
 import { isJunkCode, SQL_JUNK_CODE_CONDITION } from '../../games';
+import {
+  buildLegacyPortalGoneResponse,
+  isLegacyGamePortalEnabled,
+} from '../../../services/legacy_gate_service';
 
 interface Env {
   DB: D1Database;
   ADMIN_SYNC_SECRET?: string;
   PINE_API_KEY?: string;
   MUSE_API_KEY?: string;
+  ENABLE_LEGACY_GAME_PORTAL?: string;
 }
 
 const CORS_HEADERS = {
@@ -41,6 +46,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền GAMES_FULL hoặc ADMIN_FULL.' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
+    }
+
+    if (!isLegacyGamePortalEnabled(env)) {
+      return buildLegacyPortalGoneResponse(CORS_HEADERS);
     }
 
     await ensureSchemaUpgrades(env.DB);
@@ -140,6 +149,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({ success: false, error: auth.error || 'Unauthorized' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
+    }
+
+    if (!isLegacyGamePortalEnabled(env)) {
+      return buildLegacyPortalGoneResponse(CORS_HEADERS);
     }
 
     await ensureSchemaUpgrades(env.DB);
@@ -244,6 +257,10 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
         JSON.stringify({ success: false, error: auth.error || 'Unauthorized' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
+    }
+
+    if (!isLegacyGamePortalEnabled(env)) {
+      return buildLegacyPortalGoneResponse(CORS_HEADERS);
     }
 
     await ensureSchemaUpgrades(env.DB);

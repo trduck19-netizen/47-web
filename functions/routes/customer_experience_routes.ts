@@ -52,6 +52,10 @@ import * as wishlistIndexApi from '../api/user/wishlist/index';
 import * as wishlistToggleApi from '../api/user/wishlist/toggle';
 import * as wishlistSyncApi from '../api/user/wishlist/sync';
 import { methodNotAllowedText, type WorkerRouteContext } from './route_types';
+import {
+  buildLegacyPortalGoneResponse,
+  isLegacyGamePortalEnabled,
+} from '../services/legacy_gate_service';
 
 /**
  * Handles Sections 9, 12–19 (notifications, download tracking, missions, news,
@@ -273,6 +277,9 @@ export async function handleCommunityAndEngagementRoutes(routeCtx: WorkerRouteCo
   // 17. Feature 1: Code Reports API (1-Tap Giftcode Error Reports)
   if (pathname === '/api/code-reports') {
     if (method === 'OPTIONS') return await codeReportsApi.onRequestOptions(ctxAny);
+    if (!isLegacyGamePortalEnabled(routeCtx.env)) {
+      return buildLegacyPortalGoneResponse();
+    }
     if (method === 'POST') return await codeReportsApi.onRequestPost(ctxAny);
     return methodNotAllowedText();
   }
@@ -296,7 +303,10 @@ export async function handleCommunityAndEngagementRoutes(routeCtx: WorkerRouteCo
   if (matchGameComments) {
     context.params = { ...(context.params || {}), slug: matchGameComments[1] };
     if (method === 'OPTIONS') return await gameCommentsApi.onRequestOptions(ctxAny);
-    if (method === 'GET') return await gameCommentsApi.onRequestGet(ctxAny);
+    if (method === 'GET') {
+      if (!isLegacyGamePortalEnabled(routeCtx.env)) return buildLegacyPortalGoneResponse();
+      return await gameCommentsApi.onRequestGet(ctxAny);
+    }
     if (method === 'POST') return await gameCommentsApi.onRequestPost(ctxAny);
     return methodNotAllowedText();
   }
@@ -335,6 +345,9 @@ export async function handleCommunityAndEngagementRoutes(routeCtx: WorkerRouteCo
   // 19. Feature 3: Daily Codes API (Mã Hôm Nay)
   if (pathname === '/api/codes/today') {
     if (method === 'OPTIONS') return await codesTodayApi.onRequestOptions(ctxAny);
+    if (!isLegacyGamePortalEnabled(routeCtx.env)) {
+      return buildLegacyPortalGoneResponse();
+    }
     if (method === 'GET') return await codesTodayApi.onRequestGet(ctxAny);
     return methodNotAllowedText();
   }

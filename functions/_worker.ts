@@ -105,6 +105,10 @@ import {
 } from './services/d1_billing_guard_service';
 import { enforceEdgeRateLimit } from './services/edge_rate_limit_service';
 import { resolveEdgeGeoLanguageRedirect } from './services/geo_language_service';
+import { buildLegacyPortalGoneResponse, handleLegacyUiCutover, isLegacyGamePortalEnabled } from './services/legacy_gate_service';
+import { handleAgentProtocolRoutes } from './routes/agent_protocol_routes';
+import { handleBuyerMcpRequest } from './routes/mcp_buyer_routes';
+import { handleSellerMcpRequest } from './routes/mcp_seller_routes';
 
 // Marketplace Phase 2 Pinned Admin Trust
 import * as adminTrustApi from './api/admin/trust';
@@ -1240,8 +1244,9 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         }
       }
 
-      // 1d. /api/games (Server-Side Pagination, Edge Cache API with Full Query String)
       if (pathname === '/api/games') {
+        if (method === 'OPTIONS' && gamesApi.onRequestOptions) return await gamesApi.onRequestOptions(context);
+        if (!isLegacyGamePortalEnabled(env)) return buildLegacyPortalGoneResponse();
         if (method === 'GET' && gamesApi.onRequestGet) {
           const reqUrl = new URL(request.url);
           const isNoCache = reqUrl.searchParams.has('nocache') ||
@@ -2336,9 +2341,9 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return await crawlArticleApi.onRequest(context);
       }
 
-      // 8e. /api/game-icon (Edge Game Icon Proxy & Caching)
       if (pathname === '/api/game-icon') {
         if (method === 'OPTIONS') return await gameIconApi.onRequestOptions();
+        if (!isLegacyGamePortalEnabled(env)) return buildLegacyPortalGoneResponse();
         return await gameIconApi.onRequestGet(context);
       }
 
@@ -2678,6 +2683,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       const customerExpRes = await handleCustomerExperienceRoutes(routeCtx);
       if (customerExpRes) return customerExpRes;
 
+      // 26. Model Context Protocol (MCP) JSON-RPC 2.0 Endpoints (Buyer & Seller)
+      if (pathname === '/api/mcp/buyer') return await handleBuyerMcpRequest(routeCtx);
+      if (pathname === '/api/mcp/seller') return await handleSellerMcpRequest(routeCtx);
+
       // Fallback for any unknown /api route
       if (pathname.startsWith('/api')) {
         return new Response(
@@ -2716,11 +2725,12 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return await handleDynamicSitemap(request, env, ctx, getStaticPolicySitemapEntries);
       }
 
+      const agentProtocolRes = await handleAgentProtocolRoutes(routeCtx);
+      if (agentProtocolRes) return agentProtocolRes;
+
       // Edge IP Geo-Detection & Cookie Preference Redirect BEFORE cfCache.match (never cached in cfCache)
       const geoRedirect = resolveEdgeGeoLanguageRedirect(request, url);
-      if (geoRedirect) {
-        return geoRedirect;
-      }
+      if (geoRedirect) return geoRedirect;
 
       if (request.method === 'GET' && (isStoreShareQuery || (isCrawler && isGiveawayShareQuery))) {
         return await renderSeoHtml(request, env, pathname);
@@ -3010,6 +3020,9 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       ) {
         return Response.redirect(`${url.origin}/`, 301);
       }
+
+      const legacyUiRes = handleLegacyUiCutover(pathname, request.method, env);
+      if (legacyUiRes) return legacyUiRes;
 
       // Luôn phục vụ tin tức, danh mục A-Z, chuyên mục thể loại, nhiệm vụ & sự kiện giveaway qua renderSeoHtml (Kèm Edge Cache TTL 3600s)
       if ((request.method === 'GET' || request.method === 'HEAD') && (

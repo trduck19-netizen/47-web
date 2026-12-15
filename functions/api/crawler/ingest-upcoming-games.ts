@@ -17,6 +17,10 @@
  */
 
 import { getSettingD1, setSettingD1, invalidateSettingMemoryCache } from '../../services/d1_service';
+import {
+  buildLegacyPortalGoneResponse,
+  isLegacyGamePortalEnabled,
+} from '../../services/legacy_gate_service';
 import { recordSoftDelete, isRecordTombstoned } from '../../services/soft_delete_service';
 import { invalidateCatalogEdgeCache } from '../../services/cache_service';
 import { authenticateAdmin } from '../../services/auth_service';
@@ -957,6 +961,9 @@ export async function onRequestOptions(): Promise<Response> {
 
 export async function onRequestGet(context: { request: Request; env: Env }): Promise<Response> {
   const { request, env } = context;
+  if (!isLegacyGamePortalEnabled(env as any)) {
+    return buildLegacyPortalGoneResponse(CORS_HEADERS);
+  }
   const url = new URL(request.url);
   const statusFilter = (url.searchParams.get('status') || url.searchParams.get('statusFilter') || 'UPCOMING').toUpperCase();
   const targetSlug = url.searchParams.get('slug');
@@ -1238,6 +1245,10 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       }),
       { status: 403, headers: CORS_HEADERS }
     );
+  }
+
+  if (!isLegacyGamePortalEnabled(env as any)) {
+    return buildLegacyPortalGoneResponse(CORS_HEADERS);
   }
 
   // Khóa các cờ đặc quyền override đối với bot/crawler không phải admin

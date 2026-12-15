@@ -673,12 +673,30 @@ async function run() {
 
   // ==================== P3.2: Game Icon Cache, LCP Cleanup & Admin SEO Lockdown ====================
   await test('P3.2: Static game icon caches via waitUntil; brand_loader_logo.jpg & logo.png removed; _routes.json, index.html & _worker.ts SEO verified', async () => {
-    // Verify static asset fallback in functions/game_icons/[file].ts returns cacheable headers
+    // Non-exempt legacy game icon returns 410 when ENABLE_LEGACY_GAME_PORTAL is unset; commercial physical-default stays 200
+    const goneIconRes = await gameIconGet({
+      request: new Request('https://universal-mall-shop.pages.dev/game_icons/sample-game.webp'),
+      params: { file: 'sample-game.webp' },
+      env: {
+        ASSETS: {
+          fetch: async () =>
+            new Response(new Uint8Array([82, 73, 70, 70]), {
+              status: 200,
+              headers: { 'Content-Type': 'image/webp' },
+            }),
+        },
+      },
+      waitUntil: () => {},
+    });
+    assert.equal(goneIconRes.status, 410);
+
+    // Verify static asset fallback in functions/game_icons/[file].ts returns cacheable headers when legacy flag enabled
     let waited = 0;
     const iconRes = await gameIconGet({
       request: new Request('https://universal-mall-shop.pages.dev/game_icons/sample-game.webp'),
       params: { file: 'sample-game.webp' },
       env: {
+        ENABLE_LEGACY_GAME_PORTAL: 'true',
         ASSETS: {
           fetch: async () =>
             new Response(new Uint8Array([82, 73, 70, 70]), {

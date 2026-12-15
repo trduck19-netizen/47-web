@@ -685,6 +685,27 @@ export async function settleDirectGatewayOrders(
               deliveredCode: plainDeliveredCode,
               productType: 'digital',
             });
+            try {
+              const secId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+              await db
+                .prepare(
+                  `INSERT INTO security_logs (id, actor_name, action, target_id, target_user, severity, details, created_at)
+                   VALUES (?, ?, 'AUTO_VAULT_CODE_DELIVERED', ?, ?, 'INFO', ?, datetime('now'))`
+                )
+                .bind(
+                  secId,
+                  String(paymentChannel || 'GATEWAY'),
+                  co.id,
+                  co.buyer_member_id || co.seller_id || null,
+                  JSON.stringify({
+                    order_code: co.order_code,
+                    seller_id: co.seller_id,
+                    code_id: reservedCode?.id || co.code_id || null,
+                    fulfillment: 'AUTO_VAULT',
+                  })
+                )
+                .run();
+            } catch {}
           }
         }
       }

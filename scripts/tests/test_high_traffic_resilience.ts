@@ -412,11 +412,20 @@ async function main(): Promise<void> {
 
   await step('Single-Flight + Read Replica on /api/games paginated SQL and login schema guard removal', async () => {
     const { db, counts } = createCountingMockDb();
+    const goneRes = await gamesGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/games?page=1&limit=5'),
+      env: { DB: db },
+      waitUntil: () => {},
+    } as any);
+    assert.equal(goneRes.status, 410);
+    const goneBody: any = await goneRes.json();
+    assert.equal(goneBody.code, 'LEGACY_GAME_PORTAL_DISABLED');
+
     const responses = await Promise.all(
       Array.from({ length: 30 }, () =>
         gamesGet({
           request: new Request('https://universal-mall-shop.pages.dev/api/games?page=1&limit=5'),
-          env: { DB: db },
+          env: { DB: db, ENABLE_LEGACY_GAME_PORTAL: 'true' },
           waitUntil: () => {},
         } as any)
       )

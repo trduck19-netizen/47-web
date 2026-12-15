@@ -110,6 +110,7 @@ const IN_SCOPE_UI_FILES = [
   'src/admin/modules/AdminAlipayGatewayPanel.tsx',
   'src/components/seller/SellerCryptoPanel.tsx',
   'src/components/seller/SellerAlipayPanel.tsx',
+  'src/admin/modules/SecurityLogsModule.tsx',
 ];
 
 // Danh mục toàn bộ thư mục mã nguồn giao diện UI (quét 100% src/**/*.{tsx,jsx})

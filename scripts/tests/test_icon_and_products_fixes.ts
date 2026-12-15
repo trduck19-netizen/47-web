@@ -107,6 +107,13 @@ async function main() {
   check('worker_valid_webp_returns_200', workerValidRes.status, 200);
   check('worker_valid_webp_content_type', workerValidRes.headers.get('content-type'), 'image/webp');
 
+  const legacyIconGone = await worker.fetch(
+    new Request('https://example.test/game_icons/genshin-impact.webp'),
+    { ASSETS: { fetch: async () => validWebpResponse() } } as any,
+    noopCtx
+  );
+  check('worker_legacy_game_icon_returns_410', legacyIconGone.status, 410);
+
   console.log(JSON.stringify(results, null, 2));
   const failed = results.filter((r) => !r.pass);
   if (failed.length > 0) {

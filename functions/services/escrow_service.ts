@@ -1,6 +1,6 @@
 import { getMarketplaceConfig, readPlatformWalletEnabledStrict, recordLedgerTransaction, releaseDirectGatewayOrderAtomic, releaseEscrowOrderAtomic } from './marketplace_service';
 import { getBrandIdentity } from './brand_service';
-import { applyPairCappedPositiveTrust, logTrustHookFailure } from './trust_service';
+import { applyPairCappedPositiveTrust, logTrustHookFailure, SELLER_INITIAL_REPUTATION } from './trust_service';
 
 async function getEscrowTableColsSafe(db: D1Database, tableName: string): Promise<Set<string>> {
   try {
@@ -83,10 +83,10 @@ export async function ensureOfficialSeller(db: D1Database): Promise<string> {
       .prepare(`
         INSERT INTO sellers (
           id, owner_member_id, name, slug, contact_phone, bank_name, bank_account, bank_account_name,
-          description, status, pending_balance_core, available_balance_core, withdrawn_balance_core, created_at, updated_at
+          description, status, reputation_score, pending_balance_core, available_balance_core, withdrawn_balance_core, created_at, updated_at
         ) VALUES (?, 'admin', ?, 'universal-mall-official',
           '0987654321', 'TPBANK', '00000000000', ?,
-          ?, 'ACTIVE', 0, 0, 0, ?, ?
+          ?, 'ACTIVE', ?, 0, 0, 0, ?, ?
         )
       `)
       .bind(
@@ -94,6 +94,7 @@ export async function ensureOfficialSeller(db: D1Database): Promise<string> {
         `${bName} Official Store`,
         bName.toUpperCase().slice(0, 32),
         `Gian hàng chính hãng sàn ${bName} - Bảo chứng giữ tiền đa tầng (24h - 168h)`,
+        SELLER_INITIAL_REPUTATION,
         nowIso,
         nowIso
       )

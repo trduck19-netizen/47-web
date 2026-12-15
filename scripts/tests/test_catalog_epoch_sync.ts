@@ -340,9 +340,17 @@ async function main() {
       };
     },
   } as any;
-  const d1IconFileRes = await gameIconFileGet({
+  const d1IconFileGone = await gameIconFileGet({
     request: new Request('https://example.test/game_icons/custom-icon.png?nocache=1'),
     env: { DB: d1IconMockDb },
+    params: { file: 'custom-icon.png' },
+    waitUntil: () => {},
+  });
+  check('reg33d1_file_gone_when_disabled', d1IconFileGone.status, 410);
+
+  const d1IconFileRes = await gameIconFileGet({
+    request: new Request('https://example.test/game_icons/custom-icon.png?nocache=1'),
+    env: { DB: d1IconMockDb, ENABLE_LEGACY_GAME_PORTAL: 'true' },
     params: { file: 'custom-icon.png' },
     waitUntil: () => {},
   });
@@ -351,7 +359,7 @@ async function main() {
 
   const d1IconWorkerRes = await worker.fetch(
     new Request('https://example.test/game_icons/custom-icon.png?nocache=1'),
-    { DB: d1IconMockDb, ASSETS: { fetch: async () => new Response('not found', { status: 404 }) } } as any,
+    { DB: d1IconMockDb, ENABLE_LEGACY_GAME_PORTAL: 'true', ASSETS: { fetch: async () => new Response('not found', { status: 404 }) } } as any,
     { waitUntil: () => {}, passThroughOnException: () => {} } as any
   );
   check('reg33d1_worker_sanitizes_content_type', d1IconWorkerRes.headers.get('Content-Type'), 'image/webp');
@@ -461,23 +469,33 @@ async function main() {
 
   const noopCtx = { waitUntil: () => {}, passThroughOnException: () => {} } as any;
   const syncTestAdminKey = 'synthetic_catalog_epoch_admin_key_0001';
-  const syncNormalRes = await worker.fetch(
+
+  // Verify default disabled state returns empty legacy arrays
+  const syncDisabledRes = await worker.fetch(
     new Request('https://universal-mall-shop.pages.dev/api/sync'),
     { DB: syncMockDb, ADMIN_API_KEY: syncTestAdminKey, ASSETS: { fetch: async () => new Response('', { status: 404 }) } } as any,
+    noopCtx
+  );
+  const syncDisabledJson: any = await syncDisabledRes.json();
+  check('sync_disabled_returns_empty_legacy_arrays', Array.isArray(syncDisabledJson.games) && syncDisabledJson.games.length === 0 && Array.isArray(syncDisabledJson.upcomingGames) && syncDisabledJson.upcomingGames.length === 0, true);
+
+  const syncNormalRes = await worker.fetch(
+    new Request('https://universal-mall-shop.pages.dev/api/sync'),
+    { DB: syncMockDb, ADMIN_API_KEY: syncTestAdminKey, ENABLE_LEGACY_GAME_PORTAL: 'true', ASSETS: { fetch: async () => new Response('', { status: 404 }) } } as any,
     noopCtx
   );
   // P1-2 (H4-2): anonymous `?nocache=1` stays public-cached (never bypasses epoch cache), while
   // authenticated `?nocache=1` bypasses cache with `no-store` + ETag + X-Catalog-Epoch.
   const syncNoCacheRes = await worker.fetch(
     new Request('https://universal-mall-shop.pages.dev/api/sync?nocache=1'),
-    { DB: syncMockDb, ADMIN_API_KEY: syncTestAdminKey, ASSETS: { fetch: async () => new Response('', { status: 404 }) } } as any,
+    { DB: syncMockDb, ADMIN_API_KEY: syncTestAdminKey, ENABLE_LEGACY_GAME_PORTAL: 'true', ASSETS: { fetch: async () => new Response('', { status: 404 }) } } as any,
     noopCtx
   );
   const syncAuthNoCacheRes = await worker.fetch(
     new Request('https://universal-mall-shop.pages.dev/api/sync?nocache=1', {
       headers: { Authorization: `Bearer ${syncTestAdminKey}` },
     }),
-    { DB: syncMockDb, ADMIN_API_KEY: syncTestAdminKey, ASSETS: { fetch: async () => new Response('', { status: 404 }) } } as any,
+    { DB: syncMockDb, ADMIN_API_KEY: syncTestAdminKey, ENABLE_LEGACY_GAME_PORTAL: 'true', ASSETS: { fetch: async () => new Response('', { status: 404 }) } } as any,
     noopCtx
   );
   check(

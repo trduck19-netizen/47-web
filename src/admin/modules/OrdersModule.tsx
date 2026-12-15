@@ -1770,6 +1770,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">API Token GHTK</label>
               <input
                 type="password"
+                autoComplete="off"
                 value={carrierConfig.ghtkToken || ''}
                 onChange={(e) => setCarrierConfig({ ...carrierConfig, ghtkToken: e.target.value })}
                 placeholder={isEn ? 'Enter API Token provided by GHTK...' : 'Nhập mã API Token cấp bởi GHTK...'}
@@ -1791,6 +1792,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">API Token GHN</label>
                 <input
                   type="password"
+                  autoComplete="off"
                   value={carrierConfig.ghnToken || ''}
                   onChange={(e) => setCarrierConfig({ ...carrierConfig, ghnToken: e.target.value })}
                   placeholder="API Token GHN..."
@@ -1823,6 +1825,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{isEn ? 'VTP Partner Token' : 'API Token Viettel Post'}</label>
                 <input
                   type="password"
+                  autoComplete="off"
                   value={carrierConfig.vtpToken || ''}
                   onChange={(e) => setCarrierConfig({ ...carrierConfig, vtpToken: e.target.value })}
                   placeholder={isEn ? 'Enter Viettel Post Token...' : 'Nhập Partner Token Viettel Post...'}
@@ -1906,6 +1909,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               </label>
               <input
                 type="password"
+                autoComplete="off"
                 value={carrierConfig.webhookSecret || ''}
                 onChange={(e) => setCarrierConfig({ ...carrierConfig, webhookSecret: e.target.value })}
                 placeholder={isEn ? 'Shared secret for /api/webhooks/shipping/{carrier}...' : 'Chuỗi bí mật bảo vệ /api/webhooks/shipping/{carrier}...'}

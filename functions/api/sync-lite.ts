@@ -13,6 +13,7 @@ import { getActiveTombstonesMap, filterOutTombstones } from '../services/soft_de
 import { filterAndNormalizeNewsArticles } from '../services/news_visibility_service';
 import { projectGiveawayList } from '../services/giveaway_projection_service';
 import { readPlatformWalletEnabledStrict } from '../services/marketplace_service';
+import { isLegacyGamePortalEnabled } from '../services/legacy_gate_service';
 
 declare const __BUILD_ID__: string | undefined;
 
@@ -121,12 +122,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   // 0. Đọc Catalog Epoch chung từ SQL D1 (1 row PK lookup duy nhất + Micro-TTL 3s trên Edge)
   const epochStart = Date.now();
+  const legacyEnabled = isLegacyGamePortalEnabled(env as any);
+  const legacySuffix = legacyEnabled ? '1' : '0';
+  const legacyEtagPart = legacyEnabled ? '-lg1' : '';
   const currentEpoch = readDb ? await getCatalogEpoch(readDb, isNoCache ? { bypassMicroCache: true } : undefined) : '0';
   const epochMs = Date.now() - epochStart;
   const buildTag = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : '';
-  const etag = buildTag ? `W/"sync-lite-${buildTag}-${currentEpoch}"` : `W/"sync-lite-${currentEpoch}"`;
+  const etag = buildTag ? `W/"sync-lite-${buildTag}-${currentEpoch}${legacyEtagPart}"` : `W/"sync-lite-${currentEpoch}${legacyEtagPart}"`;
   const epochCacheKey = new Request(
-    `${url.origin}${url.pathname}?_epoch=${encodeURIComponent(currentEpoch)}${buildTag ? `&_b=${encodeURIComponent(buildTag)}` : ''}`,
+    `${url.origin}${url.pathname}?_epoch=${encodeURIComponent(currentEpoch)}${buildTag ? `&_b=${encodeURIComponent(buildTag)}` : ''}&lg=${legacySuffix}`,
     {
       method: 'GET',
     }
@@ -152,10 +156,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     });
   }
 
-  // 1. In-Memory Isolate Cache (CHỈ HIT khi epoch khớp 100% và < 5 phút lưới an toàn)
+  // 1. In-Memory Isolate Cache (CHỈ HIT khi epoch + legacy flag khớp 100% và < 5 phút lưới an toàn)
   if (!isNoCache && globalScope.__wcg_sync_lite_cache) {
     if (
-      globalScope.__wcg_sync_lite_cache.epoch === currentEpoch &&
+      globalScope.__wcg_sync_lite_cache.epoch === `${currentEpoch}:lg${legacySuffix}` &&
       nowMs - globalScope.__wcg_sync_lite_cache.cachedAt < 300000
     ) {
       const totalMs = Date.now() - reqStart;
@@ -212,11 +216,19 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           const val = await fn();
           return { val, ms: Date.now() - t0 };
         };
+        const effectiveKeys = legacyEnabled
+          ? SYNC_LITE_SETTING_KEYS
+          : SYNC_LITE_SETTING_KEYS.filter(
+              (k) =>
+                k !== 'wcg_admin_games_v5' &&
+                k !== 'wcg_admin_games_v4' &&
+                k !== 'wcg_admin_upcoming_games_v1'
+            );
         const settingsTimedPromise = timed(() =>
           getMultipleSettingsD1(
             readDb,
-            SYNC_LITE_SETTING_KEYS,
-            isNoCache ? new Set(SYNC_LITE_SETTING_KEYS) : new Set(DEFAULT_BYPASS_KEYS)
+            effectiveKeys,
+            isNoCache ? new Set(effectiveKeys) : new Set(DEFAULT_BYPASS_KEYS)
           )
         );
         const [tombstonesRes, settingsRes, storeProdsRes, walletGateRes] = await Promise.all([
@@ -240,58 +252,66 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         platformWalletEnabled = Boolean(walletGateRes.val?.ok && walletGateRes.val?.enabled === true);
       }
 
-    // 1. Games (Essential fields only: slug, name, icon, publisher, category, codes_count, rating, flags)
-    const rawGames = (Array.isArray(d1Settings['wcg_admin_games_v5']) && d1Settings['wcg_admin_games_v5'].length > 0)
-      ? d1Settings['wcg_admin_games_v5']
-      : (Array.isArray(d1Settings['wcg_admin_games_v4']) && d1Settings['wcg_admin_games_v4'].length > 0)
-        ? d1Settings['wcg_admin_games_v4']
-        : (fallbackGamesData as any[]);
+    // 1. Games (chỉ trả về khi legacy portal bật; mặc định trả [])
+    const liteGames = legacyEnabled
+      ? (() => {
+          const rawGames = (Array.isArray(d1Settings['wcg_admin_games_v5']) && d1Settings['wcg_admin_games_v5'].length > 0)
+            ? d1Settings['wcg_admin_games_v5']
+            : (Array.isArray(d1Settings['wcg_admin_games_v4']) && d1Settings['wcg_admin_games_v4'].length > 0)
+              ? d1Settings['wcg_admin_games_v4']
+              : (fallbackGamesData as any[]);
 
-    const filteredGames = filterOutTombstones(rawGames, 'game', tombstonesMap, (g: any) => ({ id: g?.id, slug: g?.slug }));
-    const liteGames = filteredGames.map((g: any) => {
-      const slug = String(g.slug || g.id || '').trim().toLowerCase();
-      let icon = g.icon_url || g.iconUrl || '';
-      if (!icon || icon.includes('codemoi.net') || icon.includes('googleusercontent.com') || icon.startsWith('/game-icons')) {
-        icon = `/game_icons/${slug}.webp`;
-      }
-      const codesCount = typeof g.codes_count === 'number' ? g.codes_count : (typeof g.active_codes_count === 'number' ? g.active_codes_count : 0);
-      return {
-        id: g.id || slug,
-        name: g.name || slug,
-        slug: slug,
-        publisher: g.publisher || g.developer || '',
-        category: g.category || '',
-        rating: typeof g.rating === 'number' ? g.rating : 5,
-        icon_url: icon,
-        codes_count: codesCount,
-        is_hot: Boolean(g.is_hot),
-        is_new: Boolean(g.is_new),
-        is_featured: Boolean(g.is_featured),
-        platform: g.platform && g.platform !== 'Android, iOS, PC' ? g.platform : undefined,
-      };
-    });
+          const filteredGames = filterOutTombstones(rawGames, 'game', tombstonesMap, (g: any) => ({ id: g?.id, slug: g?.slug }));
+          return filteredGames.map((g: any) => {
+            const slug = String(g.slug || g.id || '').trim().toLowerCase();
+            let icon = g.icon_url || g.iconUrl || '';
+            if (!icon || icon.includes('codemoi.net') || icon.includes('googleusercontent.com') || icon.startsWith('/game-icons')) {
+              icon = `/game_icons/${slug}.webp`;
+            }
+            const codesCount = typeof g.codes_count === 'number' ? g.codes_count : (typeof g.active_codes_count === 'number' ? g.active_codes_count : 0);
+            return {
+              id: g.id || slug,
+              name: g.name || slug,
+              slug: slug,
+              publisher: g.publisher || g.developer || '',
+              category: g.category || '',
+              rating: typeof g.rating === 'number' ? g.rating : 5,
+              icon_url: icon,
+              codes_count: codesCount,
+              is_hot: Boolean(g.is_hot),
+              is_new: Boolean(g.is_new),
+              is_featured: Boolean(g.is_featured),
+              platform: g.platform && g.platform !== 'Android, iOS, PC' ? g.platform : undefined,
+            };
+          });
+        })()
+      : [];
 
-    // 2. Upcoming Games (Lean Homepage Projection)
-    const rawUpcoming = d1Settings['wcg_admin_upcoming_games_v1'];
-    const upcomingList = (Array.isArray(rawUpcoming) && rawUpcoming.length > 0) ? rawUpcoming : fallbackUpcomingGames;
-    const filteredUpcoming = filterOutTombstones(upcomingList, 'upcoming_game', tombstonesMap, (g: any) => ({ id: g?.id, slug: g?.slug }));
-    const upcomingGames = filteredUpcoming.map((ug: any) => ({
-      id: ug.id,
-      name: ug.name || '',
-      slug: ug.slug || '',
-      publisher: ug.publisher || '',
-      releaseDate: ug.releaseDate || '',
-      category: ug.category || '',
-      platform: ug.platform || 'PC, Mobile',
-      icon_url: ug.icon_url || ug.iconUrl || `/game_icons/${ug.slug || ug.id}.webp`,
-      bannerUrl: ug.bannerUrl || '',
-      description: ug.description || '',
-      subscribersCount: Number(ug.subscribersCount || 0),
-      status: ug.status || 'UPCOMING',
-      displayOrder: Number(ug.displayOrder || 0),
-      isLaunched: Boolean(ug.isLaunched),
-      isRolledOver: Boolean(ug.isRolledOver),
-    }));
+    // 2. Upcoming Games (chỉ trả về khi legacy portal bật; mặc định trả [])
+    const upcomingGames = legacyEnabled
+      ? (() => {
+          const rawUpcoming = d1Settings['wcg_admin_upcoming_games_v1'];
+          const upcomingList = (Array.isArray(rawUpcoming) && rawUpcoming.length > 0) ? rawUpcoming : fallbackUpcomingGames;
+          const filteredUpcoming = filterOutTombstones(upcomingList, 'upcoming_game', tombstonesMap, (g: any) => ({ id: g?.id, slug: g?.slug }));
+          return filteredUpcoming.map((ug: any) => ({
+            id: ug.id,
+            name: ug.name || '',
+            slug: ug.slug || '',
+            publisher: ug.publisher || '',
+            releaseDate: ug.releaseDate || '',
+            category: ug.category || '',
+            platform: ug.platform || 'PC, Mobile',
+            icon_url: ug.icon_url || ug.iconUrl || `/game_icons/${ug.slug || ug.id}.webp`,
+            bannerUrl: ug.bannerUrl || '',
+            description: ug.description || '',
+            subscribersCount: Number(ug.subscribersCount || 0),
+            status: ug.status || 'UPCOMING',
+            displayOrder: Number(ug.displayOrder || 0),
+            isLaunched: Boolean(ug.isLaunched),
+            isRolledOver: Boolean(ug.isRolledOver),
+          }));
+        })()
+      : [];
 
     // 3. Active Game Events
     const disableSeedEventsRaw = d1Settings['wcg_disable_seed_events_v1'];
@@ -486,6 +506,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         platform_wallet_enabled: platformWalletEnabled,
       },
       games: liteGames,
+      codes: [],
       totalGames: liteGames.length,
       upcomingGames,
       gameEvents,
@@ -517,7 +538,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!isNoCache) {
       const flightMap = getInFlightSyncLiteMap(readDb);
-      const flightKey = `${currentEpoch}:${buildTag}`;
+      const flightKey = `${currentEpoch}:${buildTag}:lg${legacySuffix}`;
       const existingFlight = flightMap.get(flightKey);
       if (existingFlight) {
         isSingleFlightWaiter = true;
@@ -531,7 +552,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       }
 
       globalScope.__wcg_sync_lite_cache = {
-        epoch: currentEpoch,
+        epoch: `${currentEpoch}:lg${legacySuffix}`,
         bodyStr: result.bodyStr,
         cachedAt: Date.now(),
       };

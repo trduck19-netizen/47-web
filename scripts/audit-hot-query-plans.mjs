@@ -68,38 +68,6 @@ export const HOT_QUERIES = [
     sql: 'SELECT seller_id, bank_name, account_number FROM seller_sepay_configs WHERE is_enabled = 1',
   },
   {
-    id: 'games_list_default',
-    area: 'games_search',
-    source: 'functions/api/games.ts:1542',
-    table: 'games',
-    condition: "WHERE is_active = 1 AND status ACTIVE/PUBLISHED ORDER BY last_code_at DESC, release_date DESC LIMIT 24",
-    sql: "SELECT id, name, slug FROM games WHERE is_active = 1 AND (status IS NULL OR UPPER(status) IN ('ACTIVE', 'PUBLISHED')) ORDER BY last_code_at DESC, release_date DESC LIMIT 24 OFFSET 0",
-  },
-  {
-    id: 'games_list_newest',
-    area: 'games_search',
-    source: 'functions/api/games.ts:1476',
-    table: 'games',
-    condition: "WHERE is_active = 1 AND status ACTIVE/PUBLISHED ORDER BY release_date DESC, last_code_at DESC LIMIT 24",
-    sql: "SELECT id, name, slug FROM games WHERE is_active = 1 AND (status IS NULL OR UPPER(status) IN ('ACTIVE', 'PUBLISHED')) ORDER BY release_date DESC, last_code_at DESC LIMIT 24 OFFSET 0",
-  },
-  {
-    id: 'games_list_rating',
-    area: 'games_search',
-    source: 'functions/api/games.ts:1484',
-    table: 'games',
-    condition: "WHERE is_active = 1 AND status ACTIVE/PUBLISHED ORDER BY rating DESC, active_codes_count DESC LIMIT 24",
-    sql: "SELECT id, name, slug FROM games WHERE is_active = 1 AND (status IS NULL OR UPPER(status) IN ('ACTIVE', 'PUBLISHED')) ORDER BY rating DESC, active_codes_count DESC LIMIT 24 OFFSET 0",
-  },
-  {
-    id: 'games_distinct_categories',
-    area: 'games_search',
-    source: 'functions/api/games.ts:1504',
-    table: 'games',
-    condition: "SELECT DISTINCT category WHERE is_active = 1 AND category != '' ORDER BY category ASC",
-    sql: "SELECT DISTINCT category FROM games WHERE is_active = 1 AND (status IS NULL OR UPPER(status) IN ('ACTIVE', 'PUBLISHED')) AND category IS NOT NULL AND category != '' ORDER BY category ASC",
-  },
-  {
     id: 'store_products_active_newest',
     area: 'catalog',
     source: 'functions/api/products/index.ts / search_service.ts',
@@ -290,6 +258,41 @@ export const HOT_QUERIES = [
     table: 'deal_hunter_conversions',
     condition: 'WHERE buyer_member_id = ? ORDER BY created_at DESC LIMIT 50',
     sql: "SELECT id, provider, buyer_cashback_core, status, created_at FROM deal_hunter_conversions WHERE buyer_member_id = 'mem_sample' ORDER BY created_at DESC LIMIT 50",
+  },
+];
+
+export const LEGACY_GAMES_HOT_QUERIES = [
+  {
+    id: 'games_list_default',
+    area: 'games_search',
+    source: 'functions/api/games.ts:1542',
+    table: 'games',
+    condition: "WHERE is_active = 1 AND status ACTIVE/PUBLISHED ORDER BY last_code_at DESC, release_date DESC LIMIT 24",
+    sql: "SELECT id, name, slug FROM games WHERE is_active = 1 AND (status IS NULL OR UPPER(status) IN ('ACTIVE', 'PUBLISHED')) ORDER BY last_code_at DESC, release_date DESC LIMIT 24 OFFSET 0",
+  },
+  {
+    id: 'games_list_newest',
+    area: 'games_search',
+    source: 'functions/api/games.ts:1476',
+    table: 'games',
+    condition: "WHERE is_active = 1 AND status ACTIVE/PUBLISHED ORDER BY release_date DESC, last_code_at DESC LIMIT 24",
+    sql: "SELECT id, name, slug FROM games WHERE is_active = 1 AND (status IS NULL OR UPPER(status) IN ('ACTIVE', 'PUBLISHED')) ORDER BY release_date DESC, last_code_at DESC LIMIT 24 OFFSET 0",
+  },
+  {
+    id: 'games_list_rating',
+    area: 'games_search',
+    source: 'functions/api/games.ts:1484',
+    table: 'games',
+    condition: "WHERE is_active = 1 AND status ACTIVE/PUBLISHED ORDER BY rating DESC, active_codes_count DESC LIMIT 24",
+    sql: "SELECT id, name, slug FROM games WHERE is_active = 1 AND (status IS NULL OR UPPER(status) IN ('ACTIVE', 'PUBLISHED')) ORDER BY rating DESC, active_codes_count DESC LIMIT 24 OFFSET 0",
+  },
+  {
+    id: 'games_distinct_categories',
+    area: 'games_search',
+    source: 'functions/api/games.ts:1504',
+    table: 'games',
+    condition: "SELECT DISTINCT category WHERE is_active = 1 AND category != '' ORDER BY category ASC",
+    sql: "SELECT DISTINCT category FROM games WHERE is_active = 1 AND (status IS NULL OR UPPER(status) IN ('ACTIVE', 'PUBLISHED')) AND category IS NOT NULL AND category != '' ORDER BY category ASC",
   },
 ];
 

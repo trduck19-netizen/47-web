@@ -1,0 +1,610 @@
+/**
+ * Buyer MCP JSON-RPC 2.0 Server (Chặng 2 Đợt 2.2)
+ * Route: POST / OPTIONS /api/mcp/buyer
+ * Auth: X-User-AI-Key (`wcg_uak_*`, scope: `shopping`) or authenticated member session.
+ * Supports Sandbox Mode (`X-Mall-Mode: sandbox`, `sbx_*`, `mock_payment`, zero production writes).
+ */
+import type { WorkerRouteContext } from './route_types';
+import {
+  MCP_CORS_HEADERS,
+  type McpToolDefinition,
+  dispatchMcpJsonRpc,
+  evaluateAndSyncSellerMcpTrust,
+  isSandboxRequest,
+  jsonRpcError,
+} from '../services/mcp_rpc_service';
+import {
+  extractUserAiKeyFromRequest,
+  parseUserAiWalletPermissions,
+  verifyUserAiApiAccess,
+} from '../services/user_ai_api_service';
+import { verifyMemberAuth } from '../services/mission_service';
+import { generateVietQrPayload } from '../services/marketplace_service';
+import { getTrustTierInfo } from '../services/trust_service';
+
+export const BUYER_MCP_TOOLS: McpToolDefinition[] = [
+  {
+    name: 'search_products',
+    description: 'Search approved digital and physical products from active marketplace stores.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string' },
+        category: { type: 'string' },
+        seller_slug: { type: 'string' },
+        mcp_only: { type: 'boolean' },
+        limit: { type: 'integer', minimum: 1, maximum: 50 },
+      },
+    },
+  },
+  {
+    name: 'get_product_detail',
+    description: 'Retrieve full details, stock count, warranty, and seller trust info for a product.',
+    inputSchema: {
+      type: 'object',
+      required: ['product_id'],
+      properties: {
+        product_id: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'get_store_info',
+    description: 'Retrieve store profile, reputation score, trust tier, and MCP eligibility status.',
+    inputSchema: {
+      type: 'object',
+      required: ['seller_slug'],
+      properties: {
+        seller_slug: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'create_direct_order',
+    description:
+      'Create a non-custodial PENDING_PAYMENT direct-to-shop order (VietQR / direct gateway) without platform wallet custody.',
+    inputSchema: {
+      type: 'object',
+      required: ['product_id'],
+      properties: {
+        product_id: { type: 'string' },
+        quantity: { type: 'integer', minimum: 1, maximum: 20 },
+        max_total_core: { type: 'number', minimum: 0 },
+        buyer_note: { type: 'string' },
+        shipping_address: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'get_order_status',
+    description: 'Check order payment and fulfillment status for the authenticated buyer.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        order_id: { type: 'string' },
+        order_code: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'report_order',
+    description: 'Report an issue on a delivered order (triggers seller MCP trust gate check).',
+    inputSchema: {
+      type: 'object',
+      required: ['order_id', 'reason'],
+      properties: {
+        order_id: { type: 'string' },
+        reason: { type: 'string' },
+        note: { type: 'string' },
+      },
+    },
+  },
+];
+
+function toolErr(code: string, message: string) {
+  return { __mcpToolError: true, code, message };
+}
+
+function generateId(prefix: string): string {
+  const rand =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 12)
+      : Math.random().toString(36).slice(2, 12);
+  return `${prefix}_${Date.now()}_${rand}`;
+}
+
+export async function handleBuyerMcpRequest(routeCtx: WorkerRouteContext): Promise<Response> {
+  const { request, env, method } = routeCtx;
+  if (method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: MCP_CORS_HEADERS });
+  }
+  if (method !== 'POST') {
+    return jsonRpcError(null, -32600, 'Method Not Allowed: Use POST JSON-RPC 2.0', undefined, 405);
+  }
+  if (!env.DB) {
+    return jsonRpcError(null, -32603, 'Database unavailable', undefined, 503);
+  }
+
+  const db = env.DB;
+  const hasUserAiKey = Boolean(extractUserAiKeyFromRequest(request));
+  const auth = hasUserAiKey
+    ? await verifyUserAiApiAccess(request, env as any, { requiredScope: 'shopping' })
+    : await verifyMemberAuth(request, env as any);
+  if (!auth.authorized || !auth.member) {
+    return jsonRpcError(
+      null,
+      -32001,
+      auth.error || 'Unauthorized: Requires X-User-AI-Key with shopping scope or member session',
+      { code: (auth as any).errorCode || 'UNAUTHORIZED' },
+      (auth as any).status || (auth as any).statusCode || 401
+    );
+  }
+
+  const member = auth.member;
+  const keyRecord = 'apiKey' in auth ? auth.apiKey : undefined;
+  const sandbox = isSandboxRequest(request);
+  const clientIp = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || null;
+
+  return dispatchMcpJsonRpc(
+    request,
+    { name: 'universal-mall-buyer-mcp', version: '1.0.0' },
+    BUYER_MCP_TOOLS,
+    async (toolName, args) => {
+      // 1. search_products
+      if (toolName === 'search_products') {
+        const q = String(args.query || '').trim();
+        const cat = String(args.category || '').trim();
+        const sellerSlug = String(args.seller_slug || '').trim();
+        const mcpOnly = Boolean(args.mcp_only);
+        const limit = Math.min(50, Math.max(1, Number(args.limit) || 15));
+
+        const conds: string[] = [
+          "sp.deleted_at IS NULL",
+          "COALESCE(sp.is_paused, 0) = 0",
+          "sp.status IN ('APPROVED', 'ACTIVE')",
+          "s.deleted_at IS NULL",
+          "s.status IN ('ACTIVE', 'TRIAL')",
+          "COALESCE(s.is_vacation, 0) = 0",
+        ];
+        const binds: any[] = [];
+        if (q) {
+          conds.push('(sp.name LIKE ? OR sp.description LIKE ? OR COALESCE(sp.category_name, \'\') LIKE ?)');
+          const w = `%${q}%`;
+          binds.push(w, w, w);
+        }
+        if (cat) {
+          conds.push('(LOWER(COALESCE(sp.industry_id, \'\')) = LOWER(?) OR LOWER(COALESCE(sp.category_name, \'\')) = LOWER(?))');
+          binds.push(cat, cat);
+        }
+        if (sellerSlug) {
+          conds.push('LOWER(s.slug) = LOWER(?)');
+          binds.push(sellerSlug);
+        }
+        if (mcpOnly && !sandbox) {
+          conds.push('COALESCE(s.mcp_eligible, 0) = 1');
+        }
+
+        const rows = await db
+          .prepare(
+            `SELECT sp.id, sp.seller_id, sp.name, sp.product_type, sp.industry_id, sp.category_name,
+                    sp.price_core, sp.original_price_core, sp.stock_quantity, sp.fulfillment_mode,
+                    sp.warranty_type, sp.warranty_hours,
+                    s.slug AS seller_slug, s.name AS seller_name,
+                    COALESCE(s.reputation_score, 75) AS reputation_score,
+                    COALESCE(s.mcp_eligible, 0) AS mcp_eligible
+             FROM seller_products sp
+             INNER JOIN sellers s ON s.id = sp.seller_id
+             WHERE ${conds.join(' AND ')}
+             ORDER BY COALESCE(s.mcp_eligible, 0) DESC, sp.is_featured DESC, sp.updated_at DESC
+             LIMIT ?`
+          )
+          .bind(...binds, limit)
+          .all<any>();
+
+        return {
+          sandbox,
+          count: (rows.results || []).length,
+          products: (rows.results || []).map((r: any) => ({
+            ...r,
+            mcp_eligible: Number(r.mcp_eligible || 0) === 1,
+            trust_tier: getTrustTierInfo(Number(r.reputation_score ?? 75)),
+          })),
+        };
+      }
+
+      // 2. get_product_detail
+      if (toolName === 'get_product_detail') {
+        const productId = String(args.product_id || '').trim();
+        if (!productId) return toolErr('MISSING_PRODUCT_ID', 'product_id is required');
+        const row = await db
+          .prepare(
+            `SELECT sp.*, s.slug AS seller_slug, s.name AS seller_name, s.status AS seller_status,
+                    s.is_vacation AS seller_is_vacation,
+                    COALESCE(s.reputation_score, 75) AS seller_reputation_score,
+                    COALESCE(s.mcp_eligible, 0) AS seller_mcp_eligible,
+                    s.mcp_quarantined_until AS seller_mcp_quarantined_until
+             FROM seller_products sp
+             INNER JOIN sellers s ON s.id = sp.seller_id
+             WHERE sp.id = ? AND sp.deleted_at IS NULL AND s.deleted_at IS NULL
+             LIMIT 1`
+          )
+          .bind(productId)
+          .first<any>();
+        if (!row) return toolErr('PRODUCT_NOT_FOUND', 'Product not found');
+        return {
+          sandbox,
+          product: {
+            id: row.id,
+            seller_id: row.seller_id,
+            seller_slug: row.seller_slug,
+            seller_name: row.seller_name,
+            name: row.name,
+            description: row.description || '',
+            product_type: row.product_type || 'digital',
+            fulfillment_mode: row.fulfillment_mode || 'AUTO_VAULT',
+            price_core: Number(row.price_core || 0),
+            original_price_core: row.original_price_core ? Number(row.original_price_core) : null,
+            stock_quantity: Number(row.stock_quantity || 0),
+            warranty_type: row.warranty_type || '24H',
+            warranty_hours: Number(row.warranty_hours || 24),
+            status: row.status,
+            is_paused: Number(row.is_paused || 0) === 1,
+            mcp_eligible: Number(row.seller_mcp_eligible || 0) === 1,
+            trust_tier: getTrustTierInfo(Number(row.seller_reputation_score ?? 75)),
+          },
+        };
+      }
+
+      // 3. get_store_info
+      if (toolName === 'get_store_info') {
+        const slug = String(args.seller_slug || '').trim();
+        if (!slug) return toolErr('MISSING_SELLER_SLUG', 'seller_slug is required');
+        const store = await db
+          .prepare(
+            `SELECT id, name, slug, description, support_hours, warranty_policy, refund_policy,
+                    status, is_vacation, COALESCE(reputation_score, 75) AS reputation_score,
+                    COALESCE(mcp_eligible, 0) AS mcp_eligible, mcp_quarantined_until
+             FROM sellers
+             WHERE LOWER(slug) = LOWER(?) AND deleted_at IS NULL LIMIT 1`
+          )
+          .bind(slug)
+          .first<any>();
+        if (!store) return toolErr('STORE_NOT_FOUND', 'Store not found');
+        return {
+          sandbox,
+          store: {
+            ...store,
+            is_vacation: Number(store.is_vacation || 0) === 1,
+            mcp_eligible: Number(store.mcp_eligible || 0) === 1,
+            trust_tier: getTrustTierInfo(Number(store.reputation_score ?? 75)),
+          },
+        };
+      }
+
+      // 4. create_direct_order (Non-custodial PENDING_PAYMENT; does NOT require wallet_permissions.payment_enabled)
+      if (toolName === 'create_direct_order') {
+        const productId = String(args.product_id || '').trim();
+        const quantity = Math.max(1, Math.min(20, Math.floor(Number(args.quantity) || 1)));
+        const maxTotalCore =
+          args.max_total_core !== undefined && args.max_total_core !== null
+            ? Number(args.max_total_core)
+            : null;
+        const buyerNote = args.buyer_note ? String(args.buyer_note).trim().slice(0, 500) : null;
+        const shippingAddress = args.shipping_address ? String(args.shipping_address).trim().slice(0, 500) : null;
+
+        if (!productId) return toolErr('MISSING_PRODUCT_ID', 'product_id is required');
+
+        const product = await db
+          .prepare(
+            `SELECT sp.*, s.id AS s_id, s.slug AS seller_slug, s.name AS seller_name,
+                    s.status AS seller_status, s.is_vacation AS seller_is_vacation,
+                    s.bank_name AS seller_bank_name, s.bank_account AS seller_bank_account,
+                    s.bank_account_name AS seller_bank_account_name
+             FROM seller_products sp
+             INNER JOIN sellers s ON s.id = sp.seller_id
+             WHERE sp.id = ? AND sp.deleted_at IS NULL AND s.deleted_at IS NULL
+             LIMIT 1`
+          )
+          .bind(productId)
+          .first<any>();
+
+        if (!product) return toolErr('PRODUCT_NOT_FOUND', 'Product not found');
+        if (Number(product.is_paused || 0) === 1 || !['APPROVED', 'ACTIVE'].includes(String(product.status || '').toUpperCase())) {
+          return toolErr('PRODUCT_UNAVAILABLE', 'Product is currently paused or not approved');
+        }
+        if (String(product.seller_status || '').toUpperCase() !== 'ACTIVE' || Number(product.seller_is_vacation || 0) === 1) {
+          return toolErr('SELLER_UNAVAILABLE', 'Seller store is not active or is on vacation');
+        }
+
+        const unitPrice = Number(product.price_core || 0);
+        const totalCore = Math.round(unitPrice * quantity);
+        if (totalCore <= 0) return toolErr('INVALID_PRICE', 'Invalid product price');
+
+        if (maxTotalCore !== null && Number.isFinite(maxTotalCore) && totalCore > maxTotalCore) {
+          return toolErr(
+            'MAX_TOTAL_CORE_EXCEEDED',
+            `Order total ${totalCore} exceeds caller max_total_core ${maxTotalCore}`
+          );
+        }
+
+        // Enforce per_order_spend_limit & daily_spend_limit if configured on User AI Key
+        // Note: wallet_permissions.payment_enabled is NOT required for non-custodial PENDING_PAYMENT direct orders.
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const perms = keyRecord ? parseUserAiWalletPermissions(keyRecord.wallet_permissions) : null;
+        const perOrderCap = Number(perms?.per_order_spend_limit || 0);
+        if (keyRecord && perOrderCap > 0 && totalCore > perOrderCap) {
+          return toolErr(
+            'WALLET_PER_ORDER_LIMIT_EXCEEDED',
+            `Order total ${totalCore} exceeds key per_order_spend_limit ${perOrderCap}`
+          );
+        }
+
+        const dailyCap = keyRecord ? Number(keyRecord.daily_spend_limit || 0) : 0;
+        if (keyRecord && dailyCap > 0) {
+          const spentToday = keyRecord.daily_spent_date === todayStr ? Number(keyRecord.daily_spent_today || 0) : 0;
+          if (spentToday + totalCore > dailyCap) {
+            return toolErr(
+              'WALLET_DAILY_LIMIT_EXCEEDED',
+              `Order total ${totalCore} exceeds remaining daily_spend_limit (${Math.max(0, dailyCap - spentToday)} / ${dailyCap})`
+            );
+          }
+        }
+
+        // Sandbox short-circuit: ZERO production writes
+        if (sandbox) {
+          const sbxOrderId = generateId('sbx_ord');
+          const sbxParentId = generateId('sbx_pord');
+          const sbxOrderCode = `SBX-${Date.now().toString().slice(-6)}`;
+          return {
+            sandbox: true,
+            payment_mode: 'mock_payment',
+            order_id: sbxOrderId,
+            parent_order_id: sbxParentId,
+            order_code: sbxOrderCode,
+            status: 'PENDING_PAYMENT',
+            gateway_payee_seller_id: product.seller_id,
+            seller_slug: product.seller_slug,
+            product_id: product.id,
+            quantity,
+            total_core: totalCore,
+            payment_instructions: {
+              channel: 'MOCK_PAYMENT',
+              amount_vnd: totalCore,
+              transfer_content: sbxOrderCode,
+              note: 'Sandbox simulation — no database records written.',
+            },
+          };
+        }
+
+        // Production Trust Gate check
+        const trustEval = await evaluateAndSyncSellerMcpTrust(db, product.seller_id, { actorIp: clientIp });
+        if (trustEval.quarantined || !trustEval.eligible) {
+          return toolErr(
+            trustEval.reasonCode,
+            trustEval.quarantined
+              ? `Seller is temporarily soft-quarantined until ${trustEval.quarantinedUntil}`
+              : 'Seller does not yet meet MCP Trust Gate eligibility (requires ACTIVE, rep >= 85, >= 3 distinct buyers)'
+          );
+        }
+
+        // Stock check
+        const isAutoVaultDigital =
+          String(product.product_type || 'digital').toLowerCase() !== 'physical' &&
+          String(product.fulfillment_mode || 'AUTO_VAULT').toUpperCase() === 'AUTO_VAULT';
+        let availableStock = Number(product.stock_quantity || 0);
+        if (isAutoVaultDigital) {
+          const cntRow = await db
+            .prepare("SELECT COUNT(*) AS cnt FROM seller_codes WHERE product_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL")
+            .bind(product.id)
+            .first<{ cnt?: number }>();
+          availableStock = Math.max(availableStock, Number(cntRow?.cnt || 0));
+        }
+        if (availableStock < quantity) {
+          return toolErr('OUT_OF_STOCK', `Insufficient stock: available ${availableStock}, requested ${quantity}`);
+        }
+
+        const sepayCfg = await db
+          .prepare('SELECT is_enabled, bank_name, account_number, account_holder, payment_prefix FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
+          .bind(product.seller_id)
+          .first<any>()
+          .catch(() => null);
+
+        const bankName = String(sepayCfg?.bank_name || product.seller_bank_name || '').trim();
+        const bankAccount = String(sepayCfg?.account_number || product.seller_bank_account || '').trim();
+        const accountHolder = String(sepayCfg?.account_holder || product.seller_bank_account_name || product.seller_name || '').trim();
+        const prefix = String(sepayCfg?.payment_prefix || 'SHP').trim().toUpperCase();
+
+        const parentOrderId = generateId('pord');
+        const orderId = generateId('sord');
+        const randTag = Math.random().toString(36).slice(2, 7).toUpperCase();
+        const orderCode = `${prefix}${Date.now().toString().slice(-6)}${randTag}`;
+        const parentOrderCode = `P${orderCode}`;
+        const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+        const nowIso = new Date().toISOString();
+
+        const batchStmts: D1PreparedStatement[] = [];
+        if (keyRecord && dailyCap > 0) {
+          batchStmts.push(
+            db
+              .prepare(
+                `UPDATE user_ai_api_keys
+                 SET daily_spent_today = CASE WHEN daily_spent_date = ? THEN daily_spent_today + ? ELSE ? END,
+                     daily_spent_date = ?,
+                     updated_at = datetime('now')
+                 WHERE id = ?
+                   AND is_active = 1
+                   AND (revoked_at IS NULL OR revoked_at = '')
+                   AND daily_spend_limit > 0
+                   AND (CASE WHEN daily_spent_date = ? THEN daily_spent_today ELSE 0 END) + ? <= daily_spend_limit`
+              )
+              .bind(todayStr, totalCore, totalCore, todayStr, keyRecord.id, todayStr, totalCore),
+            db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`)
+          );
+        }
+
+        batchStmts.push(
+          db
+            .prepare(
+              `INSERT INTO seller_parent_orders (
+                id, parent_order_code, buyer_member_id, buyer_email, total_amount,
+                payment_method, payment_channel, status, expires_at, created_at, updated_at
+              ) VALUES (?, ?, ?, ?, ?, 'QR_SEPAY', 'DIRECT_SEPAY', 'PENDING_PAYMENT', ?, ?, ?)`
+            )
+            .bind(
+              parentOrderId,
+              parentOrderCode,
+              member.id,
+              member.email || null,
+              totalCore,
+              expiresAt,
+              nowIso,
+              nowIso
+            ),
+          db
+            .prepare(
+              `INSERT INTO seller_orders (
+                id, order_code, parent_order_id, buyer_member_id, buyer_name, buyer_email,
+                seller_id, gateway_payee_seller_id, product_id, product_name, game_slug,
+                price_core, status, payment_method, payment_channel, product_type,
+                buyer_note, shipping_address, expires_at, created_at, updated_at
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', 'QR_SEPAY', 'DIRECT_SEPAY', ?, ?, ?, ?, ?, ?)`
+            )
+            .bind(
+              orderId,
+              orderCode,
+              parentOrderId,
+              member.id,
+              member.display_name || member.username || member.email || 'Buyer',
+              member.email || null,
+              product.seller_id,
+              product.seller_id,
+              product.id,
+              product.name,
+              product.game_slug || 'universal-digital',
+              totalCore,
+              product.product_type || 'digital',
+              buyerNote,
+              shippingAddress,
+              expiresAt,
+              nowIso,
+              nowIso
+            )
+        );
+
+        try {
+          await db.batch(batchStmts);
+        } catch (err: any) {
+          const msg = String(err?.message || err);
+          if (msg.includes('bad_invariant') || msg.includes('incomplete input')) {
+            return toolErr('WALLET_DAILY_LIMIT_EXCEEDED', 'Daily spend limit exceeded concurrently');
+          }
+          throw err;
+        }
+
+        const qrPayload =
+          bankName && bankAccount
+            ? generateVietQrPayload({
+                bankName,
+                accountNumber: bankAccount,
+                amount: totalCore,
+                content: orderCode,
+              })
+            : null;
+
+        return {
+          sandbox: false,
+          order_id: orderId,
+          parent_order_id: parentOrderId,
+          order_code: orderCode,
+          status: 'PENDING_PAYMENT',
+          gateway_payee_seller_id: product.seller_id,
+          seller_slug: product.seller_slug,
+          product_id: product.id,
+          quantity,
+          total_core: totalCore,
+          expires_at: expiresAt,
+          payment_instructions: {
+            channel: 'DIRECT_SEPAY',
+            bank_name: bankName || null,
+            account_number: bankAccount || null,
+            account_holder: accountHolder || null,
+            amount_vnd: totalCore,
+            transfer_content: orderCode,
+            vietqr_payload: qrPayload,
+          },
+        };
+      }
+
+      // 5. get_order_status
+      if (toolName === 'get_order_status') {
+        const orderId = String(args.order_id || '').trim();
+        const orderCode = String(args.order_code || '').trim();
+        if (!orderId && !orderCode) return toolErr('MISSING_ORDER_REF', 'order_id or order_code is required');
+
+        const row = await db
+          .prepare(
+            `SELECT id, order_code, seller_id, gateway_payee_seller_id, product_id, product_name,
+                    price_core, status, payment_method, payment_channel, delivered_code,
+                    tracking_code, shipping_carrier, reported_at, expires_at, created_at, updated_at
+             FROM seller_orders
+             WHERE buyer_member_id = ? AND deleted_at IS NULL AND (${orderId ? 'id = ?' : 'order_code = ?'})
+             LIMIT 1`
+          )
+          .bind(member.id, orderId || orderCode)
+          .first<any>();
+        if (!row) return toolErr('ORDER_NOT_FOUND', 'Order not found for this buyer');
+        return { sandbox, order: row };
+      }
+
+      // 6. report_order
+      if (toolName === 'report_order') {
+        const orderId = String(args.order_id || '').trim();
+        const reason = String(args.reason || '').trim().slice(0, 120);
+        const note = args.note ? String(args.note).trim().slice(0, 500) : null;
+        if (!orderId || !reason) return toolErr('MISSING_PARAMS', 'order_id and reason are required');
+
+        if (sandbox) {
+          return {
+            sandbox: true,
+            order_id: orderId,
+            status: 'REPORTED',
+            reason,
+            note: 'Sandbox simulation — no report persisted.',
+          };
+        }
+
+        const existing = await db
+          .prepare(
+            `SELECT id, seller_id, status FROM seller_orders
+             WHERE id = ? AND buyer_member_id = ? AND deleted_at IS NULL LIMIT 1`
+          )
+          .bind(orderId, member.id)
+          .first<{ id: string; seller_id: string; status: string }>();
+        if (!existing) return toolErr('ORDER_NOT_FOUND', 'Order not found for this buyer');
+
+        await db
+          .prepare(
+            `UPDATE seller_orders
+             SET status = 'REPORTED',
+                 report_reason = ?,
+                 report_note = ?,
+                 reported_at = datetime('now'),
+                 updated_at = datetime('now')
+             WHERE id = ? AND buyer_member_id = ?`
+          )
+          .bind(reason, note, orderId, member.id)
+          .run();
+
+        const trustAfter = await evaluateAndSyncSellerMcpTrust(db, existing.seller_id, { actorIp: clientIp });
+        return {
+          sandbox: false,
+          order_id: orderId,
+          status: 'REPORTED',
+          seller_mcp_trust: trustAfter,
+        };
+      }
+
+      return toolErr('UNKNOWN_TOOL', `Unsupported tool: ${toolName}`);
+    }
+  );
+}

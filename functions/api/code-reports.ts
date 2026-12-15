@@ -1,10 +1,15 @@
 import { ensureSchemaUpgrades, ensureCodeReportsSchema } from '../services/d1_service';
 import { verifyMemberAuth } from '../services/mission_service';
+import {
+  buildLegacyPortalGoneResponse,
+  isLegacyGamePortalEnabled,
+} from '../services/legacy_gate_service';
 
 interface Env {
   DB: D1Database;
   JWT_SECRET?: string;
   ADMIN_SYNC_SECRET?: string;
+  ENABLE_LEGACY_GAME_PORTAL?: string;
 }
 
 const CORS_HEADERS = {
@@ -24,6 +29,10 @@ export const onRequestOptions: PagesFunction = async () => {
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
+
+  if (!isLegacyGamePortalEnabled(env)) {
+    return buildLegacyPortalGoneResponse(CORS_HEADERS);
+  }
 
   try {
     if (!env.DB) {

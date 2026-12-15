@@ -306,9 +306,13 @@ async function main() {
       const cartRes = await workerEntry.fetch(new Request(`${origin}/api/cart`), env, ctx);
       assert.equal(cartRes.status, 401, '/api/cart unauth must return 401');
 
-      // 3f. Missing icon assets -> 404 non-HTML (both hyphenated static path & /game_icons/ dynamic route)
+      // 3f. Missing icon assets -> 404 non-HTML when legacy enabled (and 410 on /game_icons/* when disabled)
+      const legacyIconGoneRes = await workerEntry.fetch(new Request(`${origin}/game_icons/does-not-exist.webp`), env, ctx);
+      assert.equal(legacyIconGoneRes.status, 410, '/game_icons/does-not-exist.webp must return 410 when legacy portal disabled');
+
+      const legacyTestEnv = { ...env, ENABLE_LEGACY_GAME_PORTAL: 'true' };
       for (const missingIconPath of ['/game-icons/does-not-exist.webp', '/game_icons/does-not-exist.webp']) {
-        const iconRes = await workerEntry.fetch(new Request(`${origin}${missingIconPath}`), env, ctx);
+        const iconRes = await workerEntry.fetch(new Request(`${origin}${missingIconPath}`), legacyTestEnv, ctx);
         assert.equal(iconRes.status, 404, `${missingIconPath} must return 404`);
         const iconCt = (iconRes.headers.get('content-type') || '').toLowerCase();
         const iconBody = await iconRes.text();

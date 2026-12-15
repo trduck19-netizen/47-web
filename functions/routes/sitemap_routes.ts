@@ -4,6 +4,7 @@ import fallbackGiveawaysData from '../../src/data/giveaways.json';
 import fallbackGamesData from '../data/compact_games_fallback.json';
 import fallbackCodesData from '../data/compact_fallback_codes.json';
 import type { Env, SitemapEntry } from './route_types';
+import { isLegacyGamePortalEnabled } from '../services/legacy_gate_service';
 
 /**
  * Danh sách bí danh (aliases) chuẩn hóa về Slug chính để tránh Google index trùng lặp
@@ -115,9 +116,10 @@ export async function handleDynamicSitemap(
 
   const forceFresh = url.searchParams.get('fresh') === '1' || url.searchParams.has('_t');
 
+  const legacyEnabled = isLegacyGamePortalEnabled(env);
   const cfCache = typeof caches !== 'undefined' ? (caches as any).default : null;
   const buildTag = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : 'live';
-  const cacheKey = new Request(`https://universal-mall-shop.pages.dev/__edge_cache_v/${buildTag}/sitemap.xml`, { method: 'GET' });
+  const cacheKey = new Request(`https://universal-mall-shop.pages.dev/__edge_cache_v/${buildTag}/sitemap.xml?lg=${legacyEnabled ? '1' : '0'}`, { method: 'GET' });
 
   // 1. Kiểm tra Cloudflare Edge Cache nếu không yêu cầu fresh
   if (cfCache && !forceFresh) {
@@ -134,7 +136,8 @@ export async function handleDynamicSitemap(
   // 2. Kiểm tra bộ nhớ Worker isolate (RAM cache)
   const gScope = globalThis as any;
   const now = Date.now();
-  if (!forceFresh && gScope.__wcg_sitemap_xml && (now - (gScope.__wcg_sitemap_time || 0) < 30 * 60 * 1000)) {
+  const ramCacheTag = `${buildTag}:${legacyEnabled ? '1' : '0'}`;
+  if (!forceFresh && gScope.__wcg_sitemap_xml && gScope.__wcg_sitemap_tag === ramCacheTag && (now - (gScope.__wcg_sitemap_time || 0) < 30 * 60 * 1000)) {
     const cachedXml = String(gScope.__wcg_sitemap_xml);
     const res = new Response(isHead ? null : cachedXml, {
       status: 200,
@@ -161,6 +164,7 @@ export async function handleDynamicSitemap(
   try {
     const xml = await generateDynamicSitemapXml(env, getStaticPolicyEntries);
     gScope.__wcg_sitemap_xml = xml;
+    gScope.__wcg_sitemap_tag = ramCacheTag;
     gScope.__wcg_sitemap_time = now;
 
     const res = new Response(isHead ? null : xml, {
@@ -198,11 +202,12 @@ export async function generateDynamicSitemapXml(
 ): Promise<string> {
   const BASE_URL = (env?.SITE_URL || 'https://universal-mall-shop.pages.dev').replace(/\/$/, '');
   const todayStr = new Date().toISOString().slice(0, 10);
+  const legacyEnabled = isLegacyGamePortalEnabled(env);
 
   const maxCodeTimeBySlug = new Map<string, number>();
 
-  // 1. Nạp timestamp ban đầu từ fallbackCodesData
-  if (Array.isArray(fallbackCodesData)) {
+  // 1. Nạp timestamp ban đầu từ fallbackCodesData (chỉ khi legacy portal bật)
+  if (legacyEnabled && Array.isArray(fallbackCodesData)) {
     for (const c of fallbackCodesData as any[]) {
       if (!c) continue;
       const slug = String(c.gameSlug || c.slug || c.gameId || '').trim().toLowerCase();
@@ -223,22 +228,30 @@ export async function generateDynamicSitemapXml(
   if (env.DB) {
     try {
       const [codesRes, settingsRes, gamesRes, gwRes, sellersRes, sellerProductsRes] = await Promise.allSettled([
-        env.DB.prepare(
-          'SELECT game_slug, MAX(COALESCE(added_at, created_at)) as max_time FROM codes GROUP BY game_slug'
-        ).all<any>(),
+        legacyEnabled
+          ? env.DB.prepare(
+              'SELECT game_slug, MAX(COALESCE(added_at, created_at)) as max_time FROM codes GROUP BY game_slug'
+            ).all<any>()
+          : Promise.resolve({ results: [] as any[] }),
 
         getMultipleSettingsD1(env.DB, [
-          'wcg_admin_custom_free_codes_v1',
-          'wcg_admin_free_codes_v5',
-          'wcg_admin_free_codes_v4',
           'wcg_news_articles_v1',
-          'wcg_admin_games_v5',
-          'wcg_games_catalog_v2',
+          ...(legacyEnabled
+            ? [
+                'wcg_admin_custom_free_codes_v1',
+                'wcg_admin_free_codes_v5',
+                'wcg_admin_free_codes_v4',
+                'wcg_admin_games_v5',
+                'wcg_games_catalog_v2',
+              ]
+            : []),
         ]),
 
-        env.DB.prepare(
-          "SELECT id, name, slug, publisher, category, is_active, status, created_at, updated_at, last_code_at FROM games WHERE is_active = 1 AND (status IS NULL OR UPPER(status) IN ('ACTIVE', 'PUBLISHED', 'APPROVED'))"
-        ).all<any>(),
+        legacyEnabled
+          ? env.DB.prepare(
+              "SELECT id, name, slug, publisher, category, is_active, status, created_at, updated_at, last_code_at FROM games WHERE is_active = 1 AND (status IS NULL OR UPPER(status) IN ('ACTIVE', 'PUBLISHED', 'APPROVED'))"
+            ).all<any>()
+          : Promise.resolve({ results: [] as any[] }),
 
         env.DB.prepare(
           "SELECT id, created_at, updated_at, start_time FROM giveaways WHERE status != 'DELETED'"
@@ -520,8 +533,10 @@ export async function generateDynamicSitemapXml(
       lastmod: homeLastmod,
     });
   }
-  addEntry({ loc: `${BASE_URL}/danh-sach-game-a-z`, priority: '0.9', changefreq: 'daily', lastmod: azLastmod });
-  addEntry({ loc: `${BASE_URL}/ma-hom-nay`, priority: '0.9', changefreq: 'daily', lastmod: todayStr });
+  if (legacyEnabled) {
+    addEntry({ loc: `${BASE_URL}/danh-sach-game-a-z`, priority: '0.9', changefreq: 'daily', lastmod: azLastmod });
+    addEntry({ loc: `${BASE_URL}/ma-hom-nay`, priority: '0.9', changefreq: 'daily', lastmod: todayStr });
+  }
   addEntry({ loc: `${BASE_URL}/news/`, priority: '0.9', changefreq: 'daily', lastmod: newsIndexLastmod });
   addEntry({ loc: `${BASE_URL}/su-kien`, priority: '0.9', changefreq: 'daily', lastmod: suKienLastmod });
   addEntry({ loc: `${BASE_URL}/giveaways`, priority: '0.9', changefreq: 'daily', lastmod: gwIndexLastmod });
@@ -544,16 +559,18 @@ export async function generateDynamicSitemapXml(
     }
   }
 
-  // 2. Chuyên Mục Thể Loại (Topic Clusters)
-  for (const c of TOPIC_CLUSTERS) {
-    const clusterTime = clusterMaxTimes.get(c.slug) || latestGlobalGameOrCodeTime;
-    const clusterLastmod = formatDate(clusterTime, todayStr);
-    addEntry({
-      loc: `${BASE_URL}/the-loai/${c.slug}`,
-      priority: '0.85',
-      changefreq: 'daily',
-      lastmod: clusterLastmod,
-    });
+  // 2. Chuyên Mục Thể Loại (Topic Clusters - chỉ khi legacy portal bật)
+  if (legacyEnabled) {
+    for (const c of TOPIC_CLUSTERS) {
+      const clusterTime = clusterMaxTimes.get(c.slug) || latestGlobalGameOrCodeTime;
+      const clusterLastmod = formatDate(clusterTime, todayStr);
+      addEntry({
+        loc: `${BASE_URL}/the-loai/${c.slug}`,
+        priority: '0.85',
+        changefreq: 'daily',
+        lastmod: clusterLastmod,
+      });
+    }
   }
 
   // 3. Games URLs removed (routes /game/:slug redirect 301 to /)

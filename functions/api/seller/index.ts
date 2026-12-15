@@ -6,7 +6,7 @@ import {
   getMarketplaceConfigStrict,
   resolveEffectiveStorefrontPresetId,
 } from '../../services/marketplace_service';
-import { verifyStoreApiAccess } from '../../services/store_api_service';
+import { insertSecurityAuditLog, verifyStoreApiAccess } from '../../services/store_api_service';
 import { parseUserAiWalletPermissions } from '../../services/user_ai_api_service';
 import { bumpCatalogEpoch } from '../../services/cache_service';
 import {
@@ -1132,6 +1132,22 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       (bank_account_name !== undefined && String(bank_account_name || '').trim().length > 0);
     if (bankInfoProvided && String(seller.status || '').toUpperCase().trim() === 'DORMANT') {
       await activateDormantSellerClockIfNeeded(env.DB, seller.id, 'BANK_INFO_ADDED').catch(() => {});
+    }
+
+    if (shouldResyncRisk) {
+      const bankMasked = reqBankAcctTrim ? `***${reqBankAcctTrim.slice(-4)}` : undefined;
+      await insertSecurityAuditLog(env.DB, {
+        actorName: seller.name || seller.slug || seller.id,
+        action: 'SELLER_PAYOUT_BANK_UPDATED',
+        targetId: seller.id,
+        severity: 'WARN',
+        ipAddress: request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For'),
+        details: {
+          bank_name: reqBankNameTrim || seller.bank_name || null,
+          account_masked: bankMasked || null,
+          phone_changed: reqPhoneTrim.length > 0 && reqPhoneTrim !== String(seller.contact_phone || '').trim(),
+        },
+      });
     }
 
     await bumpCatalogEpoch(env.DB).catch(() => {});

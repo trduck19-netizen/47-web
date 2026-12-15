@@ -4566,6 +4566,62 @@ class AdminDataService {
     return list;
   }
 
+  public async fetchSecurityLogs(params?: {
+    severity?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<{
+    logs: SecurityLog[];
+    pagination: { page: number; limit: number; total: number; totalPages: number };
+  }> {
+    const page = Math.max(1, Number(params?.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(params?.limit) || 20));
+    const qs = new URLSearchParams();
+    qs.set('page', String(page));
+    qs.set('limit', String(limit));
+    if (params?.severity && params.severity !== 'ALL') {
+      qs.set('severity', String(params.severity).toUpperCase());
+    }
+    if (params?.search && params.search.trim()) {
+      qs.set('search', params.search.trim());
+    }
+
+    const res = await fetch(`/api/admin/security-logs?${qs.toString()}`, {
+      method: 'GET',
+      headers: this.getAuthHeaders(),
+    });
+    const json: any = await res.json().catch(() => ({}));
+    if (!res.ok || !json?.success) {
+      throw new Error(json?.message || json?.error || `HTTP ${res.status}`);
+    }
+
+    const rawList = Array.isArray(json.data) ? json.data : [];
+    const logs: SecurityLog[] = rawList.map((row: any) => ({
+      id: String(row.id || ''),
+      actorName: String(row.actor_name || row.actorName || 'system'),
+      actorEmail: String(row.actor_email || row.actorEmail || ''),
+      action: String(row.action || ''),
+      targetId: row.target_id ?? row.targetId ?? undefined,
+      targetUser: row.target_user ?? row.targetUser ?? undefined,
+      ipAddress: String(row.ip_address || row.ipAddress || ''),
+      severity: String(row.severity || 'INFO').toUpperCase() as SecurityLog['severity'],
+      details: row.details ?? null,
+      createdAt: String(row.created_at || row.createdAt || ''),
+    }));
+
+    const pg = json.pagination || {};
+    return {
+      logs,
+      pagination: {
+        page: Number(pg.page || page),
+        limit: Number(pg.limit || limit),
+        total: Number(pg.total ?? logs.length),
+        totalPages: Number(pg.total_pages ?? pg.totalPages ?? (logs.length > 0 ? 1 : 0)),
+      },
+    };
+  }
+
   // --- MODULE 13: GIVEAWAY CAMPAIGNS ---
   public deduplicatePoolCodes(codes: any[]): string[] {
     if (!Array.isArray(codes)) return [];

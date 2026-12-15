@@ -125,6 +125,9 @@ export function shouldSkipGeoRedirect(request: Request, url: URL): boolean {
     lowerPath.startsWith('/sitemap') ||
     lowerPath === '/sync-bridge' ||
     lowerPath.startsWith('/sync-bridge/') ||
+    lowerPath.startsWith('/.well-known/') ||
+    lowerPath === '/llms.txt' ||
+    lowerPath.endsWith('/llms.txt') ||
     lowerPath === '/robots.txt' ||
     lowerPath === '/manifest.json' ||
     lowerPath.startsWith('/game_icons/') ||
@@ -156,7 +159,7 @@ export function shouldSkipGeoRedirect(request: Request, url: URL): boolean {
   }
 
   const accept = (request.headers.get('Accept') || '').toLowerCase();
-  if (!accept.includes('text/html')) {
+  if (accept.includes('text/markdown') || !accept.includes('text/html')) {
     return true;
   }
 

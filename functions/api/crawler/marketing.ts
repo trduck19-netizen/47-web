@@ -19,6 +19,10 @@ import {
 import { getOrRefreshSnapshot } from '../../services/snapshotService';
 import { initializeVirtualLayer, processCurrentTimeSlot } from '../../services/virtualLayerService';
 import { getD1QuotaStatus, getPaginatedVirtualEventsD1 } from '../../services/d1_service';
+import {
+  buildLegacyPortalGoneResponse,
+  isLegacyGamePortalEnabled,
+} from '../../services/legacy_gate_service';
 
 export interface Env {
   DB?: D1Database;
@@ -209,6 +213,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
+    if (!isLegacyGamePortalEnabled(env as any)) {
+      return buildLegacyPortalGoneResponse(CORS_HEADERS);
+    }
+
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
     const clientIp = request.headers.get('CF-Connecting-IP') || 'unknown';
     const rateCheck = checkAuditorRateLimit(`${clientIp}_${token}`);
@@ -338,6 +346,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   -d '{"action": "get_virtual_analytics", "page": 1, "limit": 15}'`,
   };
 
+  if (!isLegacyGamePortalEnabled(env as any)) {
+    return buildLegacyPortalGoneResponse(CORS_HEADERS);
+  }
+
   return new Response(JSON.stringify(doc, null, 2), {
     headers: { ...CORS_HEADERS, 'Cache-Control': 'no-cache' },
   });
@@ -431,6 +443,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }),
       { status: 403, headers: CORS_HEADERS }
     );
+  }
+
+  if (!isLegacyGamePortalEnabled(env as any)) {
+    return buildLegacyPortalGoneResponse(CORS_HEADERS);
   }
 
   // 5. Action: get_metrics_snapshot

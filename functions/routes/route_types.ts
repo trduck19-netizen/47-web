@@ -28,6 +28,8 @@ export interface Env {
   D1_GUARD_CRON_SECRET?: string;
   CF_ACCOUNT_ID?: string;
   CF_ANALYTICS_API_TOKEN?: string;
+  ENABLE_LEGACY_GAME_PORTAL?: string;
+  MARKETPLACE_CODE_KEY?: string;
 }
 
 export interface WorkerEventContext {

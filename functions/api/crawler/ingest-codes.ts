@@ -11,6 +11,10 @@
  */
 
 import { getSettingD1, setSettingD1, getMultipleSettingsD1 } from '../../services/d1_service';
+import {
+  buildLegacyPortalGoneResponse,
+  isLegacyGamePortalEnabled,
+} from '../../services/legacy_gate_service';
 import { recordSoftDelete, isRecordTombstoned, getActiveTombstonesMap, filterOutTombstones } from '../../services/soft_delete_service';
 import { normalizeVietnamese, stripAccents, GAME_ACRONYM_MAP, invalidateGamesCatalogCache, isJunkCode, SQL_JUNK_CODE_CONDITION } from '../games';
 import { invalidateCatalogEdgeCache } from '../../services/cache_service';
@@ -796,7 +800,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     'get_virtual_analytics',
   ];
 
-  // Nếu người dùng yêu cầu action marketing đọc qua GET
+  if (!(action && allowedMarketingActions.includes(action)) && !isLegacyGamePortalEnabled(env as any)) {
+    return buildLegacyPortalGoneResponse(CORS_HEADERS);
+  }
+
+  // Nếu người dùng yêu cầu action marketing đọc qua GET (Auth BEFORE 410)
   if (action && allowedMarketingActions.includes(action)) {
     // 0. Nghiêm cấm query key
     const queryKey = urlObj.searchParams.get('api_key') || urlObj.searchParams.get('key');
@@ -838,6 +846,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           { status: 429, headers: CORS_HEADERS }
         );
       }
+    }
+
+    if (!isLegacyGamePortalEnabled(env as any)) {
+      return buildLegacyPortalGoneResponse(CORS_HEADERS);
     }
 
     if (action === 'get_metrics_snapshot') {
@@ -1075,7 +1087,7 @@ print(response.json())`,
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
-  // 1. Xác thực API Key
+  // 1. Xác thực API Key (Auth BEFORE feature gate per ISSUE-424)
   const auth = await authenticateRequest(request, env);
   if (!auth.authorized) {
     return new Response(
@@ -1086,6 +1098,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }),
       { status: auth.status || 401, headers: CORS_HEADERS }
     );
+  }
+
+  if (!isLegacyGamePortalEnabled(env as any)) {
+    return buildLegacyPortalGoneResponse(CORS_HEADERS);
   }
 
   if (!env.DB) {

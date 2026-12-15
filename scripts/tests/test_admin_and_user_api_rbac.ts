@@ -538,10 +538,16 @@ async function main() {
     );
     assert.equal(mkaOk.authorized, true);
 
-    // Granular isolation: FREE_CODES_FULL works on free-codes but blocked on utilities; UTILITIES_FULL vice versa
-    const fcOk = await freeCodesApi.onRequestGet({
+    // Granular isolation: FREE_CODES_FULL works on free-codes when legacy enabled, returns 410 when disabled; Auth/RBAC checked BEFORE 410 (ISSUE-424)
+    const legacyEnv = { ...env, ENABLE_LEGACY_GAME_PORTAL: 'true' };
+    const fcGoneWhenDisabled = await freeCodesApi.onRequestGet({
       request: new Request('https://admin-universal-mall.pages.dev/api/admin/free-codes', { headers: { 'X-Api-Key': kFreeCodes } }),
       env,
+    } as any);
+    assert.equal(fcGoneWhenDisabled.status, 410);
+    const fcOk = await freeCodesApi.onRequestGet({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/free-codes', { headers: { 'X-Api-Key': kFreeCodes } }),
+      env: legacyEnv,
     } as any);
     assert.equal(fcOk.status, 200);
     const fcOnUtil = await utilitiesApi.onRequestGet({
@@ -1391,9 +1397,19 @@ async function main() {
         headers: { 'X-User-AI-Key': superPersRaw },
       }),
       params: { slug: 'test-game', id: 'gcm_s60_1' },
-      env,
+      env: { ...env, ENABLE_LEGACY_GAME_PORTAL: 'true' },
     } as any);
     assert.equal(delOtherComment.status, 403, 'Personal User API key of SUPER_ADMIN must NOT delete another user comment');
+
+    const delCommentGone = await gameCommentIdApi.onRequestDelete({
+      request: new Request('https://universal-mall-shop.pages.dev/api/games/test-game/comments/gcm_s60_1', {
+        method: 'DELETE',
+        headers: { 'X-User-AI-Key': superPersRaw },
+      }),
+      params: { slug: 'test-game', id: 'gcm_s60_1' },
+      env,
+    } as any);
+    assert.equal(delCommentGone.status, 410);
 
     // P2 #11: Blocked device in user_ai_api_devices returns 403 DEVICE_BLOCKED
     sqlite
