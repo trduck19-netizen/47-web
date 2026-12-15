@@ -99,6 +99,8 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
     category_name: sp.category_name || sp.game_name || '',
     product_type: sp.product_type || 'digital',
     fulfillment_mode: sp.fulfillment_mode || (String(sp.product_type || '').toLowerCase() === 'physical' ? 'SHIPPING' : 'AUTO_VAULT'),
+    external_platform: sp.external_platform || null,
+    external_domain: sp.external_domain || null,
     delivery_type: sp.delivery_type || 'AUTO',
     current_price: Number(sp.price_core || 0),
     price_core: Number(sp.price_core || 0),

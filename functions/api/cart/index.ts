@@ -58,7 +58,7 @@ async function loadLiveProductsMap(
 
   const sellerProdsPromise = db
     .prepare(
-      `SELECT sp.id, sp.name, sp.cover_url, sp.status, sp.deleted_at,
+      `SELECT sp.id, sp.name, sp.cover_url, sp.status, sp.deleted_at, sp.fulfillment_mode,
               sp.seller_id AS real_seller_id, s.status AS real_seller_status
        FROM seller_products sp
        LEFT JOIN sellers s ON sp.seller_id = s.id AND s.deleted_at IS NULL
@@ -105,7 +105,8 @@ async function loadLiveProductsMap(
     if (!row?.id) continue;
     const status = String(row.status || '').trim().toUpperCase();
     const isDeleted = Boolean(row.deleted_at);
-    if (status !== 'APPROVED' || isDeleted || isDeletedTestProductTitle(row.name)) {
+    const isExternalLink = String(row.fulfillment_mode || '').trim().toUpperCase() === 'EXTERNAL_LINK';
+    if (status !== 'APPROVED' || isDeleted || isExternalLink || isDeletedTestProductTitle(row.name)) {
       liveMap.delete(String(row.id));
       continue;
     }

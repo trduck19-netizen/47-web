@@ -2,6 +2,7 @@ import { verifyAdminAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
 import { enqueueScamRiskJob, reassessCrossLinkedShopsForSeller } from '../../../../services/scam_risk_service';
 import { forfeitSellerSponsoredCampaigns } from '../../../../services/sponsored_slots_service';
+import { bumpCatalogEpoch } from '../../../../services/cache_service';
 
 interface Env {
   DB: D1Database;
@@ -114,6 +115,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         cross_linked_reassessed: riskCross?.cross_linked_count || 0,
       },
     });
+
+    await bumpCatalogEpoch(env.DB, 'admin_suspend_seller').catch(() => {});
 
     return new Response(
       JSON.stringify({

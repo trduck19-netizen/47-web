@@ -12,6 +12,7 @@ import {
   Tag,
   AlertCircle,
   Star,
+  ExternalLink,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import {
@@ -23,6 +24,7 @@ import {
 } from '../../config/sellerIndustries';
 import { useBrand } from '../../context/BrandContext';
 import { SellerProductGalleryUploader } from './SellerProductGalleryUploader';
+import { getExternalPlatformMeta, previewExternalUrlClient } from '../../utils/externalLinkClassifier';
 
 interface SellerProductEditorModalProps {
   isOpen: boolean;
@@ -36,7 +38,7 @@ interface SellerProductEditorModalProps {
   onSaved: (message: string, savedStatus?: string) => void;
 }
 
-type FulfillmentModeUi = 'SHIPPING' | 'AUTO_VAULT' | 'MANUAL_SERVICE' | 'WEBHOOK';
+type FulfillmentModeUi = 'SHIPPING' | 'AUTO_VAULT' | 'MANUAL_SERVICE' | 'WEBHOOK' | 'EXTERNAL_LINK';
 
 export function resolveDefaultFulfillmentModeForIndustry(defaultProductType?: string): FulfillmentModeUi {
   return defaultProductType === 'physical' ? 'SHIPPING' : 'MANUAL_SERVICE';
@@ -82,6 +84,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
   const [warrantyHours, setWarrantyHours] = useState<number>(24);
   const [lowStockThreshold, setLowStockThreshold] = useState<number>(2);
   const [webhookUrl, setWebhookUrl] = useState<string>('');
+  const [externalUrl, setExternalUrl] = useState<string>('');
   const [buyerNotePrompt, setBuyerNotePrompt] = useState<string>('');
   const [billingMode, setBillingMode] = useState<'ONE_TIME' | 'PREPAID_CYCLE' | 'POSTPAID_DAILY'>('ONE_TIME');
   const [billingIntervalHours, setBillingIntervalHours] = useState<string>('24');
@@ -131,14 +134,19 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       setDescription(p.description || '');
       setIsFeatured(Number(p.is_featured || 0) === 1);
 
+      const rawFMode = String(p.fulfillment_mode || '').toUpperCase();
+      const rawDMode = String(p.delivery_mode || '').toUpperCase();
+      const rawDType = String(p.delivery_type || '').toUpperCase();
       const resolvedMode: FulfillmentModeUi =
-        String(p.product_type).toLowerCase() === 'physical'
-          ? 'SHIPPING'
-          : String(p.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE' || p.delivery_type === 'MANUAL'
-            ? 'MANUAL_SERVICE'
-            : String(p.fulfillment_mode || '').toUpperCase() === 'WEBHOOK' || p.delivery_mode === 'WEBHOOK'
-              ? 'WEBHOOK'
-              : 'AUTO_VAULT';
+        rawFMode === 'EXTERNAL_LINK' || rawDMode === 'EXTERNAL_LINK' || rawDType === 'EXTERNAL'
+          ? 'EXTERNAL_LINK'
+          : String(p.product_type).toLowerCase() === 'physical'
+            ? 'SHIPPING'
+            : rawFMode === 'MANUAL_SERVICE' || rawDType === 'MANUAL'
+              ? 'MANUAL_SERVICE'
+              : rawFMode === 'WEBHOOK' || rawDMode === 'WEBHOOK'
+                ? 'WEBHOOK'
+                : 'AUTO_VAULT';
       setFulfillmentMode(resolvedMode);
 
       setWeightGrams(String(p.weight_grams || 500));
@@ -151,6 +159,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       setWarrantyHours(Number(p.warranty_hours || 24));
       setLowStockThreshold(Number(p.low_stock_threshold || 2));
       setWebhookUrl(p.webhook_url || '');
+      setExternalUrl(p.external_url || '');
       setBuyerNotePrompt(p.buyer_note_prompt || '');
       setBillingMode(
         p.billing_mode === 'PREPAID_CYCLE' || p.billing_mode === 'POSTPAID_DAILY' ? p.billing_mode : 'ONE_TIME'
@@ -191,6 +200,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       setWarrantyHours(24);
       setLowStockThreshold(2);
       setWebhookUrl('');
+      setExternalUrl('');
       setBuyerNotePrompt('');
       setBillingMode('ONE_TIME');
       setBillingIntervalHours('24');
@@ -278,6 +288,28 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       return;
     }
 
+    if (fulfillmentMode === 'EXTERNAL_LINK') {
+      const extCheck = previewExternalUrlClient(externalUrl);
+      if (!extCheck.valid) {
+        const errKey =
+          extCheck.errorCode === 'HTTPS_REQUIRED'
+            ? 'externalLink.errHttpsRequired'
+            : extCheck.errorCode === 'INVALID_PORT'
+              ? 'externalLink.errInvalidPort'
+              : extCheck.errorCode === 'USERINFO_FORBIDDEN'
+                ? 'externalLink.errUserinfoForbidden'
+                : extCheck.errorCode === 'RAW_IP_FORBIDDEN'
+                  ? 'externalLink.errRawIpForbidden'
+                  : extCheck.errorCode === 'OWN_PLATFORM_FORBIDDEN'
+                    ? 'externalLink.errOwnPlatformForbidden'
+                    : extCheck.errorCode === 'BLIND_SHORTENER'
+                      ? 'externalLink.errBlindShortener'
+                      : 'externalLink.errInvalidUrl';
+        setErrorMsg(t(errKey));
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
       const productType = fulfillmentMode === 'SHIPPING' ? 'physical' : 'digital';
@@ -319,6 +351,13 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
         payload.height_cm = Math.max(1, parseInt(heightCm, 10) || 10);
         payload.warehouse_address = warehouseAddress.trim();
         payload.cod_allowed = false;
+      } else if (fulfillmentMode === 'EXTERNAL_LINK') {
+        payload.stock_quantity = 0;
+        payload.delivery_type = 'EXTERNAL';
+        payload.delivery_mode = 'EXTERNAL_LINK';
+        payload.external_url = externalUrl.trim();
+        payload.resell_enabled = 0;
+        payload.billing_mode = 'ONE_TIME';
       } else if (fulfillmentMode === 'MANUAL_SERVICE') {
         payload.stock_quantity = Math.max(0, parseInt(stockQuantity, 10) || 0);
         payload.delivery_type = 'MANUAL';
@@ -542,7 +581,12 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-semibold mb-1">{t('sellerProductEditor.sellingPriceLabel')} *</label>
+                  <label className="block font-semibold mb-1">
+                    {fulfillmentMode === 'EXTERNAL_LINK'
+                      ? t('externalLink.referencePriceLabel')
+                      : t('sellerProductEditor.sellingPriceLabel')}{' '}
+                    *
+                  </label>
                   <input
                     type="number"
                     required
@@ -565,7 +609,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary"
                   />
                 </div>
-                {fulfillmentMode !== 'AUTO_VAULT' && (
+                {fulfillmentMode !== 'AUTO_VAULT' && fulfillmentMode !== 'EXTERNAL_LINK' && (
                   <div>
                     <label className="block font-semibold mb-1">{t('sellerProductEditor.stockQuantityLabel')} *</label>
                     <input
@@ -696,7 +740,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
             <div className="p-4 rounded-2xl bg-muted/25 border border-border space-y-3.5">
               <div className="font-bold text-foreground">{t('sellerProductEditor.fulfillmentSectionTitle')}</div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                 <button
                   type="button"
                   onClick={() => setFulfillmentMode('SHIPPING')}
@@ -743,6 +787,22 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                     <span>{t('sellerProductEditor.modeAutoTitle')}</span>
                   </div>
                   <p className="text-[11px] opacity-85 mt-1">{t('sellerProductEditor.modeAutoDesc')}</p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setFulfillmentMode('EXTERNAL_LINK')}
+                  className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                    fulfillmentMode === 'EXTERNAL_LINK'
+                      ? 'border-primary bg-primary/10 text-foreground'
+                      : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 font-extrabold text-xs">
+                    <ExternalLink className="w-4 h-4 text-primary shrink-0" />
+                    <span>{t('externalLink.modeExternalTitle')}</span>
+                  </div>
+                  <p className="text-[11px] opacity-85 mt-1">{t('externalLink.modeExternalDesc')}</p>
                 </button>
               </div>
 
@@ -904,9 +964,69 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                   )}
                 </div>
               )}
+              {fulfillmentMode === 'EXTERNAL_LINK' && (() => {
+                const preview = previewExternalUrlClient(externalUrl);
+                const platformLabel =
+                  getExternalPlatformMeta(preview.platform)?.label || t('externalLink.otherExternalLabel');
+                const previewErrKey =
+                  preview.errorCode === 'HTTPS_REQUIRED'
+                    ? 'externalLink.errHttpsRequired'
+                    : preview.errorCode === 'INVALID_PORT'
+                      ? 'externalLink.errInvalidPort'
+                      : preview.errorCode === 'USERINFO_FORBIDDEN'
+                        ? 'externalLink.errUserinfoForbidden'
+                        : preview.errorCode === 'RAW_IP_FORBIDDEN'
+                          ? 'externalLink.errRawIpForbidden'
+                          : preview.errorCode === 'OWN_PLATFORM_FORBIDDEN'
+                            ? 'externalLink.errOwnPlatformForbidden'
+                            : preview.errorCode === 'BLIND_SHORTENER'
+                              ? 'externalLink.errBlindShortener'
+                              : 'externalLink.errInvalidUrl';
+                return (
+                  <div className="space-y-2.5 pt-1">
+                    <div>
+                      <label className="block font-semibold mb-1">{t('externalLink.urlInputLabel')} *</label>
+                      <input
+                        type="url"
+                        required
+                        value={externalUrl}
+                        onChange={(e) => setExternalUrl(e.target.value)}
+                        placeholder="https://shopee.vn/..."
+                        className="w-full px-3 py-2 rounded-xl border border-border bg-background font-mono text-xs"
+                      />
+                    </div>
+                    {externalUrl.trim() ? (
+                      preview.valid ? (
+                        <div className="space-y-1.5">
+                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-bold text-[11px]">
+                            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              {t('externalLink.autoDetectedBadge', {
+                                platform: platformLabel,
+                                domain: preview.domain,
+                              })}
+                            </span>
+                          </div>
+                          {preview.platform === 'OTHER_EXTERNAL' && (
+                            <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
+                              {t('externalLink.otherExternalPendingNote')}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-destructive font-semibold">{t(previewErrKey)}</p>
+                      )
+                    ) : (
+                      <p className="text-[11px] text-muted-foreground">{t('externalLink.urlInputHelper')}</p>
+                    )}
+                    <p className="text-[11px] text-muted-foreground">{t('externalLink.resellLockedHint')}</p>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* 5. Daily / Cycle Billing (Direct SePay Required) */}
+            {fulfillmentMode !== 'EXTERNAL_LINK' && (
             <div className="p-4 rounded-2xl bg-muted/30 border border-border/80 space-y-3 text-xs">
               <div className="font-bold text-foreground uppercase tracking-wide flex items-center justify-between gap-2">
                 <span>{t('sellerBilling.editorBillingTitle')}</span>
@@ -985,6 +1105,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                 </>
               )}
             </div>
+            )}
           </div>
 
           {/* Sticky Dialog Footer */}

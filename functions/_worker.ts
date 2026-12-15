@@ -2679,7 +2679,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       const sellerGatewaysRes = await handleSellerGatewaysRoutes(routeCtx);
       if (sellerGatewaysRes) return sellerGatewaysRes;
 
-      // 21–25. Cart, User Addresses, Google OAuth, Search, User Wishlist
+      // 21–26. Cart, User Addresses, Google OAuth, Search, User Wishlist, Outbound Redirect
       const customerExpRes = await handleCustomerExperienceRoutes(routeCtx);
       if (customerExpRes) return customerExpRes;
 
@@ -3592,3 +3592,5 @@ async function fetchStaticGameIconAsset(
   }
   return null;
 }
+
+export { handleOutboundProductRedirect } from './api/out/[productId]';

@@ -257,6 +257,11 @@ export interface StoreProduct {
 
   // --- TRƯỜNG ĐA NGÀNH (UNIVERSAL E-COMMERCE EXTENSIONS) ---
   product_type?: 'physical' | 'digital'; // 'physical': hàng vật lý (giao hàng), 'digital': hàng số (giao mã/tài khoản)
+  fulfillment_mode?: string;
+  delivery_type?: string;
+  external_platform?: string | null;
+  external_domain?: string | null;
+  outbound_click_count?: number;
   industry?: string; // 'gaming' | 'fashion' | 'beauty' | 'tech' | 'services' | 'other'
   brand?: string; // Thương hiệu (Apple, Nike, Innisfree, Maybelline, Steam...)
   warranty_period?: string; // '12 tháng chính hãng', 'Đổi mới trong 7 ngày'

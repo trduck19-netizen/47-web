@@ -101,6 +101,26 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const spMeta = await env.DB
+      .prepare('SELECT fulfillment_mode, external_platform, external_domain FROM seller_products WHERE id = ? AND deleted_at IS NULL LIMIT 1')
+      .bind(productId)
+      .first<{ fulfillment_mode?: string; external_platform?: string; external_domain?: string }>()
+      .catch(() => null);
+    if (String(spMeta?.fulfillment_mode || '').toUpperCase() === 'EXTERNAL_LINK') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'EXTERNAL_LISTING_REDIRECT_ONLY',
+          error_code: 'EXTERNAL_LISTING_REDIRECT_ONLY',
+          message: 'Sản phẩm liên kết sàn ngoài không hỗ trợ thêm vào giỏ hàng nội sàn.',
+          external_platform: spMeta?.external_platform || null,
+          external_domain: spMeta?.external_domain || null,
+          outbound_path: `/api/out/${productId}`,
+        }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
+
     const rawQty = rawBody.quantity !== undefined ? Number(rawBody.quantity) : 1;
     if (!Number.isFinite(rawQty) || rawQty <= 0) {
       return new Response(

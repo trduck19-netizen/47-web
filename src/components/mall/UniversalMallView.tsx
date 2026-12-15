@@ -10,7 +10,7 @@ import {
   ShoppingBag, Package, User, Plus, 
   Layers, Clock, Send, Rocket,
   Calendar, Newspaper, Store, List, FileText, ArrowUpDown, 
-  Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap, Handshake, Gamepad2, KeyRound
+  Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap, Handshake, Gamepad2, KeyRound, ExternalLink
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import {
@@ -74,6 +74,17 @@ import {
 } from '../sponsored/ExternalSponsoredLeaveDialog';
 import { FeaturedStoresStrip } from '../sponsored/FeaturedStoresStrip';
 import { SponsoredSlotCard } from '../sponsored/SponsoredSlotCard';
+import {
+  EXTERNAL_PLATFORMS,
+  getExternalOutboundPath,
+  getExternalPlatformMeta,
+  isExternalLinkProduct,
+  type ExternalPlatformCode,
+} from '../../utils/externalLinkClassifier';
+import {
+  ExternalLinkConfirmDialog,
+  type ExternalLinkConfirmTarget,
+} from './ExternalLinkConfirmDialog';
 
 const MessagesCenterView = lazyWithRetry(() => import('../chat/MessagesCenterView'));
 const PeerMarketView = lazyWithRetry(() => import('../peer-market/PeerMarketView'));
@@ -379,6 +390,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   }, [language]);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [selectedProductType, setSelectedProductType] = useState<'all' | 'physical' | 'digital' | 'giftcode' | 'utility' | 'account' | 'giveaway'>('all');
+  const [selectedSourceFilter, setSelectedSourceFilter] = useState<'all' | 'internal' | ExternalPlatformCode>('all');
   const [mallSortBy, setMallSortBy] = useState<'popular' | 'newest' | 'sales' | 'price_asc' | 'price_desc'>('popular');
   const [onlyInstantDealsFilter, setOnlyInstantDealsFilter] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>(controlledStoreCategory || 'all');
@@ -388,6 +400,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     zones: { FLASH_SALE_TOP: [], CATEGORY_SEARCH_TOP: [], FEATURED_STORES_STRIP: [] },
   });
   const [externalLeaveTarget, setExternalLeaveTarget] = useState<ExternalSponsoredTarget | null>(null);
+  const [externalLinkConfirmTarget, setExternalLinkConfirmTarget] = useState<ExternalLinkConfirmTarget | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -697,7 +710,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   // Reset trang về 1 khi đổi tab sản phẩm
   useEffect(() => {
     setCurrentPage(1);
-  }, [selectedProductType]);
+  }, [selectedProductType, selectedSourceFilter]);
 
   // Shopping cart badge count
   const [cartCount, setCartCount] = useState<number>(() => {
@@ -963,6 +976,34 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
 
   const effectiveStoreBreadcrumbCount = storeFilteredCount !== null ? storeFilteredCount : groupedStoreProductsCount;
 
+  const mallSourceFilterChips = useMemo(() => {
+    let internalCount = 0;
+    const platformCounts = new Map<ExternalPlatformCode, number>();
+    for (const p of filteredStoreProducts) {
+      if (isExternalLinkProduct(p)) {
+        const code = (String((p as any).external_platform || 'OTHER_EXTERNAL').toUpperCase() as ExternalPlatformCode);
+        platformCounts.set(code, (platformCounts.get(code) || 0) + 1);
+      } else {
+        internalCount += 1;
+      }
+    }
+    const chips: Array<{ id: 'all' | 'internal' | ExternalPlatformCode; label: string; count: number }> = [
+      { id: 'all', label: t('externalLink.sourceFilterAll'), count: filteredStoreProducts.length },
+      { id: 'internal', label: t('externalLink.sourceFilterInternal'), count: internalCount },
+    ];
+    for (const meta of EXTERNAL_PLATFORMS) {
+      const cnt = platformCounts.get(meta.code) || 0;
+      if (cnt > 0) {
+        chips.push({ id: meta.code, label: meta.label, count: cnt });
+      }
+    }
+    const otherCnt = platformCounts.get('OTHER_EXTERNAL') || 0;
+    if (otherCnt > 0) {
+      chips.push({ id: 'OTHER_EXTERNAL', label: t('externalLink.otherExternalLabel'), count: otherCnt });
+    }
+    return { chips, hasExternal: Array.from(platformCounts.values()).some((c) => c > 0) };
+  }, [filteredStoreProducts, t]);
+
   // Bộ phân loại, sắp xếp Shopee và phân trang riêng cho Sàn Đa Ngành Universal Mall
   const currentMallProducts = useMemo(() => {
     let list = filteredStoreProducts;
@@ -970,6 +1011,15 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       list = list.filter((p) => p.product_type === 'physical');
     } else if (selectedProductType === 'digital') {
       list = list.filter((p) => p.product_type !== 'physical');
+    }
+    if (selectedSourceFilter === 'internal') {
+      list = list.filter((p) => !isExternalLinkProduct(p));
+    } else if (selectedSourceFilter !== 'all') {
+      list = list.filter(
+        (p) =>
+          isExternalLinkProduct(p) &&
+          String((p as any).external_platform || 'OTHER_EXTERNAL').toUpperCase() === selectedSourceFilter
+      );
     }
     if (onlyInstantDealsFilter) {
       list = list.filter((p) => p.product_type !== 'physical');
@@ -991,7 +1041,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       });
     }
     return sorted;
-  }, [filteredStoreProducts, selectedProductType, onlyInstantDealsFilter, mallSortBy, searchKeyword]);
+  }, [filteredStoreProducts, selectedProductType, selectedSourceFilter, onlyInstantDealsFilter, mallSortBy, searchKeyword]);
 
   const mallTotalPages = Math.max(1, Math.ceil(currentMallProducts.length / pageSize));
 
@@ -2549,6 +2599,31 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 </div>
               </div>
 
+              {/* Dải Chip lọc nhanh theo Nguồn / Sàn ngoài (tự ẩn sàn có 0 sản phẩm) */}
+              {mallSourceFilterChips.hasExternal && (
+                <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1">
+                  {mallSourceFilterChips.chips.map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => setSelectedSourceFilter(chip.id)}
+                      className={`flex-none px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap transition cursor-pointer inline-flex items-center gap-1 ${
+                        selectedSourceFilter === chip.id
+                          ? 'bg-[#ee4d2d] text-white border-[#ee4d2d] shadow-xs'
+                          : isShopeeDark
+                            ? 'bg-slate-800 text-slate-300 border-slate-700 hover:border-[#ee4d2d]/60'
+                            : 'bg-white text-slate-700 border-slate-200 hover:border-[#ee4d2d]/60'
+                      }`}
+                    >
+                      <span>{chip.label}</span>
+                      <span className={`text-[10px] px-1 rounded-full ${selectedSourceFilter === chip.id ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'}`}>
+                        {chip.count}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {/* THANH SẮP XẾP & LỌC NHANH PHONG CÁCH SHOPEE */}
               <div className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs ${isShopeeDark ? 'bg-slate-900/90 border-slate-800' : 'bg-[#ededed]/80 border-slate-200'}`}>
                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -2655,7 +2730,12 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                         )
                     )
                     .map((prod, shelfIdx) => {
-                    const isOutOfStock = (prod.stock_quantity ?? 0) <= 0;
+                    const isExternalProd = isExternalLinkProduct(prod);
+                    const extPlatformCode = String((prod as any).external_platform || 'OTHER_EXTERNAL').toUpperCase();
+                    const extDomain = String((prod as any).external_domain || '').trim();
+                    const extPlatformMeta = getExternalPlatformMeta(extPlatformCode);
+                    const extPlatformLabel = extPlatformMeta?.label || t('externalLink.otherExternalLabel');
+                    const isOutOfStock = isExternalProd ? false : (prod.stock_quantity ?? 0) <= 0;
                     const rawFirstPrice = prod.first_purchase_price ? Number(prod.first_purchase_price) : 0;
                     const hasFirstOffer = rawFirstPrice > 0 && rawFirstPrice < Number(prod.current_price || 0);
                     const firstPrice = hasFirstOffer ? rawFirstPrice : Number(prod.current_price || 0);
@@ -2665,7 +2745,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       ? Math.round(((displayOriginalPrice - displayCurrentPrice) / displayOriginalPrice) * 100)
                       : (prod.discount_percent || 0);
 
-                    const isPhysicalProd = prod.product_type === 'physical';
+                    const isPhysicalProd = !isExternalProd && prod.product_type === 'physical';
                     const totalSoldCount = Math.max(0, Number(prod.sold_count || 0) + Number(prod.virtual_sold_count || 0));
                     const shipLocation = (prod as any).warehouse_address || (prod as any).origin || t('shopeePhysical.warehouseDefault');
                     const shelfHolidayId = isHolidayPresetId((prod as any).seller_banner_preset)
@@ -2679,8 +2759,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       formatCurrency,
                       effectivePrice: hasFirstOffer ? firstPrice : prod.current_price,
                       effectiveOriginalPrice: displayOriginalPrice,
-                      effectiveStock: isOutOfStock ? 0 : Math.max(1, Number(prod.stock_quantity ?? 1)),
-                      hasMultiplePackages: Boolean(prod.variants && prod.variants.length > 1),
+                      effectiveStock: isExternalProd ? 1 : (isOutOfStock ? 0 : Math.max(1, Number(prod.stock_quantity ?? 1))),
+                      hasMultiplePackages: !isExternalProd && Boolean(prod.variants && prod.variants.length > 1),
                       buttonBehavior: 'add_to_cart',
                     });
 
@@ -2770,7 +2850,19 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                               {contentTranslationService.translateField('product', prod.id, 'name', prod.title, language)}
                             </div>
                             <div className="flex items-center gap-1 flex-wrap min-h-[18px]">
-                              {isPhysicalProd ? (
+                              {isExternalProd ? (
+                                <>
+                                  <span className={`text-[9px] border px-1 rounded-xs font-bold inline-flex items-center gap-0.5 ${extPlatformMeta?.badgeClass || 'border-emerald-600 text-emerald-700 dark:text-emerald-400'}`}>
+                                    <ExternalLink className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                                    <span>{extPlatformLabel}</span>
+                                  </span>
+                                  {extDomain && (
+                                    <span className="text-[9px] text-slate-500 dark:text-slate-400 font-mono truncate max-w-[110px]">
+                                      ↗ {extDomain}
+                                    </span>
+                                  )}
+                                </>
+                              ) : isPhysicalProd ? (
                                 <>
                                   <span className="text-[9px] border border-[#ee4d2d] text-[#ee4d2d] px-1 rounded-xs font-semibold">
                                     {t('shopeePhysical.cheapGuarantee')}
@@ -2801,27 +2893,61 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                               )}
                             </div>
 
-                            <button
-                              type="button"
-                              disabled={isOutOfStock}
-                              title={shelfPresented.actionLabel}
-                              aria-label={shelfPresented.actionLabel}
-                              onClick={isOutOfStock ? undefined : (e) => {
-                                e.stopPropagation();
-                                if (prod.variants && prod.variants.length > 1 && onSelectProduct) {
-                                  onSelectProduct(prod);
-                                } else {
-                                  handleAddProductToCart(prod, e);
-                                }
-                              }}
-                              className={`w-7 h-7 relative after:content-[''] after:absolute after:-inset-2 rounded-full flex items-center justify-center shrink-0 transition shadow-xs ${
-                                isOutOfStock
-                                  ? 'bg-slate-200 dark:bg-slate-700 text-slate-400 cursor-not-allowed'
-                                  : 'bg-[#ee4d2d]/10 hover:bg-[#ee4d2d] text-[#ee4d2d] hover:text-white cursor-pointer'
-                              }`}
-                            >
-                              <ShoppingCart className="w-3.5 h-3.5" />
-                            </button>
+                            {isExternalProd ? (
+                              extPlatformCode === 'OTHER_EXTERNAL' ? (
+                                <button
+                                  type="button"
+                                  title={t('externalLink.buyAtPlatform', { platform: extPlatformLabel })}
+                                  aria-label={t('externalLink.buyAtPlatform', { platform: extPlatformLabel })}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setExternalLinkConfirmTarget({
+                                      productId: prod.id,
+                                      title: prod.title,
+                                      domain: extDomain,
+                                      platform: extPlatformCode,
+                                    });
+                                  }}
+                                  className="h-7 px-2 relative after:content-[''] after:absolute after:-inset-2 rounded-full flex items-center justify-center gap-1 shrink-0 transition shadow-xs bg-[#ee4d2d]/10 hover:bg-[#ee4d2d] text-[#ee4d2d] hover:text-white text-[10px] font-bold cursor-pointer"
+                                >
+                                  <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                </button>
+                              ) : (
+                                <a
+                                  href={getExternalOutboundPath(prod.id)}
+                                  target="_blank"
+                                  rel="noopener noreferrer nofollow sponsored"
+                                  title={t('externalLink.buyAtPlatform', { platform: extPlatformLabel })}
+                                  aria-label={t('externalLink.buyAtPlatform', { platform: extPlatformLabel })}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="h-7 px-2 relative after:content-[''] after:absolute after:-inset-2 rounded-full flex items-center justify-center gap-1 shrink-0 transition shadow-xs bg-[#ee4d2d]/10 hover:bg-[#ee4d2d] text-[#ee4d2d] hover:text-white text-[10px] font-bold"
+                                >
+                                  <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                </a>
+                              )
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={isOutOfStock}
+                                title={shelfPresented.actionLabel}
+                                aria-label={shelfPresented.actionLabel}
+                                onClick={isOutOfStock ? undefined : (e) => {
+                                  e.stopPropagation();
+                                  if (prod.variants && prod.variants.length > 1 && onSelectProduct) {
+                                    onSelectProduct(prod);
+                                  } else {
+                                    handleAddProductToCart(prod, e);
+                                  }
+                                }}
+                                className={`w-7 h-7 relative after:content-[''] after:absolute after:-inset-2 rounded-full flex items-center justify-center shrink-0 transition shadow-xs ${
+                                  isOutOfStock
+                                    ? 'bg-slate-200 dark:bg-slate-700 text-slate-400 cursor-not-allowed'
+                                    : 'bg-[#ee4d2d]/10 hover:bg-[#ee4d2d] text-[#ee4d2d] hover:text-white cursor-pointer'
+                                }`}
+                              >
+                                <ShoppingCart className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
 
                           {/* Rating, Sold count & Location row (Shopee style) */}
@@ -4976,6 +5102,11 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       <ExternalSponsoredLeaveDialog
         target={externalLeaveTarget}
         onClose={() => setExternalLeaveTarget(null)}
+      />
+
+      <ExternalLinkConfirmDialog
+        target={externalLinkConfirmTarget}
+        onClose={() => setExternalLinkConfirmTarget(null)}
       />
 
       <MallGuaranteeModal

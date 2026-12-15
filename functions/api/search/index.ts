@@ -42,6 +42,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const category = url.searchParams.get('category') || undefined;
     const sellerId = url.searchParams.get('seller_id') || undefined;
     const productType = (url.searchParams.get('product_type') as any) || undefined;
+    const externalPlatform = url.searchParams.get('external_platform') || undefined;
     const minPrice = url.searchParams.get('min_price') ? Number(url.searchParams.get('min_price')) : undefined;
     const maxPrice = url.searchParams.get('max_price') ? Number(url.searchParams.get('max_price')) : undefined;
     const ratingParam = url.searchParams.get('rating') || url.searchParams.get('min_rating');
@@ -56,6 +57,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       category,
       sellerId,
       productType,
+      externalPlatform,
       minPrice,
       maxPrice,
       rating,

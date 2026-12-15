@@ -16,6 +16,7 @@ import {
   recordLayer1ProductPassForActiveShop,
   runDeterministicProductRules,
 } from '../../../services/gemini_ai_service';
+import { validateAndClassifyExternalUrl } from '../../../services/external_link_service';
 import fallbackGamesData from '../../../data/compact_games_fallback.json';
 import {
   getSellerIndustryById,
@@ -54,6 +55,10 @@ function enrichSellerProductRow(p: any) {
     variants: parseSafeJsonArray(p.variants_json),
     is_paused: Number(p.is_paused || 0) === 1 ? 1 : 0,
     is_featured: Number(p.is_featured || 0) === 1 ? 1 : 0,
+    external_url: p.external_url ?? null,
+    external_platform: p.external_platform ?? null,
+    external_domain: p.external_domain ?? null,
+    outbound_click_count: Number(p.outbound_click_count || 0),
   };
 }
 
@@ -222,26 +227,76 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     // Xác định loại sản phẩm & chế độ giao hàng
     const rawFulfillment = String(body.fulfillment_mode || '').toUpperCase().trim();
+    const rawDeliveryType = String(body.delivery_type || '').toUpperCase().trim();
+    const rawDeliveryMode = String(body.delivery_mode || '').toUpperCase().trim();
+    const isExternalLink =
+      rawFulfillment === 'EXTERNAL_LINK' ||
+      rawDeliveryType === 'EXTERNAL' ||
+      rawDeliveryMode === 'EXTERNAL_LINK';
+
     const rawProductType = String(body.product_type || '').toLowerCase().trim();
     const industryOpt = getSellerIndustryById(body.industry_id);
-    const productType: 'physical' | 'digital' =
-      rawProductType === 'physical' || rawFulfillment === 'SHIPPING'
+    const productType: 'physical' | 'digital' = isExternalLink
+      ? 'digital'
+      : rawProductType === 'physical' || rawFulfillment === 'SHIPPING'
         ? 'physical'
         : rawProductType === 'digital'
           ? 'digital'
           : industryOpt.defaultProductType;
 
-    const fulfillmentMode: 'SHIPPING' | 'AUTO_VAULT' | 'WEBHOOK' | 'MANUAL_SERVICE' =
-      productType === 'physical'
+    const fulfillmentMode: 'SHIPPING' | 'AUTO_VAULT' | 'WEBHOOK' | 'MANUAL_SERVICE' | 'EXTERNAL_LINK' = isExternalLink
+      ? 'EXTERNAL_LINK'
+      : productType === 'physical'
         ? 'SHIPPING'
-        : rawFulfillment === 'MANUAL_SERVICE' || String(body.delivery_type || '').toUpperCase() === 'MANUAL'
+        : rawFulfillment === 'MANUAL_SERVICE' || rawDeliveryType === 'MANUAL'
           ? 'MANUAL_SERVICE'
-          : rawFulfillment === 'WEBHOOK' || String(body.delivery_mode || '').toUpperCase() === 'WEBHOOK'
+          : rawFulfillment === 'WEBHOOK' || rawDeliveryMode === 'WEBHOOK'
             ? 'WEBHOOK'
             : 'AUTO_VAULT';
 
+    let externalUrlClean: string | null = null;
+    let externalPlatformClean: string | null = null;
+    let externalDomainClean: string | null = null;
+    if (fulfillmentMode === 'EXTERNAL_LINK') {
+      const sellerStatusUpper = String(sellerRow.status || '').toUpperCase().trim();
+      if (sellerStatusUpper === 'TRIAL' || sellerStatusUpper === 'DORMANT') {
+        const extCountRow = await env.DB
+          .prepare("SELECT COUNT(*) as c FROM seller_products WHERE seller_id = ? AND UPPER(COALESCE(fulfillment_mode, '')) = 'EXTERNAL_LINK' AND deleted_at IS NULL")
+          .bind(sellerRow.id)
+          .first<{ c: number }>();
+        if (Number(extCountRow?.c || 0) >= 5) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'EXTERNAL_LINK_TRIAL_LIMIT_REACHED',
+              error: 'Gian hàng dùng thử chỉ được đăng tối đa 5 sản phẩm liên kết sàn ngoài.',
+            }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
+      }
+      const extValidation = await validateAndClassifyExternalUrl({
+        rawUrl: String(body.external_url || ''),
+        db: env.DB,
+        env,
+        sellerId: sellerRow.id,
+        actorName: sellerRow.name,
+      });
+      if (!extValidation.ok) {
+        return new Response(
+          JSON.stringify({ success: false, code: extValidation.code, error: extValidation.error }),
+          { status: extValidation.status, headers: CORS_HEADERS }
+        );
+      }
+      externalUrlClean = extValidation.externalUrl;
+      externalPlatformClean = extValidation.externalPlatform;
+      externalDomainClean = extValidation.externalDomain;
+    }
+
     let stockQuantityParsed = 0;
-    if (body.stock_quantity !== undefined && body.stock_quantity !== null && body.stock_quantity !== '') {
+    if (fulfillmentMode === 'EXTERNAL_LINK') {
+      stockQuantityParsed = 0;
+    } else if (body.stock_quantity !== undefined && body.stock_quantity !== null && body.stock_quantity !== '') {
       const numStock = Number(body.stock_quantity);
       if (!Number.isFinite(numStock) || !Number.isInteger(numStock) || numStock < 0) {
         return new Response(
@@ -277,11 +332,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     } else {
       deliveryModeClean =
-        fulfillmentMode === 'WEBHOOK'
-          ? 'WEBHOOK'
-          : fulfillmentMode === 'MANUAL_SERVICE'
-            ? 'MANUAL'
-            : 'INVENTORY';
+        fulfillmentMode === 'EXTERNAL_LINK'
+          ? 'EXTERNAL_LINK'
+          : fulfillmentMode === 'WEBHOOK'
+            ? 'WEBHOOK'
+            : fulfillmentMode === 'MANUAL_SERVICE'
+              ? 'MANUAL'
+              : 'INVENTORY';
       if (deliveryModeClean === 'WEBHOOK') {
         webhookUrlClean = String(body.webhook_url || '').trim();
         if (!webhookUrlClean) {
@@ -361,6 +418,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       description: cleanDesc,
       priceCore,
       productType,
+      fulfillmentMode,
+      externalPlatform: externalPlatformClean,
     });
     const scamTextMatch = !preRuleOutcome.hardReject
       ? await checkProductTextAgainstScamReports({
@@ -387,11 +446,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       : scamTextMatch?.matched
         ? (scamTextMatch.rejectReasonCombined || 'Nội dung sản phẩm trùng tín hiệu cảnh báo lừa đảo.')
         : null;
+    const forcePendingExternal =
+      fulfillmentMode === 'EXTERNAL_LINK' &&
+      (externalPlatformClean === 'OTHER_EXTERNAL' || String(sellerRow.status || '').toUpperCase() !== 'ACTIVE');
     const initialStatus = layer1Rejected
       ? 'REJECTED'
-      : sellerRow.status === 'ACTIVE'
-        ? 'APPROVED'
-        : 'PENDING_REVIEW';
+      : forcePendingExternal
+        ? 'PENDING_REVIEW'
+        : sellerRow.status === 'ACTIVE'
+          ? 'APPROVED'
+          : 'PENDING_REVIEW';
 
     const billingCfg = await validateProductBillingConfig(env.DB, sellerRow.id, body, priceCore);
     if (!billingCfg.ok || !billingCfg.values) {
@@ -411,8 +475,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           delivery_type, low_stock_threshold, product_type, stock_quantity,
           weight_grams, warehouse_address,
           billing_mode, billing_interval_hours, billing_unit_price_core, billing_deposit_core, billing_grace_minutes,
+          resell_enabled, external_url, external_platform, external_domain, outbound_click_count,
           status, reject_reason, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
       .bind(
         prodId,
@@ -437,7 +502,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         body.original_price_core ? parseInt(body.original_price_core, 10) : null,
         body.warranty_type || `${warrantyHoursParsed}H`,
         warrantyHoursParsed,
-        fulfillmentMode === 'MANUAL_SERVICE' ? 'MANUAL' : 'AUTO',
+        fulfillmentMode === 'EXTERNAL_LINK' ? 'EXTERNAL' : fulfillmentMode === 'MANUAL_SERVICE' ? 'MANUAL' : 'AUTO',
         body.low_stock_threshold ? parseInt(body.low_stock_threshold, 10) : 2,
         productType,
         stockQuantityParsed,
@@ -448,6 +513,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         billingCfg.values.billing_unit_price_core,
         billingCfg.values.billing_deposit_core,
         billingCfg.values.billing_grace_minutes,
+        0,
+        externalUrlClean,
+        externalPlatformClean,
+        externalDomainClean,
+        0,
         initialStatus,
         initialRejectReason,
         nowIso,
@@ -544,6 +614,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         description: body.description ? String(body.description).trim() : null,
         priceCore,
         productType,
+        fulfillmentMode,
+        externalPlatform: externalPlatformClean,
       }).catch((e) => console.warn('[SellerProducts Rule Engine Log warning]', e?.message));
     } else if (scamTextMatch?.matched) {
       // Đã ghi ai_automation_logs trong checkProductTextAgainstScamReports
@@ -592,6 +664,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           specs: cleanSpecs,
           variants: cleanVariants,
           fulfillment_mode: fulfillmentMode,
+          delivery_type: fulfillmentMode === 'EXTERNAL_LINK' ? 'EXTERNAL' : fulfillmentMode === 'MANUAL_SERVICE' ? 'MANUAL' : 'AUTO',
+          delivery_mode: productType === 'digital' ? deliveryModeClean : undefined,
+          external_url: externalUrlClean,
+          external_platform: externalPlatformClean,
+          external_domain: externalDomainClean,
+          outbound_click_count: 0,
           product_type: productType,
           price_core: priceCore,
           stock_quantity: stockQuantityParsed,

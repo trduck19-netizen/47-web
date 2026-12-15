@@ -18,6 +18,7 @@ const IN_SCOPE_UI_FILES = [
   'src/components/FloatingAnnouncement.tsx',
   'src/components/MarketingNotificationToast.tsx',
   'src/components/mall/UniversalMallView.tsx',
+  'src/components/mall/ExternalLinkConfirmDialog.tsx',
   'src/components/seller/SellerCenterView.tsx',
   'src/admin/AdminApp.tsx',
   'src/admin/components/AdminSidebar.tsx',

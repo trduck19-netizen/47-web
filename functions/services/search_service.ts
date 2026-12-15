@@ -9,6 +9,7 @@ export interface SearchQueryParams {
   category?: string;
   sellerId?: string;
   productType?: 'digital' | 'physical';
+  externalPlatform?: string;
   minPrice?: number;
   maxPrice?: number;
   rating?: number;
@@ -35,6 +36,9 @@ export interface SearchResultItem {
   stock_quantity?: number;
   productType?: string;
   product_type?: string;
+  fulfillment_mode?: string;
+  external_platform?: string | null;
+  external_domain?: string | null;
   coverUrl?: string;
   cover_image_url?: string;
   game_icon_url?: string;
@@ -179,6 +183,9 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
             stock_quantity: stockQty,
             productType: pType,
             product_type: pType,
+            ...(r.fulfillment_mode ? { fulfillment_mode: String(r.fulfillment_mode) } : {}),
+            ...(r.external_platform !== undefined ? { external_platform: r.external_platform || null } : {}),
+            ...(r.external_domain !== undefined ? { external_domain: r.external_domain || null } : {}),
             coverUrl: cover,
             cover_image_url: cover || '',
             game_icon_url: r.game_icon_url || cover || '',
@@ -206,13 +213,17 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
 
         const stockExpr = `CASE WHEN EXISTS (SELECT 1 FROM inventory_codes ic WHERE ic.product_id = store_products.id) THEN (SELECT COUNT(*) FROM inventory_codes ic WHERE ic.product_id = store_products.id AND ic.status = 'AVAILABLE') ELSE COALESCE(stock_quantity, 0) END`;
 
-        const countRes = await db
-          .prepare(`SELECT COUNT(*) as total FROM store_products WHERE ${whereClause}${ratingWhere}`)
-          .bind(...queryBinds, ...ratingBinds)
-          .first<{ total: number }>();
+        const extPlatformFilter = String(params.externalPlatform || '').trim().toUpperCase();
+        const skipStoreProductsMirror = Boolean(extPlatformFilter);
+        const countRes = skipStoreProductsMirror
+          ? { total: 0 }
+          : await db
+              .prepare(`SELECT COUNT(*) as total FROM store_products WHERE ${whereClause}${ratingWhere}`)
+              .bind(...queryBinds, ...ratingBinds)
+              .first<{ total: number }>();
         totalProducts = countRes?.total || 0;
 
-        if (totalProducts > 0 || !rawQ) {
+        if (!skipStoreProductsMirror && (totalProducts > 0 || !rawQ)) {
           const listRes = await db
             .prepare(`
               SELECT id, title, game_slug, game_name, original_price,
@@ -254,7 +265,7 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
 
           const rows = listRes?.results || [];
           results.products = rows.map(mapStoreProductRow);
-        } else {
+        } else if (!skipStoreProductsMirror) {
           // Fallback tìm kiếm tiếng Việt không dấu (vd: "lien quan" khớp "Liên Quân Mobile")
           const baseWhere = baseConditions.join(' AND ');
           const candRes = await db
@@ -333,11 +344,21 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
             spConds.push('sp.seller_id = ?');
             spBinds.push(params.sellerId);
           }
-          const spRes = await db
-            .prepare(`
+          if (extPlatformFilter) {
+            if (extPlatformFilter === 'INTERNAL') {
+              spConds.push("UPPER(COALESCE(sp.fulfillment_mode, '')) != 'EXTERNAL_LINK'");
+            } else if (extPlatformFilter === 'EXTERNAL_LINK') {
+              spConds.push("UPPER(COALESCE(sp.fulfillment_mode, '')) = 'EXTERNAL_LINK'");
+            } else {
+              spConds.push("UPPER(COALESCE(sp.fulfillment_mode, '')) = 'EXTERNAL_LINK'");
+              spConds.push("UPPER(COALESCE(sp.external_platform, '')) = ?");
+              spBinds.push(extPlatformFilter);
+            }
+          }
+          const spSqlWithExt = `
               SELECT sp.id, sp.name AS title, sp.game_slug, COALESCE(sp.game_name, sp.category_name, '') AS game_name,
                      sp.description, sp.price_core, COALESCE(sp.original_price_core, sp.price_core) AS original_price,
-                     sp.product_type, sp.fulfillment_mode, sp.cover_url, sp.images_json,
+                     sp.product_type, sp.fulfillment_mode, sp.external_platform, sp.external_domain, sp.cover_url, sp.images_json,
                      sp.seller_id, s.name AS seller_name, s.status AS seller_status,
                      CASE
                        WHEN LOWER(COALESCE(sp.product_type, 'digital')) = 'physical' OR UPPER(COALESCE(sp.fulfillment_mode, '')) = 'MANUAL_SERVICE'
@@ -350,9 +371,18 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
               WHERE ${spConds.join(' AND ')}
               ORDER BY sp.created_at DESC
               LIMIT 200
-            `)
+            `;
+          const spRes = await db
+            .prepare(spSqlWithExt)
             .bind(...spBinds)
-            .all<any>();
+            .all<any>()
+            .catch(async () => {
+              if (extPlatformFilter) return { results: [] as any[] };
+              return await db
+                .prepare(spSqlWithExt.replace('sp.external_platform, sp.external_domain, ', ''))
+                .bind(...spBinds)
+                .all<any>();
+            });
 
           const existingIndexById = new Map<string, number>();
           results.products.forEach((p, idx) => existingIndexById.set(p.id, idx));
@@ -397,9 +427,13 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
 
           if (spToAppend.length > 0) {
             totalProducts += spToAppend.length;
-            const remaining = Math.max(0, limit - results.products.length);
-            if (remaining > 0) {
-              results.products.push(...spToAppend.slice(0, remaining));
+            if (skipStoreProductsMirror) {
+              results.products = spToAppend.slice(offset, offset + limit);
+            } else {
+              const remaining = Math.max(0, limit - results.products.length);
+              if (remaining > 0) {
+                results.products.push(...spToAppend.slice(0, remaining));
+              }
             }
           }
         } catch {
