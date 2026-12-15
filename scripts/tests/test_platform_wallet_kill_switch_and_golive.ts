@@ -420,6 +420,16 @@ async function main() {
 
   // ── T2: Core Checkout Blocked & Zero Fallback to CORE ──
   await step('T2: Wallet OFF blocks Core endpoints (503) & multi checkout rejects CORE/platform_voucher/no-gateway without CORE fallback', async () => {
+    // ISSUE-424: Unauthenticated requests to seller-orders/index & pay-core MUST return 401 before 503 even when Wallet is OFF
+    for (const fn of [sellerOrdersSingleApi.onRequestPost, payCoreApi.onRequestPost]) {
+      const unauthRes = await fn({
+        params: { id: 'spord_none' },
+        request: makeReq('https://universal-mall-shop.pages.dev/api/test', 'POST', undefined, { product_id: 'prod_qr' }),
+        env,
+      } as any);
+      assert.equal(unauthRes.status, 401, 'Unauthenticated request must return 401 before 503 PLATFORM_WALLET_DISABLED');
+    }
+
     for (const fn of [
       ordersCreateApi.onRequestPost,
       ordersCreateQrApi.onRequestPost,

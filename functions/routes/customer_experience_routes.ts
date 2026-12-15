@@ -275,12 +275,9 @@ export async function handleCommunityAndEngagementRoutes(routeCtx: WorkerRouteCo
     return methodNotAllowedText();
   }
 
-  // 17. Feature 1: Code Reports API (1-Tap Giftcode Error Reports)
+  // 17. Feature 1: Code Reports API (1-Tap Giftcode Error Reports — Auth 401 before 410 per ISSUE-424)
   if (pathname === '/api/code-reports') {
     if (method === 'OPTIONS') return await codeReportsApi.onRequestOptions(ctxAny);
-    if (!isLegacyGamePortalEnabled(routeCtx.env)) {
-      return buildLegacyPortalGoneResponse();
-    }
     if (method === 'POST') return await codeReportsApi.onRequestPost(ctxAny);
     return methodNotAllowedText();
   }

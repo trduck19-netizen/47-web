@@ -387,14 +387,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
-    if (walletGateRes) return walletGateRes;
-
-    await ensureMarketplaceSchema(env.DB);
-    await ensureCorePayAttemptsSchema(env.DB);
-    await checkAndExpireSellerOrdersD1(env.DB, orderId);
-
-    // 1. Xác thực người mua
+    // 1. ISSUE-424: Xác thực người mua (401) TRƯỚC công tắc Ví Sàn (503) & schema/expiry
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
       return new Response(
@@ -403,6 +396,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     const buyer = auth.member;
+
+    const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
+    if (walletGateRes) return walletGateRes;
+
+    await ensureMarketplaceSchema(env.DB);
+    await ensureCorePayAttemptsSchema(env.DB);
+    await checkAndExpireSellerOrdersD1(env.DB, orderId);
 
     // 1.5. Personal User API Pre-flight Payment Switch Check (block early if payment/auto_approve OFF)
     const prePayGuard = await enforceUserApiPaymentGuard(env.DB, auth, {

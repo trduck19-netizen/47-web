@@ -64,10 +64,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
-    if (walletGateRes) return walletGateRes;
-
-    await ensureMarketplaceSchema(env.DB);
+    // ISSUE-424: Auth (401) BEFORE feature gate (503) & schema writes
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
       return new Response(
@@ -75,6 +72,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: 401, headers: CORS_HEADERS }
       );
     }
+
+    const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
+    if (walletGateRes) return walletGateRes;
+
+    await ensureMarketplaceSchema(env.DB);
 
     const buyer = auth.member;
     const body = (await request.json().catch(() => ({}))) as any;

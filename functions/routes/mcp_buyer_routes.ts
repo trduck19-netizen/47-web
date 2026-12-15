@@ -38,6 +38,20 @@ export const BUYER_MCP_TOOLS: McpToolDefinition[] = [
     },
   },
   {
+    name: 'search_digital_goods',
+    description: 'Search approved digital and physical products from active marketplace stores (alias of search_products).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string' },
+        category: { type: 'string' },
+        seller_slug: { type: 'string' },
+        mcp_only: { type: 'boolean' },
+        limit: { type: 'integer', minimum: 1, maximum: 50 },
+      },
+    },
+  },
+  {
     name: 'get_product_detail',
     description: 'Retrieve full details, stock count, warranty, and seller trust info for a product.',
     inputSchema: {
@@ -49,8 +63,30 @@ export const BUYER_MCP_TOOLS: McpToolDefinition[] = [
     },
   },
   {
+    name: 'get_product_details',
+    description: 'Retrieve full details, live AUTO_VAULT stock count, warranty, and seller trust info for a product.',
+    inputSchema: {
+      type: 'object',
+      required: ['product_id'],
+      properties: {
+        product_id: { type: 'string' },
+      },
+    },
+  },
+  {
     name: 'get_store_info',
     description: 'Retrieve store profile, reputation score, trust tier, and MCP eligibility status.',
+    inputSchema: {
+      type: 'object',
+      required: ['seller_slug'],
+      properties: {
+        seller_slug: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'check_seller_trust',
+    description: 'Check store profile, reputation score, trust tier, and MCP eligibility status (alias of get_store_info).',
     inputSchema: {
       type: 'object',
       required: ['seller_slug'],
@@ -78,6 +114,17 @@ export const BUYER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'get_order_status',
     description: 'Check order payment and fulfillment status for the authenticated buyer.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        order_id: { type: 'string' },
+        order_code: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'get_vault_item',
+    description: 'Retrieve delivered vault item/code for a PAID/COMPLETED order owned by the authenticated buyer.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -150,8 +197,8 @@ export async function handleBuyerMcpRequest(routeCtx: WorkerRouteContext): Promi
     { name: 'universal-mall-buyer-mcp', version: '1.0.0' },
     BUYER_MCP_TOOLS,
     async (toolName, args) => {
-      // 1. search_products
-      if (toolName === 'search_products') {
+      // 1. search_products / search_digital_goods
+      if (toolName === 'search_products' || toolName === 'search_digital_goods') {
         const q = String(args.query || '').trim();
         const cat = String(args.category || '').trim();
         const sellerSlug = String(args.seller_slug || '').trim();
@@ -219,8 +266,8 @@ export async function handleBuyerMcpRequest(routeCtx: WorkerRouteContext): Promi
         };
       }
 
-      // 2. get_product_detail
-      if (toolName === 'get_product_detail') {
+      // 2. get_product_detail / get_product_details
+      if (toolName === 'get_product_detail' || toolName === 'get_product_details') {
         const productId = String(args.product_id || '').trim();
         if (!productId) return toolErr('MISSING_PRODUCT_ID', 'product_id is required');
         const row = await db
@@ -238,7 +285,25 @@ export async function handleBuyerMcpRequest(routeCtx: WorkerRouteContext): Promi
           .bind(productId)
           .first<any>();
         if (!row) return toolErr('PRODUCT_NOT_FOUND', 'Product not found');
-        const isExtDetail = String(row.fulfillment_mode || '').toUpperCase() === 'EXTERNAL_LINK';
+        const effectiveMode = String(row.fulfillment_mode || 'AUTO_VAULT').toUpperCase();
+        const isExtDetail = effectiveMode === 'EXTERNAL_LINK';
+        let liveStockQty = Number(row.stock_quantity || 0);
+        if (
+          !isExtDetail &&
+          effectiveMode === 'AUTO_VAULT' &&
+          String(row.product_type || 'digital').toLowerCase() !== 'physical'
+        ) {
+          const codeProdId =
+            Number(row.is_affiliate || 0) === 1 && row.origin_product_id
+              ? String(row.origin_product_id)
+              : String(row.id);
+          const cntRow = await db
+            .prepare("SELECT COUNT(*) AS cnt FROM seller_codes WHERE product_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL")
+            .bind(codeProdId)
+            .first<{ cnt?: number }>()
+            .catch(() => null);
+          liveStockQty = Number(cntRow?.cnt || 0);
+        }
         return {
           sandbox,
           product: {
@@ -259,7 +324,7 @@ export async function handleBuyerMcpRequest(routeCtx: WorkerRouteContext): Promi
               : {}),
             price_core: Number(row.price_core || 0),
             original_price_core: row.original_price_core ? Number(row.original_price_core) : null,
-            stock_quantity: Number(row.stock_quantity || 0),
+            stock_quantity: isExtDetail ? 0 : liveStockQty,
             warranty_type: row.warranty_type || '24H',
             warranty_hours: Number(row.warranty_hours || 24),
             status: row.status,
@@ -270,8 +335,8 @@ export async function handleBuyerMcpRequest(routeCtx: WorkerRouteContext): Promi
         };
       }
 
-      // 3. get_store_info
-      if (toolName === 'get_store_info') {
+      // 3. get_store_info / check_seller_trust
+      if (toolName === 'get_store_info' || toolName === 'check_seller_trust') {
         const slug = String(args.seller_slug || '').trim();
         if (!slug) return toolErr('MISSING_SELLER_SLUG', 'seller_slug is required');
         const store = await db
@@ -581,6 +646,53 @@ export async function handleBuyerMcpRequest(routeCtx: WorkerRouteContext): Promi
           .first<any>();
         if (!row) return toolErr('ORDER_NOT_FOUND', 'Order not found for this buyer');
         return { sandbox, order: row };
+      }
+
+      // 5b. get_vault_item (Delivered vault items/codes for authenticated buyer's PAID/COMPLETED order)
+      if (toolName === 'get_vault_item') {
+        const orderId = String(args.order_id || '').trim();
+        const orderCode = String(args.order_code || '').trim();
+        if (!orderId && !orderCode) return toolErr('MISSING_ORDER_REF', 'order_id or order_code is required');
+
+        if (sandbox) {
+          return {
+            sandbox: true,
+            order_id: orderId || null,
+            order_code: orderCode || 'SBX-VAULT-0001',
+            status: 'COMPLETED',
+            delivered_code: 'SBX-MOCK-VAULT-CODE-0001',
+            note: 'Sandbox simulation — no production vault code accessed.',
+          };
+        }
+
+        const ord = await db
+          .prepare(
+            `SELECT id, order_code, buyer_member_id, product_id, product_name,
+                    status, delivered_code, fulfillment_note, updated_at
+             FROM seller_orders
+             WHERE deleted_at IS NULL AND (${orderId ? 'id = ?' : 'order_code = ?'})
+             LIMIT 1`
+          )
+          .bind(orderId || orderCode)
+          .first<any>();
+        if (!ord) return toolErr('ORDER_NOT_FOUND', 'Order not found', { http_status: 404 });
+        if (String(ord.buyer_member_id || '') !== String(member.id)) {
+          return toolErr('FORBIDDEN_ORDER_ACCESS', 'Forbidden: You do not own this order', { http_status: 403 });
+        }
+        const stUpper = String(ord.status || '').toUpperCase();
+        if (!['PAID', 'COMPLETED', 'DELIVERED'].includes(stUpper)) {
+          return toolErr('ORDER_NOT_PAID', `Vault item unavailable while order status is ${ord.status}`, { http_status: 403 });
+        }
+        return {
+          sandbox: false,
+          order_id: ord.id,
+          order_code: ord.order_code,
+          product_id: ord.product_id,
+          product_name: ord.product_name,
+          status: ord.status,
+          delivered_code: ord.delivered_code || null,
+          fulfillment_note: ord.fulfillment_note || null,
+        };
       }
 
       // 6. report_order

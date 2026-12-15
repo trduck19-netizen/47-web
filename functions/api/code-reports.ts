@@ -30,10 +30,6 @@ export const onRequestOptions: PagesFunction = async () => {
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
-  if (!isLegacyGamePortalEnabled(env)) {
-    return buildLegacyPortalGoneResponse(CORS_HEADERS);
-  }
-
   try {
     if (!env.DB) {
       return new Response(
@@ -48,6 +44,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập để báo lỗi giftcode.' }),
         { status: 401, headers: CORS_HEADERS }
       );
+    }
+
+    if (!isLegacyGamePortalEnabled(env)) {
+      return buildLegacyPortalGoneResponse(CORS_HEADERS);
     }
 
     const member = auth.member;

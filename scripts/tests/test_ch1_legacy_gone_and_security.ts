@@ -94,7 +94,6 @@ async function main() {
     const legacyPaths: Array<[string, string]> = [
       ['/api/games', 'GET'],
       ['/api/codes/today', 'GET'],
-      ['/api/code-reports', 'POST'],
       ['/api/game-icon?slug=genshin-impact', 'GET'],
       ['/game_icons/genshin-impact.webp', 'GET'],
       ['/api/crawler/ingest-upcoming-games', 'GET'],
@@ -146,6 +145,7 @@ async function main() {
     // 2. ISSUE-424 Auth BEFORE Feature Gate (401 unauthed, 410 authed)
     const authBefore410Targets: Array<{ url: string; method: string; body?: string; adminAuth?: boolean }> = [
       { url: '/api/games/upload-icon', method: 'POST', body: JSON.stringify({ slug: 'test', imageUrl: 'https://cdn.example.com/a.png' }), adminAuth: true },
+      { url: '/api/code-reports', method: 'POST', body: JSON.stringify({ game_slug: 'test', code: 'CODE1' }), adminAuth: false },
       { url: '/api/games/test/comments', method: 'POST', body: JSON.stringify({ rating: 5, content: 'Nice' }), adminAuth: false },
       { url: '/api/games/test/comments/c1', method: 'PUT', body: JSON.stringify({ rating: 5, content: 'Edit' }), adminAuth: false },
       { url: '/api/admin/free-codes', method: 'GET', adminAuth: true },

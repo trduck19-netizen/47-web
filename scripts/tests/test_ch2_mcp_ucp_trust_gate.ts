@@ -514,6 +514,217 @@ async function main() {
       assert.equal(clearedExt.external_url, null);
       assert.equal(clearedExt.external_platform, null);
       assert.equal(clearedExt.external_domain, null);
+
+      // 6.6 F3 & F4 Regression: AUTO_VAULT live seller_codes count, get_vault_item, SPEC aliases, seller_dynamic_pricing, seller_affiliate_auto_resell, update OTHER_EXTERNAL -> PENDING_REVIEW & TRIAL max-5 limit
+      // Deliberately set stale stock_quantity = 999 on AUTO_VAULT product; get_product_details must return real seller_codes count (7)
+      sqlite.prepare("UPDATE seller_products SET stock_quantity = 999 WHERE id = '__TEST_VERIFY__prod2'").run();
+      const detailsLiveStockRes = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/buyer',
+        { 'X-User-AI-Key': buyerKeyUnlimited },
+        env,
+        {
+          jsonrpc: '2.0',
+          id: 166,
+          method: 'tools/call',
+          params: { name: 'get_product_details', arguments: { product_id: '__TEST_VERIFY__prod2' } },
+        }
+      );
+      const detailsLiveStockJson: any = await detailsLiveStockRes.json();
+      assert.equal(detailsLiveStockJson.result.structuredContent.product.stock_quantity, 7, 'get_product_details must report real seller_codes count');
+
+      const searchAliasRes = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/buyer',
+        { 'X-User-AI-Key': buyerKeyUnlimited },
+        env,
+        { jsonrpc: '2.0', id: 167, method: 'tools/call', params: { name: 'search_digital_goods', arguments: { query: 'Claude' } } }
+      );
+      assert.ok(((await searchAliasRes.json()) as any).result.structuredContent.count >= 1);
+
+      const trustAliasRes = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/buyer',
+        { 'X-User-AI-Key': buyerKeyUnlimited },
+        env,
+        { jsonrpc: '2.0', id: 168, method: 'tools/call', params: { name: 'check_seller_trust', arguments: { seller_slug: 'alpha-ai-store' } } }
+      );
+      assert.equal(((await trustAliasRes.json()) as any).result.structuredContent.store.slug, 'alpha-ai-store');
+
+      // get_vault_item checks: unpaid -> 403, cross-buyer -> 403, not-found -> 404, sandbox -> mock, paid own -> delivered_code
+      const pendingVaultRes = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/buyer',
+        { 'X-User-AI-Key': buyerKeyUnlimited },
+        env,
+        { jsonrpc: '2.0', id: 169, method: 'tools/call', params: { name: 'get_vault_item', arguments: { order_id: directJson.result.structuredContent.order_id } } }
+      );
+      const pendingVaultJson: any = await pendingVaultRes.json();
+      assert.equal(pendingVaultJson.result.isError, true);
+      assert.equal(pendingVaultJson.result.structuredContent.code, 'ORDER_NOT_PAID');
+
+      const crossVaultRes = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/buyer',
+        { 'X-User-AI-Key': buyerKeyUnlimited },
+        env,
+        { jsonrpc: '2.0', id: 170, method: 'tools/call', params: { name: 'get_vault_item', arguments: { order_id: '__TEST_VERIFY__hist_3' } } }
+      );
+      const crossVaultJson: any = await crossVaultRes.json();
+      assert.equal(crossVaultJson.result.isError, true);
+      assert.equal(crossVaultJson.result.structuredContent.code, 'FORBIDDEN_ORDER_ACCESS');
+
+      const missingVaultRes = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/buyer',
+        { 'X-User-AI-Key': buyerKeyUnlimited },
+        env,
+        { jsonrpc: '2.0', id: 171, method: 'tools/call', params: { name: 'get_vault_item', arguments: { order_id: 'does_not_exist' } } }
+      );
+      assert.equal(((await missingVaultRes.json()) as any).result.structuredContent.code, 'ORDER_NOT_FOUND');
+
+      const sbxVaultRes = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/buyer',
+        { 'X-User-AI-Key': buyerKeyUnlimited, 'X-Mall-Mode': 'sandbox' },
+        env,
+        { jsonrpc: '2.0', id: 172, method: 'tools/call', params: { name: 'get_vault_item', arguments: { order_id: '__TEST_VERIFY__hist_1' } } }
+      );
+      assert.equal(((await sbxVaultRes.json()) as any).result.structuredContent.sandbox, true);
+
+      sqlite.prepare("UPDATE seller_orders SET delivered_code = 'VAULT-CODE-XYZ-99' WHERE id = '__TEST_VERIFY__hist_1'").run();
+      const okVaultRes = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/buyer',
+        { 'X-User-AI-Key': buyerKeyUnlimited },
+        env,
+        { jsonrpc: '2.0', id: 173, method: 'tools/call', params: { name: 'get_vault_item', arguments: { order_id: '__TEST_VERIFY__hist_1' } } }
+      );
+      assert.equal(((await okVaultRes.json()) as any).result.structuredContent.delivered_code, 'VAULT-CODE-XYZ-99');
+
+      // Seller MCP: seller_sync_vault_codes, seller_affiliate_auto_resell, seller_dynamic_pricing
+      const syncVaultRes = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/seller',
+        { 'X-Store-Key': storeSk },
+        env,
+        {
+          jsonrpc: '2.0',
+          id: 174,
+          method: 'tools/call',
+          params: { name: 'seller_sync_vault_codes', arguments: { product_id: extProdId, codes: ['KEY-SYNC-01'] } },
+        }
+      );
+      assert.equal(((await syncVaultRes.json()) as any).result.structuredContent.inserted_count, 1);
+
+      const resellOkRes = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/seller',
+        { 'X-Store-Key': storeSk },
+        env,
+        {
+          jsonrpc: '2.0',
+          id: 175,
+          method: 'tools/call',
+          params: {
+            name: 'seller_affiliate_auto_resell',
+            arguments: {
+              product_id: extProdId,
+              resell_enabled: true,
+              resell_discount_pct: 10,
+              resell_commission_pct: 5,
+              resell_map_price: 90000,
+            },
+          },
+        }
+      );
+      assert.equal(((await resellOkRes.json()) as any).result.structuredContent.updated.resell_enabled, true);
+
+      const belowMapRes = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/seller',
+        { 'X-Store-Key': storeSk },
+        env,
+        {
+          jsonrpc: '2.0',
+          id: 176,
+          method: 'tools/call',
+          params: { name: 'seller_dynamic_pricing', arguments: { product_id: extProdId, price_core: 50000 } },
+        }
+      );
+      assert.equal(((await belowMapRes.json()) as any).result.structuredContent.code, 'PRICE_BELOW_MAP_FLOOR');
+
+      const priceOkRes = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/seller',
+        { 'X-Store-Key': storeSk },
+        env,
+        {
+          jsonrpc: '2.0',
+          id: 177,
+          method: 'tools/call',
+          params: { name: 'seller_dynamic_pricing', arguments: { product_id: extProdId, price_core: 110000 } },
+        }
+      );
+      assert.equal(((await priceOkRes.json()) as any).result.structuredContent.updated.price_core, 110000);
+
+      // F4: Update path converting to OTHER_EXTERNAL forces PENDING_REVIEW
+      const updateOtherExtRes = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/seller',
+        { 'X-Store-Key': storeSk },
+        env,
+        {
+          jsonrpc: '2.0',
+          id: 178,
+          method: 'tools/call',
+          params: {
+            name: 'update_product',
+            arguments: {
+              product_id: extProdId,
+              fulfillment_mode: 'EXTERNAL_LINK',
+              external_url: 'https://custom-store.example.com/item-99',
+            },
+          },
+        }
+      );
+      const updateOtherExtJson: any = await updateOtherExtRes.json();
+      assert.equal(updateOtherExtJson.result.structuredContent.updated.status, 'PENDING_REVIEW');
+      assert.equal(updateOtherExtJson.result.structuredContent.updated.external_platform, 'OTHER_EXTERNAL');
+
+      // Resell rejected on EXTERNAL_LINK
+      const resellExtRes = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/seller',
+        { 'X-Store-Key': storeSk },
+        env,
+        {
+          jsonrpc: '2.0',
+          id: 179,
+          method: 'tools/call',
+          params: { name: 'seller_affiliate_auto_resell', arguments: { product_id: extProdId, resell_enabled: true } },
+        }
+      );
+      assert.equal(((await resellExtRes.json()) as any).result.structuredContent.code, 'EXTERNAL_LINK_RESELL_FORBIDDEN');
+
+      // F4: TRIAL seller max 5 EXTERNAL_LINK limit on update_product
+      sqlite.prepare("UPDATE sellers SET status = 'TRIAL' WHERE id = '__TEST_VERIFY__sel2'").run();
+      for (let k = 1; k <= 4; k++) {
+        sqlite
+          .prepare(
+            `INSERT INTO seller_products (id, seller_id, game_slug, game_name, name, cover_url, price_core, warranty_type, warranty_hours, delivery_type, status, product_type, industry_id, fulfillment_mode, external_url, external_platform, external_domain)
+             VALUES (?, '__TEST_VERIFY__sel2', 'universal-digital', 'digital_service', ?, '/package-placeholder.svg', 50000, '24H', 24, 'EXTERNAL', 'PENDING_REVIEW', 'digital', 'digital_service', 'EXTERNAL_LINK', 'https://shopee.vn/p/1', 'SHOPEE', 'shopee.vn')`
+          )
+          .run(`__TEST_VERIFY__trial_ext_${k}`, `Trial Ext ${k}`);
+      }
+      const trialCapUpdateRes = await callMcp(
+        'https://universal-mall-shop.pages.dev/api/mcp/seller',
+        { 'X-Store-Key': storeSk },
+        env,
+        {
+          jsonrpc: '2.0',
+          id: 180,
+          method: 'tools/call',
+          params: {
+            name: 'update_product',
+            arguments: {
+              product_id: '__TEST_VERIFY__prod2',
+              fulfillment_mode: 'EXTERNAL_LINK',
+              external_url: 'https://shopee.vn/p/overflow',
+            },
+          },
+        }
+      );
+      const trialCapUpdateJson: any = await trialCapUpdateRes.json();
+      assert.equal(trialCapUpdateJson.result.isError, true);
+      assert.equal(trialCapUpdateJson.result.structuredContent.code, 'TRIAL_EXTERNAL_LINK_LIMIT_EXCEEDED');
+      sqlite.prepare("UPDATE sellers SET status = 'ACTIVE' WHERE id = '__TEST_VERIFY__sel2'").run();
     } finally {
       globalThis.fetch = origFetchCh2;
     }

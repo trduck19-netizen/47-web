@@ -100,6 +100,47 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
     },
   },
   {
+    name: 'seller_sync_vault_codes',
+    description: 'Encrypt and sync digital license codes into AUTO_VAULT stock for a store product (alias of push_vault_codes).',
+    inputSchema: {
+      type: 'object',
+      required: ['product_id', 'codes'],
+      properties: {
+        product_id: { type: 'string' },
+        codes: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 200 },
+      },
+    },
+  },
+  {
+    name: 'seller_dynamic_pricing',
+    description: 'Update product price_core (and optional original_price_core) respecting >= 1000 VND and MAP floor.',
+    inputSchema: {
+      type: 'object',
+      required: ['product_id', 'price_core'],
+      properties: {
+        product_id: { type: 'string' },
+        price_core: { type: 'number', minimum: 1000 },
+        original_price_core: { type: 'number', minimum: 1000 },
+      },
+    },
+  },
+  {
+    name: 'seller_affiliate_auto_resell',
+    description: 'Configure resell_enabled, discount, commission, and MAP price floor for an eligible product.',
+    inputSchema: {
+      type: 'object',
+      required: ['product_id', 'resell_enabled'],
+      properties: {
+        product_id: { type: 'string' },
+        resell_enabled: { type: 'boolean' },
+        resell_discount_pct: { type: 'number', minimum: 0, maximum: 100 },
+        resell_commission_pct: { type: 'number', minimum: 0, maximum: 100 },
+        resell_map_price: { type: 'number', minimum: 0 },
+        resell_min_price_vnd: { type: 'number', minimum: 0 },
+      },
+    },
+  },
+  {
     name: 'list_orders',
     description: 'List recent orders for the authenticated seller store.',
     inputSchema: {
@@ -204,7 +245,18 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
       if (scope === 'READ_ONLY' && !readOnlyTools.has(toolName)) {
         return toolErr('SCOPE_READ_ONLY', 'Store API key with READ_ONLY scope cannot execute mutating tools');
       }
-      if (scope === 'ORDERS' && ['create_product', 'update_product', 'seller_upsert_product', 'push_vault_codes'].includes(toolName)) {
+      if (
+        scope === 'ORDERS' &&
+        [
+          'create_product',
+          'update_product',
+          'seller_upsert_product',
+          'push_vault_codes',
+          'seller_sync_vault_codes',
+          'seller_dynamic_pricing',
+          'seller_affiliate_auto_resell',
+        ].includes(toolName)
+      ) {
         return toolErr('SCOPE_ORDERS_ONLY', 'ORDERS scoped key cannot mutate products or vault codes');
       }
       if ((scope === 'PRODUCTS' || scope === 'CODES') && toolName === 'fulfill_manual_order') {
@@ -307,7 +359,7 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
               .bind(seller.id)
               .first<{ c: number }>();
             if (Number(extCountRow?.c || 0) >= 5) {
-              return toolErr('EXTERNAL_LINK_TRIAL_LIMIT_REACHED', 'Trial shops are limited to 5 EXTERNAL_LINK listings', { http_status: 400 });
+              return toolErr('TRIAL_EXTERNAL_LINK_LIMIT_EXCEEDED', 'Trial shops are limited to 5 EXTERNAL_LINK listings', { http_status: 400 });
             }
           }
           const extCheck = await validateAndClassifyExternalUrl({
@@ -437,7 +489,7 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
         const productId = String(args.product_id || '').trim();
         if (!productId) return toolErr('MISSING_PRODUCT_ID', 'product_id is required');
         const existing = await db
-          .prepare('SELECT id, seller_id, name, price_core, is_paused, description, product_type, fulfillment_mode, delivery_type, external_url, external_platform, external_domain, warranty_hours FROM seller_products WHERE id = ? AND seller_id = ? AND deleted_at IS NULL LIMIT 1')
+          .prepare('SELECT id, seller_id, name, price_core, is_paused, description, status, product_type, fulfillment_mode, delivery_type, external_url, external_platform, external_domain, warranty_hours FROM seller_products WHERE id = ? AND seller_id = ? AND deleted_at IS NULL LIMIT 1')
           .bind(productId, seller.id)
           .first<any>();
         if (!existing) return toolErr('PRODUCT_NOT_FOUND', 'Product not found in this store');
@@ -449,6 +501,7 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
 
         if (!nextName || nextPrice < 1000) return toolErr('INVALID_PRODUCT', 'Invalid name or price_core (< 1000)');
 
+        const sellerStatusUpper = String(seller.status || '').toUpperCase().trim();
         const existingMode = String(existing.fulfillment_mode || 'AUTO_VAULT').toUpperCase();
         const reqMode = args.fulfillment_mode !== undefined ? String(args.fulfillment_mode).trim().toUpperCase() : existingMode;
         const nextMode =
@@ -463,10 +516,22 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
         let nextExtUrl: string | null = existing.external_url || null;
         let nextExtPlatform: string | null = existing.external_platform || null;
         let nextExtDomain: string | null = existing.external_domain || null;
-        let nextDeliveryType =
+        let nextStatus = String(existing.status || 'PENDING_REVIEW');
+        const nextDeliveryType =
           nextMode === 'EXTERNAL_LINK' ? 'EXTERNAL' : nextMode === 'MANUAL_SERVICE' ? 'MANUAL' : 'AUTO';
 
         if (nextMode === 'EXTERNAL_LINK') {
+          if (existingMode !== 'EXTERNAL_LINK' && (sellerStatusUpper === 'TRIAL' || sellerStatusUpper === 'DORMANT')) {
+            const extCountRow = await db
+              .prepare(
+                "SELECT COUNT(*) as c FROM seller_products WHERE seller_id = ? AND UPPER(COALESCE(fulfillment_mode, '')) = 'EXTERNAL_LINK' AND id != ? AND deleted_at IS NULL"
+              )
+              .bind(seller.id, productId)
+              .first<{ c: number }>();
+            if (Number(extCountRow?.c || 0) >= 5) {
+              return toolErr('TRIAL_EXTERNAL_LINK_LIMIT_EXCEEDED', 'Trial shops are limited to 5 EXTERNAL_LINK listings', { http_status: 400 });
+            }
+          }
           const rawUrl = args.external_url !== undefined ? String(args.external_url || '') : String(existing.external_url || '');
           const extCheck = await validateAndClassifyExternalUrl({
             rawUrl,
@@ -481,6 +546,9 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
           nextExtUrl = extCheck.externalUrl;
           nextExtPlatform = extCheck.externalPlatform;
           nextExtDomain = extCheck.externalDomain;
+          if (nextExtPlatform === 'OTHER_EXTERNAL' || (sellerStatusUpper !== 'ACTIVE' && sellerStatusUpper !== 'APPROVED')) {
+            nextStatus = 'PENDING_REVIEW';
+          }
         } else {
           nextExtUrl = null;
           nextExtPlatform = null;
@@ -495,6 +563,7 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
               name: nextName,
               price_core: nextPrice,
               is_paused: nextPaused === 1,
+              status: nextStatus,
               fulfillment_mode: nextMode,
               external_platform: nextExtPlatform,
               external_domain: nextExtDomain,
@@ -510,7 +579,7 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
         await db
           .prepare(
             `UPDATE seller_products
-             SET name = ?, price_core = ?, is_paused = ?, description = ?,
+             SET name = ?, price_core = ?, is_paused = ?, description = ?, status = ?,
                  fulfillment_mode = ?, delivery_type = ?,
                  external_url = ?, external_platform = ?, external_domain = ?${extResellSql}${rfqSetSql},
                  updated_at = datetime('now')
@@ -521,6 +590,7 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
             nextPrice,
             nextPaused,
             nextDesc,
+            nextStatus,
             nextMode,
             nextDeliveryType,
             nextExtUrl,
@@ -556,6 +626,7 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
             name: nextName,
             price_core: nextPrice,
             is_paused: nextPaused === 1,
+            status: nextStatus,
             fulfillment_mode: nextMode,
             delivery_type: nextDeliveryType,
             external_platform: nextExtPlatform,
@@ -564,7 +635,100 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
         };
       }
 
-      if (toolName === 'push_vault_codes') {
+      if (toolName === 'seller_dynamic_pricing') {
+        const productId = String(args.product_id || '').trim();
+        const nextPrice = Math.round(Number(args.price_core || 0));
+        if (!productId || !Number.isFinite(nextPrice) || nextPrice < 1000) {
+          return toolErr('INVALID_PRICE', 'product_id and price_core >= 1000 are required');
+        }
+        const existing = await db
+          .prepare('SELECT id, seller_id, price_core, original_price_core, is_affiliate, resell_map_price FROM seller_products WHERE id = ? AND seller_id = ? AND deleted_at IS NULL LIMIT 1')
+          .bind(productId, seller.id)
+          .first<any>();
+        if (!existing) return toolErr('PRODUCT_NOT_FOUND', 'Product not found in this store');
+        if (Number(existing.is_affiliate || 0) === 1) {
+          return toolErr('AFFILIATE_PRICE_LOCKED', 'Cannot override pricing on a resold affiliate product');
+        }
+        const mapFloor = Math.max(0, Math.round(Number(existing.resell_map_price || 0)));
+        if (mapFloor > 0 && nextPrice < mapFloor) {
+          return toolErr('PRICE_BELOW_MAP_FLOOR', `price_core ${nextPrice} is below configured MAP floor ${mapFloor}`);
+        }
+        const nextOriginalPrice =
+          args.original_price_core !== undefined
+            ? Math.max(nextPrice, Math.round(Number(args.original_price_core)))
+            : existing.original_price_core;
+        if (sandbox) {
+          return {
+            sandbox: true,
+            updated: { id: productId, price_core: nextPrice, original_price_core: nextOriginalPrice },
+          };
+        }
+        await db
+          .prepare(`UPDATE seller_products SET price_core = ?, original_price_core = ?, updated_at = datetime('now') WHERE id = ? AND seller_id = ?`)
+          .bind(nextPrice, nextOriginalPrice ?? null, productId, seller.id)
+          .run();
+        await bumpCatalogEpoch(db, '/api/mcp/seller:seller_dynamic_pricing').catch(() => {});
+        return {
+          sandbox: false,
+          updated: { id: productId, price_core: nextPrice, original_price_core: nextOriginalPrice ?? null },
+        };
+      }
+
+      if (toolName === 'seller_affiliate_auto_resell') {
+        const productId = String(args.product_id || '').trim();
+        if (!productId) return toolErr('MISSING_PRODUCT_ID', 'product_id is required');
+        const existing = await db
+          .prepare('SELECT id, seller_id, fulfillment_mode, is_affiliate, resell_discount_pct, resell_commission_pct, resell_map_price FROM seller_products WHERE id = ? AND seller_id = ? AND deleted_at IS NULL LIMIT 1')
+          .bind(productId, seller.id)
+          .first<any>();
+        if (!existing) return toolErr('PRODUCT_NOT_FOUND', 'Product not found in this store');
+        if (String(existing.fulfillment_mode || '').toUpperCase() === 'EXTERNAL_LINK') {
+          return toolErr('EXTERNAL_LINK_RESELL_FORBIDDEN', 'EXTERNAL_LINK products cannot be enabled for affiliate resell', { http_status: 400 });
+        }
+        if (Number(existing.is_affiliate || 0) === 1) {
+          return toolErr('MULTI_TIER_RESELL_FORBIDDEN', 'Cannot enable multi-tier resell on an affiliate listing', { http_status: 400 });
+        }
+        const resellEnabled = args.resell_enabled ? 1 : 0;
+        const discountPct = Math.max(0, Math.min(100, Number(args.resell_discount_pct ?? existing.resell_discount_pct ?? 0) || 0));
+        const commissionPct = Math.max(0, Math.min(100, Number(args.resell_commission_pct ?? existing.resell_commission_pct ?? 0) || 0));
+        const mapPrice = Math.max(
+          0,
+          Math.round(Number(args.resell_map_price ?? args.resell_min_price_vnd ?? existing.resell_map_price ?? 0) || 0)
+        );
+        if (sandbox) {
+          return {
+            sandbox: true,
+            updated: {
+              id: productId,
+              resell_enabled: resellEnabled === 1,
+              resell_discount_pct: discountPct,
+              resell_commission_pct: commissionPct,
+              resell_map_price: mapPrice,
+            },
+          };
+        }
+        await db
+          .prepare(
+            `UPDATE seller_products
+             SET resell_enabled = ?, resell_discount_pct = ?, resell_commission_pct = ?, resell_map_price = ?, updated_at = datetime('now')
+             WHERE id = ? AND seller_id = ?`
+          )
+          .bind(resellEnabled, discountPct, commissionPct, mapPrice, productId, seller.id)
+          .run();
+        await bumpCatalogEpoch(db, '/api/mcp/seller:seller_affiliate_auto_resell').catch(() => {});
+        return {
+          sandbox: false,
+          updated: {
+            id: productId,
+            resell_enabled: resellEnabled === 1,
+            resell_discount_pct: discountPct,
+            resell_commission_pct: commissionPct,
+            resell_map_price: mapPrice,
+          },
+        };
+      }
+
+      if (toolName === 'push_vault_codes' || toolName === 'seller_sync_vault_codes') {
         const productId = String(args.product_id || '').trim();
         const rawList = Array.isArray(args.codes) ? args.codes : [];
         if (!productId || rawList.length === 0) {
