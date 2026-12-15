@@ -580,13 +580,13 @@ async function main() {
     // UniversalMallView maps Lucide fallback icon identifiers (Cpu/KeyRound/Ticket) to crisp emojis
     assert.ok(mallViewSrc.includes('CATEGORY_EMOJI_FALLBACK') && mallViewSrc.includes('resolveCategoryEmoji'));
 
-    // First 5 seller industries are digital
-    assert.equal(SELLER_INDUSTRY_OPTIONS.length, 11);
+    // First 6 seller industries are digital (Chặng 3 added agent_consumables)
+    assert.equal(SELLER_INDUSTRY_OPTIONS.length, 12);
     assert.deepEqual(
-      SELLER_INDUSTRY_OPTIONS.slice(0, 5).map((i) => i.id),
-      ['software_ai', 'accounts_keys', 'voucher_ticket', 'digital_service', 'entertainment']
+      SELLER_INDUSTRY_OPTIONS.slice(0, 6).map((i) => i.id),
+      ['software_ai', 'agent_consumables', 'accounts_keys', 'voucher_ticket', 'digital_service', 'entertainment']
     );
-    for (const ind of SELLER_INDUSTRY_OPTIONS.slice(0, 5)) {
+    for (const ind of SELLER_INDUSTRY_OPTIONS.slice(0, 6)) {
       assert.equal(ind.defaultProductType, 'digital', `${ind.id} defaults to digital`);
     }
   });
