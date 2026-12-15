@@ -1,0 +1,14 @@
+=== Read-Only Load Test Report (2026-12-15T12:23:30.537Z) ===
+Target: https://universal-mall-shop.pages.dev | Concurrency: 30 | Requests: 150 | Elapsed: 3846.6 ms | Throughput: 39 req/s
+Statuses: {"200":100,"304":50} | 5xx: 0 | Network Errors: 0
+Latency Overall (ms): p50=211.6, p95=1303.3, p99=2455.6, max=2458.1
+Warmup ETags: syncLite=true, homepageSections=true
+Scenarios:
+  - GET /api/games?limit=5: n=25, statuses={"200":25}, p50=311.1ms, p95=1272.5ms, p99=2455.6ms, avgBytes=9923, cfCache={"HIT":24}
+  - GET /api/metrics/synced: n=25, statuses={"200":25}, p50=321.1ms, p95=1313.7ms, p99=2442.8ms, avgBytes=5034, cfCache={"HIT":24}
+  - GET /api/homepage-sections: n=25, statuses={"200":25}, p50=92.5ms, p95=1017.5ms, p99=1237.9ms, avgBytes=20208, cfCache={"HIT":25}
+  - GET /api/sync-lite: n=25, statuses={"200":25}, p50=117.1ms, p95=1449.6ms, p99=2168.4ms, avgBytes=252260, cfCache={"HIT":25}
+  - GET /api/sync-lite (304): n=25, statuses={"304":25}, p50=83.2ms, p95=1391ms, p99=2458.1ms, avgBytes=0, cfCache={}
+  - GET /api/homepage-sections (304): n=25, statuses={"304":25}, p50=79ms, p95=949.4ms, p99=1303.3ms, avgBytes=0, cfCache={}
+
+JSON_SUMMARY={"startedAt":"2026-12-15T12:23:30.537Z","baseUrl":"https://universal-mall-shop.pages.dev","mode":"READ_ONLY_GET","concurrency":30,"totalRequests":150,"totalElapsedMs":3846.6,"rps":39,"statusCounts":{"200":100,"304":50},"server5xxCount":0,"networkErrorCount":0,"latencyMs":{"p50":211.6,"p95":1303.3,"p99":2455.6,"max":2458.1},"warmupEtags":{"syncLite":true,"homepageSections":true},"scenarios":[{"name":"GET /api/games?limit=5","count":25,"statuses":{"200":25},"p50Ms":311.1,"p95Ms":1272.5,"p99Ms":2455.6,"maxMs":2455.6,"avgBytes":9923,"singleFlight":{},"cfCache":{"HIT":24}},{"name":"GET /api/metrics/synced","count":25,"statuses":{"200":25},"p50Ms":321.1,"p95Ms":1313.7,"p99Ms":2442.8,"maxMs":2442.8,"avgBytes":5034,"singleFlight":{},"cfCache":{"HIT":24}},{"name":"GET /api/homepage-sections","count":25,"statuses":{"200":25},"p50Ms":92.5,"p95Ms":1017.5,"p99Ms":1237.9,"maxMs":1237.9,"avgBytes":20208,"singleFlight":{"LEADER":25},"cfCache":{"HIT":25}},{"name":"GET /api/sync-lite","count":25,"statuses":{"200":25},"p50Ms":117.1,"p95Ms":1449.6,"p99Ms":2168.4,"maxMs":2168.4,"avgBytes":252260,"singleFlight":{"LEADER":21},"cfCache":{"HIT":25}},{"name":"GET /api/sync-lite (304)","count":25,"statuses":{"304":25},"p50Ms":83.2,"p95Ms":1391,"p99Ms":2458.1,"maxMs":2458.1,"avgBytes":0,"singleFlight":{},"cfCache":{}},{"name":"GET /api/homepage-sections (304)","count":25,"statuses":{"304":25},"p50Ms":79,"p95Ms":949.4,"p99Ms":1303.3,"maxMs":1303.3,"avgBytes":0,"singleFlight":{},"cfCache":{}}],"passed":true}

@@ -1,48 +1,48 @@
 {
-  "sha": "3f8133c0",
-  "fullSha": "3f8133c0287b49fe600af3e1bbbee3811ad63cb5",
+  "sha": "369d7524",
+  "fullSha": "369d7524cf3dfbe0a827f5e85b65078de211a2a2",
   "dirtyFiles": 0,
   "cleanWorktree": true,
   "publicEnvKeys": [
     "VITE_TURNSTILE_SITE_KEY"
   ],
-  "buildTime": "2026-12-12T20:02:33.206Z",
+  "buildTime": "2026-12-15T12:15:50.552Z",
   "totalGates": 10,
   "executedGatesCount": 10,
   "passedGatesCount": 10,
   "failedGatesCount": 0,
   "skippedGatesCount": 0,
-  "totalTestSuites": 82,
-  "executedSuitesCount": 82,
-  "startedAt": "2026-12-12T20:02:33.204Z",
-  "finishedAt": "2026-12-12T20:07:56.620Z",
-  "timestamp": "2026-12-12T20:07:56.620Z",
+  "totalTestSuites": 83,
+  "executedSuitesCount": 83,
+  "startedAt": "2026-12-15T12:15:50.550Z",
+  "finishedAt": "2026-12-15T12:20:41.908Z",
+  "timestamp": "2026-12-15T12:20:41.908Z",
   "canonicalLeanMetrics": {
     "unit": "KiB/MiB (1024-byte disk fs.statSync)",
-    "adminAppChunk": "AdminApp-DUZyIdZ7.js",
+    "adminAppChunk": "AdminApp-B7k7L19g.js",
     "adminAppBytes": 263293,
     "adminAppKiB": 257.12,
-    "adminAppSha256": "25ccfe1d38d4093f3405c69d3e04f26b8b08c5de18e6f84bb1711c0fc5b4ae4b",
-    "workerBytes": 8358258,
-    "workerMiB": 7.97,
-    "workerSha256": "e3566a1a1b7d24f98cecf160ea07956b9c7772ba88ebb4b445dc505f0e324be8",
+    "adminAppSha256": "a02e9c2ac70f17ef97d00d73b7b20eb7373ad241259e72dfe9705f4ec5f66ef9",
+    "workerBytes": 8372592,
+    "workerMiB": 7.98,
+    "workerSha256": "7dbd1e300e9b5d5fcd841406c7072aa1b037eba20aa7974d51b1e5982f30c363",
     "distFileCount": 2601,
-    "distBytes": 78693084,
-    "distMiB": 75.05,
+    "distBytes": 78713108,
+    "distMiB": 75.07,
     "adminAppMarginBytes": 351107,
     "adminAppMarginKiB": 342.88,
     "trackedChunks": {
       "index": {
-        "name": "index-Cw0P4H4O.js",
-        "bytes": 182465,
-        "kib": 178.19,
-        "sha256": "b9fd6096a9996b6000ea582bf574632a904914075b18ec1c171d5b6f38de013c"
+        "name": "index-i-BqkiMB.js",
+        "bytes": 183058,
+        "kib": 178.77,
+        "sha256": "b44e28b8c9539b707752366001954672febfccc69ba6a58bd2a67b6165201562"
       },
       "AdminApp": {
-        "name": "AdminApp-DUZyIdZ7.js",
+        "name": "AdminApp-B7k7L19g.js",
         "bytes": 263293,
         "kib": 257.12,
-        "sha256": "25ccfe1d38d4093f3405c69d3e04f26b8b08c5de18e6f84bb1711c0fc5b4ae4b"
+        "sha256": "a02e9c2ac70f17ef97d00d73b7b20eb7373ad241259e72dfe9705f4ec5f66ef9"
       },
       "locale-vi": {
         "name": "locale-vi-CdJSYq8w.js",
@@ -83,23 +83,23 @@
     }
   },
   "verifiedArtifact": {
-    "distDir": "<EXTERNAL_DIST>/dist",
-    "manifestPath": "<EXTERNAL_MANIFEST>/wcg-deploy-3f8133c0-manifest.json",
+    "distDir": "<EXTERNAL_DIST>/verified-dist-369d7524",
+    "manifestPath": "<EXTERNAL_MANIFEST>/verified-manifest-369d7524.json",
     "totalFiles": 2601,
-    "totalBytes": 78693084,
-    "manifestDigestSha256": "2eadf062b3f2807c7a36521f4fc229c1d29b11f973124436037738946e2fcb9a",
+    "totalBytes": 78713108,
+    "manifestDigestSha256": "a0774d0e05eaae0a00a036c0b1135989e4f1fabfac4765afcc09fc3f825003bf",
     "canonicalLeanMetrics": {
       "unit": "KiB/MiB (1024-byte disk fs.statSync)",
-      "adminAppChunk": "AdminApp-DUZyIdZ7.js",
+      "adminAppChunk": "AdminApp-B7k7L19g.js",
       "adminAppBytes": 263293,
       "adminAppKiB": 257.12,
-      "adminAppSha256": "25ccfe1d38d4093f3405c69d3e04f26b8b08c5de18e6f84bb1711c0fc5b4ae4b",
-      "workerBytes": 8358258,
-      "workerMiB": 7.97,
-      "workerSha256": "e3566a1a1b7d24f98cecf160ea07956b9c7772ba88ebb4b445dc505f0e324be8",
+      "adminAppSha256": "a02e9c2ac70f17ef97d00d73b7b20eb7373ad241259e72dfe9705f4ec5f66ef9",
+      "workerBytes": 8372592,
+      "workerMiB": 7.98,
+      "workerSha256": "7dbd1e300e9b5d5fcd841406c7072aa1b037eba20aa7974d51b1e5982f30c363",
       "distFileCount": 2601,
-      "distBytes": 78693084,
-      "distMiB": 75.05
+      "distBytes": 78713108,
+      "distMiB": 75.07
     }
   },
   "checks": {
@@ -108,7 +108,7 @@
       "exitCode": 0,
       "logFile": "docs/tsc_check_success.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-12T20:02:59.883Z"
+      "finishedAt": "2026-12-15T12:16:15.671Z"
     },
     "tscPass2": {
       "status": "passed",
@@ -116,14 +116,14 @@
       "exitCode": 2,
       "logFile": "docs/tsc_full_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-12T20:03:38.415Z",
-      "totalErrors": 1453,
+      "finishedAt": "2026-12-15T12:16:41.819Z",
+      "totalErrors": 1450,
       "baselineCurrent": 1601,
       "baselineCurrentSha": "4b4e86c",
-      "deltaVsCurrentBaseline": -148,
+      "deltaVsCurrentBaseline": -151,
       "baselineGatePassed": true,
       "baselineA3f59aa": 1612,
-      "deltaVsA3f59aa": -159,
+      "deltaVsA3f59aa": -162,
       "ts7016Migration0073": 0,
       "ts2339CodeInventory": 0,
       "topFiles": [
@@ -183,7 +183,7 @@
         ],
         [
           "TS2322",
-          120
+          117
         ],
         [
           "TS2345",
@@ -211,29 +211,34 @@
         ]
       ],
       "perFileRatchet": {
-        "effectiveMaxTotal": 1453,
+        "effectiveMaxTotal": 1450,
         "totalCeilingPassed": true,
         "diffBaseMode": "baselineSha",
-        "diffBaseSha": "49b93fde",
+        "diffBaseSha": "313312db",
         "scopeLimited": false,
-        "checkedChangedTsFiles": 16,
+        "checkedChangedTsFiles": 21,
         "checkedChangedTsFileList": [
           "functions/_worker.ts",
-          "functions/routes/customer_experience_routes.ts",
-          "functions/routes/game_icon_routes.ts",
-          "functions/routes/route_types.ts",
-          "functions/routes/seller_gateways_routes.ts",
-          "functions/routes/seller_portal_routes.ts",
-          "functions/routes/seo_entity_resolvers.ts",
-          "functions/routes/sitemap_routes.ts",
-          "scripts/tests/test_intershop_affiliate_direct_settlement.ts",
-          "scripts/tests/test_post_55979bb_full_closure.ts",
+          "functions/api/auth/login.ts",
+          "functions/api/games.ts",
+          "functions/api/homepage-sections.ts",
+          "functions/api/orders/create.ts",
+          "functions/api/seller-orders/index.ts",
+          "functions/api/seller-orders/multi/[id]/pay-core.ts",
+          "functions/api/sync-lite.ts",
+          "functions/services/cache_service.ts",
+          "functions/services/d1_read_replica_service.ts",
+          "functions/services/d1_service.ts",
+          "functions/services/snapshotService.ts",
+          "scripts/tests/test_high_traffic_resilience.ts",
           "scripts/tests/test_worker_app_modularization_and_readme.ts",
-          "src/App.tsx",
-          "src/components/app/AppSecondaryModals.tsx",
+          "src/components/seller/SellerProductGalleryUploader.tsx",
           "src/hooks/useAppDataBootstrap.ts",
-          "src/hooks/useAppShareAndBookmarks.ts",
-          "src/utils/appRoutingHelpers.ts"
+          "src/services/dataService.ts",
+          "src/services/homepageSectionsService.ts",
+          "src/services/marketingService.ts",
+          "src/utils/imageCompressor.ts",
+          "src/utils/pollerBackoff.ts"
         ],
         "perFileDiffZeroPassed": true,
         "perFileRegressions": [],
@@ -246,21 +251,21 @@
       "exitCode": 0,
       "logFile": "docs/rule10_secrets_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-12T20:03:40.730Z"
+      "finishedAt": "2026-12-15T12:16:43.695Z"
     },
     "i18n": {
       "status": "passed",
       "exitCode": 0,
       "logFile": "docs/i18n_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-12T20:03:41.606Z"
+      "finishedAt": "2026-12-15T12:16:44.339Z"
     },
     "localeParity": {
       "status": "passed",
       "exitCode": 0,
       "logFile": "docs/locale_parity_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-12T20:03:42.279Z",
+      "finishedAt": "2026-12-15T12:16:44.932Z",
       "referenceLeafCount": 6470,
       "checkedLanguages": [
         "vi",
@@ -276,33 +281,33 @@
       "exitCode": 0,
       "logFile": "docs/lean_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-12T20:03:43.053Z",
+      "finishedAt": "2026-12-15T12:16:45.561Z",
       "canonicalLeanMetrics": {
         "unit": "KiB/MiB (1024-byte disk fs.statSync)",
-        "adminAppChunk": "AdminApp-DUZyIdZ7.js",
+        "adminAppChunk": "AdminApp-B7k7L19g.js",
         "adminAppBytes": 263293,
         "adminAppKiB": 257.12,
         "adminAppMarginBytes": 351107,
         "adminAppMarginKiB": 342.88,
-        "adminAppSha256": "25ccfe1d38d4093f3405c69d3e04f26b8b08c5de18e6f84bb1711c0fc5b4ae4b",
-        "workerBytes": 8358258,
-        "workerMiB": 7.97,
-        "workerSha256": "e3566a1a1b7d24f98cecf160ea07956b9c7772ba88ebb4b445dc505f0e324be8",
+        "adminAppSha256": "a02e9c2ac70f17ef97d00d73b7b20eb7373ad241259e72dfe9705f4ec5f66ef9",
+        "workerBytes": 8372592,
+        "workerMiB": 7.98,
+        "workerSha256": "7dbd1e300e9b5d5fcd841406c7072aa1b037eba20aa7974d51b1e5982f30c363",
         "distFileCount": 2601,
-        "distBytes": 78693084,
-        "distMiB": 75.05,
+        "distBytes": 78713108,
+        "distMiB": 75.07,
         "trackedChunks": {
           "index": {
-            "name": "index-Cw0P4H4O.js",
-            "bytes": 182465,
-            "kib": 178.19,
-            "sha256": "b9fd6096a9996b6000ea582bf574632a904914075b18ec1c171d5b6f38de013c"
+            "name": "index-i-BqkiMB.js",
+            "bytes": 183058,
+            "kib": 178.77,
+            "sha256": "b44e28b8c9539b707752366001954672febfccc69ba6a58bd2a67b6165201562"
           },
           "AdminApp": {
-            "name": "AdminApp-DUZyIdZ7.js",
+            "name": "AdminApp-B7k7L19g.js",
             "bytes": 263293,
             "kib": 257.12,
-            "sha256": "25ccfe1d38d4093f3405c69d3e04f26b8b08c5de18e6f84bb1711c0fc5b4ae4b"
+            "sha256": "a02e9c2ac70f17ef97d00d73b7b20eb7373ad241259e72dfe9705f4ec5f66ef9"
           },
           "locale-vi": {
             "name": "locale-vi-CdJSYq8w.js",
@@ -348,12 +353,12 @@
       "exitCode": 0,
       "logFile": "docs/test_suite_full.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-12T20:07:42.088Z",
-      "suitesCount": 82,
-      "executedSuitesCount": 82,
-      "checkmarksPassed": 460,
+      "finishedAt": "2026-12-15T12:20:17.597Z",
+      "suitesCount": 83,
+      "executedSuitesCount": 83,
+      "checkmarksPassed": 470,
       "subCheckmarksPassed": 22,
-      "totalPassMarkers": 482,
+      "totalPassMarkers": 492,
       "checkmarksFailed": 0
     },
     "cartRiskBrowser": {
@@ -361,24 +366,24 @@
       "exitCode": 0,
       "logFile": "docs/cart_risk_browser.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-12T20:07:51.179Z"
+      "finishedAt": "2026-12-15T12:20:37.195Z"
     },
     "reportIntegrity": {
       "status": "passed",
       "exitCode": 0,
       "logFile": "docs/report_integrity_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-12T20:07:51.848Z"
+      "finishedAt": "2026-12-15T12:20:37.839Z"
     },
     "utf8LogGuard": {
       "status": "passed",
       "exitCode": 0,
       "logFile": "docs/utf8_log_guard.log",
       "dirtyFiles": 0,
-      "checkedFiles": 262,
+      "checkedFiles": 269,
       "failedFiles": 0,
       "selfLogEncoding": "UTF-8",
-      "finishedAt": "2026-12-12T20:07:51.987Z"
+      "finishedAt": "2026-12-15T12:20:37.962Z"
     }
   }
 }

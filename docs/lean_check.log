@@ -16,22 +16,22 @@
    ✅ [Check 5 PASS] Không có tệp dữ liệu tĩnh nặng trái phép trong src/data/.
 
 🔍 [STAGE: POST-BUILD] Đang quét đầu ra Vite & Cloudflare Edge Worker bundle...
-   ✅ [Check 6.1 PASS] Chunk AdminApp (257.12 KB | AdminApp-DUZyIdZ7.js | 263293 B | margin=342.88 KiB / 351107 B) duy trì mức tối ưu (< 600 KB).
+   ✅ [Check 6.1 PASS] Chunk AdminApp (257.12 KB | AdminApp-B7k7L19g.js | 263293 B | margin=342.88 KiB / 351107 B) duy trì mức tối ưu (< 600 KB).
    ✅ [Check 6.2 PASS] Tất cả các component chunks khác đều nằm trong ngân sách (< 650 KB).
    📦 [Check 6.3 INFO] Core & Locale Chunk Inventory (name | bytes | KiB | sha256):
-      - index: index-Cw0P4H4O.js | 182465 B | 178.19 KiB | sha256=b9fd6096a9996b6000ea582bf574632a904914075b18ec1c171d5b6f38de013c
-      - AdminApp: AdminApp-DUZyIdZ7.js | 263293 B | 257.12 KiB | sha256=25ccfe1d38d4093f3405c69d3e04f26b8b08c5de18e6f84bb1711c0fc5b4ae4b
+      - index: index-i-BqkiMB.js | 183058 B | 178.77 KiB | sha256=b44e28b8c9539b707752366001954672febfccc69ba6a58bd2a67b6165201562
+      - AdminApp: AdminApp-B7k7L19g.js | 263293 B | 257.12 KiB | sha256=a02e9c2ac70f17ef97d00d73b7b20eb7373ad241259e72dfe9705f4ec5f66ef9
       - locale-vi: locale-vi-CdJSYq8w.js | 369353 B | 360.70 KiB | sha256=dfba92c141339afc8550f82e664f7f2c0a91116b7895e4ee73818151d517f883
       - locale-en: locale-en-DtciTxAe.js | 309658 B | 302.40 KiB | sha256=e64540fd53c1af9af1b6593cd19f640b095613a20f3bf18b95610bac55da8d94
       - zh: zh-07y2sero.js | 306285 B | 299.11 KiB | sha256=1d2f4aed016e079f68fd82a21e4ea54826842ae4e602a5d73219a3cefde9b22f
       - lo: lo-BdxLKbzw.js | 614149 B | 599.75 KiB | sha256=0bd7f4169b5f6685acd87ff881a983de4f7abbfac82c4e227819323b9a24912b
       - th: th-BU0nlbX-.js | 641868 B | 626.82 KiB | sha256=13c385cf4a6b00ae834f0ea96e131f3727c11500e5fc84b4c9eda446afd6ab12
       - ru: ru-DHy35PdZ.js | 529621 B | 517.21 KiB | sha256=25bbbc20f063d2ba876148923eec5ee4a7eaad0d7f09b7f55d7a07279fed76f2
-   ⚡ Edge Worker Bundle (dist/_worker.js): 7.97 MB
-   ✅ [Check 7 PASS] Edge Worker Bundle (7.97 MB) đạt chuẩn tinh gọn tối ưu (<= 10.00 MB).
-   📦 Tổng dung lượng thư mục phân phối dist/: 75.05 MB
-   ✅ [Check 8 PASS] Thư mục dist/ (75.05 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
-CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-DUZyIdZ7.js","adminAppBytes":263293,"adminAppKiB":257.12,"adminAppMarginBytes":351107,"adminAppMarginKiB":342.88,"adminAppSha256":"25ccfe1d38d4093f3405c69d3e04f26b8b08c5de18e6f84bb1711c0fc5b4ae4b","workerBytes":8358258,"workerMiB":7.97,"workerSha256":"e3566a1a1b7d24f98cecf160ea07956b9c7772ba88ebb4b445dc505f0e324be8","distFileCount":2601,"distBytes":78693084,"distMiB":75.05,"trackedChunks":{"index":{"name":"index-Cw0P4H4O.js","bytes":182465,"kib":178.19,"sha256":"b9fd6096a9996b6000ea582bf574632a904914075b18ec1c171d5b6f38de013c"},"AdminApp":{"name":"AdminApp-DUZyIdZ7.js","bytes":263293,"kib":257.12,"sha256":"25ccfe1d38d4093f3405c69d3e04f26b8b08c5de18e6f84bb1711c0fc5b4ae4b"},"locale-vi":{"name":"locale-vi-CdJSYq8w.js","bytes":369353,"kib":360.7,"sha256":"dfba92c141339afc8550f82e664f7f2c0a91116b7895e4ee73818151d517f883"},"locale-en":{"name":"locale-en-DtciTxAe.js","bytes":309658,"kib":302.4,"sha256":"e64540fd53c1af9af1b6593cd19f640b095613a20f3bf18b95610bac55da8d94"},"zh":{"name":"zh-07y2sero.js","bytes":306285,"kib":299.11,"sha256":"1d2f4aed016e079f68fd82a21e4ea54826842ae4e602a5d73219a3cefde9b22f"},"lo":{"name":"lo-BdxLKbzw.js","bytes":614149,"kib":599.75,"sha256":"0bd7f4169b5f6685acd87ff881a983de4f7abbfac82c4e227819323b9a24912b"},"th":{"name":"th-BU0nlbX-.js","bytes":641868,"kib":626.82,"sha256":"13c385cf4a6b00ae834f0ea96e131f3727c11500e5fc84b4c9eda446afd6ab12"},"ru":{"name":"ru-DHy35PdZ.js","bytes":529621,"kib":517.21,"sha256":"25bbbc20f063d2ba876148923eec5ee4a7eaad0d7f09b7f55d7a07279fed76f2"}}}
+   ⚡ Edge Worker Bundle (dist/_worker.js): 7.98 MB
+   ✅ [Check 7 PASS] Edge Worker Bundle (7.98 MB) đạt chuẩn tinh gọn tối ưu (<= 10.00 MB).
+   📦 Tổng dung lượng thư mục phân phối dist/: 75.07 MB
+   ✅ [Check 8 PASS] Thư mục dist/ (75.07 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-B7k7L19g.js","adminAppBytes":263293,"adminAppKiB":257.12,"adminAppMarginBytes":351107,"adminAppMarginKiB":342.88,"adminAppSha256":"a02e9c2ac70f17ef97d00d73b7b20eb7373ad241259e72dfe9705f4ec5f66ef9","workerBytes":8372592,"workerMiB":7.98,"workerSha256":"7dbd1e300e9b5d5fcd841406c7072aa1b037eba20aa7974d51b1e5982f30c363","distFileCount":2601,"distBytes":78713108,"distMiB":75.07,"trackedChunks":{"index":{"name":"index-i-BqkiMB.js","bytes":183058,"kib":178.77,"sha256":"b44e28b8c9539b707752366001954672febfccc69ba6a58bd2a67b6165201562"},"AdminApp":{"name":"AdminApp-B7k7L19g.js","bytes":263293,"kib":257.12,"sha256":"a02e9c2ac70f17ef97d00d73b7b20eb7373ad241259e72dfe9705f4ec5f66ef9"},"locale-vi":{"name":"locale-vi-CdJSYq8w.js","bytes":369353,"kib":360.7,"sha256":"dfba92c141339afc8550f82e664f7f2c0a91116b7895e4ee73818151d517f883"},"locale-en":{"name":"locale-en-DtciTxAe.js","bytes":309658,"kib":302.4,"sha256":"e64540fd53c1af9af1b6593cd19f640b095613a20f3bf18b95610bac55da8d94"},"zh":{"name":"zh-07y2sero.js","bytes":306285,"kib":299.11,"sha256":"1d2f4aed016e079f68fd82a21e4ea54826842ae4e602a5d73219a3cefde9b22f"},"lo":{"name":"lo-BdxLKbzw.js","bytes":614149,"kib":599.75,"sha256":"0bd7f4169b5f6685acd87ff881a983de4f7abbfac82c4e227819323b9a24912b"},"th":{"name":"th-BU0nlbX-.js","bytes":641868,"kib":626.82,"sha256":"13c385cf4a6b00ae834f0ea96e131f3727c11500e5fc84b4c9eda446afd6ab12"},"ru":{"name":"ru-DHy35PdZ.js","bytes":529621,"kib":517.21,"sha256":"25bbbc20f063d2ba876148923eec5ee4a7eaad0d7f09b7f55d7a07279fed76f2"}}}
 
 --------------------------------------------------------------------------------
 📊 BÁO CÁO KẾT QUẢ KIỂM TRA LEAN GUARD:
@@ -43,5 +43,5 @@ CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppC
 ================================================================================
 
 ---
-VERIFIED_SHA=3f8133c0 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-12T20:03:42.279Z FINISHED_AT=2026-12-12T20:03:43.053Z
+VERIFIED_SHA=369d7524 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-15T12:16:44.933Z FINISHED_AT=2026-12-15T12:16:45.561Z
 LEAN_EXIT=0
