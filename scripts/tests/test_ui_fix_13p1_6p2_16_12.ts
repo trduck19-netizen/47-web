@@ -78,10 +78,10 @@ check('P1-4: LanguageSelector compact Light Mode contrast & PlatformSolutionsVie
   assert.ok(mallSrc.includes('onDarkSurface'), 'UniversalMallView orange header must pass onDarkSurface');
 });
 
-// 5. P1-5: /account/ai-approvals mobile z-index above bottom nav & EN URL preservation
-check('P1-5: UserProfileModal z-[75] above bottom nav & /account/ai-approvals URL preserved', () => {
+// 5. P1-5: /account/ai-approvals mobile z-index above bottom nav (z-[65]) & below header (z-[70]) + EN URL preservation
+check('P1-5: UserProfileModal z-[68] above bottom nav & below header, /account/ai-approvals URL preserved', () => {
   const modalSrc = readRepo('src/components/UserProfileModal.tsx');
-  assert.ok(modalSrc.includes('z-[75]'), 'UserProfileModal must render above mobile bottom nav (z-[65])');
+  assert.ok(modalSrc.includes('z-[68]'), 'UserProfileModal must render at z-[68] (above mobile bottom nav z-[65], below sticky header z-[70])');
   const routingSrc = readRepo('src/utils/appRoutingHelpers.ts');
   assert.ok(routingSrc.includes('ai-approvals'), 'appRoutingHelpers.ts must preserve /account/ai-approvals paths');
 });
