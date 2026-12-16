@@ -299,16 +299,9 @@ export const App: React.FC = () => {
   const [isWalletModalOpen, setIsWalletModalOpen] = useState(false);
   const [isReceivedCodesOpen, setIsReceivedCodesOpen] = useState(false);
   const [receivedCodesInitialTab, setReceivedCodesInitialTab] = useState<ReceivedCodesTab>('giveaways');
-  const [isProfileModalOpen, setIsProfileModalOpen] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    const p = stripLangPrefix(window.location.pathname).toLowerCase();
-    return p.startsWith('/account/ai-approvals') || p.startsWith('/tai-khoan/ai-approvals');
-  });
-  const [profileInitialTab] = useState<'profile' | 'security' | 'telegram' | 'missions' | 'ai_keys'>(() => {
-    if (typeof window === 'undefined') return 'profile';
-    const p = stripLangPrefix(window.location.pathname).toLowerCase();
-    return p.startsWith('/account/ai-approvals') || p.startsWith('/tai-khoan/ai-approvals') ? 'ai_keys' : 'profile';
-  });
+  const initAiApprovals = typeof window !== 'undefined' && ['/account/ai-approvals', '/tai-khoan/ai-approvals'].some((p) => stripLangPrefix(window.location.pathname).toLowerCase().startsWith(p));
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState<boolean>(initAiApprovals);
+  const [profileInitialTab] = useState<'profile' | 'security' | 'telegram' | 'missions' | 'ai_keys'>(initAiApprovals ? 'ai_keys' : 'profile');
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
