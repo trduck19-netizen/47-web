@@ -1,0 +1,9 @@
+# Live Visual QA Report (Headless Chrome CDP fallback per GEMINI.md §1) — SHA: 6d818d97
+TIMESTAMP_UTC=2026-12-16T16:59:00.274Z
+[PASS] desktop_vi (1366x768) lang=vi path=/vi/ reload=true overflow=0px imgs=9(broken=0) garbled=0 errs=0/0/0 shot=desktop_vi_6d818d97.webp(65.6KiB)
+[PASS] mobile_vi (390x844) lang=vi path=/vi/ reload=true overflow=0px imgs=9(broken=0) garbled=0 errs=0/0/0 shot=mobile_vi_6d818d97.webp(38.0KiB)
+[PASS] desktop_en (1366x768) lang=en path=/ reload=true overflow=0px imgs=6(broken=0) garbled=0 errs=0/0/0 shot=desktop_en_6d818d97.webp(65.3KiB)
+[PASS] mobile_en (390x844) lang=en path=/ reload=true overflow=0px imgs=6(broken=0) garbled=0 errs=0/0/0 shot=mobile_en_6d818d97.webp(36.3KiB)
+[PASS] admin_desktop (1366x768) lang=en path=/admin reload=false overflow=0px imgs=0(broken=0) garbled=0 errs=0/0/0 shot=admin_desktop_6d818d97.webp(18.1KiB)
+VISUAL_QA_PASSED=5/5
+VISUAL_QA_EXIT=0

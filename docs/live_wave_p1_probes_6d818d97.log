@@ -1,0 +1,13 @@
+{
+  "sha": "6d818d97",
+  "ts": "2026-12-16T16:59:41.786Z",
+  "shopHealth200": true,
+  "shopBuildId": "6d818d97",
+  "adminHealth200": true,
+  "adminBuildId": "6d818d97",
+  "turnstileConfig200": true,
+  "ucpCanonicalStores": true,
+  "llmsCanonicalStores": true,
+  "mcpBuyerAuthFirst401": true,
+  "mcpStoreAuthFirst401": true
+}
