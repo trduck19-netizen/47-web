@@ -201,7 +201,9 @@ export function readInjectedGeoCountry(): InjectedGeoCountry {
 export function getSavedBuyerPaymentCountry(): string {
   if (typeof window === 'undefined') return 'ALL';
   try {
-    const raw = window.localStorage?.getItem(BUYER_PAYMENT_COUNTRY_STORAGE_KEY);
+    const raw =
+      window.localStorage?.getItem(BUYER_PAYMENT_COUNTRY_STORAGE_KEY) ||
+      window.localStorage?.getItem('pine_buyer_payment_country_v1');
     if (!raw) return 'ALL';
     const clean = raw.trim().toUpperCase();
     if (clean === 'ALL') return 'ALL';
@@ -217,6 +219,7 @@ export function saveBuyerPaymentCountry(code: string): void {
     const clean = String(code || '').trim().toUpperCase();
     const value = clean === 'ALL' ? 'ALL' : normalizePaymentCountryCode(clean) || 'ALL';
     window.localStorage?.setItem(BUYER_PAYMENT_COUNTRY_STORAGE_KEY, value);
+    window.localStorage?.removeItem('pine_buyer_payment_country_v1');
   } catch {
     // Ignore storage quota / private mode errors
   }

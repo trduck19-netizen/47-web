@@ -20,7 +20,7 @@
         // Storage Migration: wcg_* -> pine_* (single clean pass)
         try {
           for (var k in localStorage) {
-            if (k.indexOf('wcg_') === 0 && k.indexOf('wcg_virtual_') !== 0 && k !== 'wcg_shopee_theme') {
+            if (k.indexOf('wcg_') === 0 && k.indexOf('wcg_virtual_') !== 0 && k !== 'wcg_shopee_theme' && k !== 'wcg_buyer_payment_country_v1') {
               var nk = 'pine_' + k.slice(4);
               if (localStorage.getItem(nk) === null) {
                 localStorage.setItem(nk, localStorage.getItem(k));
