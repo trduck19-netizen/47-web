@@ -582,8 +582,8 @@ async function main() {
     });
     assert.equal(explicitEnSeo.canonicalHref, 'https://universal-mall-shop.pages.dev/en/store');
 
-    // UniversalMallView maps Lucide fallback icon identifiers (Cpu/KeyRound/Ticket) to crisp emojis
-    assert.ok(mallViewSrc.includes('CATEGORY_EMOJI_FALLBACK') && mallViewSrc.includes('resolveCategoryEmoji'));
+    // UniversalMallView maps Lucide icon identifiers (KeyRound/Sparkles/Bot/Code2/...) to crisp vector icons
+    assert.ok(mallViewSrc.includes('renderDigitalCategoryIcon'));
 
     // First 10 seller industries are canonical digital categories (followed by 6 physical industries = 16)
     assert.equal(SELLER_INDUSTRY_OPTIONS.length, 16);
