@@ -10,6 +10,8 @@ import type { MarketplaceConfigValues, PromoTierDaysConfig } from './SellerMarke
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { AiTraceLogsModal } from '../components/AiTraceLogsModal';
 import { formatDateTime } from '../../utils/formatUtils';
+import { CountryFlagSvg } from '../../components/common/CountryFlagSvg';
+import { AccessibleModalShell } from '../../components/ui/AccessibleModalShell';
 
 const AdminTrustDrawer = React.lazy(() => import('../components/AdminTrustDrawer'));
 const SellerMarketplaceConfigPanel = React.lazy(() => import('./SellerMarketplaceConfigPanel'));
@@ -61,6 +63,28 @@ import { useLanguage } from '../../context/LanguageContext';
 import { getStorefrontLocaleTag, pickBilingualRecordField } from '../../i18n/storefrontMultilangText';
 import { useModalEscape } from '../../hooks/useModalEscape';
 
+function formatAdminPaymentCountryName(
+  code: string | null | undefined,
+  language: string,
+  t: (key: string, params?: Record<string, any>) => string
+): string {
+  const upper = String(code || '').trim().toUpperCase();
+  if (!upper) return '';
+  if (upper === 'GLOBAL') return t('paymentCountry.globalLabel');
+  if (upper === 'EU') return t('paymentCountry.euLabel');
+  try {
+    if (typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function') {
+      const locale = language === 'zh' ? 'zh-Hans' : language || 'en';
+      const dn = new Intl.DisplayNames([locale], { type: 'region' });
+      const resolved = dn.of(upper);
+      if (resolved && resolved.toUpperCase() !== upper) return resolved;
+    }
+  } catch {
+    // Safe fallback to ISO code
+  }
+  return upper;
+}
+
 interface SellerModerationModuleProps {
   onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
 }
@@ -102,6 +126,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
   const [requestingInfoSeller, setRequestingInfoSeller] = useState<any>(null);
   const [requestInfoNote, setRequestInfoNote] = useState<string>('');
   const [trustDrawerSeller, setTrustDrawerSeller] = useState<any>(null);
+  const [paymentCountryLockSeller, setPaymentCountryLockSeller] = useState<any>(null);
+  const [paymentCountryLockReason, setPaymentCountryLockReason] = useState<string>('');
+  const [paymentCountryResetToAuto, setPaymentCountryResetToAuto] = useState<boolean>(true);
+  const [submittingPaymentCountryLock, setSubmittingPaymentCountryLock] = useState<boolean>(false);
 
   // Products State
   const [products, setProducts] = useState<any[]>([]);
@@ -313,6 +341,46 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const openPaymentCountryLockModal = (seller: any) => {
+    setPaymentCountryLockSeller(seller);
+    setPaymentCountryLockReason(String(seller?.payment_country_lock_reason || ''));
+    setPaymentCountryResetToAuto(Number(seller?.payment_country_admin_lock || 0) !== 1);
+  };
+
+  const handleSubmitPaymentCountryLock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!paymentCountryLockSeller || submittingPaymentCountryLock) return;
+    const nextLocked = Number(paymentCountryLockSeller.payment_country_admin_lock || 0) !== 1;
+    setSubmittingPaymentCountryLock(true);
+    try {
+      const res = await fetch(
+        `/api/admin/sellers/${encodeURIComponent(paymentCountryLockSeller.id)}/payment-country-lock`,
+        {
+          method: 'POST',
+          headers: getAdminHeaders(),
+          body: JSON.stringify({
+            locked: nextLocked,
+            reason: paymentCountryLockReason.trim() || undefined,
+            resetToAuto: nextLocked ? paymentCountryResetToAuto : false,
+          }),
+          signal: AbortSignal.timeout(15000),
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success !== false) {
+        showToast(t('adminPaymentCountry.modalTitle'), t('adminPaymentCountry.updatedSuccess'), 'success');
+        setPaymentCountryLockSeller(null);
+        void fetchSellers();
+      } else {
+        showToast(t('admCommExt.commonError'), data.error || t('adminPaymentCountry.errorGeneric'), 'error');
+      }
+    } catch {
+      showToast(t('admCommExt.commonError'), t('adminPaymentCountry.errorGeneric'), 'error');
+    } finally {
+      setSubmittingPaymentCountryLock(false);
     }
   };
 
@@ -1534,17 +1602,18 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             <table className="table-fixed w-full text-xs text-left">
               <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold">
                 <tr>
-                  <th style={{ width: '28%' }} className="p-3">{t('sellerModerationTable.colStore')}</th>
-                  <th style={{ width: '18%' }} className="p-3">{t('sellerModerationTable.colBank')}</th>
-                  <th style={{ width: '14%' }} className="p-3">{t('sellerModerationTable.colLimit')}</th>
-                  <th style={{ width: '14%' }} className="p-3">{t('sellerModerationTable.colStatus')}</th>
-                  <th style={{ width: '26%' }} className="p-3 text-right">{t('sellerModerationTable.colActions')}</th>
+                  <th style={{ width: '24%' }} className="p-3">{t('sellerModerationTable.colStore')}</th>
+                  <th style={{ width: '15%' }} className="p-3">{t('sellerModerationTable.colBank')}</th>
+                  <th style={{ width: '13%' }} className="p-3">{t('adminPaymentCountry.columnLabel')}</th>
+                  <th style={{ width: '13%' }} className="p-3">{t('sellerModerationTable.colLimit')}</th>
+                  <th style={{ width: '13%' }} className="p-3">{t('sellerModerationTable.colStatus')}</th>
+                  <th style={{ width: '22%' }} className="p-3 text-right">{t('sellerModerationTable.colActions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                 {loading && sellers.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="p-8 text-center text-slate-500 dark:text-slate-400">
+                    <td colSpan={6} className="p-8 text-center text-slate-500 dark:text-slate-400">
                       <div className="flex items-center justify-center gap-2">
                         <RefreshCw className="w-4 h-4 animate-spin text-primary" />
                         <span>{t('sellerModerationTable.loadingStores')}</span>
@@ -1553,7 +1622,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                   </tr>
                 ) : sellers.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="p-8 text-center text-slate-500 dark:text-slate-400">
+                    <td colSpan={6} className="p-8 text-center text-slate-500 dark:text-slate-400">
                       {t('sellerModerationTable.emptyStores')}
                     </td>
                   </tr>
@@ -1581,6 +1650,59 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                         <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate" title={s.bank_account}>
                           {s.bank_account || '—'} {s.bank_account_name ? `(${s.bank_account_name})` : ''}
                         </div>
+                      </td>
+                      <td className="p-3">
+                        {(() => {
+                          const mode = String(s.payment_country_mode || 'AUTO').toUpperCase();
+                          const isLocked = Number(s.payment_country_admin_lock || 0) === 1;
+                          const displayCode =
+                            mode === 'GLOBAL'
+                              ? 'GLOBAL'
+                              : s.payment_country_primary
+                                ? String(s.payment_country_primary).toUpperCase()
+                                : '';
+                          const modeLabel =
+                            mode === 'MANUAL'
+                              ? t('adminPaymentCountry.modeManual')
+                              : mode === 'GLOBAL'
+                                ? t('adminPaymentCountry.modeGlobal')
+                                : t('adminPaymentCountry.modeAuto');
+                          const countryLabel = displayCode
+                            ? formatAdminPaymentCountryName(displayCode, language, t)
+                            : t('adminPaymentCountry.noCountry');
+                          return (
+                            <div className="space-y-1 min-w-0">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                {displayCode && <CountryFlagSvg code={displayCode} size="xs" decorative />}
+                                <span
+                                  className={`truncate ${
+                                    displayCode
+                                      ? 'font-semibold text-slate-900 dark:text-white'
+                                      : 'text-slate-500 dark:text-slate-400'
+                                  }`}
+                                  title={displayCode ? `${countryLabel} (${displayCode})` : countryLabel}
+                                >
+                                  {countryLabel}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1 flex-wrap">
+                                <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                                  {modeLabel}
+                                </span>
+                                {isLocked && (
+                                  <span
+                                    data-testid={`seller-payment-country-locked-badge-${s.id}`}
+                                    title={s.payment_country_lock_reason || t('adminPaymentCountry.lockedBadge')}
+                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25"
+                                  >
+                                    <Lock className="w-2.5 h-2.5" aria-hidden="true" />
+                                    <span>{t('adminPaymentCountry.lockedBadge')}</span>
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="p-3">
                         {(() => {
@@ -1716,6 +1838,32 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                           >
                             <SlidersHorizontal className="w-3 h-3" />
                             <span>{t('adminMarketplace.quotasPromo.overrideProducts')}</span>
+                          </button>
+                          <button
+                            type="button"
+                            data-testid={`seller-payment-country-lock-btn-${s.id}`}
+                            onClick={() => openPaymentCountryLockModal(s)}
+                            className={`px-2 py-1 rounded-lg border font-bold cursor-pointer inline-flex items-center gap-1 ${
+                              Number(s.payment_country_admin_lock || 0) === 1
+                                ? 'border-emerald-500/35 text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/10'
+                                : 'border-amber-500/35 text-amber-600 dark:text-amber-300 hover:bg-amber-500/10'
+                            }`}
+                            title={
+                              Number(s.payment_country_admin_lock || 0) === 1
+                                ? t('adminPaymentCountry.unlockAction')
+                                : t('adminPaymentCountry.lockAction')
+                            }
+                          >
+                            {Number(s.payment_country_admin_lock || 0) === 1 ? (
+                              <Unlock className="w-3 h-3" aria-hidden="true" />
+                            ) : (
+                              <Lock className="w-3 h-3" aria-hidden="true" />
+                            )}
+                            <span>
+                              {Number(s.payment_country_admin_lock || 0) === 1
+                                ? t('adminPaymentCountry.unlockAction')
+                                : t('adminPaymentCountry.lockAction')}
+                            </span>
                           </button>
                           <button
                             type="button"
@@ -3719,6 +3867,121 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           </div>
         </div>
       )}
+
+      {/* Payment Country Flag Lock / Unlock Modal (Native Top-Layer <dialog>, 0 window.confirm) */}
+      <AccessibleModalShell
+        isOpen={Boolean(paymentCountryLockSeller)}
+        onClose={() => {
+          if (!submittingPaymentCountryLock) setPaymentCountryLockSeller(null);
+        }}
+        labelledBy="admin-payment-country-lock-title"
+        disableDismiss={submittingPaymentCountryLock}
+        panelClassName="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4"
+      >
+        {paymentCountryLockSeller && (
+          <>
+            <div className="flex items-center justify-between gap-2">
+              <h3
+                id="admin-payment-country-lock-title"
+                className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2"
+              >
+                {Number(paymentCountryLockSeller.payment_country_admin_lock || 0) === 1 ? (
+                  <Unlock className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                ) : (
+                  <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                )}
+                <span>{t('adminPaymentCountry.modalTitle')}</span>
+              </h3>
+              <button
+                type="button"
+                disabled={submittingPaymentCountryLock}
+                onClick={() => setPaymentCountryLockSeller(null)}
+                aria-label={t('common.close')}
+                className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer disabled:opacity-50"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
+              <div className="font-bold text-slate-900 dark:text-white">{paymentCountryLockSeller.name}</div>
+              <div className="text-slate-500 dark:text-slate-400">
+                /{paymentCountryLockSeller.slug} · {String(paymentCountryLockSeller.payment_country_mode || 'AUTO')}
+                {paymentCountryLockSeller.payment_country_primary
+                  ? ` (${String(paymentCountryLockSeller.payment_country_primary).toUpperCase()})`
+                  : ''}
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              {Number(paymentCountryLockSeller.payment_country_admin_lock || 0) === 1
+                ? t('adminPaymentCountry.modalUnlockDesc')
+                : t('adminPaymentCountry.modalLockDesc')}
+            </p>
+
+            <form onSubmit={(e) => void handleSubmitPaymentCountryLock(e)} className="space-y-3 text-xs">
+              <div>
+                <label
+                  htmlFor="admin-payment-country-lock-reason"
+                  className="block font-semibold mb-1 text-slate-800 dark:text-slate-200"
+                >
+                  {t('adminPaymentCountry.reasonLabel')}
+                </label>
+                <textarea
+                  id="admin-payment-country-lock-reason"
+                  rows={3}
+                  maxLength={300}
+                  value={paymentCountryLockReason}
+                  onChange={(e) => setPaymentCountryLockReason(e.target.value)}
+                  placeholder={t('adminPaymentCountry.reasonPlaceholder')}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              {Number(paymentCountryLockSeller.payment_country_admin_lock || 0) !== 1 && (
+                <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={paymentCountryResetToAuto}
+                    onChange={(e) => setPaymentCountryResetToAuto(e.target.checked)}
+                    className="w-4 h-4 mt-0.5 rounded accent-amber-600"
+                  />
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 leading-relaxed">
+                    {t('adminPaymentCountry.resetToAutoLabel')}
+                  </span>
+                </label>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={submittingPaymentCountryLock}
+                  onClick={() => setPaymentCountryLockSeller(null)}
+                  className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  {t('adminPaymentCountry.cancel')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingPaymentCountryLock}
+                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold cursor-pointer disabled:opacity-50 ${
+                    Number(paymentCountryLockSeller.payment_country_admin_lock || 0) === 1
+                      ? 'bg-emerald-600 hover:bg-emerald-700'
+                      : 'bg-amber-600 hover:bg-amber-700'
+                  }`}
+                >
+                  {submittingPaymentCountryLock && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
+                  <span>
+                    {Number(paymentCountryLockSeller.payment_country_admin_lock || 0) === 1
+                      ? t('adminPaymentCountry.confirmUnlock')
+                      : t('adminPaymentCountry.confirmLock')}
+                  </span>
+                </button>
+              </div>
+            </form>
+          </>
+        )}
+      </AccessibleModalShell>
     </div>
   );
 };

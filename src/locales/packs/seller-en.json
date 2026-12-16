@@ -672,5 +672,35 @@
     "deleteSuccess": "Universal QR gateway deleted.",
     "approveSuccess": "Payment confirmed and order delivered!",
     "rejectSuccess": "QR payment intent rejected."
+  },
+  "sellerPaymentCountry": {
+    "title": "Shop Payment Country Flag",
+    "subtitle": "Display a verified payment country or global badge on your products so buyers can filter and auto-match gateways.",
+    "modeAuto": "Auto from active gateways",
+    "modeAutoDesc": "Automatically derived from enabled gateways (1 domestic region -> that flag; Crypto or 2+ regions -> Global).",
+    "modeManual": "Manual primary country",
+    "modeManualDesc": "Pin a specific country flag. Requires an active, unlocked domestic gateway for that exact country.",
+    "modeGlobal": "Global display",
+    "modeGlobalDesc": "Display the Global badge when your shop has at least one active direct payment gateway.",
+    "selectCountryLabel": "Primary payment country",
+    "selectCountryPlaceholder": "Select a supported country...",
+    "currentDisplay": "Currently displayed on mall",
+    "verifiedBadge": "Verified by active gateway",
+    "fallbackAutoNote": "The selected domestic gateway is currently off, so display automatically falls back to Auto.",
+    "lockedByAdminTitle": "Payment country override locked by Admin",
+    "lockedByAdminDesc": "Manual override is locked for this shop and defaults to Auto from verified gateways. Contact support to request review.",
+    "saveButton": "Save payment country",
+    "savingButton": "Saving...",
+    "savedSuccess": "Payment country configuration saved and catalog badges refreshed.",
+    "errorGatewayRequired": "Cannot select this country until its matching domestic payment gateway is enabled.",
+    "errorLocked": "Payment country configuration is currently locked by Admin.",
+    "errorGeneric": "Unable to save payment country settings. Please try again.",
+    "enableGatewayHint": "Please enable {gateway} first before selecting this payment country.",
+    "activeGatewaysSummary": "Active direct gateways",
+    "noActiveGateways": "No active direct gateways enabled yet — payment country flag is hidden on storefront."
+  },
+  "sellerDigitalCategories": {
+    "digitalGroup": "10 Digital Product Categories (Recommended)",
+    "physicalGroup": "Physical Goods Categories (Shipping)"
   }
 }

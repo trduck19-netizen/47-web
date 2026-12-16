@@ -1821,5 +1821,31 @@
     "cancelBtn": "Cancel",
     "confirmLockBtn": "Confirm Lock",
     "actionOk": "Universal QR gateway lock state updated."
+  },
+  "adminPaymentCountry": {
+    "columnLabel": "Payment Flag",
+    "modeAuto": "Auto",
+    "modeManual": "Manual",
+    "modeGlobal": "Global",
+    "lockedBadge": "Flag Locked",
+    "unlockedBadge": "Unlocked",
+    "lockAction": "Lock Flag",
+    "unlockAction": "Unlock Flag",
+    "modalTitle": "Payment Country Flag Lock",
+    "modalLockDesc": "Lock this shop from manually overriding its payment country flag. Display will strictly follow verified active gateways.",
+    "modalUnlockDesc": "Unlock payment country controls so the shop can select a verified domestic gateway flag again.",
+    "reasonLabel": "Audit reason",
+    "reasonPlaceholder": "Enter reason for locking or unlocking...",
+    "resetToAutoLabel": "Also reset shop mode to Auto (AUTO) and clear manual primary country",
+    "confirmLock": "Confirm Lock",
+    "confirmUnlock": "Confirm Unlock",
+    "cancel": "Cancel",
+    "updatedSuccess": "Seller payment country lock status updated.",
+    "errorGeneric": "Failed to update payment country lock. Please try again.",
+    "noCountry": "Auto by gateway"
+  },
+  "adminHomepageCategories": {
+    "digitalBadge": "Digital",
+    "legacyPhysicalBadge": "Physical (hidden default)"
   }
 }

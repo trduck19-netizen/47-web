@@ -1821,5 +1821,31 @@
     "cancelBtn": "取消",
     "confirmLockBtn": "确认锁定",
     "actionOk": "已更新通用二维码渠道锁定状态。"
+  },
+  "adminPaymentCountry": {
+    "columnLabel": "收款地区标识",
+    "modeAuto": "自动",
+    "modeManual": "手动",
+    "modeGlobal": "全球",
+    "lockedBadge": "已锁定",
+    "unlockedBadge": "未锁定",
+    "lockAction": "锁定标识",
+    "unlockAction": "解除锁定",
+    "modalTitle": "管理店铺收款国家标识锁定",
+    "modalLockDesc": "锁定后，店铺将无法手动更改收款国家标识，系统将严格按已验证的真实收款通道展示。",
+    "modalUnlockDesc": "解锁后，允许店铺根据已启用的本地收款通道重新配置收款国家标识。",
+    "reasonLabel": "操作原因",
+    "reasonPlaceholder": "请输入锁定或解锁原因（将写入审计日志）...",
+    "resetToAutoLabel": "同时将店铺模式重置为自动 (AUTO) 并清除手动首选国家",
+    "confirmLock": "确认锁定",
+    "confirmUnlock": "确认解锁",
+    "cancel": "取消",
+    "updatedSuccess": "已更新店铺收款国家标识锁定状态。",
+    "errorGeneric": "更新收款标识锁定状态失败，请重试。",
+    "noCountry": "按通道自动"
+  },
+  "adminHomepageCategories": {
+    "digitalBadge": "数字分类",
+    "legacyPhysicalBadge": "实物（默认隐藏）"
   }
 }

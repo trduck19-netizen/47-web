@@ -503,11 +503,16 @@ async function main() {
       .map((s) => s.id);
     assert.deepEqual(enabledCats, [
       'cat_all',
-      'cat_software_ai',
-      'cat_accounts_keys',
-      'cat_evouchers',
-      'cat_services',
-      'cat_gaming',
+      'cat_software_keys',
+      'cat_ai_tools',
+      'cat_agent_resources',
+      'cat_code_templates',
+      'cat_work_templates',
+      'cat_design_media',
+      'cat_ebooks_courses',
+      'cat_vouchers_cards',
+      'cat_tickets_vip',
+      'cat_other_digital',
     ]);
     for (const phyCat of ['cat_fashion', 'cat_beauty', 'cat_tech']) {
       const cat = subs.find((s) => s.id === phyCat);
@@ -580,13 +585,24 @@ async function main() {
     // UniversalMallView maps Lucide fallback icon identifiers (Cpu/KeyRound/Ticket) to crisp emojis
     assert.ok(mallViewSrc.includes('CATEGORY_EMOJI_FALLBACK') && mallViewSrc.includes('resolveCategoryEmoji'));
 
-    // First 6 seller industries are digital (Chặng 3 added agent_consumables)
-    assert.equal(SELLER_INDUSTRY_OPTIONS.length, 12);
+    // First 10 seller industries are canonical digital categories (followed by 6 physical industries = 16)
+    assert.equal(SELLER_INDUSTRY_OPTIONS.length, 16);
     assert.deepEqual(
-      SELLER_INDUSTRY_OPTIONS.slice(0, 6).map((i) => i.id),
-      ['software_ai', 'agent_consumables', 'accounts_keys', 'voucher_ticket', 'digital_service', 'entertainment']
+      SELLER_INDUSTRY_OPTIONS.slice(0, 10).map((i) => i.id),
+      [
+        'software-keys',
+        'ai-tools',
+        'agent-resources',
+        'code-templates',
+        'work-templates',
+        'design-media',
+        'ebooks-courses',
+        'vouchers-cards',
+        'tickets-vip',
+        'other-digital',
+      ]
     );
-    for (const ind of SELLER_INDUSTRY_OPTIONS.slice(0, 6)) {
+    for (const ind of SELLER_INDUSTRY_OPTIONS.slice(0, 10)) {
       assert.equal(ind.defaultProductType, 'digital', `${ind.id} defaults to digital`);
     }
   });

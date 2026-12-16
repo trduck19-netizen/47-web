@@ -1821,5 +1821,31 @@
     "cancelBtn": "Hủy bỏ",
     "confirmLockBtn": "Xác nhận khóa",
     "actionOk": "Đã cập nhật trạng thái cổng Universal QR."
+  },
+  "adminPaymentCountry": {
+    "columnLabel": "Cờ thanh toán",
+    "modeAuto": "Tự động",
+    "modeManual": "Thủ công",
+    "modeGlobal": "Toàn cầu",
+    "lockedBadge": "Đã khóa cờ",
+    "unlockedBadge": "Đang mở",
+    "lockAction": "Khóa cờ",
+    "unlockAction": "Mở cờ",
+    "modalTitle": "Quản lý khóa cờ quốc gia thanh toán",
+    "modalLockDesc": "Khóa quyền tự chỉnh quốc gia thanh toán của gian hàng để ngăn giả mạo khu vực. Gian hàng sẽ hiển thị theo cổng thật.",
+    "modalUnlockDesc": "Mở khóa cho phép gian hàng tùy chỉnh lại quốc gia thanh toán theo các cổng nội địa đang hoạt động.",
+    "reasonLabel": "Lý do thao tác",
+    "reasonPlaceholder": "Nhập lý do khóa/mở khóa để ghi nhật ký kiểm toán...",
+    "resetToAutoLabel": "Đồng thời đưa chế độ gian hàng về Tự động (AUTO) và xóa quốc gia ưu tiên",
+    "confirmLock": "Xác nhận khóa cờ",
+    "confirmUnlock": "Xác nhận mở khóa",
+    "cancel": "Hủy",
+    "updatedSuccess": "Đã cập nhật trạng thái khóa cờ quốc gia thanh toán của gian hàng.",
+    "errorGeneric": "Không thể cập nhật khóa cờ thanh toán. Vui lòng thử lại.",
+    "noCountry": "Theo cổng (Auto)"
+  },
+  "adminHomepageCategories": {
+    "digitalBadge": "Số hóa",
+    "legacyPhysicalBadge": "Vật lý (ẩn mặc định)"
   }
 }

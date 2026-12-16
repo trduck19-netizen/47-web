@@ -429,9 +429,14 @@ async function main() {
     });
 
     await test('6. agent_consumables industry, 6-locale parity & WebMCP registration source contracts', () => {
-      assert.equal(SELLER_INDUSTRY_OPTIONS[0].id, 'software_ai', 'Default index 0 must remain software_ai (ISSUE-425)');
+      assert.equal(
+        SELLER_INDUSTRY_OPTIONS[0].id,
+        'software-keys',
+        'Default index 0 must be canonical digital software-keys (v1.2 Final)'
+      );
+      assert.equal(SELLER_INDUSTRY_OPTIONS[0].defaultProductType, 'digital');
       const ind = getSellerIndustryById('agent_consumables');
-      assert.equal(ind.id, 'agent_consumables');
+      assert.equal(ind.id, 'agent-resources', 'Legacy alias agent_consumables must resolve to agent-resources');
       assert.equal(ind.defaultProductType, 'digital');
 
       const webMcpSrc = fs.readFileSync(path.join(process.cwd(), 'src/utils/webMcpRegistration.ts'), 'utf8');

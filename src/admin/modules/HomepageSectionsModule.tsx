@@ -46,6 +46,10 @@ import {
   mergeHomepageSectionsConfig,
   getDefaultHomepageSectionsState,
 } from '../../config/homepageSections';
+import {
+  DIGITAL_CATEGORIES_LIST,
+  isPhysicalLegacyCategory,
+} from '../../config/digitalCategories';
 import { homepageSectionsService } from '../../services/homepageSectionsService';
 import {
   compressImageOnClient,
@@ -443,6 +447,31 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     setSections(reordered);
   };
 
+  const resolveCategorySubsectionLabel = useCallback(
+    (sub: HomepageSubsectionConfig, subReg?: (typeof HOMEPAGE_SUBSECTIONS_REGISTRY)[number]) => {
+      const customSubTitle = pickBilingualRecordField(language, sub.title_vi, sub.title_en);
+      if (customSubTitle) return customSubTitle;
+      if (sub.internal_name) return sub.internal_name;
+      if (sub.id === 'cat_all') {
+        const allLabel = t('digitalCategories.all');
+        if (allLabel && allLabel !== 'digitalCategories.all') return allLabel;
+      }
+      const digitalMeta = DIGITAL_CATEGORIES_LIST.find((item) => item.homepageSectionId === sub.id);
+      if (digitalMeta) {
+        const localized = t(digitalMeta.i18nKey);
+        if (localized && localized !== digitalMeta.i18nKey) return localized;
+      }
+      return (
+        pickBilingualRecordField(
+          language,
+          sub.nameVi || subReg?.nameVi,
+          sub.nameEn || subReg?.nameEn
+        ) || sub.id
+      );
+    },
+    [language, t]
+  );
+
   const handleSubsectionToggle = (parentId: string, subId: string) => {
     setSections((prev) =>
       prev.map((sec) => {
@@ -465,7 +494,9 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
         if (!targetSub) return sec;
 
         const group = targetSub.group;
-        const groupSubs = sec.subsections.filter((s) => s.group === group);
+        const groupSubs = sec.subsections
+          .filter((s) => s.group === group)
+          .sort((a, b) => (a.order || 0) - (b.order || 0));
         const subIndexInGroup = groupSubs.findIndex((s) => s.id === subId);
         const targetIndexInGroup = direction === 'up' ? subIndexInGroup - 1 : subIndexInGroup + 1;
         if (targetIndexInGroup < 0 || targetIndexInGroup >= groupSubs.length) return sec;
@@ -474,14 +505,15 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
         const temp = reorderedGroup[subIndexInGroup];
         reorderedGroup[subIndexInGroup] = reorderedGroup[targetIndexInGroup];
         reorderedGroup[targetIndexInGroup] = temp;
-        reorderedGroup.forEach((item, idx) => {
-          item.order = idx + 1;
-        });
+        const normalizedGroup = reorderedGroup.map((item, idx) => ({
+          ...item,
+          order: idx + 1,
+        }));
 
         const otherSubs = sec.subsections.filter((s) => s.group !== group);
         return {
           ...sec,
-          subsections: [...otherSubs, ...reorderedGroup],
+          subsections: [...otherSubs, ...normalizedGroup],
         };
       })
     );
@@ -530,7 +562,9 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
         if (!sourceSub || !targetSub || sourceSub.group !== targetSub.group) return sec;
 
         const group = sourceSub.group;
-        const groupSubs = sec.subsections.filter((s) => s.group === group);
+        const groupSubs = sec.subsections
+          .filter((s) => s.group === group)
+          .sort((a, b) => (a.order || 0) - (b.order || 0));
         const sourceIdx = groupSubs.findIndex((s) => s.id === draggedSubInfo.subId);
         const targetIdx = groupSubs.findIndex((s) => s.id === targetSubId);
         if (sourceIdx < 0 || targetIdx < 0) return sec;
@@ -538,14 +572,15 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
         const reorderedGroup = [...groupSubs];
         const [removed] = reorderedGroup.splice(sourceIdx, 1);
         reorderedGroup.splice(targetIdx, 0, removed);
-        reorderedGroup.forEach((item, idx) => {
-          item.order = idx + 1;
-        });
+        const normalizedGroup = reorderedGroup.map((item, idx) => ({
+          ...item,
+          order: idx + 1,
+        }));
 
         const otherSubs = sec.subsections.filter((s) => s.group !== group);
         return {
           ...sec,
-          subsections: [...otherSubs, ...reorderedGroup],
+          subsections: [...otherSubs, ...normalizedGroup],
         };
       })
     );
@@ -1602,9 +1637,9 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                                   new Set(section.subsections!.map((s) => s.group))
                                 );
                                 return groups.map((grpKey) => {
-                                  const groupSubs = section.subsections!.filter(
-                                    (s) => s.group === grpKey
-                                  );
+                                  const groupSubs = section.subsections!
+                                    .filter((s) => s.group === grpKey)
+                                    .sort((a, b) => (a.order || 0) - (b.order || 0));
                                   const grpName =
                                     pickBilingualRecordField(
                                       language,
@@ -1649,16 +1684,12 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                                             const subReg = HOMEPAGE_SUBSECTIONS_REGISTRY.find(
                                               (r) => r.id === sub.id
                                             );
-                                            const customSubTitle = pickBilingualRecordField(language, sub.title_vi, sub.title_en);
-                                            const subName =
-                                              customSubTitle ||
-                                              sub.internal_name ||
-                                              pickBilingualRecordField(
-                                                language,
-                                                sub.nameVi || subReg?.nameVi,
-                                                sub.nameEn || subReg?.nameEn
-                                              ) ||
-                                              sub.id;
+                                            const subName = resolveCategorySubsectionLabel(sub, subReg);
+                                            const isDigitalCategorySub =
+                                              sub.group === 'categories' &&
+                                              DIGITAL_CATEGORIES_LIST.some((d) => d.homepageSectionId === sub.id);
+                                            const isPhysicalLegacySub =
+                                              sub.group === 'categories' && isPhysicalLegacyCategory(sub.id);
                                             const subBadge = pickBilingualRecordField(language, sub.badge_vi, sub.badge_en);
                                             const isSubFirst = subIdx === 0;
                                             const isSubLast = subIdx === groupSubs.length - 1;
@@ -1756,6 +1787,16 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                                                       {sub.is_custom && (
                                                         <span className="px-1 py-0.2 rounded text-[9px] font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
                                                           {t('homepageSectionsModule.customBadge')}
+                                                        </span>
+                                                      )}
+                                                      {isDigitalCategorySub && (
+                                                        <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20">
+                                                          {t('adminHomepageCategories.digitalBadge')}
+                                                        </span>
+                                                      )}
+                                                      {isPhysicalLegacySub && (
+                                                        <span className="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-300 border border-slate-400/25">
+                                                          {t('adminHomepageCategories.legacyPhysicalBadge')}
                                                         </span>
                                                       )}
                                                       {subBadge && (
@@ -2002,7 +2043,11 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                     {sec.subsections && sec.subsections.length > 0 && (
                       <div className="flex flex-wrap gap-1 pt-1 border-t border-neutral-100 dark:border-neutral-800">
                         {sec.subsections.map((sub) => {
-                          const subTitle = (isSecEn ? sub.title_en : sub.title_vi) || sub.internal_name || (isSecEn ? sub.nameEn : sub.nameVi) || sub.id;
+                          const subReg = HOMEPAGE_SUBSECTIONS_REGISTRY.find((r) => r.id === sub.id);
+                          const subTitle =
+                            (isSecEn ? sub.title_en : sub.title_vi) ||
+                            sub.internal_name ||
+                            resolveCategorySubsectionLabel(sub, subReg);
                           const subBadge = isSecEn ? sub.badge_en : sub.badge_vi;
                           if (!sub.enabled) return null;
 

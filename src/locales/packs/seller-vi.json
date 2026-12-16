@@ -672,5 +672,35 @@
     "deleteSuccess": "Đã xóa cổng Universal QR.",
     "approveSuccess": "Đã xác nhận thanh toán và bàn giao đơn hàng!",
     "rejectSuccess": "Đã từ chối phiên thanh toán QR."
+  },
+  "sellerPaymentCountry": {
+    "title": "Cờ quốc gia thanh toán của gian hàng",
+    "subtitle": "Hiển thị cờ quốc gia/khu vực thanh toán đã xác thực trên thẻ sản phẩm để khách quốc tế dễ lọc và chọn cổng phù hợp.",
+    "modeAuto": "Tự động theo cổng đang bật",
+    "modeAutoDesc": "Tự suy luận từ các cổng thanh toán đang hoạt động (1 quốc gia nội địa -> cờ quốc gia đó; Crypto hoặc từ 2 quốc gia -> Toàn cầu).",
+    "modeManual": "Chọn quốc gia ưu tiên",
+    "modeManualDesc": "Ưu tiên hiển thị cờ của một quốc gia cụ thể. Bắt buộc phải bật sẵn cổng thanh toán nội địa tương ứng.",
+    "modeGlobal": "Hiển thị Toàn cầu",
+    "modeGlobalDesc": "Hiển thị huy hiệu Toàn cầu khi gian hàng đã bật tối thiểu 1 cổng thanh toán trực tiếp.",
+    "selectCountryLabel": "Quốc gia thanh toán ưu tiên",
+    "selectCountryPlaceholder": "Chọn quốc gia có cổng thanh toán...",
+    "currentDisplay": "Đang hiển thị trên sàn",
+    "verifiedBadge": "Đã xác thực từ cổng thật",
+    "fallbackAutoNote": "Cổng nội địa đã tắt nên hệ thống đang tự động hiển thị theo chế độ Tự động.",
+    "lockedByAdminTitle": "Quản trị viên đã khóa cấu hình cờ thanh toán",
+    "lockedByAdminDesc": "Gian hàng đang bị khóa chế độ tự chọn quốc gia thanh toán và tự động dùng cờ theo cổng thật. Liên hệ hỗ trợ nếu cần mở khóa.",
+    "saveButton": "Lưu cấu hình cờ thanh toán",
+    "savingButton": "Đang lưu...",
+    "savedSuccess": "Đã cập nhật cấu hình quốc gia thanh toán và làm mới hiển thị trên sàn.",
+    "errorGatewayRequired": "Chưa thể chọn quốc gia này vì gian hàng chưa bật cổng thanh toán nội địa tương ứng.",
+    "errorLocked": "Cấu hình cờ thanh toán của gian hàng đang bị Quản trị viên khóa.",
+    "errorGeneric": "Không thể lưu cấu hình quốc gia thanh toán. Vui lòng thử lại.",
+    "enableGatewayHint": "Vui lòng bật cổng {gateway} đang hoạt động trước khi chọn quốc gia này.",
+    "activeGatewaysSummary": "Cổng thanh toán trực tiếp đang bật",
+    "noActiveGateways": "Chưa có cổng thanh toán trực tiếp nào đang bật — sản phẩm sẽ tạm ẩn cờ quốc gia thanh toán."
+  },
+  "sellerDigitalCategories": {
+    "digitalGroup": "10 Danh mục Sản phẩm số (Khuyên dùng)",
+    "physicalGroup": "Ngành hàng Vật lý (Giao vận)"
   }
 }

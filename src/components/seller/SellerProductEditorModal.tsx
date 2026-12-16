@@ -23,6 +23,12 @@ import {
   type ProductSpecItem,
   type ProductVariantItem,
 } from '../../config/sellerIndustries';
+import {
+  DIGITAL_CATEGORIES_LIST,
+  DIGITAL_CATEGORY_BY_SLUG,
+  resolveCanonicalDigitalCategory,
+  type DigitalCategorySlug,
+} from '../../config/digitalCategories';
 import { useBrand } from '../../context/BrandContext';
 import { SellerProductGalleryUploader } from './SellerProductGalleryUploader';
 import { SellerR2ReleasesPanel } from './SellerR2ReleasesPanel';
@@ -63,7 +69,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
   const isEditMode = Boolean(editingProduct?.id);
 
   const [name, setName] = useState<string>('');
-  const [industryId, setIndustryId] = useState<string>(SELLER_INDUSTRY_OPTIONS[0]?.id || 'software_ai');
+  const [industryId, setIndustryId] = useState<string>(DIGITAL_CATEGORIES_LIST[0].slug);
   const [categoryName, setCategoryName] = useState<string>('');
   const [shopCategory, setShopCategory] = useState<string>('');
   const [sku, setSku] = useState<string>('');
@@ -75,7 +81,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
   const [isFeatured, setIsFeatured] = useState<boolean>(false);
 
   const [fulfillmentMode, setFulfillmentMode] = useState<FulfillmentModeUi>(
-    resolveDefaultFulfillmentModeForIndustry(SELLER_INDUSTRY_OPTIONS[0]?.defaultProductType)
+    resolveDefaultFulfillmentModeForIndustry(DIGITAL_CATEGORIES_LIST[0].defaultProductType)
   );
   const [weightGrams, setWeightGrams] = useState<string>('500');
   const [lengthCm, setLengthCm] = useState<string>('20');
@@ -125,13 +131,31 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
 
     if (editingProduct) {
       const p = editingProduct;
-      const initInd = p.industry_id || (String(p.product_type).toLowerCase() === 'physical' ? 'other' : 'digital_service');
-      const indOpt = getSellerIndustryById(initInd);
+      const isEditingPhysical =
+        String(p.product_type || '').toLowerCase() === 'physical' ||
+        String(p.fulfillment_mode || '').toUpperCase() === 'SHIPPING';
       setName(p.name || '');
-      setIndustryId(indOpt.id);
-      setCategoryName(
-        p.category_name || p.game_name || getLocalizedSellerIndustryLabel(indOpt.id, language, t)
-      );
+      if (isEditingPhysical) {
+        const indOpt = getSellerIndustryById(p.industry_id || 'other');
+        setIndustryId(indOpt.id);
+        setCategoryName(
+          p.category_name || p.game_name || getLocalizedSellerIndustryLabel(indOpt.id, language, t)
+        );
+      } else {
+        const canonicalSlug: DigitalCategorySlug =
+          resolveCanonicalDigitalCategory(p.industry_id || p.category, { fallbackToOther: true }) ||
+          DIGITAL_CATEGORIES_LIST[0].slug;
+        const meta = DIGITAL_CATEGORY_BY_SLUG[canonicalSlug];
+        const localizedDigitalLabel = meta ? t(meta.i18nKey) : canonicalSlug;
+        setIndustryId(canonicalSlug);
+        setCategoryName(
+          p.category_name ||
+            p.game_name ||
+            (localizedDigitalLabel && localizedDigitalLabel !== meta?.i18nKey
+              ? localizedDigitalLabel
+              : meta?.defaultLabelEn || canonicalSlug)
+        );
+      }
       setShopCategory(p.shop_category || '');
       setSku(p.sku || '');
 
@@ -201,10 +225,11 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
         : parseSafeJsonArray<ProductSpecItem>(p.specs_json);
       setSpecs(parsedSpecs);
     } else {
-      const defInd = SELLER_INDUSTRY_OPTIONS[0];
+      const defDigital = DIGITAL_CATEGORIES_LIST[0];
+      const defLabel = t(defDigital.i18nKey);
       setName('');
-      setIndustryId(defInd.id);
-      setCategoryName(getLocalizedSellerIndustryLabel(defInd.id, language, t));
+      setIndustryId(defDigital.slug);
+      setCategoryName(defLabel && defLabel !== defDigital.i18nKey ? defLabel : defDigital.defaultLabelEn);
       setShopCategory('');
       setSku('');
       setImages([]);
@@ -213,7 +238,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       setStockQuantity('20');
       setDescription('');
       setIsFeatured(false);
-      setFulfillmentMode(resolveDefaultFulfillmentModeForIndustry(defInd.defaultProductType));
+      setFulfillmentMode(resolveDefaultFulfillmentModeForIndustry(defDigital.defaultProductType));
       setWeightGrams('500');
       setLengthCm('20');
       setWidthCm('15');
@@ -234,7 +259,25 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
     }
   }, [isOpen, editingProduct, language, t]);
 
-  const activeIndustry = getSellerIndustryById(industryId);
+  const getDigitalCategoryLabel = (slug: DigitalCategorySlug): string => {
+    const meta = DIGITAL_CATEGORY_BY_SLUG[slug];
+    if (!meta) return slug;
+    const translated = t(meta.i18nKey);
+    return translated && translated !== meta.i18nKey ? translated : meta.defaultLabelEn;
+  };
+
+  const physicalIndustryOptions = SELLER_INDUSTRY_OPTIONS.filter((opt) => opt.defaultProductType === 'physical');
+  const isPhysicalProductMode =
+    fulfillmentMode === 'SHIPPING' ||
+    (isEditMode && String(editingProduct?.product_type || '').toLowerCase() === 'physical');
+  const canonicalSelectedDigital = resolveCanonicalDigitalCategory(industryId);
+  const activeIndustry = getSellerIndustryById(
+    canonicalSelectedDigital
+      ? SELLER_INDUSTRY_OPTIONS.some((o) => o.id === canonicalSelectedDigital)
+        ? canonicalSelectedDigital
+        : DIGITAL_CATEGORY_BY_SLUG[canonicalSelectedDigital].legacySellerIndustryId
+      : industryId
+  );
 
   const resolvedMaxImages =
     typeof maxImages === 'number' && Number.isFinite(maxImages)
@@ -255,6 +298,15 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
         : 100000000;
 
   const handleSelectIndustry = (nextId: string) => {
+    const canonicalDigital = resolveCanonicalDigitalCategory(nextId);
+    if (canonicalDigital && DIGITAL_CATEGORY_BY_SLUG[canonicalDigital]) {
+      setIndustryId(canonicalDigital);
+      setCategoryName(getDigitalCategoryLabel(canonicalDigital));
+      if (!isEditMode) {
+        setFulfillmentMode(resolveDefaultFulfillmentModeForIndustry('digital'));
+      }
+      return;
+    }
     const opt = getSellerIndustryById(nextId);
     setIndustryId(opt.id);
     setCategoryName(getLocalizedSellerIndustryLabel(opt.id, language, t));
@@ -339,14 +391,22 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
     setSubmitting(true);
     try {
       const productType = fulfillmentMode === 'SHIPPING' ? 'physical' : 'digital';
+      const resolvedSubmitIndustryId =
+        productType === 'physical'
+          ? industryId
+          : resolveCanonicalDigitalCategory(industryId, { fallbackToOther: true }) || DIGITAL_CATEGORIES_LIST[0].slug;
+      const resolvedSubmitCategoryName =
+        categoryName.trim() ||
+        (productType === 'physical'
+          ? getLocalizedSellerIndustryLabel(activeIndustry.id, language, t)
+          : getDigitalCategoryLabel(resolvedSubmitIndustryId as DigitalCategorySlug));
       const cleanSpecs = specs.filter((s) => s.label.trim() && s.value.trim());
       const cleanVars = variants.filter((v) => v.name.trim());
 
       const payload: any = {
         name: name.trim(),
-        industry_id: industryId,
-        category_name:
-          categoryName.trim() || getLocalizedSellerIndustryLabel(activeIndustry.id, language, t),
+        industry_id: resolvedSubmitIndustryId,
+        category_name: resolvedSubmitCategoryName,
         shop_category: shopCategory.trim() || null,
         sku: sku.trim() || null,
         images,
@@ -526,15 +586,38 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                 <div>
                   <label className="block font-semibold mb-1">{t('sellerProductEditor.industryLabel')} *</label>
                   <select
-                    value={industryId}
+                    value={
+                      !isPhysicalProductMode && !canonicalSelectedDigital
+                        ? DIGITAL_CATEGORIES_LIST[0].slug
+                        : industryId
+                    }
                     onChange={(e) => handleSelectIndustry(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background font-medium focus:outline-none focus:border-primary"
                   >
-                    {SELLER_INDUSTRY_OPTIONS.map((opt) => (
-                      <option key={opt.id} value={opt.id}>
-                        {opt.icon} {getLocalizedSellerIndustryLabel(opt.id, language, t)}
-                      </option>
-                    ))}
+                    {isPhysicalProductMode ? (
+                      <>
+                        <optgroup label={t('sellerDigitalCategories.physicalGroup')}>
+                          {physicalIndustryOptions.map((opt) => (
+                            <option key={opt.id} value={opt.id}>
+                              {opt.icon} {getLocalizedSellerIndustryLabel(opt.id, language, t)}
+                            </option>
+                          ))}
+                        </optgroup>
+                        <optgroup label={t('sellerDigitalCategories.digitalGroup')}>
+                          {DIGITAL_CATEGORIES_LIST.map((cat) => (
+                            <option key={cat.slug} value={cat.slug}>
+                              {getDigitalCategoryLabel(cat.slug)}
+                            </option>
+                          ))}
+                        </optgroup>
+                      </>
+                    ) : (
+                      DIGITAL_CATEGORIES_LIST.map((cat) => (
+                        <option key={cat.slug} value={cat.slug}>
+                          {getDigitalCategoryLabel(cat.slug)}
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
 
