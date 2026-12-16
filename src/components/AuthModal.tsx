@@ -77,7 +77,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [runtimeGoogleClientId, setRuntimeGoogleClientId] = useState<string>('');
   const turnstileSiteKey = runtimeTurnstileSiteKey || envTurnstileSiteKey;
   const googleClientId = runtimeGoogleClientId || ENV_GOOGLE_CLIENT_ID;
-  const isGoogleOauthEnabled = isValidGoogleClientIdFrontend(googleClientId);
+  const IS_GOOGLE_OAUTH_ENABLED = isValidGoogleClientIdFrontend(googleClientId);
   const [isLoginTurnstileEnabled, setIsLoginTurnstileEnabled] = useState<boolean>(false);
   const [isRegisterTurnstileEnabled, setIsRegisterTurnstileEnabled] = useState<boolean>(false);
   const [loginTurnstileToken, setLoginTurnstileToken] = useState('');
@@ -161,7 +161,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   // Load Google Identity Services SDK dynamically (when build-time or runtime Google Client ID is configured)
   useEffect(() => {
-    if (!isOpen || !isGoogleOauthEnabled || typeof document === 'undefined') return;
+    if (!isOpen || !IS_GOOGLE_OAUTH_ENABLED || typeof document === 'undefined') return;
     const scriptId = 'google-jssdk';
     if (!document.getElementById(scriptId)) {
       const script = document.createElement('script');
@@ -171,7 +171,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       script.defer = true;
       document.head.appendChild(script);
     }
-  }, [isOpen, isGoogleOauthEnabled]);
+  }, [isOpen, IS_GOOGLE_OAUTH_ENABLED]);
 
   const handleGoogleLogin = async (response: any) => {
     const credential = response?.credential;
@@ -198,7 +198,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleGoogleButtonClick = () => {
     if (typeof window === 'undefined') return;
-    if (!isGoogleOauthEnabled) {
+    if (!IS_GOOGLE_OAUTH_ENABLED) {
       onShowToast(
         t('authStrict.k5'),
         t('authStrict.k6'),
@@ -710,7 +710,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </button>
 
               {/* Google Sign-in Divider & Button (auto-hidden when VITE_GOOGLE_CLIENT_ID is unset) */}
-              {isGoogleOauthEnabled && (
+              {IS_GOOGLE_OAUTH_ENABLED && (
                 <>
                   <div className="relative my-3 flex items-center justify-center">
                     <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border/80"></div></div>
@@ -915,7 +915,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </button>
 
               {/* Google Sign-in Divider & Button (auto-hidden when VITE_GOOGLE_CLIENT_ID is unset) */}
-              {isGoogleOauthEnabled && (
+              {IS_GOOGLE_OAUTH_ENABLED && (
                 <>
                   <div className="relative my-3 flex items-center justify-center">
                     <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border/80"></div></div>
