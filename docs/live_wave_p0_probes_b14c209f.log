@@ -1,0 +1,10 @@
+{
+  "shopHealth200": true,
+  "adminHealth200": true,
+  "syncBridgeHasCoop": true,
+  "syncBridgeNoGet": true,
+  "syncBridgeNoLocalhost": true,
+  "unsubEscapedXss": true,
+  "unsubStrictCsp": true,
+  "unsubTokenlessPost400": true
+}

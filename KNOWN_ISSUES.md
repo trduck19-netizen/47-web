@@ -2,7 +2,7 @@
 
 > **CẢNH BÁO BẮT BUỘC DÀNH CHO AI AGENT & DEVELOPER**:
 > 1. **ĐỌC MỤC 1 TRƯỚC TIÊN**: Mục 1 cô đọng toàn bộ quy chuẩn bất biến theo 4 mảng kỹ thuật rút ra từ hơn 390 đợt sửa lỗi thực chiến.
-> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-419` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-420` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -37,7 +37,12 @@
 
 ---
 
-## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-439 → ISSUE-420)
+## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-440 → ISSUE-421)
+
+### ISSUE-440: Đợt P0 Vá Khẩn Cấp Bảo Mật Toàn Sàn (`b14c209f`, Mục 614) — Thứ Tự Kiểm Tra Biên Lai X402 Trước `eth_getBlockByNumber`, Mã `INTERACTIVE_SESSION_REQUIRED` Cho `wcg_ai_usr_*`, Race Guard Thiết Bị Fallback `(device_id, ip_address)` & Literal Nháy Đơn SQLite Nghiêm Ngặt (16/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *X402 kiểm tra biên lai transfer trước `eth_getBlockByNumber` & chuẩn hóa UTC (`seller_crypto_service.ts`, `billing_service.ts`)*: Kiểm `eth_getBlockByNumber` trước `extractErc20TransferAmountToWallet` vừa đốt thêm RPC cho giao dịch sai ví/thiếu tiền vừa trả `X402_BLOCK_TIMESTAMP_UNAVAILABLE` thay vì `X402_WALLET_OR_TOKEN_MISMATCH`. Luôn đối chiếu ví/token/số tiền trước rồi mới kiểm `blockTimestamp >= minBlockTimestampSec - 30`, và luôn chuyển `'YYYY-MM-DD HH:MM:SS'` sang `'YYYY-MM-DDTHH:MM:SSZ'` (`parseUtcTimestampSec`) để tránh lệch múi giờ `+07:00` trên Windows.
+  2. *Giới hạn thiết bị `0107`, mã `INTERACTIVE_SESSION_REQUIRED` & SQLite nháy đơn (`store_api_service.ts`, `user_ai_api_service.ts`, `telegram/admin.ts`)*: Mọi khóa bị chặn trên đường dẫn nhạy cảm (`wcg_sk_*`, `wcg_app_tok_*`, `wcg_ai_usr_*`) PHẢI trả kèm `code: 'INTERACTIVE_SESSION_REQUIRED'`; với thiết bị fallback không có `X-Device-Id` (`dev_<16hex>`), cả `NOT EXISTS` lẫn truy vấn `raceRow` bắt buộc lọc thêm `AND ip_address = ?`; và mọi chuỗi literal SQL (`!= ''`, tuyệt đối không dùng `!= ""`) phải dùng nháy đơn để khớp `node:sqlite` strict mode.
 
 ### ISSUE-439: Để Trắng Chính Sách Gian Hàng Chưa Cài Đặt (`0110`), Mobile `My Store`, Ô Hero Sao Chép AI & Trang Tính Năng Toàn Sàn (`d3cacf96`, Mục 613) — Cấm Tự Chèn Fallback Chính Sách, Đóng Gói Khóa Vào `src/locales/packs/`, Bảo Toàn `src/App.tsx <= 1,500` & Khóa Copy Button Chuẩn A11y (16/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
@@ -137,11 +142,6 @@
   1. *Không dùng cột giả `seller_receive_core` hay `.catch(() => null)` trên `refundSupplierOrder()` (`supplier_connector_service.ts`, `escrow_service.ts`)*: Bảng `seller_orders` trên [`schema/d1_prod_schema.sql`](schema/d1_prod_schema.sql) dùng `price_core, fee_core` (KHÔNG có `seller_receive_core`), nên truy vấn cột giả kèm `.catch(() => null)` làm bỏ qua hoàn toàn bước thu hồi `pending_balance_core` của shop trên D1 thật. Khi ghi `seller_ledger` `'REFUND'` phải truyền giá trị âm `-heldCore`; `escrow_service.ts` phải loại trừ `'REFUNDED_SUPPLIER_ERROR'`, và toàn bộ 4 điểm `fetch` NCC ngoài phải đặt `validateOutboundHttpsUrlWithDns` + `redirect: 'manual'` (từ chối `3xx` chống SSRF), đồng thời khóa retry webhook khi `delivery_status === 'DELIVERED'`.
   2. *Cổng Direct MoMo/SePay, Thu Phí Ngày & Điều Chỉnh Ví (`seller_gateway_shared.ts`, `seller_momo_service.ts`, `seller_sepay_service.ts`, `seller/momo/transactions.ts`, `billing_service.ts`, `adjust-balance.ts`, `dispute.ts`, `report.ts`)*: Mọi hoàn tiền MoMo PHẢI khóa CAS `'REFUNDING'` kèm `refund_request_id` (Migration `0088`) và ghi giao dịch trước khi trả `PAYING_CORE`; `billing_service` PHẢI tính mốc kỳ đơn điệu từ `MAX(period_end)`, đặt `current_period_end = nowIso` khi mở lại `POSTPAID_DAILY`, bỏ qua `sepay_tx_id` đã xử lý + dùng `INSERT OR IGNORE` và miễn kỳ quá hạn cũ khi Admin kích hoạt `ACTIVE`; `adjust-balance.ts` phải dùng `SET balance = balance +/- ?` + idempotency trong cùng `db.batch()`, và `dispute.ts`/`report.ts` chỉ nhận đơn `PAID/PROCESSING/SHIPPING/DELIVERED` có `released_at IS NULL`.
   3. *Vận Đơn Cuối `RETURNED`, Đấu Giá `Case A` & Xác Thực (`order_shipping_service.ts`, `shipping/*`, `sponsored_slots_service.ts`, `auth/*`, `user_ai_api_service.ts`)*: `RETURNED` là trạng thái cuối không thể bị webhook `DELIVERED` trễ ghi đè; `placeOrRaiseAuctionBid` Case A phải kiểm `ZONE_MISMATCH` và đọc `existing.zone_id` kèm kiểm `auctionDate >= tomorrowVn`, khóa `Idempotency-Key` theo `memberId` và chuẩn hóa `.toLowerCase()` cho `target_industry_id`; `reset-password.ts`/`verify-email.ts` tăng `otp_attempts` nguyên tử; `authenticateAdmin` bỏ shortcut `key_system_master`; dùng `hasLocalPassword()` bỏ qua sentinel `oauth_google_disabled_*`; `wcg_ai_usr_*` bị khóa khỏi `/seller/webhooks`, `/seller/telegram-bot` (ghi) và payment resolve thiếu guard.
-
-### ISSUE-420: Wave 2 P0/P1 Hợp Đồng API, Cron `pay-core` & Lệch Schema (`b4b1a49`, Mục 588) — Cô Lập Nhóm Nguồn `linkShopIdentifier`, Chuẩn Hóa Chuỗi SQL `node:sqlite` & Khóa Hồi Quy `BL-13..BL-20` (Bộ Test `#73`) (12/12/2026)
-- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
-  1. *Cô lập nhóm nguồn & tự làm mới rủi ro (`functions/services/scam_risk_service.ts`)*: Trong `linkShopIdentifier()`, định danh shop giữa các nhóm nguồn khác nhau phải được cô lập hoàn toàn để tránh đè chéo lịch sử theo nguồn, và trigger `SELLER_SELF_REFRESH` phải được xử lý tường minh đúng hợp đồng.
-  2. *Khớp chuẩn SQLite & hợp đồng `pay-core` / QR / Affiliate (`voucher_helper.ts`, `pay_core_reaper_service.ts`, `multi/[id]/pay-core.ts`, `multi.ts`, `d1_service.ts`, `seller_affiliate_service.ts`, `affiliate/listings/{index,[id]}.ts`, `affiliate/requests*.ts`, `affiliate/partners/[id].ts`, `seller-orders/index.ts`)*: Toàn bộ câu lệnh SQL phải dùng nháy đơn cho literal thay vì nháy kép (vốn làm `node:sqlite` diễn giải nhầm thành định danh cột) và đồng bộ hợp đồng nghiệp vụ trên các điểm `BL-19` (bao gồm `createQrOrderD1`/`completeQrOrderD1`) và `BL-20`. Toàn bộ thay đổi được khóa hồi quy bằng **Suite `#73`** (`scripts/tests/test_business_logic_wave2_contracts_cron.ts`, `8/8` PASS) trong tổng `73/73` suite test (`0` migration D1 mới, duy trì `88/88`).
 
 ---
 

@@ -1,4 +1,9 @@
-# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-419)
+# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-420)
+
+### ISSUE-420: Wave 2 P0/P1 Hợp Đồng API, Cron `pay-core` & Lệch Schema (`b4b1a49`, Mục 588) — Cô Lập Nhóm Nguồn `linkShopIdentifier`, Chuẩn Hóa Chuỗi SQL `node:sqlite` & Khóa Hồi Quy `BL-13..BL-20` (Bộ Test `#73`) (12/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Cô lập nhóm nguồn & tự làm mới rủi ro (`functions/services/scam_risk_service.ts`)*: Trong `linkShopIdentifier()`, định danh shop giữa các nhóm nguồn khác nhau phải được cô lập hoàn toàn để tránh đè chéo lịch sử theo nguồn, và trigger `SELLER_SELF_REFRESH` phải được xử lý tường minh đúng hợp đồng.
+  2. *Khớp chuẩn SQLite & hợp đồng `pay-core` / QR / Affiliate (`voucher_helper.ts`, `pay_core_reaper_service.ts`, `multi/[id]/pay-core.ts`, `multi.ts`, `d1_service.ts`, `seller_affiliate_service.ts`, `affiliate/listings/{index,[id]}.ts`, `affiliate/requests*.ts`, `affiliate/partners/[id].ts`, `seller-orders/index.ts`)*: Toàn bộ câu lệnh SQL phải dùng nháy đơn cho literal thay vì nháy kép (vốn làm `node:sqlite` diễn giải nhầm thành định danh cột) và đồng bộ hợp đồng nghiệp vụ trên các điểm `BL-19` (bao gồm `createQrOrderD1`/`completeQrOrderD1`) và `BL-20`. Toàn bộ thay đổi được khóa hồi quy bằng **Suite `#73`** (`scripts/tests/test_business_logic_wave2_contracts_cron.ts`, `8/8` PASS) trong tổng `73/73` suite test (`0` migration D1 mới, duy trì `88/88`).
 
 ### ISSUE-419: Wave 1 P0 Business Logic Hardening (`61a7508` / `8277ded`, Mục 587) — Bẫy `malformed JSON` Trong `catch` Rào Bất Biến `db.batch()`, Tương Thích Schema Tối Giản PR2/Legacy Trên `0088` & Reaper, Chữ Ký Đồng Bộ `isEdgeTokenRevoked`, và Đổi `PINNED_TSC_BASELINE_SHA` Sang Kiểm Tra Dòng Lịch Sử Đơn Điệu (12/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
