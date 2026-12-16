@@ -550,6 +550,12 @@ export async function generateDynamicSitemapXml(
       changefreq: 'daily',
       lastmod: storeLastmod,
     });
+    addEntry({
+      loc: `${BASE_URL}${prefix}${prefix === '/vi' ? '/tinh-nang-san' : '/features'}`,
+      priority: prefix ? '0.8' : '0.85',
+      changefreq: 'weekly',
+      lastmod: storeLastmod,
+    });
   }
   addEntry({ loc: `${BASE_URL}/utilities`, priority: '0.9', changefreq: 'daily', lastmod: '2026-10-27' });
 

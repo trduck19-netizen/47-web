@@ -226,7 +226,9 @@
     "attachReplacementCodePlaceholder": "如有需要请输入替换卡密...",
     "attachReplacementCodeHint": "若在此填写替换卡密，管理员审核通过后将立即发放给买家。",
     "submitResponseBtn": "提交回复",
-    "resellSettingsUpdated": "分销设置已更新成功！"
+    "resellSettingsUpdated": "分销设置已更新成功！",
+    "regPaymentGuaranteeLabel": "平台支付保障（可选）",
+    "regPaymentGuaranteePlaceholder": "若未设置可留空。例如：0秒自动发货并支持24/7支付核验……"
   },
   "sellerDealExt": {
     "errLoadConfigTitle": "无法加载智能比价配置",
@@ -471,7 +473,9 @@
     "spec_food_grocery_3": "保质期",
     "spec_other_0": "品牌 / 产地",
     "spec_other_1": "成色状态",
-    "spec_other_2": "质保 / 退换政策"
+    "spec_other_2": "质保 / 退换政策",
+    "studioPaymentGuaranteeLabel": "平台支付保障（可选）",
+    "studioPaymentGuaranteePlaceholder": "若未设置请留空——在您填写内容之前，公开店铺页面该栏位将保持空白。"
   },
   "sellerDiscordBot": {
     "channelSwitcherLabel": "销售机器人渠道",

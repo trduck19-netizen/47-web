@@ -226,7 +226,9 @@
     "attachReplacementCodePlaceholder": "ປ້ອນໂຄ້ດປ່ຽນແທນຖ້າມີ...",
     "attachReplacementCodeHint": "ຖ້າທ່ານແນບໂຄ້ດປ່ຽນແທນໄວ້ບ່ອນນີ້, ຜູ້ດູແລສາມາດສົ່ງມອບໃຫ້ຜູ້ຊື້ທັນທີເມື່ອອະນຸມັດ.",
     "submitResponseBtn": "ສົ່ງຄຳຕອບ",
-    "resellSettingsUpdated": "ອັບເດດການຕັ້ງຄ່າຂາຍຕໍ່ສຳເລັດແລ້ວ!"
+    "resellSettingsUpdated": "ອັບເດດການຕັ້ງຄ່າຂາຍຕໍ່ສຳເລັດແລ້ວ!",
+    "regPaymentGuaranteeLabel": "ການຄ້ຳປະກັນການຊຳລະເງິນແພລດຟອມ (ທາງເລືອກ)",
+    "regPaymentGuaranteePlaceholder": "ປະວ່າງໄວ້ໄດ້ຖ້າຍັງບໍ່ໄດ້ຕັ້ງຄ່າ. ຕົວຢ່າງ: ສົ່ງໂຄ້ດອັດຕະໂນມັດ 0 ວິນາທີ ແລະ ກວດຍອດ 24/7..."
   },
   "sellerDealExt": {
     "errLoadConfigTitle": "ໂຫຼດການຕັ້ງຄ່າລ່າລາຄາບໍ່ສຳເລັດ",
@@ -471,7 +473,9 @@
     "spec_food_grocery_3": "ວັນໝົດອາຍຸ",
     "spec_other_0": "ຍີ່ຫໍ້ / ແຫຼ່ງທີ່ມາ",
     "spec_other_1": "ສະພາບສິນຄ້າ",
-    "spec_other_2": "ການຮັບປະກັນ / ຄືນສິນຄ້າ"
+    "spec_other_2": "ການຮັບປະກັນ / ຄືນສິນຄ້າ",
+    "studioPaymentGuaranteeLabel": "ການຄ້ຳປະກັນການຊຳລະເງິນແພລດຟອມ (ທາງເລືອກ)",
+    "studioPaymentGuaranteePlaceholder": "ປະວ່າງໄວ້ຖ້າຍັງບໍ່ໄດ້ຕັ້ງຄ່າ — ຫ້ອງນີ້ໃນໜ້າຮ້ານຈະວ່າງເປົ່າຈົນກວ່າທ່ານຈະເພີ່ມຂໍ້ຄວາມ."
   },
   "sellerDiscordBot": {
     "channelSwitcherLabel": "ຊ່ອງທາງບອດຂາຍສິນຄ້າ",

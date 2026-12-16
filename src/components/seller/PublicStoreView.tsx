@@ -1489,14 +1489,18 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs" data-testid="public-store-policy-pillars">
             <div className="p-3 rounded-2xl bg-muted/40 border border-border/70 flex items-start gap-2.5">
               <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <div className="font-bold text-foreground">{t('publicStore.pillarWarrantyTitle')}</div>
-                <div className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
-                  {store.warranty_policy || t('publicStore.defaultWarranty')}
-                </div>
+                {String(store.warranty_policy || '').trim() ? (
+                  <div className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5" data-testid="store-policy-warranty-content">
+                    {String(store.warranty_policy).trim()}
+                  </div>
+                ) : (
+                  <div className="min-h-[1rem] mt-0.5" data-testid="store-policy-warranty-content" />
+                )}
               </div>
             </div>
 
@@ -1504,9 +1508,13 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
               <FileCheck2 className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <div className="font-bold text-foreground">{t('publicStore.pillarRefundTitle')}</div>
-                <div className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
-                  {store.refund_policy || t('publicStore.defaultRefund')}
-                </div>
+                {String(store.refund_policy || '').trim() ? (
+                  <div className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5" data-testid="store-policy-refund-content">
+                    {String(store.refund_policy).trim()}
+                  </div>
+                ) : (
+                  <div className="min-h-[1rem] mt-0.5" data-testid="store-policy-refund-content" />
+                )}
               </div>
             </div>
 
@@ -1514,9 +1522,13 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
               <Zap className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <div className="font-bold text-foreground">{t('publicStore.pillarEscrowTitle')}</div>
-                <div className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
-                  {t('publicStore.pillarEscrowDesc')}
-                </div>
+                {String(store.payment_guarantee_policy || '').trim() ? (
+                  <div className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5" data-testid="store-policy-guarantee-content">
+                    {String(store.payment_guarantee_policy).trim()}
+                  </div>
+                ) : (
+                  <div className="min-h-[1rem] mt-0.5" data-testid="store-policy-guarantee-content" />
+                )}
               </div>
             </div>
           </div>
@@ -2183,11 +2195,15 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                 <div className="space-y-2">
                   <div className="p-3 rounded-xl bg-muted/40 border border-border/60">
                     <div className="font-bold text-foreground mb-0.5">{t('publicStore.pillarWarrantyTitle')}</div>
-                    <div className="text-muted-foreground">{store.warranty_policy || t('publicStore.defaultWarranty')}</div>
+                    <div className="text-muted-foreground min-h-[1rem]">{String(store.warranty_policy || '').trim()}</div>
                   </div>
                   <div className="p-3 rounded-xl bg-muted/40 border border-border/60">
                     <div className="font-bold text-foreground mb-0.5">{t('publicStore.pillarRefundTitle')}</div>
-                    <div className="text-muted-foreground">{store.refund_policy || t('publicStore.defaultRefund')}</div>
+                    <div className="text-muted-foreground min-h-[1rem]">{String(store.refund_policy || '').trim()}</div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-muted/40 border border-border/60">
+                    <div className="font-bold text-foreground mb-0.5">{t('publicStore.pillarEscrowTitle')}</div>
+                    <div className="text-muted-foreground min-h-[1rem]">{String(store.payment_guarantee_policy || '').trim()}</div>
                   </div>
                 </div>
               </div>

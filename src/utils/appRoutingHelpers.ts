@@ -306,6 +306,8 @@ export function resolvePathForMallSubView(
       return withLangPrefix('/su-kien', language);
     case 'platform-solutions':
       return withLangPrefix(language === 'vi' ? '/giai-phap-san' : '/platform-solutions', language);
+    case 'platform-features':
+      return withLangPrefix(language === 'vi' ? '/tinh-nang-san' : '/features', language);
     case 'deal-hunter':
       return withLangPrefix('/san-gia', language);
     case 'account':
@@ -362,6 +364,7 @@ export function mapLegacyTabToMallSubView(tab: string): MallSubView {
     case 'missions':
     case 'telegram':
     case 'platform-solutions':
+    case 'platform-features':
     case 'deal-hunter':
       return tab;
     default:
@@ -383,6 +386,8 @@ export function resolveMallSeoTitle(mallSubView: MallSubView, t: (key: string) =
       return t('mall.pageTitles.storeDetail');
     case 'platform-solutions':
       return t('mall.pageTitles.platformSolutions');
+    case 'platform-features':
+      return t('sfModulesExt.pfSeoTitle');
     case 'deal-hunter':
       return t('dealHunter.seoTitle');
     case 'news':
@@ -567,6 +572,12 @@ export function syncDocumentTitleAndUrl(params: {
     const expectedSolutionsPath = withLangPrefix(language === 'vi' ? '/giai-phap-san' : '/platform-solutions', language);
     if (window.location.pathname !== expectedSolutionsPath || window.location.hash) {
       window.history.replaceState(null, '', expectedSolutionsPath);
+    }
+  } else if (mallSubView === 'platform-features') {
+    document.title = t('sfModulesExt.pfSeoTitle');
+    const expectedFeaturesPath = withLangPrefix(language === 'vi' ? '/tinh-nang-san' : '/features', language);
+    if (window.location.pathname !== expectedFeaturesPath || window.location.hash) {
+      window.history.replaceState(null, '', expectedFeaturesPath);
     }
   } else if (mallSubView === 'deal-hunter') {
     document.title = t('dealHunter.seoTitle');

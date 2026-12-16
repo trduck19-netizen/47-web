@@ -299,6 +299,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       support_hours,
       warranty_policy,
       refund_policy,
+      payment_guarantee_policy,
     } = body;
 
     if (!name || name.trim().length < 3 || name.trim().length > 50) {
@@ -329,8 +330,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const cleanBankAccountName = bank_account_name ? String(bank_account_name).trim() : null;
     const cleanDesc = description ? String(description).trim() : null;
     const cleanSupportHours = support_hours ? String(support_hours).trim() : '08:00 - 22:00';
-    const cleanWarranty = warranty_policy ? String(warranty_policy).trim() : null;
-    const cleanRefund = refund_policy ? String(refund_policy).trim() : null;
+    const cleanWarranty = warranty_policy ? String(warranty_policy).replace(/[<>]/g, '').trim().slice(0, 400) : null;
+    const cleanRefund = refund_policy ? String(refund_policy).replace(/[<>]/g, '').trim().slice(0, 400) : null;
+    const cleanPaymentGuarantee = payment_guarantee_policy
+      ? String(payment_guarantee_policy).replace(/[<>]/g, '').trim().slice(0, 400)
+      : null;
 
     // 1. P1-10 (H2-3): Kiểm tra 1 shop / 1 member (gồm cả bản ghi đã xóa mềm / SUSPENDED)
     // Cho phép nộp lại khi hồ sơ trước ở trạng thái REJECTED chưa xóa mềm, hoặc nâng cấp gian hàng mặc định DORMANT tại chỗ; mọi trạng thái khác trả 403.
@@ -588,6 +592,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
       throw batchErr;
+    }
+
+    if (cleanPaymentGuarantee !== null) {
+      await env.DB
+        .prepare('UPDATE sellers SET payment_guarantee_policy = ? WHERE id = ?')
+        .bind(cleanPaymentGuarantee, sellerId)
+        .run()
+        .catch(() => null);
     }
 
     // Ghi audit log
@@ -909,6 +921,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       support_hours,
       warranty_policy,
       refund_policy,
+      payment_guarantee_policy,
       avatar_url,
       cover_url,
       contact_phone,
@@ -1063,8 +1076,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         cleanName,
         description !== undefined ? String(description || '').slice(0, 600) : null,
         support_hours !== undefined ? String(support_hours || '').slice(0, 80) : null,
-        warranty_policy !== undefined ? String(warranty_policy || '').slice(0, 400) : null,
-        refund_policy !== undefined ? String(refund_policy || '').slice(0, 400) : null,
+        warranty_policy !== undefined ? String(warranty_policy || '').replace(/[<>]/g, '').trim().slice(0, 400) : null,
+        refund_policy !== undefined ? String(refund_policy || '').replace(/[<>]/g, '').trim().slice(0, 400) : null,
         cleanAvatar !== undefined ? cleanAvatar : null,
         cleanAvatar !== undefined ? (cleanAvatar || null) : null,
         cleanCover !== undefined ? cleanCover : null,
@@ -1084,6 +1097,15 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         seller.id
       )
       .run();
+
+    if (payment_guarantee_policy !== undefined) {
+      const cleanPgp = String(payment_guarantee_policy || '').replace(/[<>]/g, '').trim().slice(0, 400);
+      await env.DB
+        .prepare('UPDATE sellers SET payment_guarantee_policy = ?, updated_at = ? WHERE id = ?')
+        .bind(cleanPgp, nowIso, seller.id)
+        .run()
+        .catch(() => null);
+    }
 
     const shouldResyncRisk =
       (contact_phone !== undefined && String(contact_phone || '').trim().length > 0) ||

@@ -75,6 +75,7 @@ export const SellerStorefrontStudio: React.FC<SellerStorefrontStudioProps> = ({
   const [contactPhone, setContactPhone] = useState<string>(seller?.contact_phone || '');
   const [warrantyPolicy, setWarrantyPolicy] = useState<string>(seller?.warranty_policy || '');
   const [refundPolicy, setRefundPolicy] = useState<string>(seller?.refund_policy || '');
+  const [paymentGuaranteePolicy, setPaymentGuaranteePolicy] = useState<string>(seller?.payment_guarantee_policy || '');
 
   const [saving, setSaving] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
@@ -105,6 +106,7 @@ export const SellerStorefrontStudio: React.FC<SellerStorefrontStudioProps> = ({
     setContactPhone(seller.contact_phone || '');
     setWarrantyPolicy(seller.warranty_policy || '');
     setRefundPolicy(seller.refund_policy || '');
+    setPaymentGuaranteePolicy(seller.payment_guarantee_policy || '');
   }, [seller?.id, seller?.updated_at]);
 
   useEffect(() => {
@@ -168,6 +170,7 @@ export const SellerStorefrontStudio: React.FC<SellerStorefrontStudioProps> = ({
           contact_phone: contactPhone.trim(),
           warranty_policy: warrantyPolicy.trim(),
           refund_policy: refundPolicy.trim(),
+          payment_guarantee_policy: paymentGuaranteePolicy.trim(),
         }),
       });
       const data: any = await res.json().catch(() => ({}));
@@ -188,6 +191,7 @@ export const SellerStorefrontStudio: React.FC<SellerStorefrontStudioProps> = ({
           contact_phone: contactPhone.trim(),
           warranty_policy: warrantyPolicy.trim(),
           refund_policy: refundPolicy.trim(),
+          payment_guarantee_policy: paymentGuaranteePolicy.trim(),
           updated_at: new Date().toISOString(),
         };
         onUpdated(nextSeller, data.holiday_admin_gate);
@@ -540,6 +544,19 @@ export const SellerStorefrontStudio: React.FC<SellerStorefrontStudioProps> = ({
                 className="w-full px-3 py-2 rounded-xl border border-border bg-background text-xs text-foreground focus:outline-none focus:border-primary"
               />
             </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-foreground mb-1">
+                {t('sellerPanelsExt.studioPaymentGuaranteeLabel')}
+              </label>
+              <textarea
+                rows={2}
+                maxLength={400}
+                value={paymentGuaranteePolicy}
+                onChange={(e) => setPaymentGuaranteePolicy(e.target.value)}
+                placeholder={t('sellerPanelsExt.studioPaymentGuaranteePlaceholder')}
+                className="w-full px-3 py-2 rounded-xl border border-border bg-background text-xs text-foreground focus:outline-none focus:border-primary"
+              />
+            </div>
           </div>
 
           <div className="flex items-center justify-end pt-1">
@@ -675,8 +692,8 @@ export const SellerStorefrontStudio: React.FC<SellerStorefrontStudioProps> = ({
 
               <div className="pt-2 border-t border-border/60 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
                 <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold truncate">
-                  <Sparkles className="w-3 h-3 shrink-0" />
-                  <span className="truncate">{warrantyPolicy || t('publicStore.defaultWarranty')}</span>
+                  {warrantyPolicy.trim() && <Sparkles className="w-3 h-3 shrink-0" />}
+                  <span className="truncate">{warrantyPolicy.trim()}</span>
                 </span>
                 <span className="inline-flex items-center gap-1 shrink-0 font-semibold">
                   <Store className="w-3 h-3" />{' '}

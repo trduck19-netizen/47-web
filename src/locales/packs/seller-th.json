@@ -226,7 +226,9 @@
     "attachReplacementCodePlaceholder": "กรอกโค้ดทดแทนหากมี...",
     "attachReplacementCodeHint": "หากแนบโค้ดทดแทนไว้ที่นี่ ผู้ดูแลระบบจะสามารถส่งมอบให้ผู้ซื้อได้ทันทีเมื่ออนุมัติการเปลี่ยน",
     "submitResponseBtn": "ส่งคำชี้แจง",
-    "resellSettingsUpdated": "อัปเดตการตั้งค่าขายต่อสำเร็จแล้ว!"
+    "resellSettingsUpdated": "อัปเดตการตั้งค่าขายต่อสำเร็จแล้ว!",
+    "regPaymentGuaranteeLabel": "การรับประกันการชำระเงินของแพลตฟอร์ม (ไม่บังคับ)",
+    "regPaymentGuaranteePlaceholder": "เว้นว่างได้หากยังไม่ได้ตั้งค่า เช่น ส่งโค้ดอัตโนมัติ 0 วินาทีพร้อมตรวจยอด 24/7..."
   },
   "sellerDealExt": {
     "errLoadConfigTitle": "โหลดการตั้งค่าล่าดีลไม่สำเร็จ",
@@ -471,7 +473,9 @@
     "spec_food_grocery_3": "วันหมดอายุ",
     "spec_other_0": "แบรนด์ / แหล่งที่มา",
     "spec_other_1": "สภาพสินค้า",
-    "spec_other_2": "การรับประกัน / คืนสินค้า"
+    "spec_other_2": "การรับประกัน / คืนสินค้า",
+    "studioPaymentGuaranteeLabel": "การรับประกันการชำระเงินของแพลตฟอร์ม (ไม่บังคับ)",
+    "studioPaymentGuaranteePlaceholder": "เว้นว่างหากยังไม่ได้ตั้งค่า — ช่องนี้บนหน้าร้านจะว่างเปล่าจนกว่าคุณจะเพิ่มข้อความ"
   },
   "sellerDiscordBot": {
     "channelSwitcherLabel": "ช่องทางบอทขายสินค้า",

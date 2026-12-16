@@ -272,8 +272,9 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const [regBankAccountName, setRegBankAccountName] = useState<string>('');
   const [regDescription, setRegDescription] = useState<string>('');
   const [regSupportHours, setRegSupportHours] = useState<string>('08:00 - 22:00');
-  const [regWarranty, setRegWarranty] = useState<string>(() => t('sellerCenterExt.defaultWarrantyPolicy'));
-  const [regRefund, setRegRefund] = useState<string>(() => t('sellerCenterExt.defaultRefundPolicy'));
+  const [regWarranty, setRegWarranty] = useState<string>('');
+  const [regRefund, setRegRefund] = useState<string>('');
+  const [regPaymentGuarantee, setRegPaymentGuarantee] = useState<string>('');
   const [isSubmittingReg, setIsSubmittingReg] = useState<boolean>(false);
 
   // Add Codes Input
@@ -841,8 +842,9 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           bank_account_name: regBankAccountName,
           description: regDescription,
           support_hours: regSupportHours,
-          warranty_policy: regWarranty,
-          refund_policy: regRefund,
+          warranty_policy: regWarranty.trim(),
+          refund_policy: regRefund.trim(),
+          payment_guarantee_policy: regPaymentGuarantee.trim(),
         }),
       });
       const data = await res.json();
@@ -1649,6 +1651,16 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 value={regRefund}
                 onChange={(e) => setRegRefund(e.target.value)}
                 placeholder={t('sellerCenterExt.regRefundPlaceholder')}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:border-primary"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold mb-1.5">{t('sellerCenterExt.regPaymentGuaranteeLabel')}</label>
+              <textarea
+                rows={2}
+                value={regPaymentGuarantee}
+                onChange={(e) => setRegPaymentGuarantee(e.target.value)}
+                placeholder={t('sellerCenterExt.regPaymentGuaranteePlaceholder')}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:border-primary"
               />
             </div>

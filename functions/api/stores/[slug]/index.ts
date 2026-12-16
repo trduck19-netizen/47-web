@@ -60,11 +60,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const slug = (params.slug as string || '').toLowerCase().trim();
     const requestedProductId = new URL(request.url).searchParams.get('product_id')?.trim() || '';
 
-    const seller = await env.DB
+    let seller = await env.DB
       .prepare(`
         SELECT 
           id, name, slug, owner_member_id, avatar_url, cover_url, description,
-          support_hours, warranty_policy, refund_policy, reputation_score,
+          support_hours, warranty_policy, refund_policy, payment_guarantee_policy, reputation_score,
           status, is_vacation, COALESCE(fraud_banned, 0) AS fraud_banned, banner_preset, pinned_notice, shop_categories_json,
           COALESCE(holiday_opt_in, 0) AS holiday_opt_in,
           COALESCE(holiday_fx_enabled, 1) AS holiday_fx_enabled,
@@ -75,7 +75,25 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         LIMIT 1
       `)
       .bind(slug)
-      .first<any>();
+      .first<any>()
+      .catch(async () =>
+        await env.DB
+          .prepare(`
+            SELECT 
+              id, name, slug, owner_member_id, avatar_url, cover_url, description,
+              support_hours, warranty_policy, refund_policy, reputation_score,
+              status, is_vacation, COALESCE(fraud_banned, 0) AS fraud_banned, banner_preset, pinned_notice, shop_categories_json,
+              COALESCE(holiday_opt_in, 0) AS holiday_opt_in,
+              COALESCE(holiday_fx_enabled, 1) AS holiday_fx_enabled,
+              COALESCE(holiday_preset, '') AS holiday_preset,
+              created_at
+            FROM sellers
+            WHERE slug = ? AND deleted_at IS NULL
+            LIMIT 1
+          `)
+          .bind(slug)
+          .first<any>()
+      );
 
     if (!seller) {
       return new Response(
@@ -573,8 +591,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           voucher_policy: voucherPolicy,
           description: seller.description,
           support_hours: seller.support_hours,
-          warranty_policy: seller.warranty_policy,
-          refund_policy: seller.refund_policy,
+          warranty_policy: seller.warranty_policy ?? '',
+          refund_policy: seller.refund_policy ?? '',
+          payment_guarantee_policy: seller.payment_guarantee_policy ?? '',
           reputation_score:
             seller.reputation_score !== undefined && seller.reputation_score !== null
               ? Number(seller.reputation_score)

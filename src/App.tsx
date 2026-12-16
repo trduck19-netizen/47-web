@@ -122,17 +122,15 @@ const resolveRouteToMallSubView = (pathnameInput: string, hashInput: string): Ma
   const hash = hashInput.toLowerCase();
 
   if (
+    hash.includes('tinh-nang-san') || hash.includes('ai-guide') || path === '/tinh-nang-san' || path.startsWith('/tinh-nang-san/') ||
+    path === '/features' || path.startsWith('/features/') || path === '/ai-guide' || path.startsWith('/ai-guide/')
+  ) return 'platform-features';
+  if (
     hash.includes('giai-phap-san') || hash.includes('ban-web') || hash.includes('cho-thue-web') || hash.includes('platform-solutions') ||
     path === '/giai-phap-san' || path.startsWith('/giai-phap-san/') || path === '/platform-solutions' || path.startsWith('/platform-solutions/') ||
-    path === '/ban-web' || path.startsWith('/ban-web/') ||
-    path === '/cho-thue-web' || path.startsWith('/cho-thue-web/')
+    path === '/ban-web' || path.startsWith('/ban-web/') || path === '/cho-thue-web' || path.startsWith('/cho-thue-web/')
   ) return 'platform-solutions';
-
-  if (
-    hash.includes('san-gia') || hash.includes('deal-hunter') ||
-    path === '/san-gia' || path.startsWith('/san-gia/') ||
-    path === '/deal-hunter' || path.startsWith('/deal-hunter/')
-  ) return 'deal-hunter';
+  if (hash.includes('san-gia') || hash.includes('deal-hunter') || path === '/san-gia' || path.startsWith('/san-gia/') || path === '/deal-hunter' || path.startsWith('/deal-hunter/')) return 'deal-hunter';
 
   if (isSellerPortalPathname(path) || hash.includes('ban-hang')) return 'seller';
   if (path === '/messages' || path.startsWith('/messages/') || hash === '#messages' || hash.startsWith('#/messages')) return 'messages';

@@ -226,7 +226,9 @@
     "attachReplacementCodePlaceholder": "Nhập mã giftcode thay thế nếu có...",
     "attachReplacementCodeHint": "Nếu bạn nạp mã thay thế tại đây, Quản trị viên có thể bàn giao ngay mã này cho khách hàng khi duyệt đổi mã.",
     "submitResponseBtn": "Gửi Phản Hồi",
-    "resellSettingsUpdated": "Cập nhật cài đặt bán lại thành công!"
+    "resellSettingsUpdated": "Cập nhật cài đặt bán lại thành công!",
+    "regPaymentGuaranteeLabel": "Bảo Chứng Thanh Toán Sàn (Tùy chọn)",
+    "regPaymentGuaranteePlaceholder": "Để trống nếu chưa cài đặt. Ví dụ: Cam kết giao mã tự động 0s và hỗ trợ xác minh thanh toán 24/7..."
   },
   "sellerDealExt": {
     "errLoadConfigTitle": "Không tải được cấu hình Săn Giá",
@@ -471,7 +473,9 @@
     "spec_food_grocery_3": "Hạn sử dụng",
     "spec_other_0": "Thương hiệu / Nguồn gốc",
     "spec_other_1": "Tình trạng",
-    "spec_other_2": "Bảo hành / Đổi trả"
+    "spec_other_2": "Bảo hành / Đổi trả",
+    "studioPaymentGuaranteeLabel": "Bảo Chứng Thanh Toán Sàn (Tùy chọn)",
+    "studioPaymentGuaranteePlaceholder": "Để trống nếu chưa cài đặt — mục này sẽ giữ trắng trên trang gian hàng cho tới khi bạn nhập nội dung."
   },
   "sellerDiscordBot": {
     "channelSwitcherLabel": "Kênh Bot bán hàng",

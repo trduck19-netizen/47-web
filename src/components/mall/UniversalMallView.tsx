@@ -11,7 +11,7 @@ import {
   Layers, Clock, Send, Rocket,
   Calendar, Newspaper, Store, List, FileText, ArrowUpDown, 
   Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap, Handshake, Gamepad2, KeyRound, ExternalLink, X,
-  Bot, Code2, FileSpreadsheet, Palette, BookOpen, TicketPercent, Crown, RotateCcw
+  Bot, Code2, FileSpreadsheet, Palette, BookOpen, TicketPercent, Crown, RotateCcw, Copy, Check, ArrowUpRight
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import {
@@ -115,6 +115,7 @@ const SupportCenterView = lazyWithRetry(() => import('../legal/SupportCenterView
 const CommercePolicyView = lazyWithRetry(() => import('../legal/CommercePolicyView'));
 const SponsoredAdsPortalView = lazyWithRetry(() => import('../sponsored/SponsoredAdsPortalView'));
 const DealHunterPageView = React.lazy(() => import('../deal-hunter/DealHunterPageView'));
+const PlatformFeaturesView = lazyWithRetry(() => import('../showcase/PlatformFeaturesView'));
 const UserAiKeysManager = lazyWithRetry(() =>
   import('../UserAiKeysManager').then((m) => ({ default: m.UserAiKeysManager }))
 );
@@ -139,6 +140,7 @@ export type MallSubView =
   | 'giveaways'
   | 'utilities'
   | 'platform-solutions'
+  | 'platform-features'
   | 'deal-hunter'
   | 'a-z'
   | 'terms'
@@ -380,6 +382,68 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
 
   // Theme state synced with storefrontTheme SSOT (locale-agnostic Light default unless user explicitly chose Dark)
   const [isShopeeDark, setIsShopeeDark] = useState<boolean>(() => readStorefrontThemePreference() === 'dark');
+  const [aiBannerCopied, setAiBannerCopied] = useState<boolean>(false);
+  const [aiBannerLiveStatus, setAiBannerLiveStatus] = useState<string>('');
+  const aiBannerCopyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const aiBannerLastStatusRef = useRef<string>('');
+
+  const handleCopyAiGuidePrompt = async (e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://universal-mall-shop.pages.dev';
+    const langPrefix = getStorefrontLangPrefix(language);
+    const featuresUrl = `${origin}${langPrefix}${language === 'vi' ? '/tinh-nang-san' : '/features'}`;
+    const llmsUrl = `${origin}/llms.txt`;
+    const brandName = shopBrand?.name || 'Pine Universal Mall';
+    const textToCopy = t('sfModulesExt.aiGuideClipboardPrompt', {
+      brand: brandName,
+      llmsUrl,
+      featuresUrl,
+    });
+    let ok = false;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(textToCopy);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok && typeof document !== 'undefined') {
+      const prevFocus = document.activeElement as HTMLElement | null;
+      const ta = document.createElement('textarea');
+      ta.value = textToCopy;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;inset-block-start:0;opacity:0;pointer-events:none';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      } finally {
+        ta.remove();
+        prevFocus?.focus?.({ preventScroll: true });
+      }
+    }
+    if (aiBannerCopyTimerRef.current) clearTimeout(aiBannerCopyTimerRef.current);
+    let msg = ok ? t('sfModulesExt.pfCopiedLabel') : t('sfModulesExt.pfCopyFailedLabel');
+    if (msg === aiBannerLastStatusRef.current) msg += '\u00A0';
+    aiBannerLastStatusRef.current = msg;
+    setAiBannerLiveStatus(msg);
+    if (ok) {
+      setAiBannerCopied(true);
+      onShowToast(t('sfModulesExt.pfCopiedToastTitle'), t('sfModulesExt.pfCopiedToastDesc'), 'success');
+    } else {
+      onShowToast(t('sfModulesExt.pfCopyFailedLabel'), llmsUrl, 'warning');
+    }
+    aiBannerCopyTimerRef.current = setTimeout(() => {
+      setAiBannerCopied(false);
+      setAiBannerLiveStatus('');
+    }, 2400);
+  };
 
   // Navigation scroll state & ref for 12-item subnav bar
   const navScrollRef = useRef<HTMLDivElement>(null);
@@ -2128,23 +2192,61 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
 
               {/* 2 Banner Phụ Cột Phải (Compact 2-col on Mobile, 2 stacked cards on md+) */}
               <div className="grid grid-cols-2 md:grid-cols-1 md:grid-rows-2 gap-2 h-full">
-                <div 
-                  onClick={() => setIsGuaranteeOpen(true)}
-                  className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-2.5 sm:p-3 flex flex-col justify-between cursor-pointer hover:opacity-95 transition shadow-sm min-h-[48px]"
+                <div
+                  data-testid="hero-ai-connect-banner"
+                  role="link"
+                  tabIndex={0}
+                  onClick={() => {
+                    setSubView('platform-features');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSubView('platform-features');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-2 sm:p-2.5 flex flex-col justify-between cursor-pointer hover:opacity-95 transition shadow-sm min-h-[48px] overflow-hidden min-w-0"
                 >
-                  <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex items-center justify-between gap-1 min-w-0">
                     <span className="text-[9px] sm:text-[10px] bg-white/20 px-1.5 py-0.5 rounded font-bold uppercase truncate">
-                      {platformWalletEnabled ? t('mall.hero.side1Badge') : t('mall.hero.digitalSide1Badge')}
+                      {t('sfModulesExt.heroAiGuideBadge')}
                     </span>
-                    <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-300 shrink-0" />
+                    <ArrowUpRight className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
                   </div>
                   <div className="mt-1 min-w-0">
-                    <div className="font-bold text-[11px] sm:text-xs leading-tight line-clamp-1 break-words">
-                      {platformWalletEnabled ? t('mall.hero.side1Title') : t('mall.hero.digitalSide1Title')}
+                    <div className="font-bold text-[10px] sm:text-xs leading-tight line-clamp-1 break-words">
+                      {t('sfModulesExt.heroAiGuideTitle')}
                     </div>
-                    <div className="hidden sm:block text-[10px] text-white/80 line-clamp-1 break-words mt-0.5">
-                      {platformWalletEnabled ? t('mall.hero.side1Desc') : t('mall.hero.digitalSide1Desc')}
+                    <div className="hidden sm:block text-[10px] text-white/85 line-clamp-1 break-words mt-0.5">
+                      {t('sfModulesExt.heroAiGuideDesc')}
                     </div>
+                  </div>
+                  <div className="mt-1 flex items-center gap-1 bg-black/25 border border-white/15 rounded-lg px-1.5 py-0.5 min-w-0">
+                    <span className="font-mono text-[9px] sm:text-[10px] text-blue-100 truncate flex-1 min-w-0 select-all">
+                      {`${typeof window !== 'undefined' && window.location?.host ? window.location.host : 'universal-mall-shop.pages.dev'}/llms.txt`}
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="hero-ai-copy-btn"
+                      onClick={handleCopyAiGuidePrompt}
+                      title={t('sfModulesExt.heroAiCopyBtnTitle')}
+                      className="min-w-[24px] min-h-[24px] inline-flex items-center justify-center gap-1 px-1.5 py-0.5 rounded bg-white/20 hover:bg-white/30 text-white text-[9px] sm:text-[10px] font-extrabold shrink-0 transition cursor-pointer"
+                    >
+                      {aiBannerCopied ? (
+                        <Check className="w-3 h-3 text-emerald-300 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Copy className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      )}
+                      <span className="hidden sm:inline">
+                        {aiBannerCopied ? t('sfModulesExt.pfCopiedLabel') : t('sfModulesExt.heroAiCopyBtn')}
+                      </span>
+                    </button>
+                    <span role="status" aria-live="polite" className="sr-only">
+                      {aiBannerLiveStatus}
+                    </span>
                   </div>
                 </div>
 
@@ -4443,6 +4545,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 {subView === 'giveaways' && t('nav.giveaways')}
                 {subView === 'utilities' && t('nav.utilities')}
                 {subView === 'platform-solutions' && t('nav.solutions')}
+                {subView === 'platform-features' && t('sfModulesExt.pfBreadcrumb')}
                 {subView === 'deal-hunter' && t('dealHunter.breadcrumbLabel')}
                 {subView === 'seller' && t('mall.breadcrumb.seller')}
                 {subView === 'account' && t('mall.breadcrumb.account')}
@@ -4773,6 +4876,42 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </div>
             )}
           </div>
+        )}
+
+        {/* SUBVIEW 5.8B: TRANG GIỚI THIỆU TOÀN BỘ TÍNH NĂNG SÀN & KẾT NỐI AI (/features, /tinh-nang-san) */}
+        {subView === 'platform-features' && (
+          <Suspense
+            fallback={
+              <div
+                data-testid="platform-features-loading"
+                aria-busy="true"
+                className="p-8 sm:p-12 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-3"
+              >
+                <div className="h-5 w-48 mx-auto rounded-lg bg-slate-200 dark:bg-slate-800 animate-pulse" />
+                <div className="h-3.5 w-72 mx-auto rounded-lg bg-slate-100 dark:bg-slate-800/70 animate-pulse" />
+              </div>
+            }
+          >
+            <PlatformFeaturesView
+              onNavigateBack={() => {
+                setSubView('home');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onOpenStore={() => {
+                setSubView('store');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onOpenAccount={() => {
+                if (currentUser) {
+                  setSubView('account');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                } else {
+                  onOpenAuth();
+                }
+              }}
+              onShowToast={onShowToast}
+            />
+          </Suspense>
         )}
 
         {/* SUBVIEW 5.9: SĂN GIÁ RẺ SHOPEE & TIKTOK ĐA TẦNG (/san-gia) */}
@@ -5696,7 +5835,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               }`}
             >
               <Home className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <span className="leading-none truncate max-w-full">{t('mall.mobileNav.home')}</span>
+              <span className="leading-tight pb-0.5 truncate max-w-full">{t('mall.mobileNav.home')}</span>
             </button>
           </li>
           <li className="min-w-0">
@@ -5714,25 +5853,23 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               }`}
             >
               <ShoppingBag className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <span className="leading-none truncate max-w-full">{t('mall.mobileNav.store')}</span>
+              <span className="leading-tight pb-0.5 truncate max-w-full">{t('mall.mobileNav.store')}</span>
             </button>
           </li>
           <li className="min-w-0">
-            <button
-              type="button"
-              onClick={onOpenCart}
-              className="relative w-full min-h-[48px] min-w-0 px-0.5 flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-[#ee4d2d] transition-colors cursor-pointer"
+            <a
+              href={getSellerPortalHref(language)}
+              data-testid="mobile-nav-my-store"
+              aria-current={subView === 'seller' ? 'page' : undefined}
+              className={`relative w-full min-h-[48px] min-w-0 px-0.5 flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition-colors cursor-pointer ${
+                subView === 'seller'
+                  ? 'text-[#ee4d2d] after:content-[""] after:w-5 after:h-0.5 after:rounded-full after:bg-[#ee4d2d] after:mt-0.5'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-[#ee4d2d]'
+              }`}
             >
-              <span className="relative inline-flex">
-                <ShoppingCart className="w-5 h-5 shrink-0" aria-hidden="true" />
-                {cartCount > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#ee4d2d] text-white text-[9px] font-extrabold flex items-center justify-center leading-none">
-                    {cartCount > 99 ? '99+' : cartCount}
-                  </span>
-                )}
-              </span>
-              <span className="leading-none truncate max-w-full">{t('mall.mobileNav.cart')}</span>
-            </button>
+              <Store className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <span className="leading-tight pb-0.5 truncate max-w-full">{t('sfModulesExt.mobileNavMyStore')}</span>
+            </a>
           </li>
           <li className="min-w-0">
             <button
@@ -5753,7 +5890,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   </span>
                 )}
               </span>
-              <span className="leading-none truncate max-w-full">{t('mall.mobileNav.messages')}</span>
+              <span className="leading-tight pb-0.5 truncate max-w-full">{t('mall.mobileNav.messages')}</span>
             </button>
           </li>
           <li className="min-w-0">
@@ -5775,7 +5912,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               }`}
             >
               <User className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <span className="leading-none truncate max-w-full">{t('mall.mobileNav.account')}</span>
+              <span className="leading-tight pb-0.5 truncate max-w-full">{t('mall.mobileNav.account')}</span>
             </button>
           </li>
         </ul>

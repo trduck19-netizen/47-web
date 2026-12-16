@@ -226,7 +226,9 @@
     "attachReplacementCodePlaceholder": "Enter replacement giftcode if applicable...",
     "attachReplacementCodeHint": "If you attach a replacement code here, Admins can immediately deliver it to the buyer upon approving the exchange.",
     "submitResponseBtn": "Submit Response",
-    "resellSettingsUpdated": "Resell settings updated successfully!"
+    "resellSettingsUpdated": "Resell settings updated successfully!",
+    "regPaymentGuaranteeLabel": "Platform Payment Guarantee (Optional)",
+    "regPaymentGuaranteePlaceholder": "Leave blank if not configured. E.g. Instant 0s code delivery with 24/7 payment verification..."
   },
   "sellerDealExt": {
     "errLoadConfigTitle": "Failed to load Deal Hunter config",
@@ -471,7 +473,9 @@
     "spec_food_grocery_3": "Expiry",
     "spec_other_0": "Brand / Origin",
     "spec_other_1": "Condition",
-    "spec_other_2": "Return Policy"
+    "spec_other_2": "Return Policy",
+    "studioPaymentGuaranteeLabel": "Platform Payment Guarantee (Optional)",
+    "studioPaymentGuaranteePlaceholder": "Leave blank if not configured — this section stays blank on your public store until you add text."
   },
   "sellerDiscordBot": {
     "channelSwitcherLabel": "Sales bot channel",

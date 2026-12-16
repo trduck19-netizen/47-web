@@ -150,6 +150,7 @@ const IN_SCOPE_UI_FILES = [
   'src/components/game/GameDownloadSection.tsx',
   'src/components/notification/EmailSubscriptionModal.tsx',
   'src/components/showcase/PlatformSolutionsView.tsx',
+  'src/components/showcase/PlatformFeaturesView.tsx',
   'src/components/solutions/PlatformSolutionsView.tsx',
 
   // Wave 4A (16/12): 100% 6-language Admin Portal lock (47 additional Admin files)
@@ -278,6 +279,7 @@ const STRICT_NO_TERNARY_FILES = [
   'src/components/game/GameDownloadSection.tsx',
   'src/components/notification/EmailSubscriptionModal.tsx',
   'src/components/showcase/PlatformSolutionsView.tsx',
+  'src/components/showcase/PlatformFeaturesView.tsx',
   'src/components/solutions/PlatformSolutionsView.tsx',
   'src/components/mall/UniversalMallView.tsx',
   'src/components/mall/MallFooter.tsx',

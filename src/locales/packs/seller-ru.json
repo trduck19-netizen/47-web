@@ -226,7 +226,9 @@
     "attachReplacementCodePlaceholder": "Введите код замены, если применимо...",
     "attachReplacementCodeHint": "Если указать код замены здесь, администратор сможет сразу выдать его покупателю после одобрения обмена.",
     "submitResponseBtn": "Отправить ответ",
-    "resellSettingsUpdated": "Настройки реселлинга успешно обновлены!"
+    "resellSettingsUpdated": "Настройки реселлинга успешно обновлены!",
+    "regPaymentGuaranteeLabel": "Гарантия оплаты площадки (необязательно)",
+    "regPaymentGuaranteePlaceholder": "Оставьте пустым, если не настроено. Например: автодоставка за 0 сек и проверка платежей 24/7..."
   },
   "sellerDealExt": {
     "errLoadConfigTitle": "Не удалось загрузить настройки охотника за скидками",
@@ -471,7 +473,9 @@
     "spec_food_grocery_3": "Срок годности",
     "spec_other_0": "Бренд / Происхождение",
     "spec_other_1": "Состояние",
-    "spec_other_2": "Гарантия / Возврат"
+    "spec_other_2": "Гарантия / Возврат",
+    "studioPaymentGuaranteeLabel": "Гарантия оплаты площадки (необязательно)",
+    "studioPaymentGuaranteePlaceholder": "Оставьте пустым, если не настроено — блок на витрине останется пустым до заполнения."
   },
   "sellerDiscordBot": {
     "channelSwitcherLabel": "Канал торгового бота",
