@@ -149,7 +149,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   onGoToClientSite,
   onCloseMobile,
 }) => {
-  const { language, t } = useLanguage();
+  const { t } = useLanguage();
   const { brand } = useBrand();
   // LOW-3: logo rỗng hoặc logo cũ CODE GAME (/logo.webp, /logo.png) -> biểu tượng Sàn đa ngành /mall-logo.svg
   const rawSidebarLogo = String(brand.logoUrl || '').trim();
@@ -340,7 +340,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           id: 'peer-market',
           label: t('peerMarket.menuLabel'),
           icon: Handshake,
-          badge: '0₫',
+          badge: t('admShellExt.badgeZeroFee'),
           badgeColor: 'bg-emerald-500 text-neutral-950 font-bold',
           keywords: ['peer', 'direct', 'used', 'mua ban truc tiep', 'do cu', '0d', 'pilot', 'dispute', 'su co'],
         },
@@ -368,7 +368,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         },
         {
           id: 'deal-hunter',
-          label: language === 'en' ? 'Shopee/TikTok Deal Hunter' : 'Săn Giá Shopee/TikTok',
+          label: t('admShellExt.sidebarDealHunter'),
           icon: Link2,
           badge: 'DEAL',
           badgeColor: 'bg-orange-600 text-white font-bold',
@@ -741,10 +741,10 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           {!collapsed && (
             <div className="flex-1 min-w-0">
               <p className="break-words leading-snug text-xs font-bold text-slate-900 dark:text-white">
-                {currentUser?.displayName || 'Admin Quản Trị'}
+                {currentUser?.displayName || t('admShellExt.defaultAdminName')}
               </p>
               <p className="break-words leading-snug text-[10px] text-slate-400 capitalize">
-                {currentUser?.role || 'Super Admin'}
+                {currentUser?.role || t('admShellExt.status_SUPER_ADMIN')}
               </p>
             </div>
           )}

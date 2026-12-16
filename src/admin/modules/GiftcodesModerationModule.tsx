@@ -19,6 +19,7 @@ import { FormModal } from '../components/ui/FormModal';
 import { adminDataService } from '../services/adminDataService';
 import { GiftcodeSubmission } from '../types/adminTypes';
 import { formatFullDateTime } from '../../utils/textUtils';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface GiftcodesModerationModuleProps {
   onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -61,6 +62,7 @@ interface GameCommentItem {
 export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps> = ({
   onShowToast,
 }) => {
+  const { t, formatNumber } = useLanguage();
   const [activeTab, setActiveTab] = useState<'submissions' | 'reports' | 'comments'>('reports');
 
   // --- TAB 1: SUBMISSIONS (ĐÓNG GÓP MÃ) ---
@@ -69,7 +71,7 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isLoadingSubmissions, setIsLoadingSubmissions] = useState(false);
   const [rejectingSub, setRejectingSub] = useState<GiftcodeSubmission | null>(null);
-  const [rejectionReason, setRejectionReason] = useState('Mã code không chính xác hoặc đã hết hạn.');
+  const [rejectionReason, setRejectionReason] = useState(() => t('admOpsBExt.gm_defaultSubRejectReason'));
 
   // --- TAB 2: CODE REPORTS (BÁO MÃ LỖI) ---
   const [reports, setReports] = useState<CodeReportItem[]>([]);
@@ -85,7 +87,7 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
   const [commentStatusFilter, setCommentStatusFilter] = useState('PENDING');
   const [isLoadingComments, setIsLoadingComments] = useState(false);
   const [rejectingComment, setRejectingComment] = useState<GameCommentItem | null>(null);
-  const [commentRejectReason, setCommentRejectReason] = useState('Nội dung vi phạm quy chuẩn cộng đồng hoặc spam.');
+  const [commentRejectReason, setCommentRejectReason] = useState(() => t('admOpsBExt.gm_defaultCommentRejectReason'));
   const [isSubmittingCommentAction, setIsSubmittingCommentAction] = useState(false);
 
   // Token helper
@@ -166,7 +168,11 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
     if (!sub) return;
     const updated = adminDataService.approveSubmission(id);
     if (updated) {
-      onShowToast('Đã duyệt thành công', `Mã code ${sub.codeValue} đã được đưa vào kho công khai của ${sub.gameSlug}.`, 'success');
+      onShowToast(
+        t('admOpsBExt.gm_approveSubTitle'),
+        t('admOpsBExt.gm_approveSubDesc', { code: sub.codeValue, game: sub.gameSlug }),
+        'success'
+      );
       loadSubmissions();
     }
   };
@@ -176,9 +182,13 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
     if (!rejectingSub) return;
     const updated = adminDataService.rejectSubmission(rejectingSub.id, rejectionReason);
     if (updated) {
-      onShowToast('Đã từ chối', `Đã từ chối mã ${rejectingSub.codeValue}.`, 'info');
+      onShowToast(
+        t('admOpsBExt.gm_rejectSubTitle'),
+        t('admOpsBExt.gm_rejectSubDesc', { code: rejectingSub.codeValue }),
+        'info'
+      );
       setRejectingSub(null);
-      setRejectionReason('Mã code không chính xác hoặc đã hết hạn.');
+      setRejectionReason(t('admOpsBExt.gm_defaultSubRejectReason'));
       loadSubmissions();
     }
   };
@@ -189,10 +199,10 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
     setResolvingAction(action);
     setResolutionNote(
       action === 'confirmed'
-        ? 'Xác nhận mã đã hết hạn / không còn hiệu lực.'
+        ? t('admOpsBExt.gm_noteConfirmed')
         : action === 'invalid'
-        ? 'Đã kiểm tra mã vẫn hoạt động bình thường.'
-        : 'Bỏ qua báo cáo.'
+        ? t('admOpsBExt.gm_noteInvalid')
+        : t('admOpsBExt.gm_noteDismiss')
     );
   };
 
@@ -217,14 +227,18 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
 
       const data: any = await res.json().catch(() => ({}));
       if (res.ok && data?.success) {
-        onShowToast('Đã xử lý báo cáo', data.message || 'Cập nhật trạng thái báo cáo thành công.', 'success');
+        onShowToast(
+          t('admOpsBExt.gm_reportResolvedTitle'),
+          data.message || t('admOpsBExt.gm_reportResolvedDesc'),
+          'success'
+        );
         setResolvingReport(null);
         loadReports();
       } else {
-        onShowToast('Lỗi', data.error || 'Không thể cập nhật báo cáo.', 'error');
+        onShowToast(t('admOpsBExt.gm_errorTitle'), data.error || t('admOpsBExt.gm_reportUpdateErr'), 'error');
       }
     } catch (err: any) {
-      onShowToast('Lỗi', err.message, 'error');
+      onShowToast(t('admOpsBExt.gm_errorTitle'), err.message, 'error');
     } finally {
       setIsSubmittingResolve(false);
     }
@@ -241,13 +255,13 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
       });
       const data: any = await res.json().catch(() => ({}));
       if (res.ok && data?.success) {
-        onShowToast('Đã duyệt bình luận', 'Bình luận hiện đã xuất hiện công khai trên game.', 'success');
+        onShowToast(t('admOpsBExt.gm_commentApprovedTitle'), t('admOpsBExt.gm_commentApprovedDesc'), 'success');
         loadComments();
       } else {
-        onShowToast('Lỗi', data.error || 'Không thể duyệt bình luận.', 'error');
+        onShowToast(t('admOpsBExt.gm_errorTitle'), data.error || t('admOpsBExt.gm_commentApproveErr'), 'error');
       }
     } catch (err: any) {
-      onShowToast('Lỗi', err.message, 'error');
+      onShowToast(t('admOpsBExt.gm_errorTitle'), err.message, 'error');
     } finally {
       setIsSubmittingCommentAction(false);
     }
@@ -269,14 +283,14 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
       });
       const data: any = await res.json().catch(() => ({}));
       if (res.ok && data?.success) {
-        onShowToast('Đã từ chối bình luận', 'Đã lưu lý do từ chối vào hệ thống.', 'info');
+        onShowToast(t('admOpsBExt.gm_commentRejectedTitle'), t('admOpsBExt.gm_commentRejectedDesc'), 'info');
         setRejectingComment(null);
         loadComments();
       } else {
-        onShowToast('Lỗi', data.error || 'Không thể từ chối bình luận.', 'error');
+        onShowToast(t('admOpsBExt.gm_errorTitle'), data.error || t('admOpsBExt.gm_commentRejectErr'), 'error');
       }
     } catch (err: any) {
-      onShowToast('Lỗi', err.message, 'error');
+      onShowToast(t('admOpsBExt.gm_errorTitle'), err.message, 'error');
     } finally {
       setIsSubmittingCommentAction(false);
     }
@@ -301,7 +315,7 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
             }`}
           >
             <Flag className="w-3.5 h-3.5" />
-            <span>Báo Mã Lỗi Một Chạm</span>
+            <span>{t('admOpsBExt.gm_tabReports')}</span>
             {pendingReportCount > 0 && (
               <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-rose-600 text-white">
                 {pendingReportCount}
@@ -319,7 +333,7 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
             }`}
           >
             <MessageSquare className="w-3.5 h-3.5" />
-            <span>Bình Luận & Đánh Giá</span>
+            <span>{t('admOpsBExt.gm_tabComments')}</span>
             {pendingCommentCount > 0 && (
               <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-rose-600 text-white">
                 {pendingCommentCount}
@@ -337,7 +351,7 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
             }`}
           >
             <Gift className="w-3.5 h-3.5" />
-            <span>Đóng Góp Mã Mới</span>
+            <span>{t('admOpsBExt.gm_tabSubmissions')}</span>
             {pendingSubCount > 0 && (
               <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-rose-600 text-white">
                 {pendingSubCount}
@@ -356,7 +370,7 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-card border border-border/80 text-xs font-semibold text-muted-foreground hover:text-foreground transition-all cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" />
-          <span>Làm Mới</span>
+          <span>{t('admOpsBExt.gm_refresh')}</span>
         </button>
       </div>
 
@@ -367,7 +381,7 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
         <div className="space-y-3">
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center gap-2">
-              <span className="text-muted-foreground font-medium">Lọc trạng thái:</span>
+              <span className="text-muted-foreground font-medium">{t('admOpsBExt.gm_filterStatus')}</span>
               {(['PENDING', 'RESOLVED_CONFIRMED', 'RESOLVED_INVALID', 'ALL'] as const).map((st) => (
                 <button
                   key={st}
@@ -380,41 +394,41 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
                   }`}
                 >
                   {st === 'PENDING'
-                    ? 'Chờ duyệt'
+                    ? t('admOpsBExt.gm_statusPending')
                     : st === 'RESOLVED_CONFIRMED'
-                    ? 'Đã xác nhận lỗi'
+                    ? t('admOpsBExt.gm_statusConfirmed')
                     : st === 'RESOLVED_INVALID'
-                    ? 'Không hợp lệ'
-                    : 'Tất cả'}
+                    ? t('admOpsBExt.gm_statusInvalid')
+                    : t('admOpsBExt.gm_statusAll')}
                 </button>
               ))}
             </div>
-            <span className="text-muted-foreground">Tổng cộng {reports.length} bản ghi</span>
+            <span className="text-muted-foreground">{t('admOpsBExt.gm_totalRecords', { count: formatNumber(reports.length) })}</span>
           </div>
 
           <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
             <table className="w-full table-fixed text-left text-xs">
               <thead>
                 <tr className="border-b border-border/80 bg-muted/40 text-muted-foreground font-semibold">
-                  <th className="w-[20%] p-3 truncate">MÃ & TỰA GAME</th>
-                  <th className="w-[18%] p-3 truncate">NGƯỜI BÁO LỖI</th>
-                  <th className="w-[22%] p-3 truncate">LÝ DO BÁO LỖI</th>
-                  <th className="w-[16%] p-3 truncate">TRẠNG THÁI</th>
-                  <th className="w-[12%] p-3 truncate">THỜI GIAN</th>
-                  <th className="w-[12%] p-3 text-right">THAO TÁC</th>
+                  <th className="w-[20%] p-3 truncate">{t('admOpsBExt.gm_colCodeGame')}</th>
+                  <th className="w-[18%] p-3 truncate">{t('admOpsBExt.gm_colReporter')}</th>
+                  <th className="w-[22%] p-3 truncate">{t('admOpsBExt.gm_colReason')}</th>
+                  <th className="w-[16%] p-3 truncate">{t('admOpsBExt.gm_colStatus')}</th>
+                  <th className="w-[12%] p-3 truncate">{t('admOpsBExt.gm_colTime')}</th>
+                  <th className="w-[12%] p-3 text-right">{t('admOpsBExt.gm_colActions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
                 {isLoadingReports ? (
                   <tr>
                     <td colSpan={6} className="p-8 text-center text-muted-foreground">
-                      Đang tải danh sách báo lỗi...
+                      {t('admOpsBExt.gm_loadingReports')}
                     </td>
                   </tr>
                 ) : reports.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="p-8 text-center text-muted-foreground italic">
-                      Không có báo lỗi nào ở bộ lọc này.
+                      {t('admOpsBExt.gm_emptyReports')}
                     </td>
                   </tr>
                 ) : (
@@ -429,22 +443,22 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
                           {(r.same_code_reporters || 0) >= 3 && (
                             <span
                               className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30 text-[10px] font-black shrink-0"
-                              title={`${r.same_code_reporters} người chơi cùng báo mã này bị lỗi!`}
+                              title={t('admOpsBExt.gm_multiReportersTitle', { count: r.same_code_reporters })}
                             >
                               <AlertTriangle className="w-2.5 h-2.5 text-rose-400" />
-                              <span>{r.same_code_reporters} người báo</span>
+                              <span>{t('admOpsBExt.gm_multiReportersBadge', { count: r.same_code_reporters })}</span>
                             </span>
                           )}
                         </div>
                         <div className="text-[11px] text-muted-foreground truncate mt-1" title={r.game_slug}>
-                          Game: <strong className="text-foreground">{r.game_name || r.game_slug}</strong>
+                          {t('admOpsBExt.gm_gameLabel')} <strong className="text-foreground">{r.game_name || r.game_slug}</strong>
                         </div>
                       </td>
 
                       {/* Cột 2: Người báo */}
                       <td className="p-3">
                         <div className="font-bold text-foreground truncate" title={r.user_name || r.user_id}>
-                          {r.user_name || 'Người chơi'}
+                          {r.user_name || t('admOpsBExt.gm_defaultPlayer')}
                         </div>
                         <div className="text-[10px] text-muted-foreground truncate" title={r.user_email || r.user_id}>
                           {r.user_email || r.user_id}
@@ -460,11 +474,11 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
                               : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
                           }`}
                         >
-                          {r.reason_label || (r.reason === 'expired' ? 'Hết hạn' : 'Nhập không được')}
+                          {r.reason_label || (r.reason === 'expired' ? t('admOpsBExt.gm_reasonExpired') : t('admOpsBExt.gm_reasonNotWorking'))}
                         </span>
                         {r.resolution_note && (
                           <div className="text-[10px] text-muted-foreground truncate mt-1 italic" title={r.resolution_note}>
-                            Xử lý: {r.resolution_note}
+                            {t('admOpsBExt.gm_resolvedPrefix', { note: r.resolution_note })}
                           </div>
                         )}
                       </td>
@@ -483,12 +497,12 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
                           }`}
                         >
                           {r.status === 'PENDING'
-                            ? 'Chờ duyệt'
+                            ? t('admOpsBExt.gm_statusPending')
                             : r.status === 'RESOLVED_CONFIRMED'
-                            ? 'Đã xác nhận lỗi'
+                            ? t('admOpsBExt.gm_statusConfirmed')
                             : r.status === 'RESOLVED_INVALID'
-                            ? 'Không hợp lệ'
-                            : 'Đã bỏ qua'}
+                            ? t('admOpsBExt.gm_statusInvalid')
+                            : t('admOpsBExt.gm_statusDismissed')}
                         </span>
                       </td>
 
@@ -505,29 +519,29 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
                               type="button"
                               onClick={() => handleOpenResolveModal(r, 'confirmed')}
                               className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition-all cursor-pointer"
-                              title="Xác nhận mã lỗi"
+                              title={t('admOpsBExt.gm_btnConfirmTitle')}
                             >
-                              Xác nhận
+                              {t('admOpsBExt.gm_btnConfirm')}
                             </button>
                             <button
                               type="button"
                               onClick={() => handleOpenResolveModal(r, 'invalid')}
                               className="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] transition-all cursor-pointer"
-                              title="Mã vẫn dùng được (Báo cáo sai)"
+                              title={t('admOpsBExt.gm_btnInvalidTitle')}
                             >
-                              Sai
+                              {t('admOpsBExt.gm_btnInvalid')}
                             </button>
                             <button
                               type="button"
                               onClick={() => handleOpenResolveModal(r, 'dismiss')}
                               className="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 font-bold text-[11px] transition-all cursor-pointer"
-                              title="Bỏ qua báo cáo này"
+                              title={t('admOpsBExt.gm_btnDismissTitle')}
                             >
-                              Bỏ qua
+                              {t('admOpsBExt.gm_btnDismiss')}
                             </button>
                           </div>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground italic">Đã xử lý</span>
+                          <span className="text-[11px] text-muted-foreground italic">{t('admOpsBExt.gm_processed')}</span>
                         )}
                       </td>
                     </tr>
@@ -546,7 +560,7 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
         <div className="space-y-3">
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center gap-2">
-              <span className="text-muted-foreground font-medium">Lọc trạng thái:</span>
+              <span className="text-muted-foreground font-medium">{t('admOpsBExt.gm_filterStatus')}</span>
               {(['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as const).map((st) => (
                 <button
                   key={st}
@@ -559,41 +573,41 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
                   }`}
                 >
                   {st === 'PENDING'
-                    ? 'Chờ duyệt'
+                    ? t('admOpsBExt.gm_statusPending')
                     : st === 'APPROVED'
-                    ? 'Đã duyệt'
+                    ? t('admOpsBExt.gm_statusApproved')
                     : st === 'REJECTED'
-                    ? 'Đã từ chối'
-                    : 'Tất cả'}
+                    ? t('admOpsBExt.gm_statusRejected')
+                    : t('admOpsBExt.gm_statusAll')}
                 </button>
               ))}
             </div>
-            <span className="text-muted-foreground">Tổng cộng {comments.length} bình luận</span>
+            <span className="text-muted-foreground">{t('admOpsBExt.gm_totalComments', { count: formatNumber(comments.length) })}</span>
           </div>
 
           <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
             <table className="w-full table-fixed text-left text-xs">
               <thead>
                 <tr className="border-b border-border/80 bg-muted/40 text-muted-foreground font-semibold">
-                  <th className="w-[18%] p-3 truncate">TỰA GAME</th>
-                  <th className="w-[18%] p-3 truncate">NGƯỜI DÙNG & SAO</th>
-                  <th className="w-[32%] p-3 truncate">NỘI DUNG BÌNH LUẬN</th>
-                  <th className="w-[12%] p-3 truncate">TRẠNG THÁI</th>
-                  <th className="w-[10%] p-3 truncate">THỜI GIAN</th>
-                  <th className="w-[10%] p-3 text-right">THAO TÁC</th>
+                  <th className="w-[18%] p-3 truncate">{t('admOpsBExt.gm_colGame')}</th>
+                  <th className="w-[18%] p-3 truncate">{t('admOpsBExt.gm_colUserRating')}</th>
+                  <th className="w-[32%] p-3 truncate">{t('admOpsBExt.gm_colCommentContent')}</th>
+                  <th className="w-[12%] p-3 truncate">{t('admOpsBExt.gm_colStatus')}</th>
+                  <th className="w-[10%] p-3 truncate">{t('admOpsBExt.gm_colTime')}</th>
+                  <th className="w-[10%] p-3 text-right">{t('admOpsBExt.gm_colActions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
                 {isLoadingComments ? (
                   <tr>
                     <td colSpan={6} className="p-8 text-center text-muted-foreground">
-                      Đang tải bình luận...
+                      {t('admOpsBExt.gm_loadingComments')}
                     </td>
                   </tr>
                 ) : comments.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="p-8 text-center text-muted-foreground italic">
-                      Không có bình luận nào ở bộ lọc này.
+                      {t('admOpsBExt.gm_emptyComments')}
                     </td>
                   </tr>
                 ) : (
@@ -621,11 +635,11 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
                               <span className="font-bold text-xs">{c.rating}★</span>
                             </div>
                           ) : (
-                            <span className="text-[10px] text-muted-foreground">Không chấm sao</span>
+                            <span className="text-[10px] text-muted-foreground">{t('admOpsBExt.gm_noRating')}</span>
                           )}
                           {Boolean(c.confirmed_working) && (
                             <span className="text-[10px] text-emerald-400 font-bold bg-emerald-500/10 px-1 rounded-sm border border-emerald-500/20">
-                              ✓ Đã nhập
+                              {t('admOpsBExt.gm_confirmedWorking')}
                             </span>
                           )}
                         </div>
@@ -634,11 +648,11 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
                       {/* Nội dung */}
                       <td className="p-3">
                         <p className="text-foreground truncate leading-relaxed" title={c.content || ''}>
-                          {c.content || <em className="text-muted-foreground">Chỉ đánh giá số sao</em>}
+                          {c.content || <em className="text-muted-foreground">{t('admOpsBExt.gm_ratingOnly')}</em>}
                         </p>
                         {c.status === 'REJECTED' && c.rejection_reason && (
                           <div className="text-[10px] text-rose-400 truncate mt-0.5" title={c.rejection_reason}>
-                            Lý do từ chối: {c.rejection_reason}
+                            {t('admOpsBExt.gm_rejectReasonPrefix', { reason: c.rejection_reason })}
                           </div>
                         )}
                       </td>
@@ -655,10 +669,10 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
                           }`}
                         >
                           {c.status === 'PENDING'
-                            ? 'Chờ duyệt'
+                            ? t('admOpsBExt.gm_statusPending')
                             : c.status === 'APPROVED'
-                            ? 'Đã duyệt'
-                            : 'Đã từ chối'}
+                            ? t('admOpsBExt.gm_statusApproved')
+                            : t('admOpsBExt.gm_statusRejected')}
                         </span>
                       </td>
 
@@ -676,22 +690,22 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
                               onClick={() => handleApproveComment(c.id)}
                               disabled={isSubmittingCommentAction}
                               className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition-all cursor-pointer"
-                              title="Duyệt bình luận"
+                              title={t('admOpsBExt.gm_btnApproveCommentTitle')}
                             >
-                              Duyệt
+                              {t('admOpsBExt.gm_btnApprove')}
                             </button>
                             <button
                               type="button"
                               onClick={() => setRejectingComment(c)}
                               disabled={isSubmittingCommentAction}
                               className="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] transition-all cursor-pointer"
-                              title="Từ chối bình luận"
+                              title={t('admOpsBExt.gm_btnRejectCommentTitle')}
                             >
-                              Từ chối
+                              {t('admOpsBExt.gm_btnReject')}
                             </button>
                           </div>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground italic">Đã xong</span>
+                          <span className="text-[11px] text-muted-foreground italic">{t('admOpsBExt.gm_done')}</span>
                         )}
                       </td>
                     </tr>
@@ -710,7 +724,7 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
         <div className="space-y-3">
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center gap-2">
-              <span className="text-muted-foreground font-medium">Lọc trạng thái:</span>
+              <span className="text-muted-foreground font-medium">{t('admOpsBExt.gm_filterStatus')}</span>
               {(['ALL', 'PENDING', 'APPROVED', 'REJECTED'] as const).map((st) => (
                 <button
                   key={st}
@@ -723,41 +737,41 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
                   }`}
                 >
                   {st === 'ALL'
-                    ? 'Tất cả'
+                    ? t('admOpsBExt.gm_statusAll')
                     : st === 'PENDING'
-                    ? 'Chờ duyệt'
+                    ? t('admOpsBExt.gm_statusPending')
                     : st === 'APPROVED'
-                    ? 'Đã duyệt'
-                    : 'Đã từ chối'}
+                    ? t('admOpsBExt.gm_statusApproved')
+                    : t('admOpsBExt.gm_statusRejected')}
                 </button>
               ))}
             </div>
-            <span className="text-muted-foreground">Tổng cộng {submissions.length} bản ghi</span>
+            <span className="text-muted-foreground">{t('admOpsBExt.gm_totalRecords', { count: formatNumber(submissions.length) })}</span>
           </div>
 
           <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
             <table className="w-full table-fixed text-left text-xs">
               <thead>
                 <tr className="border-b border-border/80 bg-muted/40 text-muted-foreground font-semibold">
-                  <th className="w-[20%] p-3 truncate">MÃ ĐÓNG GÓP</th>
-                  <th className="w-[20%] p-3 truncate">NGƯỜI GỬI</th>
-                  <th className="w-[28%] p-3 truncate">NỘI DUNG / PHẦN THƯỞNG</th>
-                  <th className="w-[12%] p-3 truncate">TRẠNG THÁI</th>
-                  <th className="w-[10%] p-3 truncate">THỜI GIAN</th>
-                  <th className="w-[10%] p-3 text-right">THAO TÁC</th>
+                  <th className="w-[20%] p-3 truncate">{t('admOpsBExt.gm_colSubCode')}</th>
+                  <th className="w-[20%] p-3 truncate">{t('admOpsBExt.gm_colSubmitter')}</th>
+                  <th className="w-[28%] p-3 truncate">{t('admOpsBExt.gm_colSubRewards')}</th>
+                  <th className="w-[12%] p-3 truncate">{t('admOpsBExt.gm_colStatus')}</th>
+                  <th className="w-[10%] p-3 truncate">{t('admOpsBExt.gm_colTime')}</th>
+                  <th className="w-[10%] p-3 text-right">{t('admOpsBExt.gm_colActions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
                 {isLoadingSubmissions ? (
                   <tr>
                     <td colSpan={6} className="p-8 text-center text-muted-foreground">
-                      Đang tải danh sách đóng góp...
+                      {t('admOpsBExt.gm_loadingSubs')}
                     </td>
                   </tr>
                 ) : submissions.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="p-8 text-center text-muted-foreground italic">
-                      Không có đóng góp nào ở bộ lọc này.
+                      {t('admOpsBExt.gm_emptySubs')}
                     </td>
                   </tr>
                 ) : (
@@ -768,7 +782,7 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
                           {item.codeValue}
                         </span>
                         <div className="text-[11px] text-muted-foreground mt-1 truncate" title={item.gameSlug}>
-                          Game: <strong className="text-foreground">{item.gameSlug}</strong>
+                          {t('admOpsBExt.gm_gameLabel')} <strong className="text-foreground">{item.gameSlug}</strong>
                         </div>
                       </td>
 
@@ -783,11 +797,11 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
 
                       <td className="p-3">
                         <div className="truncate text-foreground" title={item.rewards || ''}>
-                          {item.rewards || 'Chưa ghi chú'}
+                          {item.rewards || t('admOpsBExt.gm_noNote')}
                         </div>
                         {item.notes && (
                           <div className="text-[10px] text-muted-foreground italic truncate mt-0.5" title={item.notes}>
-                            Note: {item.notes}
+                            {t('admOpsBExt.gm_notePrefix', { note: item.notes })}
                           </div>
                         )}
                       </td>
@@ -807,22 +821,22 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
                               type="button"
                               onClick={() => handleApproveSub(item.id)}
                               className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition-all cursor-pointer"
-                              title="Duyệt mã và đưa vào kho"
+                              title={t('admOpsBExt.gm_btnApproveSubTitle')}
                             >
-                              Duyệt
+                              {t('admOpsBExt.gm_btnApprove')}
                             </button>
                             <button
                               type="button"
                               onClick={() => setRejectingSub(item)}
                               className="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] transition-all cursor-pointer"
-                              title="Từ chối mã"
+                              title={t('admOpsBExt.gm_btnRejectSubTitle')}
                             >
-                              Từ chối
+                              {t('admOpsBExt.gm_btnReject')}
                             </button>
                           </div>
                         ) : (
                           <span className="text-[11px] text-muted-foreground italic">
-                            {item.status === 'APPROVED' ? 'Đã duyệt' : 'Đã từ chối'}
+                            {item.status === 'APPROVED' ? t('admOpsBExt.gm_statusApproved') : t('admOpsBExt.gm_statusRejected')}
                           </span>
                         )}
                       </td>
@@ -841,22 +855,22 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
         onClose={() => setResolvingReport(null)}
         title={
           resolvingAction === 'confirmed'
-            ? 'Xác Nhận Mã Bị Lỗi'
+            ? t('admOpsBExt.gm_modalConfirmTitle')
             : resolvingAction === 'invalid'
-            ? 'Báo Cáo Không Hợp Lệ'
-            : 'Bỏ Qua Báo Cáo'
+            ? t('admOpsBExt.gm_modalInvalidTitle')
+            : t('admOpsBExt.gm_modalDismissTitle')
         }
-        subtitle={`Mã: ${resolvingReport?.code} (Game: ${resolvingReport?.game_slug})`}
+        subtitle={t('admOpsBExt.gm_modalReportSub', { code: resolvingReport?.code || '', game: resolvingReport?.game_slug || '' })}
         maxWidth="md"
       >
         <form onSubmit={handleConfirmResolveReport} className="space-y-4">
           <div>
-            <label className="text-xs font-bold text-foreground">Ghi chú xử lý</label>
+            <label className="text-xs font-bold text-foreground">{t('admOpsBExt.gm_fieldResolveNote')}</label>
             <textarea
               rows={3}
               value={resolutionNote}
               onChange={(e) => setResolutionNote(e.target.value)}
-              placeholder="Nhập ghi chú xử lý..."
+              placeholder={t('admOpsBExt.gm_fieldResolveNotePlaceholder')}
               className="mt-2 w-full rounded-xl border border-border bg-slate-950 p-2.5 text-xs text-foreground focus:outline-hidden focus:border-amber-500"
             />
           </div>
@@ -867,7 +881,7 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
               onClick={() => setResolvingReport(null)}
               className="px-3 py-1.5 rounded-xl border border-border text-xs font-semibold text-muted-foreground hover:text-foreground"
             >
-              Hủy
+              {t('admOpsBExt.gm_btnCancel')}
             </button>
             <button
               type="submit"
@@ -880,7 +894,7 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
                   : 'bg-slate-700 hover:bg-slate-600'
               }`}
             >
-              {isSubmittingResolve ? 'Đang lưu...' : 'Xác Nhận'}
+              {isSubmittingResolve ? t('admOpsBExt.gm_saving') : t('admOpsBExt.gm_btnConfirmAction')}
             </button>
           </div>
         </form>
@@ -890,19 +904,19 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
       <FormModal
         isOpen={Boolean(rejectingComment)}
         onClose={() => setRejectingComment(null)}
-        title="Từ Chối Bình Luận"
-        subtitle={`Bình luận của ${rejectingComment?.user_name} cho game ${rejectingComment?.game_slug}`}
+        title={t('admOpsBExt.gm_modalRejectCommentTitle')}
+        subtitle={t('admOpsBExt.gm_modalRejectCommentSub', { user: rejectingComment?.user_name || '', game: rejectingComment?.game_slug || '' })}
         maxWidth="md"
       >
         <form onSubmit={handleRejectCommentSubmit} className="space-y-4">
           <div>
-            <label className="text-xs font-bold text-foreground">Lý do từ chối *</label>
+            <label className="text-xs font-bold text-foreground">{t('admOpsBExt.gm_fieldRejectReasonReq')}</label>
             <textarea
               rows={3}
               required
               value={commentRejectReason}
               onChange={(e) => setCommentRejectReason(e.target.value)}
-              placeholder="Nhập lý do từ chối..."
+              placeholder={t('admOpsBExt.gm_fieldRejectReasonPlaceholder')}
               className="mt-2 w-full rounded-xl border border-border bg-slate-950 p-2.5 text-xs text-foreground focus:outline-hidden focus:border-rose-500"
             />
           </div>
@@ -913,14 +927,14 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
               onClick={() => setRejectingComment(null)}
               className="px-3 py-1.5 rounded-xl border border-border text-xs font-semibold text-muted-foreground hover:text-foreground"
             >
-              Hủy
+              {t('admOpsBExt.gm_btnCancel')}
             </button>
             <button
               type="submit"
               disabled={isSubmittingCommentAction}
               className="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white shadow-sm cursor-pointer"
             >
-              {isSubmittingCommentAction ? 'Đang lưu...' : 'Từ Chối Bình Luận'}
+              {isSubmittingCommentAction ? t('admOpsBExt.gm_saving') : t('admOpsBExt.gm_btnRejectComment')}
             </button>
           </div>
         </form>
@@ -930,13 +944,13 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
       <FormModal
         isOpen={Boolean(rejectingSub)}
         onClose={() => setRejectingSub(null)}
-        title="Từ Chối Mã Giftcode"
-        subtitle={`Lý do từ chối cho mã ${rejectingSub?.codeValue}.`}
+        title={t('admOpsBExt.gm_modalRejectSubTitle')}
+        subtitle={t('admOpsBExt.gm_modalRejectSubSub', { code: rejectingSub?.codeValue || '' })}
         maxWidth="md"
       >
         <form onSubmit={handleRejectSubSubmit} className="space-y-4">
           <div>
-            <label className="text-xs font-bold text-foreground">Lý Do Từ Chối *</label>
+            <label className="text-xs font-bold text-foreground">{t('admOpsBExt.gm_fieldRejectReasonReq')}</label>
             <textarea
               rows={3}
               required
@@ -952,13 +966,13 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
               onClick={() => setRejectingSub(null)}
               className="px-3 py-1.5 rounded-xl border border-border text-xs font-semibold text-muted-foreground hover:text-foreground"
             >
-              Hủy
+              {t('admOpsBExt.gm_btnCancel')}
             </button>
             <button
               type="submit"
               className="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white shadow-sm cursor-pointer"
             >
-              Xác Nhận Từ Chối
+              {t('admOpsBExt.gm_btnConfirmReject')}
             </button>
           </div>
         </form>

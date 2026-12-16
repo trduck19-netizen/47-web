@@ -22,6 +22,7 @@ import {
 import { growthService, DEFAULT_WHEEL_SLICES } from '../../services/growthService';
 import type { WheelSlice, GrowthConfig } from '../../types/growth';
 import { useModalEscape } from '../../hooks/useModalEscape';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface LuckyWheelAdminManagerProps {
   onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -30,8 +31,10 @@ interface LuckyWheelAdminManagerProps {
 
 export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
   onShowToast,
-  contextTitle = 'Phát Code & Giveaway',
+  contextTitle,
 }) => {
+  const { t } = useLanguage();
+  const effectiveContextTitle = contextTitle || t('admGrowthExt.lwDefaultContext');
   const [config, setConfig] = useState<GrowthConfig>(() => growthService.getConfig());
   const [isSaving, setIsSaving] = useState(false);
 
@@ -71,7 +74,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
     const rounded = [15, 15, 15, 15, 10, 10, 10, 10];
     const balanced = nextSlices.map((s, i) => ({ ...s, probability: rounded[i] }));
     setConfig({ ...config, slices: balanced });
-    onShowToast('Đã cân bằng tỷ lệ', 'Tất cả 8 ô quà đã được thiết lập tổng bằng 100%.', 'info');
+    onShowToast(t('admGrowthExt.lwBalancedTitle'), t('admGrowthExt.lwBalancedDesc'), 'info');
   };
 
   // Lưu toàn bộ cấu hình Vòng Quay
@@ -85,9 +88,9 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
         slices,
       });
       setConfig(saved);
-      onShowToast('Thành công', 'Đã lưu cấu hình Vòng Quay May Mắn thành công!', 'success');
+      onShowToast(t('admGrowthExt.lwSaveSuccessTitle'), t('admGrowthExt.lwSaveSuccessDesc'), 'success');
     } catch (err: any) {
-      onShowToast('Lỗi lưu cấu hình', err?.message || 'Không thể lưu', 'error');
+      onShowToast(t('admGrowthExt.lwSaveErrTitle'), err?.message || t('admGrowthExt.lwSaveErrFallback'), 'error');
     } finally {
       setIsSaving(false);
     }
@@ -108,7 +111,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
       .filter(Boolean);
 
     if (lines.length === 0) {
-      onShowToast('Chưa có mã', 'Vui lòng nhập ít nhất 1 mã code.', 'error');
+      onShowToast(t('admGrowthExt.lwNoCodeTitle'), t('admGrowthExt.lwNoCodeDesc'), 'error');
       return;
     }
 
@@ -125,7 +128,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
     growthService.saveConfig({ slices: nextSlices });
 
     setBulkCodesInput('');
-    onShowToast('Đã nạp mã', `Đã thêm thành công ${lines.length} mã vào ô "${currentSlice.label}".`, 'success');
+    onShowToast(t('admGrowthExt.lwImportedTitle'), t('admGrowthExt.lwImportedDesc', { count: lines.length, label: currentSlice.label }), 'success');
   };
 
   // Xóa 1 mã khỏi kho
@@ -145,7 +148,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
   // Xóa toàn bộ mã trong ô
   const handleClearAllCodesFromSlice = () => {
     if (editingSliceCodesIdx === null) return;
-    if (!window.confirm('Bạn có chắc chắn muốn xóa toàn bộ danh sách mã trong ô này?')) return;
+    if (!window.confirm(t('admGrowthExt.lwConfirmClearCodes'))) return;
 
     const nextSlices = [...slices];
     const currentSlice = nextSlices[editingSliceCodesIdx];
@@ -154,7 +157,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
 
     setConfig({ ...config, slices: nextSlices });
     growthService.saveConfig({ slices: nextSlices });
-    onShowToast('Đã xóa', 'Đã làm trống danh sách mã.', 'info');
+    onShowToast(t('admGrowthExt.lwClearedTitle'), t('admGrowthExt.lwClearedDesc'), 'info');
   };
 
   const activeSliceForModal = editingSliceCodesIdx !== null ? slices[editingSliceCodesIdx] : null;
@@ -170,11 +173,11 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
                 <Dices className="w-4 h-4" />
               </div>
               <h3 className="font-bold text-slate-900 dark:text-white text-base">
-                Cấu Hình Vòng Quay May Mắn (Lucky Wheel)
+                {t('admGrowthExt.lwTitle')}
               </h3>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Quản lý tỷ lệ trúng thưởng, giá mỗi lượt quay, nạp danh sách mã giftcode cho từng ô và tùy biến phần thưởng trên cả trang {contextTitle}.
+              {t('admGrowthExt.lwSubtitle', { context: effectiveContextTitle })}
             </p>
           </div>
 
@@ -186,7 +189,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
               className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-600 hover:to-rose-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-md active:scale-95 transition-all cursor-pointer"
             >
               <Save className="w-4 h-4" />
-              <span>{isSaving ? 'Đang lưu...' : 'Lưu Cấu Hình Vòng Quay'}</span>
+              <span>{isSaving ? t('admGrowthExt.lwSaving') : t('admGrowthExt.lwSaveBtn')}</span>
             </button>
           </div>
         </div>
@@ -196,7 +199,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
           {/* Setting 1: Enable Toggle */}
           <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">Trạng Thái Vòng Quay</span>
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{t('admGrowthExt.lwStatusLabel')}</span>
               <label className="relative inline-flex items-center cursor-pointer">
                 <input
                   type="checkbox"
@@ -208,14 +211,14 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
               </label>
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              {config.wheelEnabled ? 'Đang bật hiển thị trên Web Khách' : 'Đang tạm đóng / bảo trì'}
+              {config.wheelEnabled ? t('admGrowthExt.lwStatusOn') : t('admGrowthExt.lwStatusOff')}
             </p>
           </div>
 
           {/* Setting 2: Daily Free Spins */}
           <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-1.5">
             <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
-              Lượt Quay Miễn Phí Mỗi Ngày:
+              {t('admGrowthExt.lwDailyFreeSpinsLabel')}
             </label>
             <input
               type="number"
@@ -225,13 +228,13 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
               onChange={(e) => setConfig({ ...config, dailyFreeSpins: Math.max(0, Number(e.target.value) || 0) })}
               className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-mono text-sm font-bold text-slate-900 dark:text-white"
             />
-            <p className="text-[10px] text-slate-500">Mỗi tài khoản được nhận N lượt/ngày</p>
+            <p className="text-[10px] text-slate-500">{t('admGrowthExt.lwDailyFreeSpinsHint')}</p>
           </div>
 
           {/* Setting 3: Cost per Spin */}
           <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-1.5">
             <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
-              Giá Mỗi Lượt Quay (Core / VNĐ):
+              {t('admGrowthExt.lwCostPerSpinLabel')}
             </label>
             <input
               type="number"
@@ -241,7 +244,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
               onChange={(e) => setConfig({ ...config, costPerSpinCore: Math.max(0, Number(e.target.value) || 0) })}
               className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-mono text-sm font-bold text-slate-900 dark:text-white"
             />
-            <p className="text-[10px] text-slate-500">Trừ vào số dư ví của khách (0 = Miễn phí)</p>
+            <p className="text-[10px] text-slate-500">{t('admGrowthExt.lwCostPerSpinHint')}</p>
           </div>
         </div>
       </div>
@@ -252,10 +255,10 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
           <div>
             <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Trophy className="w-4 h-4 text-amber-500" />
-              <span>Thiết Lập 8 Ô Phần Thưởng & Tỉ Lệ Trúng</span>
+              <span>{t('admGrowthExt.lwSlicesHeading')}</span>
             </h4>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Điều chỉnh tên phần thưởng, loại thưởng, danh sách mã giftcode nạp sẵn và màu sắc từng ô.
+              {t('admGrowthExt.lwSlicesSubheading')}
             </p>
           </div>
 
@@ -268,7 +271,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
               }`}
             >
               <Percent className="w-3.5 h-3.5" />
-              <span>Tổng Tỉ Lệ: {totalProbability}%</span>
+              <span>{t('admGrowthExt.lwTotalProb', { prob: totalProbability })}</span>
               {Math.round(totalProbability) === 100 ? (
                 <Check className="w-3.5 h-3.5" />
               ) : (
@@ -281,7 +284,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
               onClick={handleAutoBalance}
               className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer transition-colors"
             >
-              Cân bằng 100%
+              {t('admGrowthExt.lwAutoBalanceBtn')}
             </button>
           </div>
         </div>
@@ -291,12 +294,12 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
           <table className="w-full text-left border-collapse min-w-[750px]">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                <th className="py-2.5 px-2">Ô</th>
-                <th className="py-2.5 px-2">Tên Phần Thưởng</th>
-                <th className="py-2.5 px-2">Loại Thưởng</th>
-                <th className="py-2.5 px-2">Giá Trị / Kho Mã</th>
-                <th className="py-2.5 px-2">Màu Ô</th>
-                <th className="py-2.5 px-2 text-right">Tỉ Lệ (%)</th>
+                <th className="py-2.5 px-2">{t('admGrowthExt.lwColSlot')}</th>
+                <th className="py-2.5 px-2">{t('admGrowthExt.lwColReward')}</th>
+                <th className="py-2.5 px-2">{t('admGrowthExt.lwColType')}</th>
+                <th className="py-2.5 px-2">{t('admGrowthExt.lwColValue')}</th>
+                <th className="py-2.5 px-2">{t('admGrowthExt.lwColColor')}</th>
+                <th className="py-2.5 px-2 text-right">{t('admGrowthExt.lwColProb')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -311,14 +314,14 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
                       type="text"
                       value={slice.label}
                       onChange={(e) => updateSlice(i, 'label', e.target.value)}
-                      placeholder="Tên phần thưởng"
+                      placeholder={t('admGrowthExt.lwRewardPlaceholder')}
                       className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white"
                     />
                     <input
                       type="text"
                       value={slice.sublabel || ''}
                       onChange={(e) => updateSlice(i, 'sublabel', e.target.value)}
-                      placeholder="Mô tả phụ (tùy chọn)"
+                      placeholder={t('admGrowthExt.lwSublabelPlaceholder')}
                       className="w-full px-2.5 py-1 mt-1 rounded-lg bg-slate-50/60 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 text-[10px] text-slate-500"
                     />
                   </td>
@@ -330,12 +333,12 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
                       onChange={(e) => updateSlice(i, 'type', e.target.value)}
                       className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white cursor-pointer"
                     >
-                      <option value="GIFTCODE">🎁 GIFTCODE (Mã Quà)</option>
-                      <option value="CORE">💰 CORE (Thưởng Ví Số Dư)</option>
-                      <option value="SPIN">🎲 SPIN (Thêm Lượt Quay)</option>
-                      <option value="VOUCHER">🎟️ VOUCHER (Giảm Giá)</option>
-                      <option value="ITEM">📦 ITEM (Vật Phẩm Game)</option>
-                      <option value="EMPTY">❌ EMPTY (Chúc May Mắn)</option>
+                      <option value="GIFTCODE">{t('admGrowthExt.lwOptGiftcode')}</option>
+                      <option value="CORE">{t('admGrowthExt.lwOptCore')}</option>
+                      <option value="SPIN">{t('admGrowthExt.lwOptSpin')}</option>
+                      <option value="VOUCHER">{t('admGrowthExt.lwOptVoucher')}</option>
+                      <option value="ITEM">{t('admGrowthExt.lwOptItem')}</option>
+                      <option value="EMPTY">{t('admGrowthExt.lwOptEmpty')}</option>
                     </select>
                   </td>
 
@@ -349,13 +352,13 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
                           className="px-2.5 py-1 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-300 border border-purple-500/30 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <Boxes className="w-3.5 h-3.5" />
-                          <span>Kho mã: Còn {slice.codesList?.length ?? 0} mã</span>
+                          <span>{t('admGrowthExt.lwCodePoolBtn', { count: slice.codesList?.length ?? 0 })}</span>
                         </button>
                         <input
                           type="text"
                           value={slice.codeContent || ''}
                           onChange={(e) => updateSlice(i, 'codeContent', e.target.value)}
-                          placeholder="Mã cố định (nếu kho hết)"
+                          placeholder={t('admGrowthExt.lwFallbackCodePlaceholder')}
                           className="w-full px-2 py-0.5 rounded bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-400"
                         />
                       </div>
@@ -370,7 +373,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
                             isNaN(Number(e.target.value)) ? e.target.value : Number(e.target.value)
                           )
                         }
-                        placeholder={slice.type === 'CORE' ? 'Số tiền (vd: 20000)' : 'Giá trị'}
+                        placeholder={slice.type === 'CORE' ? t('admGrowthExt.lwCoreValPlaceholder') : t('admGrowthExt.lwGenericValPlaceholder')}
                         className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs text-slate-900 dark:text-white"
                       />
                     )}
@@ -427,10 +430,10 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
                 <Boxes className="w-5 h-5 text-purple-500" />
                 <div>
                   <h3 className="font-bold text-slate-900 dark:text-white text-sm">
-                    Kho Mã: Ô #{editingSliceCodesIdx + 1} — {activeSliceForModal.label}
+                    {t('admGrowthExt.lwModalTitle', { slot: editingSliceCodesIdx + 1, label: activeSliceForModal.label })}
                   </h3>
                   <p className="text-[11px] text-slate-400">
-                    Mỗi lần người dùng quay trúng ô này, hệ thống sẽ tự động bốc 1 mã từ kho phát cho khách.
+                    {t('admGrowthExt.lwModalSubtitle')}
                   </p>
                 </div>
               </div>
@@ -446,7 +449,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
             {/* Bulk Import Input */}
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                Nạp Thêm Danh Sách Mã Mới (Mỗi dòng 1 mã):
+                {t('admGrowthExt.lwBulkInputLabel')}
               </label>
               <textarea
                 rows={4}
@@ -461,7 +464,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
                 className="w-full py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Nạp Mã Vào Kho Ô #{editingSliceCodesIdx + 1}</span>
+                <span>{t('admGrowthExt.lwImportCodesBtn', { slot: editingSliceCodesIdx + 1 })}</span>
               </button>
             </div>
 
@@ -469,7 +472,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
             <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <div className="flex items-center justify-between text-xs font-bold">
                 <span className="text-slate-700 dark:text-slate-300">
-                  Mã Còn Lại Trong Kho ({activeSliceForModal.codesList?.length ?? 0} mã):
+                  {t('admGrowthExt.lwRemainingCodesHeading', { count: activeSliceForModal.codesList?.length ?? 0 })}
                 </span>
                 {activeSliceForModal.codesList && activeSliceForModal.codesList.length > 0 && (
                   <button
@@ -477,7 +480,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
                     onClick={handleClearAllCodesFromSlice}
                     className="text-[11px] text-rose-500 hover:text-rose-400 cursor-pointer"
                   >
-                    Xóa tất cả
+                    {t('admGrowthExt.lwClearAllBtn')}
                   </button>
                 )}
               </div>
@@ -494,7 +497,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
                         type="button"
                         onClick={() => handleDeleteCodeFromSlice(cIdx)}
                         className="p-1 rounded text-slate-400 hover:text-rose-500 transition-colors"
-                        title="Xóa mã này"
+                        title={t('admGrowthExt.lwDeleteCodeTitle')}
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
@@ -503,7 +506,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
                 </div>
               ) : (
                 <div className="py-6 text-center text-xs text-slate-400">
-                  Kho mã hiện đang trống. Hãy dán danh sách mã vào khung phía trên để nạp thêm nhé!
+                  {t('admGrowthExt.lwEmptyPoolMsg')}
                 </div>
               )}
             </div>
@@ -513,7 +516,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
               onClick={() => setEditingSliceCodesIdx(null)}
               className="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer"
             >
-              Hoàn Tất & Đóng
+              {t('admGrowthExt.lwDoneCloseBtn')}
             </button>
           </div>
         </div>

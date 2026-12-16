@@ -23,7 +23,7 @@ export const AdminMomoGatewayPanel: React.FC<AdminMomoGatewayPanelProps> = ({
   getAdminHeaders,
   onShowToast,
 }) => {
-  const { t } = useLanguage();
+  const { t, formatCurrency, formatNumber, formatDateTime } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [savingPolicy, setSavingPolicy] = useState(false);
   const [lockingId, setLockingId] = useState<string | null>(null);
@@ -198,7 +198,7 @@ export const AdminMomoGatewayPanel: React.FC<AdminMomoGatewayPanelProps> = ({
             <Smartphone className="w-3.5 h-3.5 text-fuchsia-500" /> {t('adminSellerMomo.kpiVolume')}
           </div>
           <div className="mt-1 text-2xl font-black text-emerald-600 dark:text-emerald-400">
-            {loading && !kpi ? '…' : `${Number(kpi?.total_momo_volume_vnd || 0).toLocaleString()}đ`}
+            {loading && !kpi ? '…' : formatCurrency(Number(kpi?.total_momo_volume_vnd || 0))}
           </div>
           <div className="text-[10px] text-muted-foreground">
             {t('adminSellerMomo.kpiOrders', { count: Number(kpi?.total_momo_orders || 0) })}
@@ -210,7 +210,7 @@ export const AdminMomoGatewayPanel: React.FC<AdminMomoGatewayPanelProps> = ({
             <Coins className="w-3.5 h-3.5 text-amber-500" /> {t('adminSellerMomo.kpiFeeTracked')}
           </div>
           <div className="mt-1 text-2xl font-black text-foreground">
-            {loading && !kpi ? '…' : `${Number(kpi?.total_momo_fee_vnd || 0).toLocaleString()}đ`}
+            {loading && !kpi ? '…' : formatCurrency(Number(kpi?.total_momo_fee_vnd || 0))}
           </div>
           <div className="text-[10px] text-muted-foreground">{t('adminSellerMomo.kpiFeeRate', { pct: feePct })}</div>
         </div>
@@ -347,12 +347,12 @@ export const AdminMomoGatewayPanel: React.FC<AdminMomoGatewayPanelProps> = ({
                   </td>
                   <td className="py-2.5 pr-2 align-top text-right font-mono">
                     <div className="font-bold text-emerald-600 dark:text-emerald-400">
-                      {Number(row.total_volume_vnd || 0).toLocaleString()}đ
+                      {formatCurrency(Number(row.total_volume_vnd || 0))}
                     </div>
                     <div className="text-[10px] text-muted-foreground">
                       {t('adminSellerMomo.rowStats', {
                         orders: Number(row.total_orders || 0),
-                        fee: Number(row.total_fee_vnd || 0).toLocaleString(),
+                        fee: formatNumber(Number(row.total_fee_vnd || 0)),
                       })}
                     </div>
                   </td>
@@ -419,10 +419,10 @@ export const AdminMomoGatewayPanel: React.FC<AdminMomoGatewayPanelProps> = ({
                   </td>
                   <td className="py-2.5 pr-2 align-top text-right font-mono">
                     <div className="font-bold text-emerald-600 dark:text-emerald-400">
-                      +{Number(tx.amount_vnd || 0).toLocaleString()}đ
+                      +{formatCurrency(Number(tx.amount_vnd || 0))}
                     </div>
                     <div className="text-[10px] text-muted-foreground">
-                      ~{Number(tx.gateway_fee_vnd || 0).toLocaleString()}đ
+                      ~{formatCurrency(Number(tx.gateway_fee_vnd || 0))}
                     </div>
                   </td>
                   <td className="py-2.5 pr-2 align-top">
@@ -463,7 +463,7 @@ export const AdminMomoGatewayPanel: React.FC<AdminMomoGatewayPanelProps> = ({
                     )}
                   </td>
                   <td className="py-2.5 align-top text-right text-[10px] text-muted-foreground font-mono">
-                    {tx.created_at ? new Date(tx.created_at).toLocaleString() : '—'}
+                    {tx.created_at ? formatDateTime(tx.created_at) : '—'}
                   </td>
                 </tr>
               ))
@@ -554,7 +554,7 @@ export const AdminMomoGatewayPanel: React.FC<AdminMomoGatewayPanelProps> = ({
             </h4>
             <p className="text-xs text-muted-foreground leading-relaxed">
               {t('adminSellerMomo.refundModalDesc', {
-                amount: Number(txActionModal.tx.amount_vnd || 0).toLocaleString(),
+                amount: formatNumber(Number(txActionModal.tx.amount_vnd || 0)),
                 transId: txActionModal.tx.gateway_trans_id,
               })}
             </p>

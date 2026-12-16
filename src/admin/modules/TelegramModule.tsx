@@ -29,6 +29,8 @@ import {
   Inbox,
   SendHorizontal,
 } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 
 interface TelegramStats {
   total_linked_users: number;
@@ -78,6 +80,8 @@ interface ConfigStatus {
 }
 
 export const TelegramModule: React.FC = () => {
+  const { t, language } = useLanguage();
+  const localeTag = getStorefrontLocaleTag(language);
   const [stats, setStats] = useState<TelegramStats>({
     total_linked_users: 0,
     subscriptions_by_game: [],
@@ -96,7 +100,7 @@ export const TelegramModule: React.FC = () => {
     has_notify_key: false,
     bot_username: null,
     group_link: null,
-    admin_chat_id_configured: 'Chưa cấu hình',
+    admin_chat_id_configured: '',
   });
 
   // Connection Configuration Inputs
@@ -114,7 +118,7 @@ export const TelegramModule: React.FC = () => {
   const [isSavingConfig, setIsSavingConfig] = useState(false);
   const [isSendingTest, setIsSendingTest] = useState(false);
   const [isUpdatingWebhook, setIsUpdatingWebhook] = useState(false);
-  const [testMessage, setTestMessage] = useState('🔔 [Pine Universal Mall Admin Test] Bot Telegram hoạt động hoàn hảo!');
+  const [testMessage, setTestMessage] = useState(() => t('admGrowthExt.tgDefaultTestMsg'));
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [actionNotice, setActionNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -191,7 +195,7 @@ export const TelegramModule: React.FC = () => {
             has_notify_key: Boolean(configData.has_notify_key),
             bot_username: configData.bot_username || null,
             group_link: configData.group_link || null,
-            admin_chat_id_configured: configData.admin_chat_id_configured || 'Chưa cấu hình',
+            admin_chat_id_configured: configData.admin_chat_id_configured || '',
           });
         }
 
@@ -207,7 +211,7 @@ export const TelegramModule: React.FC = () => {
           setNotifyKey(rawConfig.notify_key || '');
         }
       } else {
-        const errorMsg = data?.error || data?.message || (res.status === 401 ? 'Phiên đăng nhập quản trị viên hết hạn. Vui lòng đăng nhập lại.' : 'Không thể tải dữ liệu Telegram admin.');
+        const errorMsg = data?.error || data?.message || (res.status === 401 ? t('admGrowthExt.tgSessionExpired') : t('admGrowthExt.tgLoadErr'));
         setActionNotice({ type: 'error', message: errorMsg });
       }
     } catch (err: any) {
@@ -215,7 +219,7 @@ export const TelegramModule: React.FC = () => {
       const isAbort = err?.name === 'AbortError';
       setActionNotice({
         type: 'error',
-        message: isAbort ? 'Quá thời gian kết nối Telegram máy chủ (Timeout 8s).' : (err.message || 'Lỗi kết nối máy chủ.')
+        message: isAbort ? t('admGrowthExt.tgTimeoutErr') : (err.message || t('admGrowthExt.tgConnectErr'))
       });
     } finally {
       setIsLoading(false);
@@ -234,17 +238,21 @@ export const TelegramModule: React.FC = () => {
       if (res.ok && data?.success) {
         setActionNotice({
           type: 'success',
-          message: `Xả hàng chờ DM thành công: Đã gửi ${data.sent || 0} tin nhắn tổng hợp cho người theo dõi (${data.errors || 0} lỗi, còn lại trong hàng chờ: ${data.remaining || 0}).`,
+          message: t('admGrowthExt.tgFlushDigestSuccess', {
+            sent: data.sent || 0,
+            errors: data.errors || 0,
+            remaining: data.remaining || 0,
+          }),
         });
         await loadTelegramData();
       } else {
         setActionNotice({
           type: 'error',
-          message: data?.error || data?.message || 'Không thể xả hàng chờ DM.',
+          message: data?.error || data?.message || t('admGrowthExt.tgFlushDigestFail'),
         });
       }
     } catch (err: any) {
-      setActionNotice({ type: 'error', message: err.message || 'Lỗi kết nối khi gửi hàng chờ.' });
+      setActionNotice({ type: 'error', message: err.message || t('admGrowthExt.tgFlushNetErr') });
     } finally {
       setIsSendingDigest(false);
     }
@@ -256,11 +264,11 @@ export const TelegramModule: React.FC = () => {
 
   const handleSaveConfig = async (autoSetWebhook = false) => {
     if (!botToken.trim() && !hasExistingToken) {
-      setActionNotice({ type: 'error', message: 'Vui lòng nhập Bot Token từ @BotFather.' });
+      setActionNotice({ type: 'error', message: t('admGrowthExt.tgTokenRequired') });
       return;
     }
     if (!groupId.trim()) {
-      setActionNotice({ type: 'error', message: 'Vui lòng nhập Group ID (ID nhóm chat Telegram).' });
+      setActionNotice({ type: 'error', message: t('admGrowthExt.tgGroupIdRequired') });
       return;
     }
 
@@ -289,18 +297,18 @@ export const TelegramModule: React.FC = () => {
         setActionNotice({
           type: 'success',
           message: autoSetWebhook
-            ? 'Đã lưu cấu hình và kích hoạt Webhook Telegram thành công!'
-            : 'Đã lưu cấu hình kết nối Telegram trực tiếp vào hệ thống thành công!',
+            ? t('admGrowthExt.tgSaveAndWebhookSuccess')
+            : t('admGrowthExt.tgSaveSuccess'),
         });
         await loadTelegramData();
       } else {
         setActionNotice({
           type: 'error',
-          message: data.message || data.error || 'Lỗi khi lưu cấu hình.',
+          message: data.message || data.error || t('admGrowthExt.tgSaveFail'),
         });
       }
     } catch (err: any) {
-      setActionNotice({ type: 'error', message: err.message || 'Lỗi kết nối máy chủ.' });
+      setActionNotice({ type: 'error', message: err.message || t('admGrowthExt.tgConnectErr') });
     } finally {
       setIsSavingConfig(false);
     }
@@ -323,24 +331,27 @@ export const TelegramModule: React.FC = () => {
       if (data.success) {
         setTestResult({
           success: true,
-          message: `Gửi tin thử nghiệm thành công! (Message ID: ${data.message_id || 'N/A'}) - Đã gửi tới Admin Chat ID: ${data.target_chat_id}.`,
+          message: t('admGrowthExt.tgTestSuccess', {
+            msgId: data.message_id || 'N/A',
+            chatId: data.target_chat_id || '',
+          }),
         });
         loadTelegramData();
       } else {
         setTestResult({
           success: false,
-          message: data.message || data.error || 'Gửi tin thất bại.',
+          message: data.message || data.error || t('admGrowthExt.tgTestFail'),
         });
       }
     } catch (err: any) {
-      setTestResult({ success: false, message: err.message || 'Lỗi mạng.' });
+      setTestResult({ success: false, message: err.message || t('admGrowthExt.tgNetErr') });
     } finally {
       setIsSendingTest(false);
     }
   };
 
   const handleUpdateWebhook = async () => {
-    if (!window.confirm('Bạn có chắc chắn muốn đăng ký / cập nhật Webhook Telegram lên Cloudflare Pages không?')) return;
+    if (!window.confirm(t('admGrowthExt.tgConfirmWebhook'))) return;
     setIsUpdatingWebhook(true);
     try {
       const res = await fetch('/api/telegram/admin', {
@@ -352,17 +363,17 @@ export const TelegramModule: React.FC = () => {
       if (data.success) {
         setActionNotice({
           type: 'success',
-          message: 'Đã kích hoạt Webhook thành công! Telegram đã xác nhận nhận sự kiện tại /api/telegram/webhook.',
+          message: t('admGrowthExt.tgWebhookSuccess'),
         });
         await loadTelegramData();
       } else {
         setActionNotice({
           type: 'error',
-          message: data.message || data.error || 'Cập nhật Webhook thất bại.',
+          message: data.message || data.error || t('admGrowthExt.tgWebhookFail'),
         });
       }
     } catch (err: any) {
-      setActionNotice({ type: 'error', message: err.message || 'Lỗi kết nối khi cập nhật Webhook.' });
+      setActionNotice({ type: 'error', message: err.message || t('admGrowthExt.tgWebhookNetErr') });
     } finally {
       setIsUpdatingWebhook(false);
     }
@@ -378,13 +389,13 @@ export const TelegramModule: React.FC = () => {
           </div>
           <div>
             <h2 className="text-lg font-heading font-bold text-foreground flex items-center gap-2">
-              <span>Quản Trị Tích Hợp Telegram</span>
+              <span>{t('admGrowthExt.tgHeaderTitle')}</span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#229ED9]/20 text-[#229ED9] border border-[#229ED9]/40">
-                BOT & GROUP
+                {t('admGrowthExt.tgHeaderBadge')}
               </span>
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Cài đặt token kết nối bot, nhóm chat, giám sát Webhook và gửi thông báo giftcode tự động.
+              {t('admGrowthExt.tgHeaderSubtitle')}
             </p>
           </div>
         </div>
@@ -397,7 +408,7 @@ export const TelegramModule: React.FC = () => {
             className="px-3.5 py-2 rounded-xl bg-muted hover:bg-muted/80 text-foreground font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer border border-border disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Làm Mới</span>
+            <span>{t('admGrowthExt.tgRefreshBtn')}</span>
           </button>
         </div>
       </div>
@@ -428,13 +439,13 @@ export const TelegramModule: React.FC = () => {
             </div>
             <div>
               <h3 className="font-heading font-bold text-base text-foreground flex items-center gap-2">
-                <span>Cấu Hình Kết Nối Bot &amp; Nhóm Telegram</span>
+                <span>{t('admGrowthExt.tgConfigHeading')}</span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-mono font-bold">
-                  LƯU TRỰC TIẾP D1
+                  {t('admGrowthExt.tgDirectD1Badge')}
                 </span>
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Điền trực tiếp thông tin bot và nhóm chat tại đây mà không cần truy cập Cloudflare Dashboard.
+                {t('admGrowthExt.tgConfigSubtitle')}
               </p>
             </div>
           </div>
@@ -446,12 +457,12 @@ export const TelegramModule: React.FC = () => {
             <label className="font-bold text-foreground flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <KeyRound className="w-4 h-4 text-[#229ED9]" />
-                <span>Telegram Bot Token (Từ @BotFather)</span>
+                <span>{t('admGrowthExt.tgBotTokenLabel')}</span>
                 <span className="text-rose-400">*</span>
               </span>
               {hasExistingToken && (
                 <span className="text-[10px] text-emerald-400 font-mono font-bold">
-                  ✓ Hệ thống đã lưu token bí mật
+                  {t('admGrowthExt.tgTokenSavedBadge')}
                 </span>
               )}
             </label>
@@ -460,20 +471,20 @@ export const TelegramModule: React.FC = () => {
                 type={showBotToken ? 'text' : 'password'}
                 value={botToken}
                 onChange={(e) => setBotToken(e.target.value)}
-                placeholder={hasExistingToken ? 'Đang lưu trữ token an toàn (Nhập mới nếu muốn thay đổi)...' : 'Ví dụ: 7891234567:AAHjK9qWXYZ_abc123...'}
+                placeholder={hasExistingToken ? t('admGrowthExt.tgTokenSavedPlaceholder') : t('admGrowthExt.tgTokenPlaceholder')}
                 className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-muted/40 border border-border text-foreground font-mono text-xs focus:outline-none focus:border-[#229ED9]"
               />
               <button
                 type="button"
                 onClick={() => setShowBotToken(!showBotToken)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer p-1"
-                title={showBotToken ? 'Ẩn token' : 'Hiện token'}
+                title={showBotToken ? t('admGrowthExt.tgHideTokenTitle') : t('admGrowthExt.tgShowTokenTitle')}
               >
                 {showBotToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Mở Telegram nhắn tin cho <strong>@BotFather</strong>, chọn lệnh <code>/newbot</code> để nhận mã Token API.
+              {t('admGrowthExt.tgBotTokenHintPrefix')} <strong>@BotFather</strong>{t('admGrowthExt.tgBotTokenHintMid')} <code>/newbot</code> {t('admGrowthExt.tgBotTokenHintSuffix')}
             </p>
           </div>
 
@@ -481,18 +492,18 @@ export const TelegramModule: React.FC = () => {
           <div className="space-y-1.5">
             <label className="font-bold text-foreground flex items-center gap-1.5">
               <Hash className="w-4 h-4 text-amber-400" />
-              <span>Group ID (ID Nhóm Chat)</span>
+              <span>{t('admGrowthExt.tgGroupIdLabel')}</span>
               <span className="text-rose-400">*</span>
             </label>
             <input
               type="text"
               value={groupId}
               onChange={(e) => setGroupId(e.target.value)}
-              placeholder="Ví dụ: -1002345678901"
+              placeholder={t('admGrowthExt.tgGroupIdPlaceholder')}
               className="w-full px-3.5 py-2.5 rounded-xl bg-muted/40 border border-border text-foreground font-mono text-xs focus:outline-none focus:border-[#229ED9]"
             />
             <p className="text-[11px] text-muted-foreground">
-              ID nhóm dạng số âm (thường bắt đầu bằng <code>-100...</code>). Nhớ thêm Bot làm <strong>Quản trị viên (Admin)</strong> của nhóm.
+              {t('admGrowthExt.tgGroupIdHintPrefix')} <code>-100...</code>{t('admGrowthExt.tgGroupIdHintMid')} <strong>{t('admGrowthExt.tgGroupIdHintAdmin')}</strong> {t('admGrowthExt.tgGroupIdHintSuffix')}
             </p>
           </div>
 
@@ -500,7 +511,7 @@ export const TelegramModule: React.FC = () => {
           <div className="space-y-1.5">
             <label className="font-bold text-foreground flex items-center gap-1.5">
               <Bot className="w-4 h-4 text-primary-light" />
-              <span>Bot Username (Tên người dùng của Bot)</span>
+              <span>{t('admGrowthExt.tgBotUsernameLabel')}</span>
             </label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-mono">@</span>
@@ -508,12 +519,12 @@ export const TelegramModule: React.FC = () => {
                 type="text"
                 value={botUsername.replace(/^@/, '')}
                 onChange={(e) => setBotUsername(e.target.value.replace(/^@/, ''))}
-                placeholder="Ví dụ: CodeGameShopBot"
+                placeholder={t('admGrowthExt.tgBotUsernamePlaceholder')}
                 className="w-full pl-8 pr-3.5 py-2.5 rounded-xl bg-muted/40 border border-border text-foreground font-mono text-xs focus:outline-none focus:border-[#229ED9]"
               />
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Tên username của bot dùng để sinh đường link liên kết tài khoản cho người dùng.
+              {t('admGrowthExt.tgBotUsernameHint')}
             </p>
           </div>
 
@@ -521,17 +532,17 @@ export const TelegramModule: React.FC = () => {
           <div className="space-y-1.5">
             <label className="font-bold text-foreground flex items-center gap-1.5">
               <Link className="w-4 h-4 text-sky-400" />
-              <span>Link Mời Nhóm Chat (Group Link)</span>
+              <span>{t('admGrowthExt.tgGroupLinkLabel')}</span>
             </label>
             <input
               type="text"
               value={groupLink}
               onChange={(e) => setGroupLink(e.target.value)}
-              placeholder="Ví dụ: https://t.me/codegame_chat"
+              placeholder={t('admGrowthExt.tgGroupLinkPlaceholder')}
               className="w-full px-3.5 py-2.5 rounded-xl bg-muted/40 border border-border text-foreground text-xs focus:outline-none focus:border-[#229ED9]"
             />
             <p className="text-[11px] text-muted-foreground">
-              Đường dẫn mời người dùng website bấm tham gia vào nhóm chat cộng đồng.
+              {t('admGrowthExt.tgGroupLinkHint')}
             </p>
           </div>
 
@@ -539,17 +550,17 @@ export const TelegramModule: React.FC = () => {
           <div className="space-y-1.5">
             <label className="font-bold text-foreground flex items-center gap-1.5">
               <UserCheck className="w-4 h-4 text-emerald-400" />
-              <span>Admin Chat ID (Chat ID Cá Nhân Của Bạn)</span>
+              <span>{t('admGrowthExt.tgAdminChatIdLabel')}</span>
             </label>
             <input
               type="text"
               value={adminChatId}
               onChange={(e) => setAdminChatId(e.target.value)}
-              placeholder="Ví dụ: 123456789"
+              placeholder={t('admGrowthExt.tgAdminChatIdPlaceholder')}
               className="w-full px-3.5 py-2.5 rounded-xl bg-muted/40 border border-border text-foreground font-mono text-xs focus:outline-none focus:border-[#229ED9]"
             />
             <p className="text-[11px] text-muted-foreground">
-              Chat ID của bạn (nhắn tin cho <strong>@userinfobot</strong> để lấy). Bot chỉ gửi tin thử nghiệm tới ID này.
+              {t('admGrowthExt.tgAdminChatIdHintPrefix')} <strong>@userinfobot</strong> {t('admGrowthExt.tgAdminChatIdHintSuffix')}
             </p>
           </div>
 
@@ -558,7 +569,7 @@ export const TelegramModule: React.FC = () => {
             <label className="font-bold text-foreground flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-purple-400" />
-                <span>Webhook Secret Token</span>
+                <span>{t('admGrowthExt.tgWebhookSecretLabel')}</span>
               </span>
               <button
                 type="button"
@@ -566,18 +577,18 @@ export const TelegramModule: React.FC = () => {
                 className="text-[10px] text-[#229ED9] hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <Dices className="w-3 h-3" />
-                <span>Tạo ngẫu nhiên</span>
+                <span>{t('admGrowthExt.tgRandomGenBtn')}</span>
               </button>
             </label>
             <input
               type="text"
               value={webhookSecret}
               onChange={(e) => setWebhookSecret(e.target.value)}
-              placeholder="Khóa bí mật xác thực webhook từ Telegram..."
+              placeholder={t('admGrowthExt.tgWebhookSecretPlaceholder')}
               className="w-full px-3.5 py-2.5 rounded-xl bg-muted/40 border border-border text-foreground font-mono text-xs focus:outline-none focus:border-[#229ED9]"
             />
             <p className="text-[11px] text-muted-foreground">
-              Chuỗi bảo mật chống giả mạo Webhook. Có thể bấm &quot;Tạo ngẫu nhiên&quot;.
+              {t('admGrowthExt.tgWebhookSecretHint')}
             </p>
           </div>
 
@@ -586,7 +597,7 @@ export const TelegramModule: React.FC = () => {
             <label className="font-bold text-foreground flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <Zap className="w-4 h-4 text-amber-400" />
-                <span>Khóa Đăng Bài Tự Động (Notify Key)</span>
+                <span>{t('admGrowthExt.tgNotifyKeyLabel')}</span>
               </span>
               <button
                 type="button"
@@ -594,18 +605,18 @@ export const TelegramModule: React.FC = () => {
                 className="text-[10px] text-[#229ED9] hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <Dices className="w-3 h-3" />
-                <span>Tạo ngẫu nhiên</span>
+                <span>{t('admGrowthExt.tgRandomGenBtn')}</span>
               </button>
             </label>
             <input
               type="text"
               value={notifyKey}
               onChange={(e) => setNotifyKey(e.target.value)}
-              placeholder="Khóa cấp quyền cho Muse / bot tự động..."
+              placeholder={t('admGrowthExt.tgNotifyKeyPlaceholder')}
               className="w-full px-3.5 py-2.5 rounded-xl bg-muted/40 border border-border text-foreground font-mono text-xs focus:outline-none focus:border-[#229ED9]"
             />
             <p className="text-[11px] text-muted-foreground">
-              Khóa bí mật dùng cho Muse hoặc dịch vụ crawler gọi endpoint <code>/api/telegram/notify</code>.
+              {t('admGrowthExt.tgNotifyKeyHintPrefix')} <code>/api/telegram/notify</code>.
             </p>
           </div>
         </div>
@@ -619,7 +630,7 @@ export const TelegramModule: React.FC = () => {
             className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-muted hover:bg-muted/80 text-foreground font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer border border-border disabled:opacity-50"
           >
             <Save className="w-4 h-4 text-primary-light" />
-            <span>{isSavingConfig ? 'Đang Lưu...' : 'Lưu Cấu Hình'}</span>
+            <span>{isSavingConfig ? t('admGrowthExt.tgSavingBtn') : t('admGrowthExt.tgSaveBtn')}</span>
           </button>
 
           <button
@@ -629,7 +640,7 @@ export const TelegramModule: React.FC = () => {
             className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#229ED9] to-emerald-500 hover:from-[#1e8ec3] hover:to-emerald-600 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer active:scale-95 disabled:opacity-50"
           >
             <Zap className="w-4 h-4" />
-            <span>{isSavingConfig ? 'Đang Xử Lý...' : 'Lưu & Kích Hoạt Webhook Ngay'}</span>
+            <span>{isSavingConfig ? t('admGrowthExt.tgProcessingBtn') : t('admGrowthExt.tgSaveActivateWebhookBtn')}</span>
           </button>
         </div>
       </div>
@@ -639,43 +650,43 @@ export const TelegramModule: React.FC = () => {
         {/* Total Linked Users */}
         <div className="p-3.5 rounded-2xl bg-card border border-border space-y-1.5">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-[11px] font-medium">Đã Liên Kết DM</span>
+            <span className="text-[11px] font-medium">{t('admGrowthExt.tgStatLinkedTitle')}</span>
             <Users className="w-4 h-4 text-primary-light" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-foreground font-mono">
             {stats.total_linked_users}
           </div>
-          <p className="text-[10px] text-muted-foreground truncate">Tài khoản kết nối DM</p>
+          <p className="text-[10px] text-muted-foreground truncate">{t('admGrowthExt.tgStatLinkedSub')}</p>
         </div>
 
         {/* Subscribed Games */}
         <div className="p-3.5 rounded-2xl bg-card border border-border space-y-1.5">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-[11px] font-medium">Game Theo Dõi</span>
+            <span className="text-[11px] font-medium">{t('admGrowthExt.tgStatGamesTitle')}</span>
             <Bell className="w-4 h-4 text-amber-400" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-foreground font-mono">
             {stats.subscriptions_by_game.length}
           </div>
-          <p className="text-[10px] text-muted-foreground truncate">Tựa game có đăng ký</p>
+          <p className="text-[10px] text-muted-foreground truncate">{t('admGrowthExt.tgStatGamesSub')}</p>
         </div>
 
         {/* DM Sent 7d */}
         <div className="p-3.5 rounded-2xl bg-card border border-border space-y-1.5">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-[11px] font-medium">DM Gửi 7 Ngày</span>
+            <span className="text-[11px] font-medium">{t('admGrowthExt.tgStatDm7dTitle')}</span>
             <SendHorizontal className="w-4 h-4 text-emerald-400" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-foreground font-mono">
             {stats.total_dm_sent_7d ?? 0}
           </div>
-          <p className="text-[10px] text-muted-foreground truncate">Thông báo mã đã gửi</p>
+          <p className="text-[10px] text-muted-foreground truncate">{t('admGrowthExt.tgStatDm7dSub')}</p>
         </div>
 
         {/* Pending DM Queue */}
         <div className="p-3.5 rounded-2xl bg-card border border-border space-y-1.5">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-[11px] font-medium">Hàng Chờ DM</span>
+            <span className="text-[11px] font-medium">{t('admGrowthExt.tgStatPendingDmTitle')}</span>
             <Inbox className="w-4 h-4 text-sky-400" />
           </div>
           <div className="flex items-center justify-between">
@@ -688,19 +699,19 @@ export const TelegramModule: React.FC = () => {
                 onClick={handleSendPendingDigest}
                 disabled={isSendingDigest}
                 className="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-400 hover:bg-sky-500/30 font-bold text-[10px] transition-all cursor-pointer disabled:opacity-50"
-                title="Xả hàng chờ gửi tổng hợp cho người dùng ngay lập tức"
+                title={t('admGrowthExt.tgFlushNowTitle')}
               >
-                {isSendingDigest ? 'Đang gửi...' : 'Xả Ngay'}
+                {isSendingDigest ? t('admGrowthExt.tgSendingShort') : t('admGrowthExt.tgFlushNowBtn')}
               </button>
             )}
           </div>
-          <p className="text-[10px] text-muted-foreground truncate">Mã lưu ngoài giờ 9h-22h</p>
+          <p className="text-[10px] text-muted-foreground truncate">{t('admGrowthExt.tgStatPendingDmSub')}</p>
         </div>
 
         {/* Webhook Status */}
         <div className="p-3.5 rounded-2xl bg-card border border-border space-y-1.5">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-[11px] font-medium">Webhook Bot</span>
+            <span className="text-[11px] font-medium">{t('admGrowthExt.tgStatWebhookTitle')}</span>
             <Radio className="w-4 h-4 text-purple-400" />
           </div>
           <div className="flex items-center gap-1.5">
@@ -710,24 +721,24 @@ export const TelegramModule: React.FC = () => {
               }`}
             />
             <span className="text-xs font-bold text-foreground truncate">
-              {webhookInfo?.url ? 'Đang Chạy' : 'Chưa Bật'}
+              {webhookInfo?.url ? t('admGrowthExt.tgWebhookRunning') : t('admGrowthExt.tgWebhookOff')}
             </span>
           </div>
-          <p className="text-[10px] text-muted-foreground truncate" title={webhookInfo?.url || 'Chưa thiết lập URL'}>
-            {webhookInfo?.url ? 'Lắng nghe sự kiện' : 'Cần kích hoạt'}
+          <p className="text-[10px] text-muted-foreground truncate" title={webhookInfo?.url || t('admGrowthExt.tgWebhookUrlNotSet')}>
+            {webhookInfo?.url ? t('admGrowthExt.tgWebhookListening') : t('admGrowthExt.tgWebhookNeedsActivation')}
           </p>
         </div>
 
         {/* Pending Updates */}
         <div className="p-3.5 rounded-2xl bg-card border border-border space-y-1.5">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-[11px] font-medium">Hàng Đợi TG</span>
+            <span className="text-[11px] font-medium">{t('admGrowthExt.tgStatQueueTitle')}</span>
             <Clock className="w-4 h-4 text-amber-400" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-foreground font-mono">
             {webhookInfo?.pending_update_count ?? 0}
           </div>
-          <p className="text-[10px] text-muted-foreground truncate">Update Telegram chờ</p>
+          <p className="text-[10px] text-muted-foreground truncate">{t('admGrowthExt.tgStatQueueSub')}</p>
         </div>
       </div>
 
@@ -737,11 +748,11 @@ export const TelegramModule: React.FC = () => {
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
             <h3 className="font-heading font-bold text-sm text-foreground">
-              Trạng Thái Thiết Lập Các Tham Số
+              {t('admGrowthExt.tgParamsStatusHeading')}
             </h3>
           </div>
           <span className="text-[10px] text-muted-foreground">
-            Hợp nhất tự động giữa biến môi trường và cơ sở dữ liệu D1
+            {t('admGrowthExt.tgParamsMergeHint')}
           </span>
         </div>
 
@@ -770,12 +781,12 @@ export const TelegramModule: React.FC = () => {
                 {item.active ? (
                   <>
                     <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    <span className="text-[10px] font-bold">Đã Có</span>
+                    <span className="text-[10px] font-bold">{t('admGrowthExt.tgParamSet')}</span>
                   </>
                 ) : (
                   <>
                     <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-                    <span className="text-[10px]">Chưa Có</span>
+                    <span className="text-[10px]">{t('admGrowthExt.tgParamMissing')}</span>
                   </>
                 )}
               </div>
@@ -792,17 +803,18 @@ export const TelegramModule: React.FC = () => {
             <div className="flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-[#229ED9]" />
               <h3 className="font-heading font-bold text-sm text-foreground">
-                Gửi Tin Thử Nghiệm (Admin Test)
+                {t('admGrowthExt.tgTestCardHeading')}
               </h3>
             </div>
             <span className="text-[10px] px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30 font-bold">
-              ADMIN CHAT ONLY
+              {t('admGrowthExt.tgAdminOnlyBadge')}
             </span>
           </div>
 
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Hệ thống chỉ gửi tin nhắn thử nghiệm tới <strong>Chat ID cá nhân</strong> của quản trị viên ({configStatus.admin_chat_id_configured}).
-            Tuyệt đối <strong>KHÔNG</strong> gửi vào nhóm chat chung để đảm bảo không làm phiền thành viên.
+            {t('admGrowthExt.tgTestCardDescPrefix')} <strong>{t('admGrowthExt.tgTestCardDescBold1')}</strong>{' '}
+            {t('admGrowthExt.tgTestCardDescMid', { chatId: configStatus.admin_chat_id_configured || t('admGrowthExt.tgNotConfigured') })}{' '}
+            <strong>{t('admGrowthExt.tgTestCardDescBold2')}</strong> {t('admGrowthExt.tgTestCardDescSuffix')}
           </p>
 
           <div className="space-y-2">
@@ -810,7 +822,7 @@ export const TelegramModule: React.FC = () => {
               value={testMessage}
               onChange={(e) => setTestMessage(e.target.value)}
               rows={3}
-              placeholder="Nội dung tin nhắn thử nghiệm..."
+              placeholder={t('admGrowthExt.tgTestMsgPlaceholder')}
               className="w-full p-3 rounded-xl bg-muted/40 border border-border text-foreground text-xs focus:outline-none focus:border-[#229ED9] resize-none"
             />
 
@@ -821,7 +833,7 @@ export const TelegramModule: React.FC = () => {
               className="w-full py-2.5 px-4 rounded-xl bg-[#229ED9] hover:bg-[#1f8ec4] text-white font-extrabold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm disabled:opacity-50"
             >
               <Send className="w-4 h-4" />
-              <span>{isSendingTest ? 'Đang gửi tới Admin...' : 'Gửi Thử Tới Chat Admin'}</span>
+              <span>{isSendingTest ? t('admGrowthExt.tgSendingToAdminBtn') : t('admGrowthExt.tgSendToAdminBtn')}</span>
             </button>
           </div>
 
@@ -849,7 +861,7 @@ export const TelegramModule: React.FC = () => {
             <div className="flex items-center gap-2">
               <Radio className="w-4 h-4 text-emerald-400" />
               <h3 className="font-heading font-bold text-sm text-foreground">
-                Quản Lý Webhook Telegram
+                {t('admGrowthExt.tgWebhookCardHeading')}
               </h3>
             </div>
             <span className="text-[10px] text-muted-foreground font-mono">
@@ -859,20 +871,20 @@ export const TelegramModule: React.FC = () => {
 
           <div className="p-3 rounded-xl bg-muted/40 border border-border space-y-2 text-xs">
             <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">URL Webhook:</span>
+              <span className="text-muted-foreground">{t('admGrowthExt.tgWebhookUrlLabel')}</span>
               <span className="font-mono text-foreground font-bold truncate max-w-[250px]">
-                {webhookInfo?.url || 'Chưa kích hoạt'}
+                {webhookInfo?.url || t('admGrowthExt.tgWebhookNotActive')}
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Pending Updates:</span>
+              <span className="text-muted-foreground">{t('admGrowthExt.tgPendingUpdatesLabel')}</span>
               <span className="font-mono text-foreground">
                 {webhookInfo?.pending_update_count ?? 0}
               </span>
             </div>
             {webhookInfo?.last_error_message && (
               <div className="pt-2 border-t border-border/60 text-rose-400">
-                <span className="font-bold">Lỗi gần nhất: </span>
+                <span className="font-bold">{t('admGrowthExt.tgLastErrorLabel')} </span>
                 <span>{webhookInfo.last_error_message}</span>
               </div>
             )}
@@ -886,14 +898,14 @@ export const TelegramModule: React.FC = () => {
               className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm disabled:opacity-50"
             >
               <Zap className="w-4 h-4" />
-              <span>{isUpdatingWebhook ? 'Đang cấu hình...' : 'Kích Hoạt / Cập Nhật Webhook'}</span>
+              <span>{isUpdatingWebhook ? t('admGrowthExt.tgConfiguringBtn') : t('admGrowthExt.tgUpdateWebhookBtn')}</span>
             </button>
             <button
               type="button"
               onClick={loadTelegramData}
               className="py-2.5 px-4 rounded-xl bg-muted hover:bg-muted/80 text-foreground font-bold text-xs border border-border transition-all cursor-pointer"
             >
-              Kiểm Tra Lại
+              {t('admGrowthExt.tgRecheckBtn')}
             </button>
           </div>
         </div>
@@ -904,10 +916,10 @@ export const TelegramModule: React.FC = () => {
         <h3 className="font-heading font-bold text-sm text-foreground flex items-center justify-between">
           <span className="flex items-center gap-2">
             <Bell className="w-4 h-4 text-amber-400" />
-            <span>Top Game Được Đăng Ký Theo Dõi Nhiều Nhất</span>
+            <span>{t('admGrowthExt.tgTopGamesHeading')}</span>
           </span>
           <span className="text-xs font-mono text-muted-foreground">
-            Top {stats.subscriptions_by_game.length} game
+            {t('admGrowthExt.tgTopGamesCount', { count: stats.subscriptions_by_game.length })}
           </span>
         </h3>
 
@@ -916,9 +928,9 @@ export const TelegramModule: React.FC = () => {
             <table className="w-full table-fixed text-xs text-left">
               <thead>
                 <tr className="border-b border-border/80 text-muted-foreground">
-                  <th style={{ width: '15%' }} className="py-2.5 px-3">Thứ Hạng</th>
-                  <th style={{ width: '60%' }} className="py-2.5 px-3">Tên Game (Slug)</th>
-                  <th style={{ width: '25%' }} className="py-2.5 px-3 text-right">Số Người Đăng Ký</th>
+                  <th style={{ width: '15%' }} className="py-2.5 px-3">{t('admGrowthExt.tgColRank')}</th>
+                  <th style={{ width: '60%' }} className="py-2.5 px-3">{t('admGrowthExt.tgColGameSlug')}</th>
+                  <th style={{ width: '25%' }} className="py-2.5 px-3 text-right">{t('admGrowthExt.tgColSubCount')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/40">
@@ -931,7 +943,7 @@ export const TelegramModule: React.FC = () => {
                       {item.game_slug}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono font-bold text-primary-light align-middle">
-                      {item.count} thành viên
+                      {t('admGrowthExt.tgMembersCount', { count: item.count })}
                     </td>
                   </tr>
                 ))}
@@ -940,7 +952,7 @@ export const TelegramModule: React.FC = () => {
           </div>
         ) : (
           <p className="text-xs text-muted-foreground py-4 text-center">
-            Chưa có người dùng nào đăng ký theo dõi game cụ thể.
+            {t('admGrowthExt.tgNoGameSubs')}
           </p>
         )}
       </div>
@@ -950,9 +962,9 @@ export const TelegramModule: React.FC = () => {
         <h3 className="font-heading font-bold text-sm text-foreground flex items-center justify-between">
           <span className="flex items-center gap-2">
             <SendHorizontal className="w-4 h-4 text-emerald-400" />
-            <span>Lịch Sử Báo Mã Cá Nhân Gần Nhất (20 DM)</span>
+            <span>{t('admGrowthExt.tgRecentDmHeading')}</span>
           </span>
-          <span className="text-xs font-mono text-muted-foreground">DM Riêng Cho Người Theo Dõi</span>
+          <span className="text-xs font-mono text-muted-foreground">{t('admGrowthExt.tgRecentDmBadge')}</span>
         </h3>
 
         {recentDms.length > 0 ? (
@@ -960,29 +972,29 @@ export const TelegramModule: React.FC = () => {
             <table className="w-full table-fixed text-xs text-left">
               <thead>
                 <tr className="border-b border-border/80 text-muted-foreground">
-                  <th style={{ width: '18%' }} className="py-2.5 px-3">Thời Gian</th>
-                  <th style={{ width: '16%' }} className="py-2.5 px-3">Loại Tin</th>
-                  <th style={{ width: '38%' }} className="py-2.5 px-3">Nội Dung Tóm Tắt</th>
-                  <th style={{ width: '16%' }} className="py-2.5 px-3">Người Nhận</th>
-                  <th style={{ width: '12%' }} className="py-2.5 px-3">Ref Key</th>
+                  <th style={{ width: '18%' }} className="py-2.5 px-3">{t('admGrowthExt.tgColTime')}</th>
+                  <th style={{ width: '16%' }} className="py-2.5 px-3">{t('admGrowthExt.tgColMsgType')}</th>
+                  <th style={{ width: '38%' }} className="py-2.5 px-3">{t('admGrowthExt.tgColSummary')}</th>
+                  <th style={{ width: '16%' }} className="py-2.5 px-3">{t('admGrowthExt.tgColRecipient')}</th>
+                  <th style={{ width: '12%' }} className="py-2.5 px-3">{t('admGrowthExt.tgColRefKey')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/40">
                 {recentDms.map((dm) => (
                   <tr key={dm.id} className="hover:bg-muted/30">
                     <td className="py-2.5 px-3 text-muted-foreground font-mono truncate align-middle">
-                      {dm.posted_at || dm.created_at ? new Date(dm.posted_at || dm.created_at!).toLocaleString('vi-VN') : '—'}
+                      {dm.posted_at || dm.created_at ? new Date(dm.posted_at || dm.created_at!).toLocaleString(localeTag) : '—'}
                     </td>
                     <td className="py-2.5 px-3 align-middle">
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
-                        {dm.kind === 'personal_dm_digest' ? 'DM Tổng Hợp' : 'DM Mã Mới'}
+                        {dm.kind === 'personal_dm_digest' ? t('admGrowthExt.tgDmDigestBadge') : t('admGrowthExt.tgDmNewCodeBadge')}
                       </span>
                     </td>
                     <td className="py-2.5 px-3 font-semibold text-foreground truncate align-middle" title={dm.content_snippet || dm.title}>
-                      {dm.content_snippet || dm.title || `Tin DM #${dm.id}`}
+                      {dm.content_snippet || dm.title || t('admGrowthExt.tgDmFallbackTitle', { id: dm.id })}
                     </td>
                     <td className="py-2.5 px-3 font-mono text-[11px] text-muted-foreground truncate align-middle">
-                      {dm.target || 'User'}
+                      {dm.target || t('admGrowthExt.tgUserFallback')}
                     </td>
                     <td className="py-2.5 px-3 font-mono text-[10px] text-muted-foreground truncate align-middle" title={dm.ref_key}>
                       {dm.ref_key || '—'}
@@ -994,7 +1006,7 @@ export const TelegramModule: React.FC = () => {
           </div>
         ) : (
           <p className="text-xs text-muted-foreground py-6 text-center">
-            Chưa có thông báo DM cá nhân nào được gửi gần đây.
+            {t('admGrowthExt.tgNoRecentDms')}
           </p>
         )}
       </div>
@@ -1004,9 +1016,9 @@ export const TelegramModule: React.FC = () => {
         <h3 className="font-heading font-bold text-sm text-foreground flex items-center justify-between">
           <span className="flex items-center gap-2">
             <FileText className="w-4 h-4 text-primary-light" />
-            <span>Lịch Sử Đăng Bài Nhóm Gần Nhất (20 bài)</span>
+            <span>{t('admGrowthExt.tgRecentPostsHeading')}</span>
           </span>
-          <span className="text-xs font-mono text-muted-foreground">Anti-Duplication 7 Ngày</span>
+          <span className="text-xs font-mono text-muted-foreground">{t('admGrowthExt.tgAntiDupBadge')}</span>
         </h3>
 
         {recentPosts.length > 0 ? (
@@ -1014,18 +1026,18 @@ export const TelegramModule: React.FC = () => {
             <table className="w-full table-fixed text-xs text-left">
               <thead>
                 <tr className="border-b border-border/80 text-muted-foreground">
-                  <th style={{ width: '18%' }} className="py-2.5 px-3">Thời Gian</th>
-                  <th style={{ width: '16%' }} className="py-2.5 px-3">Loại Bài</th>
-                  <th style={{ width: '38%' }} className="py-2.5 px-3">Tiêu Đề / Nội Dung</th>
-                  <th style={{ width: '16%' }} className="py-2.5 px-3">Đích Đến</th>
-                  <th style={{ width: '12%' }} className="py-2.5 px-3">Ref Key</th>
+                  <th style={{ width: '18%' }} className="py-2.5 px-3">{t('admGrowthExt.tgColTime')}</th>
+                  <th style={{ width: '16%' }} className="py-2.5 px-3">{t('admGrowthExt.tgColPostType')}</th>
+                  <th style={{ width: '38%' }} className="py-2.5 px-3">{t('admGrowthExt.tgColPostContent')}</th>
+                  <th style={{ width: '16%' }} className="py-2.5 px-3">{t('admGrowthExt.tgColDestination')}</th>
+                  <th style={{ width: '12%' }} className="py-2.5 px-3">{t('admGrowthExt.tgColRefKey')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/40">
                 {recentPosts.map((post) => (
                   <tr key={post.id} className="hover:bg-muted/30">
                     <td className="py-2.5 px-3 text-muted-foreground font-mono truncate align-middle">
-                      {post.posted_at || post.created_at ? new Date(post.posted_at || post.created_at!).toLocaleString('vi-VN') : '—'}
+                      {post.posted_at || post.created_at ? new Date(post.posted_at || post.created_at!).toLocaleString(localeTag) : '—'}
                     </td>
                     <td className="py-2.5 px-3 align-middle">
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-muted border border-border text-foreground">
@@ -1033,10 +1045,10 @@ export const TelegramModule: React.FC = () => {
                       </span>
                     </td>
                     <td className="py-2.5 px-3 font-semibold text-foreground truncate align-middle" title={post.content_snippet || post.title}>
-                      {post.content_snippet || post.title || `Tin nhắn ID #${post.message_id || post.id}`}
+                      {post.content_snippet || post.title || t('admGrowthExt.tgPostFallbackTitle', { id: post.message_id || post.id })}
                     </td>
                     <td className="py-2.5 px-3 font-mono text-[11px] text-muted-foreground truncate align-middle">
-                      {post.target || post.chat_id || 'Group'}
+                      {post.target || post.chat_id || t('admGrowthExt.tgGroupFallback')}
                     </td>
                     <td className="py-2.5 px-3 font-mono text-[10px] text-muted-foreground truncate align-middle" title={post.ref_key}>
                       {post.ref_key || '—'}
@@ -1048,7 +1060,7 @@ export const TelegramModule: React.FC = () => {
           </div>
         ) : (
           <p className="text-xs text-muted-foreground py-6 text-center">
-            Chưa có bài đăng nào được ghi nhận vào nhật ký.
+            {t('admGrowthExt.tgNoRecentPosts')}
           </p>
         )}
       </div>

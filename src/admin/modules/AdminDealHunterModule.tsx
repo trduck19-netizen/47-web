@@ -144,17 +144,8 @@ const EMPTY_VOUCHER_FORM = {
 };
 
 export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ onShowToast }) => {
-  const { language, t } = useLanguage();
+  const { language, t, formatCurrency, formatNumber } = useLanguage();
   const { platformWalletEnabled } = useBrand();
-  const isEn = language === 'en';
-  const tr = useCallback((vi: string, en: string) => (isEn ? en : vi), [isEn]);
-  const formatVnd = useCallback(
-    (val: number) =>
-      isEn
-        ? `${Number(val || 0).toLocaleString('en-US')} VND`
-        : `${Number(val || 0).toLocaleString('vi-VN')}đ`,
-    [isEn]
-  );
 
   const [subTab, setSubTab] = useState<AdminSubTab>('settings');
   const [loading, setLoading] = useState<boolean>(true);
@@ -295,7 +286,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        toast(tr('Lỗi tải cấu hình Săn Giá', 'Failed to load Deal Hunter settings'), data.error || `HTTP ${res.status}`, 'error');
+        toast(t('admApiExt.dhErrLoadSettings'), data.error || `HTTP ${res.status}`, 'error');
         return;
       }
       const s = data.settings || data;
@@ -353,11 +344,11 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
         );
       }
     } catch {
-      toast(tr('Lỗi kết nối', 'Connection error'), tr('Không thể kết nối API cấu hình Săn Giá.', 'Could not reach settings API.'), 'error');
+      toast(t('admApiExt.dhErrConnection'), t('admApiExt.dhErrReachSettingsApi'), 'error');
     } finally {
       setLoading(false);
     }
-  }, [toast, tr]);
+  }, [toast, t]);
 
   const fetchSellers = useCallback(async () => {
     setLoading(true);
@@ -372,7 +363,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        toast(tr('Lỗi tải danh sách Shop Con', 'Failed to load sub-shops'), data.error || `HTTP ${res.status}`, 'error');
+        toast(t('admApiExt.dhErrLoadSubShops'), data.error || `HTTP ${res.status}`, 'error');
         return;
       }
       const rawList = Array.isArray(data.sellers) ? data.sellers : [];
@@ -388,11 +379,11 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
           : rawList
       );
     } catch {
-      toast(tr('Lỗi kết nối', 'Connection error'), tr('Không thể tải danh sách Shop Con.', 'Unable to load sub-shops.'), 'error');
+      toast(t('admApiExt.dhErrConnection'), t('admApiExt.dhErrLoadSubShopsMsg'), 'error');
     } finally {
       setLoading(false);
     }
-  }, [sellerStatusFilter, sellerSearch, toast, tr]);
+  }, [sellerStatusFilter, sellerSearch, toast, t]);
 
   const fetchCatalog = useCallback(async () => {
     setLoading(true);
@@ -405,17 +396,17 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        toast(tr('Lỗi tải Kho Deal & Voucher', 'Failed to load catalog vault'), data.error || `HTTP ${res.status}`, 'error');
+        toast(t('admApiExt.dhErrLoadVault'), data.error || `HTTP ${res.status}`, 'error');
         return;
       }
       setCatalogOffers(Array.isArray(data.offers) ? data.offers : []);
       setCatalogVouchers(Array.isArray(data.vouchers) ? data.vouchers : []);
     } catch {
-      toast(tr('Lỗi kết nối', 'Connection error'), tr('Không thể tải kho Deal toàn sàn.', 'Unable to load platform catalog.'), 'error');
+      toast(t('admApiExt.dhErrConnection'), t('admApiExt.dhErrLoadVaultMsg'), 'error');
     } finally {
       setLoading(false);
     }
-  }, [toast, tr]);
+  }, [toast, t]);
 
   const fetchConversions = useCallback(async () => {
     setLoading(true);
@@ -430,7 +421,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        toast(tr('Lỗi tải sổ đối soát', 'Failed to load conversions'), data.error || `HTTP ${res.status}`, 'error');
+        toast(t('admApiExt.dhErrLoadConversions'), data.error || `HTTP ${res.status}`, 'error');
         return;
       }
       const recentClicks = Array.isArray(data.recent_clicks)
@@ -455,11 +446,11 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
         });
       }
     } catch {
-      toast(tr('Lỗi kết nối', 'Connection error'), tr('Không thể tải sổ đối soát Hoàn Core.', 'Unable to load conversions.'), 'error');
+      toast(t('admApiExt.dhErrConnection'), t('admApiExt.dhErrLoadConversionsMsg'), 'error');
     } finally {
       setLoading(false);
     }
-  }, [conversionFilter, toast, tr]);
+  }, [conversionFilter, toast, t]);
 
   useEffect(() => {
     if (subTab === 'settings') fetchSettingsAndProviders();
@@ -484,8 +475,8 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       Number(merged.split_pct.buyer_cashback || 0);
     if (totalPct > 100 || totalPct < 0) {
       toast(
-        tr('Tỷ lệ chia không hợp lệ', 'Invalid Revenue Split'),
-        tr('Tổng % Sàn + Shop Con + Hoàn Core Khách phải <= 100%.', 'Platform + Seller + Buyer Cashback must be <= 100%.'),
+        t('admApiExt.dhErrInvalidSplit'),
+        t('admApiExt.dhErrInvalidSplitDetail'),
         'error'
       );
       return;
@@ -509,17 +500,17 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        toast(tr('Lưu cấu hình thất bại', 'Failed to save settings'), data.error || `HTTP ${res.status}`, 'error');
+        toast(t('admApiExt.dhErrSaveSettings'), data.error || `HTTP ${res.status}`, 'error');
         return;
       }
       setGlobalSettings(merged);
       toast(
-        tr('Đã cập nhật cấu hình Săn Giá toàn sàn', 'Global Deal Hunter policy saved'),
-        tr('Hiệu lực ngay lập tức trên /san-gia và toàn bộ Shop Con.', 'Applied immediately across /san-gia and all sub-shops.'),
+        t('admApiExt.dhOkSaveSettings'),
+        t('admApiExt.dhOkSaveSettingsMsg'),
         'success'
       );
     } catch {
-      toast(tr('Lỗi kết nối', 'Connection error'), tr('Không thể lưu cấu hình tổng.', 'Unable to save global settings.'), 'error');
+      toast(t('admApiExt.dhErrConnection'), t('admApiExt.dhErrSaveSettingsMsg'), 'error');
     } finally {
       setSaving(false);
     }
@@ -541,17 +532,17 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        toast(tr('Không đổi được trạng thái cổng', 'Provider toggle failed'), data.error || `HTTP ${res.status}`, 'error');
+        toast(t('admApiExt.dhErrToggleProvider'), data.error || `HTTP ${res.status}`, 'error');
         return;
       }
       await fetchSettingsAndProviders();
       toast(
-        tr('Đã cập nhật cổng dữ liệu', 'Provider updated'),
+        t('admApiExt.dhOkUpdateProvider'),
         `${p.provider_id}: ${!p.enabled ? 'ON' : 'OFF'}`,
         'success'
       );
     } catch {
-      toast(tr('Lỗi kết nối', 'Connection error'), p.provider_id, 'error');
+      toast(t('admApiExt.dhErrConnection'), p.provider_id, 'error');
     } finally {
       setSaving(false);
     }
@@ -616,18 +607,18 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        toast(tr('Lưu khóa API thất bại', 'Failed to save provider credentials'), data.error || `HTTP ${res.status}`, 'error');
+        toast(t('admApiExt.dhErrSaveCreds'), data.error || `HTTP ${res.status}`, 'error');
         return;
       }
       setProviderModal(null);
       await fetchSettingsAndProviders();
       toast(
-        tr('Đã mã hóa AES-256-GCM & lưu cổng API', 'Encrypted & saved provider credentials'),
+        t('admApiExt.dhOkSaveCreds'),
         providerModal.provider_id,
         'success'
       );
     } catch {
-      toast(tr('Lỗi kết nối', 'Connection error'), providerModal.provider_id, 'error');
+      toast(t('admApiExt.dhErrConnection'), providerModal.provider_id, 'error');
     } finally {
       setSaving(false);
     }
@@ -645,7 +636,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       const data = await res.json();
       if (!res.ok || !data.success || data.ok === false) {
         toast(
-          tr('Kiểm tra kết nối chưa đạt', 'Provider connection check notice'),
+          t('admApiExt.dhWarnTestProvider'),
           data.error || data.message || `HTTP ${res.status}`,
           'error'
         );
@@ -653,13 +644,13 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
         return;
       }
       toast(
-        tr('Kết nối cổng dữ liệu sẵn sàng', 'Provider connection healthy'),
+        t('admApiExt.dhOkTestProvider'),
         `${providerId}: ${data.health_status || data.message || 'OK'}`,
         'success'
       );
       await fetchSettingsAndProviders();
     } catch {
-      toast(tr('Lỗi kết nối', 'Connection error'), providerId, 'error');
+      toast(t('admApiExt.dhErrConnection'), providerId, 'error');
     } finally {
       setTestingProviderId(null);
     }
@@ -683,18 +674,18 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        toast(tr('Thao tác thất bại', 'Action failed'), data.error || `HTTP ${res.status}`, 'error');
+        toast(t('admApiExt.dhErrActionFailed'), data.error || `HTTP ${res.status}`, 'error');
         return false;
       }
       await fetchSellers();
       toast(
-        tr('Đã cập nhật trạng thái Shop Con', 'Sub-shop governance updated'),
+        t('admApiExt.dhOkSubShopUpdated'),
         `${sellerId} (${action.toUpperCase()})`,
         'success'
       );
       return true;
     } catch {
-      toast(tr('Lỗi kết nối', 'Connection error'), sellerId, 'error');
+      toast(t('admApiExt.dhErrConnection'), sellerId, 'error');
       return false;
     } finally {
       setBusySellerId(null);
@@ -756,8 +747,8 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
         Number(overrideForm.split.buyer_cashback || 0);
       if (sum > 100 || sum < 0) {
         toast(
-          tr('Tỷ lệ chia không hợp lệ', 'Invalid split %'),
-          tr('Tổng % Sàn + Shop + Khách phải <= 100%.', 'Sum of split % must be <= 100%.'),
+          t('admApiExt.dhErrInvalidSplitShort'),
+          t('admApiExt.dhErrInvalidSplitShortMsg'),
           'error'
         );
         return;
@@ -818,14 +809,14 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        toast(tr('Lưu Deal thất bại', 'Save deal failed'), data.error || `HTTP ${res.status}`, 'error');
+        toast(t('admApiExt.dhErrSaveDeal'), data.error || `HTTP ${res.status}`, 'error');
         return;
       }
       setOfferModalOpen(false);
       await fetchCatalog();
-      toast(tr('Đã lưu Deal toàn sàn', 'Platform deal saved'), offerForm.title, 'success');
+      toast(t('admApiExt.dhOkSaveDeal'), offerForm.title, 'success');
     } catch {
-      toast(tr('Lỗi kết nối', 'Connection error'), offerForm.title, 'error');
+      toast(t('admApiExt.dhErrConnection'), offerForm.title, 'error');
     } finally {
       setSaving(false);
     }
@@ -853,14 +844,14 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        toast(tr('Lưu Mã giảm giá thất bại', 'Save voucher failed'), data.error || `HTTP ${res.status}`, 'error');
+        toast(t('admApiExt.dhErrSaveVoucher'), data.error || `HTTP ${res.status}`, 'error');
         return;
       }
       setVoucherModalOpen(false);
       await fetchCatalog();
-      toast(tr('Đã lưu Mã giảm giá toàn sàn', 'Platform voucher saved'), voucherForm.code.toUpperCase(), 'success');
+      toast(t('admApiExt.dhOkSaveVoucher'), voucherForm.code.toUpperCase(), 'success');
     } catch {
-      toast(tr('Lỗi kết nối', 'Connection error'), voucherForm.code, 'error');
+      toast(t('admApiExt.dhErrConnection'), voucherForm.code, 'error');
     } finally {
       setSaving(false);
     }
@@ -887,14 +878,14 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        toast(tr('Xóa thất bại', 'Delete failed'), data.error || `HTTP ${res.status}`, 'error');
+        toast(t('admApiExt.dhErrDelete'), data.error || `HTTP ${res.status}`, 'error');
         return;
       }
       setDeleteVaultTarget(null);
       await fetchCatalog();
-      toast(tr('Đã xóa khỏi kho Sàn Tổng', 'Deleted from platform vault'), deleteVaultTarget.label, 'success');
+      toast(t('admApiExt.dhOkDeleteVault'), deleteVaultTarget.label, 'success');
     } catch {
-      toast(tr('Lỗi kết nối', 'Connection error'), deleteVaultTarget.label, 'error');
+      toast(t('admApiExt.dhErrConnection'), deleteVaultTarget.label, 'error');
     } finally {
       setSaving(false);
     }
@@ -924,19 +915,19 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        toast(tr('Tạo đơn chờ đối soát thất bại', 'Create pending conversion failed'), data.error || `HTTP ${res.status}`, 'error');
+        toast(t('admApiExt.dhErrCreatePending'), data.error || `HTTP ${res.status}`, 'error');
         return;
       }
       setCreatePendingModalOpen(false);
       setPendingConvForm((p) => ({ ...p, external_order_id: '', click_code: '' }));
       await fetchConversions();
       toast(
-        tr('Đã ghi nhận đơn PENDING chờ duyệt Bước 2', 'Pending conversion recorded'),
+        t('admApiExt.dhOkCreatePending'),
         pendingConvForm.external_order_id,
         'success'
       );
     } catch {
-      toast(tr('Lỗi kết nối', 'Connection error'), pendingConvForm.external_order_id, 'error');
+      toast(t('admApiExt.dhErrConnection'), pendingConvForm.external_order_id, 'error');
     } finally {
       setSaving(false);
     }
@@ -960,7 +951,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       const data = await res.json();
       if (!res.ok || !data.success) {
         toast(
-          tr('Đối soát thất bại (Yêu cầu quyền Tier-0 DEAL_HUNTER_SETTLE)', 'Settlement failed (Requires Tier-0 DEAL_HUNTER_SETTLE)'),
+          t('admApiExt.dhErrSettle'),
           data.error || `HTTP ${res.status}`,
           'error'
         );
@@ -971,45 +962,25 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       await fetchConversions();
       toast(
         settleConfirmModal.mode === 'approve_settle'
-          ? tr('Đã duyệt giải ngân Hoàn Ví Core nguyên tử', 'Atomic Core Cashback Settled')
-          : tr('Đã từ chối đơn đối soát', 'Conversion Rejected'),
+          ? t('admApiExt.dhOkSettleApproved')
+          : t('admApiExt.dhOkSettleRejected'),
         settleConfirmModal.row.external_order_id || settleConfirmModal.row.id,
         'success'
       );
     } catch {
-      toast(tr('Lỗi kết nối', 'Connection error'), settleConfirmModal.row.id, 'error');
+      toast(t('admApiExt.dhErrConnection'), settleConfirmModal.row.id, 'error');
     } finally {
       setSaving(false);
     }
   };
 
-  const mechanismDefs: Array<{ key: MechanismKey; vi: string; en: string }> = useMemo(
+  const mechanismDefs: Array<{ key: MechanismKey; labelKey: string }> = useMemo(
     () => [
-      {
-        key: 'mech_internal_shop_match',
-        vi: '1. Khớp hàng Nội sàn / Shop Con rẻ hơn',
-        en: '1. Cheaper Internal Mall / Sub-Shop Match',
-      },
-      {
-        key: 'mech_cross_platform_compare',
-        vi: '2. So giá chéo Shopee ↔ TikTok (Lọc rác 45%–135%)',
-        en: '2. Cross-Platform Shopee ↔ TikTok Compare (45%–135% Guard)',
-      },
-      {
-        key: 'mech_core_cashback',
-        vi: '3. Hoàn tiền Affiliate về Ví Core khách mua',
-        en: '3. Buyer Core Wallet Affiliate Cashback',
-      },
-      {
-        key: 'mech_hidden_vouchers',
-        vi: '4. Tự động khớp Kho Mã Giảm Giá ẩn',
-        en: '4. Auto-Match Curated Hidden Vouchers',
-      },
-      {
-        key: 'mech_video_live_deals',
-        vi: '5. Kho Link Shopee Video / TikTok Live gắn sẵn',
-        en: '5. Curated Shopee Video / TikTok Live Deals',
-      },
+      { key: 'mech_internal_shop_match', labelKey: 'admApiExt.dhMech1' },
+      { key: 'mech_cross_platform_compare', labelKey: 'admApiExt.dhMech2' },
+      { key: 'mech_core_cashback', labelKey: 'admApiExt.dhMech3' },
+      { key: 'mech_hidden_vouchers', labelKey: 'admApiExt.dhMech4' },
+      { key: 'mech_video_live_deals', labelKey: 'admApiExt.dhMech5' },
     ],
     []
   );
@@ -1031,10 +1002,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                 <Link2 className="w-4 h-4" />
               </span>
               <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
-                {tr(
-                  'Trung Tâm Quản Trị Săn Giá Rẻ Shopee & TikTok Shop Đa Tầng',
-                  'Multi-Tier Shopee & TikTok Deal Hunter Control Center'
-                )}
+                {t('admApiExt.dhHeroTitle')}
               </h1>
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
@@ -1047,10 +1015,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               </span>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              {tr(
-                'Điều khiển toàn quyền 5 công tắc cách thức giảm giá, 4 cổng dữ liệu AES-256-GCM, duyệt/khóa nóng toàn bộ Shop Con và đối soát Hoàn Ví Core 2 bước (Tier-0).',
-                'Full governance over 5 discount mechanisms, 4 AES-256-GCM API providers, sub-shop hot-locks/overrides, and 2-step Tier-0 Core cashback settlement.'
-              )}
+              {t('admApiExt.dhHeroDesc')}
             </p>
           </div>
 
@@ -1073,7 +1038,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                 else fetchConversions();
               }}
               className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
-              title={tr('Làm mới', 'Refresh')}
+              title={t('admApiExt.dhRefresh')}
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -1083,30 +1048,10 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
         {/* 4 Sub-Tabs Bar */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           {[
-            {
-              id: 'settings' as AdminSubTab,
-              icon: SlidersHorizontal,
-              vi: '1. Công Tắc Tổng & 4 Cổng API',
-              en: '1. Global Switches & 4 Providers',
-            },
-            {
-              id: 'sellers' as AdminSubTab,
-              icon: Store,
-              vi: '2. Giám Sát & Khóa Nóng Shop Con',
-              en: '2. Sub-Shops Governance',
-            },
-            {
-              id: 'catalog' as AdminSubTab,
-              icon: Sparkles,
-              vi: '3. Kho Deal & Mã Giảm Giá Sàn',
-              en: '3. Platform Deal & Voucher Vault',
-            },
-            {
-              id: 'conversions' as AdminSubTab,
-              icon: Coins,
-              vi: '4. Đối Soát & Giải Ngân Core (Tier-0)',
-              en: '4. Clicks & 2-Step Core Settlement',
-            },
+            { id: 'settings' as AdminSubTab, icon: SlidersHorizontal, labelKey: 'admApiExt.dhTabSettings' },
+            { id: 'sellers' as AdminSubTab, icon: Store, labelKey: 'admApiExt.dhTabSellers' },
+            { id: 'catalog' as AdminSubTab, icon: Sparkles, labelKey: 'admApiExt.dhTabCatalog' },
+            { id: 'conversions' as AdminSubTab, icon: Coins, labelKey: 'admApiExt.dhTabConversions' },
           ].map((tabItem) => {
             const Icon = tabItem.icon;
             const active = subTab === tabItem.id;
@@ -1122,7 +1067,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{isEn ? tabItem.en : tabItem.vi}</span>
+                <span className="truncate">{t(tabItem.labelKey)}</span>
               </button>
             );
           })}
@@ -1139,36 +1084,16 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
             <div className="lg:col-span-6 p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3.5">
               <h2 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                 <Power className="w-4 h-4 text-orange-500" />
-                <span>{tr('Công Tắc Chính Sách Toàn Sàn', 'Platform-Wide Policy Switches')}</span>
+                <span>{t('admApiExt.dhPolicySwitchesTitle')}</span>
               </h2>
 
               <div className="space-y-2">
                 {[
-                  {
-                    field: 'master_enabled' as const,
-                    vi: 'Công tắc tổng toàn sàn (Master Kill-Switch < 1s)',
-                    en: 'Master Kill-Switch (Instant Platform-Wide Toggle)',
-                  },
-                  {
-                    field: 'public_page_enabled' as const,
-                    vi: 'Hiển thị trang công khai /san-gia & liên kết Footer (6 ngôn ngữ)',
-                    en: 'Show Public /san-gia Page & Footer Link (6 Locales)',
-                  },
-                  {
-                    field: 'require_seller_approval' as const,
-                    vi: 'Bắt buộc Admin duyệt trước khi Shop Con lên sóng Tab Săn Giá',
-                    en: 'Require Admin Approval Before Sub-Shop Tab Goes Live',
-                  },
-                  {
-                    field: 'allow_seller_custom_keys' as const,
-                    vi: 'Cho phép Shop Con gắn Key Affiliate riêng (tự khóa Hoàn Core Sàn)',
-                    en: 'Allow Sub-Shops to Use Own Encrypted Affiliate Keys',
-                  },
-                  {
-                    field: 'allow_cross_mall_in_subshop' as const,
-                    vi: 'Cho phép gợi ý chéo sản phẩm Sàn Tổng bên trong Tab Shop Con',
-                    en: 'Allow Cross-Mall Product Suggestions Inside Sub-Shop Tabs',
-                  },
+                  { field: 'master_enabled' as const, labelKey: 'admApiExt.dhSwMaster' },
+                  { field: 'public_page_enabled' as const, labelKey: 'admApiExt.dhSwPublicPage' },
+                  { field: 'require_seller_approval' as const, labelKey: 'admApiExt.dhSwRequireApproval' },
+                  { field: 'allow_seller_custom_keys' as const, labelKey: 'admApiExt.dhSwCustomKeys' },
+                  { field: 'allow_cross_mall_in_subshop' as const, labelKey: 'admApiExt.dhSwCrossMall' },
                 ].map((sw) => {
                   const val = Boolean(globalSettings[sw.field]);
                   return (
@@ -1177,7 +1102,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                       className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3"
                     >
                       <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                        {isEn ? sw.en : sw.vi}
+                        {t(sw.labelKey)}
                       </span>
                       <button
                         type="button"
@@ -1209,20 +1134,20 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-extrabold text-slate-900 dark:text-white">
-                    {tr('Tỷ Lệ Chia Hoa Hồng Mặc Định (PLATFORM_POOL)', 'Default Revenue Split % (PLATFORM_POOL)')}
+                    {t('admApiExt.dhDefaultSplitTitle')}
                   </span>
                   <span
                     className={`text-[11px] font-extrabold ${
                       splitSum <= 100 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
                     }`}
                   >
-                    {tr('Tổng', 'Total')}: {splitSum}% / 100%
+                    {t('admApiExt.dhTotalLabel')}: {splitSum}% / 100%
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-xs">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                      {tr('% Sàn Tổng', 'Platform %')}
+                      {t('admApiExt.dhSplitPlatformPct')}
                     </label>
                     <input
                       type="number"
@@ -1240,7 +1165,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                      {tr('% Chủ Shop Con', 'Sub-Shop %')}
+                      {t('admApiExt.dhSplitSubShopPct')}
                     </label>
                     <input
                       type="number"
@@ -1258,7 +1183,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                      {tr('% Hoàn Core Khách', 'Buyer Core %')}
+                      {t('admApiExt.dhSplitBuyerCorePct')}
                     </label>
                     <input
                       type="number"
@@ -1283,13 +1208,10 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               <div className="space-y-3">
                 <h2 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-orange-500" />
-                  <span>{tr('5 Công Tắc Cách Thức Giảm Giá Độc Lập', '5 Independent Price-Lowering Mechanisms')}</span>
+                  <span>{t('admApiExt.dhFiveMechsTitle')}</span>
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {tr(
-                    'Khi Quản trị Sàn tắt bất kỳ cách thức nào tại đây, cách thức đó sẽ bị khóa ngay lập tức trên cả /san-gia lẫn toàn bộ Shop Con.',
-                    'Disabling any mechanism here immediately suppresses it on both /san-gia and all Sub-Shops.'
-                  )}
+                  {t('admApiExt.dhFiveMechsDesc')}
                 </p>
 
                 <div className="space-y-2">
@@ -1301,7 +1223,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                         className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3"
                       >
                         <span className="text-xs font-bold text-slate-900 dark:text-white">
-                          {isEn ? m.en : m.vi}
+                          {t(m.labelKey)}
                         </span>
                         <button
                           type="button"
@@ -1338,7 +1260,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                   className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-extrabold shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                  <span>{tr('Lưu Toàn Bộ Công Tắc & Tỷ Lệ Chia', 'Save All Global Switches & Split %')}</span>
+                  <span>{t('admApiExt.dhSaveGlobalBtn')}</span>
                 </button>
               </div>
             </div>
@@ -1349,13 +1271,10 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
             <div>
               <h2 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                 <PlugZap className="w-4 h-4 text-indigo-500" />
-                <span>{tr('4 Cổng Dữ Liệu Đối Chiếu (AES-256-GCM Plug-and-Play)', '4 Affiliate Data Provider Adapters (AES-256-GCM)')}</span>
+                <span>{t('admApiExt.dhProvidersTitle')}</span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {tr(
-                  'Cổng D1_CATALOG chạy sẵn ngay từ ngày đầu mà chưa cần API ngoài. Khi có API AccessTrade / Shopee / TikTok, cắm khóa mã hóa vào đây là kéo giá live ngay (0 cần deploy lại).',
-                  'D1_CATALOG runs out-of-the-box without external keys. Plug in AccessTrade, Shopee OpenAPI, or TikTok Partner keys anytime for live external sync.'
-                )}
+                {t('admApiExt.dhProvidersDesc')}
               </p>
             </div>
 
@@ -1400,10 +1319,10 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                           }`}
                         >
                           {p.provider_id === 'D1_CATALOG'
-                            ? tr('Sẵn sàng nội bộ', 'Built-in Ready')
+                            ? t('admApiExt.dhProvBuiltInReady')
                             : p.has_credentials
-                            ? tr('Đã mã hóa Key', 'Encrypted Key Set')
-                            : tr('Chưa gắn Key', 'No Key Set')}
+                            ? t('admApiExt.dhProvEncryptedSet')
+                            : t('admApiExt.dhProvNoKey')}
                         </span>
                         <span className="px-2 py-0.5 rounded-full font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
                           {p.last_health_status || 'IDLE'}
@@ -1412,7 +1331,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
 
                       <div className="text-[11px] text-slate-600 dark:text-slate-400 space-y-0.5">
                         <div>
-                          {tr('HH mặc định', 'Default Comm')}: <strong>{p.commission_default_pct}%</strong>
+                          {t('admApiExt.dhProvDefaultComm')}: <strong>{p.commission_default_pct}%</strong>
                         </div>
                         {maskedEntries.length > 0 && (
                           <div className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400 truncate">
@@ -1429,7 +1348,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                         className="flex-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center justify-center gap-1 cursor-pointer"
                       >
                         <KeyRound className="w-3 h-3" />
-                        <span>{tr('Cấu hình Key', 'Configure')}</span>
+                        <span>{t('admApiExt.dhProvConfigure')}</span>
                       </button>
                       <button
                         type="button"
@@ -1467,7 +1386,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                       : 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800'
                   }`}
                 >
-                  {st === 'all' ? tr('Tất cả Shop', 'All Shops') : st}
+                  {st === 'all' ? t('admApiExt.dhFilterAllShops') : st}
                 </button>
               ))}
             </div>
@@ -1480,7 +1399,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                   value={sellerSearch}
                   onChange={(e) => setSellerSearch(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && fetchSellers()}
-                  placeholder={tr('Tìm tên shop / slug...', 'Search shop / slug...')}
+                  placeholder={t('admApiExt.dhSearchShopPlaceholder')}
                   className="pl-8 pr-3 py-1.5 rounded-xl text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
                 />
               </div>
@@ -1489,7 +1408,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                 onClick={fetchSellers}
                 className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-950 cursor-pointer"
               >
-                {tr('Lọc', 'Filter')}
+                {t('admApiExt.dhFilterBtn')}
               </button>
             </div>
           </div>
@@ -1499,19 +1418,19 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
             <table className="table-fixed w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
-                  <th className="py-2.5 px-3 w-[22%] font-bold">{tr('Gian hàng (Sub-Shop)', 'Sub-Shop')}</th>
-                  <th className="py-2.5 px-3 w-[14%] font-bold">{tr('Trạng thái', 'Status')}</th>
-                  <th className="py-2.5 px-3 w-[14%] font-bold">{tr('Chế độ Key', 'Key Mode')}</th>
-                  <th className="py-2.5 px-3 w-[16%] font-bold">{tr('5 Công tắc / Override', 'Mechanisms')}</th>
-                  <th className="py-2.5 px-3 w-[12%] font-bold">{tr('Click / Đơn', 'Clicks / Conv')}</th>
-                  <th className="py-2.5 px-3 w-[22%] font-bold text-right">{tr('Thao tác Quản trị', 'Governance')}</th>
+                  <th className="py-2.5 px-3 w-[22%] font-bold">{t('admApiExt.dhColSubShop')}</th>
+                  <th className="py-2.5 px-3 w-[14%] font-bold">{t('admApiExt.dhColStatus')}</th>
+                  <th className="py-2.5 px-3 w-[14%] font-bold">{t('admApiExt.dhColKeyMode')}</th>
+                  <th className="py-2.5 px-3 w-[16%] font-bold">{t('admApiExt.dhColMechs')}</th>
+                  <th className="py-2.5 px-3 w-[12%] font-bold">{t('admApiExt.dhColClicksConv')}</th>
+                  <th className="py-2.5 px-3 w-[22%] font-bold text-right">{t('admApiExt.dhColGovernance')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                 {sellers.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-8 px-4 text-center text-slate-500 dark:text-slate-400">
-                      {tr('Chưa có gian hàng nào đăng ký cấu hình Săn Giá.', 'No sub-shops have configured Deal Hunter yet.')}
+                      {t('admApiExt.dhEmptySubShops')}
                     </td>
                   </tr>
                 ) : (
@@ -1570,7 +1489,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                               </span>
                             )}
                             <span className="text-[10px] text-slate-500">
-                              {row.enabled ? tr('Shop: BẬT', 'Shop: ON') : tr('Shop: TẮT', 'Shop: OFF')}
+                              {row.enabled ? t('admApiExt.dhShopOn') : t('admApiExt.dhShopOff')}
                             </span>
                           </div>
                         </td>
@@ -1587,11 +1506,11 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                         </td>
                         <td className="py-2.5 px-3">
                           <div className="text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate">
-                            {activeMechsCount}/5 {tr('bật', 'on')}
+                            {activeMechsCount}/5 {t('admApiExt.dhActiveUnitOn')}
                           </div>
                           {hasAdminOverride && (
                             <div className="text-[10px] text-orange-600 dark:text-orange-400 font-bold truncate">
-                              {tr('Có Override Sàn', 'Admin Override')}
+                              {t('admApiExt.dhAdminOverrideBadge')}
                             </div>
                           )}
                         </td>
@@ -1608,9 +1527,9 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                                 disabled={busy}
                                 onClick={() => runSellerGovernanceAction(row.seller_id, 'approve')}
                                 className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold cursor-pointer disabled:opacity-50"
-                                title={tr('Phê duyệt', 'Approve')}
+                                title={t('admApiExt.dhApproveTitle')}
                               >
-                                {tr('Duyệt', 'Approve')}
+                                {t('admApiExt.dhApproveBtn')}
                               </button>
                             )}
                             {status !== 'REJECTED' && (
@@ -1623,7 +1542,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                                 }}
                                 className="px-2 py-1 rounded-lg border border-amber-300 dark:border-amber-500/40 text-amber-700 dark:text-amber-300 text-[10px] font-bold cursor-pointer"
                               >
-                                {tr('Từ chối', 'Reject')}
+                                {t('admApiExt.dhRejectBtn')}
                               </button>
                             )}
                             {isLocked ? (
@@ -1634,7 +1553,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                                 className="px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
                               >
                                 <Unlock className="w-3 h-3" />
-                                <span>{tr('Mở', 'Unlock')}</span>
+                                <span>{t('admApiExt.dhUnlockBtn')}</span>
                               </button>
                             ) : (
                               <button
@@ -1655,7 +1574,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                               disabled={busy}
                               onClick={() => openSellerOverrideModal(row)}
                               className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
-                              title={tr('Ghi đè 5 công tắc & % chia riêng', 'Per-Shop Mechanism & Split Override')}
+                              title={t('admApiExt.dhOverrideTitleAttr')}
                             >
                               <SlidersHorizontal className="w-3.5 h-3.5" />
                             </button>
@@ -1689,7 +1608,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               >
                 <Video className="w-3.5 h-3.5" />
                 <span>
-                  {tr('Kho Deal Shopee / TikTok & Link Video', 'Platform Curated Deals')} ({catalogOffers.length})
+                  {t('admApiExt.dhVaultDealsTab')} ({catalogOffers.length})
                 </span>
               </button>
               <button
@@ -1703,7 +1622,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               >
                 <Ticket className="w-3.5 h-3.5" />
                 <span>
-                  {tr('Kho Mã Giảm Giá Toàn Sàn', 'Platform Vouchers')} ({catalogVouchers.length})
+                  {t('admApiExt.dhVaultVouchersTab')} ({catalogVouchers.length})
                 </span>
               </button>
             </div>
@@ -1724,8 +1643,8 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               <Plus className="w-3.5 h-3.5" />
               <span>
                 {vaultView === 'offers'
-                  ? tr('Thêm Deal Toàn Sàn', 'Add Platform Deal')
-                  : tr('Thêm Mã Giảm Giá', 'Add Platform Voucher')}
+                  ? t('admApiExt.dhAddPlatformDeal')
+                  : t('admApiExt.dhAddPlatformVoucher')}
               </span>
             </button>
           </div>
@@ -1736,18 +1655,18 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               <table className="table-fixed w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
-                    <th className="py-2.5 px-3 w-[10%] font-bold">{tr('Sàn', 'Plat')}</th>
-                    <th className="py-2.5 px-3 w-[34%] font-bold">{tr('Sản phẩm & Từ khóa khớp', 'Title & Keywords')}</th>
-                    <th className="py-2.5 px-3 w-[18%] font-bold">{tr('Giá bán / Gốc', 'Price')}</th>
-                    <th className="py-2.5 px-3 w-[22%] font-bold">{tr('HH & Video/Live', 'Comm & Video')}</th>
-                    <th className="py-2.5 px-3 w-[16%] font-bold text-right">{tr('Thao tác', 'Actions')}</th>
+                    <th className="py-2.5 px-3 w-[10%] font-bold">{t('admApiExt.dhColPlatShort')}</th>
+                    <th className="py-2.5 px-3 w-[34%] font-bold">{t('admApiExt.dhColTitleKeywords')}</th>
+                    <th className="py-2.5 px-3 w-[18%] font-bold">{t('admApiExt.dhColPrice')}</th>
+                    <th className="py-2.5 px-3 w-[22%] font-bold">{t('admApiExt.dhColCommVideo')}</th>
+                    <th className="py-2.5 px-3 w-[16%] font-bold text-right">{t('admApiExt.dhColActions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                   {catalogOffers.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-8 px-4 text-center text-slate-500">
-                        {tr('Kho Deal toàn sàn đang trống.', 'No platform curated offers found.')}
+                        {t('admApiExt.dhEmptyDeals')}
                       </td>
                     </tr>
                   ) : (
@@ -1775,21 +1694,21 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                         </td>
                         <td className="py-2.5 px-3">
                           <div className="font-extrabold text-emerald-600 dark:text-emerald-400 truncate">
-                            {formatVnd(o.listed_price_vnd)}
+                            {formatCurrency(Number(o.listed_price_vnd || 0))}
                           </div>
                           {Number(o.original_price_vnd || 0) > Number(o.listed_price_vnd || 0) && (
                             <div className="text-[10px] text-slate-400 line-through truncate">
-                              {formatVnd(o.original_price_vnd)}
+                              {formatCurrency(Number(o.original_price_vnd || 0))}
                             </div>
                           )}
                         </td>
                         <td className="py-2.5 px-3">
                           <div className="font-semibold truncate">
-                            {Number(o.commission_pct ?? 0)}% {tr('HH', 'Comm')}
+                            {Number(o.commission_pct ?? 0)}% {t('admApiExt.dhCommShort')}
                           </div>
                           {o.video_live_deal_url ? (
                             <div className="text-[10px] font-bold text-violet-600 dark:text-violet-400 truncate">
-                              Video/Live: -{formatVnd(o.video_live_discount_vnd)}
+                              Video/Live: -{formatCurrency(Number(o.video_live_discount_vnd || 0))}
                             </div>
                           ) : (
                             <div className="text-[10px] text-slate-400">—</div>
@@ -1822,7 +1741,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                                 setOfferModalOpen(true);
                               }}
                               className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                              title={tr('Sửa', 'Edit')}
+                              title={t('admApiExt.dhEdit')}
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -1832,7 +1751,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                                 setDeleteVaultTarget({ kind: 'offer', id: o.id, label: o.title })
                               }
                               className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 cursor-pointer"
-                              title={tr('Xóa', 'Delete')}
+                              title={t('admApiExt.dhDelete')}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1850,18 +1769,18 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               <table className="table-fixed w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
-                    <th className="py-2.5 px-3 w-[12%] font-bold">{tr('Sàn', 'Platform')}</th>
-                    <th className="py-2.5 px-3 w-[18%] font-bold">{tr('Mã Code', 'Code')}</th>
-                    <th className="py-2.5 px-3 w-[32%] font-bold">{tr('Tiêu đề & Ngành hàng', 'Title & Category')}</th>
-                    <th className="py-2.5 px-3 w-[22%] font-bold">{tr('Mức giảm', 'Discount')}</th>
-                    <th className="py-2.5 px-3 w-[16%] font-bold text-right">{tr('Thao tác', 'Actions')}</th>
+                    <th className="py-2.5 px-3 w-[12%] font-bold">{t('admApiExt.dhColPlatform')}</th>
+                    <th className="py-2.5 px-3 w-[18%] font-bold">{t('admApiExt.dhColCode')}</th>
+                    <th className="py-2.5 px-3 w-[32%] font-bold">{t('admApiExt.dhColTitleCategory')}</th>
+                    <th className="py-2.5 px-3 w-[22%] font-bold">{t('admApiExt.dhColDiscount')}</th>
+                    <th className="py-2.5 px-3 w-[16%] font-bold text-right">{t('admApiExt.dhColActions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                   {catalogVouchers.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-8 px-4 text-center text-slate-500">
-                        {tr('Chưa có mã giảm giá nào trong kho Sàn Tổng.', 'No platform vouchers found.')}
+                        {t('admApiExt.dhEmptyVouchers')}
                       </td>
                     </tr>
                   ) : (
@@ -1878,17 +1797,17 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                             {v.title}
                           </div>
                           <div className="text-[11px] text-slate-500 truncate">
-                            {v.category_keyword || tr('Toàn ngành hàng', 'All categories')}
+                            {v.category_keyword || t('admApiExt.dhAllCategories')}
                           </div>
                         </td>
                         <td className="py-2.5 px-3">
                           <div className="font-bold text-emerald-600 dark:text-emerald-400 truncate">
                             {v.discount_type === 'PERCENT'
-                              ? `${v.discount_value}% (max ${formatVnd(v.max_discount_vnd)})`
-                              : `-${formatVnd(v.discount_value)}`}
+                              ? `${v.discount_value}% (max ${formatCurrency(Number(v.max_discount_vnd || 0))})`
+                              : `-${formatCurrency(Number(v.discount_value || 0))}`}
                           </div>
                           <div className="text-[10px] text-slate-500 truncate">
-                            Min: {formatVnd(v.min_order_vnd)}
+                            Min: {formatCurrency(Number(v.min_order_vnd || 0))}
                           </div>
                         </td>
                         <td className="py-2.5 px-3 text-right">
@@ -1918,7 +1837,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                                 setVoucherModalOpen(true);
                               }}
                               className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                              title={tr('Sửa', 'Edit')}
+                              title={t('admApiExt.dhEdit')}
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -1928,7 +1847,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                                 setDeleteVaultTarget({ kind: 'voucher', id: v.id, label: v.code })
                               }
                               className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 cursor-pointer"
-                              title={tr('Xóa', 'Delete')}
+                              title={t('admApiExt.dhDelete')}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1953,36 +1872,36 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
               <div className="text-xs text-slate-500 flex items-center justify-between">
-                <span>{tr('Tổng lượt giải mã link', 'Total Resolved Clicks')}</span>
+                <span>{t('admApiExt.dhStatTotalClicks')}</span>
                 <MousePointerClick className="w-4 h-4 text-sky-500" />
               </div>
-              <div className="mt-1 text-lg font-extrabold">{conversionSummary.total_clicks.toLocaleString()}</div>
+              <div className="mt-1 text-lg font-extrabold">{formatNumber(conversionSummary.total_clicks)}</div>
             </div>
             <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
               <div className="text-xs text-slate-500 flex items-center justify-between">
-                <span>{tr('Đơn PENDING chờ duyệt', 'Pending Conversions')}</span>
+                <span>{t('admApiExt.dhStatPendingConv')}</span>
                 <ShieldAlert className="w-4 h-4 text-amber-500" />
               </div>
               <div className="mt-1 text-lg font-extrabold text-amber-600 dark:text-amber-400">
-                {conversionSummary.pending_count} ({conversionSummary.pending_buyer_core.toLocaleString()} Core)
+                {conversionSummary.pending_count} ({formatNumber(conversionSummary.pending_buyer_core)} Core)
               </div>
             </div>
             <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
               <div className="text-xs text-slate-500 flex items-center justify-between">
-                <span>{tr('Core đã hoàn Ví Khách', 'Settled Buyer Core')}</span>
+                <span>{t('admApiExt.dhStatSettledBuyerCore')}</span>
                 <Coins className="w-4 h-4 text-emerald-500" />
               </div>
               <div className="mt-1 text-lg font-extrabold text-emerald-600 dark:text-emerald-400">
-                +{conversionSummary.settled_buyer_core.toLocaleString()} Core
+                +{formatNumber(conversionSummary.settled_buyer_core)} Core
               </div>
             </div>
             <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
               <div className="text-xs text-slate-500 flex items-center justify-between">
-                <span>{tr('Core chia Ví Shop Con', 'Settled Seller Core')}</span>
+                <span>{t('admApiExt.dhStatSettledSellerCore')}</span>
                 <Store className="w-4 h-4 text-indigo-500" />
               </div>
               <div className="mt-1 text-lg font-extrabold text-indigo-600 dark:text-indigo-400">
-                +{conversionSummary.settled_seller_core.toLocaleString()} Core
+                +{formatNumber(conversionSummary.settled_seller_core)} Core
               </div>
             </div>
           </div>
@@ -1999,7 +1918,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                       : 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800'
                   }`}
                 >
-                  {tr('Sổ Đối Soát Đơn & Hoàn Core', '2-Step Conversions Ledger')} ({conversions.length})
+                  {t('admApiExt.dhConvLedgerTab')} ({conversions.length})
                 </button>
                 <button
                   type="button"
@@ -2010,7 +1929,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                       : 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800'
                   }`}
                 >
-                  {tr('Nhật Ký Click (click_code)', 'Click Audit Log')} ({clicks.length})
+                  {t('admApiExt.dhClickAuditTab')} ({clicks.length})
                 </button>
 
                 {ledgerView === 'conversions' &&
@@ -2036,7 +1955,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                 className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>{tr('Tạo Đơn PENDING Đối Soát / Thử', 'Create Pending Conversion')}</span>
+                <span>{t('admApiExt.dhCreatePendingBtn')}</span>
               </button>
             </div>
 
@@ -2046,19 +1965,19 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                 <table className="table-fixed w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
-                      <th className="py-2.5 px-3 w-[18%] font-bold">{tr('Cổng & Mã đơn ngoài', 'Provider & Order')}</th>
-                      <th className="py-2.5 px-3 w-[18%] font-bold">{tr('Khách / Shop Con', 'Buyer / Shop')}</th>
-                      <th className="py-2.5 px-3 w-[16%] font-bold">{tr('Giá trị & HH gộp', 'Order & Gross')}</th>
-                      <th className="py-2.5 px-3 w-[20%] font-bold">{tr('Chia Core (Khách/Shop/Sàn)', 'Core Split')}</th>
-                      <th className="py-2.5 px-3 w-[12%] font-bold">{tr('Trạng thái', 'Status')}</th>
-                      <th className="py-2.5 px-3 w-[16%] font-bold text-right">{tr('Duyệt Tier-0', 'Tier-0 Settle')}</th>
+                      <th className="py-2.5 px-3 w-[18%] font-bold">{t('admApiExt.dhColProviderOrder')}</th>
+                      <th className="py-2.5 px-3 w-[18%] font-bold">{t('admApiExt.dhColBuyerSubShop')}</th>
+                      <th className="py-2.5 px-3 w-[16%] font-bold">{t('admApiExt.dhColOrderGross')}</th>
+                      <th className="py-2.5 px-3 w-[20%] font-bold">{t('admApiExt.dhColCoreSplit')}</th>
+                      <th className="py-2.5 px-3 w-[12%] font-bold">{t('admApiExt.dhColStatus')}</th>
+                      <th className="py-2.5 px-3 w-[16%] font-bold text-right">{t('admApiExt.dhColTier0Settle')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                     {conversions.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="py-8 px-4 text-center text-slate-500">
-                          {tr('Chưa có bản ghi đối soát nào.', 'No conversion records yet.')}
+                          {t('admApiExt.dhEmptyConversions')}
                         </td>
                       </tr>
                     ) : (
@@ -2076,7 +1995,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                             </td>
                             <td className="py-2.5 px-3">
                               <div className="truncate font-semibold" title={c.buyer_member_id || ''}>
-                                {tr('Khách', 'Buyer')}: {c.buyer_member_id || '—'}
+                                {t('admApiExt.dhBuyerLabel')}: {c.buyer_member_id || '—'}
                               </div>
                               <div className="text-[10px] text-slate-500 truncate">
                                 Shop: {c.context_seller_id || 'MALL'}
@@ -2084,18 +2003,18 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                             </td>
                             <td className="py-2.5 px-3">
                               <div className="font-bold truncate">
-                                {formatVnd(c.order_amount_vnd)}
+                                {formatCurrency(Number(c.order_amount_vnd || 0))}
                               </div>
                               <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold truncate">
-                                {tr('HH', 'Comm')}: {formatVnd(c.gross_commission_vnd)}
+                                {t('admApiExt.dhCommShort')}: {formatCurrency(Number(c.gross_commission_vnd || 0))}
                               </div>
                             </td>
                             <td className="py-2.5 px-3">
                               <div className="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400 truncate">
-                                +{Number(c.buyer_cashback_core || 0).toLocaleString()} Core ({tr('Khách', 'Buyer')})
+                                +{formatNumber(Number(c.buyer_cashback_core || 0))} Core ({t('admApiExt.dhBuyerLabel')})
                               </div>
                               <div className="text-[10px] text-slate-500 truncate">
-                                {tr('Shop', 'Shop')}: +{Number(c.seller_commission_core || 0)} · {tr('Sàn', 'Platform')}: +{Number(c.platform_share_core || 0)}
+                                {t('admApiExt.dhShopLabel')}: +{Number(c.seller_commission_core || 0)} · {t('admApiExt.dhColPlatform')}: +{Number(c.platform_share_core || 0)}
                               </div>
                             </td>
                             <td className="py-2.5 px-3">
@@ -2118,10 +2037,10 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                                     type="button"
                                     onClick={() => setSettleConfirmModal({ mode: 'approve_settle', row: c })}
                                     className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
-                                    title={tr('Duyệt & Cộng Core nguyên tử (Tier-0)', 'Approve & Settle Core (Tier-0)')}
+                                    title={t('admApiExt.dhApproveSettleTitle')}
                                   >
                                     <CheckCircle2 className="w-3 h-3" />
-                                    <span>{tr('Giải ngân', 'Settle')}</span>
+                                    <span>{t('admApiExt.dhSettleBtn')}</span>
                                   </button>
                                   <button
                                     type="button"
@@ -2130,7 +2049,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                                       setSettleConfirmModal({ mode: 'reject', row: c });
                                     }}
                                     className="p-1 rounded-lg border border-rose-300 dark:border-rose-500/40 text-rose-600 dark:text-rose-400 cursor-pointer"
-                                    title={tr('Từ chối', 'Reject')}
+                                    title={t('admApiExt.dhRejectBtn')}
                                   >
                                     <XCircle className="w-3.5 h-3.5" />
                                   </button>
@@ -2155,18 +2074,18 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                   <thead>
                     <tr className="bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
                       <th className="py-2.5 px-3 w-[18%] font-bold">click_code</th>
-                      <th className="py-2.5 px-3 w-[14%] font-bold">{tr('Nguồn', 'Surface')}</th>
-                      <th className="py-2.5 px-3 w-[28%] font-bold">{tr('Link tra cứu', 'Input URL')}</th>
-                      <th className="py-2.5 px-3 w-[16%] font-bold">{tr('Khách / Shop', 'Buyer / Shop')}</th>
-                      <th className="py-2.5 px-3 w-[12%] font-bold">{tr('Dự kiến', 'Est. Core')}</th>
-                      <th className="py-2.5 px-3 w-[12%] font-bold text-right">{tr('Chế độ', 'Mode')}</th>
+                      <th className="py-2.5 px-3 w-[14%] font-bold">{t('admApiExt.dhColSurface')}</th>
+                      <th className="py-2.5 px-3 w-[28%] font-bold">{t('admApiExt.dhColInputUrl')}</th>
+                      <th className="py-2.5 px-3 w-[16%] font-bold">{t('admApiExt.dhColBuyerShop')}</th>
+                      <th className="py-2.5 px-3 w-[12%] font-bold">{t('admApiExt.dhColEstCore')}</th>
+                      <th className="py-2.5 px-3 w-[12%] font-bold text-right">{t('admApiExt.dhColMode')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                     {clicks.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="py-8 px-4 text-center text-slate-500">
-                          {tr('Chưa có lượt tra cứu link nào.', 'No link resolution clicks logged yet.')}
+                          {t('admApiExt.dhEmptyClicks')}
                         </td>
                       </tr>
                     ) : (
@@ -2216,14 +2135,14 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
         <h3 id="admin-dh-provider-modal-title" className="text-sm font-extrabold flex items-center gap-2 mb-3">
           <ShieldCheck className="w-4 h-4 text-emerald-500" />
           <span>
-            {tr('Cấu Hình Khóa Mã Hóa AES-256-GCM', 'Configure AES-256-GCM Encrypted Credentials')} —{' '}
+            {t('admApiExt.dhModalCredsTitle')} —{' '}
             {providerModal?.provider_id}
           </span>
         </h3>
         <form onSubmit={handleSaveProviderCredentials} className="space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block font-bold mb-1">{tr('% Hoa hồng mặc định', 'Default Commission %')}</label>
+              <label className="block font-bold mb-1">{t('admApiExt.dhFieldDefaultCommPct')}</label>
               <input
                 type="number"
                 min={0}
@@ -2243,7 +2162,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                   checked={providerCredForm.enabled}
                   onChange={(e) => setProviderCredForm((p) => ({ ...p, enabled: e.target.checked }))}
                 />
-                <span>{tr('Kích hoạt cổng này', 'Enable Provider')}</span>
+                <span>{t('admApiExt.dhFieldEnableProvider')}</span>
               </label>
             </div>
           </div>
@@ -2261,10 +2180,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                     className="mt-0.5"
                   />
                   <span>
-                    {tr(
-                      'Tự động tất toán Core ngay khi nhận Webhook Postback hợp lệ',
-                      'Auto-settle Core balances immediately on verified Webhook Postback'
-                    )}{' '}
+                    {t('admApiExt.dhFieldAutoSettlePostback')}{' '}
                     <span className="inline-flex px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300">
                       Tier-0 DEAL_HUNTER_SETTLE
                     </span>
@@ -2278,7 +2194,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                     type="text"
                     value={providerCredForm.app_id}
                     onChange={(e) => setProviderCredForm((p) => ({ ...p, app_id: e.target.value }))}
-                    placeholder={tr('Để trống nếu giữ nguyên', 'Leave blank to keep')}
+                    placeholder={t('admApiExt.dhPlaceholderLeaveBlank')}
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
                   />
                 </div>
@@ -2307,7 +2223,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                     type="text"
                     value={providerCredForm.campaign_id}
                     onChange={(e) => setProviderCredForm((p) => ({ ...p, campaign_id: e.target.value }))}
-                    placeholder={tr('AccessTrade Campaign', 'AccessTrade Campaign')}
+                    placeholder={t('admApiExt.dhPlaceholderCampaign')}
                     className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
                   />
                 </div>
@@ -2357,7 +2273,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                   autoComplete="new-password"
                   value={providerCredForm.api_key}
                   onChange={(e) => setProviderCredForm((p) => ({ ...p, api_key: e.target.value }))}
-                  placeholder={tr('Không bao giờ hiển thị lại sau khi lưu', 'Write-only encrypted secret')}
+                  placeholder={t('admApiExt.dhPlaceholderWriteOnlySecret')}
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
                 />
               </div>
@@ -2394,7 +2310,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                       setProviderCredForm((p) => ({ ...p, clear_credentials: e.target.checked }))
                     }
                   />
-                  <span>{tr('Xóa khóa đã lưu của cổng này', 'Clear saved credentials')}</span>
+                  <span>{t('admApiExt.dhFieldClearCreds')}</span>
                 </label>
               )}
             </>
@@ -2406,14 +2322,14 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               onClick={() => setProviderModal(null)}
               className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-bold cursor-pointer"
             >
-              {tr('Đóng', 'Close')}
+              {t('admApiExt.dhClose')}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-extrabold cursor-pointer disabled:opacity-50"
             >
-              {saving ? tr('Đang mã hóa...', 'Encrypting...') : tr('Lưu Cấu Hình Cổng', 'Save Provider')}
+              {saving ? t('admApiExt.dhEncrypting') : t('admApiExt.dhSaveProviderBtn')}
             </button>
           </div>
         </form>
@@ -2429,8 +2345,8 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       >
         <h3 id="admin-dh-seller-reason-title" className="text-sm font-extrabold text-rose-600 dark:text-rose-400 mb-2">
           {sellerReasonModal?.mode === 'lock'
-            ? tr('Khóa Nóng Tab Săn Giá Của Shop Con (Hot-Lock)', 'Hot-Lock Sub-Shop Deal Hunter')
-            : tr('Từ Chối Yêu Cầu Bật Săn Giá Của Shop', 'Reject Sub-Shop Deal Hunter')}
+            ? t('admApiExt.dhModalHotLockTitle')
+            : t('admApiExt.dhModalRejectShopTitle')}
         </h3>
         <p className="text-xs text-slate-600 dark:text-slate-300 mb-3">
           Shop: <strong>{sellerReasonModal?.row?.seller_name || sellerReasonModal?.row?.seller_id}</strong>
@@ -2439,7 +2355,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
           rows={3}
           value={sellerReasonText}
           onChange={(e) => setSellerReasonText(e.target.value)}
-          placeholder={tr('Nhập lý do hiển thị cho Chủ Shop...', 'Enter reason shown to Seller...')}
+          placeholder={t('admApiExt.dhReasonPlaceholder')}
           className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
         />
         <div className="flex items-center justify-end gap-2 mt-4 text-xs">
@@ -2448,7 +2364,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
             onClick={() => setSellerReasonModal(null)}
             className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-bold cursor-pointer"
           >
-            {tr('Hủy', 'Cancel')}
+            {t('admApiExt.dhCancel')}
           </button>
           <button
             type="button"
@@ -2466,7 +2382,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
             }}
             className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold cursor-pointer disabled:opacity-50"
           >
-            {sellerReasonModal?.mode === 'lock' ? 'Hot-Lock' : tr('Xác nhận Từ chối', 'Confirm Reject')}
+            {sellerReasonModal?.mode === 'lock' ? 'Hot-Lock' : t('admApiExt.dhConfirmRejectBtn')}
           </button>
         </div>
       </AccessibleModalShell>
@@ -2480,7 +2396,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
         panelClassName="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 text-slate-900 dark:text-white max-h-[90vh] overflow-y-auto"
       >
         <h3 id="admin-dh-override-title" className="text-sm font-extrabold mb-1">
-          {tr('Ghi Đè (Override) Công Tắc & Hoa Hồng Riêng Cho Shop', 'Per-Shop Mechanism & Revenue Split Override')}
+          {t('admApiExt.dhModalOverrideTitle')}
         </h3>
         <p className="text-xs text-slate-500 mb-3">
           Shop: <strong>{overrideModalRow?.seller_name || overrideModalRow?.seller_id}</strong>
@@ -2492,7 +2408,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                 key={m.key}
                 className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2"
               >
-                <span className="font-semibold truncate">{isEn ? m.en : m.vi}</span>
+                <span className="font-semibold truncate">{t(m.labelKey)}</span>
                 <select
                   value={overrideForm.mechanisms[m.key]}
                   onChange={(e) =>
@@ -2506,9 +2422,9 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                   }
                   className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-bold shrink-0"
                 >
-                  <option value="INHERIT">{tr('Theo Shop chọn', 'Inherit Shop')}</option>
-                  <option value="FORCE_OFF">{tr('Ép KHÓA (Admin Off)', 'Force LOCK OFF')}</option>
-                  <option value="FORCE_ON">{tr('Cho phép Bật', 'Allow ON')}</option>
+                  <option value="INHERIT">{t('admApiExt.dhOptInheritShop')}</option>
+                  <option value="FORCE_OFF">{t('admApiExt.dhOptForceOff')}</option>
+                  <option value="FORCE_ON">{t('admApiExt.dhOptForceOn')}</option>
                 </select>
               </div>
             ))}
@@ -2521,13 +2437,13 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                 checked={overrideForm.useCustomSplit}
                 onChange={(e) => setOverrideForm((p) => ({ ...p, useCustomSplit: e.target.checked }))}
               />
-              <span>{tr('Áp dụng tỷ lệ chia % riêng cho Shop này', 'Use custom revenue split % for this shop')}</span>
+              <span>{t('admApiExt.dhFieldUseCustomSplit')}</span>
             </label>
 
             {overrideForm.useCustomSplit && (
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold mb-1">{tr('% Sàn', 'Platform %')}</label>
+                  <label className="block text-[11px] font-bold mb-1">{t('admApiExt.dhSplitPlatformShort')}</label>
                   <input
                     type="number"
                     min={0}
@@ -2543,7 +2459,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold mb-1">{tr('% Shop', 'Seller %')}</label>
+                  <label className="block text-[11px] font-bold mb-1">{t('admApiExt.dhSplitShopShort')}</label>
                   <input
                     type="number"
                     min={0}
@@ -2559,7 +2475,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold mb-1">{tr('% Khách', 'Buyer %')}</label>
+                  <label className="block text-[11px] font-bold mb-1">{t('admApiExt.dhSplitBuyerShort')}</label>
                   <input
                     type="number"
                     min={0}
@@ -2584,14 +2500,14 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               onClick={() => setOverrideModalRow(null)}
               className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-bold cursor-pointer"
             >
-              {tr('Hủy', 'Cancel')}
+              {t('admApiExt.dhCancel')}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-extrabold cursor-pointer"
             >
-              {tr('Lưu Override', 'Save Override')}
+              {t('admApiExt.dhSaveOverrideBtn')}
             </button>
           </div>
         </form>
@@ -2607,13 +2523,13 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       >
         <h3 id="admin-dh-offer-title" className="text-sm font-extrabold mb-3">
           {offerForm.id
-            ? tr('Sửa Deal Đối Chiếu Toàn Sàn', 'Edit Platform Curated Deal')
-            : tr('Thêm Deal Đối Chiếu Shopee / TikTok Toàn Sàn', 'Add Platform Curated Deal')}
+            ? t('admApiExt.dhModalEditDealTitle')
+            : t('admApiExt.dhModalAddDealTitle')}
         </h3>
         <form onSubmit={handleSubmitVaultOffer} className="space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block font-bold mb-1">{tr('Nền tảng', 'Platform')}</label>
+              <label className="block font-bold mb-1">{t('admApiExt.dhFieldPlatform')}</label>
               <select
                 value={offerForm.platform}
                 onChange={(e) =>
@@ -2626,7 +2542,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               </select>
             </div>
             <div>
-              <label className="block font-bold mb-1">{tr('Tên Shop Mall', 'Shop Name')}</label>
+              <label className="block font-bold mb-1">{t('admApiExt.dhFieldShopName')}</label>
               <input
                 type="text"
                 value={offerForm.shop_name}
@@ -2636,7 +2552,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
             </div>
           </div>
           <div>
-            <label className="block font-bold mb-1">{tr('Tiêu đề sản phẩm *', 'Title *')}</label>
+            <label className="block font-bold mb-1">{t('admApiExt.dhFieldProductTitle')}</label>
             <input
               type="text"
               required
@@ -2646,7 +2562,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
             />
           </div>
           <div>
-            <label className="block font-bold mb-1">{tr('Từ khóa khớp chuẩn hóa *', 'Normalized Keywords *')}</label>
+            <label className="block font-bold mb-1">{t('admApiExt.dhFieldKeywords')}</label>
             <input
               type="text"
               required
@@ -2657,7 +2573,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
           </div>
           <div className="grid grid-cols-3 gap-2.5">
             <div>
-              <label className="block font-bold mb-1">{tr('Giá bán (đ) *', 'Listed Price *')}</label>
+              <label className="block font-bold mb-1">{t('admApiExt.dhFieldListedPrice')}</label>
               <input
                 type="number"
                 required
@@ -2668,7 +2584,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               />
             </div>
             <div>
-              <label className="block font-bold mb-1">{tr('Giá gốc (đ)', 'Original Price')}</label>
+              <label className="block font-bold mb-1">{t('admApiExt.dhFieldOriginalPrice')}</label>
               <input
                 type="number"
                 min={0}
@@ -2678,7 +2594,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               />
             </div>
             <div>
-              <label className="block font-bold mb-1">{tr('% Hoa hồng', 'Commission %')}</label>
+              <label className="block font-bold mb-1">{t('admApiExt.dhFieldCommPct')}</label>
               <input
                 type="number"
                 min={0}
@@ -2691,7 +2607,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
             </div>
           </div>
           <div>
-            <label className="block font-bold mb-1">{tr('Link đích HTTPS *', 'Target HTTPS URL *')}</label>
+            <label className="block font-bold mb-1">{t('admApiExt.dhFieldTargetUrl')}</label>
             <input
               type="url"
               required
@@ -2703,7 +2619,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
           </div>
           <div className="grid grid-cols-3 gap-2.5">
             <div className="col-span-2">
-              <label className="block font-bold mb-1">{tr('Link Video / Live (tùy chọn)', 'Video / Live URL')}</label>
+              <label className="block font-bold mb-1">{t('admApiExt.dhFieldVideoUrl')}</label>
               <input
                 type="url"
                 value={offerForm.video_live_deal_url}
@@ -2712,7 +2628,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               />
             </div>
             <div>
-              <label className="block font-bold mb-1">{tr('Giảm thêm Video', 'Video Discount')}</label>
+              <label className="block font-bold mb-1">{t('admApiExt.dhFieldVideoDiscount')}</label>
               <input
                 type="number"
                 min={0}
@@ -2730,14 +2646,14 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               onClick={() => setOfferModalOpen(false)}
               className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-bold cursor-pointer"
             >
-              {tr('Hủy', 'Cancel')}
+              {t('admApiExt.dhCancel')}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-extrabold cursor-pointer"
             >
-              {tr('Lưu Deal', 'Save Deal')}
+              {t('admApiExt.dhSaveDealBtn')}
             </button>
           </div>
         </form>
@@ -2753,13 +2669,13 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
       >
         <h3 id="admin-dh-voucher-title" className="text-sm font-extrabold mb-3">
           {voucherForm.id
-            ? tr('Sửa Mã Giảm Giá Toàn Sàn', 'Edit Platform Voucher')
-            : tr('Thêm Mã Giảm Giá Shopee / TikTok Toàn Sàn', 'Add Platform Voucher')}
+            ? t('admApiExt.dhModalEditVoucherTitle')
+            : t('admApiExt.dhModalAddVoucherTitle')}
         </h3>
         <form onSubmit={handleSubmitVaultVoucher} className="space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block font-bold mb-1">{tr('Nền tảng', 'Platform')}</label>
+              <label className="block font-bold mb-1">{t('admApiExt.dhFieldPlatform')}</label>
               <select
                 value={voucherForm.platform}
                 onChange={(e) =>
@@ -2777,11 +2693,11 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               >
                 <option value="SHOPEE">SHOPEE</option>
                 <option value="TIKTOK">TIKTOK</option>
-                <option value="ALL">{tr('Tất cả (SHOPEE + TIKTOK)', 'ALL (Shopee + TikTok)')}</option>
+                <option value="ALL">{t('admApiExt.dhOptAllPlatforms')}</option>
               </select>
             </div>
             <div>
-              <label className="block font-bold mb-1">{tr('Mã Code *', 'Code *')}</label>
+              <label className="block font-bold mb-1">{t('admApiExt.dhFieldCode')}</label>
               <input
                 type="text"
                 required
@@ -2792,7 +2708,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
             </div>
           </div>
           <div>
-            <label className="block font-bold mb-1">{tr('Tiêu đề *', 'Title *')}</label>
+            <label className="block font-bold mb-1">{t('admApiExt.dhFieldTitle')}</label>
             <input
               type="text"
               required
@@ -2803,7 +2719,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
           </div>
           <div className="grid grid-cols-3 gap-2.5">
             <div>
-              <label className="block font-bold mb-1">{tr('Loại', 'Type')}</label>
+              <label className="block font-bold mb-1">{t('admApiExt.dhFieldType')}</label>
               <select
                 value={voucherForm.discount_type}
                 onChange={(e) =>
@@ -2812,11 +2728,11 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
               >
                 <option value="PERCENT">%</option>
-                <option value="FIXED">{tr('VNĐ', 'VND')}</option>
+                <option value="FIXED">{t('admApiExt.dhOptFixedVnd')}</option>
               </select>
             </div>
             <div>
-              <label className="block font-bold mb-1">{tr('Giá trị *', 'Value *')}</label>
+              <label className="block font-bold mb-1">{t('admApiExt.dhFieldValue')}</label>
               <input
                 type="number"
                 min={1}
@@ -2827,7 +2743,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               />
             </div>
             <div>
-              <label className="block font-bold mb-1">{tr('Tối đa (đ)', 'Max Cap')}</label>
+              <label className="block font-bold mb-1">{t('admApiExt.dhFieldMaxCap')}</label>
               <input
                 type="number"
                 min={0}
@@ -2839,7 +2755,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block font-bold mb-1">{tr('Đơn tối thiểu (đ)', 'Min Order')}</label>
+              <label className="block font-bold mb-1">{t('admApiExt.dhFieldMinOrder')}</label>
               <input
                 type="number"
                 min={0}
@@ -2849,7 +2765,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               />
             </div>
             <div>
-              <label className="block font-bold mb-1">{tr('Từ khóa khớp', 'Category Keyword')}</label>
+              <label className="block font-bold mb-1">{t('admApiExt.dhFieldCategoryKeyword')}</label>
               <input
                 type="text"
                 value={voucherForm.category_keyword}
@@ -2864,14 +2780,14 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               onClick={() => setVoucherModalOpen(false)}
               className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-bold cursor-pointer"
             >
-              {tr('Hủy', 'Cancel')}
+              {t('admApiExt.dhCancel')}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-extrabold cursor-pointer"
             >
-              {tr('Lưu Voucher', 'Save Voucher')}
+              {t('admApiExt.dhSaveVoucherBtn')}
             </button>
           </div>
         </form>
@@ -2886,10 +2802,10 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
         panelClassName="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 text-slate-900 dark:text-white"
       >
         <h3 id="admin-dh-delete-vault-title" className="text-sm font-extrabold text-rose-600 dark:text-rose-400">
-          {tr('Xác nhận xóa khỏi Kho Sàn Tổng', 'Confirm Platform Vault Deletion')}
+          {t('admApiExt.dhModalDeleteVaultTitle')}
         </h3>
         <p className="text-xs text-slate-600 dark:text-slate-300 mt-2">
-          {tr('Xóa vĩnh viễn mục:', 'Permanently delete:')} <strong>{deleteVaultTarget?.label}</strong>?
+          {t('admApiExt.dhModalDeleteVaultDesc')} <strong>{deleteVaultTarget?.label}</strong>?
         </p>
         <div className="flex items-center justify-end gap-2 mt-4 text-xs">
           <button
@@ -2897,7 +2813,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
             onClick={() => setDeleteVaultTarget(null)}
             className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-bold cursor-pointer"
           >
-            {tr('Hủy', 'Cancel')}
+            {t('admApiExt.dhCancel')}
           </button>
           <button
             type="button"
@@ -2905,7 +2821,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
             onClick={handleConfirmVaultDelete}
             className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold cursor-pointer"
           >
-            {tr('Xác nhận Xóa', 'Delete')}
+            {t('admApiExt.dhConfirmDeleteBtn')}
           </button>
         </div>
       </AccessibleModalShell>
@@ -2919,12 +2835,12 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
         panelClassName="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 text-slate-900 dark:text-white"
       >
         <h3 id="admin-dh-create-conv-title" className="text-sm font-extrabold mb-3">
-          {tr('Ghi Nhận Đơn PENDING Chờ Đối Soát Bước 2', 'Record Pending Conversion (Step 1 of 2)')}
+          {t('admApiExt.dhModalPendingTitle')}
         </h3>
         <form onSubmit={handleCreatePendingConversion} className="space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block font-bold mb-1">{tr('Cổng đối soát', 'Provider')}</label>
+              <label className="block font-bold mb-1">{t('admApiExt.dhFieldProvider')}</label>
               <select
                 value={pendingConvForm.provider}
                 onChange={(e) => setPendingConvForm((p) => ({ ...p, provider: e.target.value }))}
@@ -2937,7 +2853,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               </select>
             </div>
             <div>
-              <label className="block font-bold mb-1">{tr('Mã đơn hàng ngoài *', 'External Order ID *')}</label>
+              <label className="block font-bold mb-1">{t('admApiExt.dhFieldExtOrderId')}</label>
               <input
                 type="text"
                 required
@@ -2955,7 +2871,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                 type="text"
                 value={pendingConvForm.click_code}
                 onChange={(e) => setPendingConvForm((p) => ({ ...p, click_code: e.target.value }))}
-                placeholder={tr('Tự động map nếu có', 'Auto-maps buyer/shop')}
+                placeholder={t('admApiExt.dhPlaceholderAutoMap')}
                 className="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
               />
             </div>
@@ -2982,7 +2898,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block font-bold mb-1">{tr('Giá trị đơn (VNĐ)', 'Order Amount (VND)')}</label>
+              <label className="block font-bold mb-1">{t('admApiExt.dhFieldOrderAmountVnd')}</label>
               <input
                 type="number"
                 min={0}
@@ -2992,7 +2908,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               />
             </div>
             <div>
-              <label className="block font-bold mb-1">{tr('Hoa hồng gộp (VNĐ) *', 'Gross Commission (VND) *')}</label>
+              <label className="block font-bold mb-1">{t('admApiExt.dhFieldGrossCommVnd')}</label>
               <input
                 type="number"
                 min={0}
@@ -3011,14 +2927,14 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               onClick={() => setCreatePendingModalOpen(false)}
               className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-bold cursor-pointer"
             >
-              {tr('Hủy', 'Cancel')}
+              {t('admApiExt.dhCancel')}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold cursor-pointer"
             >
-              {tr('Ghi nhận PENDING', 'Record PENDING')}
+              {t('admApiExt.dhRecordPendingBtn')}
             </button>
           </div>
         </form>
@@ -3041,25 +2957,25 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
           }`}
         >
           {settleConfirmModal?.mode === 'approve_settle'
-            ? tr('Duyệt Giải Ngân Hoàn Ví Core Nguyên Tử (Tier-0)', 'Approve & Settle Atomic Core Cashback (Tier-0)')
-            : tr('Từ Chối Đơn Đối Soát (Đơn Hủy / Hoàn Hàng)', 'Reject Conversion (Cancelled / Returned Order)')}
+            ? t('admApiExt.dhModalSettleApproveTitle')
+            : t('admApiExt.dhModalSettleRejectTitle')}
         </h3>
         {settleConfirmModal?.row && (
           <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs space-y-1 mb-3">
             <div>
-              {tr('Mã đơn ngoài', 'External Order')}:{' '}
+              {t('admApiExt.dhFieldExtOrder')}:{' '}
               <strong className="font-mono">{settleConfirmModal.row.external_order_id}</strong>
             </div>
             <div>
-              {tr('Cộng Ví Khách mua', 'Credit Buyer Wallet')}:{' '}
+              {t('admApiExt.dhFieldCreditBuyerWallet')}:{' '}
               <strong className="text-emerald-600 dark:text-emerald-400">
-                +{Number(settleConfirmModal.row.buyer_cashback_core || 0).toLocaleString()} Core
+                +{formatNumber(Number(settleConfirmModal.row.buyer_cashback_core || 0))} Core
               </strong>
             </div>
             <div>
-              {tr('Cộng Ví Shop Con', 'Credit Sub-Shop Wallet')}:{' '}
+              {t('admApiExt.dhFieldCreditShopWallet')}:{' '}
               <strong className="text-indigo-600 dark:text-indigo-400">
-                +{Number(settleConfirmModal.row.seller_commission_core || 0).toLocaleString()} Core
+                +{formatNumber(Number(settleConfirmModal.row.seller_commission_core || 0))} Core
               </strong>
             </div>
           </div>
@@ -3069,7 +2985,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
             rows={2}
             value={settleRejectReason}
             onChange={(e) => setSettleRejectReason(e.target.value)}
-            placeholder={tr('Lý do từ chối (VD: Khách hủy đơn Shopee)...', 'Reject reason...')}
+            placeholder={t('admApiExt.dhRejectReasonPlaceholder')}
             className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 mb-3"
           />
         )}
@@ -3079,7 +2995,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
             onClick={() => setSettleConfirmModal(null)}
             className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-bold cursor-pointer"
           >
-            {tr('Hủy', 'Cancel')}
+            {t('admApiExt.dhCancel')}
           </button>
           <button
             type="button"
@@ -3092,10 +3008,10 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
             }`}
           >
             {saving
-              ? tr('Đang thực thi db.batch()...', 'Executing db.batch()...')
+              ? t('admApiExt.dhExecutingBatch')
               : settleConfirmModal?.mode === 'approve_settle'
-              ? tr('Xác nhận Cộng Ví Core', 'Confirm & Credit Core')
-              : tr('Xác nhận Từ chối', 'Confirm Reject')}
+              ? t('admApiExt.dhConfirmCreditCoreBtn')
+              : t('admApiExt.dhConfirmRejectBtn')}
           </button>
         </div>
       </AccessibleModalShell>

@@ -58,6 +58,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag, pickBilingualRecordField } from '../../i18n/storefrontMultilangText';
 import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface SellerModerationModuleProps {
@@ -65,8 +66,8 @@ interface SellerModerationModuleProps {
 }
 
 export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ onShowToast }) => {
-  const { language, t } = useLanguage();
-  const isEn = language === 'en';
+  const { language, formatCurrency, formatNumber, t } = useLanguage();
+  const localeTag = getStorefrontLocaleTag(language);
   const [activeTab, setActiveTab] = useState<
     'sellers' | 'products' | 'ratings' | 'disputes' | 'ledger' | 'reconciliation' | 'withdrawals' | 'webhook_exceptions' | 'promo_extensions' | 'config'
   >('sellers');
@@ -306,10 +307,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       if (data.success) {
         setSellers(data.sellers || []);
       } else {
-        showToast('Lỗi', data.error || 'Không thể tải danh sách gian hàng', 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrLoadSellers'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối đến máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     } finally {
       setLoading(false);
     }
@@ -341,10 +342,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           });
         }
       } else {
-        showToast('Lỗi', data.error || 'Không thể tải danh sách sản phẩm', 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrLoadProducts'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối đến máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     } finally {
       setLoading(false);
     }
@@ -365,10 +366,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         setLedgerEntries(data.ledger || []);
         setSepayAlert(data.sepay_alert || null);
       } else {
-        showToast('Lỗi', data.error || 'Không thể tải dữ liệu sổ cái', 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrLoadLedger'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối đến máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     } finally {
       setLoading(false);
     }
@@ -386,10 +387,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         setRecRuns(data.runs || []);
         setRecExceptions(data.exceptions || []);
       } else {
-        showToast('Lỗi', data.error || 'Không thể tải lịch sử đối soát', 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrLoadRec'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối đến máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     } finally {
       setLoading(false);
     }
@@ -407,10 +408,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         setWithdrawals(data.withdrawals || []);
         setWithdrawStats(data.stats || null);
       } else {
-        showToast('Lỗi', data.error || 'Không thể tải danh sách rút tiền', 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrLoadWithdrawals'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối đến máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     } finally {
       setLoading(false);
     }
@@ -581,10 +582,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         setRatings(data.ratings || []);
         setRatingsStats(data.stats);
       } else {
-        showToast('Lỗi', data.error || 'Không thể tải danh sách đánh giá', 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrLoadRatings'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối đến máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     } finally {
       setLoadingRatings(false);
     }
@@ -601,15 +602,15 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       });
       const data = await res.json();
       if (data.success) {
-        showToast('Thành công', data.message, 'success');
+        showToast(t('admCommExt.commonSuccess'), data.message, 'success');
         setRejectingRating(null);
         setRatingRejectReason('');
         fetchRatings();
       } else {
-        showToast('Lỗi', data.error || 'Kiểm duyệt đánh giá thất bại', 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrModRating'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối đến máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     } finally {
       setIsSubmittingRatingMod(false);
     }
@@ -628,10 +629,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         setDisputes(data.disputes || []);
         setDisputesStats(data.stats);
       } else {
-        showToast('Lỗi', data.error || 'Không thể tải danh sách khiếu nại', 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrLoadDisputes'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối đến máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     } finally {
       setLoadingDisputes(false);
     }
@@ -642,7 +643,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     e.preventDefault();
     if (!resolvingDispute) return;
     if (!disputeNote.trim()) {
-      showToast('Lỗi', 'Bắt buộc phải nhập lý do/ghi chú giải quyết khiếu nại.', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.smErrDisputeNoteReq'), 'error');
       return;
     }
     setIsSubmittingDisputeResolve(true);
@@ -658,16 +659,16 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       });
       const data = await res.json();
       if (data.success) {
-        showToast('Thành công', data.message, 'success');
+        showToast(t('admCommExt.commonSuccess'), data.message, 'success');
         setResolvingDispute(null);
         setDisputeNote('');
         setDisputeReplacementCode('');
         fetchDisputes();
       } else {
-        showToast('Lỗi', data.error || 'Xử lý khiếu nại thất bại', 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrResolveDispute'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối đến máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     } finally {
       setIsSubmittingDisputeResolve(false);
     }
@@ -687,22 +688,22 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           prev.map((s) => (s.id === id ? { ...s, status: data.status } : s))
         );
         showToast(
-          isEn ? 'Success' : 'Thành công',
-          data.message || (isEn ? `Store status updated to ${data.status}` : `Đã chuyển trạng thái gian hàng sang ${data.status}`),
+          t('admCommExt.commonSuccess'),
+          data.message || t('admCommExt.smStoreStatusUpdated', { status: data.status }),
           'success'
         );
         fetchSellers();
       } else {
         showToast(
-          isEn ? 'Error' : 'Lỗi',
-          data.error || (isEn ? 'Action failed' : 'Duyệt thất bại'),
+          t('admCommExt.commonError'),
+          data.error || t('admCommExt.smErrApproveFailed'),
           'error'
         );
       }
     } catch {
       showToast(
-        isEn ? 'Error' : 'Lỗi',
-        isEn ? 'Cannot connect to server' : 'Không thể kết nối đến máy chủ',
+        t('admCommExt.commonError'),
+        t('admCommExt.commonServerError'),
         'error'
       );
     }
@@ -719,15 +720,15 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       });
       const data = await res.json();
       if (data.success) {
-        showToast('Thành công', data.message, 'success');
+        showToast(t('admCommExt.commonSuccess'), data.message, 'success');
         setRejectingSeller(null);
         setRejectReason('');
         fetchSellers();
       } else {
-        showToast('Lỗi', data.error || 'Từ chối thất bại', 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrRejectFailed'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối đến máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     }
   };
 
@@ -742,15 +743,15 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       });
       const data = await res.json();
       if (data.success) {
-        showToast('Thành công', data.message, 'success');
+        showToast(t('admCommExt.commonSuccess'), data.message, 'success');
         setRequestingInfoSeller(null);
         setRequestInfoNote('');
         fetchSellers();
       } else {
-        showToast('Lỗi', data.error || 'Gửi yêu cầu thất bại', 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrReqInfoFailed'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối đến máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     }
   };
 
@@ -786,21 +787,21 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data?.success) {
-        showToast(isEn ? 'Success' : 'Thành công',
+        showToast(t('admCommExt.commonSuccess'),
           isSuspending ? data.message : t('sellerSuspension.restored', { status: data.status }), 'success');
         setPendingSuspendTarget(null);
         await fetchSellers();
       } else {
         const statusChanged = !isSuspending && ['SELLER_NOT_SUSPENDED', 'SELLER_STATUS_CHANGED', 'SELLER_RESTORE_STATUS_REQUIRED'].includes(data?.code);
-        showToast(isEn ? 'Error' : 'Lỗi',
-          statusChanged ? t('sellerSuspension.statusChanged') : data?.error || (isEn ? 'Action failed' : 'Thao tác thất bại'), 'error');
+        showToast(t('admCommExt.commonError'),
+          statusChanged ? t('sellerSuspension.statusChanged') : data?.error || t('admCommExt.memActionFailedTitle'), 'error');
         if (statusChanged) {
           setPendingSuspendTarget(null);
           await fetchSellers();
         }
       }
     } catch {
-      showToast(isEn ? 'Error' : 'Lỗi', isEn ? 'Cannot connect to server' : 'Không thể kết nối đến máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     } finally {
       setSubmittingSuspend(false);
     }
@@ -880,7 +881,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           t('aiAutomation.modRowDone', {
             score: r.safety_score,
             status: r.final_status,
-            reason: isEn ? r.reason_en : r.reason_vi,
+            reason: pickBilingualRecordField(language, r.reason_vi, r.reason_en),
           }),
           r.final_status === 'REJECTED' ? 'error' : 'success'
         );
@@ -937,13 +938,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       });
       const data = await res.json();
       if (data.success) {
-        showToast('Thành công', data.message, 'success');
+        showToast(t('admCommExt.commonSuccess'), data.message, 'success');
         fetchProducts();
       } else {
-        showToast('Lỗi', data.error || 'Duyệt sản phẩm thất bại', 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrApproveProd'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối đến máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     }
   };
 
@@ -958,15 +959,15 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       });
       const data = await res.json();
       if (data.success) {
-        showToast('Thành công', data.message, 'success');
+        showToast(t('admCommExt.commonSuccess'), data.message, 'success');
         setRejectingProduct(null);
         setProdRejectReason('');
         fetchProducts();
       } else {
-        showToast('Lỗi', data.error || 'Từ chối sản phẩm thất bại', 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrRejectProd'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối đến máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     }
   };
 
@@ -980,13 +981,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       });
       const data = await res.json();
       if (data.success) {
-        showToast('Thành công', data.message, 'success');
+        showToast(t('admCommExt.commonSuccess'), data.message, 'success');
         fetchFinance();
       } else {
-        showToast('Lỗi', data.error || 'Giải ngân thất bại', 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrReleaseFailed'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     } finally {
       setReleasingHeld(false);
     }
@@ -1002,13 +1003,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       });
       const data = await res.json();
       if (data.success) {
-        showToast('Thành công', data.message, 'success');
+        showToast(t('admCommExt.commonSuccess'), data.message, 'success');
         fetchReconciliation();
       } else {
-        showToast('Lỗi', data.error || 'Đối soát thất bại', 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrRecFailed'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     } finally {
       setRunningRec(false);
     }
@@ -1029,21 +1030,21 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       });
       const data = await res.json();
       if (data.success) {
-        showToast('Thành công', data.message, 'success');
+        showToast(t('admCommExt.commonSuccess'), data.message, 'success');
         setResolvingEx(null);
         setResolveNote('');
         fetchReconciliation();
       } else {
-        showToast('Lỗi', data.error || 'Xử lý ngoại lệ thất bại', 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrResolveEx'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     }
   };
 
   // Actions Withdrawals: Duyệt
   const handleApproveWithdrawal = async (id: string) => {
-    if (!confirm('Xác nhận duyệt yêu cầu rút tiền này?')) return;
+    if (!confirm(t('admCommExt.smConfirmApproveWithdraw'))) return;
     try {
       const res = await fetch(`/api/admin/withdrawals/${id}/approve`, {
         method: 'POST',
@@ -1051,13 +1052,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       });
       const data = await res.json();
       if (data.success) {
-        showToast('Thành công', data.message, 'success');
+        showToast(t('admCommExt.commonSuccess'), data.message, 'success');
         fetchWithdrawals();
       } else {
-        showToast('Lỗi', data.error || 'Duyệt thất bại', 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrApproveFailed'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     }
   };
 
@@ -1073,15 +1074,15 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       });
       const data = await res.json();
       if (data.success) {
-        showToast('Thành công', data.message, 'success');
+        showToast(t('admCommExt.commonSuccess'), data.message, 'success');
         setRejectingWithdrawal(null);
         setWithdrawRejectReason('');
         fetchWithdrawals();
       } else {
-        showToast('Lỗi', data.error || 'Từ chối thất bại', 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrRejectFailed'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     }
   };
 
@@ -1097,15 +1098,15 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       });
       const data = await res.json();
       if (data.success) {
-        showToast('Thành công', data.message, 'success');
+        showToast(t('admCommExt.commonSuccess'), data.message, 'success');
         setPayingWithdrawal(null);
         setPayNote('');
         fetchWithdrawals();
       } else {
-        showToast('Lỗi', data.error || 'Xác nhận thất bại', 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrConfirmFailed'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     }
   };
 
@@ -1300,15 +1301,15 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           trustDailyBillingMinVnd: normalizedDailyBilling,
         });
         showToast(
-          isEn ? 'Success' : 'Thành công',
-          data.message || (isEn ? 'Platform settings saved.' : 'Đã lưu cấu hình sàn TMĐT.'),
+          t('admCommExt.commonSuccess'),
+          data.message || t('admCommExt.smConfigSaved'),
           'success'
         );
       } else {
-        showToast(isEn ? 'Error' : 'Lỗi', data.error || (isEn ? 'Failed to save configuration' : 'Lưu cấu hình thất bại'), 'error');
+        showToast(t('admCommExt.commonError'), data.error || t('admCommExt.smErrSaveConfig'), 'error');
       }
     } catch {
-      showToast(isEn ? 'Error' : 'Lỗi', isEn ? 'Cannot connect to server' : 'Không thể kết nối đến máy chủ', 'error');
+      showToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     } finally {
       setSavingConfig(false);
     }
@@ -1387,12 +1388,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-card border border-border rounded-2xl shadow-sm">
         <div>
           <h2 className="text-lg font-bold flex items-center gap-2">
-            <Store className="w-5 h-5 text-primary" /> {isEn ? 'E-Commerce Marketplace & Stage 2 Finance Management' : 'Quản Lý Sàn TMĐT & Tài Chính Giai Đoạn 2'}
+            <Store className="w-5 h-5 text-primary" /> {t('admCommExt.smHeaderTitle')}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {isEn
-              ? 'Moderate stores, review products, 3-compartment ledger, 3-way reconciliation, and vendor withdrawals.'
-              : 'Duyệt gian hàng, xét duyệt sản phẩm, sổ cái 3 ngăn, đối soát 3 nguồn và quản lý rút tiền.'}
+            {t('admCommExt.smHeaderSub')}
           </p>
         </div>
 
@@ -1404,7 +1403,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
               activeTab === 'sellers' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            {isEn ? (loading && sellers.length === 0 ? 'Stores (...)' : `Stores (${sellers.length})`) : (loading && sellers.length === 0 ? 'Gian Hàng (...)' : `Gian Hàng (${sellers.length})`)}
+            {loading && sellers.length === 0 ? t('admCommExt.smTabStoresLoading') : t('admCommExt.smTabStoresCount', { count: sellers.length })}
           </button>
           <button
             onClick={() => setActiveTab('products')}
@@ -1412,9 +1411,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
               activeTab === 'products' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            {isEn
-              ? `Products (${productStatusCounts.total || products.length})`
-              : `Sản Phẩm (${productStatusCounts.total || products.length})`}
+            {t('admCommExt.smTabProductsCount', { count: productStatusCounts.total || products.length })}
           </button>
           <button
             onClick={() => setActiveTab('ratings')}
@@ -1422,7 +1419,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
               activeTab === 'ratings' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            <Star className="w-3.5 h-3.5" /> {isEn ? 'Review Moderation' : 'Duyệt Đánh Giá'}
+            <Star className="w-3.5 h-3.5" /> {t('admCommExt.smTabRatings')}
             {(ratingsStats?.pending_count || 0) > 0 && (
               <span className="ml-1 px-1.5 py-0.2 rounded-full bg-amber-500 text-black text-[10px] font-bold">
                 {ratingsStats.pending_count}
@@ -1435,7 +1432,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
               activeTab === 'disputes' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            <ShieldAlert className="w-3.5 h-3.5" /> {isEn ? 'Disputes' : 'Khiếu Nại Sàn'}
+            <ShieldAlert className="w-3.5 h-3.5" /> {t('admCommExt.smTabDisputes')}
             {(disputesStats?.open_count || 0) > 0 && (
               <span className="ml-1 px-1.5 py-0.2 rounded-full bg-destructive text-white text-[10px] font-bold">
                 {disputesStats.open_count}
@@ -1448,7 +1445,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
               activeTab === 'ledger' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            <Receipt className="w-3.5 h-3.5" /> {isEn ? '3-Compartment Ledger' : 'Sổ Cái 3 Ngăn'}
+            <Receipt className="w-3.5 h-3.5" /> {t('admCommExt.smTabLedger')}
           </button>
           <button
             onClick={() => setActiveTab('reconciliation')}
@@ -1456,7 +1453,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
               activeTab === 'reconciliation' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            <Scale className="w-3.5 h-3.5" /> {isEn ? '3-Way Reconciliation' : 'Đối Soát 3 Nguồn'}
+            <Scale className="w-3.5 h-3.5" /> {t('admCommExt.smTabRec')}
           </button>
           <button
             onClick={() => setActiveTab('withdrawals')}
@@ -1464,7 +1461,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
               activeTab === 'withdrawals' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            <Coins className="w-3.5 h-3.5" /> {isEn ? `Withdrawals (${withdrawStats?.pending_count || 0})` : `Rút Tiền (${withdrawStats?.pending_count || 0})`}
+            <Coins className="w-3.5 h-3.5" /> {t('admCommExt.smTabWithdrawalsCount', { count: withdrawStats?.pending_count || 0 })}
           </button>
           <button
             onClick={() => setActiveTab('webhook_exceptions')}
@@ -1472,7 +1469,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
               activeTab === 'webhook_exceptions' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            <AlertTriangle className="w-3.5 h-3.5 text-amber-500" /> {isEn ? 'Exceptions' : 'Ngoại Lệ'}
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-500" /> {t('admCommExt.smTabExceptions')}
           </button>
           <button
             onClick={() => setActiveTab('promo_extensions')}
@@ -1488,7 +1485,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
               activeTab === 'config' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            <Sliders className="w-3.5 h-3.5" /> {isEn ? 'Configuration' : 'Cấu Hình'}
+            <Sliders className="w-3.5 h-3.5" /> {t('admCommExt.smTabConfig')}
           </button>
         </div>
       </div>
@@ -1500,7 +1497,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span className="font-bold">{sepayAlert.message}</span>
           </div>
-          <span className="text-[10px] text-muted-foreground shrink-0">{new Date(sepayAlert.last_alert_at).toLocaleString(isEn ? 'en-US' : 'vi-VN')}</span>
+          <span className="text-[10px] text-muted-foreground shrink-0">{new Date(sepayAlert.last_alert_at).toLocaleString(localeTag)}</span>
         </div>
       )}
 
@@ -1851,8 +1848,8 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                               </div>
                             )}
                           </td>
-                          <td className="p-2 truncate text-[11px]" title={isEn ? log.summary_en : log.summary_vi}>
-                            <div className="truncate">{isEn ? log.summary_en || log.summary_vi : log.summary_vi || log.summary_en}</div>
+                          <td className="p-2 truncate text-[11px]" title={pickBilingualRecordField(language, log.summary_vi, log.summary_en)}>
+                            <div className="truncate">{pickBilingualRecordField(language, log.summary_vi, log.summary_en)}</div>
                             {Array.isArray(log.guardrail_flags) && log.guardrail_flags.length > 0 && (
                               <div className="font-mono text-[10px] text-amber-700 dark:text-amber-300 truncate">
                                 {log.guardrail_flags.join(', ')}
@@ -1860,7 +1857,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                             )}
                           </td>
                           <td className="p-2 text-right truncate text-[10px] text-muted-foreground font-mono">
-                            {log.created_at ? new Date(log.created_at).toLocaleString(isEn ? 'en-US' : 'vi-VN') : ''}
+                            {log.created_at ? new Date(log.created_at).toLocaleString(localeTag) : ''}
                           </td>
                         </tr>
                       ))
@@ -1873,16 +1870,16 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
 
           <div className="flex items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2 text-xs">
-              <label className="font-semibold text-muted-foreground">{isEn ? 'Filter Status:' : 'Lọc Trạng Thái:'}</label>
+              <label className="font-semibold text-muted-foreground">{t('admCommExt.smFilterStatusLabel')}</label>
               <select
                 value={productStatusFilter}
                 onChange={(e) => setProductStatusFilter(e.target.value)}
                 className="px-2.5 py-1.5 rounded-xl border border-border bg-card text-xs font-semibold focus:outline-none focus:border-primary"
               >
-                <option value="">{isEn ? `All (${productStatusCounts.total || products.length})` : `Tất cả (${productStatusCounts.total || products.length})`}</option>
-                <option value="PENDING_REVIEW">{isEn ? `Pending Review (${productStatusCounts.pending_review})` : `Chờ Duyệt (${productStatusCounts.pending_review})`}</option>
-                <option value="APPROVED">{isEn ? `Approved (${productStatusCounts.approved})` : `Đã Duyệt (${productStatusCounts.approved})`}</option>
-                <option value="REJECTED">{isEn ? `Rejected (${productStatusCounts.rejected})` : `Bị Từ Chối (${productStatusCounts.rejected})`}</option>
+                <option value="">{t('admCommExt.smOptAllCount', { count: productStatusCounts.total || products.length })}</option>
+                <option value="PENDING_REVIEW">{t('admCommExt.smOptPendingCount', { count: productStatusCounts.pending_review })}</option>
+                <option value="APPROVED">{t('admCommExt.smOptApprovedCount', { count: productStatusCounts.approved })}</option>
+                <option value="REJECTED">{t('admCommExt.smOptRejectedCount', { count: productStatusCounts.rejected })}</option>
               </select>
             </div>
             <button
@@ -1892,7 +1889,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
               }}
               className="px-3 py-1.5 rounded-xl border border-border hover:bg-muted/50 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> {t?.glossary?.refresh || (isEn ? 'Refresh' : 'Làm mới')}
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> {t('admCommExt.commonRefresh')}
             </button>
           </div>
 
@@ -1900,18 +1897,18 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             <table className="table-fixed w-full text-xs text-left">
               <thead className="bg-muted/40 border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
                 <tr>
-                  <th style={{ width: '32%' }} className="p-3">{isEn ? 'PRODUCT & GAME' : 'Sản Phẩm & Game'}</th>
-                  <th style={{ width: '20%' }} className="p-3">{isEn ? 'STORE' : 'Gian Hàng'}</th>
-                  <th style={{ width: '16%' }} className="p-3 text-right">{isEn ? 'PRICE & STOCK' : 'Giá Bán & Tồn Kho'}</th>
-                  <th style={{ width: '14%' }} className="p-3">{isEn ? 'STATUS' : 'Trạng Thái'}</th>
-                  <th style={{ width: '18%' }} className="p-3 text-right">{isEn ? 'ACTIONS' : 'Thao Tác'}</th>
+                  <th style={{ width: '32%' }} className="p-3">{t('admCommExt.smColProdGame')}</th>
+                  <th style={{ width: '20%' }} className="p-3">{t('admCommExt.smColStore')}</th>
+                  <th style={{ width: '16%' }} className="p-3 text-right">{t('admCommExt.smColPriceStock')}</th>
+                  <th style={{ width: '14%' }} className="p-3">{t('admCommExt.commonStatus')}</th>
+                  <th style={{ width: '18%' }} className="p-3 text-right">{t('admCommExt.commonActions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {products.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="p-8 text-center text-muted-foreground">
-                      {isEn ? 'No products found.' : 'Không có sản phẩm nào.'}
+                      {t('admCommExt.smEmptyProducts')}
                     </td>
                   </tr>
                 ) : (
@@ -1932,21 +1929,21 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                                   ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
                                   : 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30'
                               }`}>
-                                {p.product_type === 'physical' ? (isEn ? 'Physical' : 'Vật Lý') : (isEn ? 'Digital' : 'Hàng Số')}
+                                {p.product_type === 'physical' ? t('admCommExt.commonPhysical') : t('admCommExt.commonDigital')}
                               </span>
                               <span className="font-bold text-foreground truncate" title={p.name}>{p.name}</span>
                             </div>
-                            <div className="text-[10px] text-muted-foreground truncate" title={p.game_slug}>Game: {p.game_name || p.game_slug}</div>
+                            <div className="text-[10px] text-muted-foreground truncate" title={p.game_slug}>{t('admCommExt.smGamePrefix')}: {p.game_name || p.game_slug}</div>
                           </div>
                         </div>
                       </td>
                       <td className="p-3">
                         <div className="font-bold text-foreground truncate" title={p.seller_name}>{p.seller_name}</div>
-                        <div className="text-[10px] text-muted-foreground">BH: {p.warranty_type || '24H'}</div>
+                        <div className="text-[10px] text-muted-foreground">{t('admCommExt.smWarrantyPrefix')}: {p.warranty_type || '24H'}</div>
                       </td>
                       <td className="p-3 text-right tabular-nums">
-                        <div className="font-bold text-primary font-mono tabular-nums">{p.price_core?.toLocaleString(isEn ? 'en-US' : 'vi-VN')} Core</div>
-                        <div className="text-[10px] text-muted-foreground tabular-nums">{isEn ? 'Stock:' : 'Kho:'} <span className="text-emerald-500 font-bold">{resolveSellerProductStockCount(p)}</span> | {isEn ? 'Sold:' : 'Đã bán:'} {p.sold_count || 0}</div>
+                        <div className="font-bold text-primary font-mono tabular-nums">{formatNumber(p.price_core || 0)} Core</div>
+                        <div className="text-[10px] text-muted-foreground tabular-nums">{t('admCommExt.invStockPrefix')} <span className="text-emerald-500 font-bold">{resolveSellerProductStockCount(p)}</span> | {t('admCommExt.smSoldPrefix')} {p.sold_count || 0}</div>
                       </td>
                       <td className="p-3">
                         {p.status === 'PENDING_REVIEW' && <StatusBadge status="PENDING_REVIEW" size="sm" />}
@@ -1978,13 +1975,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                                 onClick={() => handleApproveProduct(p.id)}
                                 className="px-2 py-1 rounded-lg bg-emerald-500 text-white font-bold hover:bg-emerald-600 cursor-pointer"
                               >
-                                {isEn ? 'Approve' : 'Duyệt'}
+                                {t('admCommExt.commonApprove')}
                               </button>
                               <button
                                 onClick={() => setRejectingProduct(p)}
                                 className="px-2 py-1 rounded-lg border border-destructive/30 text-destructive font-bold hover:bg-destructive/10 cursor-pointer"
                               >
-                                {isEn ? 'Reject' : 'Từ chối'}
+                                {t('admCommExt.commonReject')}
                               </button>
                             </>
                           )}
@@ -1993,7 +1990,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                               onClick={() => setRejectingProduct(p)}
                               className="px-2 py-1 rounded-lg border border-destructive/30 text-destructive font-bold hover:bg-destructive/10 cursor-pointer"
                             >
-                              {isEn ? 'Delist' : 'Gỡ bán'}
+                              {t('admCommExt.smDelistBtn')}
                             </button>
                           )}
                         </div>
@@ -2013,12 +2010,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-base font-bold flex items-center gap-2">
-                <Star className="w-5 h-5 text-amber-400 fill-amber-400" /> {isEn ? 'Store Ratings Moderation Queue' : 'Hàng Đợi Kiểm Duyệt Đánh Giá Gian Hàng'}
+                <Star className="w-5 h-5 text-amber-400 fill-amber-400" /> {t('admCommExt.smRatingsTitle')}
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {isEn
-                  ? 'Review, approve, or reject customer reviews before displaying them publicly on merchant stores.'
-                  : 'Xem xét và phê duyệt hoặc từ chối các đánh giá của người mua trước khi hiển thị công khai trên gian hàng.'}
+                {t('admCommExt.smRatingsSub')}
               </p>
             </div>
 
@@ -2028,17 +2023,17 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                 onChange={(e) => setRatingStatusFilter(e.target.value)}
                 className="px-3 py-1.5 rounded-xl border border-border bg-card text-foreground text-xs font-semibold focus:outline-none"
               >
-                <option value="ALL">{isEn ? 'All Status' : 'Tất cả trạng thái'}</option>
-                <option value="PENDING">{isEn ? 'Pending Review (PENDING)' : 'Chờ kiểm duyệt (PENDING)'}</option>
-                <option value="APPROVED">{isEn ? 'Approved (APPROVED)' : 'Đã phê duyệt (APPROVED)'}</option>
-                <option value="REJECTED">{isEn ? 'Rejected (REJECTED)' : 'Đã từ chối (REJECTED)'}</option>
+                <option value="ALL">{t('admCommExt.commonAllStatus')}</option>
+                <option value="PENDING">{t('admCommExt.smRatingOptPending')}</option>
+                <option value="APPROVED">{t('admCommExt.smRatingOptApproved')}</option>
+                <option value="REJECTED">{t('admCommExt.smRatingOptRejected')}</option>
               </select>
 
               <button
                 onClick={fetchRatings}
                 disabled={loadingRatings}
                 className="p-2 rounded-xl border border-border bg-card hover:bg-muted text-muted-foreground transition-all cursor-pointer"
-                title={isEn ? 'Refresh review list' : 'Làm mới danh sách'}
+                title={t('admCommExt.smRefreshListTitle')}
               >
                 <RefreshCw className={`w-4 h-4 ${loadingRatings ? 'animate-spin' : ''}`} />
               </button>
@@ -2048,19 +2043,19 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           {/* Stats Bar */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-3 bg-card border border-border rounded-xl">
-              <span className="text-[11px] text-muted-foreground font-semibold">{isEn ? 'Total Reviews' : 'Tổng Đánh Giá'}</span>
+              <span className="text-[11px] text-muted-foreground font-semibold">{t('admCommExt.smStatTotalReviews')}</span>
               <div className="text-base font-bold text-foreground mt-0.5">{ratingsStats?.total || 0}</div>
             </div>
             <div className="p-3 bg-card border border-amber-500/20 rounded-xl bg-amber-500/5">
-              <span className="text-[11px] text-amber-400 font-semibold">{isEn ? 'Pending' : 'Chờ Duyệt'}</span>
+              <span className="text-[11px] text-amber-400 font-semibold">{t('admCommExt.smStatPending')}</span>
               <div className="text-base font-bold text-amber-400 mt-0.5">{ratingsStats?.pending_count || 0}</div>
             </div>
             <div className="p-3 bg-card border border-emerald-500/20 rounded-xl bg-emerald-500/5">
-              <span className="text-[11px] text-emerald-400 font-semibold">{isEn ? 'Approved' : 'Đã Duyệt'}</span>
+              <span className="text-[11px] text-emerald-400 font-semibold">{t('admCommExt.smStatApproved')}</span>
               <div className="text-base font-bold text-emerald-400 mt-0.5">{ratingsStats?.approved_count || 0}</div>
             </div>
             <div className="p-3 bg-card border border-destructive/20 rounded-xl bg-destructive/5">
-              <span className="text-[11px] text-destructive font-semibold">{isEn ? 'Rejected' : 'Đã Từ Chối'}</span>
+              <span className="text-[11px] text-destructive font-semibold">{t('admCommExt.smStatRejected')}</span>
               <div className="text-base font-bold text-destructive mt-0.5">{ratingsStats?.rejected_count || 0}</div>
             </div>
           </div>
@@ -2070,11 +2065,11 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             <table className="table-fixed w-full text-xs">
               <thead>
                 <tr className="border-b border-border bg-muted/40 text-muted-foreground font-semibold">
-                  <th className="w-[25%] p-3 text-left">{isEn ? 'ORDER & STORE' : 'Đơn Hàng & Gian Hàng'}</th>
-                  <th className="w-[20%] p-3 text-left">{isEn ? 'BUYER & RATING' : 'Người Mua & Sao'}</th>
-                  <th className="w-[30%] p-3 text-left">{isEn ? 'COMMENT & FEEDBACK' : 'Bình Luận / Nhận Xét'}</th>
-                  <th className="w-[12%] p-3 text-center">{isEn ? 'STATUS' : 'Trạng Thái'}</th>
-                  <th className="w-[13%] p-3 text-center">{isEn ? 'ACTIONS' : 'Thao Tác'}</th>
+                  <th className="w-[25%] p-3 text-left">{t('admCommExt.smColOrderStore')}</th>
+                  <th className="w-[20%] p-3 text-left">{t('admCommExt.smColBuyerRating')}</th>
+                  <th className="w-[30%] p-3 text-left">{t('admCommExt.smColComment')}</th>
+                  <th className="w-[12%] p-3 text-center">{t('admCommExt.commonStatus')}</th>
+                  <th className="w-[13%] p-3 text-center">{t('admCommExt.commonActions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -2082,13 +2077,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                   <tr>
                     <td colSpan={5} className="py-12 text-center text-muted-foreground">
                       <div className="w-6 h-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto mb-2" />
-                      Đang tải danh sách đánh giá...
+                      {t('admCommExt.smLoadingRatings')}
                     </td>
                   </tr>
                 ) : ratings.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-12 text-center text-muted-foreground">
-                      Không có đánh giá nào phù hợp với bộ lọc.
+                      {t('admCommExt.smEmptyRatings')}
                     </td>
                   </tr>
                 ) : (
@@ -2100,13 +2095,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                           {r.seller_name}
                         </div>
                         <div className="text-[10px] text-muted-foreground font-mono">
-                          {r.created_at ? new Date(r.created_at).toLocaleString('vi-VN') : ''}
+                          {r.created_at ? new Date(r.created_at).toLocaleString(localeTag) : ''}
                         </div>
                       </td>
 
                       <td className="p-3">
                         <div className="font-semibold text-foreground truncate" title={r.buyer_username || r.buyer_email}>
-                          {r.buyer_username || r.buyer_email || 'Khách hàng'}
+                          {r.buyer_username || r.buyer_email || t('admCommExt.commonCustomer')}
                         </div>
                         <div className="flex items-center gap-0.5 mt-1">
                           {[1, 2, 3, 4, 5].map((starVal) => (
@@ -2129,11 +2124,11 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                             "{r.comment}"
                           </div>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground italic">(Không có bình luận chữ)</span>
+                          <span className="text-[11px] text-muted-foreground italic">{t('admCommExt.smNoTextComment')}</span>
                         )}
                         {r.reject_reason && (
                           <div className="mt-1 text-[10px] text-destructive bg-destructive/10 p-1 rounded border border-destructive/20 truncate" title={r.reject_reason}>
-                            Lý do từ chối: {r.reject_reason}
+                            {t('admCommExt.smRejectReasonPrefix')}: {r.reject_reason}
                           </div>
                         )}
                       </td>
@@ -2146,7 +2141,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                             ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
                             : 'bg-destructive/15 text-destructive border border-destructive/30'
                         }`}>
-                          {r.status === 'PENDING' ? 'Chờ Duyệt' : r.status === 'APPROVED' ? 'Đã Duyệt' : 'Từ Chối'}
+                          {r.status === 'PENDING' ? t('admCommExt.smStatPending') : r.status === 'APPROVED' ? t('admCommExt.smStatApproved') : t('admCommExt.commonReject')}
                         </span>
                       </td>
 
@@ -2157,9 +2152,9 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                               onClick={() => handleModerateRating(r.id, 'APPROVED')}
                               disabled={isSubmittingRatingMod}
                               className="px-2 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-[11px] shadow-sm transition-colors"
-                              title="Duyệt cho phép hiển thị công khai"
+                              title={t('admCommExt.smApproveRatingTitle')}
                             >
-                              Duyệt
+                              {t('admCommExt.commonApprove')}
                             </button>
                           )}
                           {r.status !== 'REJECTED' && (
@@ -2170,9 +2165,9 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                               }}
                               disabled={isSubmittingRatingMod}
                               className="px-2 py-1 rounded-lg border border-destructive/30 text-destructive hover:bg-destructive/10 font-bold text-[11px] transition-colors"
-                              title="Từ chối hiển thị"
+                              title={t('admCommExt.smRejectRatingTitle')}
                             >
-                              Từ Chối
+                              {t('admCommExt.commonReject')}
                             </button>
                           )}
                         </div>
@@ -2192,10 +2187,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-base font-bold flex items-center gap-2">
-                <ShieldAlert className="w-5 h-5 text-destructive" /> Hàng Đợi Giải Quyết Khiếu Nại Sàn TMĐT
+                <ShieldAlert className="w-5 h-5 text-destructive" /> {t('admCommExt.smDisputesTitle')}
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Xử lý khiếu nại của người mua trong 168h giữ tiền: Hoàn tiền Core, Đổi mã mới, hoặc Từ chối khiếu nại.
+                {t('admCommExt.smDisputesSub')}
               </p>
             </div>
 
@@ -2207,7 +2202,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                   onChange={(e) => setDisputeAbusiveFilter(e.target.checked)}
                   className="rounded text-destructive focus:ring-0"
                 />
-                <span>Chỉ hiện cờ lạm dụng</span>
+                <span>{t('admCommExt.smAbusiveOnlyToggle')}</span>
               </label>
 
               <select
@@ -2215,19 +2210,19 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                 onChange={(e) => setDisputeStatusFilter(e.target.value)}
                 className="px-3 py-1.5 rounded-xl border border-border bg-card text-foreground text-xs font-semibold focus:outline-none"
               >
-                <option value="">Tất cả trạng thái</option>
-                <option value="OPEN">Mới mở (OPEN)</option>
-                <option value="WAITING_SELLER">Shop đã phản hồi (WAITING)</option>
-                <option value="RESOLVED_REFUNDED">Đã hoàn tiền (REFUNDED)</option>
-                <option value="RESOLVED_REPLACED">Đã đổi mã (REPLACED)</option>
-                <option value="REJECTED">Đã từ chối (REJECTED)</option>
+                <option value="">{t('admCommExt.commonAllStatus')}</option>
+                <option value="OPEN">{t('admCommExt.smDisputeOptOpen')}</option>
+                <option value="WAITING_SELLER">{t('admCommExt.smDisputeOptWaiting')}</option>
+                <option value="RESOLVED_REFUNDED">{t('admCommExt.smDisputeOptRefunded')}</option>
+                <option value="RESOLVED_REPLACED">{t('admCommExt.smDisputeOptReplaced')}</option>
+                <option value="REJECTED">{t('admCommExt.smDisputeOptRejected')}</option>
               </select>
 
               <button
                 onClick={fetchDisputes}
                 disabled={loadingDisputes}
                 className="p-2 rounded-xl border border-border bg-card hover:bg-muted text-muted-foreground transition-all"
-                title="Làm mới danh sách"
+                title={t('admCommExt.smRefreshListTitle')}
               >
                 <RefreshCw className={`w-4 h-4 ${loadingDisputes ? 'animate-spin' : ''}`} />
               </button>
@@ -2237,25 +2232,25 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           {/* Stats Bar */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             <div className="p-3 bg-card border border-border rounded-xl">
-              <span className="text-[11px] text-muted-foreground font-semibold">Tổng Khiếu Nại</span>
+              <span className="text-[11px] text-muted-foreground font-semibold">{t('admCommExt.smStatTotalDisputes')}</span>
               <div className="text-base font-bold text-foreground mt-0.5">{disputesStats?.total || 0}</div>
             </div>
             <div className="p-3 bg-card border border-amber-500/20 rounded-xl bg-amber-500/5">
-              <span className="text-[11px] text-amber-400 font-semibold">Chờ Xử Lý</span>
+              <span className="text-[11px] text-amber-400 font-semibold">{t('admCommExt.smStatOpenDisputes')}</span>
               <div className="text-base font-bold text-amber-400 mt-0.5">
                 {(disputesStats?.open_count || 0) + (disputesStats?.waiting_seller_count || 0)}
               </div>
             </div>
             <div className="p-3 bg-card border border-purple-500/20 rounded-xl bg-purple-500/5">
-              <span className="text-[11px] text-purple-400 font-semibold">Đã Hoàn Core</span>
+              <span className="text-[11px] text-purple-400 font-semibold">{t('admCommExt.smStatRefunded')}</span>
               <div className="text-base font-bold text-purple-400 mt-0.5">{disputesStats?.refunded_count || 0}</div>
             </div>
             <div className="p-3 bg-card border border-emerald-500/20 rounded-xl bg-emerald-500/5">
-              <span className="text-[11px] text-emerald-400 font-semibold">Đã Đổi Mã</span>
+              <span className="text-[11px] text-emerald-400 font-semibold">{t('admCommExt.smStatReplaced')}</span>
               <div className="text-base font-bold text-emerald-400 mt-0.5">{disputesStats?.replaced_count || 0}</div>
             </div>
             <div className="p-3 bg-card border border-destructive/20 rounded-xl bg-destructive/5">
-              <span className="text-[11px] text-destructive font-semibold">Cảnh Báo Lạm Dụng</span>
+              <span className="text-[11px] text-destructive font-semibold">{t('admCommExt.smStatAbusive')}</span>
               <div className="text-base font-bold text-destructive mt-0.5">{disputesStats?.abusive_count || 0}</div>
             </div>
           </div>
@@ -2265,11 +2260,11 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             <table className="table-fixed w-full text-xs">
               <thead>
                 <tr className="border-b border-border bg-muted/40 text-muted-foreground font-semibold">
-                  <th className="w-[22%] p-3 text-left">Đơn Hàng & Shop</th>
-                  <th className="w-[20%] p-3 text-left">Người Mua & Lý Do</th>
-                  <th className="w-[26%] p-3 text-left">Chi Tiết & Xem Mã</th>
-                  <th className="w-[17%] p-3 text-center">Trạng Thái</th>
-                  <th className="w-[15%] p-3 text-center">Thao Tác</th>
+                  <th className="w-[22%] p-3 text-left">{t('admCommExt.smColOrderShop')}</th>
+                  <th className="w-[20%] p-3 text-left">{t('admCommExt.smColBuyerReason')}</th>
+                  <th className="w-[26%] p-3 text-left">{t('admCommExt.smColDetailView')}</th>
+                  <th className="w-[17%] p-3 text-center">{t('admCommExt.commonStatus')}</th>
+                  <th className="w-[15%] p-3 text-center">{t('admCommExt.commonActions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -2277,13 +2272,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                   <tr>
                     <td colSpan={5} className="py-12 text-center text-muted-foreground">
                       <div className="w-6 h-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto mb-2" />
-                      Đang tải danh sách khiếu nại...
+                      {t('admCommExt.smLoadingDisputes')}
                     </td>
                   </tr>
                 ) : disputes.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-12 text-center text-muted-foreground">
-                      Không có khiếu nại nào phù hợp với bộ lọc.
+                      {t('admCommExt.smEmptyDisputes')}
                     </td>
                   </tr>
                 ) : (
@@ -2296,11 +2291,11 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                               ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
                               : 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30'
                           }`}>
-                            {d.product_type === 'physical' ? (isEn ? 'Physical' : 'Vật Lý') : (isEn ? 'Digital' : 'Hàng Số')}
+                            {d.product_type === 'physical' ? t('admCommExt.commonPhysical') : t('admCommExt.commonDigital')}
                           </span>
                           <span className="font-mono font-bold text-foreground text-xs">{d.order_code}</span>
                         </div>
-                        <div className="text-[10px] font-mono text-primary/80 truncate mt-0.5" title={`Mã khiếu nại: ${d.id}`}>
+                        <div className="text-[10px] font-mono text-primary/80 truncate mt-0.5" title={t('admCommExt.smDisputeIdTitle', { id: d.id })}>
                           ID: {d.id}
                         </div>
                         <div className="text-[11px] text-primary-light font-semibold truncate" title={d.seller_name}>
@@ -2310,13 +2305,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                           {d.product_name}
                         </div>
                         <div className="text-[10px] text-amber-500 font-bold mt-0.5">
-                          {Number(d.price_core).toLocaleString()} Core
+                          {formatNumber(Number(d.price_core || 0))} Core
                         </div>
                       </td>
 
                       <td className="p-3">
                         <div className="font-semibold text-foreground truncate" title={d.buyer_username || d.buyer_email}>
-                          {d.buyer_username || d.buyer_email || 'Khách hàng'}
+                          {d.buyer_username || d.buyer_email || t('admCommExt.commonCustomer')}
                         </div>
                         <div className="mt-1 flex items-center gap-1 flex-wrap">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -2328,13 +2323,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                               ? 'bg-orange-500/10 text-orange-400 border border-orange-500/20'
                               : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
                           }`}>
-                            {d.reason === 'WRONG_CODE' ? 'Mã Sai' :
-                             d.reason === 'USED_CODE' ? 'Mã Đã Dùng' :
-                             d.reason === 'EXPIRED_CODE' ? 'Hết Hạn' : 'Sai Mô Tả'}
+                            {d.reason === 'WRONG_CODE' ? t('admCommExt.smReasonWrongShort') :
+                             d.reason === 'USED_CODE' ? t('admCommExt.smReasonUsedShort') :
+                             d.reason === 'EXPIRED_CODE' ? t('admCommExt.smReasonExpiredShort') : t('admCommExt.smReasonMismatchShort')}
                           </span>
                           {Boolean(d.is_flagged_abusive) && (
-                            <span className="px-1.5 py-0.5 rounded-md bg-destructive text-white text-[9px] font-black uppercase tracking-wider" title="Người mua có >= 3 khiếu nại bị từ chối trong 30 ngày">
-                              ⚠️ LẠM DỤNG
+                            <span className="px-1.5 py-0.5 rounded-md bg-destructive text-white text-[9px] font-black uppercase tracking-wider" title={t('admCommExt.smAbusiveBadgeTitle')}>
+                              {t('admCommExt.smAbusiveBadge')}
                             </span>
                           )}
                         </div>
@@ -2352,13 +2347,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                               ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                               : 'bg-muted text-muted-foreground border-border'
                           }`}>
-                            {d.buyer_has_viewed_code ? '👁️ Đã xem mã code' : '🔒 Chưa xem mã code'}
+                            {d.buyer_has_viewed_code ? t('admCommExt.smViewedCodeBadge') : t('admCommExt.smUnviewedCodeBadge')}
                           </span>
                         </div>
                         {d.assistant_recommendation && (
                           <div className="mt-1.5 p-1.5 rounded-lg bg-primary/10 border border-primary/20 text-[10px] space-y-0.5">
                             <div className="font-bold text-primary flex items-center gap-1">
-                              <span>🤖 {isEn ? 'AI Assistant' : 'Trợ Lý Tự Động'} ({Math.round(d.assistant_recommendation.confidence * 100)}%):</span>
+                              <span>🤖 {t('admCommExt.smAiAssistantLabel')} ({Math.round(d.assistant_recommendation.confidence * 100)}%):</span>
                               <span className="font-mono uppercase text-foreground">{d.assistant_recommendation.action}</span>
                             </div>
                             <div className="text-muted-foreground line-clamp-2" title={d.assistant_recommendation.reason}>
@@ -2368,12 +2363,12 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                         )}
                         {d.seller_response && (
                           <div className="mt-1 text-[10px] text-primary-light bg-muted/40 p-1.5 rounded border border-border/60">
-                            <strong>Shop:</strong> {d.seller_response}
+                            <strong>{t('admCommExt.smShopPrefix')}:</strong> {d.seller_response}
                           </div>
                         )}
                         {d.seller_replacement_code && (
                           <div className="mt-0.5 text-[10px] font-mono text-emerald-400 truncate">
-                            Mã đổi shop cấp: {d.seller_replacement_code}
+                            {t('admCommExt.smShopReplCodePrefix')}: {d.seller_replacement_code}
                           </div>
                         )}
                       </td>
@@ -2390,11 +2385,11 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                             ? 'bg-purple-500/15 text-purple-400 border border-purple-500/30'
                             : 'bg-destructive/15 text-destructive border border-destructive/30'
                         }`}>
-                          {d.status === 'OPEN' ? 'Chờ Xử Lý' :
-                           d.status === 'WAITING_SELLER' ? 'Shop Đã Đáp' :
-                           d.status === 'RESOLVED_REPLACED' ? 'Đã Đổi Mã' :
-                           d.status === 'RESOLVED_REFUNDED' ? 'Đã Hoàn Tiền' :
-                           'Đã Từ Chối'}
+                          {d.status === 'OPEN' ? t('admCommExt.smStatOpenDisputes') :
+                           d.status === 'WAITING_SELLER' ? t('admCommExt.smDisputeStatusSellerReplied') :
+                           d.status === 'RESOLVED_REPLACED' ? t('admCommExt.smStatReplaced') :
+                           d.status === 'RESOLVED_REFUNDED' ? t('admCommExt.ordStatusRefunded') :
+                           t('admCommExt.smStatRejected')}
                         </span>
                         {d.resolution_note && (
                           <div className="text-[10px] text-muted-foreground mt-1 truncate" title={d.resolution_note}>
@@ -2414,10 +2409,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                             }}
                             className="px-2.5 py-1 rounded-xl bg-destructive hover:opacity-90 text-white font-bold text-[11px] shadow-sm transition-opacity"
                           >
-                            Xử Lý Khiếu Nại
+                            {t('admCommExt.smResolveDisputeBtn')}
                           </button>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground font-mono">Đã đóng</span>
+                          <span className="text-[11px] text-muted-foreground font-mono">{t('admCommExt.smDisputeClosed')}</span>
                         )}
                       </td>
                     </tr>
@@ -2435,27 +2430,27 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           {/* Summary Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-3.5 bg-card border border-border rounded-xl">
-              <span className="text-[11px] text-muted-foreground font-semibold">Đang Giữ (Hold)</span>
+              <span className="text-[11px] text-muted-foreground font-semibold">{t('admCommExt.smLedHeldCard')}</span>
               <div className="text-base font-bold text-amber-500 mt-0.5">
-                {financeSummary?.total_held_core?.toLocaleString('vi-VN') || 0} Core
+                {formatNumber(financeSummary?.total_held_core || 0)} Core
               </div>
             </div>
             <div className="p-3.5 bg-card border border-border rounded-xl">
-              <span className="text-[11px] text-muted-foreground font-semibold">Khả Dụng (Available)</span>
+              <span className="text-[11px] text-muted-foreground font-semibold">{t('admCommExt.smLedAvailCard')}</span>
               <div className="text-base font-bold text-emerald-500 mt-0.5">
-                {financeSummary?.total_available_core?.toLocaleString('vi-VN') || 0} Core
+                {formatNumber(financeSummary?.total_available_core || 0)} Core
               </div>
             </div>
             <div className="p-3.5 bg-card border border-border rounded-xl">
-              <span className="text-[11px] text-muted-foreground font-semibold">Đã Chi Trả (Withdrawn)</span>
+              <span className="text-[11px] text-muted-foreground font-semibold">{t('admCommExt.smLedWithdrawnCard')}</span>
               <div className="text-base font-bold text-blue-500 mt-0.5">
-                {financeSummary?.total_withdrawn_core?.toLocaleString('vi-VN') || 0} Core
+                {formatNumber(financeSummary?.total_withdrawn_core || 0)} Core
               </div>
             </div>
             <div className="p-3.5 bg-card border border-border rounded-xl">
-              <span className="text-[11px] text-muted-foreground font-semibold">Tổng Doanh Thu Sàn</span>
+              <span className="text-[11px] text-muted-foreground font-semibold">{t('admCommExt.smLedTotalRevCard')}</span>
               <div className="text-base font-bold text-primary mt-0.5">
-                {financeSummary?.total_revenue_core?.toLocaleString('vi-VN') || 0} Core
+                {formatNumber(financeSummary?.total_revenue_core || 0)} Core
               </div>
             </div>
           </div>
@@ -2468,7 +2463,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                 onChange={(e) => setLedgerSellerFilter(e.target.value)}
                 className="px-2.5 py-1.5 rounded-xl border border-border bg-card text-xs font-semibold focus:outline-none focus:border-primary"
               >
-                <option value="">Tất cả gian hàng</option>
+                <option value="">{t('admCommExt.smLedAllStores')}</option>
                 {sellers.map((s) => (
                   <option key={s.id} value={s.id}>{s.name}</option>
                 ))}
@@ -2479,13 +2474,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                 onChange={(e) => setLedgerTypeFilter(e.target.value)}
                 className="px-2.5 py-1.5 rounded-xl border border-border bg-card text-xs font-semibold focus:outline-none focus:border-primary"
               >
-                <option value="">Tất cả nghiệp vụ</option>
-                <option value="HOLD">HOLD (Giữ tiền)</option>
-                <option value="RELEASE">RELEASE (Giải ngân)</option>
-                <option value="FEE">FEE (Phí sàn)</option>
-                <option value="WITHDRAW">WITHDRAW (Rút tiền)</option>
-                <option value="REFUND">REFUND (Hoàn tiền)</option>
-                <option value="ADJUST">ADJUST (Điều chỉnh)</option>
+                <option value="">{t('admCommExt.smLedAllTypes')}</option>
+                <option value="HOLD">{t('admCommExt.smLedTypeHold')}</option>
+                <option value="RELEASE">{t('admCommExt.smLedTypeRelease')}</option>
+                <option value="FEE">{t('admCommExt.smLedTypeFee')}</option>
+                <option value="WITHDRAW">{t('admCommExt.smLedTypeWithdraw')}</option>
+                <option value="REFUND">{t('admCommExt.smLedTypeRefund')}</option>
+                <option value="ADJUST">{t('admCommExt.smLedTypeAdjust')}</option>
               </select>
 
               <input
@@ -2501,15 +2496,15 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                 onClick={handleReleaseHeldOrders}
                 disabled={releasingHeld}
                 className="px-3 py-1.5 rounded-xl bg-amber-500 text-white hover:bg-amber-600 text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
-                title="Quét và giải ngân ngay các đơn đã qua 168h giữ tiền"
+                title={t('admCommExt.smReleaseHeldTitle')}
               >
-                <Clock className="w-3.5 h-3.5" /> {releasingHeld ? 'Đang giải ngân...' : 'Giải Ngân Đơn Hết Giữ'}
+                <Clock className="w-3.5 h-3.5" /> {releasingHeld ? t('admCommExt.smReleasingHeldBtn') : t('admCommExt.smReleaseHeldBtn')}
               </button>
               <button
                 onClick={fetchFinance}
                 className="px-3 py-1.5 rounded-xl border border-border hover:bg-muted/50 text-xs font-semibold flex items-center gap-1.5"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Làm mới
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> {t('admCommExt.commonRefresh')}
               </button>
             </div>
           </div>
@@ -2519,18 +2514,18 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             <table className="table-fixed w-full text-xs text-left">
               <thead className="bg-muted/40 border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
                 <tr>
-                  <th style={{ width: '22%' }} className="p-3">Thời Gian & Tác Nhân</th>
-                  <th style={{ width: '18%' }} className="p-3">Gian Hàng</th>
-                  <th style={{ width: '16%' }} className="p-3">Nghiệp Vụ & Mã Đơn</th>
-                  <th style={{ width: '16%' }} className="p-3">Biến Động (Core)</th>
-                  <th style={{ width: '28%' }} className="p-3 text-right">3 Ngăn Số Dư Sau Giao Dịch</th>
+                  <th style={{ width: '22%' }} className="p-3">{t('admCommExt.smLedColTimeActor')}</th>
+                  <th style={{ width: '18%' }} className="p-3">{t('admCommExt.smColStore')}</th>
+                  <th style={{ width: '16%' }} className="p-3">{t('admCommExt.smLedColTypeOrder')}</th>
+                  <th style={{ width: '16%' }} className="p-3">{t('admCommExt.smLedColDelta')}</th>
+                  <th style={{ width: '28%' }} className="p-3 text-right">{t('admCommExt.smLedColBalances')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {ledgerEntries.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="p-8 text-center text-muted-foreground">
-                      Chưa có dòng sổ cái nào được ghi nhận.
+                      {t('admCommExt.smLedEmpty')}
                     </td>
                   </tr>
                 ) : (
@@ -2538,7 +2533,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                     <tr key={l.id} className="hover:bg-muted/20 transition-colors">
                       <td className="p-3">
                         <div className="font-bold text-foreground">
-                          {new Date(l.created_at).toLocaleString('vi-VN')}
+                          {new Date(l.created_at).toLocaleString(localeTag)}
                         </div>
                         <div className="text-[10px] text-muted-foreground truncate" title={l.reason}>
                           {l.actor}: {l.reason}
@@ -2568,13 +2563,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                       </td>
                       <td className="p-3 font-bold font-mono">
                         <span className={l.amount_core >= 0 ? 'text-emerald-500' : 'text-destructive'}>
-                          {l.amount_core >= 0 ? `+${l.amount_core.toLocaleString('vi-VN')}` : l.amount_core.toLocaleString('vi-VN')} Core
+                          {l.amount_core >= 0 ? `+${formatNumber(l.amount_core)}` : formatNumber(l.amount_core)} Core
                         </span>
                       </td>
                       <td className="p-3 text-right font-mono text-[11px]">
-                        <div>Giữ: <span className="text-amber-500 font-bold">{Number(l.balance_held_after).toLocaleString('vi-VN')}</span></div>
+                        <div>{t('admCommExt.smBalHeld')}: <span className="text-amber-500 font-bold">{formatNumber(Number(l.balance_held_after || 0))}</span></div>
                         <div className="text-muted-foreground text-[10px]">
-                          Khả dụng: <span className="text-emerald-500 font-bold">{Number(l.balance_available_after).toLocaleString('vi-VN')}</span> | Đã rút: {Number(l.balance_withdrawn_after).toLocaleString('vi-VN')}
+                          {t('admCommExt.smBalAvail')}: <span className="text-emerald-500 font-bold">{formatNumber(Number(l.balance_available_after || 0))}</span> | {t('admCommExt.smBalWithdrawn')}: {formatNumber(Number(l.balance_withdrawn_after || 0))}
                         </div>
                       </td>
                     </tr>
@@ -2591,8 +2586,8 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2 px-1">
             <div>
-              <h3 className="text-xs font-bold text-foreground">Đối Soát 3 Nguồn: Sổ Đơn — Giao Dịch SePay — Sổ Cái</h3>
-              <p className="text-[11px] text-muted-foreground">Kiểm tra tính nhất quán tuyệt đối giữa tiền nhận từ ngân hàng và số dư ghi sổ.</p>
+              <h3 className="text-xs font-bold text-foreground">{t('admCommExt.smRecHeading')}</h3>
+              <p className="text-[11px] text-muted-foreground">{t('admCommExt.smRecSub')}</p>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -2601,7 +2596,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                 className="px-3.5 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${runningRec ? 'animate-spin' : ''}`} />
-                {runningRec ? 'Đang đối soát...' : 'Chạy Đối Soát Tay Ngay'}
+                {runningRec ? t('admCommExt.smRecRunningBtn') : t('admCommExt.smRecRunBtn')}
               </button>
             </div>
           </div>
@@ -2609,43 +2604,43 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           {/* Lịch sử phiên đối soát */}
           <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
             <div className="p-3 border-b border-border bg-muted/20 font-bold text-xs flex items-center justify-between">
-              <span>Lịch Sử Các Phiên Đối Soát Gần Nhất</span>
-              <span className="text-[11px] text-muted-foreground">Tự động mỗi ngày lúc 00:30 VN</span>
+              <span>{t('admCommExt.smRecRunsTitle')}</span>
+              <span className="text-[11px] text-muted-foreground">{t('admCommExt.smRecScheduleHint')}</span>
             </div>
             <table className="table-fixed w-full text-xs text-left">
               <thead className="bg-muted/40 border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
                 <tr>
-                  <th style={{ width: '22%' }} className="p-3">Ngày Đối Soát</th>
-                  <th style={{ width: '20%' }} className="p-3">Số Đơn / SePay / Dòng Sổ</th>
-                  <th style={{ width: '18%' }} className="p-3">Khớp Dữ Liệu</th>
-                  <th style={{ width: '18%' }} className="p-3">Số Ngoại Lệ</th>
-                  <th style={{ width: '22%' }} className="p-3 text-right">Trạng Thái</th>
+                  <th style={{ width: '22%' }} className="p-3">{t('admCommExt.smRecColDate')}</th>
+                  <th style={{ width: '20%' }} className="p-3">{t('admCommExt.smRecColCounts')}</th>
+                  <th style={{ width: '18%' }} className="p-3">{t('admCommExt.smRecColMatched')}</th>
+                  <th style={{ width: '18%' }} className="p-3">{t('admCommExt.smRecColExceptions')}</th>
+                  <th style={{ width: '22%' }} className="p-3 text-right">{t('admCommExt.commonStatus')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {recRuns.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="p-6 text-center text-muted-foreground">Chưa có phiên đối soát nào được chạy.</td>
+                    <td colSpan={5} className="p-6 text-center text-muted-foreground">{t('admCommExt.smRecRunsEmpty')}</td>
                   </tr>
                 ) : (
                   recRuns.map((r) => (
                     <tr key={r.id} className="hover:bg-muted/20">
                       <td className="p-3 font-bold text-foreground">{r.run_date}</td>
-                      <td className="p-3">{r.total_orders} đơn / {r.total_sepay_transactions} SePay / {r.total_ledger_lines} sổ</td>
-                      <td className="p-3 font-semibold text-emerald-500">{r.matched_count} khớp</td>
+                      <td className="p-3">{t('admCommExt.smRecRunCountsVal', { orders: r.total_orders, sepay: r.total_sepay_transactions, ledger: r.total_ledger_lines })}</td>
+                      <td className="p-3 font-semibold text-emerald-500">{t('admCommExt.smRecMatchedVal', { count: r.matched_count })}</td>
                       <td className="p-3">
                         <span className={`font-bold ${r.exception_count > 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
-                          {r.exception_count} ngoại lệ
+                          {t('admCommExt.smRecExceptionsVal', { count: r.exception_count })}
                         </span>
                       </td>
                       <td className="p-3 text-right">
                         {r.status === 'COMPLETED' ? (
                           <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 font-bold text-[10px] border border-emerald-500/20">
-                            100% Khớp Chuẩn
+                            {t('admCommExt.smRecStatusOk')}
                           </span>
                         ) : (
                           <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 font-bold text-[10px] border border-amber-500/20">
-                            Có Ngoại Lệ
+                            {t('admCommExt.smRecStatusHasEx')}
                           </span>
                         )}
                       </td>
@@ -2659,48 +2654,48 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           {/* Danh sách ngoại lệ */}
           <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
             <div className="p-3 border-b border-border bg-muted/20 font-bold text-xs flex items-center justify-between">
-              <span>Danh Sách Ngoại Lệ Cần Xử Lý ({recExceptions.filter((e) => e.status === 'OPEN').length} mở)</span>
+              <span>{t('admCommExt.smRecExListTitle', { openCount: recExceptions.filter((e) => e.status === 'OPEN').length })}</span>
               <div className="flex items-center gap-1.5">
                 <button
                   onClick={() => setRecExceptionFilter('OPEN')}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${recExceptionFilter === 'OPEN' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}
                 >
-                  Chưa xử lý
+                  {t('admCommExt.smExFilterOpen')}
                 </button>
                 <button
                   onClick={() => setRecExceptionFilter('')}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${recExceptionFilter === '' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}
                 >
-                  Tất cả
+                  {t('admCommExt.smFilterAll')}
                 </button>
               </div>
             </div>
             <table className="table-fixed w-full text-xs text-left">
               <thead className="bg-muted/40 border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
                 <tr>
-                  <th style={{ width: '18%' }} className="p-3">Nguồn & Thời Gian</th>
-                  <th style={{ width: '22%' }} className="p-3">Mã Tham Chiếu / Đơn</th>
-                  <th style={{ width: '18%' }} className="p-3">Kỳ Vọng / Thực Tế</th>
-                  <th style={{ width: '28%' }} className="p-3">Nguyên Nhân Gợi Ý</th>
-                  <th style={{ width: '14%' }} className="p-3 text-right">Thao Tác</th>
+                  <th style={{ width: '18%' }} className="p-3">{t('admCommExt.smExColSourceTime')}</th>
+                  <th style={{ width: '22%' }} className="p-3">{t('admCommExt.smExColRef')}</th>
+                  <th style={{ width: '18%' }} className="p-3">{t('admCommExt.smExColExpAct')}</th>
+                  <th style={{ width: '28%' }} className="p-3">{t('admCommExt.smExColCause')}</th>
+                  <th style={{ width: '14%' }} className="p-3 text-right">{t('admCommExt.commonActions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {recExceptions.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="p-6 text-center text-muted-foreground">Không có ngoại lệ nào.</td>
+                    <td colSpan={5} className="p-6 text-center text-muted-foreground">{t('admCommExt.smRecExEmpty')}</td>
                   </tr>
                 ) : (
                   recExceptions.map((ex) => (
                     <tr key={ex.id} className="hover:bg-muted/20">
                       <td className="p-3">
                         <span className="px-1.5 py-0.5 rounded bg-muted text-[10px] font-bold border border-border">{ex.source}</span>
-                        <div className="text-[10px] text-muted-foreground mt-0.5">{new Date(ex.created_at).toLocaleDateString('vi-VN')}</div>
+                        <div className="text-[10px] text-muted-foreground mt-0.5">{new Date(ex.created_at).toLocaleDateString(localeTag)}</div>
                       </td>
                       <td className="p-3 font-mono truncate" title={ex.reference_id}>{ex.reference_id}</td>
                       <td className="p-3 font-mono">
-                        <div>KV: {ex.expected_amount?.toLocaleString('vi-VN')}</div>
-                        <div className="text-muted-foreground text-[10px]">TT: {ex.actual_amount?.toLocaleString('vi-VN')}</div>
+                        <div>{t('admCommExt.smExpectedShort')}: {formatNumber(ex.expected_amount || 0)}</div>
+                        <div className="text-muted-foreground text-[10px]">{t('admCommExt.smActualShort')}: {formatNumber(ex.actual_amount || 0)}</div>
                       </td>
                       <td className="p-3">
                         <div className="truncate text-foreground font-semibold" title={ex.suggested_cause}>{ex.suggested_cause}</div>
@@ -2712,10 +2707,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                             onClick={() => setResolvingEx(ex)}
                             className="px-2.5 py-1 rounded-lg bg-emerald-500 text-white font-bold hover:bg-emerald-600 text-[11px]"
                           >
-                            Xử lý
+                            {t('admCommExt.smResolveBtn')}
                           </button>
                         ) : (
-                          <span className="text-[10px] font-bold text-muted-foreground">Đã xử lý</span>
+                          <span className="text-[10px] font-bold text-muted-foreground">{t('admCommExt.smResolvedBadge')}</span>
                         )}
                       </td>
                     </tr>
@@ -2732,24 +2727,24 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2 text-xs">
-              <label className="font-semibold text-muted-foreground">Lọc Trạng Thái:</label>
+              <label className="font-semibold text-muted-foreground">{t('admCommExt.smFilterStatusLabel')}</label>
               <select
                 value={withdrawalFilter}
                 onChange={(e) => setWithdrawalFilter(e.target.value)}
                 className="px-2.5 py-1.5 rounded-xl border border-border bg-card text-xs font-semibold focus:outline-none focus:border-primary"
               >
-                <option value="">Tất cả ({withdrawals.length})</option>
-                <option value="PENDING">Chờ Duyệt (PENDING)</option>
-                <option value="APPROVED">Đã Duyệt (APPROVED)</option>
-                <option value="PAID">Đã Chi Trả (PAID)</option>
-                <option value="REJECTED">Từ Chối (REJECTED)</option>
+                <option value="">{t('admCommExt.smOptAllCount', { count: withdrawals.length })}</option>
+                <option value="PENDING">{t('admCommExt.smWdOptPending')}</option>
+                <option value="APPROVED">{t('admCommExt.smWdOptApproved')}</option>
+                <option value="PAID">{t('admCommExt.smWdOptPaid')}</option>
+                <option value="REJECTED">{t('admCommExt.smWdOptRejected')}</option>
               </select>
             </div>
             <button
               onClick={fetchWithdrawals}
               className="px-3 py-1.5 rounded-xl border border-border hover:bg-muted/50 text-xs font-semibold flex items-center gap-1.5"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Làm mới
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> {t('admCommExt.commonRefresh')}
             </button>
           </div>
 
@@ -2757,30 +2752,30 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             <table className="table-fixed w-full text-xs text-left">
               <thead className="bg-muted/40 border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
                 <tr>
-                  <th style={{ width: '20%' }} className="p-3">Thời Gian & Người Yêu Cầu</th>
-                  <th style={{ width: '20%' }} className="p-3">Gian Hàng</th>
-                  <th style={{ width: '24%' }} className="p-3">Tài Khoản Nhận</th>
-                  <th style={{ width: '16%' }} className="p-3">Số Tiền & Trạng Thái</th>
-                  <th style={{ width: '20%' }} className="p-3 text-right">Thao Tác</th>
+                  <th style={{ width: '20%' }} className="p-3">{t('admCommExt.smWdColTimeReq')}</th>
+                  <th style={{ width: '20%' }} className="p-3">{t('admCommExt.smColStore')}</th>
+                  <th style={{ width: '24%' }} className="p-3">{t('admCommExt.smWdColBank')}</th>
+                  <th style={{ width: '16%' }} className="p-3">{t('admCommExt.smWdColAmountStatus')}</th>
+                  <th style={{ width: '20%' }} className="p-3 text-right">{t('admCommExt.commonActions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {withdrawals.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="p-8 text-center text-muted-foreground">
-                      Không có yêu cầu rút tiền nào.
+                      {t('admCommExt.smWdEmpty')}
                     </td>
                   </tr>
                 ) : (
                   withdrawals.map((w) => (
                     <tr key={w.id} className="hover:bg-muted/20 transition-colors">
                       <td className="p-3">
-                        <div className="font-bold text-foreground">{new Date(w.created_at).toLocaleString('vi-VN')}</div>
-                        <div className="text-[10px] text-muted-foreground truncate" title={w.requested_by}>Bởi: {w.requested_by}</div>
+                        <div className="font-bold text-foreground">{new Date(w.created_at).toLocaleString(localeTag)}</div>
+                        <div className="text-[10px] text-muted-foreground truncate" title={w.requested_by}>{t('admCommExt.smByPrefix')}: {w.requested_by}</div>
                       </td>
                       <td className="p-3">
                         <div className="font-bold text-foreground truncate" title={w.seller_name}>{w.seller_name}</div>
-                        <div className="text-[10px] text-muted-foreground">Khả dụng: {Number(w.available_balance_core || 0).toLocaleString('vi-VN')} Core</div>
+                        <div className="text-[10px] text-muted-foreground">{t('admCommExt.smBalAvail')}: {formatNumber(Number(w.available_balance_core || 0))} Core</div>
                       </td>
                       <td className="p-3">
                         <div className="font-bold text-foreground truncate" title={w.bank_name}>{w.bank_name}</div>
@@ -2789,12 +2784,12 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                         </div>
                       </td>
                       <td className="p-3">
-                        <div className="font-bold font-mono text-primary text-sm">{Number(w.amount_core).toLocaleString('vi-VN')} Core</div>
+                        <div className="font-bold font-mono text-primary text-sm">{formatNumber(Number(w.amount_core || 0))} Core</div>
                         <div>
-                          {w.status === 'PENDING' && <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 font-bold text-[10px] border border-amber-500/20">Chờ duyệt</span>}
-                          {w.status === 'APPROVED' && <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 font-bold text-[10px] border border-blue-500/20">Chờ chuyển</span>}
-                          {w.status === 'PAID' && <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 font-bold text-[10px] border border-emerald-500/20">Đã chi trả</span>}
-                          {w.status === 'REJECTED' && <span className="px-2 py-0.5 rounded-full bg-destructive/10 text-destructive font-bold text-[10px] border border-destructive/20">Đã từ chối</span>}
+                          {w.status === 'PENDING' && <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 font-bold text-[10px] border border-amber-500/20">{t('admCommExt.smWdBadgePending')}</span>}
+                          {w.status === 'APPROVED' && <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 font-bold text-[10px] border border-blue-500/20">{t('admCommExt.smWdBadgeWaitingTransfer')}</span>}
+                          {w.status === 'PAID' && <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 font-bold text-[10px] border border-emerald-500/20">{t('admCommExt.smWdBadgePaid')}</span>}
+                          {w.status === 'REJECTED' && <span className="px-2 py-0.5 rounded-full bg-destructive/10 text-destructive font-bold text-[10px] border border-destructive/20">{t('admCommExt.smStatRejected')}</span>}
                         </div>
                       </td>
                       <td className="p-3 text-right">
@@ -2805,13 +2800,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                                 onClick={() => handleApproveWithdrawal(w.id)}
                                 className="px-2 py-1 rounded-lg bg-emerald-500 text-white font-bold hover:bg-emerald-600 text-[11px]"
                               >
-                                Duyệt
+                                {t('admCommExt.commonApprove')}
                               </button>
                               <button
                                 onClick={() => setRejectingWithdrawal(w)}
                                 className="px-2 py-1 rounded-lg border border-destructive/30 text-destructive font-bold hover:bg-destructive/10 text-[11px]"
                               >
-                                Từ chối
+                                {t('admCommExt.commonReject')}
                               </button>
                             </>
                           )}
@@ -2820,20 +2815,20 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                               <button
                                 onClick={() => setPayingWithdrawal(w)}
                                 className="px-2 py-1 rounded-lg bg-primary text-primary-foreground font-bold hover:bg-primary/90 text-[11px]"
-                                title="Xác nhận đã chuyển khoản thành công"
+                                title={t('admCommExt.smWdMarkPaidTitle')}
                               >
-                                Đã Chuyển
+                                {t('admCommExt.smWdMarkPaidBtn')}
                               </button>
                               <button
                                 onClick={() => setRejectingWithdrawal(w)}
                                 className="px-2 py-1 rounded-lg border border-destructive/30 text-destructive font-bold hover:bg-destructive/10 text-[11px]"
                               >
-                                Từ chối
+                                {t('admCommExt.commonReject')}
                               </button>
                             </>
                           )}
                           {w.status === 'PAID' && (
-                            <span className="text-[10px] text-emerald-500 font-bold">✓ Đã chuyển</span>
+                            <span className="text-[10px] text-emerald-500 font-bold">{t('admCommExt.smWdPaidCheck')}</span>
                           )}
                         </div>
                       </td>
@@ -2851,10 +2846,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         <div className="space-y-3">
           <div className="p-3 bg-muted/20 border border-border rounded-xl text-xs">
             <h4 className="font-bold flex items-center gap-1.5">
-              <AlertTriangle className="w-4 h-4 text-amber-500" /> Giám Sát & Xử Lý Ngoại Lệ SePay Webhook (§5 & §7)
+              <AlertTriangle className="w-4 h-4 text-amber-500" /> {t('admCommExt.smWhHeading')}
             </h4>
             <p className="text-muted-foreground text-[11px] mt-0.5">
-              Các giao dịch chuyển thiếu tiền (UNDERPAID), thừa tiền, thanh toán trùng hoặc giao dịch sau khi đơn đã hết hạn.
+              {t('admCommExt.smWhSub')}
             </p>
           </div>
 
@@ -2862,31 +2857,31 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             <table className="table-fixed w-full text-xs text-left">
               <thead className="bg-muted/40 border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
                 <tr>
-                  <th style={{ width: '20%' }} className="p-3">Thời Gian & Mã Giao Dịch</th>
-                  <th style={{ width: '22%' }} className="p-3">Mã Tham Chiếu / Đơn</th>
-                  <th style={{ width: '18%' }} className="p-3">Số Tiền (KV / Nhận)</th>
-                  <th style={{ width: '28%' }} className="p-3">Chi Tiết Ngoại Lệ</th>
-                  <th style={{ width: '12%' }} className="p-3 text-right">Thao Tác</th>
+                  <th style={{ width: '20%' }} className="p-3">{t('admCommExt.smWhColTimeTx')}</th>
+                  <th style={{ width: '22%' }} className="p-3">{t('admCommExt.smExColRef')}</th>
+                  <th style={{ width: '18%' }} className="p-3">{t('admCommExt.smWhColAmount')}</th>
+                  <th style={{ width: '28%' }} className="p-3">{t('admCommExt.smWhColDetail')}</th>
+                  <th style={{ width: '12%' }} className="p-3 text-right">{t('admCommExt.commonActions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {recExceptions.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="p-8 text-center text-muted-foreground">
-                      Không có ngoại lệ webhook nào. Toàn bộ giao dịch đều khớp chuẩn xác 100%!
+                      {t('admCommExt.smWhEmpty')}
                     </td>
                   </tr>
                 ) : (
                   recExceptions.map((ex) => (
                     <tr key={ex.id} className="hover:bg-muted/20">
                       <td className="p-3">
-                        <div className="font-bold font-mono">{new Date(ex.created_at).toLocaleDateString('vi-VN')}</div>
+                        <div className="font-bold font-mono">{new Date(ex.created_at).toLocaleDateString(localeTag)}</div>
                         <div className="text-[10px] text-muted-foreground font-mono">{ex.run_id}</div>
                       </td>
                       <td className="p-3 font-mono truncate" title={ex.reference_id}>{ex.reference_id}</td>
                       <td className="p-3 font-mono">
-                        <div>Nhận: <span className="font-bold text-primary">{ex.actual_amount?.toLocaleString('vi-VN')}đ</span></div>
-                        <div className="text-[10px] text-muted-foreground">Cần: {ex.expected_amount?.toLocaleString('vi-VN')}đ</div>
+                        <div>{t('admCommExt.smWhReceivedPrefix')}: <span className="font-bold text-primary">{formatCurrency(Number(ex.actual_amount || 0))}</span></div>
+                        <div className="text-[10px] text-muted-foreground">{t('admCommExt.smWhRequiredPrefix')}: {formatCurrency(Number(ex.expected_amount || 0))}</div>
                       </td>
                       <td className="p-3">
                         <div className="truncate font-semibold text-foreground" title={ex.suggested_cause}>{ex.suggested_cause}</div>
@@ -2898,10 +2893,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                             onClick={() => setResolvingEx(ex)}
                             className="px-2 py-1 rounded-lg bg-emerald-500 text-white font-bold hover:bg-emerald-600 text-[11px]"
                           >
-                            Xử lý
+                            {t('admCommExt.smResolveBtn')}
                           </button>
                         ) : (
-                          <span className="text-[10px] text-muted-foreground font-bold">Đã xong</span>
+                          <span className="text-[10px] text-muted-foreground font-bold">{t('admCommExt.smDoneBadge')}</span>
                         )}
                       </td>
                     </tr>
@@ -2939,7 +2934,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           fallback={
             <div className="p-8 bg-card border border-border rounded-2xl flex items-center justify-center gap-2 text-xs text-muted-foreground">
               <Loader2 className="w-4 h-4 animate-spin text-violet-500" aria-hidden="true" />
-              <span>{isEn ? 'Loading platform configuration...' : 'Đang tải cấu hình sàn TMĐT...'}</span>
+              <span>{t('admCommExt.smLoadingConfig')}</span>
             </div>
           }
         >
@@ -2962,18 +2957,18 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-bold text-destructive">Từ Chối Gian Hàng: {rejectingSeller.name}</h4>
+              <h4 className="text-sm font-bold text-destructive">{t('admCommExt.smModalRejectStoreTitle', { name: rejectingSeller.name })}</h4>
               <button onClick={() => setRejectingSeller(null)}><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleRejectSeller} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold mb-1">Lý do từ chối (Bắt buộc) *</label>
+                <label className="block font-semibold mb-1">{t('admCommExt.smRejectReasonReqLabel')} *</label>
                 <textarea
                   rows={3}
                   required
                   value={rejectReason}
                   onChange={(e) => setRejectReason(e.target.value)}
-                  placeholder="Nêu rõ lý do không đạt yêu cầu..."
+                  placeholder={t('admCommExt.smRejectStorePlaceholder')}
                   className="w-full p-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary"
                 />
               </div>
@@ -2983,13 +2978,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                   onClick={() => setRejectingSeller(null)}
                   className="px-3 py-1.5 rounded-lg border border-border"
                 >
-                  Hủy
+                  {t('admCommExt.commonCancel')}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-1.5 rounded-lg bg-destructive text-white font-bold"
                 >
-                  Xác Nhận Từ Chối
+                  {t('admCommExt.commonConfirmReject')}
                 </button>
               </div>
             </form>
@@ -3002,18 +2997,18 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-bold">Yêu Cầu Bổ Sung: {requestingInfoSeller.name}</h4>
+              <h4 className="text-sm font-bold">{t('admCommExt.smModalReqInfoTitle', { name: requestingInfoSeller.name })}</h4>
               <button onClick={() => setRequestingInfoSeller(null)}><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleRequestInfoSeller} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold mb-1">Nội dung yêu cầu người bán bổ sung *</label>
+                <label className="block font-semibold mb-1">{t('admCommExt.smReqInfoNoteLabel')} *</label>
                 <textarea
                   rows={3}
                   required
                   value={requestInfoNote}
                   onChange={(e) => setRequestInfoNote(e.target.value)}
-                  placeholder="Ví dụ: Vui lòng bổ sung số tài khoản ngân hàng chính xác..."
+                  placeholder={t('admCommExt.smReqInfoPlaceholder')}
                   className="w-full p-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary"
                 />
               </div>
@@ -3023,13 +3018,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                   onClick={() => setRequestingInfoSeller(null)}
                   className="px-3 py-1.5 rounded-lg border border-border"
                 >
-                  Hủy
+                  {t('admCommExt.commonCancel')}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-1.5 rounded-lg bg-primary text-primary-foreground font-bold"
                 >
-                  Gửi Yêu Cầu
+                  {t('admCommExt.smSendReqBtn')}
                 </button>
               </div>
             </form>
@@ -3042,18 +3037,18 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-bold text-destructive">Từ Chối Sản Phẩm: {rejectingProduct.name}</h4>
+              <h4 className="text-sm font-bold text-destructive">{t('admCommExt.smModalRejectProdTitle', { name: rejectingProduct.name })}</h4>
               <button onClick={() => setRejectingProduct(null)}><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleRejectProduct} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold mb-1">Lý do từ chối *</label>
+                <label className="block font-semibold mb-1">{t('admCommExt.smRejectReasonLabel')} *</label>
                 <textarea
                   rows={3}
                   required
                   value={prodRejectReason}
                   onChange={(e) => setProdRejectReason(e.target.value)}
-                  placeholder="Giá bán quá cao / Mô tả không rõ ràng..."
+                  placeholder={t('admCommExt.smRejectProdPlaceholder')}
                   className="w-full p-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary"
                 />
               </div>
@@ -3063,13 +3058,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                   onClick={() => setRejectingProduct(null)}
                   className="px-3 py-1.5 rounded-lg border border-border"
                 >
-                  Hủy
+                  {t('admCommExt.commonCancel')}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-1.5 rounded-lg bg-destructive text-white font-bold"
                 >
-                  Xác Nhận Từ Chối
+                  {t('admCommExt.commonConfirmReject')}
                 </button>
               </div>
             </form>
@@ -3082,7 +3077,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-bold">Xử Lý Ngoại Lệ: {resolvingEx.reference_id}</h4>
+              <h4 className="text-sm font-bold">{t('admCommExt.smModalResolveExTitle', { ref: resolvingEx.reference_id })}</h4>
               <button onClick={() => setResolvingEx(null)}><X className="w-4 h-4" /></button>
             </div>
             <div className="text-xs text-muted-foreground p-2.5 bg-muted/40 rounded-xl">
@@ -3090,13 +3085,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             </div>
             <form onSubmit={handleResolveException} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold mb-1">Ghi chú xử lý / Biên bản *</label>
+                <label className="block font-semibold mb-1">{t('admCommExt.smResolveExNoteLabel')} *</label>
                 <textarea
                   rows={3}
                   required
                   value={resolveNote}
                   onChange={(e) => setResolveNote(e.target.value)}
-                  placeholder="Ví dụ: Đã hoàn lại 50.000đ tiền thừa cho khách qua ví Core..."
+                  placeholder={t('admCommExt.smResolveExPlaceholder')}
                   className="w-full p-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary"
                 />
               </div>
@@ -3106,13 +3101,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                   onClick={() => setResolvingEx(null)}
                   className="px-3 py-1.5 rounded-lg border border-border"
                 >
-                  Hủy
+                  {t('admCommExt.commonCancel')}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-1.5 rounded-lg bg-emerald-500 text-white font-bold"
                 >
-                  Đánh Dấu Đã Xong
+                  {t('admCommExt.smMarkDoneBtn')}
                 </button>
               </div>
             </form>
@@ -3125,18 +3120,18 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-bold text-destructive">Từ Chối Rút Tiền ({rejectingWithdrawal.amount_core} Core)</h4>
+              <h4 className="text-sm font-bold text-destructive">{t('admCommExt.smModalRejectWdTitle', { amount: formatNumber(Number(rejectingWithdrawal.amount_core || 0)) })}</h4>
               <button onClick={() => setRejectingWithdrawal(null)}><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleRejectWithdrawal} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold mb-1">Lý do từ chối (Bắt buộc) *</label>
+                <label className="block font-semibold mb-1">{t('admCommExt.smRejectReasonReqLabel')} *</label>
                 <textarea
                   rows={3}
                   required
                   value={withdrawRejectReason}
                   onChange={(e) => setWithdrawRejectReason(e.target.value)}
-                  placeholder="Thông tin tài khoản ngân hàng không chính xác / Gian hàng đang có tranh chấp..."
+                  placeholder={t('admCommExt.smRejectWdPlaceholder')}
                   className="w-full p-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary"
                 />
               </div>
@@ -3146,13 +3141,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                   onClick={() => setRejectingWithdrawal(null)}
                   className="px-3 py-1.5 rounded-lg border border-border"
                 >
-                  Hủy
+                  {t('admCommExt.commonCancel')}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-1.5 rounded-lg bg-destructive text-white font-bold"
                 >
-                  Xác Nhận Từ Chối & Hoàn Tiền
+                  {t('admCommExt.smConfirmRejectRefundBtn')}
                 </button>
               </div>
             </form>
@@ -3165,23 +3160,23 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-bold">Xác Nhận Đã Chuyển Khoản</h4>
+              <h4 className="text-sm font-bold">{t('admCommExt.smModalPaidTitle')}</h4>
               <button onClick={() => setPayingWithdrawal(null)}><X className="w-4 h-4" /></button>
             </div>
             <div className="text-xs p-3 bg-muted/40 rounded-xl space-y-1">
-              <div>Số tiền: <span className="font-bold text-primary">{payingWithdrawal.amount_core?.toLocaleString('vi-VN')} Core</span></div>
-              <div>Ngân hàng: <span className="font-bold">{payingWithdrawal.bank_name}</span></div>
-              <div>STK: <span className="font-mono font-bold">{payingWithdrawal.bank_account}</span></div>
-              <div>Tên người nhận: <span className="font-bold">{payingWithdrawal.bank_account_name}</span></div>
+              <div>{t('admCommExt.smPaidAmountLabel')}: <span className="font-bold text-primary">{formatNumber(Number(payingWithdrawal.amount_core || 0))} Core</span></div>
+              <div>{t('admCommExt.smPaidBankLabel')}: <span className="font-bold">{payingWithdrawal.bank_name}</span></div>
+              <div>{t('admCommExt.smBankAcctNo')}: <span className="font-mono font-bold">{payingWithdrawal.bank_account}</span></div>
+              <div>{t('admCommExt.smPaidRecipientLabel')}: <span className="font-bold">{payingWithdrawal.bank_account_name}</span></div>
             </div>
             <form onSubmit={handleMarkPaidWithdrawal} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold mb-1">Mã tham chiếu ngân hàng / Ghi chú</label>
+                <label className="block font-semibold mb-1">{t('admCommExt.smBankRefLabel')}</label>
                 <input
                   type="text"
                   value={payNote}
                   onChange={(e) => setPayNote(e.target.value)}
-                  placeholder="Mã giao dịch FT... / Đã chuyển qua Internet Banking"
+                  placeholder={t('admCommExt.smBankRefPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary font-mono"
                 />
               </div>
@@ -3191,13 +3186,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                   onClick={() => setPayingWithdrawal(null)}
                   className="px-3 py-1.5 rounded-lg border border-border"
                 >
-                  Hủy
+                  {t('admCommExt.commonCancel')}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-1.5 rounded-lg bg-primary text-primary-foreground font-bold"
                 >
-                  Xác Nhận Đã Chi Trả
+                  {t('admCommExt.smConfirmPaidBtn')}
                 </button>
               </div>
             </form>
@@ -3211,7 +3206,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4 animate-scale-in">
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-bold text-destructive flex items-center gap-1.5">
-                <Star className="w-4 h-4" /> Từ Chối Đánh Giá ({rejectingRating.stars}⭐)
+                <Star className="w-4 h-4" /> {t('admCommExt.smModalRejectRatingTitle', { stars: rejectingRating.stars })}
               </h4>
               <button onClick={() => setRejectingRating(null)} className="p-1 rounded hover:bg-muted text-muted-foreground">
                 <X className="w-4 h-4" />
@@ -3219,9 +3214,9 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             </div>
 
             <div className="text-xs bg-muted/60 p-3 rounded-xl space-y-1">
-              <div>Shop: <strong>{rejectingRating.seller_name}</strong></div>
-              <div>Người mua: <strong>{rejectingRating.buyer_username || rejectingRating.buyer_email}</strong></div>
-              <div className="italic text-muted-foreground">"{rejectingRating.comment || '(Không có chữ)'}"</div>
+              <div>{t('admCommExt.smShopPrefix')}: <strong>{rejectingRating.seller_name}</strong></div>
+              <div>{t('admCommExt.smBuyerPrefix')}: <strong>{rejectingRating.buyer_username || rejectingRating.buyer_email}</strong></div>
+              <div className="italic text-muted-foreground">"{rejectingRating.comment || t('admCommExt.smNoTextShort')}"</div>
             </div>
 
             <form
@@ -3232,13 +3227,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
               className="space-y-3 text-xs"
             >
               <div>
-                <label className="block font-semibold mb-1">Lý do từ chối (Bắt buộc) *</label>
+                <label className="block font-semibold mb-1">{t('admCommExt.smRejectReasonReqLabel')} *</label>
                 <input
                   type="text"
                   required
                   value={ratingRejectReason}
                   onChange={(e) => setRatingRejectReason(e.target.value)}
-                  placeholder="Spam / Ngôn từ không phù hợp / Trùng lặp..."
+                  placeholder={t('admCommExt.smRejectRatingPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-destructive text-xs"
                 />
               </div>
@@ -3249,14 +3244,14 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                   onClick={() => setRejectingRating(null)}
                   className="px-3 py-1.5 rounded-xl border border-border hover:bg-muted font-semibold"
                 >
-                  Hủy
+                  {t('admCommExt.commonCancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingRatingMod}
                   className="px-4 py-1.5 rounded-xl bg-destructive text-white font-bold shadow-sm disabled:opacity-50"
                 >
-                  {isSubmittingRatingMod ? 'Đang xử lý...' : 'Xác Nhận Từ Chối'}
+                  {isSubmittingRatingMod ? t('admCommExt.commonProcessing') : t('admCommExt.commonConfirmReject')}
                 </button>
               </div>
             </form>
@@ -3270,7 +3265,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           <div className="bg-card border border-border rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4 animate-scale-in">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold flex items-center gap-2 text-foreground">
-                <ShieldAlert className="w-5 h-5 text-destructive" /> Quyết Định Xử Lý Khiếu Nại Sàn
+                <ShieldAlert className="w-5 h-5 text-destructive" /> {t('admCommExt.smModalDisputeTitle')}
               </h3>
               <button onClick={() => setResolvingDispute(null)} className="p-1 rounded hover:bg-muted text-muted-foreground">
                 <X className="w-5 h-5" />
@@ -3280,22 +3275,22 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             {/* Thông tin đơn và khiếu nại */}
             <div className="text-xs bg-muted/60 p-3.5 rounded-xl space-y-1.5 border border-border/80">
               <div className="flex justify-between items-center">
-                <span>Mã khiếu nại: <strong className="font-mono text-primary-light">{resolvingDispute.id}</strong></span>
-                <span className="font-bold text-amber-500">{Number(resolvingDispute.price_core).toLocaleString()} Core</span>
+                <span>{t('admCommExt.smDisputeCodeLabel')}: <strong className="font-mono text-primary-light">{resolvingDispute.id}</strong></span>
+                <span className="font-bold text-amber-500">{formatNumber(Number(resolvingDispute.price_core || 0))} Core</span>
               </div>
               <div className="flex justify-between items-center">
-                <span>Đơn hàng: <strong className="font-mono text-foreground">{resolvingDispute.order_code}</strong></span>
-                <span className="text-muted-foreground">Mã code: <strong className="font-mono">{resolvingDispute.delivered_code || '(Chưa cấp)'}</strong></span>
+                <span>{t('admCommExt.smOrderLabel')}: <strong className="font-mono text-foreground">{resolvingDispute.order_code}</strong></span>
+                <span className="text-muted-foreground">{t('admCommExt.smCodeLabel')}: <strong className="font-mono">{resolvingDispute.delivered_code || t('admCommExt.smNotIssued')}</strong></span>
               </div>
               <div className="flex justify-between items-center text-muted-foreground">
-                <span>Shop: <strong className="text-primary-light">{resolvingDispute.seller_name}</strong></span>
-                <span>Khách: <strong className="text-foreground">{resolvingDispute.buyer_username || resolvingDispute.buyer_email}</strong></span>
+                <span>{t('admCommExt.smShopPrefix')}: <strong className="text-primary-light">{resolvingDispute.seller_name}</strong></span>
+                <span>{t('admCommExt.smBuyerShort')}: <strong className="text-foreground">{resolvingDispute.buyer_username || resolvingDispute.buyer_email}</strong></span>
               </div>
               <div className="pt-1 border-t border-border/60">
-                Lý do báo: <span className="font-semibold text-destructive">
-                  {resolvingDispute.reason === 'WRONG_CODE' ? 'Mã sai định dạng' :
-                   resolvingDispute.reason === 'USED_CODE' ? 'Mã đã qua sử dụng' :
-                   resolvingDispute.reason === 'EXPIRED_CODE' ? 'Mã hết hạn' : 'Sai mô tả'}
+                {t('admCommExt.smReportedReasonLabel')}: <span className="font-semibold text-destructive">
+                  {resolvingDispute.reason === 'WRONG_CODE' ? t('admCommExt.smReasonWrongLong') :
+                   resolvingDispute.reason === 'USED_CODE' ? t('admCommExt.smReasonUsedLong') :
+                   resolvingDispute.reason === 'EXPIRED_CODE' ? t('admCommExt.smReasonExpiredLong') : t('admCommExt.smReasonMismatchShort')}
                 </span>
                 {resolvingDispute.detail && <span className="text-muted-foreground italic"> — "{resolvingDispute.detail}"</span>}
               </div>
@@ -3305,30 +3300,30 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                     ? 'bg-amber-500/15 text-amber-400 border border-amber-500/20'
                     : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/20'
                 }`}>
-                  {resolvingDispute.buyer_has_viewed_code ? '⚠️ Khách đã xem mã trên web' : '🔒 Khách chưa từng xem mã'}
+                  {resolvingDispute.buyer_has_viewed_code ? t('admCommExt.smBuyerViewedLong') : t('admCommExt.smBuyerUnviewedLong')}
                 </span>
                 {Boolean(resolvingDispute.is_flagged_abusive) && (
                   <span className="px-2 py-0.5 rounded text-[10px] font-black bg-destructive text-white uppercase">
-                    Cảnh báo lạm dụng (từ 3 khiếu nại bị từ chối 30 ngày)
+                    {t('admCommExt.smAbusiveLongWarn')}
                   </span>
                 )}
               </div>
               {resolvingDispute.seller_response && (
                 <div className="text-[11px] bg-card p-2 rounded border border-border mt-1">
-                  <span className="text-primary-light font-semibold block">Phản hồi từ shop:</span>
+                  <span className="text-primary-light font-semibold block">{t('admCommExt.smShopRespHeading')}:</span>
                   <span className="text-foreground">{resolvingDispute.seller_response}</span>
                 </div>
               )}
               {resolvingDispute.seller_replacement_code && (
                 <div className="text-[11px] font-mono text-emerald-400">
-                  Mã thay thế shop nạp sẵn: <strong>{resolvingDispute.seller_replacement_code}</strong>
+                  {t('admCommExt.smShopReplCodeFull')}: <strong>{resolvingDispute.seller_replacement_code}</strong>
                 </div>
               )}
             </div>
 
             <form onSubmit={handleResolveDispute} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold mb-1.5">Lựa Chọn Quyết Định (1 trong 3) *</label>
+                <label className="block font-semibold mb-1.5">{t('admCommExt.smDecisionLabel')} *</label>
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
@@ -3339,7 +3334,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                         : 'border-border bg-background text-muted-foreground hover:border-border/80'
                     }`}
                   >
-                    1. Hoàn Tiền Core
+                    {t('admCommExt.smOptDecRefund')}
                   </button>
                   <button
                     type="button"
@@ -3350,7 +3345,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                         : 'border-border bg-background text-muted-foreground hover:border-border/80'
                     }`}
                   >
-                    2. Đổi Mã Mới
+                    {t('admCommExt.smOptDecReplace')}
                   </button>
                   <button
                     type="button"
@@ -3361,48 +3356,50 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                         : 'border-border bg-background text-muted-foreground hover:border-border/80'
                     }`}
                   >
-                    3. Từ Chối Khiếu Nại
+                    {t('admCommExt.smOptDecReject')}
                   </button>
                 </div>
               </div>
 
               {disputeDecision === 'REFUND' && (
                 <div className="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/20 text-[11px] text-purple-300 leading-relaxed">
-                  ℹ️ Tiền ({Number(resolvingDispute.price_core).toLocaleString()} Core) sẽ được hoàn trả nguyên tử vào ví của khách hàng. Ghi sổ cái REFUND. {resolvingDispute.buyer_has_viewed_code ? 'Khách đã xem mã -> Mở ngoại lệ đối soát CODE_VIEWED_REFUND.' : 'Khách chưa xem mã -> Mã tự động thu hồi (RECALLED).'}
+                  {resolvingDispute.buyer_has_viewed_code
+                    ? t('admCommExt.smDecRefundInfoViewed', { amount: formatNumber(Number(resolvingDispute.price_core || 0)) })
+                    : t('admCommExt.smDecRefundInfoUnviewed', { amount: formatNumber(Number(resolvingDispute.price_core || 0)) })}
                 </div>
               )}
 
               {disputeDecision === 'REPLACE' && (
                 <div>
-                  <label className="block font-semibold mb-1">Mã Quà Tặng Thay Thế Bàn Giao Cho Khách *</label>
+                  <label className="block font-semibold mb-1">{t('admCommExt.smReplCodeLabel')} *</label>
                   <input
                     type="text"
                     required
                     value={disputeReplacementCode}
                     onChange={(e) => setDisputeReplacementCode(e.target.value)}
-                    placeholder="Nhập mã thay thế..."
+                    placeholder={t('admCommExt.smReplCodePlaceholder')}
                     className="w-full font-mono px-3.5 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-emerald-500 text-xs font-bold"
                   />
                   <p className="text-[10px] text-muted-foreground mt-1">
-                    Đơn hàng sẽ quay về trạng thái PAID, giữ nguyên thời hạn giải ngân hold_until cũ.
+                    {t('admCommExt.smReplCodeHint')}
                   </p>
                 </div>
               )}
 
               {disputeDecision === 'REJECT' && (
                 <div className="p-2.5 rounded-xl bg-muted/60 border border-border text-[11px] text-muted-foreground leading-relaxed">
-                  ℹ️ Đơn hàng sẽ quay về trạng thái PAID và tiếp tục chu trình giải ngân bình thường sau 168 giờ. Lý do từ chối sẽ hiển thị cho khách hàng xem.
+                  {t('admCommExt.smDecRejectInfo')}
                 </div>
               )}
 
               <div>
-                <label className="block font-semibold mb-1">Lý Do / Ghi Chú Giải Quyết Bắt Buộc *</label>
+                <label className="block font-semibold mb-1">{t('admCommExt.smDisputeNoteLabel')} *</label>
                 <textarea
                   rows={2}
                   required
                   value={disputeNote}
                   onChange={(e) => setDisputeNote(e.target.value)}
-                  placeholder="Nhập lý do ra quyết định để lưu biên bản kiểm toán và gửi thông báo..."
+                  placeholder={t('admCommExt.smDisputeNotePlaceholder')}
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary text-xs resize-none"
                 />
               </div>
@@ -3413,7 +3410,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                   onClick={() => setResolvingDispute(null)}
                   className="px-4 py-2 rounded-xl border border-border hover:bg-muted font-semibold"
                 >
-                  Đóng
+                  {t('admCommExt.commonClose')}
                 </button>
                 <button
                   type="submit"
@@ -3426,7 +3423,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                       : 'bg-destructive hover:opacity-90'
                   }`}
                 >
-                  {isSubmittingDisputeResolve ? 'Đang xử lý...' : 'Xác Nhận Quyết Định'}
+                  {isSubmittingDisputeResolve ? t('admCommExt.commonProcessing') : t('admCommExt.smConfirmDecisionBtn')}
                 </button>
               </div>
             </form>
@@ -3466,12 +3463,8 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                 )}
                 <h3 className="text-sm font-bold text-foreground">
                   {pendingSuspendTarget.isSuspending
-                    ? isEn
-                      ? `Suspend Shop "${pendingSuspendTarget.seller.name}"`
-                      : `Tạm Khóa Gian Hàng "${pendingSuspendTarget.seller.name}"`
-                    : isEn
-                    ? `Unsuspend Shop "${pendingSuspendTarget.seller.name}"`
-                    : `Mở Khóa Gian Hàng "${pendingSuspendTarget.seller.name}"`}
+                    ? t('admCommExt.smModalSuspendTitle', { name: pendingSuspendTarget.seller.name })
+                    : t('admCommExt.smModalUnsuspendTitle', { name: pendingSuspendTarget.seller.name })}
                 </h3>
               </div>
               <button
@@ -3493,20 +3486,18 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                     className="mt-0.5 rounded accent-destructive"
                   />
                   <span className="text-foreground leading-relaxed">
-                    {isEn
-                      ? 'Mark as permanent fraud ban (fraud_ban = 1) and flag cross-linked shops via INTERNAL_BAN_LINK.'
-                      : 'Khóa do vi phạm / lừa đảo (fraud_ban = 1) và bật cảnh báo chéo INTERNAL_BAN_LINK cho toàn bộ shop trùng định danh.'}
+                    {t('admCommExt.smSuspendFraudBanLabel')}
                   </span>
                 </label>
                 <div>
                   <label className="block font-semibold text-muted-foreground mb-1">
-                    {isEn ? 'Reason (optional)' : 'Lý do (tùy chọn)'}
+                    {t('admCommExt.smSuspendReasonLabel')}
                   </label>
                   <input
                     type="text"
                     value={suspendReason}
                     onChange={(e) => setSuspendReason(e.target.value)}
-                    placeholder={isEn ? 'Enter moderation reason...' : 'Nhập lý do khóa gian hàng...'}
+                    placeholder={t('admCommExt.smSuspendReasonPlaceholder')}
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background text-xs text-foreground"
                   />
                 </div>
@@ -3543,7 +3534,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                 onClick={() => setPendingSuspendTarget(null)}
                 className="px-4 py-2 rounded-xl border border-border text-xs font-semibold hover:bg-muted"
               >
-                {isEn ? 'Cancel' : 'Hủy'}
+                {t('admCommExt.commonCancel')}
               </button>
               <button
                 type="button"
@@ -3557,12 +3548,8 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
               >
                 {submittingSuspend && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 {pendingSuspendTarget.isSuspending
-                  ? isEn
-                    ? 'Confirm Suspend'
-                    : 'Xác Nhận Khóa'
-                  : isEn
-                  ? 'Confirm Unsuspend'
-                  : 'Xác Nhận Mở Khóa'}
+                  ? t('admCommExt.smConfirmSuspendBtn')
+                  : t('admCommExt.smConfirmUnsuspendBtn')}
               </button>
             </div>
           </div>

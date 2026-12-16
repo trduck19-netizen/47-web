@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag, pickBilingualRecordField } from '../../i18n/storefrontMultilangText';
 import { FormModal } from '../components/ui/FormModal';
 import {
   fetchAdminDigitalAuditLogs,
@@ -34,7 +35,6 @@ type AdminSubTab = 'flags' | 'catalog' | 'audit';
 
 export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ onShowToast }) => {
   const { t, language } = useLanguage();
-  const isEn = language === 'en';
 
   const [subTab, setSubTab] = useState<AdminSubTab>('flags');
   const [loading, setLoading] = useState(true);
@@ -128,7 +128,7 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
     if (!iso) return t('digitalFeatures.admin.neverUpdated');
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleString(isEn ? 'en-US' : 'vi-VN', {
+    return d.toLocaleString(getStorefrontLocaleTag(language), {
       hour12: false,
       month: '2-digit',
       day: '2-digit',
@@ -155,7 +155,7 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
 
     if (res.ok && res.feature) {
       setFeatures((prev) => prev.map((f) => (f.key === item.key ? res.feature! : f)));
-      const label = isEn ? res.feature.name_en : res.feature.name_vi;
+      const label = pickBilingualRecordField(language, res.feature.name_vi, res.feature.name_en);
       onShowToast(
         t('digitalFeatures.admin.pageTitle'),
         t(nextEnabled ? 'digitalFeatures.admin.toggleSuccessOn' : 'digitalFeatures.admin.toggleSuccessOff', {
@@ -418,8 +418,8 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
             </thead>
             <tbody className="divide-y divide-border/60 text-xs">
               {features.map((item) => {
-                const displayName = isEn ? item.name_en : item.name_vi;
-                const displayDesc = isEn ? item.desc_en : item.desc_vi;
+                const displayName = pickBilingualRecordField(language, item.name_vi, item.name_en);
+                const displayDesc = pickBilingualRecordField(language, item.desc_vi, item.desc_en);
                 const isBusy = busyKey === item.key;
                 return (
                   <tr key={item.key} className="hover:bg-muted/30 transition-colors">
@@ -584,8 +584,8 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
                   {catalogItems.map((c) => (
                     <tr key={c.id} className="hover:bg-muted/30">
                       <td className="px-3 py-2">
-                        <div className="font-semibold text-foreground truncate" title={isEn ? c.title_en : c.title_vi}>
-                          {isEn ? c.title_en : c.title_vi}
+                        <div className="font-semibold text-foreground truncate" title={pickBilingualRecordField(language, c.title_vi, c.title_en)}>
+                          {pickBilingualRecordField(language, c.title_vi, c.title_en)}
                         </div>
                         <div className="text-[10px] font-mono text-muted-foreground truncate">{c.id}</div>
                       </td>
@@ -634,8 +634,8 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
                           {lnk.seller_name || lnk.seller_id} ({lnk.variant_key})
                         </div>
                       </td>
-                      <td className="px-2 py-2 truncate text-[11px] text-foreground" title={isEn ? lnk.catalog_title_en : lnk.catalog_title_vi}>
-                        {isEn ? lnk.catalog_title_en : lnk.catalog_title_vi}
+                      <td className="px-2 py-2 truncate text-[11px] text-foreground" title={pickBilingualRecordField(language, lnk.catalog_title_vi, lnk.catalog_title_en)}>
+                        {pickBilingualRecordField(language, lnk.catalog_title_vi, lnk.catalog_title_en)}
                       </td>
                       <td className="px-2 py-2 truncate text-[10px]">
                         {Number(lnk.is_reseller_mirror) === 1
@@ -717,11 +717,11 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
         title={
           detailTarget
             ? t('digitalFeatures.admin.detailModalTitle', {
-                name: isEn ? detailTarget.name_en : detailTarget.name_vi,
+                name: pickBilingualRecordField(language, detailTarget.name_vi, detailTarget.name_en),
               })
             : ''
         }
-        subtitle={detailTarget ? (isEn ? detailTarget.desc_en : detailTarget.desc_vi) : undefined}
+        subtitle={detailTarget ? pickBilingualRecordField(language, detailTarget.desc_vi, detailTarget.desc_en) : undefined}
         maxWidth="md"
         footer={
           detailTarget && (
@@ -759,7 +759,7 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
                   {t('digitalFeatures.admin.versionBadge', { version: String(detailTarget.version) })}
                 </span>
               </div>
-              <div className="text-muted-foreground leading-relaxed">{isEn ? detailTarget.when_off_en : detailTarget.when_off_vi}</div>
+              <div className="text-muted-foreground leading-relaxed">{pickBilingualRecordField(language, detailTarget.when_off_vi, detailTarget.when_off_en)}</div>
             </div>
 
             {detailTarget.key === 'offer_compare' && (
@@ -960,7 +960,7 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
               <option value="">--</option>
               {catalogItems.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {isEn ? c.title_en : c.title_vi} ({c.edition}/{c.region})
+                  {pickBilingualRecordField(language, c.title_vi, c.title_en)} ({c.edition}/{c.region})
                 </option>
               ))}
             </select>

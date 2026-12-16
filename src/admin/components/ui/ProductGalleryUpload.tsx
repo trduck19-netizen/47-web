@@ -1,7 +1,6 @@
 import React, { useState, useRef } from 'react';
 import {
   Upload,
-  Link as LinkIcon,
   Trash2,
   Star,
   Plus,
@@ -13,6 +12,7 @@ import {
 } from 'lucide-react';
 import { compressImage } from '../../../utils/imageCompressor';
 import { useModalEscape } from '../../../hooks/useModalEscape';
+import { useLanguage } from '../../../context/LanguageContext';
 
 interface ProductGalleryUploadProps {
   label?: string;
@@ -22,11 +22,14 @@ interface ProductGalleryUploadProps {
 }
 
 export const ProductGalleryUpload: React.FC<ProductGalleryUploadProps> = ({
-  label = 'Album Ảnh Sản Phẩm (Nhiều Ảnh)',
+  label,
   images,
   onChange,
-  helperText = 'Ảnh đầu tiên sẽ tự động làm ảnh bìa chính. Khách hàng trên web có thể lướt xem toàn bộ album ảnh này.',
+  helperText,
 }) => {
+  const { t } = useLanguage();
+  const resolvedLabel = label || t('admShellExt.galleryDefaultLabel');
+  const resolvedHelper = helperText === undefined ? t('admShellExt.galleryDefaultHelper') : helperText;
   const [urlInput, setUrlInput] = useState('');
   const [isCompressing, setIsCompressing] = useState(false);
   const [compressStatus, setCompressStatus] = useState<string | null>(null);
@@ -42,12 +45,18 @@ export const ProductGalleryUpload: React.FC<ProductGalleryUploadProps> = ({
 
     try {
       setIsCompressing(true);
-      setCompressStatus(`Đang nén ${files.length} ảnh...`);
+      setCompressStatus(t('admShellExt.galleryCompressingMany', { count: files.length }));
 
       const newUrls: string[] = [];
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        setCompressStatus(`Đang nén ảnh ${i + 1}/${files.length} (${file.name})...`);
+        setCompressStatus(
+          t('admShellExt.galleryCompressingItem', {
+            current: i + 1,
+            total: files.length,
+            name: file.name,
+          })
+        );
         const result = await compressImage(file, {
           maxWidth: 1000,
           maxHeight: 1000,
@@ -63,7 +72,7 @@ export const ProductGalleryUpload: React.FC<ProductGalleryUploadProps> = ({
       }
     } catch (err) {
       console.error('[ProductGalleryUpload] Error compressing images:', err);
-      alert('Có lỗi khi nén ảnh. Vui lòng thử lại với ảnh khác.');
+      alert(t('admShellExt.galleryCompressError'));
     } finally {
       setIsCompressing(false);
       setCompressStatus(null);
@@ -116,10 +125,10 @@ export const ProductGalleryUpload: React.FC<ProductGalleryUploadProps> = ({
         <div className="flex items-center gap-2">
           <ImageIcon className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
           <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-            {label}
+            {resolvedLabel}
           </label>
           <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-bold border border-indigo-200 dark:border-indigo-800/60">
-            {images.length} ảnh
+            {t('admShellExt.galleryImageCount', { count: images.length })}
           </span>
         </div>
 
@@ -133,7 +142,7 @@ export const ProductGalleryUpload: React.FC<ProductGalleryUploadProps> = ({
                 : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
-            📁 Tải từ máy
+            {t('admShellExt.imgUploadTabFile')}
           </button>
           <button
             type="button"
@@ -144,7 +153,7 @@ export const ProductGalleryUpload: React.FC<ProductGalleryUploadProps> = ({
                 : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
-            🔗 Dán link URL
+            {t('admShellExt.galleryTabUrl')}
           </button>
         </div>
       </div>
@@ -171,10 +180,10 @@ export const ProductGalleryUpload: React.FC<ProductGalleryUploadProps> = ({
             </div>
             <div className="text-left">
               <span className="text-xs font-bold text-slate-800 dark:text-slate-100 block">
-                {isCompressing ? `⏳ ${compressStatus}` : 'Bấm vào đây để chọn ảnh từ máy tính (Có thể chọn nhiều ảnh)'}
+                {isCompressing ? `⏳ ${compressStatus}` : t('admShellExt.galleryClickToSelect')}
               </span>
               <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
-                Hệ thống tự động nén tối ưu &lt; 40KB để trang khách tải siêu nhanh.
+                {t('admShellExt.galleryAutoCompressHint')}
               </span>
             </div>
           </div>
@@ -184,7 +193,7 @@ export const ProductGalleryUpload: React.FC<ProductGalleryUploadProps> = ({
           <div className="relative flex-1">
             <input
               type="url"
-              placeholder="Dán link ảnh trực tiếp (VD: https://images.unsplash.com/...)"
+              placeholder={t('admShellExt.galleryUrlPlaceholder')}
               value={urlInput}
               onChange={(e) => setUrlInput(e.target.value)}
               className="w-full text-xs font-mono rounded-xl border border-slate-200 bg-white p-2.5 pr-8 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -205,7 +214,7 @@ export const ProductGalleryUpload: React.FC<ProductGalleryUploadProps> = ({
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold transition-all cursor-pointer shadow-xs"
           >
             <Plus className="w-4 h-4" />
-            <span>Thêm</span>
+            <span>{t('admShellExt.addBtn')}</span>
           </button>
         </form>
       )}
@@ -229,7 +238,7 @@ export const ProductGalleryUpload: React.FC<ProductGalleryUploadProps> = ({
                   {/* Thumbnail Image */}
                   <img
                     src={imgUrl}
-                    alt={`Product image ${idx + 1}`}
+                    alt={t('admShellExt.galleryImgAlt', { index: idx + 1 })}
                     className="w-full h-full object-cover"
                     onError={(e) => {
                       (e.target as HTMLImageElement).src = '/package-placeholder.svg';
@@ -241,7 +250,7 @@ export const ProductGalleryUpload: React.FC<ProductGalleryUploadProps> = ({
                     <div className="absolute top-1.5 left-1.5 z-10">
                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-600/95 text-white text-[10px] font-bold shadow-md backdrop-blur-xs">
                         <Star className="w-3 h-3 fill-yellow-300 text-yellow-300" />
-                        Ảnh bìa
+                        {t('admShellExt.galleryCoverBadge')}
                       </span>
                     </div>
                   )}
@@ -260,7 +269,7 @@ export const ProductGalleryUpload: React.FC<ProductGalleryUploadProps> = ({
                     type="button"
                     onClick={() => handleRemove(idx)}
                     className="absolute top-1.5 right-1.5 z-10 p-1 rounded-md bg-rose-600/90 hover:bg-rose-700 text-white shadow-md transition-all cursor-pointer opacity-90 hover:opacity-100"
-                    title="Xóa ảnh này"
+                    title={t('admShellExt.galleryDeleteImg')}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -274,7 +283,7 @@ export const ProductGalleryUpload: React.FC<ProductGalleryUploadProps> = ({
                       className="w-full py-1 rounded bg-white/20 hover:bg-white/30 text-white text-[10px] font-bold flex items-center justify-center gap-1 backdrop-blur-xs transition-colors cursor-pointer"
                     >
                       <Maximize2 className="w-3 h-3" />
-                      <span>Xem lớn</span>
+                      <span>{t('admShellExt.galleryViewFull')}</span>
                     </button>
 
                     {/* Action buttons row */}
@@ -284,7 +293,7 @@ export const ProductGalleryUpload: React.FC<ProductGalleryUploadProps> = ({
                           type="button"
                           onClick={() => handleMove(idx, 'left')}
                           className="p-1 rounded bg-white/20 hover:bg-white/30 text-white cursor-pointer"
-                          title="Di chuyển sang trái"
+                          title={t('admShellExt.galleryMoveLeft')}
                         >
                           <ArrowLeft className="w-3 h-3" />
                         </button>
@@ -295,10 +304,10 @@ export const ProductGalleryUpload: React.FC<ProductGalleryUploadProps> = ({
                           type="button"
                           onClick={() => handleSetAsCover(idx)}
                           className="flex-1 py-1 px-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold flex items-center justify-center gap-1 shadow-xs cursor-pointer truncate"
-                          title="Đặt làm ảnh bìa chính (hiển thị đầu tiên)"
+                          title={t('admShellExt.gallerySetCoverTitle')}
                         >
                           <Star className="w-3 h-3 fill-yellow-300 text-yellow-300" />
-                          <span>Làm bìa</span>
+                          <span>{t('admShellExt.gallerySetCoverBtn')}</span>
                         </button>
                       )}
 
@@ -307,7 +316,7 @@ export const ProductGalleryUpload: React.FC<ProductGalleryUploadProps> = ({
                           type="button"
                           onClick={() => handleMove(idx, 'right')}
                           className="p-1 rounded bg-white/20 hover:bg-white/30 text-white cursor-pointer ml-auto"
-                          title="Di chuyển sang phải"
+                          title={t('admShellExt.galleryMoveRight')}
                         >
                           <ArrowRight className="w-3 h-3" />
                         </button>
@@ -318,27 +327,27 @@ export const ProductGalleryUpload: React.FC<ProductGalleryUploadProps> = ({
               );
             })}
 
-            {/* Quick "+ Thêm ảnh" slot */}
+            {/* Quick "+ Add image" slot */}
             <div
               onClick={() => fileInputRef.current?.click()}
               className="rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-500 dark:hover:border-indigo-400 aspect-square flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer transition-colors bg-slate-50/50 dark:bg-slate-800/20"
-              title="Chọn thêm ảnh từ máy tính"
+              title={t('admShellExt.galleryAddMoreTitle')}
             >
               <Plus className="w-5 h-5" />
-              <span className="text-[11px] font-bold">Thêm ảnh</span>
+              <span className="text-[11px] font-bold">{t('admShellExt.galleryAddMoreBtn')}</span>
             </div>
           </div>
         </div>
       ) : (
         <div className="p-3 text-center rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/80 text-xs text-slate-400">
-          Chưa có ảnh nào trong album. Hãy tải ảnh từ máy tính hoặc dán link ảnh bên trên.
+          {t('admShellExt.galleryEmptyNote')}
         </div>
       )}
 
       {/* Helper text */}
-      {helperText && (
+      {resolvedHelper && (
         <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          💡 {helperText}
+          💡 {resolvedHelper}
         </p>
       )}
 

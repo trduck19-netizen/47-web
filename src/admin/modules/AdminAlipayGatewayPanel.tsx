@@ -25,7 +25,7 @@ export const AdminAlipayGatewayPanel: React.FC<AdminAlipayGatewayPanelProps> = (
   getAdminHeaders,
   onShowToast,
 }) => {
-  const { t, language } = useLanguage();
+  const { t, language, formatCurrency, formatNumber } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [savingPolicy, setSavingPolicy] = useState(false);
   const [lockingId, setLockingId] = useState<string | null>(null);
@@ -185,7 +185,7 @@ export const AdminAlipayGatewayPanel: React.FC<AdminAlipayGatewayPanelProps> = (
             <span className="truncate">{t('adminSellerAlipay.kpiVolume')}</span>
           </div>
           <div className="mt-1 text-2xl font-black tabular-nums text-emerald-600 dark:text-emerald-400 truncate">
-            {loading && !kpi ? '…' : `${Number(kpi?.total_alipay_volume_vnd || 0).toLocaleString()}đ`}
+            {loading && !kpi ? '…' : formatCurrency(Number(kpi?.total_alipay_volume_vnd || 0))}
           </div>
           <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
             {t('adminSellerAlipay.kpiOrders', { count: Number(kpi?.total_alipay_orders || 0) })}
@@ -198,11 +198,11 @@ export const AdminAlipayGatewayPanel: React.FC<AdminAlipayGatewayPanelProps> = (
             <span className="truncate">{t('adminSellerAlipay.kpiFxRate')}</span>
           </div>
           <div className="mt-1 text-2xl font-black tabular-nums text-slate-900 dark:text-white">
-            {Number(vndPerCny || 3550).toLocaleString()}đ
+            {formatCurrency(Number(vndPerCny || 3550))}
           </div>
           <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
             {t('adminSellerAlipay.kpiFxHint', {
-              usd: Number(vndPerUsd || 25500).toLocaleString(),
+              usd: formatNumber(Number(vndPerUsd || 25500)),
               spread: fxSpreadPct,
               fee: feePct,
             })}
@@ -402,7 +402,7 @@ export const AdminAlipayGatewayPanel: React.FC<AdminAlipayGatewayPanelProps> = (
                       </td>
                       <td className="py-2.5 px-2 align-top text-right font-mono">
                         <div className="font-bold text-emerald-600 dark:text-emerald-400 truncate">
-                          {Number(row.total_volume_vnd || 0).toLocaleString()}đ
+                          {formatCurrency(Number(row.total_volume_vnd || 0))}
                         </div>
                         <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
                           {t('adminSellerAlipay.rowOrders', { count: Number(row.total_orders || 0) })}
@@ -461,7 +461,7 @@ export const AdminAlipayGatewayPanel: React.FC<AdminAlipayGatewayPanelProps> = (
                   <div className="text-[11px] text-slate-600 dark:text-slate-400 flex justify-between">
                     <span>{row.provider_mode || 'STRIPE_ALIPAY'} ({row.settlement_currency || 'CNY'})</span>
                     <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                      {Number(row.total_volume_vnd || 0).toLocaleString()}đ
+                      {formatCurrency(Number(row.total_volume_vnd || 0))}
                     </span>
                   </div>
                 </div>
@@ -518,7 +518,7 @@ export const AdminAlipayGatewayPanel: React.FC<AdminAlipayGatewayPanelProps> = (
                       </td>
                       <td className="py-2.5 px-2 align-top text-right font-mono">
                         <div className="font-bold text-emerald-600 dark:text-emerald-400 truncate">
-                          +{Number(tx.amount_vnd || 0).toLocaleString()}đ
+                          +{formatCurrency(Number(tx.amount_vnd || 0))}
                         </div>
                         <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
                           {(tx.paid_minor_units ?? tx.paid_minor) ? `${sym}${(Number(tx.paid_minor_units ?? tx.paid_minor) / 100).toFixed(2)} ${curr}` : (tx.amount_foreign ? `${sym}${tx.amount_foreign}` : '—')}
@@ -558,7 +558,7 @@ export const AdminAlipayGatewayPanel: React.FC<AdminAlipayGatewayPanelProps> = (
                 <div className="flex justify-between gap-2">
                   <span className="font-bold truncate">{tx.seller_name || tx.shop_id}</span>
                   <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
-                    +{Number(tx.amount_vnd || 0).toLocaleString()}đ
+                    +{formatCurrency(Number(tx.amount_vnd || 0))}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">

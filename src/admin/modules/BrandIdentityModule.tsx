@@ -27,6 +27,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { pickBilingualRecordField } from '../../i18n/storefrontMultilangText';
 import { useBrand } from '../../context/BrandContext';
 import {
   DEFAULT_BRAND_IDENTITY,
@@ -73,9 +74,8 @@ function getAdminAuthHeaders(): Record<string, string> {
 }
 
 export const BrandIdentityModule: React.FC<BrandIdentityModuleProps> = ({ onShowToast }) => {
-  const { t, language } = useLanguage();
+  const { t, language, formatNumber } = useLanguage();
   const { brand, updateBrandLocal } = useBrand();
-  const isEn = language === 'en';
 
   const [form, setForm] = useState<BrandIdentityConfig>(() => ({ ...brand }));
   const [autoDerive, setAutoDerive] = useState<boolean>(true);
@@ -240,9 +240,11 @@ export const BrandIdentityModule: React.FC<BrandIdentityModuleProps> = ({ onShow
   const previewAdmin = form.adminPortalName.trim() || `${previewBrand} Admin`;
   const previewAi = form.aiBrandName.trim() || `${extractPrimaryBrandWord(previewShort)} AI`;
   const previewUnit = form.coreUnitName.trim() || 'Core';
-  const previewTagline = isEn
-    ? form.taglineEn.trim() || DEFAULT_BRAND_IDENTITY.taglineEn
-    : form.taglineVi.trim() || DEFAULT_BRAND_IDENTITY.taglineVi;
+  const previewTagline = pickBilingualRecordField(
+    language,
+    form.taglineVi.trim() || DEFAULT_BRAND_IDENTITY.taglineVi,
+    form.taglineEn.trim() || DEFAULT_BRAND_IDENTITY.taglineEn
+  );
   const previewCopyright = form.copyrightHolder.trim() || previewBrand;
 
   const coverageRows = useMemo(
@@ -254,9 +256,10 @@ export const BrandIdentityModule: React.FC<BrandIdentityModuleProps> = ({ onShow
       },
       {
         channel: t('brandIdentity.channelWallet'),
-        preview: isEn
-          ? `50,000 ${previewUnit} (1 ${previewUnit} = 1 VND)`
-          : `50.000 ${previewUnit} (1 ${previewUnit} = 1 VNĐ)`,
+        preview: t('admApiExt.brandWalletCoveragePreview', {
+          amount: formatNumber(50000),
+          unit: previewUnit,
+        }),
         scope: t('brandIdentity.channelWalletScope'),
       },
       {
@@ -290,7 +293,7 @@ export const BrandIdentityModule: React.FC<BrandIdentityModuleProps> = ({ onShow
         scope: t('brandIdentity.channelLegalScope'),
       },
     ],
-    [t, previewBrand, form.brandBadge, form.legalEntityName, form.taxCode, previewShort, previewUnit, previewSeller, previewAdmin, previewAi]
+    [t, formatNumber, previewBrand, form.brandBadge, form.legalEntityName, form.taxCode, previewShort, previewUnit, previewSeller, previewAdmin, previewAi]
   );
 
   const moitFilingText = useMemo(() => formatMoitFilingCopyText(form), [form]);

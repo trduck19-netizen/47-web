@@ -16,12 +16,14 @@ import {
 } from 'lucide-react';
 import { Step2VerificationModal } from './ui/Step2VerificationModal';
 import { adminDataService } from '../services/adminDataService';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface TemporaryAuditTokenManagerProps {
   onShowToast?: (title: string, message: string, type?: 'success' | 'error' | 'warning' | 'info') => void;
 }
 
 export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProps> = ({ onShowToast }) => {
+  const { t } = useLanguage();
   const [tokenData, setTokenData] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedHours, setSelectedHours] = useState<number>(2);
@@ -80,14 +82,14 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
 
   // Format remaining time
   const formatRemainingTime = (totalSeconds: number) => {
-    if (totalSeconds <= 0) return 'Đã hết hạn';
+    if (totalSeconds <= 0) return t('admGrowthExt.tatExpired');
     const hours = Math.floor(totalSeconds / 3600);
     const mins = Math.floor((totalSeconds % 3600) / 60);
     const secs = totalSeconds % 60;
     if (hours > 0) {
-      return `${hours} giờ ${mins} phút ${secs}s`;
+      return t('admGrowthExt.tatTimeHours', { hours, mins, secs });
     }
-    return `${mins} phút ${secs}s`;
+    return t('admGrowthExt.tatTimeMins', { mins, secs });
   };
 
   // Copy to clipboard
@@ -100,7 +102,11 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
         setIsCopied(false);
         setCopiedType(null);
       }, 2500);
-      onShowToast?.('Đã sao chép', `Đã chép ${type === 'token' ? 'Mã Token' : 'Lệnh curl'} vào clipboard.`, 'success');
+      onShowToast?.(
+        t('admGrowthExt.tatCopiedTitle'),
+        type === 'token' ? t('admGrowthExt.tatCopiedTokenMsg') : t('admGrowthExt.tatCopiedCurlMsg'),
+        'success'
+      );
     }
   };
 
@@ -108,17 +114,17 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
   const handleRequestGenerate = () => {
     setStep2Action({
       type: 'GENERATE',
-      title: 'Xác Minh Bước 2: Cấp Quyền & Tạo Khóa Kiểm Toán',
-      actionTitle: `Cấp Khóa Kiểm Toán Tạm Thời (Thời Hạn ${selectedHours} Giờ)`,
+      title: t('admGrowthExt.tatGenStep2Title'),
+      actionTitle: t('admGrowthExt.tatGenStep2Action', { hours: selectedHours }),
       details: (
         <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
-          <p>• Khóa này cho phép AI/Auditor bên ngoài (như Pine AI) đọc dữ liệu hệ thống trong <strong>{selectedHours} giờ</strong>.</p>
-          <p>• Quyền hạn: <strong>CHỈ ĐỌC (Read-Only 100%)</strong> cho Snapshot kho hàng, Database D1 và Module Marketing.</p>
-          <p>• Nghiêm cấm mọi thao tác ghi/sửa dữ liệu. Hết thời gian, hệ thống tự động khóa.</p>
-          <p className="font-bold text-amber-600 dark:text-amber-400 pt-1">Vui lòng nhập mã bảo mật bước 2 để hoàn tất cấp quyền.</p>
+          <p>{t('admGrowthExt.tatGenDetail1Prefix')} <strong>{t('admGrowthExt.tatHoursUnit', { hours: selectedHours })}</strong>.</p>
+          <p>{t('admGrowthExt.tatGenDetail2Prefix')} <strong>{t('admGrowthExt.tatReadOnlyBold')}</strong> {t('admGrowthExt.tatGenDetail2Suffix')}</p>
+          <p>{t('admGrowthExt.tatGenDetail3')}</p>
+          <p className="font-bold text-amber-600 dark:text-amber-400 pt-1">{t('admGrowthExt.tatGenDetail4')}</p>
         </div>
       ),
-      confirmText: `Xác Nhận & Cấp Khóa (${selectedHours}h)`,
+      confirmText: t('admGrowthExt.tatGenConfirmBtn', { hours: selectedHours }),
       variant: 'warning',
     });
   };
@@ -127,16 +133,16 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
   const handleRequestRevoke = () => {
     setStep2Action({
       type: 'REVOKE',
-      title: 'Xác Minh Bước 2: Thu Hồi & Vô Hiệu Hóa Khóa',
-      actionTitle: 'CẢNH BÁO: Vô hiệu hóa quyền truy cập của bên ngoài ngay lập tức',
+      title: t('admGrowthExt.tatRevokeStep2Title'),
+      actionTitle: t('admGrowthExt.tatRevokeStep2Action'),
       details: (
         <div className="space-y-1.5 text-xs text-rose-600 dark:text-rose-400">
-          <p>• Khóa kiểm toán hiện tại sẽ bị hủy hiệu lực ngay lập tức.</p>
-          <p>• Mọi yêu cầu tiếp theo từ AI/Auditor sẽ bị máy chủ Cloudflare từ chối với mã lỗi <strong>401 Unauthorized</strong>.</p>
-          <p className="font-bold underline pt-1">Hành động này có hiệu lực tức thì trên toàn cầu.</p>
+          <p>{t('admGrowthExt.tatRevokeDetail1')}</p>
+          <p>{t('admGrowthExt.tatRevokeDetail2Prefix')} <strong>401 Unauthorized</strong>.</p>
+          <p className="font-bold underline pt-1">{t('admGrowthExt.tatRevokeDetail3')}</p>
         </div>
       ),
-      confirmText: 'Xác Nhận & Thu Hồi Ngay',
+      confirmText: t('admGrowthExt.tatRevokeConfirmBtn'),
       variant: 'danger',
     });
   };
@@ -152,12 +158,12 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
       if (res && res.success && res.tokenData) {
         setTokenData(res.tokenData);
         onShowToast?.(
-          'Tạo Khóa Thành Công',
-          `Xác thực bước 2 thành công! Khóa kiểm toán mới có hiệu lực trong ${selectedHours} giờ.`,
+          t('admGrowthExt.tatGenSuccessTitle'),
+          t('admGrowthExt.tatGenSuccessDesc', { hours: selectedHours }),
           'success'
         );
       } else {
-        onShowToast?.('Thất Bại', res?.error || 'Không thể tạo khóa kiểm toán', 'error');
+        onShowToast?.(t('admGrowthExt.tatFailTitle'), res?.error || t('admGrowthExt.tatGenFailDesc'), 'error');
       }
     } else if (step2Action.type === 'REVOKE') {
       setIsLoading(true);
@@ -165,9 +171,9 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
       setIsLoading(false);
       if (res && res.success) {
         setTokenData((prev: any) => (prev ? { ...prev, isRevoked: true, remainingSeconds: 0 } : null));
-        onShowToast?.('Đã Thu Hồi', 'Xác thực bước 2 thành công! Đã vô hiệu hóa khóa kiểm toán.', 'success');
+        onShowToast?.(t('admGrowthExt.tatRevokeSuccessTitle'), t('admGrowthExt.tatRevokeSuccessDesc'), 'success');
       } else {
-        onShowToast?.('Thất Bại', res?.error || 'Không thể thu hồi khóa', 'error');
+        onShowToast?.(t('admGrowthExt.tatFailTitle'), res?.error || t('admGrowthExt.tatRevokeFailDesc'), 'error');
       }
     }
 
@@ -189,15 +195,15 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-heading font-bold text-base text-foreground">
-                  Khóa Kiểm Toán Tạm Thời (2FA Security)
+                  {t('admGrowthExt.tatHeaderTitle')}
                 </h3>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center gap-1">
                   <Lock className="w-2.5 h-2.5" />
-                  Xác Thực Bước 2
+                  {t('admGrowthExt.tat2faBadge')}
                 </span>
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Cấp quyền CHỈ ĐỌC có thời hạn (1h - 24h) cho Pine AI hoặc chuyên gia bên ngoài soi dữ liệu kho và Marketing. Tự động hết hạn, không lo rò rỉ.
+                {t('admGrowthExt.tatHeaderSubtitle')}
               </p>
             </div>
           </div>
@@ -208,7 +214,7 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
               onClick={loadTokenStatus}
               disabled={isLoading}
               className="p-2 rounded-xl border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-              title="Làm mới trạng thái khóa"
+              title={t('admGrowthExt.tatRefreshTitle')}
             >
               <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
             </button>
@@ -225,28 +231,28 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
                   <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
                 </span>
                 <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
-                  Khóa Đang Hoạt Động (Chỉ Đọc)
+                  {t('admGrowthExt.tatActiveStatus')}
                 </span>
               </div>
 
               {/* Countdown Badge */}
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-card/80 border border-border text-xs font-mono font-bold text-purple-300">
                 <Clock className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-                <span>Còn lại: {formatRemainingTime(tokenData.remainingSeconds)}</span>
+                <span>{t('admGrowthExt.tatRemainingLabel', { time: formatRemainingTime(tokenData.remainingSeconds) })}</span>
               </div>
             </div>
 
             {/* Token String Display */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-muted-foreground flex items-center justify-between">
-                <span>Mã Token Bearer (Gửi cho Pine AI):</span>
+                <span>{t('admGrowthExt.tatTokenLabel')}</span>
                 <button
                   type="button"
                   onClick={() => setShowFullToken(!showFullToken)}
                   className="text-[11px] text-primary hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   {showFullToken ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                  <span>{showFullToken ? 'Ẩn bớt' : 'Hiện đầy đủ'}</span>
+                  <span>{showFullToken ? t('admGrowthExt.tatHideToken') : t('admGrowthExt.tatShowToken')}</span>
                 </button>
               </label>
 
@@ -258,16 +264,16 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
                   type="button"
                   onClick={() => handleCopy(tokenData.token, 'token')}
                   className="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 shadow-sm"
-                  title="Sao chép mã Token"
+                  title={t('admGrowthExt.tatCopyTokenTitle')}
                 >
                   {isCopied && copiedType === 'token' ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{isCopied && copiedType === 'token' ? 'Đã chép' : 'Chép Token'}</span>
+                  <span>{isCopied && copiedType === 'token' ? t('admGrowthExt.tatCopiedShort') : t('admGrowthExt.tatCopyTokenBtn')}</span>
                 </button>
               </div>
 
               <div className="flex flex-wrap items-center justify-between text-[11px] text-muted-foreground pt-1">
-                <span>Hết hạn lúc: <strong className="text-foreground">{tokenData.expiresAtVn}</strong></span>
-                <span className="text-emerald-400">🛡️ Tự động hủy, an toàn tuyệt đối</span>
+                <span>{t('admGrowthExt.tatExpiresAtLabel')} <strong className="text-foreground">{tokenData.expiresAtVn}</strong></span>
+                <span className="text-emerald-400">{t('admGrowthExt.tatAutoExpireBadge')}</span>
               </div>
             </div>
 
@@ -277,14 +283,14 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
                 type="button"
                 onClick={handleRequestRevoke}
                 className="px-3 py-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                title="Hủy hiệu lực khóa ngay lập tức (Cần xác thực bước 2)"
+                title={t('admGrowthExt.tatRevokeTitle')}
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>Thu Hồi & Vô Hiệu Hóa Ngay (2FA)</span>
+                <span>{t('admGrowthExt.tatRevokeBtn')}</span>
               </button>
 
               <div className="text-[11px] text-muted-foreground italic">
-                * Mọi thao tác đổi thời hạn hoặc thu hồi đều yêu cầu mã xác minh bước 2.
+                {t('admGrowthExt.tatStep2Note')}
               </div>
             </div>
           </div>
@@ -295,13 +301,13 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
             </div>
             <p className="text-xs font-semibold text-foreground">
               {tokenData?.isRevoked
-                ? 'Khóa kiểm toán trước đó đã bị thu hồi / vô hiệu hóa'
+                ? t('admGrowthExt.tatStatusRevoked')
                 : tokenData?.isExpired
-                ? 'Khóa kiểm toán trước đó đã hết thời hạn sử dụng'
-                : 'Chưa có Khóa Kiểm Toán Tạm Thời nào đang hoạt động'}
+                ? t('admGrowthExt.tatStatusExpired')
+                : t('admGrowthExt.tatStatusNone')}
             </p>
             <p className="text-[11px] text-muted-foreground max-w-md mx-auto">
-              Khi cần nhờ Pine AI hoặc chuyên gia ngoài soi dữ liệu đối soát, hãy chọn thời hạn bên dưới và bấm cấp khóa.
+              {t('admGrowthExt.tatEmptyHint')}
             </p>
           </div>
         )}
@@ -311,34 +317,28 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-purple-400" />
             <span className="text-xs font-bold text-foreground">
-              {isActive ? 'Đổi Khóa Mới Hoặc Thay Đổi Thời Hạn' : 'Tạo Khóa Kiểm Toán Tạm Thời Mới'}
+              {isActive ? t('admGrowthExt.tatFormTitleRotate') : t('admGrowthExt.tatFormTitleCreate')}
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
             <div className="space-y-1">
               <label className="text-xs font-semibold text-muted-foreground">
-                Chọn Thời Hạn Hiệu Lực:
+                {t('admGrowthExt.tatSelectDurationLabel')}
               </label>
               <div className="grid grid-cols-5 gap-1.5">
-                {[
-                  { hours: 1, label: '1 Giờ' },
-                  { hours: 2, label: '2 Giờ' },
-                  { hours: 4, label: '4 Giờ' },
-                  { hours: 12, label: '12 Giờ' },
-                  { hours: 24, label: '24 Giờ' },
-                ].map((item) => (
+                {[1, 2, 4, 12, 24].map((hours) => (
                   <button
-                    key={item.hours}
+                    key={hours}
                     type="button"
-                    onClick={() => setSelectedHours(item.hours)}
+                    onClick={() => setSelectedHours(hours)}
                     className={`py-1.5 px-2 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer border ${
-                      selectedHours === item.hours
+                      selectedHours === hours
                         ? 'bg-purple-600 border-purple-500 text-white shadow-sm'
                         : 'bg-muted/60 border-border text-muted-foreground hover:bg-muted hover:text-foreground'
                     }`}
                   >
-                    {item.label}
+                    {t('admGrowthExt.tatDurationHours', { hours })}
                   </button>
                 ))}
               </div>
@@ -352,7 +352,7 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
                 className="w-full py-2 px-4 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer active:scale-[0.98]"
               >
                 <Lock className="w-3.5 h-3.5" />
-                <span>{isActive ? `Đổi Khóa (${selectedHours}h) - Cần Bước 2` : `Tạo Khóa (${selectedHours}h) - Cần Bước 2`}</span>
+                <span>{isActive ? t('admGrowthExt.tatRotateBtn', { hours: selectedHours }) : t('admGrowthExt.tatCreateBtn', { hours: selectedHours })}</span>
               </button>
             </div>
           </div>
@@ -364,26 +364,26 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                 <Terminal className="w-3.5 h-3.5 text-cyan-400" />
-                Lệnh Mẫu Gửi Cho Pine AI / Chuyên Gia Ngoài:
+                {t('admGrowthExt.tatCurlTitle')}
               </span>
-              <span className="text-[11px] text-muted-foreground font-mono">Chỉ-đọc 100%</span>
+              <span className="text-[11px] text-muted-foreground font-mono">{t('admGrowthExt.tatReadOnlyTag')}</span>
             </div>
 
             <div className="space-y-2">
               {[
                 {
                   id: 'curl_snapshot',
-                  name: '1. Đọc Snapshot số ảo / kho thật:',
+                  name: t('admGrowthExt.tatCurl1Name'),
                   cmd: `curl -X GET "https://universal-mall-shop.pages.dev/api/crawler/marketing?action=get_metrics_snapshot" \\\n  -H "Authorization: Bearer ${tokenData.token}"`,
                 },
                 {
                   id: 'curl_sync',
-                  name: '2. Đọc Database State gốc trong D1:',
+                  name: t('admGrowthExt.tatCurl2Name'),
                   cmd: `curl -X GET "https://universal-mall-shop.pages.dev/api/sync" \\\n  -H "Authorization: Bearer ${tokenData.token}"`,
                 },
                 {
                   id: 'curl_counters',
-                  name: '3. Quét đối soát kho hàng (Dry-Run):',
+                  name: t('admGrowthExt.tatCurl3Name'),
                   cmd: `curl -X GET "https://universal-mall-shop.pages.dev/api/admin/audit-counters" \\\n  -H "Authorization: Bearer ${tokenData.token}"`,
                 },
               ].map((item) => (
@@ -396,7 +396,7 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
                       className="text-purple-400 hover:text-purple-300 flex items-center gap-1 cursor-pointer"
                     >
                       {isCopied && copiedType === item.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                      <span>{isCopied && copiedType === item.id ? 'Đã chép' : 'Chép lệnh'}</span>
+                      <span>{isCopied && copiedType === item.id ? t('admGrowthExt.tatCopiedShort') : t('admGrowthExt.tatCopyCmdBtn')}</span>
                     </button>
                   </div>
                   <pre className="text-[11px] whitespace-pre-wrap break-all text-emerald-300">

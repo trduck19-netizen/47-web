@@ -25,7 +25,7 @@ type StatusFilter = 'all' | 'pending' | 'active' | 'paused' | 'locked' | 'reject
 export const AdminSellerTelegramBotsModule: React.FC<AdminSellerTelegramBotsModuleProps> = ({
   onShowToast,
 }) => {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
 
   const [loading, setLoading] = useState<boolean>(true);
   const [savingPolicy, setSavingPolicy] = useState<boolean>(false);
@@ -306,7 +306,7 @@ export const AdminSellerTelegramBotsModule: React.FC<AdminSellerTelegramBotsModu
             {kpi.locked_bots} / {kpi.total_bot_orders}
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400">
-            {Math.round(kpi.total_bot_revenue_vnd).toLocaleString('vi-VN')}đ
+            {formatCurrency(Math.round(kpi.total_bot_revenue_vnd))}
           </div>
         </div>
       </div>
@@ -435,7 +435,7 @@ export const AdminSellerTelegramBotsModule: React.FC<AdminSellerTelegramBotsModu
                           {row.total_bot_orders} {t('adminSellerTelegramBots.ordersUnit')} · {row.customer_count} {t('adminSellerTelegramBots.usersUnit')}
                         </div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          {Math.round(row.total_bot_revenue_vnd).toLocaleString('vi-VN')}đ
+                          {formatCurrency(Math.round(row.total_bot_revenue_vnd))}
                         </div>
                       </td>
                       <td className="px-3 py-2.5">

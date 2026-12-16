@@ -18,6 +18,7 @@ import { StatusBadge } from './ui/StatusBadge';
 import { WalletTransaction } from '../types/adminTypes';
 import { formatCore, formatFullDateTime, formatTimeAgo, smartVietnameseMatch } from '../../utils/textUtils';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 
 interface RecentBalanceChangesWidgetProps {
   transactions?: WalletTransaction[];
@@ -47,14 +48,13 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
   showFilters = true,
   onViewAll,
   onAdjustWallet,
-  onRefresh,
   totalCount,
   latestLedgerAt,
 }) => {
-  const { language } = useLanguage();
-  const isEn = language === 'en';
-  const effectiveTitle = title || (isEn ? 'Recent Balance Changes' : 'Biến Động Số Dư Gần Nhất');
-  const effectiveSubtitle = subtitle || (isEn ? 'Real-time tracking of deposits, code purchases, and member wallet adjustments' : 'Theo dõi chi tiết dòng tiền nạp, mua code và điều chỉnh số dư thành viên thời gian thực');
+  const { language, t, formatNumber } = useLanguage();
+  const localeTag = getStorefrontLocaleTag(language);
+  const effectiveTitle = title || t('admShellExt.recentBalanceTitle');
+  const effectiveSubtitle = subtitle || t('admShellExt.recentBalanceSubtitle');
   const [activeFilter, setActiveFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -122,14 +122,14 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
     if (!raw) return '';
     const d = new Date(raw);
     if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleString(isEn ? 'en-US' : 'vi-VN', {
+    return d.toLocaleString(localeTag, {
       hour: '2-digit',
       minute: '2-digit',
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
     });
-  }, [latestLedgerAt, transactions, isEn]);
+  }, [latestLedgerAt, transactions, localeTag]);
 
   // Helper icon for transaction direction
   const getTransactionVisual = (tx: WalletTransaction) => {
@@ -192,7 +192,7 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
                 </h3>
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Live Feed
+                  {t('admShellExt.liveFeed')}
                 </span>
               </div>
               {!compact && (
@@ -212,7 +212,7 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 transition-all active:scale-95"
             >
               <PlusCircle className="h-3.5 w-3.5" />
-              <span>{isEn ? 'Adjust Wallet' : 'Điều Chỉnh Ví'}</span>
+              <span>{t('admShellExt.adjustWalletBtn')}</span>
             </button>
           )}
 
@@ -221,7 +221,7 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
               onClick={onViewAll}
               className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors ml-auto sm:ml-0"
             >
-              <span>{isEn ? 'View ledger' : 'Xem sổ cái'}</span>
+              <span>{t('admShellExt.viewLedgerBtn')}</span>
               <ExternalLink className="h-3.5 w-3.5" />
             </button>
           )}
@@ -235,7 +235,7 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
             <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
               <ArrowDownLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               <span className="text-[10px] sm:text-[11px] font-semibold">
-                {isEn ? 'Deposits / Inflow' : 'Tiền Nạp / Vào'}
+                {t('admShellExt.inflowLabel')}
               </span>
             </div>
             <p className="mt-1 font-mono text-sm sm:text-base font-extrabold text-emerald-600 dark:text-emerald-400 truncate">
@@ -247,7 +247,7 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
             <div className="flex items-center gap-1.5 text-rose-600 dark:text-rose-400">
               <ArrowUpRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               <span className="text-[10px] sm:text-[11px] font-semibold">
-                {isEn ? 'Deductions / Outflow' : 'Tiền Trừ / Chi'}
+                {t('admShellExt.outflowLabel')}
               </span>
             </div>
             <p className="mt-1 font-mono text-sm sm:text-base font-extrabold text-rose-600 dark:text-rose-400 truncate">
@@ -259,11 +259,11 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
             <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
               <Wallet className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               <span className="text-[10px] sm:text-[11px] font-semibold">
-                {isEn ? 'Total Events' : 'Lượt Biến Động'}
+                {t('admShellExt.totalEventsLabel')}
               </span>
             </div>
             <p className="mt-1 font-mono text-sm sm:text-base font-extrabold text-slate-800 dark:text-slate-200">
-              {stats.totalCount} {isEn ? 'transactions' : 'giao dịch'}
+              {t('admShellExt.transactionsCount', { count: formatNumber(stats.totalCount) })}
             </p>
           </div>
         </div>
@@ -275,11 +275,11 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
           {/* Quick Filter Chips (Horizontal scroll on mobile) */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 w-full sm:w-auto scrollbar-none">
             {[
-              { id: 'ALL', label: isEn ? 'All' : 'Tất cả' },
-              { id: 'INFLOW', label: isEn ? 'Inflow (+)' : 'Nạp / Vào (+)' },
-              { id: 'OUTFLOW', label: isEn ? 'Outflow (-)' : 'Thanh toán (-)' },
-              { id: 'REFUND', label: isEn ? 'Refund' : 'Hoàn tiền' },
-              { id: 'ADMIN_ADJUST', label: isEn ? 'Admin adjust' : 'Admin sửa' },
+              { id: 'ALL', label: t('admShellExt.filterAll') },
+              { id: 'INFLOW', label: t('admShellExt.filterInflow') },
+              { id: 'OUTFLOW', label: t('admShellExt.filterOutflow') },
+              { id: 'REFUND', label: t('admShellExt.filterRefund') },
+              { id: 'ADMIN_ADJUST', label: t('admShellExt.filterAdminAdjust') },
             ].map((f) => (
               <button
                 key={f.id}
@@ -302,7 +302,7 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={isEn ? 'Search ref ID, email, reason...' : 'Tìm mã GD, email, lý do...'}
+              placeholder={t('admShellExt.recentBalanceSearchPlaceholder')}
               className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
@@ -315,10 +315,10 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
           <div className="rounded-xl border border-dashed border-slate-200 py-8 text-center dark:border-slate-800">
             <Activity className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600 mb-2" />
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              {isEn ? 'No balance changes match your criteria.' : 'Không tìm thấy biến động số dư nào phù hợp.'}
+              {t('admShellExt.recentBalanceEmptyTitle')}
             </p>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              {isEn ? 'Deposits, code purchases, and refunds will automatically appear here.' : 'Các giao dịch nạp tiền, mua code hoặc hoàn tiền sẽ tự động cập nhật tại đây.'}
+              {t('admShellExt.recentBalanceEmptyDesc')}
             </p>
           </div>
         ) : (
@@ -330,7 +330,7 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
             const parsedDate = tx.createdAt ? new Date(tx.createdAt) : null;
             const validDate = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate : null;
             const dateGroupKey = validDate
-              ? validDate.toLocaleDateString(isEn ? 'en-US' : 'vi-VN', {
+              ? validDate.toLocaleDateString(localeTag, {
                   day: '2-digit',
                   month: '2-digit',
                   year: 'numeric',
@@ -340,7 +340,7 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
             const prevParsed = prevTx?.createdAt ? new Date(prevTx.createdAt) : null;
             const prevDateGroupKey =
               prevParsed && !Number.isNaN(prevParsed.getTime())
-                ? prevParsed.toLocaleDateString(isEn ? 'en-US' : 'vi-VN', {
+                ? prevParsed.toLocaleDateString(localeTag, {
                     day: '2-digit',
                     month: '2-digit',
                     year: 'numeric',
@@ -348,7 +348,7 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
                 : '';
             const showDateHeading = Boolean(dateGroupKey && dateGroupKey !== prevDateGroupKey);
             const timeOnlyLabel = validDate
-              ? validDate.toLocaleTimeString(isEn ? 'en-US' : 'vi-VN', {
+              ? validDate.toLocaleTimeString(localeTag, {
                   hour12: false,
                   hour: '2-digit',
                   minute: '2-digit',
@@ -383,7 +383,7 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
                       {/* Top Row: User & Type Badge */}
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                          {tx.memberEmail || tx.memberId || (isEn ? 'Guest customer' : 'Khách vãng lai')}
+                          {tx.memberEmail || tx.memberId || t('admShellExt.guestCustomer')}
                         </span>
                         <StatusBadge status={tx.type} size="sm" />
                         {tx.status && tx.status !== 'COMPLETED' && (
@@ -393,7 +393,7 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
 
                       {/* Note / Description */}
                       <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-1">
-                        {tx.note || (isEn ? 'Account balance change' : 'Biến động số dư tài khoản')}
+                        {tx.note || t('admShellExt.defaultBalanceChangeNote')}
                       </p>
 
                       {/* Meta Row: Ref ID + Compact Time (Date deduplicated to section header) */}
@@ -403,7 +403,7 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
                             type="button"
                             onClick={(e) => handleCopyRef(tx.referenceId, e)}
                             className="inline-flex items-center gap-1 font-mono font-medium hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
-                            title={isEn ? 'Click to copy reference code' : 'Bấm để sao chép mã tham chiếu'}
+                            title={t('admShellExt.copyRefTooltip')}
                           >
                             <span>Ref: {tx.referenceId}</span>
                             {isCopied ? (
@@ -416,7 +416,10 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
 
                         <span
                           className="inline-flex items-center gap-1 font-medium text-slate-500 dark:text-slate-400"
-                          title={isEn ? `Exact time: ${formatFullDateTime(tx.createdAt, 'en')} (${formatTimeAgo(tx.createdAt, 'en')})` : `Thời gian chính xác: ${formatFullDateTime(tx.createdAt)} (${formatTimeAgo(tx.createdAt)})`}
+                          title={t('admShellExt.exactTimeTooltip', {
+                            fullTime: formatFullDateTime(tx.createdAt, language),
+                            ago: formatTimeAgo(tx.createdAt, language),
+                          })}
                         >
                           <Clock className="h-3 w-3 text-violet-500 dark:text-violet-400 shrink-0" aria-hidden="true" />
                           <span className="font-mono text-[11px] font-semibold tabular-nums text-slate-700 dark:text-slate-200">
@@ -449,13 +452,13 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
                     {/* Balance Before -> After Trail */}
                     {(tx.balanceAfter !== undefined || tx.balanceBefore !== undefined) && (
                       <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                        <span>{isEn ? 'Wallet:' : 'Ví:'}</span>
+                        <span>{t('admShellExt.walletPrefix')}</span>
                         <span className="text-slate-400">
-                          {formatCore(Number(tx.balanceBefore) || 0)}
+                          {formatCore(Number(tx.balanceBefore) || 0, language)}
                         </span>
                         <span className="text-slate-300 dark:text-slate-600">➔</span>
                         <span className="font-bold text-slate-700 dark:text-slate-200">
-                          {formatCore(Number(tx.balanceAfter) || 0)}
+                          {formatCore(Number(tx.balanceAfter) || 0, language)}
                         </span>
                       </div>
                     )}
@@ -475,9 +478,7 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
             data-testid="recent-balance-view-all"
             className="text-xs font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors"
           >
-            {isEn
-              ? `View all ${stats.totalCount} balance changes in Ledger ➔`
-              : `Xem tất cả ${stats.totalCount} biến động trong Sổ Cái Ví ➔`}
+            {t('admShellExt.viewAllLedgerCount', { count: formatNumber(stats.totalCount) })}
           </button>
         </div>
       )}
@@ -486,9 +487,11 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
           data-testid="recent-balance-latest-note"
           className="mt-1.5 text-center text-[10px] text-slate-500 dark:text-slate-400"
         >
-          {isEn
-            ? `Showing the ${displayList.length} newest of ${stats.totalCount} D1 ledger rows · latest entry ${latestLedgerLabel} (test rows are auto-deleted)`
-            : `Hiển thị ${displayList.length} dòng mới nhất / ${stats.totalCount} dòng sổ cái D1 · giao dịch gần nhất ${latestLedgerLabel} (dòng test tự xóa sau kiểm thử)`}
+          {t('admShellExt.recentBalanceLatestNote', {
+            shown: formatNumber(displayList.length),
+            total: formatNumber(stats.totalCount),
+            time: latestLedgerLabel,
+          })}
         </p>
       )}
     </div>

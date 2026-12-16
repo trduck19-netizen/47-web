@@ -22,8 +22,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
   onShowToast,
   onUpdateCurrentUser,
 }) => {
-  const { language } = useLanguage();
-  const isEn = language === 'en';
+  const { t } = useLanguage();
   const [currentUser, setCurrentUser] = useState<AdminUser | null>(null);
 
   // Profile Form
@@ -51,7 +50,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
   const handleUpdateProfile = (e: React.FormEvent) => {
     e.preventDefault();
     if (!displayName.trim()) {
-      onShowToast('Lỗi', 'Tên hiển thị không được để trống.', 'error');
+      onShowToast(t('admShellExt.errorTitle'), t('admShellExt.profileNameRequired'), 'error');
       return;
     }
 
@@ -63,34 +62,22 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
     if (updated) {
       setCurrentUser(updated);
       onUpdateCurrentUser?.(updated);
-      onShowToast('Thành công', 'Thông tin quản trị viên đã được lưu.', 'success');
+      onShowToast(t('admShellExt.successTitle'), t('admShellExt.profileSaved'), 'success');
     }
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!oldPassword || !newPassword) {
-      onShowToast(
-        isEn ? 'Error' : 'Lỗi',
-        isEn ? 'Please enter both current and new passwords.' : 'Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới.',
-        'error'
-      );
+      onShowToast(t('admShellExt.errorTitle'), t('admShellExt.profileEnterPasswords'), 'error');
       return;
     }
     if (newPassword.length < 8) {
-      onShowToast(
-        isEn ? 'Error' : 'Lỗi',
-        isEn ? 'New password must be at least 8 characters long.' : 'Mật khẩu mới phải có ít nhất 8 ký tự.',
-        'error'
-      );
+      onShowToast(t('admShellExt.errorTitle'), t('admShellExt.profilePasswordMinLen'), 'error');
       return;
     }
     if (newPassword !== confirmPassword) {
-      onShowToast(
-        isEn ? 'Error' : 'Lỗi',
-        isEn ? 'New password confirmation does not match.' : 'Xác nhận mật khẩu mới không khớp.',
-        'error'
-      );
+      onShowToast(t('admShellExt.errorTitle'), t('admShellExt.profilePasswordMismatch'), 'error');
       return;
     }
 
@@ -102,8 +89,8 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
 
       if (!token) {
         onShowToast(
-          isEn ? 'Session Expired' : 'Phiên đăng nhập hết hạn',
-          isEn ? 'Your session has expired. Please log in again.' : 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+          t('admShellExt.sessionExpiredTitle'),
+          t('admShellExt.profileSessionExpiredDesc'),
           'error'
         );
         localStorage.removeItem('pine_admin_authenticated');
@@ -120,10 +107,8 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
 
       if (checkRes.status === 401 || checkRes.status === 403 || !checkRes.ok) {
         onShowToast(
-          isEn ? 'Session Expired' : 'Phiên đăng nhập hết hạn',
-          isEn
-            ? 'Session does not exist or has expired on server. Please log in again.'
-            : 'Phiên đăng nhập không tồn tại hoặc đã hết hạn trên máy chủ. Vui lòng đăng nhập lại.',
+          t('admShellExt.sessionExpiredTitle'),
+          t('admShellExt.profileSessionInvalidDesc'),
           'error'
         );
         localStorage.removeItem('pine_admin_authenticated');
@@ -153,10 +138,8 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
 
       if (res.ok && data.success) {
         onShowToast(
-          isEn ? 'Password Changed Successfully!' : 'Đổi mật khẩu thành công!',
-          isEn
-            ? 'All previous sessions have been revoked. Please log in again with your new password.'
-            : 'Đã thu hồi toàn bộ phiên đăng nhập cũ. Vui lòng đăng nhập lại bằng mật khẩu mới.',
+          t('admShellExt.profilePwChangedTitle'),
+          t('admShellExt.profilePwChangedDesc'),
           'success'
         );
         setOldPassword('');
@@ -172,8 +155,8 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
         return;
       } else {
         onShowToast(
-          isEn ? 'Password Change Failed' : 'Đổi mật khẩu thất bại',
-          data?.message || (isEn ? 'Current password is incorrect.' : 'Mật khẩu hiện tại không chính xác.'),
+          t('admShellExt.profilePwChangeFailed'),
+          data?.message || t('admShellExt.profileWrongCurrentPw'),
           'error'
         );
         if (res.status === 401 || res.status === 403) {
@@ -188,8 +171,8 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
       }
     } catch (err: any) {
       onShowToast(
-        isEn ? 'Connection Error' : 'Lỗi kết nối',
-        isEn ? 'Unable to reach the server to change password.' : 'Không thể kết nối đến máy chủ để đổi mật khẩu.',
+        t('admShellExt.connectionErrorTitle'),
+        t('admShellExt.profileConnErrorDesc'),
         'error'
       );
     } finally {
@@ -238,13 +221,13 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
           <div className="flex items-center gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
             <User className="h-4 w-4 text-indigo-600" />
             <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-              Thông Tin Cá Nhân
+              {t('admShellExt.profilePersonalInfoTitle')}
             </h4>
           </div>
 
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Tên Quản Trị Viên <span className="text-rose-500">*</span>
+              {t('admShellExt.profileAdminNameLabel')} <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
@@ -257,7 +240,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
 
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Email Đăng Nhập
+              {t('admShellExt.profileLoginEmailLabel')}
             </label>
             <input
               type="email"
@@ -269,7 +252,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
 
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Link Ảnh Avatar (URL)
+              {t('admShellExt.profileAvatarUrlLabel')}
             </label>
             <input
               type="text"
@@ -286,7 +269,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700"
             >
               <Save className="h-4 w-4" />
-              <span>Cập Nhật Thông Tin</span>
+              <span>{t('admShellExt.profileUpdateBtn')}</span>
             </button>
           </div>
         </form>
@@ -299,13 +282,13 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
           <div className="flex items-center gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
             <Lock className="h-4 w-4 text-purple-600" />
             <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-              Đổi Mật Khẩu Đăng Nhập
+              {t('admShellExt.profileChangePwTitle')}
             </h4>
           </div>
 
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Mật Khẩu Hiện Tại <span className="text-rose-500">*</span>
+              {t('admShellExt.profileCurrentPwLabel')} <span className="text-rose-500">*</span>
             </label>
             <input
               type="password"
@@ -320,14 +303,14 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
 
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Mật Khẩu Mới <span className="text-rose-500">*</span>
+              {t('admShellExt.profileNewPwLabel')} <span className="text-rose-500">*</span>
             </label>
             <input
               type="password"
               required
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Ít nhất 6 ký tự"
+              placeholder={t('admShellExt.profileNewPwPlaceholder')}
               autoComplete="new-password"
               className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
@@ -335,7 +318,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
 
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Xác Nhận Mật Khẩu Mới <span className="text-rose-500">*</span>
+              {t('admShellExt.profileConfirmPwLabel')} <span className="text-rose-500">*</span>
             </label>
             <input
               type="password"
@@ -355,7 +338,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
               className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-purple-700 disabled:opacity-50 cursor-pointer"
             >
               <KeyRound className="h-4 w-4" />
-              <span>{isChangingPassword ? 'Đang cập nhật...' : 'Đổi Mật Khẩu'}</span>
+              <span>{isChangingPassword ? t('admShellExt.profileUpdatingBtn') : t('admShellExt.profileChangePwBtn')}</span>
             </button>
           </div>
         </form>
@@ -370,10 +353,10 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
             </div>
             <div>
               <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                Xác Thực 2 Lớp (2FA Security)
+                {t('admShellExt.profile2faTitle')}
               </h4>
               <p className="text-xs text-slate-500">
-                Bảo vệ tài khoản quản trị viên bằng mã OTP Google Authenticator.
+                {t('admShellExt.profile2faDesc')}
               </p>
             </div>
           </div>
@@ -382,8 +365,8 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
               setIs2FAEnabled((prev) => {
                 const next = !prev;
                 onShowToast(
-                  next ? 'Đã kích hoạt 2FA' : 'Đã tắt 2FA',
-                  next ? 'Tài khoản được bảo vệ 2 lớp.' : 'Cảnh báo: Bảo mật giảm.',
+                  next ? t('admShellExt.profile2faEnabledTitle') : t('admShellExt.profile2faDisabledTitle'),
+                  next ? t('admShellExt.profile2faEnabledDesc') : t('admShellExt.profile2faDisabledDesc'),
                   next ? 'success' : 'info'
                 );
                 return next;
@@ -395,13 +378,13 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
                 : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
             }`}
           >
-            {is2FAEnabled ? 'Đang Kích Hoạt' : 'Bật 2FA'}
+            {is2FAEnabled ? t('admShellExt.profile2faActiveBtn') : t('admShellExt.profile2faEnableBtn')}
           </button>
         </div>
 
         <div>
           <h5 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
-            Phiên Đăng Nhập Đang Hoạt Động
+            {t('admShellExt.profileActiveSessionsTitle')}
           </h5>
           <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3.5 dark:bg-slate-800/60 text-xs">
             <div className="flex items-center gap-3">
@@ -409,19 +392,19 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
               <div>
                 <p className="font-bold text-slate-800 dark:text-slate-200">
                   {typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent)
-                    ? 'Trình duyệt trên Windows (Thiết bị hiện tại)'
+                    ? t('admShellExt.profileBrowserWindows')
                     : typeof navigator !== 'undefined' && /Mac/i.test(navigator.userAgent)
-                      ? 'Trình duyệt trên macOS (Thiết bị hiện tại)'
-                      : 'Trình duyệt web (Thiết bị hiện tại)'}
+                      ? t('admShellExt.profileBrowserMac')
+                      : t('admShellExt.profileBrowserWeb')}
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                  Phiên JWT bảo mật • Cloudflare Edge HTTPS
+                  {t('admShellExt.profileJwtSessionMeta')}
                 </p>
               </div>
             </div>
             <span className="flex items-center gap-1 font-semibold text-emerald-600 text-[11px]">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              Đang hoạt động
+              {t('admShellExt.profileSessionActive')}
             </span>
           </div>
         </div>

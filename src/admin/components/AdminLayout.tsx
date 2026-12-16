@@ -39,8 +39,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   onQuickAction,
   children,
 }) => {
-  const { language } = useLanguage();
-  const isEn = language === 'en';
+  const { t } = useLanguage();
   const [collapsed, setCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   useModalEscape(isMobileSidebarOpen, () => setIsMobileSidebarOpen(false));
@@ -137,7 +136,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           <div className="relative">
             <LayoutDashboard className={`h-5 w-5 transition-transform ${currentTab === 'dashboard' ? 'scale-110' : ''}`} />
           </div>
-          <span className="text-[10px] mt-0.5">{isEn ? 'Overview' : 'Tổng quan'}</span>
+          <span className="text-[10px] mt-0.5">{t('admShellExt.mobileNavOverview')}</span>
         </button>
 
         {/* 2. Kho Code */}
@@ -152,7 +151,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           <div className="relative">
             <Package className={`h-5 w-5 transition-transform ${currentTab === 'code-inventory' ? 'scale-110' : ''}`} />
           </div>
-          <span className="text-[10px] mt-0.5">{isEn ? 'Inventory' : 'Kho code'}</span>
+          <span className="text-[10px] mt-0.5">{t('admShellExt.mobileNavInventory')}</span>
         </button>
 
         {/* 3. Đơn Hàng (with pending badge) */}
@@ -172,7 +171,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
               </span>
             )}
           </div>
-          <span className="text-[10px] mt-0.5">{isEn ? 'Orders' : 'Đơn hàng'}</span>
+          <span className="text-[10px] mt-0.5">{t('admShellExt.mobileNavOrders')}</span>
         </button>
 
         {/* 4. Ví & Sổ Cái */}
@@ -187,7 +186,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           <div className="relative">
             <Wallet className={`h-5 w-5 transition-transform ${currentTab === 'wallet' ? 'scale-110' : ''}`} />
           </div>
-          <span className="text-[10px] mt-0.5">{isEn ? 'Wallet' : 'Sổ cái ví'}</span>
+          <span className="text-[10px] mt-0.5">{t('admShellExt.mobileNavWallet')}</span>
         </button>
 
         {/* 5. Menu Khác (opens full drawer) */}
@@ -205,7 +204,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
               <span className="absolute -top-1 -right-1.5 flex h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-900" />
             )}
           </div>
-          <span className="text-[10px] mt-0.5">{isEn ? 'More' : 'Menu khác'}</span>
+          <span className="text-[10px] mt-0.5">{t('admShellExt.mobileNavMore')}</span>
         </button>
       </nav>
     </div>

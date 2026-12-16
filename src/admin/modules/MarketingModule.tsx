@@ -54,6 +54,7 @@ import {
 } from '../../services/marketingService';
 import { dataService } from '../../services/dataService';
 import { adminDataService } from '../services/adminDataService';
+import { useLanguage } from '../../context/LanguageContext';
 import type { StoreProduct, UtilityProduct, GiveawayCampaign } from '../../types/game';
 
 interface MarketingModuleProps {
@@ -61,6 +62,7 @@ interface MarketingModuleProps {
 }
 
 export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast }) => {
+  const { t, formatCurrency, formatNumber } = useLanguage();
   const [config, setConfig] = useState<MarketingConfig>(() => marketingService.getConfig());
   const [activeSubTab, setActiveSubTab] = useState<'general' | 'types' | 'accounts' | 'products' | 'votes' | 'preview' | 'audit-token' | 'virtual-stats'>('general');
   const [storeProducts, setStoreProducts] = useState<StoreProduct[]>(() => dataService.getStoreProducts());
@@ -132,19 +134,19 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
       await marketingService.saveConfig(finalConfig);
       setConfig(finalConfig);
       await adminDataService.pushFullStateToKV(true);
-      onShowToast('Đã lưu cấu hình Marketing!', 'Cấu hình đã được đồng bộ lên Cloudflare KV và máy khách.', 'success');
+      onShowToast(t('admGrowthExt.mktToastSaveSuccessTitle'), t('admGrowthExt.mktToastSaveSuccessDesc'), 'success');
     } catch (err: any) {
-      onShowToast('Lỗi lưu cấu hình', err?.message || 'Không thể đồng bộ lên máy chủ. Vui lòng kiểm tra quyền quản trị.', 'error');
+      onShowToast(t('admGrowthExt.mktToastSaveErrTitle'), err?.message || t('admGrowthExt.mktToastSaveErrFallback'), 'error');
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleResetDefaults = () => {
-    if (window.confirm('Bạn có chắc muốn khôi phục toàn bộ cấu hình Marketing về mặc định?')) {
+    if (window.confirm(t('admGrowthExt.mktConfirmReset'))) {
       marketingService.resetToDefaults();
       setConfig(marketingService.getConfig());
-      onShowToast('Đã khôi phục mặc định!', 'Toàn bộ cài đặt và danh sách tài khoản đã đặt lại.', 'info');
+      onShowToast(t('admGrowthExt.mktToastResetTitle'), t('admGrowthExt.mktToastResetDesc'), 'info');
     }
   };
 
@@ -159,7 +161,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
     const updated = Array.from(new Set([...config.virtualAccounts, ...names]));
     setConfig((prev) => ({ ...prev, virtualAccounts: updated }));
     setNewAccountInput('');
-    onShowToast(`Đã thêm ${names.length} tài khoản!`, '', 'success');
+    onShowToast(t('admGrowthExt.mktToastAddedAccounts', { count: names.length }), '', 'success');
   };
 
   const handleRemoveAccount = (name: string) => {
@@ -172,7 +174,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
   const handleLoadPresets = () => {
     const combined = Array.from(new Set([...config.virtualAccounts, ...PRESET_VIRTUAL_ACCOUNTS]));
     setConfig((prev) => ({ ...prev, virtualAccounts: combined }));
-    onShowToast('Đã nạp danh sách tài khoản mẫu chuẩn (90 tài khoản)!', '', 'success');
+    onShowToast(t('admGrowthExt.mktToastPresetsLoaded'), '', 'success');
   };
 
   // Product Priority & Stock config update
@@ -232,14 +234,23 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
       await marketingService.saveConfig(newConfig);
       await adminDataService.pushFullStateToKV(true);
       onShowToast(
-        'Đã áp dụng và lưu thành công!',
-        `Đã lưu và đồng bộ cấu hình kho ảo (+${batchVirtualStock} ảo, bù +${batchAmount} khi ≤${batchThreshold}) cho toàn bộ ${storeProducts.length} Store, ${utilityProducts.length} Tiện ích và ${giveaways.length} Giveaway lên hệ thống.`,
+        t('admGrowthExt.mktToastBatchSuccessTitle'),
+        t('admGrowthExt.mktToastBatchSuccessDesc', {
+          virtualStock: batchVirtualStock,
+          restockAmount: batchAmount,
+          threshold: batchThreshold,
+          storeCount: storeProducts.length,
+          utilityCount: utilityProducts.length,
+          giveawayCount: giveaways.length,
+        }),
         'success'
       );
     } catch (err: any) {
       onShowToast(
-        'Đã áp dụng mẫu (chưa lưu server)',
-        `Đã cập nhật trên giao diện cục bộ. Khi lưu server gặp sự cố: ${err?.message || 'Vui lòng bấm Lưu Cấu Hình'}.`,
+        t('admGrowthExt.mktToastBatchPartialTitle'),
+        t('admGrowthExt.mktToastBatchPartialDesc', {
+          error: err?.message || t('admGrowthExt.mktToastBatchPartialErrFallback'),
+        }),
         'warning'
       );
     } finally {
@@ -253,17 +264,17 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
       ...prev,
       toastPosition: pos,
     }));
+    const posLabel =
+      pos === 'bottom-right'
+        ? t('admGrowthExt.mktPosBottomRightFull')
+        : pos === 'top-left'
+        ? t('admGrowthExt.mktPosTopLeftFull')
+        : pos === 'top-right'
+        ? t('admGrowthExt.mktPosTopRightFull')
+        : t('admGrowthExt.mktPosBottomLeftFull');
     onShowToast(
-      'Đã chọn vị trí thông báo',
-      `Vị trí popup: ${
-        pos === 'bottom-right'
-          ? 'Góc dưới bên phải'
-          : pos === 'top-left'
-          ? 'Góc trên bên trái'
-          : pos === 'top-right'
-          ? 'Góc trên bên phải'
-          : 'Góc dưới bên trái (mặc định)'
-      }. Bấm "Lưu Cấu Hình" để áp dụng cho khách.`,
+      t('admGrowthExt.mktToastPosSelectedTitle'),
+      t('admGrowthExt.mktToastPosSelectedDesc', { position: posLabel }),
       'info'
     );
   };
@@ -272,14 +283,18 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
   const handleAddDepositPreset = (rawVal: number | string) => {
     const num = typeof rawVal === 'string' ? parseInt(rawVal.replace(/\D/g, ''), 10) : rawVal;
     if (isNaN(num) || num <= 0) {
-      onShowToast('Số tiền không hợp lệ', 'Vui lòng nhập số tiền lớn hơn 0đ.', 'warning');
+      onShowToast(t('admGrowthExt.mktToastInvalidAmtTitle'), t('admGrowthExt.mktToastInvalidAmtDesc'), 'warning');
       return;
     }
     const current = config.depositNotificationPresets && config.depositNotificationPresets.length > 0
       ? [...config.depositNotificationPresets]
       : [...DEFAULT_DEPOSIT_PRESETS];
     if (current.includes(num)) {
-      onShowToast('Mệnh giá đã tồn tại', `Mức ${num.toLocaleString('vi-VN')}đ đã có trong danh sách.`, 'info');
+      onShowToast(
+        t('admGrowthExt.mktToastAmtExistsTitle'),
+        t('admGrowthExt.mktToastAmtExistsDesc', { amount: formatCurrency(num) }),
+        'info'
+      );
       return;
     }
     const updated = [...current, num].sort((a, b) => a - b);
@@ -289,8 +304,8 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
     }));
     setCustomDepositInput('');
     onShowToast(
-      'Đã thêm mức nạp tiền',
-      `Đã thêm ${num.toLocaleString('vi-VN')}đ vào danh sách thông báo. Bấm "Lưu Cấu Hình" để đồng bộ.`,
+      t('admGrowthExt.mktToastAmtAddedTitle'),
+      t('admGrowthExt.mktToastAmtAddedDesc', { amount: formatCurrency(num) }),
       'success'
     );
   };
@@ -300,7 +315,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
       ? [...config.depositNotificationPresets]
       : [...DEFAULT_DEPOSIT_PRESETS];
     if (current.length <= 1) {
-      onShowToast('Cần giữ ít nhất 1 mức', 'Bạn cần giữ tối thiểu 1 mệnh giá nạp tiền để hệ thống hiển thị thông báo.', 'warning');
+      onShowToast(t('admGrowthExt.mktToastKeepOneAmtTitle'), t('admGrowthExt.mktToastKeepOneAmtDesc'), 'warning');
       return;
     }
     const updated = current.filter((amt) => amt !== targetAmount);
@@ -315,7 +330,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
       ...prev,
       depositNotificationPresets: [...DEFAULT_DEPOSIT_PRESETS],
     }));
-    onShowToast('Đã khôi phục mặc định', 'Đã đặt lại danh sách mức nạp về mẫu chuẩn (20k - 1.000k).', 'info');
+    onShowToast(t('admGrowthExt.mktToastResetAmtTitle'), t('admGrowthExt.mktToastResetAmtDesc'), 'info');
   };
 
   // Test notification trigger
@@ -326,6 +341,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
     } catch {}
     const rawAccount = marketingService.getRandomVirtualAccount();
     const maskedAccount = marketingService.maskName(rawAccount);
+    const justNow = t('admGrowthExt.mktTimeJustNow');
 
     if (type === 'COPY_CODE') {
       const testId = `test_copy_${Date.now()}`;
@@ -333,9 +349,9 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
       marketingService.pushRealEvent({
         id: testId,
         type: 'COPY_CODE',
-        title: 'Sao chép mã Giftcode',
-        message: `${maskedAccount} vừa sao chép 1 Giftcode game Free Fire`,
-        timeAgo: 'vừa xong',
+        title: t('admGrowthExt.mktTestCopyTitle'),
+        message: t('admGrowthExt.mktTestCopyMsg', { user: maskedAccount }),
+        timeAgo: justNow,
         userName: maskedAccount,
         gameName: 'Free Fire',
         gameSlug: 'free-fire',
@@ -344,16 +360,16 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
         localOrigin: true,
       } as any, true, true);
     } else if (type === 'BUY_PRODUCT') {
-      const p = storeProducts.find((item) => (item.stock_quantity ?? 0) > 0) || storeProducts[0] || { id: 'prod_test', title: 'Gói 2.000 Robux Vip', current_price: 150000 };
+      const p = storeProducts.find((item) => (item.stock_quantity ?? 0) > 0) || storeProducts[0] || { id: 'prod_test', title: t('admGrowthExt.mktTestFallbackStore'), current_price: 150000 };
       const priceVal = typeof p.current_price === 'number' ? p.current_price : (Number((p as any).price) || 150000);
       const testId = `test_buy_${Date.now()}`;
       marketingService.recordVirtualSale(p.id, testId);
       marketingService.pushRealEvent({
         id: testId,
         type: 'BUY_PRODUCT',
-        title: 'Mua hàng thành công',
-        message: `${maskedAccount} vừa mua thành công ${p.title}`,
-        timeAgo: 'vừa xong',
+        title: t('admGrowthExt.mktTestBuyTitle'),
+        message: t('admGrowthExt.mktTestBuyMsg', { user: maskedAccount, title: p.title }),
+        timeAgo: justNow,
         userName: maskedAccount,
         productId: p.id,
         productName: p.title,
@@ -364,16 +380,16 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
         localOrigin: true,
       } as any, true, true);
     } else if (type === 'BUY_UTILITY') {
-      const u = utilityProducts.find((item) => (item.stock_quantity ?? 0) > 0) || utilityProducts[0] || { id: 'util_test', title: 'Tài khoản Netflix Premium 1 Tháng', current_price: 65000 };
+      const u = utilityProducts.find((item) => (item.stock_quantity ?? 0) > 0) || utilityProducts[0] || { id: 'util_test', title: t('admGrowthExt.mktTestFallbackUtil'), current_price: 65000 };
       const priceVal = typeof u.current_price === 'number' ? u.current_price : (Number((u as any).price) || 65000);
       const testId = `test_util_${Date.now()}`;
       marketingService.recordVirtualSale(u.id, testId);
       marketingService.pushRealEvent({
         id: testId,
         type: 'BUY_PRODUCT',
-        title: 'Đơn hàng tiện ích',
-        message: `${maskedAccount} vừa mua thành công ${u.title}`,
-        timeAgo: 'vừa xong',
+        title: t('admGrowthExt.mktTestUtilTitle'),
+        message: t('admGrowthExt.mktTestBuyMsg', { user: maskedAccount, title: u.title }),
+        timeAgo: justNow,
         userName: maskedAccount,
         productId: u.id,
         productName: u.title,
@@ -384,15 +400,15 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
         localOrigin: true,
       } as any, true, true);
     } else if (type === 'CLAIM_GIVEAWAY') {
-      const gw = giveaways.find((item) => (item.remaining_codes ?? 0) > 0) || giveaways[0] || { id: 'gw_test', title: 'Sự Kiện Tặng Mã Code VIP Tháng 10', game_name: 'Liên Quân Mobile', game_slug: 'lien-quan-mobile' };
+      const gw = giveaways.find((item) => (item.remaining_codes ?? 0) > 0) || giveaways[0] || { id: 'gw_test', title: t('admGrowthExt.mktTestFallbackGw'), game_name: 'Arena of Valor', game_slug: 'lien-quan-mobile' };
       const testId = `test_gw_${Date.now()}`;
       marketingService.recordVirtualGiveawayClaim(gw.id, testId);
       marketingService.pushRealEvent({
         id: testId,
         type: 'CLAIM_GIVEAWAY',
-        title: 'Giật mã quà tặng thành công',
-        message: `${maskedAccount} vừa nhận mã quà tặng sự kiện ${gw.title}`,
-        timeAgo: 'vừa xong',
+        title: t('admGrowthExt.mktTestGwTitle'),
+        message: t('admGrowthExt.mktTestGwMsg', { user: maskedAccount, title: gw.title }),
+        timeAgo: justNow,
         userName: maskedAccount,
         giveawayId: gw.id,
         gameName: gw.game_name,
@@ -407,25 +423,30 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
         ? config.depositNotificationPresets
         : DEFAULT_DEPOSIT_PRESETS;
       const testAmount = presets[Math.floor(Math.random() * presets.length)];
+      const formattedAmt = formatCurrency(testAmount);
       marketingService.pushRealEvent({
         id: testId,
         type: 'DEPOSIT_WALLET',
-        title: 'Nạp tiền vào ví',
-        message: `${maskedAccount} vừa nạp thành công ${testAmount.toLocaleString('vi-VN')}đ vào ví Core`,
-        timeAgo: 'vừa xong',
+        title: t('admGrowthExt.mktTestDepositTitle'),
+        message: t('admGrowthExt.mktTestDepositMsg', { user: maskedAccount, amount: formattedAmt }),
+        timeAgo: justNow,
         userName: maskedAccount,
         depositAmount: testAmount,
         isRealUser: true,
         timestamp: Date.now(),
         localOrigin: true,
       } as any, true, true);
-      onShowToast('Đã bắn thử thông báo Nạp tiền Ví!', `${maskedAccount} vừa nạp thành công ${testAmount.toLocaleString('vi-VN')}đ vào ví Core.`, 'info');
+      onShowToast(
+        t('admGrowthExt.mktToastTestDepositTitle'),
+        t('admGrowthExt.mktTestDepositMsg', { user: maskedAccount, amount: formattedAmt }),
+        'info'
+      );
     } else if (type === 'RESTOCK_PRODUCT') {
       const activeUtils = utilityProducts.filter((item) => (item.stock_quantity ?? 0) > 0 && item.is_active !== false);
       const activeStores = storeProducts.filter((item) => (item.stock_quantity ?? 0) > 0 && item.is_active !== false);
       const u = activeUtils[0] || activeStores[0];
       if (!u) {
-        onShowToast('Chưa có sản phẩm còn hàng!', 'Hiện tại tất cả các mục đều hết hàng hoặc bị ẩn, vui lòng thêm tồn kho trước khi test bổ sung.', 'error');
+        onShowToast(t('admGrowthExt.mktToastNoStockTitle'), t('admGrowthExt.mktToastNoStockDesc'), 'error');
         return;
       }
       const itemType = (u as any).category ? 'utility' : 'store';
@@ -434,10 +455,10 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
       marketingService.pushRealEvent({
         id: testId,
         type: 'RESTOCK_PRODUCT',
-        title: 'Bổ sung tồn kho',
-        message: `Kho hàng vừa bổ sung thêm +20 ${u.title}!`,
-        timeAgo: 'vừa xong',
-        userName: 'Hệ thống',
+        title: t('admGrowthExt.mktTestRestockTitle'),
+        message: t('admGrowthExt.mktTestRestockMsg', { title: u.title }),
+        timeAgo: justNow,
+        userName: t('admGrowthExt.mktSystemActor'),
         productId: u.id,
         productName: u.title,
         restockAmount: 20,
@@ -451,13 +472,17 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
       marketingService.pushRealEvent({
         id: `test_stats_${Date.now()}`,
         type: 'STATS_COPY',
-        title: 'Thống kê sôi động',
-        message: `Hệ thống vừa ghi nhận ${marketingService.getLiveCounter().toLocaleString('vi-VN')} lượt sao chép giftcode hôm nay!`,
-        timeAgo: 'vừa xong',
+        title: t('admGrowthExt.mktTestStatsTitle'),
+        message: t('admGrowthExt.mktTestStatsMsg', { count: formatNumber(marketingService.getLiveCounter()) }),
+        timeAgo: justNow,
         timestamp: Date.now(),
       });
     }
-    onShowToast(`Đã kích hoạt thông báo thử nghiệm (${maskedAccount})!`, 'Hãy nhìn vào góc dưới màn hình.', 'info');
+    onShowToast(
+      t('admGrowthExt.mktToastTestFiredTitle', { user: maskedAccount }),
+      t('admGrowthExt.mktToastTestFiredDesc'),
+      'info'
+    );
   };
 
   const handleToggleNotificationType = async (key: keyof NotificationTypeToggles, value: boolean) => {
@@ -479,12 +504,12 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
     try {
       await marketingService.saveConfig(updatedConfig);
       onShowToast(
-        value ? 'Đã bật loại thông báo!' : 'Đã tạm dừng loại thông báo!',
-        'Cài đặt đã tự động lưu và đồng bộ tức thì lên máy chủ & web khách.',
+        value ? t('admGrowthExt.mktToastTypeOnTitle') : t('admGrowthExt.mktToastTypeOffTitle'),
+        t('admGrowthExt.mktToastAutoSyncDesc'),
         'success'
       );
     } catch {
-      onShowToast('Đã lưu cục bộ', 'Cài đặt đã lưu ở trình duyệt, bạn có thể bấm "Lưu Cấu Hình" để đẩy lên máy chủ.', 'info');
+      onShowToast(t('admGrowthExt.mktToastSavedLocalTitle'), t('admGrowthExt.mktToastSavedLocalPushHint'), 'info');
     }
   };
 
@@ -507,12 +532,12 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
     try {
       await marketingService.saveConfig(updatedConfig);
       onShowToast(
-        enable ? 'Đã bật tất cả 7 loại thông báo!' : 'Đã tắt toàn bộ loại thông báo!',
-        'Cài đặt đã tự động lưu và đồng bộ tức thì lên máy chủ & web khách.',
+        enable ? t('admGrowthExt.mktToastAllTypesOnTitle') : t('admGrowthExt.mktToastAllTypesOffTitle'),
+        t('admGrowthExt.mktToastAutoSyncDesc'),
         'success'
       );
     } catch {
-      onShowToast('Đã lưu cục bộ', 'Cài đặt đã lưu ở trình duyệt.', 'info');
+      onShowToast(t('admGrowthExt.mktToastSavedLocalTitle'), t('admGrowthExt.mktToastSavedLocalShort'), 'info');
     }
   };
 
@@ -525,12 +550,12 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
     try {
       await marketingService.saveConfig(updatedConfig);
       onShowToast(
-        enabled ? 'Đã bật bảng thông báo Marketing!' : 'Đã tạm dừng bảng thông báo Marketing!',
-        'Cài đặt đã tự động lưu và áp dụng ngay lập tức.',
+        enabled ? t('admGrowthExt.mktToastMasterOnTitle') : t('admGrowthExt.mktToastMasterOffTitle'),
+        t('admGrowthExt.mktToastAutoAppliedDesc'),
         'success'
       );
     } catch {
-      onShowToast('Đã lưu cục bộ', 'Cài đặt đã lưu ở trình duyệt.', 'info');
+      onShowToast(t('admGrowthExt.mktToastSavedLocalTitle'), t('admGrowthExt.mktToastSavedLocalShort'), 'info');
     }
   };
 
@@ -543,8 +568,8 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
     try {
       await marketingService.saveConfig(updatedConfig);
       onShowToast(
-        masked ? 'Đã bật ẩn danh tên!' : 'Đã tắt ẩn danh tên!',
-        'Cài đặt đã tự động lưu thành công.',
+        masked ? t('admGrowthExt.mktToastMaskOnTitle') : t('admGrowthExt.mktToastMaskOffTitle'),
+        t('admGrowthExt.mktToastAutoSavedDesc'),
         'success'
       );
     } catch {}
@@ -575,16 +600,16 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
     let label = '';
     if (presetType === 'gw_50') {
       newWeights = { claimGiveaway: 50, buyStore: 15, buyUtility: 10, copyCode: 15, depositWallet: 3, statsCopy: 2, buyProduct: 25, restockProduct: 5 };
-      label = 'Tập trung Giveaway (50%)';
+      label = t('admGrowthExt.mktPresetGw50Label');
     } else if (presetType === 'gw_70') {
       newWeights = { claimGiveaway: 70, buyStore: 10, buyUtility: 5, copyCode: 10, depositWallet: 0, statsCopy: 0, buyProduct: 15, restockProduct: 5 };
-      label = 'Siêu tốc Giveaway (70%)';
+      label = t('admGrowthExt.mktPresetGw70Label');
     } else if (presetType === 'store_60') {
       newWeights = { buyStore: 40, buyUtility: 20, claimGiveaway: 10, copyCode: 10, depositWallet: 5, statsCopy: 3, buyProduct: 60, restockProduct: 12 };
-      label = 'Tập trung Bán hàng (Store 60%)';
+      label = t('admGrowthExt.mktPresetStore60Label');
     } else {
       newWeights = { copyCode: 25, buyStore: 20, buyUtility: 10, claimGiveaway: 20, depositWallet: 5, statsCopy: 5, buyProduct: 30, restockProduct: 15 };
-      label = 'Cân bằng tự nhiên';
+      label = t('admGrowthExt.mktPresetBalancedLabel');
     }
 
     const updatedConfig: MarketingConfig = {
@@ -594,9 +619,13 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
     setConfig(updatedConfig);
     try {
       await marketingService.saveConfig(updatedConfig);
-      onShowToast(`Đã áp dụng: ${label}!`, 'Tỷ lệ phân bổ mới đã được áp dụng và lưu thành công.', 'success');
+      onShowToast(
+        t('admGrowthExt.mktToastPresetAppliedTitle', { label }),
+        t('admGrowthExt.mktToastPresetAppliedDesc'),
+        'success'
+      );
     } catch {
-      onShowToast('Đã lưu cục bộ', 'Cài đặt đã lưu ở trình duyệt.', 'info');
+      onShowToast(t('admGrowthExt.mktToastSavedLocalTitle'), t('admGrowthExt.mktToastSavedLocalShort'), 'info');
     }
   };
 
@@ -621,10 +650,10 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
       {
         key: 'copyCode' as keyof NotificationTypeToggles,
         weightKey: 'copyCode' as keyof NotificationTypeWeights,
-        title: 'Sao chép mã Giftcode',
+        title: t('admGrowthExt.mktTypeCopyTitle'),
         tag: 'COPY_CODE',
-        description: 'Nổ thông báo khi người dùng hoặc tài khoản hệ thống sao chép giftcode của tựa game.',
-        example: 'Minh*** vừa sao chép 1 Giftcode game Free Fire',
+        description: t('admGrowthExt.mktTypeCopyDesc'),
+        example: t('admGrowthExt.mktTypeCopyExample'),
         icon: Gift,
         color: 'from-cyan-500/20 to-blue-500/10 border-cyan-500/30 text-cyan-400',
         badgeColor: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30',
@@ -635,10 +664,10 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
       {
         key: 'buyStore' as keyof NotificationTypeToggles,
         weightKey: 'buyStore' as keyof NotificationTypeWeights,
-        title: 'Đơn hàng Cửa Hàng (Store)',
+        title: t('admGrowthExt.mktTypeStoreTitle'),
         tag: 'BUY_STORE',
-        description: 'Nổ thông báo khi có đơn hàng mua gói nạp game, vật phẩm, Robux từ Cửa Hàng.',
-        example: 'Long*** vừa mua thành công Gói 2.000 Robux Vip',
+        description: t('admGrowthExt.mktTypeStoreDesc'),
+        example: t('admGrowthExt.mktTypeStoreExample'),
         icon: ShoppingBag,
         color: 'from-indigo-500/20 to-purple-500/10 border-indigo-500/30 text-indigo-400',
         badgeColor: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
@@ -649,10 +678,10 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
       {
         key: 'buyUtility' as keyof NotificationTypeToggles,
         weightKey: 'buyUtility' as keyof NotificationTypeWeights,
-        title: 'Đơn hàng Tiện Ích & Tool',
+        title: t('admGrowthExt.mktTypeUtilTitle'),
         tag: 'BUY_UTILITY',
-        description: 'Nổ thông báo khi khách mua tài khoản tiện ích (Netflix, Spotify, ChatGPT, Canva...).',
-        example: 'Đăng*** vừa mua thành công Netflix Premium 1 Tháng',
+        description: t('admGrowthExt.mktTypeUtilDesc'),
+        example: t('admGrowthExt.mktTypeUtilExample'),
         icon: Wrench,
         color: 'from-teal-500/20 to-emerald-500/10 border-teal-500/30 text-teal-400',
         badgeColor: 'bg-teal-500/15 text-teal-400 border-teal-500/30',
@@ -663,10 +692,10 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
       {
         key: 'restockProduct' as keyof NotificationTypeToggles,
         weightKey: 'restockProduct' as keyof NotificationTypeWeights,
-        title: 'Bổ sung tồn kho',
+        title: t('admGrowthExt.mktTypeRestockTitle'),
         tag: 'RESTOCK_PRODUCT',
-        description: 'Nổ thông báo khi kho hàng tự động bù hoặc vừa nạp thêm số lượng mã/tài khoản mới.',
-        example: 'Kho hàng vừa bổ sung thêm +20 VIP 7 Days VS Phone!',
+        description: t('admGrowthExt.mktTypeRestockDesc'),
+        example: t('admGrowthExt.mktTypeRestockExample'),
         icon: PackagePlus,
         color: 'from-emerald-500/20 to-teal-500/10 border-emerald-500/30 text-emerald-400',
         badgeColor: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
@@ -677,10 +706,10 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
       {
         key: 'claimGiveaway' as keyof NotificationTypeToggles,
         weightKey: 'claimGiveaway' as keyof NotificationTypeWeights,
-        title: 'Săn quà sự kiện Giveaway',
+        title: t('admGrowthExt.mktTypeGwTitle'),
         tag: 'CLAIM_GIVEAWAY',
-        description: 'Nổ thông báo khi thành viên săn hoặc nhận thành công mã quà tặng sự kiện.',
-        example: 'Nga*** vừa nhận mã quà tặng sự kiện Code VIP Tháng 10',
+        description: t('admGrowthExt.mktTypeGwDesc'),
+        example: t('admGrowthExt.mktTypeGwExample'),
         icon: Flame,
         color: 'from-rose-500/20 to-pink-500/10 border-rose-500/30 text-rose-400',
         badgeColor: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
@@ -691,10 +720,12 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
       {
         key: 'depositWallet' as keyof NotificationTypeToggles,
         weightKey: 'depositWallet' as keyof NotificationTypeWeights,
-        title: 'Nạp tiền vào Ví Core',
+        title: t('admGrowthExt.mktTypeDepositTitle'),
         tag: 'DEPOSIT_WALLET',
-        description: `Nổ thông báo khi thành viên nạp tiền thành công vào ví (${depositPresets.slice(0, 4).map(p => (p >= 1000000 ? (p / 1000000) + 'M' : (p / 1000) + 'k')).join(', ')}...).`,
-        example: `Trâm*** vừa nạp thành công ${(depositPresets[0] || 200000).toLocaleString('vi-VN')}đ vào ví Core`,
+        description: t('admGrowthExt.mktTypeDepositDesc', {
+          samples: depositPresets.slice(0, 4).map((p) => (p >= 1000000 ? `${p / 1000000}M` : `${p / 1000}k`)).join(', '),
+        }),
+        example: t('admGrowthExt.mktTypeDepositExample', { amount: formatCurrency(depositPresets[0] || 200000) }),
         icon: Wallet,
         color: 'from-emerald-500/20 to-green-500/10 border-emerald-500/30 text-emerald-400',
         badgeColor: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
@@ -705,10 +736,10 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
       {
         key: 'statsCopy' as keyof NotificationTypeToggles,
         weightKey: 'statsCopy' as keyof NotificationTypeWeights,
-        title: 'Thống kê tổng lượt sao chép',
+        title: t('admGrowthExt.mktTypeStatsTitle'),
         tag: 'STATS_COPY',
-        description: 'Nổ thông báo cột mốc tổng lượt sao chép code trong ngày kích thích tương tác.',
-        example: 'Hệ thống vừa ghi nhận 1.540 lượt sao chép giftcode hôm nay!',
+        description: t('admGrowthExt.mktTypeStatsDesc'),
+        example: t('admGrowthExt.mktTypeStatsExample', { count: formatNumber(1540) }),
         icon: TrendingUp,
         color: 'from-blue-500/20 to-sky-500/10 border-blue-500/30 text-blue-400',
         badgeColor: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
@@ -744,7 +775,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
             <div className="flex items-center gap-2.5">
               <h3 className="font-heading font-bold text-base sm:text-lg text-foreground flex items-center gap-2">
                 <SlidersHorizontal className="w-5 h-5 text-primary" />
-                <span>Điều Chỉnh Tỷ Lệ & Bật/Tắt Từng Loại Thông Báo</span>
+                <span>{t('admGrowthExt.mktTypesSectionTitle')}</span>
               </h3>
               <span
                 className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ${
@@ -753,11 +784,11 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                     : 'bg-rose-500/15 text-rose-400 border-rose-500/30'
                 }`}
               >
-                {activeTypesCount}/7 ĐANG BẬT
+                {t('admGrowthExt.mktTypesActiveCount', { count: activeTypesCount })}
               </span>
             </div>
             <p className="text-xs text-muted-foreground">
-              Bật hoặc tắt độc lập từng phần thông báo FOMO và kéo thanh trượt để thay đổi tỷ lệ % xuất hiện giữa các loại.
+              {t('admGrowthExt.mktTypesSectionSubtitle')}
             </p>
           </div>
 
@@ -768,7 +799,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 transition-all cursor-pointer"
             >
               <Check className="w-3.5 h-3.5" />
-              <span>Bật tất cả</span>
+              <span>{t('admGrowthExt.mktEnableAllBtn')}</span>
             </button>
             <button
               type="button"
@@ -776,7 +807,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 transition-all cursor-pointer"
             >
               <BellOff className="w-3.5 h-3.5" />
-              <span>Tắt tất cả</span>
+              <span>{t('admGrowthExt.mktDisableAllBtn')}</span>
             </button>
           </div>
         </div>
@@ -786,7 +817,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
           <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs">
             <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" />
             <span>
-              <b>Lưu ý:</b> Công tắc tổng Marketing hiện đang <b>TẮT</b>. Để các thông báo hiển thị cho khách truy cập, bạn cần bật Công tắc tổng ở phía trên.
+              <b>{t('admGrowthExt.mktMasterOffNotePrefix')}</b>{t('admGrowthExt.mktMasterOffNoteBody1')}<b>{t('admGrowthExt.mktMasterOffNoteState')}</b>{t('admGrowthExt.mktMasterOffNoteBody2')}
             </span>
           </div>
         )}
@@ -795,7 +826,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
           <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs">
             <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
             <span>
-              <b>Cảnh báo:</b> Bạn đã tắt toàn bộ 7 loại thông báo. Web khách sẽ không hiển thị bất kỳ thông báo nào cho đến khi bạn bật lại ít nhất 1 loại.
+              <b>{t('admGrowthExt.mktAllOffWarnPrefix')}</b>{t('admGrowthExt.mktAllOffWarnBody')}
             </span>
           </div>
         )}
@@ -806,50 +837,50 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
             <div className="space-y-0.5">
               <h4 className="font-heading font-bold text-sm text-foreground flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-primary" />
-                <span>Tỷ Lệ Phân Bổ Tần Suất Giữa Các Loại Thông Báo</span>
+                <span>{t('admGrowthExt.mktDistTitle')}</span>
               </h4>
               <p className="text-xs text-muted-foreground">
-                Tự động tính % xuất hiện thực tế dựa trên các loại đang BẬT. Kéo thanh trượt bên dưới hoặc chọn cấu hình mẫu:
+                {t('admGrowthExt.mktDistSubtitle')}
               </p>
             </div>
 
             {/* Presets */}
             <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-              <span className="text-[11px] font-semibold text-muted-foreground mr-1">Cấu hình mẫu:</span>
+              <span className="text-[11px] font-semibold text-muted-foreground mr-1">{t('admGrowthExt.mktPresetBarLabel')}</span>
               <button
                 type="button"
                 onClick={() => handleApplyPreset('gw_50')}
                 className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 transition-all cursor-pointer flex items-center gap-1 shadow-sm active:scale-95"
-                title="Tập trung thông báo Giveaway lên 50% để số lượng giật code nhảy nhanh"
+                title={t('admGrowthExt.mktPresetGw50Title')}
               >
                 <Flame className="w-3.5 h-3.5" />
-                <span>Giveaway 50% (Khuyên dùng)</span>
+                <span>{t('admGrowthExt.mktPresetGw50Btn')}</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleApplyPreset('gw_70')}
                 className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 transition-all cursor-pointer flex items-center gap-1 shadow-sm active:scale-95"
-                title="Tập trung tối đa 70% Giveaway"
+                title={t('admGrowthExt.mktPresetGw70Title')}
               >
                 <Zap className="w-3.5 h-3.5" />
-                <span>Giveaway 70% (Siêu tốc)</span>
+                <span>{t('admGrowthExt.mktPresetGw70Btn')}</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleApplyPreset('store_60')}
                 className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-400 border border-indigo-500/30 transition-all cursor-pointer flex items-center gap-1 shadow-sm active:scale-95"
-                title="Tập trung thông báo Đơn hàng Cửa Hàng & Tiện ích"
+                title={t('admGrowthExt.mktPresetStore60Title')}
               >
                 <ShoppingBag className="w-3.5 h-3.5" />
-                <span>Store 60%</span>
+                <span>{t('admGrowthExt.mktPresetStore60Btn')}</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleApplyPreset('balanced')}
                 className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-500/15 hover:bg-slate-500/25 text-muted-foreground border border-border transition-all cursor-pointer shadow-sm active:scale-95"
-                title="Khôi phục phân bổ cân bằng chuẩn"
+                title={t('admGrowthExt.mktPresetBalancedTitle')}
               >
-                <span>Cân bằng</span>
+                <span>{t('admGrowthExt.mktPresetBalancedBtn')}</span>
               </button>
             </div>
           </div>
@@ -865,7 +896,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                     key={item.key}
                     style={{ width: `${pct}%` }}
                     className={`h-full transition-all duration-300 ${item.barColor}`}
-                    title={`${item.title}: ${pct}% (Trọng số: ${weights[item.weightKey] || 0})`}
+                    title={t('admGrowthExt.mktBarSegmentTitle', { title: item.title, pct, weight: weights[item.weightKey] || 0 })}
                   />
                 );
               })}
@@ -887,9 +918,9 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                     <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${item.dotColor} ${!isEnabled ? 'opacity-30' : ''}`} />
                     <span className="font-medium">{item.title}:</span>
                     <span className="font-mono font-extrabold text-primary">
-                      {isEnabled ? `${pct}%` : 'Đã tắt'}
+                      {isEnabled ? `${pct}%` : t('admGrowthExt.mktStatusOffShort')}
                     </span>
-                    <span className="text-[10px] text-muted-foreground font-mono">({w}đ)</span>
+                    <span className="text-[10px] text-muted-foreground font-mono">{t('admGrowthExt.mktWeightPoints', { weight: w })}</span>
                   </div>
                 );
               })}
@@ -953,7 +984,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                   {/* Khung mô phỏng tin nhắn mẫu */}
                   <div className="p-2.5 rounded-xl bg-muted/40 border border-border/50 text-[11px] space-y-1">
                     <div className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">
-                      Mẫu tin nhắn hiển thị:
+                      {t('admGrowthExt.mktSampleMsgLabel')}
                     </div>
                     <p className="text-foreground font-medium italic">
                       &quot;{item.example}&quot;
@@ -969,11 +1000,11 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-semibold text-foreground flex items-center gap-1.5">
                         <Gauge className="w-3.5 h-3.5 text-primary" />
-                        <span>Trọng số phân bổ:</span>
+                        <span>{t('admGrowthExt.mktWeightLabel')}</span>
                       </span>
                       <div className="flex items-center gap-2">
                         <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-primary/10 border border-primary/25 text-primary font-bold">
-                          {isItemEnabled ? `~${calcPercent}% thực tế` : 'Đã tắt'}
+                          {isItemEnabled ? t('admGrowthExt.mktActualPctBadge', { pct: calcPercent }) : t('admGrowthExt.mktStatusOffShort')}
                         </span>
                         <input
                           type="number"
@@ -998,11 +1029,11 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                       className="w-full accent-primary cursor-pointer disabled:cursor-not-allowed"
                     />
                     <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
-                      <span>0 (Tắt)</span>
+                      <span>{t('admGrowthExt.mktScale0')}</span>
                       <span>25</span>
-                      <span>50 (Cao)</span>
+                      <span>{t('admGrowthExt.mktScale50')}</span>
                       <span>75</span>
-                      <span>100 (Tối đa)</span>
+                      <span>{t('admGrowthExt.mktScale100')}</span>
                     </div>
                   </div>
 
@@ -1012,16 +1043,16 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-1.5 text-xs font-bold text-amber-400">
                           <Wallet className="w-3.5 h-3.5" />
-                          <span>Mức nạp hiển thị ngẫu nhiên ({depositPresets.length} mức)</span>
+                          <span>{t('admGrowthExt.mktDepositPresetsHeading', { count: depositPresets.length })}</span>
                         </div>
                         <button
                           type="button"
                           onClick={handleResetDepositPresets}
                           className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground hover:underline transition-colors cursor-pointer"
-                          title="Đặt lại các mức nạp chuẩn mẫu (20k đến 1.000k)"
+                          title={t('admGrowthExt.mktDepositResetTitle')}
                         >
                           <RotateCcw className="w-2.5 h-2.5" />
-                          <span>Mặc định</span>
+                          <span>{t('admGrowthExt.mktDefaultShort')}</span>
                         </button>
                       </div>
 
@@ -1032,12 +1063,12 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                             key={amt}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-amber-500/15 border border-amber-500/30 text-amber-300 shadow-xs"
                           >
-                            <span>{amt.toLocaleString('vi-VN')} đ</span>
+                            <span>{formatCurrency(amt)}</span>
                             <button
                               type="button"
                               onClick={() => handleRemoveDepositPreset(amt)}
                               className="text-amber-400/70 hover:text-rose-400 hover:bg-rose-500/20 rounded p-0.5 transition-colors cursor-pointer"
-                              title={`Xóa mức ${amt.toLocaleString('vi-VN')}đ`}
+                              title={t('admGrowthExt.mktRemoveAmtTitle', { amount: formatCurrency(amt) })}
                             >
                               <Trash2 className="w-2.5 h-2.5" />
                             </button>
@@ -1048,7 +1079,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                       {/* Hàng nút thêm nhanh các mệnh giá phổ biến */}
                       <div className="space-y-1.5 pt-1">
                         <div className="text-[10px] text-muted-foreground font-semibold">
-                          Thêm nhanh mệnh giá phổ biến:
+                          {t('admGrowthExt.mktQuickAddAmtLabel')}
                         </div>
                         <div className="flex flex-wrap gap-1">
                           {[
@@ -1091,7 +1122,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                             value={customDepositInput}
                             onChange={(e) => {
                               const raw = e.target.value.replace(/\D/g, '');
-                              setCustomDepositInput(raw ? Number(raw).toLocaleString('vi-VN') : '');
+                              setCustomDepositInput(raw ? formatNumber(Number(raw)) : '');
                             }}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') {
@@ -1100,11 +1131,11 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                                 handleAddDepositPreset(customDepositInput);
                               }
                             }}
-                            placeholder="Nhập số tiền khác (VD: 250.000)"
+                            placeholder={t('admGrowthExt.mktCustomDepositPlaceholder')}
                             className="w-full px-3 py-1.5 rounded-xl bg-card border border-border text-foreground font-mono text-xs focus:outline-none focus:border-primary"
                           />
                           <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-bold pointer-events-none">
-                            đ
+                            {t('admGrowthExt.mktCurrencyUnit')}
                           </span>
                         </div>
                         <button
@@ -1113,12 +1144,12 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                           className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-slate-950 transition-all cursor-pointer shadow-sm active:scale-95 shrink-0"
                         >
                           <Plus className="w-3.5 h-3.5" />
-                          <span>Thêm</span>
+                          <span>{t('admGrowthExt.mktAddBtn')}</span>
                         </button>
                       </div>
 
                       <p className="text-[10px] text-muted-foreground leading-relaxed italic">
-                        💡 Hệ thống sẽ tự động bốc ngẫu nhiên 1 trong các mức trên để hiển thị thông báo nạp ví cho khách. Nhớ bấm <b>&quot;Lưu Cấu Hình&quot;</b> ở đầu trang sau khi thay đổi.
+                        {t('admGrowthExt.mktDepositHintPre')}<b>{t('admGrowthExt.mktDepositHintBtnName')}</b>{t('admGrowthExt.mktDepositHintPost')}
                       </p>
                     </div>
                   )}
@@ -1133,7 +1164,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                       }`}
                     />
                     <span className="text-[11px] font-semibold text-muted-foreground">
-                      {isItemEnabled ? 'Đang hoạt động' : 'Đã tạm dừng'}
+                      {isItemEnabled ? t('admGrowthExt.mktItemRunning') : t('admGrowthExt.mktItemPaused')}
                     </span>
                   </div>
 
@@ -1141,10 +1172,10 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                     type="button"
                     onClick={item.testAction}
                     className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-muted hover:bg-muted/80 text-foreground border border-border transition-colors cursor-pointer active:scale-95"
-                    title="Bắn thử thông báo này để xem giao diện"
+                    title={t('admGrowthExt.mktFireTestTitle')}
                   >
                     <Eye className="w-3 h-3 text-primary" />
-                    <span>Bắn thử</span>
+                    <span>{t('admGrowthExt.mktFireTestBtn')}</span>
                   </button>
                 </div>
               </div>
@@ -1175,94 +1206,94 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
       id: 'general',
       index: 1,
       total: 8,
-      shortTitle: 'Chung & Tần Suất',
-      fullTitle: 'Cấu hình Chung & Tần suất',
-      subtext: 'Bật/tắt, vị trí & chu kỳ',
+      shortTitle: t('admGrowthExt.mktTab1Short'),
+      fullTitle: t('admGrowthExt.mktTab1Full'),
+      subtext: t('admGrowthExt.mktTab1Sub'),
       icon: Settings,
-      badge: config.isEnabled ? 'Đang Bật' : 'Đang Tắt',
+      badge: config.isEnabled ? t('admGrowthExt.mktBadgeOn') : t('admGrowthExt.mktBadgeOff'),
       badgeTone: config.isEnabled ? 'emerald' : 'muted',
     },
     {
       id: 'types',
       index: 2,
       total: 8,
-      shortTitle: 'Bật/Tắt Loại Tin',
-      fullTitle: 'Bật/Tắt Từng Loại Thông Báo',
-      subtext: 'Tỷ lệ % phân bổ 7 loại',
+      shortTitle: t('admGrowthExt.mktTab2Short'),
+      fullTitle: t('admGrowthExt.mktTab2Full'),
+      subtext: t('admGrowthExt.mktTab2Sub'),
       icon: SlidersHorizontal,
-      badge: `${activeTypesCount}/7 Bật`,
+      badge: t('admGrowthExt.mktTab2Badge', { count: activeTypesCount }),
       badgeTone: activeTypesCount > 0 ? 'emerald' : 'amber',
     },
     {
       id: 'accounts',
       index: 3,
       total: 8,
-      shortTitle: 'Tài Khoản Ảo',
-      fullTitle: 'Quản Lý Tài Khoản Hệ Thống',
-      subtext: 'Bốc ngẫu nhiên tạo FOMO',
+      shortTitle: t('admGrowthExt.mktTab3Short'),
+      fullTitle: t('admGrowthExt.mktTab3Full'),
+      subtext: t('admGrowthExt.mktTab3Sub'),
       icon: Users,
-      badge: `${(config?.virtualAccounts || []).length} nick`,
+      badge: t('admGrowthExt.mktTab3Badge', { count: (config?.virtualAccounts || []).length }),
       badgeTone: 'primary',
     },
     {
       id: 'products',
       index: 4,
       total: 8,
-      shortTitle: 'Sản Phẩm & Kho',
-      fullTitle: 'Ưu Tiên Sản Phẩm & Kho Ảo',
-      subtext: 'Trọng số xuất hiện & tồn',
+      shortTitle: t('admGrowthExt.mktTab4Short'),
+      fullTitle: t('admGrowthExt.mktTab4Full'),
+      subtext: t('admGrowthExt.mktTab4Sub'),
       icon: ShoppingBag,
-      badge: 'Store/Tool',
+      badge: t('admGrowthExt.mktTab4Badge'),
       badgeTone: 'muted',
     },
     {
       id: 'votes',
       index: 5,
       total: 8,
-      shortTitle: 'Bình Chọn Code',
-      fullTitle: 'Tỉ Lệ Bình Chọn Code',
-      subtext: 'Giả lập vote hoạt động',
+      shortTitle: t('admGrowthExt.mktTab5Short'),
+      fullTitle: t('admGrowthExt.mktTab5Full'),
+      subtext: t('admGrowthExt.mktTab5Sub'),
       icon: TrendingUp,
-      badge: `${config?.voteConfig?.activeRate ?? 96}% Uy tín`,
+      badge: t('admGrowthExt.mktTab5Badge', { rate: config?.voteConfig?.activeRate ?? 96 }),
       badgeTone: 'emerald',
     },
     {
       id: 'preview',
       index: 6,
       total: 8,
-      shortTitle: 'Giả Lập & Test',
-      fullTitle: 'Trình Giả Lập & Bắn Thử',
-      subtext: 'Bắn thử popup',
+      shortTitle: t('admGrowthExt.mktTab6Short'),
+      fullTitle: t('admGrowthExt.mktTab6Full'),
+      subtext: t('admGrowthExt.mktTab6Sub'),
       icon: Eye,
-      badge: 'Test Live',
+      badge: t('admGrowthExt.mktTab6Badge'),
       badgeTone: 'amber',
     },
     {
       id: 'audit-token',
       index: 7,
       total: 8,
-      shortTitle: 'Khóa Kiểm Toán (2FA)',
-      fullTitle: 'Khóa Kiểm Toán Tạm Thời (2FA)',
-      subtext: 'Cấp quyền Pine AI / Muse Bot',
+      shortTitle: t('admGrowthExt.mktTab7Short'),
+      fullTitle: t('admGrowthExt.mktTab7Full'),
+      subtext: t('admGrowthExt.mktTab7Sub'),
       icon: KeyRound,
-      badge: '2FA Bảo Mật',
+      badge: t('admGrowthExt.mktTab7Badge'),
       badgeTone: 'primary',
     },
     {
       id: 'virtual-stats',
       index: 8,
       total: 8,
-      shortTitle: 'Thống Kê Ảo (SSOT)',
-      fullTitle: 'Thống Kê Ảo & 3 Cột Đối Soát',
-      subtext: 'Thật vs Ảo vs Hiển Thị',
+      shortTitle: t('admGrowthExt.mktTab8Short'),
+      fullTitle: t('admGrowthExt.mktTab8Full'),
+      subtext: t('admGrowthExt.mktTab8Sub'),
       icon: Layers,
-      badge: '2 Lớp SSOT',
+      badge: t('admGrowthExt.mktTab8Badge'),
       badgeTone: 'primary',
       isLast: true,
     },
   ];
 
-  const currentTabIndex = MARKETING_SUB_TABS.findIndex((t) => t.id === activeSubTab);
+  const currentTabIndex = MARKETING_SUB_TABS.findIndex((tab) => tab.id === activeSubTab);
   const currentTab = MARKETING_SUB_TABS[currentTabIndex !== -1 ? currentTabIndex : 0];
   const prevTab = currentTabIndex > 0 ? MARKETING_SUB_TABS[currentTabIndex - 1] : null;
   const nextTab = currentTabIndex < MARKETING_SUB_TABS.length - 1 ? MARKETING_SUB_TABS[currentTabIndex + 1] : null;
@@ -1278,7 +1309,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-xl sm:text-2xl font-heading font-extrabold text-foreground">
-                Bảng Thông Báo Marketing & FOMO
+                {t('admGrowthExt.mktHeaderTitle')}
               </h2>
               <span
                 className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
@@ -1287,11 +1318,11 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                     : 'bg-rose-500/15 text-rose-400 border-rose-500/30'
                 }`}
               >
-                {config.isEnabled ? 'ĐANG BẬT' : 'ĐANG TẮT'}
+                {config.isEnabled ? t('admGrowthExt.mktHeaderStatusOn') : t('admGrowthExt.mktHeaderStatusOff')}
               </span>
             </div>
             <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-              Hệ thống giả lập thông báo mua hàng, copy code và nạp tiền kích thích tâm lý đám đông (Social Proof).
+              {t('admGrowthExt.mktHeaderSubtitle')}
             </p>
           </div>
         </div>
@@ -1301,10 +1332,10 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
             type="button"
             onClick={handleResetDefaults}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-muted hover:bg-muted/80 text-muted-foreground hover:text-foreground border border-border transition-colors cursor-pointer"
-            title="Khôi phục mặc định"
+            title={t('admGrowthExt.mktResetBtnTitle')}
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Khôi phục</span>
+            <span>{t('admGrowthExt.mktResetBtn')}</span>
           </button>
 
           <button
@@ -1314,7 +1345,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
             className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-primary hover:bg-primary-hover text-white shadow-md shadow-primary/25 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
           >
             <CheckCircle2 className="w-4 h-4" />
-            <span>{isSaving ? 'Đang lưu...' : 'Lưu Cấu Hình'}</span>
+            <span>{isSaving ? t('admGrowthExt.mktSavingBtn') : t('admGrowthExt.mktSaveConfigBtn')}</span>
           </button>
         </div>
       </div>
@@ -1328,17 +1359,17 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-heading font-extrabold text-foreground flex items-center gap-1.5">
               <SlidersHorizontal className="w-4 h-4 text-primary" />
-              <span>Bản Đồ {MARKETING_SUB_TABS.length} Mục Cài Đặt FOMO</span>
+              <span>{t('admGrowthExt.mktMapHeading', { total: MARKETING_SUB_TABS.length })}</span>
             </span>
             <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-primary/15 text-primary-light border border-primary/30 font-mono font-bold">
-              Đang xem: Mục {currentTabIndex + 1}/{MARKETING_SUB_TABS.length} — {currentTab.fullTitle}
+              {t('admGrowthExt.mktMapViewing', { current: currentTabIndex + 1, total: MARKETING_SUB_TABS.length, title: currentTab.fullTitle })}
             </span>
           </div>
 
           <div className="flex items-center gap-2 text-[11px] text-muted-foreground font-mono">
-            <span className="hidden sm:inline">Tổng cộng: Đúng {MARKETING_SUB_TABS.length} mục cài đặt (Không có mục ẩn)</span>
+            <span className="hidden sm:inline">{t('admGrowthExt.mktMapTotalNote', { total: MARKETING_SUB_TABS.length })}</span>
             <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold">
-              Mục {MARKETING_SUB_TABS.length}/{MARKETING_SUB_TABS.length} là mục kết thúc
+              {t('admGrowthExt.mktMapLastBadge', { total: MARKETING_SUB_TABS.length })}
             </span>
           </div>
         </div>
@@ -1433,14 +1464,14 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
           <div className="p-5 rounded-2xl bg-card border border-border/80 space-y-4 shadow-sm">
             <h3 className="font-heading font-bold text-base text-foreground flex items-center gap-2">
               <Zap className="w-4 h-4 text-primary" />
-              <span>Thiết lập Hiển thị & Tần suất</span>
+              <span>{t('admGrowthExt.mktBox1Title')}</span>
             </h3>
 
             {/* Công tắc tổng */}
             <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border">
               <div>
-                <p className="font-bold text-sm text-foreground">Bật bảng thông báo Marketing</p>
-                <p className="text-xs text-muted-foreground">Kích hoạt hiển thị popup ở góc dưới bên trái web khách.</p>
+                <p className="font-bold text-sm text-foreground">{t('admGrowthExt.mktMasterToggleTitle')}</p>
+                <p className="text-xs text-muted-foreground">{t('admGrowthExt.mktMasterToggleDesc')}</p>
               </div>
               <label className="relative inline-flex items-center cursor-pointer">
                 <input
@@ -1456,9 +1487,9 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
             {/* Ẩn tên một phần */}
             <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border">
               <div>
-                <p className="font-bold text-sm text-foreground">Ẩn tên một phần (Masking Privacy)</p>
+                <p className="font-bold text-sm text-foreground">{t('admGrowthExt.mktMaskToggleTitle')}</p>
                 <p className="text-xs text-muted-foreground">
-                  Ví dụ: <code className="text-primary-light">098****321</code>, <code className="text-primary-light">Minh***</code> thay vì để lộ tên đầy đủ.
+                  {t('admGrowthExt.mktMaskToggleDescPre')}<code className="text-primary-light">098****321</code>, <code className="text-primary-light">Minh***</code>{t('admGrowthExt.mktMaskToggleDescPost')}
                 </p>
               </div>
               <label className="relative inline-flex items-center cursor-pointer">
@@ -1478,20 +1509,20 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 <div>
                   <p className="font-bold text-sm text-foreground flex items-center gap-2">
                     <SlidersHorizontal className="w-4 h-4 text-primary" />
-                    <span>Vị trí hiển thị trên màn hình</span>
+                    <span>{t('admGrowthExt.mktToastPosHeading')}</span>
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Chọn góc màn hình mà thông báo nổi (Toast) sẽ xuất hiện trên thiết bị của khách.
+                    {t('admGrowthExt.mktToastPosDesc')}
                   </p>
                 </div>
                 <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-primary/10 border border-primary/25 text-primary font-bold shrink-0">
                   {config.toastPosition === 'bottom-right'
-                    ? 'Dưới - Phải'
+                    ? t('admGrowthExt.mktPosBottomRightShort')
                     : config.toastPosition === 'top-left'
-                    ? 'Trên - Trái'
+                    ? t('admGrowthExt.mktPosTopLeftShort')
                     : config.toastPosition === 'top-right'
-                    ? 'Trên - Phải'
-                    : 'Dưới - Trái (Mặc định)'}
+                    ? t('admGrowthExt.mktPosTopRightShort')
+                    : t('admGrowthExt.mktPosBottomLeftDefaultShort')}
                 </span>
               </div>
 
@@ -1500,26 +1531,26 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 {[
                   {
                     id: 'bottom-left' as ToastPosition,
-                    label: 'Dưới - Trái',
-                    sub: 'Khuyên dùng (chuẩn)',
+                    label: t('admGrowthExt.mktPosBottomLeftShort'),
+                    sub: t('admGrowthExt.mktPosBottomLeftSub'),
                     cornerDot: 'bottom-1.5 left-1.5',
                   },
                   {
                     id: 'bottom-right' as ToastPosition,
-                    label: 'Dưới - Phải',
-                    sub: 'Góc phải màn hình',
+                    label: t('admGrowthExt.mktPosBottomRightShort'),
+                    sub: t('admGrowthExt.mktPosBottomRightSub'),
                     cornerDot: 'bottom-1.5 right-1.5',
                   },
                   {
                     id: 'top-left' as ToastPosition,
-                    label: 'Trên - Trái',
-                    sub: 'Dưới thanh Menu trái',
+                    label: t('admGrowthExt.mktPosTopLeftShort'),
+                    sub: t('admGrowthExt.mktPosTopLeftSub'),
                     cornerDot: 'top-1.5 left-1.5',
                   },
                   {
                     id: 'top-right' as ToastPosition,
-                    label: 'Trên - Phải',
-                    sub: 'Dưới thanh Menu phải',
+                    label: t('admGrowthExt.mktPosTopRightShort'),
+                    sub: t('admGrowthExt.mktPosTopRightSub'),
                     cornerDot: 'top-1.5 right-1.5',
                   },
                 ].map((pos) => {
@@ -1564,8 +1595,8 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
             {/* Slider 1: Thời gian hiển thị */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs font-semibold">
-                <span className="text-foreground">Thời gian hiển thị mỗi popup</span>
-                <span className="text-primary font-mono font-bold">{config.displayDuration} giây</span>
+                <span className="text-foreground">{t('admGrowthExt.mktDisplayDurLabel')}</span>
+                <span className="text-primary font-mono font-bold">{t('admGrowthExt.mktSecondsValue', { seconds: config.displayDuration })}</span>
               </div>
               <input
                 type="range"
@@ -1576,13 +1607,13 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 onChange={(e) => setConfig((prev) => ({ ...prev, displayDuration: Number(e.target.value) }))}
                 className="w-full accent-primary cursor-pointer"
               />
-              <p className="text-[11px] text-muted-foreground">Khuyến nghị: 4 - 6 giây để khách kịp đọc mà không gây vướng.</p>
+              <p className="text-[11px] text-muted-foreground">{t('admGrowthExt.mktDisplayDurHint')}</p>
             </div>
 
             {/* Slider 2: Khoảng cách giữa 2 thông báo */}
             <div className="grid grid-cols-2 gap-3 pt-2">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">Cách nhau tối thiểu (giây)</label>
+                <label className="text-xs font-semibold text-foreground">{t('admGrowthExt.mktIntervalMinLabel')}</label>
                 <input
                   type="number"
                   min="5"
@@ -1594,7 +1625,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">Cách nhau tối đa (giây)</label>
+                <label className="text-xs font-semibold text-foreground">{t('admGrowthExt.mktIntervalMaxLabel')}</label>
                 <input
                   type="number"
                   min="10"
@@ -1606,13 +1637,13 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               </div>
 
               <div className="col-span-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-300 leading-relaxed">
-                💡 <b>Mẹo tăng tốc Giật Giveaway & Đơn hàng:</b> Giảm khoảng cách tối thiểu xuống <b>4 - 6 giây</b> và tối đa xuống <b>8 - 12 giây</b> để thông báo nổi liên tục hơn. Kết hợp với việc chọn mẫu <b>Giveaway 50%</b> hoặc kéo tăng trọng số Giveaway ở bảng bên cạnh, số lượng giật code sẽ tăng tốc vù vù!
+                <b>{t('admGrowthExt.mktSpeedTipTitle')}</b>{t('admGrowthExt.mktSpeedTipBody')}
               </div>
             </div>
 
             {/* Độ trễ khi khách mới vào trang */}
             <div className="space-y-1 pt-1">
-              <label className="text-xs font-semibold text-foreground">Độ trễ xuất hiện lần đầu khi vào trang</label>
+              <label className="text-xs font-semibold text-foreground">{t('admGrowthExt.mktInitDelayLabel')}</label>
               <div className="flex items-center gap-3">
                 <input
                   type="number"
@@ -1622,7 +1653,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                   onChange={(e) => setConfig((prev) => ({ ...prev, initialDelay: Number(e.target.value) }))}
                   className="w-24 px-3 py-1.5 rounded-xl bg-card border border-border text-foreground font-mono text-sm"
                 />
-                <span className="text-xs text-muted-foreground">giây sau khi khách mở web mới hiện popup đầu tiên.</span>
+                <span className="text-xs text-muted-foreground">{t('admGrowthExt.mktInitDelayHint')}</span>
               </div>
             </div>
 
@@ -1631,10 +1662,10 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               <div className="flex items-center justify-between text-xs font-semibold">
                 <span className="text-foreground flex items-center gap-1.5 font-bold">
                   <ShieldCheck className="w-4 h-4 text-blue-400" />
-                  <span>Thời gian chờ (CD) thông báo người dùng thật</span>
+                  <span>{t('admGrowthExt.mktRealCdLabel')}</span>
                 </span>
                 <span className="text-blue-400 font-mono font-bold text-sm">
-                  {config.realUserCooldownSec ?? 20} giây
+                  {t('admGrowthExt.mktSecondsValue', { seconds: config.realUserCooldownSec ?? 20 })}
                 </span>
               </div>
               <input
@@ -1647,13 +1678,13 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 className="w-full accent-blue-500 cursor-pointer"
               />
               <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
-                <span>5s (Nhanh)</span>
-                <span>20s (Mặc định)</span>
+                <span>{t('admGrowthExt.mktRealCdFast')}</span>
+                <span>{t('admGrowthExt.mktRealCdDefault')}</span>
                 <span>35s</span>
-                <span>60s (Chặt chẽ)</span>
+                <span>{t('admGrowthExt.mktRealCdStrict')}</span>
               </div>
               <p className="text-[11px] text-muted-foreground leading-relaxed">
-                Khoảng cách tối thiểu giữa các thông báo từ cùng một người dùng/thao tác sao chép code để chống spam trên toàn hệ thống. Mặc định 20 giây.
+                {t('admGrowthExt.mktRealCdDesc')}
               </p>
             </div>
 
@@ -1663,10 +1694,10 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 <div>
                   <p className="font-bold text-sm text-foreground flex items-center gap-1.5">
                     <Clock className="w-4 h-4 text-emerald-400" />
-                    <span>Mô phỏng độ trễ thời gian ngẫu nhiên</span>
+                    <span>{t('admGrowthExt.mktTimeAgoHeading')}</span>
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Tạo nhãn thời gian từ &quot;vừa xong&quot; đến số giây tối đa để web trông chân thực và tự nhiên hơn.
+                    {t('admGrowthExt.mktTimeAgoDesc')}
                   </p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer shrink-0">
@@ -1691,11 +1722,18 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               {config.timeAgoConfig?.enabled !== false && (
                 <div className="space-y-2 pt-1 border-t border-border/50">
                   <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-foreground">Thời gian trễ tối đa:</span>
+                    <span className="text-foreground">{t('admGrowthExt.mktTimeAgoMaxLabel')}</span>
                     <span className="text-emerald-400 font-mono font-bold text-sm">
-                      {config.timeAgoConfig?.maxDelaySeconds ?? 30} giây (
+                      {t('admGrowthExt.mktSecondsValue', { seconds: config.timeAgoConfig?.maxDelaySeconds ?? 30 })} (
                       {(config.timeAgoConfig?.maxDelaySeconds ?? 30) >= 60
-                        ? `${Math.floor((config.timeAgoConfig?.maxDelaySeconds ?? 30) / 60)} phút ${(config.timeAgoConfig?.maxDelaySeconds ?? 30) % 60 > 0 ? `${(config.timeAgoConfig?.maxDelaySeconds ?? 30) % 60}s` : ''}`.trim()
+                        ? ((config.timeAgoConfig?.maxDelaySeconds ?? 30) % 60 > 0
+                            ? t('admGrowthExt.mktTimeAgoMinSec', {
+                                min: Math.floor((config.timeAgoConfig?.maxDelaySeconds ?? 30) / 60),
+                                sec: (config.timeAgoConfig?.maxDelaySeconds ?? 30) % 60,
+                              })
+                            : t('admGrowthExt.mktTimeAgoMinOnly', {
+                                min: Math.floor((config.timeAgoConfig?.maxDelaySeconds ?? 30) / 60),
+                              }))
                         : `${config.timeAgoConfig?.maxDelaySeconds ?? 30}s`}
                       )
                     </span>
@@ -1719,20 +1757,20 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                   />
                   <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
                     <span>5s</span>
-                    <span>30s (Mặc định)</span>
-                    <span>120s (2p)</span>
-                    <span>300s (5p)</span>
-                    <span>600s (10p)</span>
+                    <span>{t('admGrowthExt.mktTimeScale30')}</span>
+                    <span>{t('admGrowthExt.mktTimeScale120')}</span>
+                    <span>{t('admGrowthExt.mktTimeScale300')}</span>
+                    <span>{t('admGrowthExt.mktTimeScale600')}</span>
                   </div>
                   <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-300/90 space-y-1">
                     <p className="font-semibold text-emerald-200">
-                      💡 Quy tắc hiển thị:
+                      {t('admGrowthExt.mktTimeRuleHeading')}
                     </p>
-                    <p>• Từ 0s - 4s: Hiện <b>&quot;vừa xong&quot;</b></p>
-                    <p>• Từ 5s - 59s: Hiện <b>&quot;Xs trước&quot;</b> (ví dụ: 12s trước, 28s trước)</p>
-                    <p>• Từ 60s trở lên: Hiện <b>&quot;X phút trước&quot;</b> (ví dụ: 2 phút trước, 5 phút trước)</p>
+                    <p>{t('admGrowthExt.mktTimeRule1')}</p>
+                    <p>{t('admGrowthExt.mktTimeRule2')}</p>
+                    <p>{t('admGrowthExt.mktTimeRule3')}</p>
                     <p className="text-amber-300 font-medium pt-0.5">
-                      ⭐ Ngoại lệ: Thông báo <b>&quot;Tổng số lượt sao chép&quot;</b> luôn cố định 100% là <b>&quot;vừa xong&quot;</b>.
+                      {t('admGrowthExt.mktTimeRuleException')}
                     </p>
                   </div>
                 </div>
@@ -1744,13 +1782,13 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
           <div className="p-5 rounded-2xl bg-card border border-border/80 space-y-4 shadow-sm">
             <h3 className="font-heading font-bold text-base text-foreground flex items-center gap-2">
               <Clock className="w-4 h-4 text-amber-400" />
-              <span>Khung Giờ Cao Điểm (Peak Hours)</span>
+              <span>{t('admGrowthExt.mktPeakTitle')}</span>
             </h3>
 
             <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border">
               <div>
-                <p className="font-bold text-sm text-foreground">Kích hoạt chế độ Cao điểm</p>
-                <p className="text-xs text-muted-foreground">Tự động tăng gấp bội tần suất thông báo trong giờ vàng.</p>
+                <p className="font-bold text-sm text-foreground">{t('admGrowthExt.mktPeakToggleTitle')}</p>
+                <p className="text-xs text-muted-foreground">{t('admGrowthExt.mktPeakToggleDesc')}</p>
               </div>
               <label className="relative inline-flex items-center cursor-pointer">
                 <input
@@ -1770,7 +1808,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">Giờ bắt đầu</label>
+                <label className="text-xs font-semibold text-foreground">{t('admGrowthExt.mktPeakStartLabel')}</label>
                 <input
                   type="time"
                   value={config.peakHours.startTime}
@@ -1785,7 +1823,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">Giờ kết thúc</label>
+                <label className="text-xs font-semibold text-foreground">{t('admGrowthExt.mktPeakEndLabel')}</label>
                 <input
                   type="time"
                   value={config.peakHours.endTime}
@@ -1802,8 +1840,8 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
 
             <div className="space-y-1.5 pt-1">
               <div className="flex items-center justify-between text-xs font-semibold">
-                <span className="text-foreground">Hệ số nhân tần suất cao điểm</span>
-                <span className="text-amber-400 font-mono font-bold">x{config.peakHours.multiplier} lần</span>
+                <span className="text-foreground">{t('admGrowthExt.mktPeakMultLabel')}</span>
+                <span className="text-amber-400 font-mono font-bold">{t('admGrowthExt.mktPeakMultValue', { multiplier: config.peakHours.multiplier })}</span>
               </div>
               <input
                 type="range"
@@ -1820,19 +1858,19 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 className="w-full accent-amber-400 cursor-pointer"
               />
               <p className="text-[11px] text-muted-foreground">
-                Ví dụ chọn x2.0: Bình thường cách 20s sẽ hiện 1 lần, trong giờ cao điểm rút ngắn còn 10s một lần.
+                {t('admGrowthExt.mktPeakMultHint')}
               </p>
             </div>
 
             <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 space-y-1">
               <p className="font-bold flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>Trạng thái hiện tại:</span>
+                <span>{t('admGrowthExt.mktPeakStatusHeading')}</span>
               </p>
               <p className="text-[11px] text-muted-foreground font-sans">
                 {marketingService.isCurrentPeakHour()
-                  ? '🔥 Đang trong khung giờ cao điểm! Thông báo được tăng tốc.'
-                  : '⏳ Đang ở khung giờ tiêu chuẩn.'}
+                  ? t('admGrowthExt.mktPeakStatusHot')
+                  : t('admGrowthExt.mktPeakStatusNormal')}
               </p>
             </div>
           </div>
@@ -1843,17 +1881,17 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               <div className="space-y-1">
                 <h3 className="font-heading font-bold text-base text-foreground flex items-center gap-2">
                   <RotateCcw className="w-4 h-4 text-primary" />
-                  <span>Cộng Dồn Tăng Trưởng Ngoại Tuyến (Offline Catch-Up Engine)</span>
+                  <span>{t('admGrowthExt.mktOfflineTitle')}</span>
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Lấy mốc đã lưu làm điểm tựa + tự động cộng thêm thời gian ngoại tuyến. Khắc phục triệt để việc mở lại web số bị đứng im do kẹt mốc cũ.
+                  {t('admGrowthExt.mktOfflineDesc')}
                 </p>
               </div>
 
               {/* Bật / Tắt chế độ */}
               <div className="flex items-center gap-2.5 shrink-0">
                 <span className="text-xs font-semibold text-foreground">
-                  {config.offlineCatchUp?.enabled ?? true ? 'Đang Bật' : 'Đang Tắt'}
+                  {config.offlineCatchUp?.enabled ?? true ? t('admGrowthExt.mktBadgeOn') : t('admGrowthExt.mktBadgeOff')}
                 </span>
                 <label className="relative inline-flex items-center cursor-pointer">
                   <input
@@ -1888,7 +1926,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 {/* 1. Phạm vi áp dụng */}
                 <div className="space-y-2">
                   <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <span>Phạm vi áp dụng (Target Scope)</span>
+                    <span>{t('admGrowthExt.mktOfflineScopeLabel')}</span>
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
@@ -1914,10 +1952,10 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                       }`}
                     >
                       <div className="font-bold text-xs text-foreground flex items-center gap-1.5">
-                        <span>🌐 Toàn bộ web khách & Máy chủ (Khuyến nghị)</span>
+                        <span>{t('admGrowthExt.mktOfflineScopeAllTitle')}</span>
                       </div>
                       <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
-                        Mỗi khi khách hàng quay lại web, số đã bán / đã nhận sẽ tự động nhảy lên mốc mới tương ứng thời gian vắng mặt, đồng bộ cùng snapshot máy chủ.
+                        {t('admGrowthExt.mktOfflineScopeAllDesc')}
                       </p>
                     </button>
 
@@ -1944,10 +1982,10 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                       }`}
                     >
                       <div className="font-bold text-xs text-foreground flex items-center gap-1.5">
-                        <span>🖥️ Chỉ điều chỉnh bộ đếm toàn máy chủ</span>
+                        <span>{t('admGrowthExt.mktOfflineScopeSrvTitle')}</span>
                       </div>
                       <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
-                        Chỉ áp dụng thuật toán tăng trưởng trên số liệu gốc từ máy chủ Cloudflare, không ép tăng cục bộ vào bộ nhớ đệm trình duyệt của người dùng.
+                        {t('admGrowthExt.mktOfflineScopeSrvDesc')}
                       </p>
                     </button>
                   </div>
@@ -1956,7 +1994,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 {/* 2. Chế độ tính toán tăng trưởng */}
                 <div className="space-y-2">
                   <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <span>Phương thức tính toán (Calculation Mode)</span>
+                    <span>{t('admGrowthExt.mktOfflineModeLabel')}</span>
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
@@ -1983,10 +2021,10 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                     >
                       <div className="font-bold text-xs text-foreground flex items-center gap-1.5">
                         <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>Tự động tăng đều theo thiết lập khác (Mặc định)</span>
+                        <span>{t('admGrowthExt.mktOfflineModeAutoTitle')}</span>
                       </div>
                       <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
-                        Tính tự động theo mức ưu tiên sản phẩm (Cao: ~10p/đơn, Bình thường: ~18p/đơn, Thấp: ~35p/đơn) và tự động tăng tốc theo Khung giờ cao điểm.
+                        {t('admGrowthExt.mktOfflineModeAutoDesc')}
                       </p>
                     </button>
 
@@ -2014,10 +2052,10 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                     >
                       <div className="font-bold text-xs text-foreground flex items-center gap-1.5">
                         <Wrench className="w-3.5 h-3.5 text-amber-400" />
-                        <span>Tùy chỉnh số lượng cố định</span>
+                        <span>{t('admGrowthExt.mktOfflineModeCustomTitle')}</span>
                       </div>
                       <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
-                        Tự chỉ định số phút mỗi bước và số đơn cố định cộng thêm cho mỗi bước khi người dùng rời web.
+                        {t('admGrowthExt.mktOfflineModeCustomDesc')}
                       </p>
                     </button>
                   </div>
@@ -2027,7 +2065,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 {config.offlineCatchUp?.mode === 'custom' && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-amber-500/5 border border-amber-500/20">
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-foreground">Chu kỳ thời gian mỗi bước</label>
+                      <label className="text-xs font-semibold text-foreground">{t('admGrowthExt.mktOfflineIntervalLabel')}</label>
                       <div className="flex items-center gap-2">
                         <input
                           type="number"
@@ -2050,13 +2088,13 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                           }
                           className="w-full px-3 py-1.5 rounded-xl bg-card border border-border text-foreground font-mono text-sm"
                         />
-                        <span className="text-xs text-muted-foreground shrink-0">phút</span>
+                        <span className="text-xs text-muted-foreground shrink-0">{t('admGrowthExt.mktUnitMinutes')}</span>
                       </div>
-                      <p className="text-[11px] text-muted-foreground">Ví dụ: Cứ mỗi 15 phút khách đóng web.</p>
+                      <p className="text-[11px] text-muted-foreground">{t('admGrowthExt.mktOfflineIntervalHint')}</p>
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-foreground">Số đơn tăng mỗi chu kỳ</label>
+                      <label className="text-xs font-semibold text-foreground">{t('admGrowthExt.mktOfflineStepLabel')}</label>
                       <div className="flex items-center gap-2">
                         <input
                           type="number"
@@ -2079,9 +2117,9 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                           }
                           className="w-full px-3 py-1.5 rounded-xl bg-card border border-border text-foreground font-mono text-sm"
                         />
-                        <span className="text-xs text-muted-foreground shrink-0">đơn</span>
+                        <span className="text-xs text-muted-foreground shrink-0">{t('admGrowthExt.mktUnitOrders')}</span>
                       </div>
-                      <p className="text-[11px] text-muted-foreground">Ví dụ: Mỗi 15 phút tăng thêm +1 đơn.</p>
+                      <p className="text-[11px] text-muted-foreground">{t('admGrowthExt.mktOfflineStepHint')}</p>
                     </div>
                   </div>
                 )}
@@ -2089,9 +2127,9 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 {/* 4. Giới hạn tăng tối đa */}
                 <div className="space-y-1.5 pt-1">
                   <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-foreground">Giới hạn số lượng tăng tối đa khi vắng mặt lâu:</span>
+                    <span className="text-foreground">{t('admGrowthExt.mktOfflineCapLabel')}</span>
                     <span className="text-primary font-mono font-bold text-sm">
-                      +{config.offlineCatchUp?.maxCatchUpUnits ?? 30} đơn tối đa
+                      {t('admGrowthExt.mktOfflineCapValue', { count: config.offlineCatchUp?.maxCatchUpUnits ?? 30 })}
                     </span>
                   </div>
                   <input
@@ -2117,13 +2155,13 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                     className="w-full accent-primary cursor-pointer"
                   />
                   <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
-                    <span>5 đơn</span>
-                    <span>30 đơn (Mặc định)</span>
-                    <span>60 đơn</span>
-                    <span>100 đơn</span>
+                    <span>{t('admGrowthExt.mktOrdersCount', { count: 5 })}</span>
+                    <span>{t('admGrowthExt.mktOrdersDefault', { count: 30 })}</span>
+                    <span>{t('admGrowthExt.mktOrdersCount', { count: 60 })}</span>
+                    <span>{t('admGrowthExt.mktOrdersCount', { count: 100 })}</span>
                   </div>
                   <p className="text-[11px] text-muted-foreground">
-                    Giữ cho số liệu luôn tự nhiên, ngăn ngừa việc số tăng vọt quá lớn nếu khách hàng không vào web trong thời gian dài.
+                    {t('admGrowthExt.mktOfflineCapHint')}
                   </p>
                 </div>
 
@@ -2134,19 +2172,18 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                       <div className="flex items-center gap-2">
                         <span className="font-heading font-bold text-xs text-foreground flex items-center gap-1.5">
                           <PackageX className="w-3.5 h-3.5 text-amber-500" />
-                          <span>Bù ngoại tuyến cho sản phẩm đã hết hàng (Out of Stock)</span>
+                          <span>{t('admGrowthExt.mktOosTitle')}</span>
                         </span>
                         <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
                           config.offlineCatchUp?.outOfStockEnabled
                             ? 'bg-amber-500/10 text-amber-500 border border-amber-500/30'
                             : 'bg-muted text-muted-foreground border border-border'
                         }`}>
-                          {config.offlineCatchUp?.outOfStockEnabled ? 'Đang Bật' : 'Mặc định Tắt'}
+                          {config.offlineCatchUp?.outOfStockEnabled ? t('admGrowthExt.mktBadgeOn') : t('admGrowthExt.mktOosDefaultOffBadge')}
                         </span>
                       </div>
                       <p className="text-[11px] text-muted-foreground leading-relaxed">
-                        Cho phép các sản phẩm / mã giveaway đã hết hàng thật trong kho tiếp tục bù thêm đơn ảo khi khách tắt web.
-                        Khi tắt (khuyến nghị), sản phẩm hết hàng sẽ dừng tăng trưởng ảo 100%.
+                        {t('admGrowthExt.mktOosDesc')}
                       </p>
                     </div>
 
@@ -2183,9 +2220,9 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                   {config.offlineCatchUp?.outOfStockEnabled && (
                     <div className="pt-3 border-t border-amber-500/20 space-y-3">
                       <div className="flex items-center justify-between text-xs font-semibold">
-                        <span className="text-foreground">Giới hạn số đơn bù tối đa cho hàng hết kho:</span>
+                        <span className="text-foreground">{t('admGrowthExt.mktOosCapLabel')}</span>
                         <span className="text-amber-500 font-mono font-bold text-sm">
-                          +{config.offlineCatchUp?.outOfStockMaxUnits ?? 10} đơn tối đa
+                          {t('admGrowthExt.mktOfflineCapValue', { count: config.offlineCatchUp?.outOfStockMaxUnits ?? 10 })}
                         </span>
                       </div>
                       <div className="flex items-center gap-3">
@@ -2239,14 +2276,14 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                             }
                             className="w-16 px-2.5 py-1 text-center font-mono text-xs rounded-lg bg-card border border-border text-foreground font-bold"
                           />
-                          <span className="text-xs text-muted-foreground">đơn</span>
+                          <span className="text-xs text-muted-foreground">{t('admGrowthExt.mktUnitOrders')}</span>
                         </div>
                       </div>
                       <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
-                        <span>1 đơn</span>
-                        <span>10 đơn (Mặc định)</span>
-                        <span>25 đơn</span>
-                        <span>50 đơn</span>
+                        <span>{t('admGrowthExt.mktOrdersCount', { count: 1 })}</span>
+                        <span>{t('admGrowthExt.mktOrdersDefault', { count: 10 })}</span>
+                        <span>{t('admGrowthExt.mktOrdersCount', { count: 25 })}</span>
+                        <span>{t('admGrowthExt.mktOrdersCount', { count: 50 })}</span>
                       </div>
                     </div>
                   )}
@@ -2256,12 +2293,12 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 <div className="p-3.5 rounded-xl bg-primary/10 border border-primary/20 text-xs text-primary-light space-y-1">
                   <p className="font-bold flex items-center gap-1.5 text-primary">
                     <ShieldCheck className="w-4 h-4 shrink-0" />
-                    <span>Cơ chế bảo vệ & Vận hành thực tế:</span>
+                    <span>{t('admGrowthExt.mktOfflineExplainTitle')}</span>
                   </p>
                   <p className="text-[11px] text-muted-foreground font-sans leading-relaxed">
-                    • Khách tắt web lúc sản phẩm đạt <b>25 đơn</b>, hệ thống ghi nhớ mốc <b>25</b> và thời gian tắt.<br />
-                    • 30 phút sau mở lại: Tự động tính thời gian vắng mặt và cộng dồn thêm (ví dụ +2 đơn thành <b>27 đơn</b>), kho ảo tiêu hao tương ứng.<br />
-                    • Không bao giờ bị đứng im hay tụt lùi số, phối hợp nhịp nhàng giữa máy khách và máy chủ Cloudflare.
+                    {t('admGrowthExt.mktOfflineExplainLine1')}<br />
+                    {t('admGrowthExt.mktOfflineExplainLine2')}<br />
+                    {t('admGrowthExt.mktOfflineExplainLine3')}
                   </p>
                 </div>
               </div>
@@ -2274,17 +2311,17 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               <div className="space-y-1">
                 <h3 className="font-heading font-bold text-base text-foreground flex items-center gap-2">
                   <RefreshCw className="w-4 h-4 text-primary" />
-                  <span>Căn Chuẩn Đồng Bộ Toàn Cầu (Universal Server Snap-to-Grid)</span>
+                  <span>{t('admGrowthExt.mktSnapTitle')}</span>
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Ép buộc tất cả máy khách (trình duyệt, thiết bị) định kỳ reset và hiển thị đồng nhất 100% theo mốc chuẩn từ máy chủ Cloudflare, đồng thời tự động cuộn gộp mốc đỉnh cao nhất.
+                  {t('admGrowthExt.mktSnapDesc')}
                 </p>
               </div>
 
               {/* Bật / Tắt chế độ */}
               <div className="flex items-center gap-2.5 shrink-0">
                 <span className="text-xs font-semibold text-foreground">
-                  {config.enableGlobalSnapToGrid ?? true ? 'Đang Bật' : 'Đang Tắt'}
+                  {config.enableGlobalSnapToGrid ?? true ? t('admGrowthExt.mktBadgeOn') : t('admGrowthExt.mktBadgeOff')}
                 </span>
                 <label className="relative inline-flex items-center cursor-pointer">
                   <input
@@ -2308,17 +2345,17 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 {/* 1. Chu kỳ căn chuẩn máy chủ */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-foreground">Chu kỳ căn chuẩn máy chủ (Snap Interval)</span>
+                    <span className="text-foreground">{t('admGrowthExt.mktSnapIntervalLabel')}</span>
                     <span className="text-primary font-mono font-bold">
-                      {config.syncIntervalSeconds ?? 60} giây / lần
+                      {t('admGrowthExt.mktSnapIntervalVal', { seconds: config.syncIntervalSeconds ?? 60 })}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     {[
-                      { sec: 30, label: '30 giây', desc: 'Rất nhanh (2 req/p)' },
-                      { sec: 60, label: '60 giây', desc: 'Cân bằng (Mặc định)' },
-                      { sec: 120, label: '120 giây', desc: 'Tiết kiệm (2 phút)' },
-                      { sec: 300, label: '300 giây', desc: 'Siêu tiết kiệm (5p)' },
+                      { sec: 30, label: t('admGrowthExt.mktSecondsValue', { seconds: 30 }), desc: t('admGrowthExt.mktSnapOpt30Desc') },
+                      { sec: 60, label: t('admGrowthExt.mktSecondsValue', { seconds: 60 }), desc: t('admGrowthExt.mktSnapOpt60Desc') },
+                      { sec: 120, label: t('admGrowthExt.mktSecondsValue', { seconds: 120 }), desc: t('admGrowthExt.mktSnapOpt120Desc') },
+                      { sec: 300, label: t('admGrowthExt.mktSecondsValue', { seconds: 300 }), desc: t('admGrowthExt.mktSnapOpt300Desc') },
                     ].map((item) => (
                       <button
                         key={item.sec}
@@ -2347,20 +2384,20 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                   <div className="space-y-1">
                     <p className="font-semibold text-foreground flex items-center gap-1.5">
                       <Zap className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Cuộn Mốc Đỉnh Hai Chiều (Peak Rollup)</span>
+                      <span>{t('admGrowthExt.mktPeakRollupTitle')}</span>
                     </p>
                     <p className="text-[11px] leading-relaxed">
-                      Khi có máy khách nổ thông báo hoặc tăng mốc đỉnh, số liệu sẽ được gửi về máy chủ sau 10s cooldown. Máy chủ luôn đảm bảo số đếm ≥ đỉnh cao nhất của mọi máy khách (kho hàng ≤ số tồn thấp nhất).
+                      {t('admGrowthExt.mktPeakRollupDesc')}
                     </p>
                   </div>
 
                   <div className="space-y-1">
                     <p className="font-semibold text-foreground flex items-center gap-1.5">
                       <Eye className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Visibility-Aware & Edge Cache SWR</span>
+                      <span>{t('admGrowthExt.mktVisCacheTitle')}</span>
                     </p>
                     <p className="text-[11px] leading-relaxed">
-                      Tự động tạm dừng gửi yêu cầu khi người dùng thu nhỏ hoặc chuyển tab (0 request phát sinh). Mạng lưới Cloudflare Edge CDN lưu bộ nhớ đệm 30s giúp chia sẻ kết quả giữa hàng nghìn máy khách.
+                      {t('admGrowthExt.mktVisCacheDesc')}
                     </p>
                   </div>
                 </div>
@@ -2388,10 +2425,10 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
             <div>
               <h3 className="font-heading font-bold text-base text-foreground flex items-center gap-2">
                 <Users className="w-4 h-4 text-primary" />
-                <span>Danh Sách Tài Khoản Giả Lập Hệ Thống</span>
+                <span>{t('admGrowthExt.mktAccountsTitle')}</span>
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Các tên tài khoản này sẽ được bốc ngẫu nhiên để phát thông báo mua hàng, copy code và nạp tiền.
+                {t('admGrowthExt.mktAccountsDesc')}
               </p>
             </div>
 
@@ -2402,18 +2439,18 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-primary/20 hover:bg-primary/30 text-primary-light border border-primary/40 transition-colors cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Nạp 60+ Tên Mẫu Việt</span>
+                <span>{t('admGrowthExt.mktLoadPresetsBtn')}</span>
               </button>
             </div>
           </div>
 
           {/* Quick Add Area */}
           <div className="p-4 rounded-xl bg-muted/40 border border-border space-y-2">
-            <label className="text-xs font-bold text-foreground">Thêm tài khoản mới (Mỗi dòng một tên hoặc số điện thoại)</label>
+            <label className="text-xs font-bold text-foreground">{t('admGrowthExt.mktAddAccountLabel')}</label>
             <div className="flex gap-2">
               <textarea
                 rows={2}
-                placeholder="Ví dụ:&#10;Nguyễn Hữu Đạt&#10;0981234567&#10;pro_gamer_vn"
+                placeholder={t('admGrowthExt.mktAddAccountPlaceholder')}
                 value={newAccountInput}
                 onChange={(e) => setNewAccountInput(e.target.value)}
                 className="flex-1 px-3 py-2 rounded-xl bg-card border border-border text-foreground text-xs font-mono"
@@ -2424,7 +2461,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 className="px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shrink-0 cursor-pointer transition-all active:scale-95"
               >
                 <Plus className="w-4 h-4 mx-auto" />
-                <span>Thêm</span>
+                <span>{t('admGrowthExt.mktAddBtn')}</span>
               </button>
             </div>
           </div>
@@ -2433,13 +2470,13 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
           <div className="flex items-center justify-between gap-3 pt-2">
             <input
               type="text"
-              placeholder="Tìm kiếm tài khoản..."
+              placeholder={t('admGrowthExt.mktSearchAccountPlaceholder')}
               value={accountSearch}
               onChange={(e) => setAccountSearch(e.target.value)}
               className="max-w-xs px-3 py-1.5 rounded-xl bg-muted/60 border border-border text-xs text-foreground"
             />
             <span className="text-xs text-muted-foreground font-mono">
-              Hiển thị {filteredAccounts.length} / {(config?.virtualAccounts || []).length} tài khoản
+              {t('admGrowthExt.mktShowingAccounts', { shown: filteredAccounts.length, total: (config?.virtualAccounts || []).length })}
             </span>
           </div>
 
@@ -2457,7 +2494,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                   type="button"
                   onClick={() => handleRemoveAccount(acc)}
                   className="text-muted-foreground hover:text-rose-400 p-0.5 rounded cursor-pointer transition-colors"
-                  title="Xóa tài khoản này"
+                  title={t('admGrowthExt.mktRemoveAccountTitle')}
                 >
                   <Trash2 className="w-3 h-3" />
                 </button>
@@ -2478,7 +2515,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
             price: Number(p.current_price ?? (p as any).price ?? 0),
             sku: (p as any).sku || p.id,
             type: 'store' as const,
-            categoryLabel: p.game_name || 'Gói Store',
+            categoryLabel: p.game_name || t('admGrowthExt.mktCatStoreFallback'),
             realStock: getRealStockForItem(p.id, p.title, (p as any).sku) || Math.max(0, Number(p.stock_quantity) || 0),
           })),
           ...utilityProducts.map((u) => ({
@@ -2487,7 +2524,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
             price: Number(u.current_price ?? (u as any).price ?? 0),
             sku: u.id,
             type: 'utility' as const,
-            categoryLabel: u.category_label || u.category || 'Tiện Ích',
+            categoryLabel: u.category_label || u.category || t('admGrowthExt.mktCatUtilFallback'),
             realStock: getRealStockForItem(u.id, u.title) || Math.max(0, Number(u.stock_quantity) || 0),
           })),
           ...giveaways.map((gw) => {
@@ -2501,7 +2538,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               price: 0,
               sku: gw.id,
               type: 'giveaway' as const,
-              categoryLabel: `Sự kiện ${gw.game_name || 'Game'}`,
+              categoryLabel: t('admGrowthExt.mktEventCategory', { game: gw.game_name || t('admGrowthExt.mktGameFallback') }),
               realStock,
             };
           }),
@@ -2527,12 +2564,12 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
             <div>
               <h3 className="font-heading font-bold text-base text-foreground flex items-center gap-2">
                 <ShoppingBag className="w-4 h-4 text-primary" />
-                <span>Cấu Hình Ưu Tiên Sản Phẩm (Store, Tiện Ích & Giveaway) & Kho Hàng Ảo</span>
+                <span>{t('admGrowthExt.mktProductsTitle')}</span>
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Cài đặt mức độ ưu tiên thông báo ảo cho từng sản phẩm và sự kiện giveaway. 
+                {t('admGrowthExt.mktProductsDescPre')}{' '}
                 <strong className="text-emerald-400 ml-1">
-                  Lưu ý: Khi hàng thật trong kho = 0, hệ thống sẽ tự động ngắt hoàn toàn thông báo ảo của sản phẩm/giveaway đó.
+                  {t('admGrowthExt.mktProductsDescStrong')}
                 </strong>
               </p>
             </div>
@@ -2549,7 +2586,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  Tất cả ({combinedItems.length})
+                  {t('admGrowthExt.mktFilterAll', { count: combinedItems.length })}
                 </button>
                 <button
                   type="button"
@@ -2560,7 +2597,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  Gói Game Store ({storeProducts.length})
+                  {t('admGrowthExt.mktFilterStore', { count: storeProducts.length })}
                 </button>
                 <button
                   type="button"
@@ -2572,7 +2609,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                   }`}
                 >
                   <Wrench className="w-3 h-3" />
-                  <span>Tiện Ích Số ({utilityProducts.length})</span>
+                  <span>{t('admGrowthExt.mktFilterUtil', { count: utilityProducts.length })}</span>
                 </button>
                 <button
                   type="button"
@@ -2584,7 +2621,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                   }`}
                 >
                   <Flame className="w-3 h-3" />
-                  <span>Sự Kiện Giveaway ({giveaways.length})</span>
+                  <span>{t('admGrowthExt.mktFilterGw', { count: giveaways.length })}</span>
                 </button>
               </div>
 
@@ -2592,7 +2629,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <input
                   type="text"
-                  placeholder="Tìm sản phẩm, SKU, loại..."
+                  placeholder={t('admGrowthExt.mktSearchProductsPlaceholder')}
                   value={productSearch}
                   onChange={(e) => setProductSearch(e.target.value)}
                   className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-card border border-border text-xs text-foreground placeholder:text-muted-foreground"
@@ -2605,28 +2642,28 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               <div className="flex items-center justify-between">
                 <span className="font-heading font-bold text-xs text-foreground flex items-center gap-1.5">
                   <Zap className="w-3.5 h-3.5 text-primary-light" />
-                  <span>Thiết Lập Nhanh Cho Toàn Bộ ({combinedItems.length}) Sản Phẩm Store & Tiện Ích</span>
+                  <span>{t('admGrowthExt.mktBatchTitle', { count: combinedItems.length })}</span>
                 </span>
-                <span className="text-[11px] text-muted-foreground">Áp dụng đồng bộ cho cả Store và Tiện Ích</span>
+                <span className="text-[11px] text-muted-foreground">{t('admGrowthExt.mktBatchSubtitle')}</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
                 <div className="space-y-1">
-                  <label className="text-[11px] font-semibold text-muted-foreground">Mức độ ưu tiên chung</label>
+                  <label className="text-[11px] font-semibold text-muted-foreground">{t('admGrowthExt.mktBatchPriorityLabel')}</label>
                   <select
                     value={batchPriority}
                     onChange={(e) => setBatchPriority(e.target.value as ProductPriority)}
                     className="w-full px-2.5 py-1.5 rounded-lg bg-card border border-border text-foreground font-semibold text-xs cursor-pointer"
                   >
-                    <option value="high">🔥 Rất cao (Ưu tiên x5)</option>
-                    <option value="normal">⚡ Bình thường (Ưu tiên x2)</option>
-                    <option value="low">💤 Thấp (Ưu tiên x1)</option>
-                    <option value="off">⛔ Tắt thông báo ảo</option>
+                    <option value="high">{t('admGrowthExt.mktPrioHigh')}</option>
+                    <option value="normal">{t('admGrowthExt.mktPrioNormal')}</option>
+                    <option value="low">{t('admGrowthExt.mktPrioLow')}</option>
+                    <option value="off">{t('admGrowthExt.mktPrioOff')}</option>
                   </select>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-semibold text-muted-foreground">Kho ảo cộng thêm</label>
+                  <label className="text-[11px] font-semibold text-muted-foreground">{t('admGrowthExt.mktVirtualStockLabel')}</label>
                   <input
                     type="number"
                     min="0"
@@ -2638,7 +2675,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-semibold text-muted-foreground">Khi còn ≤ mức thì bù thêm +</label>
+                  <label className="text-[11px] font-semibold text-muted-foreground">{t('admGrowthExt.mktAutoRestockBatchLabel')}</label>
                   <div className="flex items-center gap-1">
                     <input
                       type="number"
@@ -2647,9 +2684,9 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                       value={batchThreshold}
                       onChange={(e) => setBatchThreshold(Number(e.target.value))}
                       className="w-14 px-1.5 py-1.5 rounded-lg bg-card border border-border text-center font-mono text-xs text-foreground"
-                      title="Ngưỡng chạm đáy"
+                      title={t('admGrowthExt.mktThresholdTitle')}
                     />
-                    <span className="text-[11px] text-muted-foreground">bù +</span>
+                    <span className="text-[11px] text-muted-foreground">{t('admGrowthExt.mktRestockPlusInline')}</span>
                     <input
                       type="number"
                       min="10"
@@ -2657,13 +2694,13 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                       value={batchAmount}
                       onChange={(e) => setBatchAmount(Number(e.target.value))}
                       className="flex-1 px-1.5 py-1.5 rounded-lg bg-card border border-border text-center font-mono text-xs text-foreground"
-                      title="Số lượng bù"
+                      title={t('admGrowthExt.mktRestockAmtTitle')}
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-semibold text-muted-foreground">Kho thật tối thiểu (≥)</label>
+                  <label className="text-[11px] font-semibold text-muted-foreground">{t('admGrowthExt.mktMinRealStockBatchLabel')}</label>
                   <input
                     type="number"
                     min="1"
@@ -2671,7 +2708,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                     value={batchMinRealStock}
                     onChange={(e) => setBatchMinRealStock(Math.max(1, Number(e.target.value)))}
                     className="w-full px-2.5 py-1.5 rounded-lg bg-card border border-border text-center font-mono text-xs text-foreground"
-                    title="FOMO chỉ kích hoạt khi tồn kho thật đạt từ mức này trở lên"
+                    title={t('admGrowthExt.mktMinRealStockTitle')}
                   />
                 </div>
 
@@ -2683,7 +2720,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                     className="py-1.5 px-3 rounded-lg bg-primary hover:bg-primary/90 text-white font-bold text-xs shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-50"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>{isSaving ? 'Đang lưu...' : 'Áp Dụng Cho Tất Cả & Lưu'}</span>
+                    <span>{isSaving ? t('admGrowthExt.mktSavingBtn') : t('admGrowthExt.mktApplyAllSaveBtn')}</span>
                   </button>
                   <button
                     type="button"
@@ -2692,7 +2729,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                     className="py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-50"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>{isSaving ? 'Đang lưu...' : 'Lưu Cấu Hình Ngay'}</span>
+                    <span>{isSaving ? t('admGrowthExt.mktSavingBtn') : t('admGrowthExt.mktSaveNowBtn')}</span>
                   </button>
                 </div>
               </div>
@@ -2703,12 +2740,12 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               <table className="w-full text-left text-xs">
                 <thead className="bg-muted/80 text-muted-foreground font-semibold border-b border-border">
                   <tr>
-                    <th className="p-3">Sản phẩm / Dịch vụ</th>
-                    <th className="p-3 text-center">Hàng thật trong kho</th>
-                    <th className="p-3">Mức độ ưu tiên thông báo ảo</th>
-                    <th className="p-3 text-center">Kho ảo cộng thêm</th>
-                    <th className="p-3">Tự động bù kho ảo</th>
-                    <th className="p-3 text-center">Kho thật tối thiểu</th>
+                    <th className="p-3">{t('admGrowthExt.mktThProduct')}</th>
+                    <th className="p-3 text-center">{t('admGrowthExt.mktThRealStock')}</th>
+                    <th className="p-3">{t('admGrowthExt.mktThPriority')}</th>
+                    <th className="p-3 text-center">{t('admGrowthExt.mktThVirtualBonus')}</th>
+                    <th className="p-3">{t('admGrowthExt.mktThAutoRestock')}</th>
+                    <th className="p-3 text-center">{t('admGrowthExt.mktThMinReal')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
@@ -2735,12 +2772,16 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                                   : 'bg-primary/20 text-primary-light border border-primary/30'
                               }`}
                             >
-                              {prod.type === 'giveaway' ? 'Giveaway' : prod.type === 'utility' ? 'Tiện Ích' : 'Store'}
+                              {prod.type === 'giveaway'
+                                ? t('admGrowthExt.mktBadgeGw')
+                                : prod.type === 'utility'
+                                ? t('admGrowthExt.mktBadgeUtil')
+                                : t('admGrowthExt.mktBadgeStore')}
                             </span>
                             <div className="font-bold text-foreground">{prod.title}</div>
                           </div>
                           <div className="text-[11px] text-muted-foreground font-mono mt-0.5">
-                            {prod.type === 'giveaway' ? 'Miễn phí' : `${prod.price.toLocaleString('vi-VN')}đ`} • {prod.categoryLabel} • ID: {prod.sku}
+                            {prod.type === 'giveaway' ? t('admGrowthExt.mktFreeLabel') : formatCurrency(prod.price)} • {prod.categoryLabel} • ID: {prod.sku}
                           </div>
                         </td>
 
@@ -2755,12 +2796,16 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                             {realStock > 0 ? (
                               <>
                                 <CheckCircle2 className="w-3 h-3" />
-                                <span>{realStock} {prod.type === 'giveaway' ? 'mã sự kiện' : 'mã thật'}</span>
+                                <span>
+                                  {prod.type === 'giveaway'
+                                    ? t('admGrowthExt.mktStockEventCodes', { count: realStock })
+                                    : t('admGrowthExt.mktStockRealCodes', { count: realStock })}
+                                </span>
                               </>
                             ) : (
                               <>
                                 <AlertTriangle className="w-3 h-3" />
-                                <span>Hết hàng (Tắt thông báo)</span>
+                                <span>{t('admGrowthExt.mktStockOutOff')}</span>
                               </>
                             )}
                           </span>
@@ -2774,10 +2819,10 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                             }
                             className="px-2.5 py-1.5 rounded-xl bg-card border border-border text-foreground font-semibold text-xs cursor-pointer"
                           >
-                            <option value="high">🔥 Rất cao (Ưu tiên x5)</option>
-                            <option value="normal">⚡ Bình thường (Ưu tiên x2)</option>
-                            <option value="low">💤 Thấp (Ưu tiên x1)</option>
-                            <option value="off">⛔ Tắt thông báo ảo</option>
+                            <option value="high">{t('admGrowthExt.mktPrioHigh')}</option>
+                            <option value="normal">{t('admGrowthExt.mktPrioNormal')}</option>
+                            <option value="low">{t('admGrowthExt.mktPrioLow')}</option>
+                            <option value="off">{t('admGrowthExt.mktPrioOff')}</option>
                           </select>
                         </td>
 
@@ -2796,7 +2841,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
 
                         <td className="p-3">
                           <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                            <span>Khi còn ≤</span>
+                            <span>{t('admGrowthExt.mktRowWhenLe')}</span>
                             <input
                               type="number"
                               min="1"
@@ -2807,7 +2852,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                               }
                               className="w-12 px-1.5 py-0.5 rounded bg-card border border-border text-center font-mono text-xs text-foreground"
                             />
-                            <span>thì bù +</span>
+                            <span>{t('admGrowthExt.mktRowThenAdd')}</span>
                             <input
                               type="number"
                               min="10"
@@ -2818,7 +2863,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                               }
                               className="w-14 px-1.5 py-0.5 rounded bg-card border border-border text-center font-mono text-xs text-foreground"
                             />
-                            <span>món</span>
+                            <span>{t('admGrowthExt.mktRowUnitItems')}</span>
                           </div>
                         </td>
 
@@ -2834,7 +2879,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                                 handleUpdateProductConfig(prod.id, 'minRealStock', Math.max(1, Number(e.target.value)))
                               }
                               className="w-12 px-1.5 py-0.5 rounded bg-card border border-border text-center font-mono text-xs text-foreground"
-                              title="Tồn kho thật tối thiểu để chạy FOMO"
+                              title={t('admGrowthExt.mktRowMinRealTitle')}
                             />
                           </div>
                         </td>
@@ -2855,18 +2900,18 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
         <div className="p-5 rounded-2xl bg-card border border-border/80 space-y-4 shadow-sm max-w-2xl">
           <h3 className="font-heading font-bold text-base text-foreground flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-emerald-400" />
-            <span>Thiết Lập Tỉ Lệ Bình Chọn Code (Vote Simulation)</span>
+            <span>{t('admGrowthExt.mktVotesTitle')}</span>
           </h3>
           <p className="text-xs text-muted-foreground">
-            Điều chỉnh tỉ lệ đánh giá code còn hạn / hết hạn trên toàn bộ hệ thống để tăng độ tin cậy.
+            {t('admGrowthExt.mktVotesDesc')}
           </p>
 
           {/* Master Toggle for Vote Simulation */}
           <div className="flex items-center justify-between p-3.5 rounded-xl bg-muted/40 border border-border">
             <div>
-              <p className="font-bold text-sm text-foreground">Kích hoạt Giả Lập Bình Chọn Code</p>
+              <p className="font-bold text-sm text-foreground">{t('admGrowthExt.mktVotesToggleTitle')}</p>
               <p className="text-xs text-muted-foreground">
-                Khi bật: Hiển thị số lượt vote và tỉ lệ còn hạn uy tín. Khi tắt: Chỉ hiển thị bình chọn thật từ người dùng.
+                {t('admGrowthExt.mktVotesToggleDesc')}
               </p>
             </div>
             <label className="relative inline-flex items-center cursor-pointer">
@@ -2888,25 +2933,31 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
           {/* Live Preview Demo Card */}
           <div className="p-4 rounded-xl bg-card border border-emerald-500/30 space-y-2">
             <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider block">
-              Mô phỏng hiển thị thực tế trên web khách:
+              {t('admGrowthExt.mktVotesPreviewHeading')}
             </span>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl bg-muted/30 border border-border">
               <div>
                 <span className="font-mono font-bold text-xs text-foreground bg-muted px-2 py-0.5 rounded">GIFTCODE_VIP2026</span>
-                <span className="text-[11px] text-muted-foreground ml-2">(Ví dụ 1 mã code mẫu)</span>
+                <span className="text-[11px] text-muted-foreground ml-2">{t('admGrowthExt.mktVotesSampleCodeNote')}</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-bold font-mono">
-                  👍 {Math.round(((config.voteConfig.baseVotesMin + config.voteConfig.baseVotesMax) / 2) * (config.voteConfig.activeRate / 100))} Còn hạn ({config.voteConfig.activeRate}%)
+                  {t('admGrowthExt.mktVotesActiveBadge', {
+                    count: Math.round(((config.voteConfig.baseVotesMin + config.voteConfig.baseVotesMax) / 2) * (config.voteConfig.activeRate / 100)),
+                    rate: config.voteConfig.activeRate,
+                  })}
                 </span>
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/30 text-xs font-bold font-mono">
-                  👎 {Math.max(1, Math.round(((config.voteConfig.baseVotesMin + config.voteConfig.baseVotesMax) / 2) * ((100 - config.voteConfig.activeRate) / 100)))} Hết hạn ({100 - config.voteConfig.activeRate}%)
+                  {t('admGrowthExt.mktVotesExpiredBadge', {
+                    count: Math.max(1, Math.round(((config.voteConfig.baseVotesMin + config.voteConfig.baseVotesMax) / 2) * ((100 - config.voteConfig.activeRate) / 100))),
+                    rate: 100 - config.voteConfig.activeRate,
+                  })}
                 </span>
               </div>
             </div>
             {!config.voteConfig.enabled && (
               <p className="text-[11px] text-amber-400 font-medium">
-                ⚠️ Tính năng giả lập bình chọn đang TẮT. Web khách sẽ chỉ hiển thị bình chọn thật từ người dùng.
+                {t('admGrowthExt.mktVotesOffWarn')}
               </p>
             )}
           </div>
@@ -2914,7 +2965,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
           <div className="space-y-4 pt-2">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs font-semibold">
-                <span className="text-foreground">Tỉ lệ bình chọn CÒN HẠN mong muốn</span>
+                <span className="text-foreground">{t('admGrowthExt.mktVotesTargetRateLabel')}</span>
                 <span className="text-emerald-400 font-mono font-bold">{config.voteConfig.activeRate}%</span>
               </div>
               <input
@@ -2933,16 +2984,16 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 className="w-full accent-emerald-500 cursor-pointer"
               />
               <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
-                <span>70% (Khá)</span>
-                <span>85% (Tốt)</span>
-                <span>96% (Xuất sắc)</span>
-                <span>99% (Tối đa)</span>
+                <span>{t('admGrowthExt.mktVotesScale70')}</span>
+                <span>{t('admGrowthExt.mktVotesScale85')}</span>
+                <span>{t('admGrowthExt.mktVotesScale96')}</span>
+                <span>{t('admGrowthExt.mktVotesScale99')}</span>
               </div>
             </div>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs font-semibold">
-                <span className="text-foreground">Biên độ dao động ngẫu nhiên</span>
+                <span className="text-foreground">{t('admGrowthExt.mktVotesVarianceLabel')}</span>
                 <span className="text-primary font-mono font-bold">±{config.voteConfig.variance}%</span>
               </div>
               <input
@@ -2960,13 +3011,13 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 className="w-full accent-primary cursor-pointer"
               />
               <p className="text-[11px] text-muted-foreground">
-                Ví dụ: 96% ± 2% sẽ sinh ra các số ngẫu nhiên tự nhiên như 94.5%, 97.2%, 95.8%.
+                {t('admGrowthExt.mktVotesVarianceHint')}
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-4 pt-2">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">Số lượt vote cơ sở tối thiểu</label>
+                <label className="text-xs font-semibold text-foreground">{t('admGrowthExt.mktVotesMinBaseLabel')}</label>
                 <input
                   type="number"
                   min="10"
@@ -2983,7 +3034,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">Số lượt vote cơ sở tối đa</label>
+                <label className="text-xs font-semibold text-foreground">{t('admGrowthExt.mktVotesMaxBaseLabel')}</label>
                 <input
                   type="number"
                   min="50"
@@ -3011,10 +3062,10 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
           <div>
             <h3 className="font-heading font-bold text-base text-foreground flex items-center gap-2">
               <Eye className="w-4 h-4 text-primary" />
-              <span>Trình Giả Lập & Bắn Thử Thông Báo Trực Tiếp</span>
+              <span>{t('admGrowthExt.mktPreviewTitle')}</span>
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Bấm các nút dưới đây để kiểm tra ngay popup hiển thị thực tế ở góc dưới màn hình của bạn (hoạt động trực tiếp ngay trên trang Admin này).
+              {t('admGrowthExt.mktPreviewDesc')}
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-2">
               <button
@@ -3023,14 +3074,14 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                   try {
                     localStorage.removeItem('pine_marketing_toast_snooze_until');
                     window.dispatchEvent(new CustomEvent('pine_clear_marketing_snooze'));
-                    onShowToast('Đã xóa cờ tạm dừng!', 'Hệ thống thông báo FOMO đã được kích hoạt lại tức thì 100%.', 'success');
+                    onShowToast(t('admGrowthExt.mktToastSnoozeResetTitle'), t('admGrowthExt.mktToastSnoozeResetDesc'), 'success');
                   } catch {}
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-bold transition-all cursor-pointer active:scale-95"
-                title="Xóa cờ tạm dừng nếu trình duyệt từng nhấn 'Không hiện 1h'"
+                title={t('admGrowthExt.mktResetSnoozeTitle')}
               >
                 <Zap className="w-3.5 h-3.5 text-amber-400" />
-                <span>⚡ Xóa Cờ Tắt Thông Báo (Reset Snooze 1H)</span>
+                <span>{t('admGrowthExt.mktResetSnoozeBtn')}</span>
               </button>
             </div>
           </div>
@@ -3044,13 +3095,13 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm">
                   <Gift className="w-4 h-4 text-emerald-400" />
-                  <span>Copy Code</span>
+                  <span>{t('admGrowthExt.mktPreviewCopyCard')}</span>
                 </div>
                 <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${(config.typeToggles?.copyCode ?? true) ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border-rose-500/30'}`}>
-                  {(config.typeToggles?.copyCode ?? true) ? 'BẬT' : 'TẮT'}
+                  {(config.typeToggles?.copyCode ?? true) ? t('admGrowthExt.mktShortOn') : t('admGrowthExt.mktShortOff')}
                 </span>
               </div>
-              <p className="text-[11px] text-muted-foreground">Giả lập người dùng sao chép giftcode Free Fire.</p>
+              <p className="text-[11px] text-muted-foreground">{t('admGrowthExt.mktPreviewCopyDesc')}</p>
             </button>
 
             <button
@@ -3061,13 +3112,13 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm">
                   <ShoppingBag className="w-4 h-4 text-indigo-400" />
-                  <span>Cửa Hàng</span>
+                  <span>{t('admGrowthExt.mktPreviewStoreCard')}</span>
                 </div>
                 <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${(config.typeToggles?.buyStore ?? true) ? 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30' : 'bg-rose-500/20 text-rose-400 border-rose-500/30'}`}>
-                  {(config.typeToggles?.buyStore ?? true) ? 'BẬT' : 'TẮT'}
+                  {(config.typeToggles?.buyStore ?? true) ? t('admGrowthExt.mktShortOn') : t('admGrowthExt.mktShortOff')}
                 </span>
               </div>
-              <p className="text-[11px] text-muted-foreground">Giả lập người dùng mua thành công gói Store.</p>
+              <p className="text-[11px] text-muted-foreground">{t('admGrowthExt.mktPreviewStoreDesc')}</p>
             </button>
 
             <button
@@ -3078,13 +3129,13 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm">
                   <Wrench className="w-4 h-4 text-teal-400" />
-                  <span>Tiện Ích</span>
+                  <span>{t('admGrowthExt.mktPreviewUtilCard')}</span>
                 </div>
                 <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${(config.typeToggles?.buyUtility ?? true) ? 'bg-teal-500/20 text-teal-400 border-teal-500/30' : 'bg-rose-500/20 text-rose-400 border-rose-500/30'}`}>
-                  {(config.typeToggles?.buyUtility ?? true) ? 'BẬT' : 'TẮT'}
+                  {(config.typeToggles?.buyUtility ?? true) ? t('admGrowthExt.mktShortOn') : t('admGrowthExt.mktShortOff')}
                 </span>
               </div>
-              <p className="text-[11px] text-muted-foreground">Giả lập người dùng mua tài khoản Tiện ích.</p>
+              <p className="text-[11px] text-muted-foreground">{t('admGrowthExt.mktPreviewUtilDesc')}</p>
             </button>
 
             <button
@@ -3095,13 +3146,13 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm">
                   <PackagePlus className="w-4 h-4 text-emerald-400" />
-                  <span>Bổ Sung Kho</span>
+                  <span>{t('admGrowthExt.mktPreviewRestockCard')}</span>
                 </div>
                 <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${(config.typeToggles?.restockProduct ?? true) ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border-rose-500/30'}`}>
-                  {(config.typeToggles?.restockProduct ?? true) ? 'BẬT' : 'TẮT'}
+                  {(config.typeToggles?.restockProduct ?? true) ? t('admGrowthExt.mktShortOn') : t('admGrowthExt.mktShortOff')}
                 </span>
               </div>
-              <p className="text-[11px] text-muted-foreground">Giả lập hệ thống vừa bổ sung thêm +20 sản phẩm vào kho.</p>
+              <p className="text-[11px] text-muted-foreground">{t('admGrowthExt.mktPreviewRestockDesc')}</p>
             </button>
 
             <button
@@ -3112,13 +3163,13 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm">
                   <Flame className="w-4 h-4 text-rose-400" />
-                  <span>Giveaway</span>
+                  <span>{t('admGrowthExt.mktPreviewGwCard')}</span>
                 </div>
                 <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${(config.typeToggles?.claimGiveaway ?? true) ? 'bg-rose-500/20 text-rose-400 border-rose-500/30' : 'bg-rose-500/20 text-rose-400 border-rose-500/30'}`}>
-                  {(config.typeToggles?.claimGiveaway ?? true) ? 'BẬT' : 'TẮT'}
+                  {(config.typeToggles?.claimGiveaway ?? true) ? t('admGrowthExt.mktShortOn') : t('admGrowthExt.mktShortOff')}
                 </span>
               </div>
-              <p className="text-[11px] text-muted-foreground">Giả lập người dùng giật thành công mã quà tặng.</p>
+              <p className="text-[11px] text-muted-foreground">{t('admGrowthExt.mktPreviewGwDesc')}</p>
             </button>
 
             <button
@@ -3129,13 +3180,13 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm">
                   <Wallet className="w-4 h-4 text-amber-400" />
-                  <span>Nạp Ví</span>
+                  <span>{t('admGrowthExt.mktPreviewDepositCard')}</span>
                 </div>
                 <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${(config.typeToggles?.depositWallet ?? true) ? 'bg-amber-500/20 text-amber-400 border-amber-500/30' : 'bg-rose-500/20 text-rose-400 border-rose-500/30'}`}>
-                  {(config.typeToggles?.depositWallet ?? true) ? 'BẬT' : 'TẮT'}
+                  {(config.typeToggles?.depositWallet ?? true) ? t('admGrowthExt.mktShortOn') : t('admGrowthExt.mktShortOff')}
                 </span>
               </div>
-              <p className="text-[11px] text-muted-foreground">Giả lập thành viên vừa nạp 200.000đ vào ví.</p>
+              <p className="text-[11px] text-muted-foreground">{t('admGrowthExt.mktPreviewDepositDesc', { amount: formatCurrency(200000) })}</p>
             </button>
 
             <button
@@ -3146,13 +3197,13 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm">
                   <Zap className="w-4 h-4 text-cyan-400" />
-                  <span>Tổng Lượt</span>
+                  <span>{t('admGrowthExt.mktPreviewStatsCard')}</span>
                 </div>
                 <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${(config.typeToggles?.statsCopy ?? true) ? 'bg-cyan-500/20 text-cyan-400 border-cyan-500/30' : 'bg-rose-500/20 text-rose-400 border-rose-500/30'}`}>
-                  {(config.typeToggles?.statsCopy ?? true) ? 'BẬT' : 'TẮT'}
+                  {(config.typeToggles?.statsCopy ?? true) ? t('admGrowthExt.mktShortOn') : t('admGrowthExt.mktShortOff')}
                 </span>
               </div>
-              <p className="text-[11px] text-muted-foreground">Giả lập thông báo tổng lượt sao chép giftcode.</p>
+              <p className="text-[11px] text-muted-foreground">{t('admGrowthExt.mktPreviewStatsDesc')}</p>
             </button>
           </div>
         </div>
@@ -3187,26 +3238,26 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-muted hover:bg-muted/80 text-foreground border border-border transition-all cursor-pointer w-full sm:w-auto active:scale-95 shadow-sm"
             >
               <ChevronLeft className="w-4 h-4 text-primary" />
-              <span>← Quay lại: Mục {prevTab.index}/{MARKETING_SUB_TABS.length} ({prevTab.shortTitle})</span>
+              <span>{t('admGrowthExt.mktStepperPrevBtn', { index: prevTab.index, total: MARKETING_SUB_TABS.length, title: prevTab.shortTitle })}</span>
             </button>
           ) : (
             <span className="text-xs text-muted-foreground font-mono px-3 py-2 bg-muted/40 rounded-xl border border-border/50">
-              Đang ở Mục đầu tiên (1/{MARKETING_SUB_TABS.length})
+              {t('admGrowthExt.mktStepperFirst', { total: MARKETING_SUB_TABS.length })}
             </span>
           )}
         </div>
 
         <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
           <span className="px-2.5 py-1 rounded-lg bg-muted border border-border/60 text-foreground font-bold">
-            Mục {currentTabIndex + 1} / {MARKETING_SUB_TABS.length}
+            {t('admGrowthExt.mktStepperCounter', { current: currentTabIndex + 1, total: MARKETING_SUB_TABS.length })}
           </span>
           {currentTabIndex === MARKETING_SUB_TABS.length - 1 ? (
             <span className="text-emerald-400 font-extrabold flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              Mục cuối cùng ({MARKETING_SUB_TABS.length}/{MARKETING_SUB_TABS.length}) • Đã xem hết tất cả các mục
+              {t('admGrowthExt.mktStepperLastDone', { total: MARKETING_SUB_TABS.length })}
             </span>
           ) : (
-            <span>Còn {MARKETING_SUB_TABS.length - 1 - currentTabIndex} mục phía sau</span>
+            <span>{t('admGrowthExt.mktStepperRemaining', { remaining: MARKETING_SUB_TABS.length - 1 - currentTabIndex })}</span>
           )}
         </div>
 
@@ -3220,7 +3271,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               }}
               className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-primary hover:bg-primary-hover text-white shadow-md shadow-primary/25 transition-all cursor-pointer w-full sm:w-auto active:scale-95"
             >
-              <span>Mục tiếp theo: {nextTab.index}/{MARKETING_SUB_TABS.length} ({nextTab.shortTitle}) →</span>
+              <span>{t('admGrowthExt.mktStepperNextBtn', { index: nextTab.index, total: MARKETING_SUB_TABS.length, title: nextTab.shortTitle })}</span>
               <ChevronRight className="w-4 h-4" />
             </button>
           ) : (
@@ -3232,10 +3283,10 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-muted hover:bg-muted/80 text-foreground border border-border cursor-pointer transition-colors"
-                title="Quay lại mục 1: Chung & Tần Suất"
+                title={t('admGrowthExt.mktStepperBackFirstTitle')}
               >
                 <RotateCcw className="w-3.5 h-3.5 text-primary" />
-                <span>Về Mục 1</span>
+                <span>{t('admGrowthExt.mktStepperBackFirstBtn')}</span>
               </button>
               <button
                 type="button"
@@ -3244,7 +3295,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/30 cursor-pointer transition-all active:scale-95"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>{isSaving ? 'Đang lưu...' : 'Lưu Tất Cả Cấu Hình'}</span>
+                <span>{isSaving ? t('admGrowthExt.mktSavingBtn') : t('admGrowthExt.mktSaveAllBtn')}</span>
               </button>
             </div>
           )}

@@ -27,6 +27,7 @@ import { adminDataService } from '../services/adminDataService';
 import type { TenantLeadRecord } from '../types/adminTypes';
 import { useModalEscape } from '../../hooks/useModalEscape';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLangPrefix, getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 
 interface PlatformLeadsModuleProps {
   onShowToast?: (type: 'success' | 'error' | 'info' | 'warning', message: string) => void;
@@ -34,6 +35,7 @@ interface PlatformLeadsModuleProps {
 
 export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShowToast }) => {
   const { t, language } = useLanguage();
+  const localeTag = getStorefrontLocaleTag(language);
   const [leads, setLeads] = useState<TenantLeadRecord[]>([]);
   const [visStatus, setVisStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [publicEnabled, setPublicEnabled] = useState<boolean>(true);
@@ -159,7 +161,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
     navigator.clipboard?.writeText(phone);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 1500);
-    onShowToast?.('info', `Đã sao chép SĐT: ${phone}`);
+    onShowToast?.('info', t('admGrowthExt.plCopiedPhone', { phone }));
   };
 
   // Filtered Leads
@@ -194,11 +196,11 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
     const res = await adminDataService.updatePlatformLeadStatusD1(editingLead.id, modalStatus);
     setSavingLead(false);
     if (res.ok) {
-      onShowToast?.('success', `Đã cập nhật hồ sơ ${editingLead.id} trên D1`);
+      onShowToast?.('success', t('admGrowthExt.plUpdatedLead', { id: editingLead.id }));
       setEditingLead(null);
       void loadLeads();
     } else {
-      onShowToast?.('error', `Cập nhật thất bại: ${res.error || 'HTTP ' + res.status}`);
+      onShowToast?.('error', t('admGrowthExt.plUpdateFailed', { error: res.error || `HTTP ${res.status}` }));
     }
   };
 
@@ -208,18 +210,18 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
     const res = await adminDataService.deletePlatformLeadD1(pendingDelete.id);
     setDeletingLead(false);
     if (res.ok) {
-      onShowToast?.('info', `Đã xóa hồ sơ ${pendingDelete.id} khỏi D1`);
+      onShowToast?.('info', t('admGrowthExt.plDeletedLead', { id: pendingDelete.id }));
       setPendingDelete(null);
       void loadLeads();
     } else {
-      onShowToast?.('error', `Xóa thất bại: ${res.error || 'HTTP ' + res.status}`);
+      onShowToast?.('error', t('admGrowthExt.plDeleteFailed', { error: res.error || `HTTP ${res.status}` }));
     }
   };
 
   const handleCreateLead = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newFullName.trim() || !newPhone.trim() || !newShopName.trim()) {
-      onShowToast?.('error', 'Vui lòng điền đủ Họ tên, Số điện thoại và Tên shop.');
+      onShowToast?.('error', t('admGrowthExt.plRequiredFieldsErr'));
       return;
     }
 
@@ -236,7 +238,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
     });
 
     if (res.success) {
-      onShowToast?.('success', 'Đã thêm hồ sơ khách hàng mới!');
+      onShowToast?.('success', t('admGrowthExt.plCreatedLead'));
       setIsAddModalOpen(false);
       setNewFullName('');
       setNewPhone('');
@@ -246,35 +248,35 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
       setNewNote('');
       loadLeads();
     } else {
-      onShowToast?.('error', 'Lỗi thêm khách hàng: ' + res.message);
+      onShowToast?.('error', t('admGrowthExt.plCreateFailed', { error: res.message || '' }));
     }
   };
 
   const getIndustryBadge = (ind: string) => {
     switch (ind) {
       case 'gaming':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">Gaming (0s)</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">{t('admGrowthExt.plIndGaming')}</span>;
       case 'fashion':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">Thời Trang</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">{t('admGrowthExt.plIndFashion')}</span>;
       case 'beauty':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">Mỹ Phẩm</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">{t('admGrowthExt.plIndBeauty')}</span>;
       case 'tech':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">Công Nghệ</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">{t('admGrowthExt.plIndTech')}</span>;
       case 'services':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Dịch Vụ Số</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">{t('admGrowthExt.plIndServices')}</span>;
       default:
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-800 text-neutral-300">Khác</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-800 text-neutral-300">{t('admGrowthExt.plIndOther')}</span>;
     }
   };
 
   const getPlanBadge = (plan: string) => {
     switch (plan) {
       case 'rental_starter':
-        return <span className="text-[11px] font-semibold text-neutral-300">Khởi Nghiệp (390k)</span>;
+        return <span className="text-[11px] font-semibold text-neutral-300">{t('admGrowthExt.plPlanStarter')}</span>;
       case 'rental_business':
-        return <span className="text-[11px] font-bold text-amber-400">Chuyên Nghiệp (790k)</span>;
+        return <span className="text-[11px] font-bold text-amber-400">{t('admGrowthExt.plPlanBusiness')}</span>;
       case 'buyout_full':
-        return <span className="text-[11px] font-black text-cyan-400">Mua Đứt (15tr)</span>;
+        return <span className="text-[11px] font-black text-cyan-400">{t('admGrowthExt.plPlanBuyout')}</span>;
       default:
         return <span className="text-[11px] text-neutral-400">{plan}</span>;
     }
@@ -283,15 +285,15 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'NEW':
-        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-400 border border-sky-500/30">Mới Đăng Ký</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-400 border border-sky-500/30">{t('admGrowthExt.plStNew')}</span>;
       case 'CONTACTED':
-        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">Đã Liên Hệ</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">{t('admGrowthExt.plStContacted')}</span>;
       case 'QUALIFIED':
-        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/30">Tiềm Năng</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/30">{t('admGrowthExt.plStQualified')}</span>;
       case 'CLOSED_WON':
-        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">Đã Chốt / Bàn Giao</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">{t('admGrowthExt.plStWon')}</span>;
       case 'CANCELLED':
-        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/30">Đã Hủy</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/30">{t('admGrowthExt.plStCancelled')}</span>;
       default:
         return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-neutral-800 text-neutral-400">{status}</span>;
     }
@@ -351,7 +353,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
             {visUpdatedAt && visStatus === 'ready' && (
               <p className="text-[10px] text-slate-500 dark:text-slate-500 mt-1 font-mono">
                 {t('platformSolutionsToggle.lastUpdated', {
-                  time: new Date(visUpdatedAt).toLocaleString(language === 'en' ? 'en-US' : 'vi-VN'),
+                  time: new Date(visUpdatedAt).toLocaleString(localeTag),
                 })}
               </p>
             )}
@@ -372,11 +374,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
             <>
               {publicEnabled && visStatus === 'ready' && (
                 <a
-                  href={
-                    language === 'en'
-                      ? 'https://universal-mall-shop.pages.dev/en/giai-phap-san'
-                      : 'https://universal-mall-shop.pages.dev/giai-phap-san'
-                  }
+                  href={`https://universal-mall-shop.pages.dev${getStorefrontLangPrefix(language)}/giai-phap-san`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
@@ -428,7 +426,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">Tổng Hồ Sơ</div>
+            <div className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">{t('admGrowthExt.plKpiTotal')}</div>
             <div className="text-xl font-black text-white mt-0.5">{stats.total}</div>
           </div>
           <div className="w-8 h-8 rounded-lg bg-neutral-800 text-neutral-300 flex items-center justify-center">
@@ -438,7 +436,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
 
         <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-sky-400 uppercase tracking-wider">Chờ Tư Vấn</div>
+            <div className="text-[11px] font-semibold text-sky-400 uppercase tracking-wider">{t('admGrowthExt.plKpiNew')}</div>
             <div className="text-xl font-black text-sky-400 mt-0.5">{stats.newCount}</div>
           </div>
           <div className="w-8 h-8 rounded-lg bg-sky-500/10 text-sky-400 flex items-center justify-center">
@@ -448,7 +446,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
 
         <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-purple-400 uppercase tracking-wider">Khách Tiềm Năng</div>
+            <div className="text-[11px] font-semibold text-purple-400 uppercase tracking-wider">{t('admGrowthExt.plKpiQualified')}</div>
             <div className="text-xl font-black text-purple-400 mt-0.5">{stats.qualifiedCount}</div>
           </div>
           <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center">
@@ -458,7 +456,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
 
         <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">Đã Chốt Hợp Đồng</div>
+            <div className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">{t('admGrowthExt.plKpiWon')}</div>
             <div className="text-xl font-black text-emerald-400 mt-0.5">{stats.wonCount}</div>
           </div>
           <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
@@ -476,7 +474,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm theo tên khách, SĐT, shop..."
+              placeholder={t('admGrowthExt.plSearchPlaceholder')}
               className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-white placeholder-neutral-500 outline-none focus:border-amber-500"
             />
           </div>
@@ -486,12 +484,12 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
             onChange={(e) => setStatusFilter(e.target.value)}
             className="px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-300 outline-none focus:border-amber-500"
           >
-            <option value="all">Tất cả trạng thái</option>
-            <option value="NEW">Mới đăng ký</option>
-            <option value="CONTACTED">Đã liên hệ</option>
-            <option value="QUALIFIED">Tiềm năng</option>
-            <option value="CLOSED_WON">Đã chốt / Bàn giao</option>
-            <option value="CANCELLED">Đã hủy</option>
+            <option value="all">{t('admGrowthExt.plFilterAllStatus')}</option>
+            <option value="NEW">{t('admGrowthExt.plStNew')}</option>
+            <option value="CONTACTED">{t('admGrowthExt.plStContacted')}</option>
+            <option value="QUALIFIED">{t('admGrowthExt.plStQualified')}</option>
+            <option value="CLOSED_WON">{t('admGrowthExt.plStWon')}</option>
+            <option value="CANCELLED">{t('admGrowthExt.plStCancelled')}</option>
           </select>
 
           <select
@@ -499,10 +497,10 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
             onChange={(e) => setPlanFilter(e.target.value)}
             className="px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-300 outline-none focus:border-amber-500"
           >
-            <option value="all">Tất cả gói</option>
-            <option value="rental_starter">Khởi Nghiệp (390k)</option>
-            <option value="rental_business">Chuyên Nghiệp (790k)</option>
-            <option value="buyout_full">Mua Đứt (15tr)</option>
+            <option value="all">{t('admGrowthExt.plFilterAllPlans')}</option>
+            <option value="rental_starter">{t('admGrowthExt.plPlanStarter')}</option>
+            <option value="rental_business">{t('admGrowthExt.plPlanBusiness')}</option>
+            <option value="buyout_full">{t('admGrowthExt.plPlanBuyout')}</option>
           </select>
         </div>
 
@@ -512,7 +510,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
             className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-neutral-950 font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Thêm Khách Hàng</span>
+            <span>{t('admGrowthExt.plAddBtn')}</span>
           </button>
         </div>
       </div>
@@ -522,44 +520,44 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
         <table className="table-fixed w-full border-collapse text-left">
           <thead>
             <tr className="border-b border-neutral-800 bg-neutral-950/70 text-[11px] font-bold text-neutral-400 uppercase tracking-wider">
-              <th className="w-[25%] px-3 py-3">Khách Hàng & Shop</th>
-              <th className="w-[23%] px-3 py-3">Ngành Hàng & Gói</th>
-              <th className="w-[20%] px-3 py-3">Liên Hệ & Tên Miền</th>
-              <th className="w-[17%] px-3 py-3">Trạng Thái & Thời Gian</th>
-              <th className="w-[15%] px-3 py-3 text-right">Thao Tác</th>
+              <th className="w-[25%] px-3 py-3">{t('admGrowthExt.plColCustomer')}</th>
+              <th className="w-[23%] px-3 py-3">{t('admGrowthExt.plColIndustryPlan')}</th>
+              <th className="w-[20%] px-3 py-3">{t('admGrowthExt.plColContactDomain')}</th>
+              <th className="w-[17%] px-3 py-3">{t('admGrowthExt.plColStatusTime')}</th>
+              <th className="w-[15%] px-3 py-3 text-right">{t('admGrowthExt.plColActions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-800/60 text-xs">
             {leadsState === 'loading' && leads.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-3 py-8 text-center text-neutral-500" data-testid="platform-leads-loading">
-                  Đang tải hồ sơ từ D1 platform_leads...
+                  {t('admGrowthExt.plLoadingD1')}
                 </td>
               </tr>
             ) : leadsState === 'error' ? (
               <tr>
                 <td colSpan={5} className="px-3 py-8 text-center text-amber-400" data-testid="platform-leads-error">
-                  <div>Không tải được hồ sơ từ D1: {leadsError}</div>
+                  <div>{t('admGrowthExt.plLoadD1Err', { error: leadsError })}</div>
                   <button
                     type="button"
                     onClick={() => void loadLeads()}
                     className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-slate-950"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Thử lại</span>
+                    <span>{t('admGrowthExt.plRetryBtn')}</span>
                   </button>
                 </td>
               </tr>
             ) : leads.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-3 py-8 text-center text-neutral-500" data-testid="platform-leads-empty">
-                  Chưa có khách đăng ký thật nào trong D1 (platform_leads = 0). Hồ sơ mẫu demo đã được gỡ bỏ.
+                  {t('admGrowthExt.plEmptyD1')}
                 </td>
               </tr>
             ) : filteredLeads.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-3 py-8 text-center text-neutral-500">
-                  Không tìm thấy hồ sơ đăng ký thuê/mua web nào phù hợp.
+                  {t('admGrowthExt.plNoFilterMatch')}
                 </td>
               </tr>
             ) : (
@@ -571,7 +569,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                       {item.full_name}
                     </div>
                     <div className="text-[11px] text-amber-400 font-medium truncate" title={item.shop_name || ''}>
-                      Shop: {item.shop_name || '—'}
+                      {t('admGrowthExt.plShopPrefix', { name: item.shop_name || '—' })}
                     </div>
                     <div className="text-[10px] text-neutral-400 font-mono truncate" title={item.id}>
                       {item.id}
@@ -585,8 +583,8 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                       {getPlanBadge(item.plan_type)}
                     </div>
                     {item.budget_range && (
-                      <div className="text-[10px] text-neutral-400 truncate" title={`Ngân sách: ${item.budget_range}`}>
-                        NS: {item.budget_range}
+                      <div className="text-[10px] text-neutral-400 truncate" title={t('admGrowthExt.plBudgetTitle', { range: item.budget_range })}>
+                        {t('admGrowthExt.plBudgetShort', { range: item.budget_range })}
                       </div>
                     )}
                   </td>
@@ -600,7 +598,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                       <button
                         onClick={() => handleCopyPhone(item.phone, item.id)}
                         className="p-1 rounded text-neutral-400 hover:text-white hover:bg-neutral-800"
-                        title="Sao chép SĐT"
+                        title={t('admGrowthExt.plCopyPhoneTitle')}
                       >
                         {copiedId === item.id ? (
                           <Check className="w-3 h-3 text-emerald-400" />
@@ -614,7 +612,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                         🌐 {item.expectedDomain || item.expected_domain}
                       </div>
                     ) : (
-                      <div className="text-[10px] text-neutral-400 italic">Chưa có tên miền</div>
+                      <div className="text-[10px] text-neutral-400 italic">{t('admGrowthExt.plNoDomain')}</div>
                     )}
                     {item.email && (
                       <div className="text-[10px] text-neutral-400 truncate" title={item.email}>
@@ -627,7 +625,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                   <td className="px-3 py-2.5 align-middle">
                     <div className="mb-1">{getStatusBadge(item.status)}</div>
                     <div className="text-[10px] text-neutral-400" title={item.created_at}>
-                      {new Date(item.created_at).toLocaleDateString('vi-VN', {
+                      {new Date(item.created_at).toLocaleDateString(localeTag, {
                         day: '2-digit',
                         month: '2-digit',
                         hour: '2-digit',
@@ -650,7 +648,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                         target="_blank"
                         rel="noreferrer"
                         className="p-1.5 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 transition-colors"
-                        title="Mở Zalo nhắn tin ngay"
+                        title={t('admGrowthExt.plOpenZaloTitle')}
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
                       </a>
@@ -662,7 +660,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                           setModalStatus(item.status);
                         }}
                         className="p-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white transition-colors"
-                        title="Cập nhật trạng thái (D1)"
+                        title={t('admGrowthExt.plEditStatusTitle')}
                       >
                         <Edit className="w-3.5 h-3.5" />
                       </button>
@@ -671,7 +669,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                       <button
                         onClick={() => setPendingDelete(item)}
                         className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 transition-colors"
-                        title="Xóa hồ sơ"
+                        title={t('admGrowthExt.plDeleteLeadTitle')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -697,18 +695,18 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
 
             <h3 className="text-base font-bold text-white mb-1 flex items-center gap-2">
               <FileText className="w-4 h-4 text-amber-400" />
-              <span>Chi Tiết Hồ Sơ & Xử Lý Lead</span>
+              <span>{t('admGrowthExt.plEditModalTitle')}</span>
             </h3>
             <p className="text-xs text-neutral-400 mb-4 font-mono">{editingLead.id}</p>
 
             <div className="space-y-3.5 text-xs">
               <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 grid grid-cols-2 gap-2">
                 <div>
-                  <span className="text-neutral-400 block text-[10px]">Khách hàng:</span>
+                  <span className="text-neutral-400 block text-[10px]">{t('admGrowthExt.plFieldCustomer')}</span>
                   <span className="font-bold text-white">{editingLead.full_name}</span>
                 </div>
                 <div>
-                  <span className="text-neutral-400 block text-[10px]">Số điện thoại:</span>
+                  <span className="text-neutral-400 block text-[10px]">{t('admGrowthExt.plFieldPhone')}</span>
                   <a
                     href={`tel:${editingLead.phone}`}
                     className="font-bold text-amber-400 hover:underline"
@@ -717,16 +715,16 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                   </a>
                 </div>
                 <div>
-                  <span className="text-neutral-400 block text-[10px]">Tên shop:</span>
+                  <span className="text-neutral-400 block text-[10px]">{t('admGrowthExt.plFieldShop')}</span>
                   <span className="font-semibold text-neutral-200">{editingLead.shop_name}</span>
                 </div>
                 <div>
-                  <span className="text-neutral-400 block text-[10px]">Gói quan tâm:</span>
+                  <span className="text-neutral-400 block text-[10px]">{t('admGrowthExt.plFieldPlan')}</span>
                   <span className="font-semibold text-cyan-400">{editingLead.plan_type}</span>
                 </div>
                 {editingLead.note && (
                   <div className="col-span-2 pt-1 border-t border-neutral-800/80">
-                    <span className="text-neutral-400 block text-[10px]">Yêu cầu của khách:</span>
+                    <span className="text-neutral-400 block text-[10px]">{t('admGrowthExt.plFieldNote')}</span>
                     <span className="text-neutral-300 italic">{editingLead.note}</span>
                   </div>
                 )}
@@ -734,23 +732,23 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
 
               <div>
                 <label className="block text-xs font-bold text-neutral-300 mb-1">
-                  Trạng Thái Xử Lý
+                  {t('admGrowthExt.plStatusSelectLabel')}
                 </label>
                 <select
                   value={modalStatus}
                   onChange={(e) => setModalStatus(e.target.value)}
                   className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500"
                 >
-                  <option value="NEW">Mới Đăng Ký (Chưa gọi)</option>
-                  <option value="CONTACTED">Đã Liên Hệ (Đang trao đổi qua Zalo)</option>
-                  <option value="QUALIFIED">Tiềm Năng (Khách rất quan tâm, chờ chốt)</option>
-                  <option value="CLOSED_WON">Đã Chốt / Bàn Giao Web Thành Công</option>
-                  <option value="CANCELLED">Hủy (Khách không có nhu cầu nữa)</option>
+                  <option value="NEW">{t('admGrowthExt.plOptNewDesc')}</option>
+                  <option value="CONTACTED">{t('admGrowthExt.plOptContactedDesc')}</option>
+                  <option value="QUALIFIED">{t('admGrowthExt.plOptQualifiedDesc')}</option>
+                  <option value="CLOSED_WON">{t('admGrowthExt.plOptWonDesc')}</option>
+                  <option value="CANCELLED">{t('admGrowthExt.plOptCancelledDesc')}</option>
                 </select>
               </div>
 
               <p className="text-[11px] text-neutral-400">
-                Trạng thái được lưu trực tiếp vào D1 (PATCH /api/platform-leads/:id). Cột ghi chú D1 là yêu cầu gốc của khách nên không bị ghi đè.
+                {t('admGrowthExt.plD1NoteHint')}
               </p>
 
               <div className="flex items-center justify-end gap-2 pt-2">
@@ -759,7 +757,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                   onClick={() => setEditingLead(null)}
                   className="px-3.5 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-semibold"
                 >
-                  Hủy
+                  {t('admGrowthExt.plCancelBtn')}
                 </button>
                 <button
                   type="button"
@@ -767,7 +765,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                   disabled={savingLead}
                   className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-neutral-950 text-xs font-bold disabled:opacity-50"
                 >
-                  {savingLead ? 'Đang lưu...' : 'Lưu Cập Nhật'}
+                  {savingLead ? t('admGrowthExt.plSavingBtn') : t('admGrowthExt.plSaveUpdateBtn')}
                 </button>
               </div>
             </div>
@@ -788,11 +786,11 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
           >
             <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-rose-500" />
-              <span>Xóa hồ sơ khỏi D1?</span>
+              <span>{t('admGrowthExt.plDeleteModalTitle')}</span>
             </h3>
             <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
-              Hồ sơ <strong className="font-mono">{pendingDelete.id}</strong> của khách{' '}
-              <strong>{pendingDelete.full_name}</strong> sẽ bị xóa vĩnh viễn khỏi bảng platform_leads.
+              {t('admGrowthExt.plDeleteModalPrefix')} <strong className="font-mono">{pendingDelete.id}</strong> {t('admGrowthExt.plDeleteModalMid')}{' '}
+              <strong>{pendingDelete.full_name}</strong> {t('admGrowthExt.plDeleteModalSuffix')}
             </p>
             <div className="mt-4 flex items-center justify-end gap-2">
               <button
@@ -801,7 +799,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                 onClick={() => setPendingDelete(null)}
                 className="px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 text-xs font-semibold"
               >
-                Hủy
+                {t('admGrowthExt.plCancelBtn')}
               </button>
               <button
                 type="button"
@@ -809,7 +807,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                 onClick={() => void handleConfirmDeleteLead()}
                 className="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50"
               >
-                {deletingLead ? 'Đang xóa...' : 'Xóa vĩnh viễn'}
+                {deletingLead ? t('admGrowthExt.plDeletingBtn') : t('admGrowthExt.plConfirmDeleteBtn')}
               </button>
             </div>
           </div>
@@ -829,27 +827,27 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
 
             <h3 className="text-base font-bold text-white mb-3 flex items-center gap-2">
               <Plus className="w-4 h-4 text-amber-400" />
-              <span>Thêm Hồ Sơ Khách Hàng Thuê / Mua Sàn</span>
+              <span>{t('admGrowthExt.plAddModalTitle')}</span>
             </h3>
 
             <form onSubmit={handleCreateLead} className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-neutral-300 mb-1">
-                    Họ Tên <span className="text-rose-500">*</span>
+                    {t('admGrowthExt.plAddFullNameLabel')} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
                     required
                     value={newFullName}
                     onChange={(e) => setNewFullName(e.target.value)}
-                    placeholder="Nguyễn Văn A"
+                    placeholder={t('admGrowthExt.plAddFullNamePlaceholder')}
                     className="w-full px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-neutral-300 mb-1">
-                    SĐT / Zalo <span className="text-rose-500">*</span>
+                    {t('admGrowthExt.plAddPhoneLabel')} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="tel"
@@ -865,20 +863,20 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-neutral-300 mb-1">
-                    Tên Shop Dự Kiến <span className="text-rose-500">*</span>
+                    {t('admGrowthExt.plAddShopLabel')} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
                     required
                     value={newShopName}
                     onChange={(e) => setNewShopName(e.target.value)}
-                    placeholder="Ví dụ: GenZ Store"
+                    placeholder={t('admGrowthExt.plAddShopPlaceholder')}
                     className="w-full px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-neutral-300 mb-1">
-                    Tên Miền (Nếu có)
+                    {t('admGrowthExt.plAddDomainLabel')}
                   </label>
                   <input
                     type="text"
@@ -893,45 +891,45 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-neutral-300 mb-1">
-                    Ngành Hàng
+                    {t('admGrowthExt.plAddIndustryLabel')}
                   </label>
                   <select
                     value={newIndustry}
                     onChange={(e) => setNewIndustry(e.target.value)}
                     className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500"
                   >
-                    <option value="gaming">Gaming & Thẻ Code (0s)</option>
-                    <option value="fashion">Thời Trang & Streetwear</option>
-                    <option value="beauty">Mỹ Phẩm & Skincare</option>
-                    <option value="tech">Công Nghệ & Phụ Kiện</option>
-                    <option value="services">Dịch Vụ Số & Khóa Học</option>
+                    <option value="gaming">{t('admGrowthExt.plAddIndGaming')}</option>
+                    <option value="fashion">{t('admGrowthExt.plAddIndFashion')}</option>
+                    <option value="beauty">{t('admGrowthExt.plAddIndBeauty')}</option>
+                    <option value="tech">{t('admGrowthExt.plAddIndTech')}</option>
+                    <option value="services">{t('admGrowthExt.plAddIndServices')}</option>
                   </select>
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-neutral-300 mb-1">
-                    Gói Quan Tâm
+                    {t('admGrowthExt.plAddPlanLabel')}
                   </label>
                   <select
                     value={newPlanType}
                     onChange={(e) => setNewPlanType(e.target.value)}
                     className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500"
                   >
-                    <option value="rental_starter">Thuê Khởi Nghiệp (390k)</option>
-                    <option value="rental_business">Thuê Chuyên Nghiệp (790k)</option>
-                    <option value="buyout_full">Mua Đứt Mã Nguồn (15tr)</option>
+                    <option value="rental_starter">{t('admGrowthExt.plAddPlanStarter')}</option>
+                    <option value="rental_business">{t('admGrowthExt.plAddPlanBusiness')}</option>
+                    <option value="buyout_full">{t('admGrowthExt.plAddPlanBuyout')}</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-neutral-300 mb-1">
-                  Ghi Chú Nhu Cầu
+                  {t('admGrowthExt.plAddNoteLabel')}
                 </label>
                 <textarea
                   rows={2}
                   value={newNote}
                   onChange={(e) => setNewNote(e.target.value)}
-                  placeholder="Yêu cầu cụ thể của khách..."
+                  placeholder={t('admGrowthExt.plAddNotePlaceholder')}
                   className="w-full px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500 resize-none"
                 />
               </div>
@@ -942,13 +940,13 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                   onClick={() => setIsAddModalOpen(false)}
                   className="px-3.5 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-semibold"
                 >
-                  Đóng
+                  {t('admGrowthExt.plCloseBtn')}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-neutral-950 text-xs font-bold"
                 >
-                  Tạo Hồ Sơ
+                  {t('admGrowthExt.plCreateLeadBtn')}
                 </button>
               </div>
             </form>

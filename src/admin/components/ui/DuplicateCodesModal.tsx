@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { AlertTriangle, X, Check, Copy, Layers, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, X, Check, Copy, ShieldAlert } from 'lucide-react';
 import { useModalEscape } from '../../../hooks/useModalEscape';
+import { useLanguage } from '../../../context/LanguageContext';
 
 export interface DuplicateCodeItem {
   code: string;
@@ -25,11 +26,13 @@ export const DuplicateCodesModal: React.FC<DuplicateCodesModalProps> = ({
   onClose,
   onConfirmAll,
   onConfirmUniqueOnly,
-  productTitle = 'Sản phẩm',
+  productTitle,
   totalInputCount,
   duplicates,
   newCount,
 }) => {
+  const { t } = useLanguage();
+  const resolvedProductTitle = productTitle || t('admShellExt.dupDefaultProduct');
   const [copied, setCopied] = useState(false);
   useModalEscape(isOpen, onClose);
 
@@ -60,12 +63,12 @@ export const DuplicateCodesModal: React.FC<DuplicateCodesModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Cảnh Báo Phát Hiện Mã Trùng Lặp
+                {t('admShellExt.dupTitle')}
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                Gói:{' '}
+                {t('admShellExt.dupPackageLabel')}{' '}
                 <span className="font-semibold text-slate-900 dark:text-slate-200">
-                  {productTitle}
+                  {resolvedProductTitle}
                 </span>
               </p>
             </div>
@@ -84,7 +87,7 @@ export const DuplicateCodesModal: React.FC<DuplicateCodesModalProps> = ({
           <div className="grid grid-cols-3 gap-2.5">
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-center dark:border-slate-800 dark:bg-slate-800/50">
               <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                Tổng mã nhập
+                {t('admShellExt.dupTotalInput')}
               </span>
               <span className="text-base font-bold font-mono text-slate-900 dark:text-white">
                 {totalInputCount}
@@ -93,7 +96,7 @@ export const DuplicateCodesModal: React.FC<DuplicateCodesModalProps> = ({
 
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-2.5 text-center dark:border-emerald-950 dark:bg-emerald-950/30">
               <span className="block text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                Mã mới hợp lệ
+                {t('admShellExt.dupValidNew')}
               </span>
               <span className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400">
                 {newCount}
@@ -102,7 +105,7 @@ export const DuplicateCodesModal: React.FC<DuplicateCodesModalProps> = ({
 
             <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-2.5 text-center dark:border-amber-950 dark:bg-amber-950/30">
               <span className="block text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                Mã bị trùng
+                {t('admShellExt.dupDuplicateCount')}
               </span>
               <span className="text-base font-bold font-mono text-amber-600 dark:text-amber-400">
                 {duplicates.length}
@@ -115,7 +118,7 @@ export const DuplicateCodesModal: React.FC<DuplicateCodesModalProps> = ({
             <div className="flex items-center justify-between pb-1.5">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                 <ShieldAlert className="h-3.5 w-3.5 text-amber-500" />
-                Danh sách chi tiết {duplicates.length} mã bị trùng lặp:
+                {t('admShellExt.dupDetailListHeading', { count: duplicates.length })}
               </span>
               <button
                 type="button"
@@ -123,7 +126,7 @@ export const DuplicateCodesModal: React.FC<DuplicateCodesModalProps> = ({
                 className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
               >
                 {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                <span>{copied ? 'Đã sao chép' : 'Sao chép mã trùng'}</span>
+                <span>{copied ? t('admShellExt.dupCopied') : t('admShellExt.dupCopyDuplicates')}</span>
               </button>
             </div>
 
@@ -139,7 +142,7 @@ export const DuplicateCodesModal: React.FC<DuplicateCodesModalProps> = ({
                     </span>
                     {dup.serial && (
                       <span className="block font-mono text-[10px] text-slate-400">
-                        Serial/Ghi chú: {dup.serial}
+                        {t('admShellExt.dupSerialNote', { serial: dup.serial })}
                       </span>
                     )}
                   </div>
@@ -160,20 +163,21 @@ export const DuplicateCodesModal: React.FC<DuplicateCodesModalProps> = ({
           {/* Question Prompt Callout */}
           <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 dark:border-amber-900/50 dark:bg-amber-950/20">
             <h4 className="text-xs font-bold text-amber-900 dark:text-amber-300">
-              Bạn có muốn tiếp tục đăng/nạp những mã này vào kho không?
+              {t('admShellExt.dupPromptQuestion')}
             </h4>
             <p className="mt-1 text-[11px] leading-relaxed text-amber-800/90 dark:text-amber-400/90">
-              • Nếu chọn <strong>"Có, tiếp tục đăng tất cả"</strong>: Hệ thống sẽ nạp toàn bộ{' '}
-              {totalInputCount} mã (bao gồm cả {duplicates.length} mã trùng) vào kho và cập nhật số tồn kho bình thường.
+              {t('admShellExt.dupOptAllLead')} <strong>{t('admShellExt.dupOptAllBtnLabel')}</strong>
+              {t('admShellExt.dupOptAllDesc', { total: totalInputCount, dupCount: duplicates.length })}
               <br />
               {newCount > 0 && (
                 <>
-                  • Nếu chọn <strong>"Chỉ đăng {newCount} mã mới"</strong>: Hệ thống sẽ bỏ qua{' '}
-                  {duplicates.length} mã trùng và chỉ nạp các mã mới chưa từng có trong kho.
+                  {t('admShellExt.dupOptAllLead')} <strong>&quot;{t('admShellExt.dupOptUniqueBtnLabel', { count: newCount })}&quot;</strong>
+                  {t('admShellExt.dupOptUniqueDesc', { dupCount: duplicates.length })}
                   <br />
                 </>
               )}
-              • Nếu chọn <strong>"Hủy & Sửa lại"</strong>: Quay lại để chỉnh sửa danh sách mã vừa dán.
+              {t('admShellExt.dupOptAllLead')} <strong>&quot;{t('admShellExt.dupCancelEditBtn')}&quot;</strong>
+              {t('admShellExt.dupOptCancelDesc')}
             </p>
           </div>
         </div>
@@ -185,7 +189,7 @@ export const DuplicateCodesModal: React.FC<DuplicateCodesModalProps> = ({
             onClick={onClose}
             className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 cursor-pointer"
           >
-            Hủy & Sửa lại
+            {t('admShellExt.dupCancelEditBtn')}
           </button>
 
           {newCount > 0 && onConfirmUniqueOnly && (
@@ -194,7 +198,7 @@ export const DuplicateCodesModal: React.FC<DuplicateCodesModalProps> = ({
               onClick={onConfirmUniqueOnly}
               className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800/80 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-900/60 cursor-pointer"
             >
-              Chỉ đăng {newCount} mã mới
+              {t('admShellExt.dupOptUniqueBtnLabel', { count: newCount })}
             </button>
           )}
 
@@ -204,7 +208,7 @@ export const DuplicateCodesModal: React.FC<DuplicateCodesModalProps> = ({
             className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-600 cursor-pointer transition-all"
           >
             <Check className="h-4 w-4" />
-            <span>Có, tiếp tục đăng tất cả ({totalInputCount} mã)</span>
+            <span>{t('admShellExt.dupConfirmAllBtn', { count: totalInputCount })}</span>
           </button>
         </div>
       </div>

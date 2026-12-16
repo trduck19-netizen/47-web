@@ -45,14 +45,17 @@ import {
 import { FormModal } from '../components/ui/FormModal';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { EventCountdownBadge } from '../../components/countdown/EventCountdownBadge';
-import { formatCurrencyVND } from '../../utils/textUtils';
 import type { GiveawayCampaign, UtilityProduct } from '../../types/game';
+import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 
 interface EventSchedulerModuleProps {
   onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
 }
 
 export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onShowToast }) => {
+  const { t, language, formatCurrency, formatDateTime, formatNumber } = useLanguage();
+  const localeTag = getStorefrontLocaleTag(language);
   const [schedules, setSchedules] = useState<ScheduledEventRecord[]>([]);
   const [giveaways, setGiveaways] = useState<GiveawayCampaign[]>([]);
   const [utilities, setUtilities] = useState<UtilityProduct[]>([]);
@@ -108,8 +111,8 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
     show_in_store: true,
     show_in_game_detail: true,
     theme: 'fire',
-    badge_label: 'SẮP DIỄN RA',
-    cta_text: 'Săn Mã Ngay',
+    badge_label: '',
+    cta_text: '',
     cta_link: '',
     is_active: true,
   });
@@ -183,7 +186,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
 
     setFormData({
       title: '',
-      subtitle: 'Đếm ngược để không bỏ lỡ phần quà giới hạn',
+      subtitle: t('admOpsBExt.es_defaultSubtitle'),
       type: 'GIVEAWAY',
       target_id: giveaways[0]?.id || '',
       game_slug: giveaways[0]?.game_slug || '',
@@ -200,8 +203,8 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
       show_in_store: true,
       show_in_game_detail: true,
       theme: 'fire',
-      badge_label: 'SẮP DIỄN RA',
-      cta_text: 'Săn Mã Ngay',
+      badge_label: t('admOpsBExt.es_defaultBadgeUpcoming'),
+      cta_text: t('admOpsBExt.es_defaultCtaHunt'),
       cta_link: '',
       is_active: true,
     });
@@ -242,8 +245,8 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
       show_in_store: item.show_in_store !== false,
       show_in_game_detail: item.show_in_game_detail !== false,
       theme: item.theme || 'fire',
-      badge_label: item.badge_label || 'SẮP DIỄN RA',
-      cta_text: item.cta_text || 'Xem Ngay',
+      badge_label: item.badge_label || t('admOpsBExt.es_defaultBadgeUpcoming'),
+      cta_text: item.cta_text || t('admOpsBExt.es_defaultCtaView'),
       cta_link: item.cta_link || '',
       is_active: item.is_active !== false,
     });
@@ -261,7 +264,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           game_slug: gw.game_slug,
           game_name: gw.game_name,
           target_name: gw.title,
-          title: prev.title || `Săn Giftcode: ${gw.title} - ${gw.game_name}`,
+          title: prev.title || t('admOpsBExt.es_autoTitleGiveaway', { title: gw.title, game: gw.game_name }),
           cta_link: `/giveaways/${gw.id}`,
         }));
       }
@@ -294,12 +297,12 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
     e.preventDefault();
 
     if (!formData.title.trim()) {
-      onShowToast('Lỗi nhập liệu', 'Vui lòng điền tiêu đề sự kiện', 'error');
+      onShowToast(t('admOpsBExt.es_errInputTitle'), t('admOpsBExt.es_errTitleRequired'), 'error');
       return;
     }
 
     if (!formData.start_time || !formData.end_time) {
-      onShowToast('Lỗi nhập liệu', 'Vui lòng chọn thời gian bắt đầu và kết thúc', 'error');
+      onShowToast(t('admOpsBExt.es_errInputTitle'), t('admOpsBExt.es_errTimeRequired'), 'error');
       return;
     }
 
@@ -307,7 +310,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
     const endIso = new Date(formData.end_time).toISOString();
 
     if (new Date(endIso).getTime() <= new Date(startIso).getTime()) {
-      onShowToast('Lỗi thời gian', 'Thời gian kết thúc phải diễn ra sau thời gian bắt đầu', 'error');
+      onShowToast(t('admOpsBExt.es_errTimeOrderTitle'), t('admOpsBExt.es_errTimeOrderDesc'), 'error');
       return;
     }
 
@@ -331,8 +334,8 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
       show_in_store: formData.show_in_store,
       show_in_game_detail: formData.show_in_game_detail,
       theme: formData.theme,
-      badge_label: formData.badge_label.trim() || 'SẮP DIỄN RA',
-      cta_text: formData.cta_text.trim() || 'Xem Ngay',
+      badge_label: formData.badge_label.trim() || t('admOpsBExt.es_defaultBadgeUpcoming'),
+      cta_text: formData.cta_text.trim() || t('admOpsBExt.es_defaultCtaView'),
       cta_link: formData.cta_link.trim() || undefined,
       is_active: formData.is_active,
       created_at: editingItem?.created_at || new Date().toISOString(),
@@ -346,7 +349,11 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
     } catch {}
 
     setIsFormOpen(false);
-    onShowToast('Thành công', editingItem ? 'Đã cập nhật lịch sự kiện' : 'Đã tạo lịch sự kiện và đếm ngược mới', 'success');
+    onShowToast(
+      t('admOpsBExt.es_successTitle'),
+      editingItem ? t('admOpsBExt.es_updatedDesc') : t('admOpsBExt.es_createdDesc'),
+      'success'
+    );
   };
 
   // Toggle Active
@@ -355,7 +362,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
     try {
       (adminDataService as any).syncToCloudflareKV('pine_event_schedules_v1', eventSchedulerService.getSchedules());
     } catch {}
-    onShowToast('Đã lưu', 'Đã thay đổi trạng thái kích hoạt sự kiện', 'info');
+    onShowToast(t('admOpsBExt.es_savedTitle'), t('admOpsBExt.es_toggledDesc'), 'info');
   };
 
   // Confirm Delete
@@ -366,7 +373,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
       (adminDataService as any).syncToCloudflareKV('pine_event_schedules_v1', eventSchedulerService.getSchedules());
     } catch {}
     setDeletingItem(null);
-    onShowToast('Đã xóa', 'Đã xóa lịch sự kiện thành công', 'success');
+    onShowToast(t('admOpsBExt.es_deletedTitle'), t('admOpsBExt.es_deletedDesc'), 'success');
   };
 
   // --- SUBTAB & API MANAGEMENT STATE ---
@@ -413,13 +420,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
 
   const formatFullDateTime = (iso: string) => {
     if (!iso) return '';
-    try {
-      const d = new Date(iso);
-      if (isNaN(d.getTime())) return iso;
-      return `${d.getDate().toString().padStart(2, '0')}/${(d.getMonth() + 1).toString().padStart(2, '0')}/${d.getFullYear()} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
-    } catch {
-      return iso;
-    }
+    return formatDateTime(iso, { showTimezone: false });
   };
 
   const loadSchedulerApiKeys = async () => {
@@ -451,14 +452,14 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
     if (!text) return;
     navigator.clipboard.writeText(text);
     setCopiedKeyText(label);
-    onShowToast('Đã sao chép', `Đã sao chép ${label} vào clipboard`, 'success');
+    onShowToast(t('admOpsBExt.es_copiedTitle'), t('admOpsBExt.es_copiedDesc', { label }), 'success');
     setTimeout(() => setCopiedKeyText(null), 2500);
   };
 
   const handleCreateSchedulerKey = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newKeyName.trim()) {
-      onShowToast('Thiếu tên khóa', 'Vui lòng nhập tên định danh cho khóa API', 'error');
+      onShowToast(t('admOpsBExt.es_errMissingKeyNameTitle'), t('admOpsBExt.es_errMissingKeyNameDesc'), 'error');
       return;
     }
 
@@ -477,14 +478,18 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           action: 'create',
           key_name: newKeyName.trim(),
           scope: 'EVENT_SCHEDULER_FULL',
-          description: `Khóa API toàn quyền quản trị Lịch Sự Kiện & Đếm Ngược: ${newKeyName.trim()}`,
+          description: t('admOpsBExt.es_keyDescTemplate', { name: newKeyName.trim() }),
           expires_at: expiresAt,
         }),
       });
 
       const data = await res.json().catch(() => null);
       if (res.ok && data?.success && data.key) {
-        onShowToast('Tạo khóa thành công', `Khóa API "${data.key.key_name}" đã sẵn sàng hoạt động.`, 'success');
+        onShowToast(
+          t('admOpsBExt.es_keyCreatedTitle'),
+          t('admOpsBExt.es_keyCreatedDesc', { name: data.key.key_name }),
+          'success'
+        );
         if (data.raw_key) {
           setGeneratedKeyResult({
             key_name: data.key.key_name,
@@ -495,10 +500,10 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
         setNewKeyName('');
         loadSchedulerApiKeys();
       } else {
-        onShowToast('Lỗi tạo khóa', data?.message || 'Không thể tạo khóa API', 'error');
+        onShowToast(t('admOpsBExt.es_keyCreateErrTitle'), data?.message || t('admOpsBExt.es_keyCreateErrDesc'), 'error');
       }
     } catch (err: any) {
-      onShowToast('Lỗi hệ thống', err?.message || 'Không thể kết nối máy chủ', 'error');
+      onShowToast(t('admOpsBExt.es_sysErrTitle'), err?.message || t('admOpsBExt.es_connErrDesc'), 'error');
     } finally {
       setIsCreatingKey(false);
     }
@@ -518,14 +523,20 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
       });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.success) {
-        onShowToast('Đã đổi trạng thái', `Khóa ${keyItem.key_name} đã ${nextActive === 1 ? 'kích hoạt' : 'tạm ngưng'}.`, 'success');
+        onShowToast(
+          t('admOpsBExt.es_keyStatusChangedTitle'),
+          nextActive === 1
+            ? t('admOpsBExt.es_keyStatusEnabledDesc', { name: keyItem.key_name })
+            : t('admOpsBExt.es_keyStatusPausedDesc', { name: keyItem.key_name }),
+          'success'
+        );
         loadSchedulerApiKeys();
       }
     } catch {}
   };
 
   const handleDeleteApiKey = async (keyItem: any) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa vĩnh viễn khóa API "${keyItem.key_name}"?`)) {
+    if (!confirm(t('admOpsBExt.es_confirmDeleteKey', { name: keyItem.key_name }))) {
       return;
     }
     try {
@@ -539,17 +550,21 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
       });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.success) {
-        onShowToast('Đã xóa khóa API', `Đã xóa vĩnh viễn khóa "${keyItem.key_name}".`, 'success');
+        onShowToast(
+          t('admOpsBExt.es_keyDeletedTitle'),
+          t('admOpsBExt.es_keyDeletedDesc', { name: keyItem.key_name }),
+          'success'
+        );
         loadSchedulerApiKeys();
       } else {
-        onShowToast('Lỗi xóa khóa', data?.message || 'Không thể xóa khóa', 'error');
+        onShowToast(t('admOpsBExt.es_keyDeleteErrTitle'), data?.message || t('admOpsBExt.es_keyDeleteErrDesc'), 'error');
       }
     } catch {}
   };
 
   const handleRunTestApi = async () => {
     if (!testApiKey.trim()) {
-      onShowToast('Thiếu API Key', 'Vui lòng nhập hoặc chọn mã API Key để thử nghiệm', 'error');
+      onShowToast(t('admOpsBExt.es_errMissingApiKeyTitle'), t('admOpsBExt.es_errMissingApiKeyDesc'), 'error');
       return;
     }
 
@@ -567,7 +582,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
         method = 'GET';
       } else if (testAction === 'GET_DETAIL') {
         if (!testSelectedEventId) {
-          onShowToast('Chưa chọn sự kiện', 'Vui lòng chọn sự kiện cần xem chi tiết', 'error');
+          onShowToast(t('admOpsBExt.es_errNoEventSelected'), t('admOpsBExt.es_errSelectDetail'), 'error');
           setIsTestingApi(false);
           return;
         }
@@ -575,7 +590,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
         method = 'GET';
       } else if (testAction === 'TRIGGER_LIVE') {
         if (!testSelectedEventId) {
-          onShowToast('Chưa chọn sự kiện', 'Vui lòng chọn sự kiện cần kích hoạt LIVE', 'error');
+          onShowToast(t('admOpsBExt.es_errNoEventSelected'), t('admOpsBExt.es_errSelectTrigger'), 'error');
           setIsTestingApi(false);
           return;
         }
@@ -588,7 +603,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
         };
       } else if (testAction === 'EXTEND_TIME') {
         if (!testSelectedEventId) {
-          onShowToast('Chưa chọn sự kiện', 'Vui lòng chọn sự kiện cần gia hạn thời gian', 'error');
+          onShowToast(t('admOpsBExt.es_errNoEventSelected'), t('admOpsBExt.es_errSelectExtend'), 'error');
           setIsTestingApi(false);
           return;
         }
@@ -601,7 +616,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
         };
       } else if (testAction === 'TOGGLE_ACTIVE') {
         if (!testSelectedEventId) {
-          onShowToast('Chưa chọn sự kiện', 'Vui lòng chọn sự kiện cần đổi trạng thái', 'error');
+          onShowToast(t('admOpsBExt.es_errNoEventSelected'), t('admOpsBExt.es_errSelectToggle'), 'error');
           setIsTestingApi(false);
           return;
         }
@@ -614,7 +629,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
         };
       } else if (testAction === 'DELETE') {
         if (!testSelectedEventId) {
-          onShowToast('Chưa chọn sự kiện', 'Vui lòng chọn sự kiện cần xóa', 'error');
+          onShowToast(t('admOpsBExt.es_errNoEventSelected'), t('admOpsBExt.es_errSelectDelete'), 'error');
           setIsTestingApi(false);
           return;
         }
@@ -640,17 +655,25 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
       setTestApiResponse(data);
 
       if (res.ok && data?.success) {
-        onShowToast('Gọi API Thành Công', `HTTP ${res.status}: ${data.message || 'Thao tác hoàn tất'}`, 'success');
+        onShowToast(
+          t('admOpsBExt.es_apiCallOkTitle'),
+          `HTTP ${res.status}: ${data.message || t('admOpsBExt.es_apiOpDone')}`,
+          'success'
+        );
         if (['TRIGGER_LIVE', 'EXTEND_TIME', 'TOGGLE_ACTIVE', 'DELETE'].includes(testAction)) {
           loadData();
         }
       } else {
-        onShowToast('API Báo Lỗi', `HTTP ${res.status}: ${data?.message || 'Thao tác không thành công'}`, 'error');
+        onShowToast(
+          t('admOpsBExt.es_apiCallErrTitle'),
+          `HTTP ${res.status}: ${data?.message || t('admOpsBExt.es_apiOpFailed')}`,
+          'error'
+        );
       }
     } catch (err: any) {
       setTestApiStatus(0);
       setTestApiResponse({ error: err?.message || 'Network request failed' });
-      onShowToast('Lỗi kết nối API', err?.message || 'Không thể gửi request', 'error');
+      onShowToast(t('admOpsBExt.es_apiConnErrTitle'), err?.message || t('admOpsBExt.es_apiConnErrDesc'), 'error');
     } finally {
       setIsTestingApi(false);
     }
@@ -664,14 +687,14 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-black text-white tracking-wide">
-              Lịch Sự Kiện & Đồng Hồ Đếm Ngược
+              {t('admOpsBExt.es_pageTitle')}
             </h1>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-              Tự Động 100%
+              {t('admOpsBExt.es_autoBadge')}
             </span>
           </div>
           <p className="text-xs sm:text-sm text-neutral-400 mt-1">
-            Cài đặt thời gian mở sự kiện Phát Code, Flash Sale giảm giá sản phẩm. Hệ thống tự động đếm ngược và kích hoạt khi hết giờ.
+            {t('admOpsBExt.es_pageDesc')}
           </p>
         </div>
 
@@ -681,7 +704,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-neutral-950 shadow-lg shadow-amber-900/30 transition-all active:scale-95"
         >
           <Plus className="w-4 h-4 stroke-[3]" />
-          <span>Tạo Lịch Sự Kiện Mới</span>
+          <span>{t('admOpsBExt.es_btnCreate')}</span>
         </button>
       </div>
 
@@ -697,7 +720,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           }`}
         >
           <Calendar className="w-3.5 h-3.5" />
-          <span>Lịch Đếm Ngược & Sự Kiện</span>
+          <span>{t('admOpsBExt.es_tabScheduler')}</span>
           <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-black/20 font-mono">
             {schedules.length}
           </span>
@@ -715,7 +738,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           }`}
         >
           <KeyRound className="w-3.5 h-3.5 text-amber-500" />
-          <span>🔑 Kết Nối API Quản Lý</span>
+          <span>{t('admOpsBExt.es_tabApi')}</span>
           <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono">
             EVENT_SCHEDULER_FULL
           </span>
@@ -734,14 +757,14 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-base font-bold text-white">
-                      Kết Nối & Quản Lý API Lịch Sự Kiện Đếm Ngược 24/7
+                      {t('admOpsBExt.es_apiOverviewTitle')}
                     </h3>
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono font-bold">
                       EVENT_SCHEDULER_FULL
                     </span>
                   </div>
                   <p className="text-xs text-neutral-400 mt-0.5">
-                    Hệ thống REST Edge API toàn quyền lên lịch sự kiện: kích hoạt Giờ G ngay lập tức, gia hạn thời gian, bật/tắt đếm ngược và ghim banner.
+                    {t('admOpsBExt.es_apiOverviewDesc')}
                   </p>
                 </div>
               </div>
@@ -753,7 +776,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-neutral-800 bg-neutral-950 text-xs font-bold text-neutral-300 hover:bg-neutral-800 transition-all cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isLoadingApiKeys ? 'animate-spin text-amber-500' : ''}`} />
-                  <span>Làm Mới Khóa</span>
+                  <span>{t('admOpsBExt.es_btnRefreshKeys')}</span>
                 </button>
               </div>
             </div>
@@ -761,19 +784,19 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             {/* Quick Metrics Bar */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-5">
               <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800">
-                <span className="text-[11px] text-amber-400 font-semibold block">Quyền Hạn Cấp Phép</span>
+                <span className="text-[11px] text-amber-400 font-semibold block">{t('admOpsBExt.es_metricScopeLabel')}</span>
                 <span className="text-xs font-bold text-amber-200 mt-1 font-mono block">EVENT_SCHEDULER_FULL</span>
               </div>
               <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800">
-                <span className="text-[11px] text-neutral-400 font-semibold block">Kiến Trúc Backend</span>
+                <span className="text-[11px] text-neutral-400 font-semibold block">{t('admOpsBExt.es_metricBackendLabel')}</span>
                 <span className="text-xs font-bold text-white mt-1 block">Cloudflare Edge + D1</span>
               </div>
               <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800">
-                <span className="text-[11px] text-emerald-400 font-semibold block">Tính Toán Đếm Ngược</span>
-                <span className="text-xs font-bold text-emerald-300 mt-1 block">Realtime Chuẩn Từng Giây</span>
+                <span className="text-[11px] text-emerald-400 font-semibold block">{t('admOpsBExt.es_metricCountdownLabel')}</span>
+                <span className="text-xs font-bold text-emerald-300 mt-1 block">{t('admOpsBExt.es_metricCountdownVal')}</span>
               </div>
               <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800">
-                <span className="text-[11px] text-neutral-400 font-semibold block">Định Dạng Xác Thực</span>
+                <span className="text-[11px] text-neutral-400 font-semibold block">{t('admOpsBExt.es_metricAuthLabel')}</span>
                 <span className="text-xs font-bold text-white mt-1 font-mono block">Header: X-Api-Key</span>
               </div>
             </div>
@@ -785,11 +808,11 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               <div className="flex items-center gap-2">
                 <Plus className="w-4 h-4 text-amber-500" />
                 <h4 className="text-sm font-bold text-white">
-                  Tạo Khóa API EVENT_SCHEDULER_FULL Mới
+                  {t('admOpsBExt.es_createKeyTitle')}
                 </h4>
               </div>
               <span className="text-[11px] text-neutral-400">
-                Cấp quyền quản trị lịch sự kiện cho bot Telegram, Discord hoặc hệ thống bên ngoài
+                {t('admOpsBExt.es_createKeyHint')}
               </span>
             </div>
 
@@ -797,29 +820,29 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="md:col-span-2">
                   <label className="text-xs font-semibold text-neutral-300 block mb-1.5">
-                    Tên Định Danh Khóa API <span className="text-rose-500">*</span>:
+                    {t('admOpsBExt.es_fieldKeyName')} <span className="text-rose-500">*</span>:
                   </label>
                   <input
                     type="text"
                     value={newKeyName}
                     onChange={(e) => setNewKeyName(e.target.value)}
-                    placeholder="VD: Bot Kích Hoạt Giờ G Telegram, Cronjob Lên Lịch Tự Động, Tool Quản Trị Sự Kiện"
+                    placeholder={t('admOpsBExt.es_fieldKeyNamePlaceholder')}
                     className="w-full rounded-xl border border-neutral-800 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-500 focus:outline-none"
                   />
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-neutral-300 block mb-1.5">
-                    Thời Hạn Hiệu Lực:
+                    {t('admOpsBExt.es_fieldKeyExpiry')}
                   </label>
                   <select
                     value={newKeyExpiry}
                     onChange={(e: any) => setNewKeyExpiry(e.target.value)}
                     className="w-full rounded-xl border border-neutral-800 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-500 focus:outline-none"
                   >
-                    <option value="30">30 Ngày</option>
-                    <option value="90">90 Ngày (Khuyến Nghị)</option>
-                    <option value="365">1 Năm (365 Ngày)</option>
-                    <option value="permanent">Vĩnh Viễn (Không Hết Hạn)</option>
+                    <option value="30">{t('admOpsBExt.es_exp30')}</option>
+                    <option value="90">{t('admOpsBExt.es_exp90')}</option>
+                    <option value="365">{t('admOpsBExt.es_exp365')}</option>
+                    <option value="permanent">{t('admOpsBExt.es_expPermanent')}</option>
                   </select>
                 </div>
               </div>
@@ -827,7 +850,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               <div className="flex items-center justify-between pt-1">
                 <div className="flex items-center gap-2 text-xs text-neutral-400">
                   <Shield className="w-3.5 h-3.5 text-amber-500" />
-                  <span>Quyền tự động gán: <strong className="text-amber-400 font-mono">EVENT_SCHEDULER_FULL</strong></span>
+                  <span>{t('admOpsBExt.es_autoScopeLabel')} <strong className="text-amber-400 font-mono">EVENT_SCHEDULER_FULL</strong></span>
                 </div>
                 <button
                   type="submit"
@@ -837,12 +860,12 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                   {isCreatingKey ? (
                     <>
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang Tạo Khóa...</span>
+                      <span>{t('admOpsBExt.es_creatingKey')}</span>
                     </>
                   ) : (
                     <>
                       <Key className="w-3.5 h-3.5" />
-                      <span>Tạo Khóa API EVENT_SCHEDULER_FULL</span>
+                      <span>{t('admOpsBExt.es_btnCreateKey')}</span>
                     </>
                   )}
                 </button>
@@ -856,7 +879,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                     <span className="text-xs font-bold text-white">
-                      Đã Tạo Khóa API Thành Công: <span className="text-amber-400">{generatedKeyResult.key_name}</span>
+                      {t('admOpsBExt.es_keyGeneratedTitle')} <span className="text-amber-400">{generatedKeyResult.key_name}</span>
                     </span>
                   </div>
                   <button
@@ -874,18 +897,18 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                   </span>
                   <button
                     type="button"
-                    onClick={() => handleCopyText(generatedKeyResult.raw_key, 'Mã Khóa API')}
+                    onClick={() => handleCopyText(generatedKeyResult.raw_key, t('admOpsBExt.es_apiKeyLabel'))}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 text-neutral-950 text-xs font-bold hover:bg-amber-400 transition-all shrink-0 cursor-pointer"
                   >
-                    {copiedKeyText === 'Mã Khóa API' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedKeyText === 'Mã Khóa API' ? 'Đã Chép' : 'Sao Chép'}</span>
+                    {copiedKeyText === t('admOpsBExt.es_apiKeyLabel') ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedKeyText === t('admOpsBExt.es_apiKeyLabel') ? t('admOpsBExt.es_copied') : t('admOpsBExt.es_copy')}</span>
                   </button>
                 </div>
 
                 <div className="flex items-center gap-2 text-[11px] text-amber-400">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>
-                    <strong>Cảnh báo:</strong> Đây là lần duy nhất mã khóa bí mật này hiển thị đầy đủ. Hãy sao chép và lưu trữ an toàn trước khi đóng tab. Khóa này đã được điền sẵn vào Trình Thử Nghiệm bên dưới!
+                    <strong>{t('admOpsBExt.es_keyWarnPrefix')}</strong> {t('admOpsBExt.es_keyWarnBody')}
                   </span>
                 </div>
               </div>
@@ -898,24 +921,24 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               <div className="flex items-center gap-2">
                 <KeyRound className="w-4 h-4 text-amber-500" />
                 <h4 className="text-sm font-bold text-white">
-                  Danh Sách Khóa API Đang Quản Trị Sự Kiện ({schedulerApiKeys.length})
+                  {t('admOpsBExt.es_keysListTitle', { count: schedulerApiKeys.length })}
                 </h4>
               </div>
               <span className="text-xs text-neutral-400">
-                Bao gồm các khóa có quyền EVENT_SCHEDULER_FULL hoặc ADMIN_FULL
+                {t('admOpsBExt.es_keysListHint')}
               </span>
             </div>
 
             {isLoadingApiKeys ? (
               <div className="py-8 text-center text-xs text-neutral-400 flex items-center justify-center gap-2">
                 <RefreshCw className="w-4 h-4 animate-spin text-amber-500" />
-                <span>Đang tải danh sách khóa API...</span>
+                <span>{t('admOpsBExt.es_loadingKeys')}</span>
               </div>
             ) : schedulerApiKeys.length === 0 ? (
               <div className="py-8 text-center space-y-2">
-                <p className="text-xs text-neutral-400">Chưa có khóa API tùy chỉnh nào được tạo riêng cho Lịch Sự Kiện.</p>
+                <p className="text-xs text-neutral-400">{t('admOpsBExt.es_noCustomKeys')}</p>
                 <p className="text-[11px] text-amber-400 font-mono">
-                  Khóa mặc định toàn sàn: <strong>pine_ev_••••••••••••••••••••</strong>
+                  {t('admOpsBExt.es_defaultPlatformKey')} <strong>pine_ev_••••••••••••••••••••</strong>
                 </p>
               </div>
             ) : (
@@ -923,12 +946,12 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                 <table className="w-full text-left text-xs">
                   <thead className="bg-neutral-950 text-neutral-400 font-bold border-b border-neutral-800">
                     <tr>
-                      <th className="p-3">Tên Khóa API</th>
-                      <th className="p-3">Tiền Tố (Prefix)</th>
-                      <th className="p-3">Quyền Hạn</th>
-                      <th className="p-3">Hạn Dùng</th>
-                      <th className="p-3 text-center">Trạng Thái</th>
-                      <th className="p-3 text-right">Thao Tác</th>
+                      <th className="p-3">{t('admOpsBExt.es_colKeyName')}</th>
+                      <th className="p-3">{t('admOpsBExt.es_colPrefix')}</th>
+                      <th className="p-3">{t('admOpsBExt.es_colScope')}</th>
+                      <th className="p-3">{t('admOpsBExt.es_colExpiry')}</th>
+                      <th className="p-3 text-center">{t('admOpsBExt.es_colStatus')}</th>
+                      <th className="p-3 text-right">{t('admOpsBExt.es_colActions')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-800">
@@ -956,7 +979,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                             </span>
                           </td>
                           <td className="p-3 text-neutral-400 text-[11px]">
-                            {keyItem.expires_at ? formatFullDateTime(keyItem.expires_at) : 'Vĩnh viễn'}
+                            {keyItem.expires_at ? formatFullDateTime(keyItem.expires_at) : t('admOpsBExt.es_permanent')}
                           </td>
                           <td className="p-3 text-center">
                             <button
@@ -969,7 +992,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                               }`}
                             >
                               <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-rose-500'}`} />
-                              <span>{isActive ? 'Hoạt Động' : 'Tạm Khóa'}</span>
+                              <span>{isActive ? t('admOpsBExt.es_keyActive') : t('admOpsBExt.es_keyPaused')}</span>
                             </button>
                           </td>
                           <td className="p-3 text-right">
@@ -982,20 +1005,20 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                                   } else {
                                     setTestApiKey(keyItem.key_prefix || '');
                                   }
-                                  onShowToast('Đã chọn khóa này', 'Đã điền khóa vào Trình Thử Nghiệm API', 'info');
+                                  onShowToast(t('admOpsBExt.es_keySelectedTitle'), t('admOpsBExt.es_keySelectedDesc'), 'info');
                                 }}
                                 className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-amber-400 text-[11px] font-bold cursor-pointer"
-                                title="Điền khóa này vào Trình Thử Nghiệm bên dưới"
+                                title={t('admOpsBExt.es_btnTestTitle')}
                               >
                                 <Play className="w-3 h-3 text-amber-400" />
-                                <span>Thử Nghiệm</span>
+                                <span>{t('admOpsBExt.es_btnTest')}</span>
                               </button>
                               {keyItem.id !== 'ak_preset_event_scheduler_full' && (
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteApiKey(keyItem)}
                                   className="p-1 rounded-lg text-neutral-500 hover:text-rose-400 hover:bg-rose-950/40 cursor-pointer"
-                                  title="Xóa khóa API vĩnh viễn"
+                                  title={t('admOpsBExt.es_btnDeleteKeyTitle')}
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -1017,11 +1040,11 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               <div className="flex items-center gap-2">
                 <Terminal className="w-4 h-4 text-amber-500" />
                 <h4 className="text-sm font-bold text-white">
-                  Trình Thử Nghiệm Gọi API Trực Tiếp (Interactive API Quick Tester)
+                  {t('admOpsBExt.es_testerTitle')}
                 </h4>
               </div>
               <span className="text-[11px] text-neutral-400">
-                Thực thi lệnh trực tiếp tới máy chủ Cloudflare Edge mà không cần mở Postman
+                {t('admOpsBExt.es_testerHint')}
               </span>
             </div>
 
@@ -1036,7 +1059,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                     : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
                 }`}
               >
-                GET: Tra Cứu Danh Sách Sự Kiện
+                {t('admOpsBExt.es_actGetList')}
               </button>
               <button
                 type="button"
@@ -1047,7 +1070,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                     : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
                 }`}
               >
-                GET: Chi Tiết 1 Sự Kiện & Countdown
+                {t('admOpsBExt.es_actGetDetail')}
               </button>
               <button
                 type="button"
@@ -1058,7 +1081,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                     : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
                 }`}
               >
-                PUT: Kích Hoạt Giờ G (LIVE Ngay Lập Tức)
+                {t('admOpsBExt.es_actTriggerLive')}
               </button>
               <button
                 type="button"
@@ -1069,7 +1092,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                     : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
                 }`}
               >
-                PUT: Gia Hạn Thời Gian Sự Kiện
+                {t('admOpsBExt.es_actExtendTime')}
               </button>
               <button
                 type="button"
@@ -1080,7 +1103,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                     : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
                 }`}
               >
-                PUT: Bật / Tắt Sự Kiện
+                {t('admOpsBExt.es_actToggleActive')}
               </button>
               <button
                 type="button"
@@ -1091,7 +1114,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                     : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
                 }`}
               >
-                DELETE: Xóa Sự Kiện
+                {t('admOpsBExt.es_actDelete')}
               </button>
             </div>
 
@@ -1099,7 +1122,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
               <div>
                 <label className="text-xs font-semibold text-neutral-300 block mb-1">
-                  Mã Khóa API Xác Thực (X-Api-Key) <span className="text-rose-500">*</span>:
+                  {t('admOpsBExt.es_fieldAuthKey')} <span className="text-rose-500">*</span>:
                 </label>
                 <input
                   type="text"
@@ -1113,14 +1136,14 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               {testAction !== 'GET_LIST' && (
                 <div>
                   <label className="text-xs font-semibold text-neutral-300 block mb-1">
-                    Sự Kiện Mục Tiêu:
+                    {t('admOpsBExt.es_fieldTargetEvent')}
                   </label>
                   <select
                     value={testSelectedEventId}
                     onChange={(e) => setTestSelectedEventId(e.target.value)}
                     className="w-full rounded-xl border border-neutral-800 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-500 focus:outline-none"
                   >
-                    <option value="">-- Chọn sự kiện cần thao tác --</option>
+                    <option value="">{t('admOpsBExt.es_optSelectEvent')}</option>
                     {schedules.map((ev) => (
                       <option key={ev.id} value={ev.id}>
                         {ev.title} ({ev.game_name || ev.type}) - ID: {ev.id}
@@ -1135,8 +1158,8 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             {testAction === 'TRIGGER_LIVE' && (
               <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 flex items-center justify-between">
                 <div>
-                  <span className="text-xs font-semibold text-white block">Thời Lượng Sự Kiện LIVE:</span>
-                  <span className="text-[11px] text-neutral-400">Sự kiện sẽ bắt đầu ngay bây giờ và kết thúc sau số phút này</span>
+                  <span className="text-xs font-semibold text-white block">{t('admOpsBExt.es_liveDurationTitle')}</span>
+                  <span className="text-[11px] text-neutral-400">{t('admOpsBExt.es_liveDurationHint')}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <input
@@ -1147,7 +1170,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                     onChange={(e) => setTestDurationMinutes(Number(e.target.value) || 120)}
                     className="w-24 px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-700 text-xs text-white font-mono text-center"
                   />
-                  <span className="text-xs text-neutral-300">phút</span>
+                  <span className="text-xs text-neutral-300">{t('admOpsBExt.es_minutesUnit')}</span>
                 </div>
               </div>
             )}
@@ -1155,8 +1178,8 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             {testAction === 'EXTEND_TIME' && (
               <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 flex items-center justify-between">
                 <div>
-                  <span className="text-xs font-semibold text-white block">Số Phút Gia Hạn Thêm:</span>
-                  <span className="text-[11px] text-neutral-400">Cộng thêm thời gian vào mốc kết thúc hiện tại</span>
+                  <span className="text-xs font-semibold text-white block">{t('admOpsBExt.es_extendMinsTitle')}</span>
+                  <span className="text-[11px] text-neutral-400">{t('admOpsBExt.es_extendMinsHint')}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <input
@@ -1167,7 +1190,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                     onChange={(e) => setTestExtendMinutes(Number(e.target.value) || 60)}
                     className="w-24 px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-700 text-xs text-white font-mono text-center"
                   />
-                  <span className="text-xs text-neutral-300">phút</span>
+                  <span className="text-xs text-neutral-300">{t('admOpsBExt.es_minutesUnit')}</span>
                 </div>
               </div>
             )}
@@ -1175,7 +1198,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             {testAction === 'TOGGLE_ACTIVE' && (
               <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 flex items-center justify-between">
                 <span className="text-xs font-semibold text-neutral-300">
-                  Trạng Thái Sau Khi Đổi:
+                  {t('admOpsBExt.es_nextActiveLabel')}
                 </span>
                 <button
                   type="button"
@@ -1186,7 +1209,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                       : 'bg-rose-500 text-white'
                   }`}
                 >
-                  {testActiveState ? '🟢 Kích Hoạt (ACTIVE)' : '🔴 Tạm Ngưng (INACTIVE)'}
+                  {testActiveState ? t('admOpsBExt.es_stateActive') : t('admOpsBExt.es_stateInactive')}
                 </button>
               </div>
             )}
@@ -1204,12 +1227,12 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                 {isTestingApi ? (
                   <>
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Đang Gửi Lệnh...</span>
+                    <span>{t('admOpsBExt.es_sendingReq')}</span>
                   </>
                 ) : (
                   <>
                     <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>🚀 Thực Thi Gọi API Thử Nghiệm</span>
+                    <span>{t('admOpsBExt.es_btnRunTest')}</span>
                   </>
                 )}
               </button>
@@ -1220,7 +1243,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               <div className="mt-3 p-4 rounded-xl bg-neutral-950 text-neutral-100 border border-neutral-800 space-y-2 animate-in fade-in duration-200">
                 <div className="flex items-center justify-between border-b border-neutral-800 pb-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-neutral-300">Kết Quả Phản Hồi Từ Edge API:</span>
+                    <span className="text-xs font-bold text-neutral-300">{t('admOpsBExt.es_respTitle')}</span>
                     {testApiStatus !== null && (
                       <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-bold ${
                         testApiStatus >= 200 && testApiStatus < 300
@@ -1237,7 +1260,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                     className="inline-flex items-center gap-1 text-[11px] text-neutral-400 hover:text-white cursor-pointer"
                   >
                     <Copy className="w-3 h-3" />
-                    <span>Sao Chép JSON</span>
+                    <span>{t('admOpsBExt.es_copyJson')}</span>
                   </button>
                 </div>
                 <pre className="text-[11px] font-mono leading-relaxed text-emerald-400 max-h-72 overflow-y-auto p-2 bg-black/60 rounded-lg select-all">
@@ -1253,45 +1276,45 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               <div className="flex items-center gap-2">
                 <Code2 className="w-4 h-4 text-amber-500" />
                 <h4 className="text-sm font-bold text-white">
-                  Danh Mục Tra Cứu Endpoints Chuẩn REST
+                  {t('admOpsBExt.es_endpointsTitle')}
                 </h4>
               </div>
-              <span className="text-xs text-neutral-400">Tương thích Postman, cURL, Python & Node.js</span>
+              <span className="text-xs text-neutral-400">{t('admOpsBExt.es_endpointsCompat')}</span>
             </div>
 
             <div className="overflow-x-auto rounded-xl border border-neutral-800">
               <table className="w-full text-left text-xs font-mono">
                 <thead className="bg-neutral-950 text-neutral-400 font-bold border-b border-neutral-800">
                   <tr>
-                    <th className="p-3">Phương Thức</th>
-                    <th className="p-3">Đường Dẫn Endpoint</th>
-                    <th className="p-3">Mô Tả Chức Năng</th>
-                    <th className="p-3">Yêu Cầu Quyền</th>
+                    <th className="p-3">{t('admOpsBExt.es_colMethod')}</th>
+                    <th className="p-3">{t('admOpsBExt.es_colPath')}</th>
+                    <th className="p-3">{t('admOpsBExt.es_colDesc')}</th>
+                    <th className="p-3">{t('admOpsBExt.es_colReqScope')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-800 text-neutral-300">
                   <tr className="hover:bg-neutral-800/40">
                     <td className="p-3"><span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 font-bold">GET</span></td>
                     <td className="p-3 text-white">/api/event-scheduler?status=ALL</td>
-                    <td className="p-3 font-sans">Lấy danh sách toàn bộ sự kiện hoặc 1 sự kiện cụ thể (?id=...) kèm trạng thái countdown realtime</td>
+                    <td className="p-3 font-sans">{t('admOpsBExt.es_epGetDesc')}</td>
                     <td className="p-3 text-amber-400 font-bold">EVENT_SCHEDULER_FULL</td>
                   </tr>
                   <tr className="hover:bg-neutral-800/40">
                     <td className="p-3"><span className="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-400 font-bold">POST</span></td>
                     <td className="p-3 text-white">/api/event-scheduler</td>
-                    <td className="p-3 font-sans">Tạo mới hoặc cập nhật toàn diện sự kiện đếm ngược (title, type, start_time, end_time, banner...)</td>
+                    <td className="p-3 font-sans">{t('admOpsBExt.es_epPostDesc')}</td>
                     <td className="p-3 text-amber-400 font-bold">EVENT_SCHEDULER_FULL</td>
                   </tr>
                   <tr className="hover:bg-neutral-800/40">
                     <td className="p-3"><span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-400 font-bold">PUT</span></td>
                     <td className="p-3 text-white">/api/event-scheduler</td>
-                    <td className="p-3 font-sans">Thao tác nhanh: action = TRIGGER_LIVE, EXTEND_TIME, TOGGLE_ACTIVE</td>
+                    <td className="p-3 font-sans">{t('admOpsBExt.es_epPutDesc')}</td>
                     <td className="p-3 text-amber-400 font-bold">EVENT_SCHEDULER_FULL</td>
                   </tr>
                   <tr className="hover:bg-neutral-800/40">
                     <td className="p-3"><span className="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-400 font-bold">DELETE</span></td>
                     <td className="p-3 text-white">/api/event-scheduler?id=...</td>
-                    <td className="p-3 font-sans">Xóa vĩnh viễn sự kiện đếm ngược khỏi hệ thống</td>
+                    <td className="p-3 font-sans">{t('admOpsBExt.es_epDelDesc')}</td>
                     <td className="p-3 text-amber-400 font-bold">EVENT_SCHEDULER_FULL</td>
                   </tr>
                 </tbody>
@@ -1306,8 +1329,8 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-neutral-900/80 border border-neutral-800 p-3.5 sm:p-4 rounded-xl flex items-center justify-between">
           <div>
-            <div className="text-xs text-neutral-400 font-medium">Tổng Sự Kiện</div>
-            <div className="text-xl sm:text-2xl font-black text-white mt-1">{stats.total}</div>
+            <div className="text-xs text-neutral-400 font-medium">{t('admOpsBExt.es_kpiTotal')}</div>
+            <div className="text-xl sm:text-2xl font-black text-white mt-1">{formatNumber(stats.total)}</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-neutral-800 flex items-center justify-center text-neutral-300">
             <Calendar className="w-5 h-5" />
@@ -1316,8 +1339,8 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
 
         <div className="bg-neutral-900/80 border border-emerald-900/50 p-3.5 sm:p-4 rounded-xl flex items-center justify-between">
           <div>
-            <div className="text-xs text-emerald-400 font-medium">Đang Diễn Ra (Live)</div>
-            <div className="text-xl sm:text-2xl font-black text-emerald-400 mt-1">{stats.live}</div>
+            <div className="text-xs text-emerald-400 font-medium">{t('admOpsBExt.es_kpiLive')}</div>
+            <div className="text-xl sm:text-2xl font-black text-emerald-400 mt-1">{formatNumber(stats.live)}</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-emerald-950/80 border border-emerald-800/60 flex items-center justify-center text-emerald-400">
             <Zap className="w-5 h-5 fill-emerald-400" />
@@ -1326,8 +1349,8 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
 
         <div className="bg-neutral-900/80 border border-amber-900/50 p-3.5 sm:p-4 rounded-xl flex items-center justify-between">
           <div>
-            <div className="text-xs text-amber-400 font-medium">Đang Đếm Ngược</div>
-            <div className="text-xl sm:text-2xl font-black text-amber-400 mt-1">{stats.upcoming}</div>
+            <div className="text-xs text-amber-400 font-medium">{t('admOpsBExt.es_kpiUpcoming')}</div>
+            <div className="text-xl sm:text-2xl font-black text-amber-400 mt-1">{formatNumber(stats.upcoming)}</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-amber-950/80 border border-amber-800/60 flex items-center justify-center text-amber-400">
             <Clock className="w-5 h-5" />
@@ -1336,8 +1359,8 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
 
         <div className="bg-neutral-900/80 border border-neutral-800 p-3.5 sm:p-4 rounded-xl flex items-center justify-between">
           <div>
-            <div className="text-xs text-neutral-400 font-medium">Đã Kết Thúc</div>
-            <div className="text-xl sm:text-2xl font-black text-neutral-400 mt-1">{stats.ended}</div>
+            <div className="text-xs text-neutral-400 font-medium">{t('admOpsBExt.es_kpiEnded')}</div>
+            <div className="text-xl sm:text-2xl font-black text-neutral-400 mt-1">{formatNumber(stats.ended)}</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-neutral-800 flex items-center justify-center text-neutral-400">
             <CheckCircle2 className="w-5 h-5" />
@@ -1353,7 +1376,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm theo tên sự kiện, tựa game hoặc sản phẩm..."
+            placeholder={t('admOpsBExt.es_searchPlaceholder')}
             className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs sm:text-sm text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-amber-500"
           />
         </div>
@@ -1364,10 +1387,10 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             onChange={(e: any) => setStatusFilter(e.target.value)}
             className="px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-300 focus:outline-none focus:border-amber-500"
           >
-            <option value="ALL">Tất cả trạng thái</option>
-            <option value="UPCOMING">🟡 Sắp diễn ra (Đếm ngược)</option>
-            <option value="LIVE">🟢 Đang diễn ra (Live)</option>
-            <option value="ENDED">⚪ Đã kết thúc</option>
+            <option value="ALL">{t('admOpsBExt.es_filterAllStatus')}</option>
+            <option value="UPCOMING">{t('admOpsBExt.es_filterUpcoming')}</option>
+            <option value="LIVE">{t('admOpsBExt.es_filterLive')}</option>
+            <option value="ENDED">{t('admOpsBExt.es_filterEnded')}</option>
           </select>
 
           <select
@@ -1375,10 +1398,10 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             onChange={(e: any) => setTypeFilter(e.target.value)}
             className="px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-300 focus:outline-none focus:border-amber-500"
           >
-            <option value="ALL">Tất cả loại sự kiện</option>
-            <option value="GIVEAWAY">🎁 Phát Giftcode (Giveaway)</option>
-            <option value="FLASH_SALE_PRODUCT">⚡ Flash Sale Sản Phẩm</option>
-            <option value="GLOBAL_ANNOUNCEMENT">📢 Thông Báo Chung</option>
+            <option value="ALL">{t('admOpsBExt.es_filterAllTypes')}</option>
+            <option value="GIVEAWAY">{t('admOpsBExt.es_typeGiveawayOpt')}</option>
+            <option value="FLASH_SALE_PRODUCT">{t('admOpsBExt.es_typeFlashSaleOpt')}</option>
+            <option value="GLOBAL_ANNOUNCEMENT">{t('admOpsBExt.es_typeAnnounceOpt')}</option>
           </select>
         </div>
       </div>
@@ -1388,9 +1411,9 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
         {filteredSchedules.length === 0 ? (
           <div className="text-center py-12 px-4">
             <Clock className="w-12 h-12 text-neutral-600 mx-auto mb-3" />
-            <h3 className="text-sm font-bold text-neutral-300">Chưa có lịch sự kiện đếm ngược nào</h3>
+            <h3 className="text-sm font-bold text-neutral-300">{t('admOpsBExt.es_emptyTitle')}</h3>
             <p className="text-xs text-neutral-500 mt-1 max-w-sm mx-auto">
-              Hãy bấm nút "Tạo Lịch Sự Kiện Mới" ở trên để lên lịch đợt phát code mới hoặc sự kiện Flash Sale giảm giá.
+              {t('admOpsBExt.es_emptyDesc')}
             </p>
           </div>
         ) : (
@@ -1412,25 +1435,25 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                       {isLive ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 animate-pulse">
                           <Zap className="w-3.5 h-3.5 fill-emerald-400" />
-                          <span>ĐANG DIỄN RA</span>
+                          <span>{t('admOpsBExt.es_badgeLive')}</span>
                         </span>
                       ) : isUpcoming ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
                           <Clock className="w-3.5 h-3.5" />
-                          <span>SẮP DIỄN RA</span>
+                          <span>{t('admOpsBExt.es_defaultBadgeUpcoming')}</span>
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-neutral-800 text-neutral-400 border border-neutral-700">
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>ĐÃ KẾT THÚC</span>
+                          <span>{t('admOpsBExt.es_badgeEnded')}</span>
                         </span>
                       )}
 
                       {/* Type Badge */}
                       <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-neutral-800 text-neutral-300 border border-neutral-700/60">
-                        {schedule.type === 'GIVEAWAY' && '🎁 Phát Giftcode'}
-                        {schedule.type === 'FLASH_SALE_PRODUCT' && '⚡ Flash Sale Giảm Giá'}
-                        {schedule.type === 'GLOBAL_ANNOUNCEMENT' && '📢 Thông Báo Toàn Web'}
+                        {schedule.type === 'GIVEAWAY' && t('admOpsBExt.es_badgeTypeGiveaway')}
+                        {schedule.type === 'FLASH_SALE_PRODUCT' && t('admOpsBExt.es_badgeTypeFlashSale')}
+                        {schedule.type === 'GLOBAL_ANNOUNCEMENT' && t('admOpsBExt.es_badgeTypeAnnounce')}
                       </span>
 
                       {/* Theme */}
@@ -1454,15 +1477,15 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                       {schedule.target_name && (
                         <span className="inline-flex items-center gap-1 text-neutral-300">
                           <Tag className="w-3 h-3 text-amber-500" />
-                          <span>Đối tượng: <strong className="text-white">{schedule.target_name}</strong></span>
+                          <span>{t('admOpsBExt.es_targetLabel')} <strong className="text-white">{schedule.target_name}</strong></span>
                         </span>
                       )}
                       {schedule.type === 'FLASH_SALE_PRODUCT' && schedule.sale_price && (
                         <span className="inline-flex items-center gap-1.5 text-emerald-400 font-bold">
-                          <span>Giá Sale: {formatCurrencyVND(schedule.sale_price)}</span>
+                          <span>{t('admOpsBExt.es_salePriceLabel', { price: formatCurrency(schedule.sale_price) })}</span>
                           {schedule.original_price && schedule.original_price > schedule.sale_price && (
                             <span className="text-neutral-500 line-through text-[11px]">
-                              {formatCurrencyVND(schedule.original_price)}
+                              {formatCurrency(schedule.original_price)}
                             </span>
                           )}
                           {schedule.discount_percent && (
@@ -1476,8 +1499,8 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
 
                     {/* Timeline */}
                     <div className="text-[11px] text-neutral-400 flex flex-wrap items-center gap-x-4 gap-y-1">
-                      <span>Bắt đầu (Giờ G): <strong className="text-neutral-200">{new Date(schedule.start_time).toLocaleString('vi-VN')}</strong></span>
-                      <span>Kết thúc: <strong className="text-neutral-200">{new Date(schedule.end_time).toLocaleString('vi-VN')}</strong></span>
+                      <span>{t('admOpsBExt.es_startLabel')} <strong className="text-neutral-200">{new Date(schedule.start_time).toLocaleString(localeTag)}</strong></span>
+                      <span>{t('admOpsBExt.es_endLabel')} <strong className="text-neutral-200">{new Date(schedule.end_time).toLocaleString(localeTag)}</strong></span>
                     </div>
                   </div>
 
@@ -1487,7 +1510,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                     <div className="flex items-center">
                       <EventCountdownBadge
                         targetDate={isLive ? schedule.end_time : schedule.start_time}
-                        label={isLive ? 'Còn lại:' : 'Mở sau:'}
+                        label={isLive ? t('admOpsBExt.es_cdRemaining') : t('admOpsBExt.es_cdOpensIn')}
                         theme={schedule.theme}
                         variant="compact"
                       />
@@ -1505,7 +1528,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                             : 'bg-neutral-800 text-neutral-400 border-neutral-700 hover:bg-neutral-700'
                         }`}
                       >
-                        {schedule.is_active ? 'Đang bật' : 'Đã tắt'}
+                        {schedule.is_active ? t('admOpsBExt.es_toggleOn') : t('admOpsBExt.es_toggleOff')}
                       </button>
 
                       {/* Edit */}
@@ -1513,7 +1536,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                         type="button"
                         onClick={() => handleOpenEdit(schedule)}
                         className="p-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white transition-colors border border-neutral-700"
-                        title="Chỉnh sửa"
+                        title={t('admOpsBExt.es_btnEditTitle')}
                       >
                         <Edit2 className="w-4 h-4" />
                       </button>
@@ -1523,7 +1546,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                         type="button"
                         onClick={() => setDeletingItem(schedule)}
                         className="p-1.5 rounded-lg bg-neutral-800 hover:bg-red-950/60 text-neutral-400 hover:text-red-400 transition-colors border border-neutral-700 hover:border-red-800/50"
-                        title="Xóa"
+                        title={t('admOpsBExt.es_btnDeleteTitle')}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -1546,14 +1569,14 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             <div>
               <div className="flex items-center gap-2">
                 <h4 className="text-sm font-bold text-white">
-                  Tự Động Hóa & Kết Nối Bot Với API Lịch Sự Kiện
+                  {t('admOpsBExt.es_footerBannerTitle')}
                 </h4>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-mono font-bold">
                   EVENT_SCHEDULER_FULL
                 </span>
               </div>
               <p className="text-xs text-neutral-400 mt-0.5">
-                Cung cấp mã khóa API và endpoints chuẩn REST để bot Discord/Telegram tự động mở Giờ G và thông báo người chơi.
+                {t('admOpsBExt.es_footerBannerDesc')}
               </p>
             </div>
           </div>
@@ -1566,7 +1589,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-neutral-950 transition-all shrink-0 cursor-pointer shadow-md"
           >
             <Key className="w-3.5 h-3.5" />
-            <span>Mở Cổng API Ngay</span>
+            <span>{t('admOpsBExt.es_btnOpenApi')}</span>
           </button>
         </div>
         </>
@@ -1576,14 +1599,14 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
       <FormModal
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}
-        title={editingItem ? 'Chỉnh Sửa Lịch Sự Kiện' : 'Tạo Lịch Sự Kiện & Đếm Ngược Mới'}
+        title={editingItem ? t('admOpsBExt.es_modalEditTitle') : t('admOpsBExt.es_modalCreateTitle')}
         size="lg"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Event Type */}
           <div>
             <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1.5">
-              Loại Sự Kiện
+              {t('admOpsBExt.es_fieldEventType')}
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <button
@@ -1600,8 +1623,8 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               >
                 <Gift className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
                 <div>
-                  <div className="text-xs font-bold text-white">Phát Giftcode</div>
-                  <div className="text-[11px] opacity-75">Săn mã quà tặng / Giveaway</div>
+                  <div className="text-xs font-bold text-white">{t('admOpsBExt.es_cardGiveawayTitle')}</div>
+                  <div className="text-[11px] opacity-75">{t('admOpsBExt.es_cardGiveawaySub')}</div>
                 </div>
               </button>
 
@@ -1619,8 +1642,8 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               >
                 <ShoppingBag className="w-5 h-5 text-orange-400 shrink-0 mt-0.5" />
                 <div>
-                  <div className="text-xs font-bold text-white">Flash Sale Sản Phẩm</div>
-                  <div className="text-[11px] opacity-75">Giảm giá Cửa hàng & Tiện ích</div>
+                  <div className="text-xs font-bold text-white">{t('admOpsBExt.es_cardFlashTitle')}</div>
+                  <div className="text-[11px] opacity-75">{t('admOpsBExt.es_cardFlashSub')}</div>
                 </div>
               </button>
 
@@ -1635,8 +1658,8 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               >
                 <Megaphone className="w-5 h-5 text-purple-400 shrink-0 mt-0.5" />
                 <div>
-                  <div className="text-xs font-bold text-white">Thông Báo Toàn Web</div>
-                  <div className="text-[11px] opacity-75">Ra mắt game / Đua Top</div>
+                  <div className="text-xs font-bold text-white">{t('admOpsBExt.es_cardAnnounceTitle')}</div>
+                  <div className="text-[11px] opacity-75">{t('admOpsBExt.es_cardAnnounceSub')}</div>
                 </div>
               </button>
             </div>
@@ -1646,7 +1669,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           {formData.type === 'GIVEAWAY' && (
             <div>
               <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
-                Chọn Chiến Dịch Giveaway Áp Dụng
+                {t('admOpsBExt.es_fieldGiveaway')}
               </label>
               <select
                 value={formData.target_id}
@@ -1655,7 +1678,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               >
                 {giveaways.map((gw) => (
                   <option key={gw.id} value={gw.id}>
-                    [{gw.game_name}] {gw.title} (Còn {gw.remaining_codes ?? (gw.total_codes - gw.claimed_codes)} mã)
+                    [{gw.game_name}] {gw.title} ({t('admOpsBExt.es_gwRemainingCodes', { count: gw.remaining_codes ?? (gw.total_codes - gw.claimed_codes) })})
                   </option>
                 ))}
               </select>
@@ -1666,7 +1689,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             <div className="space-y-3">
               <div>
                 <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
-                  Chọn Sản Phẩm / Tiện Ích Giảm Giá
+                  {t('admOpsBExt.es_fieldUtility')}
                 </label>
                 <select
                   value={formData.target_id}
@@ -1675,7 +1698,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                 >
                   {utilities.map((ut) => (
                     <option key={ut.id} value={ut.id}>
-                      {ut.title} — Giá gốc: {formatCurrencyVND(ut.original_price || ut.current_price)}
+                      {ut.title} — {t('admOpsBExt.es_origPricePrefix', { price: formatCurrency(ut.original_price || ut.current_price) })}
                     </option>
                   ))}
                 </select>
@@ -1685,7 +1708,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-neutral-950 rounded-xl border border-neutral-800">
                 <div>
                   <label className="block text-[11px] text-neutral-400 font-semibold mb-1">
-                    Giá Gốc Niêm Yết
+                    {t('admOpsBExt.es_fieldOrigPrice')}
                   </label>
                   <input
                     type="number"
@@ -1697,7 +1720,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
 
                 <div>
                   <label className="block text-[11px] text-emerald-400 font-semibold mb-1">
-                    Giá Bán Flash Sale (đ)
+                    {t('admOpsBExt.es_fieldSalePrice')}
                   </label>
                   <input
                     type="number"
@@ -1714,7 +1737,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
 
                 <div>
                   <label className="block text-[11px] text-red-400 font-semibold mb-1">
-                    % Giảm Giá
+                    {t('admOpsBExt.es_fieldDiscountPct')}
                   </label>
                   <input
                     type="number"
@@ -1736,27 +1759,27 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
-                Tiêu Đề Sự Kiện *
+                {t('admOpsBExt.es_fieldTitle')}
               </label>
               <input
                 type="text"
                 required
                 value={formData.title}
                 onChange={(e) => setFormData((prev) => ({ ...prev, title: e.target.value }))}
-                placeholder="Ví dụ: Đợt Săn Code VIP 3Q Đào Đào Đào"
+                placeholder={t('admOpsBExt.es_fieldTitlePlaceholder')}
                 className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-500"
               />
             </div>
 
             <div>
               <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
-                Phụ Đề / Mô Tả Ngắn
+                {t('admOpsBExt.es_fieldSubtitle')}
               </label>
               <input
                 type="text"
                 value={formData.subtitle}
                 onChange={(e) => setFormData((prev) => ({ ...prev, subtitle: e.target.value }))}
-                placeholder="Ví dụ: Số lượng có hạn chỉ 50 suất"
+                placeholder={t('admOpsBExt.es_fieldSubtitlePlaceholder')}
                 className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-500"
               />
             </div>
@@ -1766,7 +1789,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
-                Thời Điểm Mở (Giờ G) *
+                {t('admOpsBExt.es_fieldStartTime')}
               </label>
               <input
                 type="datetime-local"
@@ -1779,7 +1802,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
 
             <div>
               <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
-                Thời Điểm Đóng Sự Kiện *
+                {t('admOpsBExt.es_fieldEndTime')}
               </label>
               <input
                 type="datetime-local"
@@ -1792,18 +1815,18 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
 
             <div>
               <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
-                Bắt Đầu Hiện Đếm Ngược
+                {t('admOpsBExt.es_fieldLeadHours')}
               </label>
               <select
                 value={formData.countdown_lead_hours}
                 onChange={(e) => setFormData((prev) => ({ ...prev, countdown_lead_hours: Number(e.target.value) }))}
                 className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white focus:outline-none focus:border-amber-500"
               >
-                <option value={24}>Trước 1 ngày (24 giờ)</option>
-                <option value={48}>Trước 2 ngày (48 giờ)</option>
-                <option value={72}>Trước 3 ngày (72 giờ - Khuyên dùng)</option>
-                <option value={168}>Trước 1 tuần (7 ngày)</option>
-                <option value={0}>Luôn hiện ngay bây giờ</option>
+                <option value={24}>{t('admOpsBExt.es_lead24')}</option>
+                <option value={48}>{t('admOpsBExt.es_lead48')}</option>
+                <option value={72}>{t('admOpsBExt.es_lead72')}</option>
+                <option value={168}>{t('admOpsBExt.es_lead168')}</option>
+                <option value={0}>{t('admOpsBExt.es_lead0')}</option>
               </select>
             </div>
           </div>
@@ -1811,7 +1834,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           {/* Display Placements */}
           <div>
             <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1.5">
-              Vị Trí Hiển Thị Trên Web
+              {t('admOpsBExt.es_fieldPlacements')}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer hover:border-neutral-700">
@@ -1821,7 +1844,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                   onChange={(e) => setFormData((prev) => ({ ...prev, show_top_banner: e.target.checked }))}
                   className="rounded text-amber-500 focus:ring-0 bg-neutral-900 border-neutral-700"
                 />
-                <span className="text-xs text-neutral-300">Banner đầu trang</span>
+                <span className="text-xs text-neutral-300">{t('admOpsBExt.es_placeTopBanner')}</span>
               </label>
 
               <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer hover:border-neutral-700">
@@ -1831,7 +1854,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                   onChange={(e) => setFormData((prev) => ({ ...prev, show_in_giveaways: e.target.checked }))}
                   className="rounded text-amber-500 focus:ring-0 bg-neutral-900 border-neutral-700"
                 />
-                <span className="text-xs text-neutral-300">Mục Săn Code</span>
+                <span className="text-xs text-neutral-300">{t('admOpsBExt.es_placeGiveaways')}</span>
               </label>
 
               <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer hover:border-neutral-700">
@@ -1841,7 +1864,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                   onChange={(e) => setFormData((prev) => ({ ...prev, show_in_store: e.target.checked }))}
                   className="rounded text-amber-500 focus:ring-0 bg-neutral-900 border-neutral-700"
                 />
-                <span className="text-xs text-neutral-300">Cửa hàng / Tiện ích</span>
+                <span className="text-xs text-neutral-300">{t('admOpsBExt.es_placeStore')}</span>
               </label>
 
               <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer hover:border-neutral-700">
@@ -1851,7 +1874,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                   onChange={(e) => setFormData((prev) => ({ ...prev, show_in_game_detail: e.target.checked }))}
                   className="rounded text-amber-500 focus:ring-0 bg-neutral-900 border-neutral-700"
                 />
-                <span className="text-xs text-neutral-300">Trang chi tiết game</span>
+                <span className="text-xs text-neutral-300">{t('admOpsBExt.es_placeGameDetail')}</span>
               </label>
             </div>
           </div>
@@ -1860,42 +1883,42 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
-                Tone Màu (Theme)
+                {t('admOpsBExt.es_fieldTheme')}
               </label>
               <select
                 value={formData.theme}
                 onChange={(e: any) => setFormData((prev) => ({ ...prev, theme: e.target.value }))}
                 className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white focus:outline-none focus:border-amber-500"
               >
-                <option value="fire">🔥 Lửa Đỏ Cam (Flash Sale Rực Lửa)</option>
-                <option value="cyber">⚡ Cyber Neon (Tím Cyan Công Nghệ)</option>
-                <option value="gold">👑 Vàng Hoàng Kim (Sự Kiện VIP)</option>
-                <option value="emerald">💎 Ngọc Lục Bảo (Xanh Mint)</option>
+                <option value="fire">{t('admOpsBExt.es_themeFire')}</option>
+                <option value="cyber">{t('admOpsBExt.es_themeCyber')}</option>
+                <option value="gold">{t('admOpsBExt.es_themeGold')}</option>
+                <option value="emerald">{t('admOpsBExt.es_themeEmerald')}</option>
               </select>
             </div>
 
             <div>
               <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
-                Nhãn Huy Hiệu (Badge)
+                {t('admOpsBExt.es_fieldBadge')}
               </label>
               <input
                 type="text"
                 value={formData.badge_label}
                 onChange={(e) => setFormData((prev) => ({ ...prev, badge_label: e.target.value }))}
-                placeholder="SẮP DIỄN RA"
+                placeholder={t('admOpsBExt.es_defaultBadgeUpcoming')}
                 className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white focus:outline-none focus:border-amber-500"
               />
             </div>
 
             <div>
               <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
-                Chữ Nút Bấm (CTA)
+                {t('admOpsBExt.es_fieldCta')}
               </label>
               <input
                 type="text"
                 value={formData.cta_text}
                 onChange={(e) => setFormData((prev) => ({ ...prev, cta_text: e.target.value }))}
-                placeholder="Săn Mã Ngay"
+                placeholder={t('admOpsBExt.es_defaultCtaHunt')}
                 className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white focus:outline-none focus:border-amber-500"
               />
             </div>
@@ -1905,13 +1928,13 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           <div className="p-3.5 bg-neutral-950 rounded-xl border border-neutral-800 space-y-2">
             <div className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
               <Eye className="w-3.5 h-3.5 text-amber-500" />
-              <span>Xem Trước Đồng Hồ Đếm Ngược</span>
+              <span>{t('admOpsBExt.es_previewTitle')}</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
               <EventCountdownBadge
                 targetDate={formData.start_time || new Date().toISOString()}
-                label={formData.badge_label || 'Mở sau:'}
+                label={formData.badge_label || t('admOpsBExt.es_cdOpensIn')}
                 theme={formData.theme}
                 variant="detailed"
               />
@@ -1931,14 +1954,14 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               onClick={() => setIsFormOpen(false)}
               className="px-4 py-2 rounded-xl text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 text-neutral-300 transition-colors"
             >
-              Hủy
+              {t('admOpsBExt.es_btnCancel')}
             </button>
             <button
               type="submit"
               className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-neutral-950 shadow-md transition-all active:scale-95"
             >
               <Save className="w-4 h-4" />
-              <span>{editingItem ? 'Lưu Thay Đổi' : 'Tạo Lịch Sự Kiện'}</span>
+              <span>{editingItem ? t('admOpsBExt.es_btnSaveChanges') : t('admOpsBExt.es_btnCreateSubmit')}</span>
             </button>
           </div>
         </form>
@@ -1949,9 +1972,9 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
         isOpen={Boolean(deletingItem)}
         onClose={() => setDeletingItem(null)}
         onConfirm={handleConfirmDelete}
-        title="Xóa Lịch Sự Kiện"
-        message={`Bạn có chắc chắn muốn xóa lịch sự kiện "${deletingItem?.title}"? Thao tác này sẽ gỡ bỏ đồng hồ đếm ngược trên website.`}
-        confirmText="Xóa Sự Kiện"
+        title={t('admOpsBExt.es_delModalTitle')}
+        message={t('admOpsBExt.es_delModalMsg', { title: deletingItem?.title || '' })}
+        confirmText={t('admOpsBExt.es_delModalTitle')}
         confirmVariant="danger"
       />
     </div>

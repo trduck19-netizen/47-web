@@ -18,7 +18,8 @@ import {
 import { adminDataService } from '../services/adminDataService';
 import type { DailyDataPoint } from '../types/adminTypes';
 import { useLanguage } from '../../context/LanguageContext';
-import { formatCurrencyVND } from '../../utils/textUtils';
+import { formatCore } from '../../utils/textUtils';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 
 export type { DailyDataPoint };
 
@@ -34,82 +35,70 @@ export interface MetricConfig {
   defaultVisible: boolean;
 }
 
-const METRIC_CONFIGS: MetricConfig[] = [
+interface InternalMetricConfig {
+  key: MetricConfig['key'];
+  labelKey: string;
+  color: string;
+  gradientId: string;
+  icon: React.ElementType;
+  defaultVisible: boolean;
+}
+
+const METRIC_CONFIGS: InternalMetricConfig[] = [
   {
     key: 'revenue',
-    label: 'Doanh Thu Đơn Hàng',
-    enLabel: 'Order Revenue',
+    labelKey: 'admShellExt.chartMetricRevenue',
     color: '#10B981', // Emerald
     gradientId: 'grad-revenue',
     icon: DollarSign,
-    unit: 'VNĐ',
-    formatter: (v) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(v),
     defaultVisible: true,
   },
   {
     key: 'deposits',
-    label: 'Nạp Ví (Core)',
-    enLabel: 'Wallet Deposits (Core)',
+    labelKey: 'admShellExt.chartMetricDeposits',
     color: '#6366F1', // Indigo
     gradientId: 'grad-deposits',
     icon: Wallet,
-    unit: 'Core',
-    formatter: (v) => `${Math.round(v).toLocaleString('vi-VN')} Core`,
     defaultVisible: true,
   },
   {
     key: 'codeCopies',
-    label: 'Lượt Sao Chép Code',
-    enLabel: 'Code Copies',
+    labelKey: 'admShellExt.chartMetricCopies',
     color: '#F59E0B', // Amber
     gradientId: 'grad-copies',
     icon: Copy,
-    unit: 'lượt',
-    formatter: (v) => `${v.toLocaleString('vi-VN')} lượt`,
     defaultVisible: true,
   },
   {
     key: 'newMembers',
-    label: 'Người Đăng Ký Mới',
-    enLabel: 'New Signups',
+    labelKey: 'admShellExt.chartMetricMembers',
     color: '#0EA5E9', // Sky Blue
     gradientId: 'grad-members',
     icon: Users,
-    unit: 'người',
-    formatter: (v) => `${v.toLocaleString('vi-VN')} người`,
     defaultVisible: true,
   },
   {
     key: 'newCodes',
-    label: 'Số Code Thêm Mới',
-    enLabel: 'New Codes',
+    labelKey: 'admShellExt.chartMetricCodes',
     color: '#8B5CF6', // Violet
     gradientId: 'grad-codes',
     icon: Gift,
-    unit: 'mã',
-    formatter: (v) => `${v.toLocaleString('vi-VN')} mã`,
     defaultVisible: true,
   },
   {
     key: 'newGames',
-    label: 'Số Game Thêm Mới',
-    enLabel: 'New Games',
+    labelKey: 'admShellExt.chartMetricGames',
     color: '#F43F5E', // Rose
     gradientId: 'grad-games',
     icon: Gamepad2,
-    unit: 'game',
-    formatter: (v) => `${v.toLocaleString('vi-VN')} game`,
     defaultVisible: false,
   },
   {
     key: 'orders',
-    label: 'Đơn Hàng Hoàn Tất',
-    enLabel: 'Completed Orders',
+    labelKey: 'admShellExt.chartMetricOrders',
     color: '#06B6D4', // Cyan
     gradientId: 'grad-orders',
     icon: CheckCircle2,
-    unit: 'đơn',
-    formatter: (v) => `${v.toLocaleString('vi-VN')} đơn`,
     defaultVisible: false,
   },
 ];
@@ -138,34 +127,50 @@ function buildSvgPath(points: Array<{ x: number; y: number }>): string {
 }
 
 
-function formatMetricValue(key: string, val: number, isEn: boolean): string {
+function formatMetricValue(
+  key: string,
+  val: number,
+  language: string,
+  t: (k: string, params?: Record<string, any>) => string,
+  formatCurrency: (n: number | null | undefined) => string,
+  formatNumber: (n: number | null | undefined) => string
+): string {
   if (key === 'revenue') {
-    return isEn ? formatCurrencyVND(val, 'en') : formatCurrencyVND(val, 'vi');
+    return formatCurrency(val);
   }
   if (key === 'deposits') {
-    return `${Math.round(val).toLocaleString(isEn ? 'en-US' : 'vi-VN')} Core`;
+    return formatCore(Math.round(val), language);
   }
-  const formattedNum = val.toLocaleString(isEn ? 'en-US' : 'vi-VN');
+  const formattedNum = formatNumber(val);
   switch (key) {
-    case 'codeCopies': return isEn ? `${formattedNum} copies` : `${formattedNum} lượt`;
-    case 'newMembers': return isEn ? `${formattedNum} members` : `${formattedNum} người`;
-    case 'newCodes': return isEn ? `${formattedNum} codes` : `${formattedNum} mã`;
-    case 'newGames': return isEn ? `${formattedNum} games` : `${formattedNum} game`;
-    case 'orders': return isEn ? `${formattedNum} orders` : `${formattedNum} đơn`;
-    default: return String(val);
+    case 'codeCopies':
+      return t('admShellExt.chartUnitCopies', { value: formattedNum });
+    case 'newMembers':
+      return t('admShellExt.chartUnitMembers', { value: formattedNum });
+    case 'newCodes':
+      return t('admShellExt.chartUnitCodes', { value: formattedNum });
+    case 'newGames':
+      return t('admShellExt.chartUnitGames', { value: formattedNum });
+    case 'orders':
+      return t('admShellExt.chartUnitOrders', { value: formattedNum });
+    default:
+      return String(val);
   }
 }
 
-function translateDayLabel(dayLabel: string, isEn: boolean): string {
-  if (!isEn || !dayLabel) return dayLabel;
+function translateDayLabel(
+  dayLabel: string,
+  t: (k: string, params?: Record<string, any>) => string
+): string {
+  if (!dayLabel) return dayLabel;
   return dayLabel
-    .replace('CN', 'Sun')
-    .replace('T2', 'Mon')
-    .replace('T3', 'Tue')
-    .replace('T4', 'Wed')
-    .replace('T5', 'Thu')
-    .replace('T6', 'Fri')
-    .replace('T7', 'Sat');
+    .replace(/\bCN\b/g, t('admShellExt.daySun'))
+    .replace(/\bT2\b/g, t('admShellExt.dayMon'))
+    .replace(/\bT3\b/g, t('admShellExt.dayTue'))
+    .replace(/\bT4\b/g, t('admShellExt.dayWed'))
+    .replace(/\bT5\b/g, t('admShellExt.dayThu'))
+    .replace(/\bT6\b/g, t('admShellExt.dayFri'))
+    .replace(/\bT7\b/g, t('admShellExt.daySat'));
 }
 
 interface MultiLineAnalyticsChartProps {
@@ -173,8 +178,9 @@ interface MultiLineAnalyticsChartProps {
 }
 
 export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = ({ onExternalRefresh }) => {
-  const { language } = useLanguage();
-  const isEn = language === 'en';
+  const { language, t, formatCurrency, formatNumber } = useLanguage();
+  const tRef = useRef(t);
+  tRef.current = t;
   const [timeRange, setTimeRange] = useState<7 | 14 | 30>(7);
   const [dataVersion, setDataVersion] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -245,14 +251,14 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
         }
       } catch (e: any) {
         if (seq !== requestSeqRef.current) return;
-        setLoadError(e?.message || (isEn ? 'Failed to fetch chart data' : 'Không thể tải dữ liệu biểu đồ'));
+        setLoadError(e?.message || tRef.current('admShellExt.chartLoadError'));
       } finally {
         if (seq === requestSeqRef.current) {
           setIsRefreshing(false);
         }
       }
     },
-    [data.length, isEn, mergeServerTimeline, onExternalRefresh]
+    [data.length, mergeServerTimeline, onExternalRefresh]
   );
 
   // Reload when timeRange changes (fetches real server timeline with race protection)
@@ -354,13 +360,11 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
           <div className="flex items-center gap-2">
             <TrendingUp className="h-5 w-5 text-emerald-500" />
             <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight">
-              {isEn ? 'Multi-Metric Growth Analytics' : 'Biểu Đồ Tăng Trưởng Đa Biến'}
+              {t('admShellExt.chartTitle')}
             </h3>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            {isEn
-              ? 'Order revenue, wallet deposits (separate), signups, code copies, and catalog growth (UTC+7)'
-              : 'Doanh thu đơn hàng, tiền nạp ví (tách riêng), đăng ký, lượt copy và mã mới (UTC+7)'}
+            {t('admShellExt.chartSubtitle')}
           </p>
         </div>
 
@@ -369,19 +373,20 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
           {loadError ? (
             <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-[11px] font-bold">
               <AlertTriangle className="w-3 h-3 shrink-0" />
-              <span>{isEn ? 'Sync Error' : 'Lỗi tải'}</span>
+              <span>{t('admShellExt.chartSyncError')}</span>
             </div>
           ) : isRefreshing ? (
             <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold">
               <RefreshCw className="w-3 h-3 animate-spin" />
-              <span>{isEn ? 'Updating...' : 'Đang cập nhật...'}</span>
+              <span>{t('admShellExt.chartUpdating')}</span>
             </div>
           ) : lastUpdatedAt ? (
             <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
               <span>
-                {isEn ? 'Synced ' : 'Cập nhật '}
-                {new Date(lastUpdatedAt).toLocaleTimeString(isEn ? 'en-US' : 'vi-VN')}
+                {t('admShellExt.chartSyncedAt', {
+                  time: new Date(lastUpdatedAt).toLocaleTimeString(getStorefrontLocaleTag(language)),
+                })}
               </span>
             </div>
           ) : null}
@@ -391,15 +396,15 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
             disabled={isRefreshing}
             onClick={() => fetchChartData(timeRange, true)}
             className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-all cursor-pointer active:scale-95 disabled:opacity-50 border border-slate-200/80 dark:border-slate-700/80"
-            aria-label={isEn ? 'Refresh chart data from server' : 'Làm mới dữ liệu biểu đồ từ máy chủ'}
-            title={isEn ? 'Refresh data from server' : 'Làm mới dữ liệu từ máy chủ'}
+            aria-label={t('admShellExt.chartRefreshAria')}
+            title={t('admShellExt.chartRefreshTitle')}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
           </button>
 
           <div
             role="group"
-            aria-label={isEn ? 'Chart time range' : 'Khoảng thời gian biểu đồ'}
+            aria-label={t('admShellExt.chartTimeRangeAria')}
             className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700/80 shrink-0"
           >
             <button
@@ -413,7 +418,7 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
                   : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
-              {isEn ? '7 Days' : '7 Ngày'}
+              {t('admShellExt.chartDaysRange', { days: 7 })}
             </button>
             <button
               type="button"
@@ -426,7 +431,7 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
                   : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
-              {isEn ? '14 Days' : '14 Ngày'}
+              {t('admShellExt.chartDaysRange', { days: 14 })}
             </button>
             <button
               type="button"
@@ -439,7 +444,7 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
                   : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
-              {isEn ? '30 Days' : '30 Ngày'}
+              {t('admShellExt.chartDaysRange', { days: 30 })}
             </button>
           </div>
         </div>
@@ -462,7 +467,7 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
             <div className="flex items-center justify-between border-b border-slate-800 pb-1.5 mb-2 font-bold text-slate-300">
               <span className="flex items-center gap-1.5 text-indigo-400">
                 <Calendar className="w-3.5 h-3.5" />
-                {translateDayLabel(currentHoverItem.dayLabel, isEn)}
+                {translateDayLabel(currentHoverItem.dayLabel, t)}
               </span>
               <span className="text-[10px] text-slate-400 font-mono">{currentHoverItem.fullDate}</span>
             </div>
@@ -474,10 +479,10 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
                   <div key={config.key} className="flex items-center justify-between gap-3 text-[11px]">
                     <span className="flex items-center gap-1.5 text-slate-300">
                       <span className="w-2 h-2 rounded-full" style={{ backgroundColor: config.color }} />
-                      <span>{isEn ? config.enLabel : config.label}:</span>
+                      <span>{t(config.labelKey)}:</span>
                     </span>
                     <strong className="font-mono" style={{ color: config.color }}>
-                      {formatMetricValue(config.key, val, isEn)}
+                      {formatMetricValue(config.key, val, language, t, formatCurrency, formatNumber)}
                     </strong>
                   </div>
                 );
@@ -570,7 +575,7 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
                       : 'fill-slate-400 dark:fill-slate-500'
                   }`}
                 >
-                  {timeRange <= 7 ? translateDayLabel(item.dayLabel.split(' ')[0], isEn) : item.date}
+                  {timeRange <= 7 ? translateDayLabel(item.dayLabel.split(' ')[0], t) : item.date}
                 </text>
 
                 {/* Invisible wide touch / mouse hover target */}
@@ -657,19 +662,17 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
         <div className="flex items-center justify-between mb-2">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
             <Filter className="w-3.5 h-3.5 text-indigo-400" />
-            {isEn ? 'Data Legend (Click to toggle series):' : 'Ghi chú dữ liệu (Bấm để bật/tắt đường hiển thị):'}
+            {t('admShellExt.chartLegendLabel')}
           </span>
           <span className="text-[10px] text-slate-400 italic hidden sm:inline">
-            {isEn ? 'Normalized to percentage scale' : 'Đường biểu diễn đã được chuẩn hóa theo thang đo %'}
+            {t('admShellExt.chartNormalizedNote')}
           </span>
         </div>
 
         {/* Empty / Zero-activity contextual note */}
         {!isRefreshing && !loadError && !hasAnyNonZeroVisible && (
           <div className="mb-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-            {isEn
-              ? `No activity recorded across visible series in the last ${timeRange} days (all values 0).`
-              : `Chưa có phát sinh trên các chỉ số đang bật trong ${timeRange} ngày gần nhất (giá trị 0).`}
+            {t('admShellExt.chartEmptyRangeNote', { days: timeRange })}
           </div>
         )}
 
@@ -678,7 +681,7 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
           {METRIC_CONFIGS.map((config) => {
             const isVisible = visibleSeries[config.key];
             const totalVal = data.reduce((sum, d) => sum + Number(d[config.key] || 0), 0);
-            const localizedLabel = isEn ? config.enLabel : config.label;
+            const localizedLabel = t(config.labelKey);
 
             return (
               <button
@@ -691,7 +694,7 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
                     ? 'bg-slate-50 dark:bg-slate-800/80 border-slate-300 dark:border-slate-700 shadow-sm'
                     : 'bg-transparent border-slate-200/50 dark:border-slate-800/50 opacity-45 hover:opacity-75'
                 }`}
-                title={isEn ? `Toggle ${localizedLabel}` : `Bật/tắt đường ${config.label}`}
+                title={t('admShellExt.chartToggleSeriesTitle', { label: localizedLabel })}
               >
                 <div className="flex items-start justify-between gap-1 mb-1">
                   <div className="flex items-start gap-1.5 min-w-0">
@@ -716,13 +719,13 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
                     className="text-xs font-mono font-extrabold break-words leading-tight"
                     style={{ color: isVisible ? config.color : '#94A3B8' }}
                   >
-                    {formatMetricValue(config.key, totalVal, isEn)}
+                    {formatMetricValue(config.key, totalVal, language, t, formatCurrency, formatNumber)}
                   </span>
                   <span
                     data-testid={`chart-metric-period-${config.key}`}
                     className="text-[9px] text-slate-400 uppercase font-sans"
                   >
-                    {isEn ? `${timeRange}d Total` : `Tổng ${timeRange} ngày`}
+                    {t('admShellExt.chartPeriodTotal', { days: timeRange })}
                   </span>
                 </div>
               </button>

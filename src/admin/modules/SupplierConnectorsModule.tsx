@@ -21,6 +21,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface SupplierConnectorsModuleProps {
@@ -166,7 +167,7 @@ const DEFAULT_WEBHOOK_FORM = {
 
 export const SupplierConnectorsModule: React.FC<SupplierConnectorsModuleProps> = ({ onShowToast }) => {
   const { t, language } = useLanguage();
-  const locale = language === 'en' ? 'en-US' : 'vi-VN';
+  const locale = getStorefrontLocaleTag(language);
 
   const [activeTab, setActiveTab] = useState<SubTab>('suppliers');
   const [loading, setLoading] = useState(true);

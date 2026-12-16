@@ -1,4 +1,6 @@
 import type { OrdersSyncMeta } from '../types/adminTypes';
+import { translateForLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 
 export interface FormattedOrdersSyncStatus {
   tone: 'ok' | 'info' | 'warning';
@@ -8,7 +10,7 @@ export interface FormattedOrdersSyncStatus {
 
 /**
  * Translates raw internal D1 sync machine states (`COMPLETE_EMPTY`, `COMPLETE_ALL`,
- * `WINDOW_TRUNCATED`, `PARTIAL_ERROR`, `TOTAL_ERROR`) into clean human-readable VI/EN
+ * `WINDOW_TRUNCATED`, `PARTIAL_ERROR`, `TOTAL_ERROR`) into clean human-readable 6-language
  * operational status copy for the Admin Orders screen. Raw state codes remain available
  * only in `diagnosticCode` (for tooltip/title inspection), never rendered raw in primary UI.
  */
@@ -21,7 +23,7 @@ export function formatOrdersSyncStatus(
     serverPageError?: string | null;
   }
 ): FormattedOrdersSyncStatus {
-  const isEn = language === 'en';
+  const localeTag = getStorefrontLocaleTag(language);
   const state = meta?.state || 'IDLE';
   const limit = Number(meta?.windowLimitPerSource || 500);
 
@@ -29,9 +31,9 @@ export function formatOrdersSyncStatus(
     const detail = opts?.serverPageError || (Array.isArray(meta?.errors) && meta.errors.length > 0 ? meta.errors.join('; ') : '');
     return {
       tone: 'warning',
-      label: isEn
-        ? `Order sync interrupted${detail ? ` (${detail})` : ''} — showing last verified snapshot`
-        : `Đồng bộ đơn hàng bị gián đoạn${detail ? ` (${detail})` : ''} — đang giữ bản chụp gần nhất`,
+      label: detail
+        ? translateForLanguage(language, 'admCommExt.syncInterruptedDetail', { detail })
+        : translateForLanguage(language, 'admCommExt.syncInterrupted'),
       diagnosticCode: state,
     };
   }
@@ -40,9 +42,9 @@ export function formatOrdersSyncStatus(
     const total = Number(opts.serverTotal || 0);
     return {
       tone: 'ok',
-      label: isEn
-        ? `Full archive query (${total.toLocaleString('en-US')} orders)`
-        : `Tra cứu toàn bộ kho (${total.toLocaleString('vi-VN')} đơn)`,
+      label: translateForLanguage(language, 'admCommExt.syncArchiveQuery', {
+        total: total.toLocaleString(localeTag),
+      }),
       diagnosticCode: 'SERVER_PAGINATED',
     };
   }
@@ -50,9 +52,7 @@ export function formatOrdersSyncStatus(
   if (state === 'WINDOW_TRUNCATED') {
     return {
       tone: 'info',
-      label: isEn
-        ? `Showing latest ${limit} orders per source — open Advanced Filters for full archive`
-        : `Đang xem ${limit} đơn mới nhất/nguồn — mở Bộ lọc nâng cao để tra cứu toàn bộ`,
+      label: translateForLanguage(language, 'admCommExt.syncWindowLimit', { limit }),
       diagnosticCode: state,
     };
   }
@@ -60,7 +60,7 @@ export function formatOrdersSyncStatus(
   if (state === 'COMPLETE_EMPTY') {
     return {
       tone: 'ok',
-      label: isEn ? 'Synced · No orders yet' : 'Đã đồng bộ · Chưa có đơn hàng',
+      label: translateForLanguage(language, 'admCommExt.syncCompleteEmpty'),
       diagnosticCode: state,
     };
   }
@@ -69,16 +69,16 @@ export function formatOrdersSyncStatus(
     const totalCount = Number(meta?.platformCount || 0) + Number(meta?.sellerCount || 0);
     return {
       tone: 'ok',
-      label: isEn
-        ? `Synced · ${totalCount.toLocaleString('en-US')} orders`
-        : `Đã đồng bộ · ${totalCount.toLocaleString('vi-VN')} đơn hàng`,
+      label: translateForLanguage(language, 'admCommExt.syncCompleteAll', {
+        count: totalCount.toLocaleString(localeTag),
+      }),
       diagnosticCode: state,
     };
   }
 
   return {
     tone: 'ok',
-    label: isEn ? 'Orders ready' : 'Dữ liệu đơn hàng sẵn sàng',
+    label: translateForLanguage(language, 'admCommExt.syncOrdersReady'),
     diagnosticCode: state,
   };
 }

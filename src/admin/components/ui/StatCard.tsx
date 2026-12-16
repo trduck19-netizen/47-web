@@ -80,8 +80,7 @@ export const StatCard: React.FC<StatCardProps> = ({
   compact = false,
   onClick,
 }) => {
-  const { language } = useLanguage();
-  const isEn = language === 'en';
+  const { t } = useLanguage();
   const styles = colorStyles[color] || colorStyles.indigo;
   const displaySubtext = subtext || subtitle;
   const iconSizeClass = compact ? 'h-4 w-4' : 'h-4 w-4 sm:h-5 sm:w-5';
@@ -156,7 +155,7 @@ export const StatCard: React.FC<StatCardProps> = ({
                 {change.value}
               </span>
               <span className="text-slate-400 dark:text-slate-500 hidden sm:inline">
-                {change.label || (isEn ? 'vs yesterday' : 'so với hôm qua')}
+                {change.label || t('admShellExt.vsYesterday')}
               </span>
             </div>
           ) : (

@@ -27,8 +27,8 @@ import {
   VoucherPolicySettings,
   getVoucherAuthHeaders,
 } from '../../services/voucherService';
-import { formatCurrency } from '../../utils/formatUtils';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface VouchersModuleProps {
@@ -36,7 +36,7 @@ interface VouchersModuleProps {
 }
 
 export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) => {
-  const { t, language } = useLanguage();
+  const { t, language, formatCurrency } = useLanguage();
   const [vouchers, setVouchers] = useState<VoucherItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -631,7 +631,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                     </div>
                     <div className="text-[10px] text-neutral-500 font-mono mt-1 truncate">
                       {item.endDate
-                        ? new Date(item.endDate).toLocaleDateString(language === 'en' ? 'en-US' : 'vi-VN')
+                        ? new Date(item.endDate).toLocaleDateString(getStorefrontLocaleTag(language))
                         : t('adminVouchers.noExpiry')}
                     </div>
                   </td>
@@ -819,7 +819,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                           </div>
                           <div className="text-[10px] text-neutral-500 font-mono truncate">
                             {sv.expires_at
-                              ? new Date(sv.expires_at).toLocaleDateString(language === 'en' ? 'en-US' : 'vi-VN')
+                              ? new Date(sv.expires_at).toLocaleDateString(getStorefrontLocaleTag(language))
                               : t('adminVouchers.noExpiry')}
                           </div>
                         </td>

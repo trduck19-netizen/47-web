@@ -42,6 +42,7 @@ import { marketingService } from '../../services/marketingService';
 import { InventoryItem, GameAdminRecord } from '../types/adminTypes';
 import { formatCore, formatCurrencyVND, smartVietnameseMatch } from '../../utils/textUtils';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import {
   computeGroupAvailableStock,
   computeGroupSoldCodeCount,
@@ -58,8 +59,8 @@ interface CodeInventoryModuleProps {
 }
 
 export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShowToast }) => {
-  const { language } = useLanguage();
-  const isEn = language === 'en';
+  const { language, t } = useLanguage();
+  const localeTag = getStorefrontLocaleTag(language);
   const [storeProducts, setStoreProducts] = useState<StoreProduct[]>([]);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [games, setGames] = useState<GameAdminRecord[]>([]);
@@ -112,14 +113,14 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
   // --- CREATE / EDIT PRODUCT MODAL STATE ---
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<StoreProduct | null>(null);
-  const [productForm, setProductForm] = useState({
+  const [productForm, setProductForm] = useState(() => ({
     title: '',
-    game_slug: '3q-dao-dao-dao',
-    game_name: '3Q Đào Đào Đào',
+    game_slug: '',
+    game_name: '',
     package_type: 'pack',
     category: 'pack',
-    category_label: 'Gói nạp',
-    badge: 'HOT BÁN CHẠY',
+    category_label: t('admCommExt.invDefaultCatLabel'),
+    badge: t('admCommExt.invDefaultBadge'),
     original_price: 15000,
     discount_percent: 0,
     current_price: 15000,
@@ -127,12 +128,12 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     show_sold_count: true,
     virtual_sold_count: 0,
     description: '',
-    guide_links: [{ id: 'guide_1', text: 'Xem hướng dẫn chi tiết tại đây', url: '' }] as Array<{ id: string; text: string; url: string }>,
+    guide_links: [{ id: 'guide_1', text: t('admCommExt.invDefaultGuideText'), url: '' }] as Array<{ id: string; text: string; url: string }>,
     guide_url: '',
-    guide_text: 'Xem hướng dẫn chi tiết tại đây',
+    guide_text: t('admCommExt.invDefaultGuideText'),
     show_guide_link: true,
     show_warranty: false,
-    warranty_text: 'Bảo hành hoàn tiền 100%',
+    warranty_text: t('admCommExt.invDefaultWarrantyText'),
     cover_image_url: '/game_icons/3q-dao-dao-dao.webp',
     product_images: ['/game_icons/3q-dao-dao-dao.webp'] as string[],
     is_active: true,
@@ -150,11 +151,11 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     origin: '',
     warranty_period: '',
     shipping_fee: 0,
-  });
+  }));
 
   // --- ESCALATING PRICE MANAGEMENT STATE ---
   const [resetModalProduct, setResetModalProduct] = useState<StoreProduct | null>(null);
-  const [resetReason, setResetReason] = useState('Đổi đợt phát hành mới');
+  const [resetReason, setResetReason] = useState(() => t('admCommExt.invDefaultResetReason'));
   const [isResetting, setIsResetting] = useState(false);
 
   const [historyModalProduct, setHistoryModalProduct] = useState<StoreProduct | null>(null);
@@ -234,36 +235,36 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     navigator.clipboard.writeText(val);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 1500);
-    onShowToast('Đã sao chép mã', val, 'info');
+    onShowToast(t('admCommExt.invCopiedCodeTitle'), val, 'info');
   };
 
   // --- PRODUCT FORM HANDLERS ---
   const handleOpenCreateProduct = () => {
     setEditingProduct(null);
     const defaultGame = games[0];
-    const defaultCat = categoriesList[0] || { id: 'pack', label: 'Gói nạp' };
+    const defaultCat = categoriesList[0] || { id: 'pack', label: t('admCommExt.invDefaultCatLabel') };
     const initialCover = defaultGame?.icon_url || '/game_icons/3q-dao-dao-dao.webp';
     setProductForm({
       title: '',
-      game_slug: defaultGame?.slug || '3q-dao-dao-dao',
-      game_name: defaultGame?.name || '3Q Đào Đào Đào',
+      game_slug: defaultGame?.slug || '',
+      game_name: defaultGame?.name || '',
       package_type: defaultCat.id,
       category: defaultCat.id,
       category_label: defaultCat.label,
-      badge: 'HOT BÁN CHẠY',
+      badge: t('admCommExt.invDefaultBadge'),
       original_price: 15000,
       discount_percent: 0,
       current_price: 15000,
       stock_quantity: 0,
       show_sold_count: true,
       virtual_sold_count: 0,
-      description: 'Gồm các mã giftcode độc quyền, mỗi tài khoản sử dụng 1 lần.',
-      guide_links: [{ id: 'guide_1', text: 'Xem hướng dẫn chi tiết tại đây', url: '' }],
+      description: t('admCommExt.invDefaultDesc'),
+      guide_links: [{ id: 'guide_1', text: t('admCommExt.invDefaultGuideText'), url: '' }],
       guide_url: '',
-      guide_text: 'Xem hướng dẫn chi tiết tại đây',
+      guide_text: t('admCommExt.invDefaultGuideText'),
       show_guide_link: true,
       show_warranty: false,
-      warranty_text: 'Bảo hành hoàn tiền 100%',
+      warranty_text: t('admCommExt.invDefaultWarrantyText'),
       cover_image_url: initialCover,
       product_images: initialCover ? [initialCover] : [],
       is_active: true,
@@ -294,17 +295,17 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     if (Array.isArray(prod.guide_links) && prod.guide_links.length > 0) {
       initialGuideLinks = prod.guide_links.map((item, idx) => ({
         id: item.id || `guide_${idx + 1}`,
-        text: item.text || 'Xem hướng dẫn chi tiết tại đây',
+        text: item.text || t('admCommExt.invDefaultGuideText'),
         url: item.url || '',
       }));
     } else if (prod.guide_url) {
       initialGuideLinks = [{
         id: 'guide_1',
-        text: prod.guide_text || 'Xem hướng dẫn chi tiết tại đây',
+        text: prod.guide_text || t('admCommExt.invDefaultGuideText'),
         url: prod.guide_url || '',
       }];
     } else {
-      initialGuideLinks = [{ id: 'guide_1', text: 'Xem hướng dẫn chi tiết tại đây', url: '' }];
+      initialGuideLinks = [{ id: 'guide_1', text: t('admCommExt.invDefaultGuideText'), url: '' }];
     }
 
     const existingImages = (Array.isArray(prod.product_images) && prod.product_images.length > 0)
@@ -328,10 +329,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
       description: prod.description || '',
       guide_links: initialGuideLinks,
       guide_url: prod.guide_url || initialGuideLinks[0]?.url || '',
-      guide_text: prod.guide_text || initialGuideLinks[0]?.text || 'Xem hướng dẫn chi tiết tại đây',
+      guide_text: prod.guide_text || initialGuideLinks[0]?.text || t('admCommExt.invDefaultGuideText'),
       show_guide_link: prod.show_guide_link !== false,
       show_warranty: prod.show_warranty === true,
-      warranty_text: prod.warranty_text || 'Bảo hành hoàn tiền 100%',
+      warranty_text: prod.warranty_text || t('admCommExt.invDefaultWarrantyText'),
       cover_image_url: prod.cover_image_url || existingImages[0] || '',
       product_images: existingImages,
       is_active: prod.is_active,
@@ -356,7 +357,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
   // --- ESCALATING API HANDLERS ---
   const handleOpenResetModal = (prod: StoreProduct) => {
     setResetModalProduct(prod);
-    setResetReason('Đổi đợt phát hành mới');
+    setResetReason(t('admCommExt.invDefaultResetReason'));
   };
 
   const handleConfirmResetEscalating = async () => {
@@ -372,20 +373,20 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
         },
         body: JSON.stringify({
           productId: resetModalProduct.id,
-          reason: resetReason.trim() || 'Quản trị viên đặt lại thang giá',
+          reason: resetReason.trim() || t('admCommExt.invDefaultAdminResetReason'),
         }),
       });
       const data: any = await res.json().catch(() => null);
       if (res.ok && data?.success) {
-        onShowToast('Thành công', `Đã đặt lại thang giá cho ${resetModalProduct.title} về mức ban đầu.`, 'success');
+        onShowToast(t('admCommExt.commonSuccess'), t('admCommExt.invResetEscOkDesc', { title: resetModalProduct.title }), 'success');
         setResetModalProduct(null);
         await adminDataService.fetchFromCloudflareKV();
         setStoreProducts([...adminDataService.getStoreProducts()]);
       } else {
-        onShowToast('Lỗi', data?.message || 'Không thể đặt lại thang giá.', 'error');
+        onShowToast(t('admCommExt.commonError'), data?.message || t('admCommExt.invResetEscErrDesc'), 'error');
       }
     } catch (err: any) {
-      onShowToast('Lỗi', err?.message || 'Không thể kết nối đến máy chủ.', 'error');
+      onShowToast(t('admCommExt.commonError'), err?.message || t('admCommExt.commonServerError'), 'error');
     } finally {
       setIsResetting(false);
     }
@@ -406,10 +407,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
       if (res.ok && data?.success) {
         setHistoryData(data);
       } else {
-        onShowToast('Lỗi', data?.message || 'Không thể tải lịch sử lượt mua.', 'error');
+        onShowToast(t('admCommExt.commonError'), data?.message || t('admCommExt.invHistoryLoadErr'), 'error');
       }
     } catch (err: any) {
-      onShowToast('Lỗi', err?.message || 'Không thể tải lịch sử lượt mua.', 'error');
+      onShowToast(t('admCommExt.commonError'), err?.message || t('admCommExt.invHistoryLoadErr'), 'error');
     } finally {
       setIsLoadingHistory(false);
     }
@@ -420,7 +421,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
       ...prev,
       guide_links: [
         ...prev.guide_links,
-        { id: `guide_${Date.now()}`, text: 'Xem hướng dẫn chi tiết tại đây', url: '' },
+        { id: `guide_${Date.now()}`, text: t('admCommExt.invDefaultGuideText'), url: '' },
       ],
     }));
   };
@@ -441,7 +442,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
 
   const handleFormCategoryChange = (catId: string) => {
     const found = categoriesList.find((c) => c.id === catId);
-    const label = found ? found.label : (catId === 'pack' ? 'Gói nạp' : catId);
+    const label = found ? found.label : (catId === 'pack' ? t('admCommExt.invDefaultCatLabel') : catId);
 
     setProductForm((prev) => ({
       ...prev,
@@ -454,14 +455,14 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
   const handleCreateCategory = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCatName.trim()) {
-      onShowToast('Lỗi', 'Vui lòng nhập tên danh mục gói code.', 'error');
+      onShowToast(t('admCommExt.commonError'), t('admCommExt.invCatNameReqErr'), 'error');
       return;
     }
     const cleanName = newCatName.trim();
     const slug = cleanName.toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
-      .replace(/đ/g, 'd').replace(/Đ/g, 'd')
+      .replace(/\u0111/g, 'd').replace(/\u0110/g, 'd')
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '') || `cat-${Date.now()}`;
 
@@ -474,12 +475,12 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     setCategoriesList(updated);
     setNewCatName('');
     setNewCatIcon('📦');
-    onShowToast('Thành công', `Đã tạo danh mục "${cleanName}".`, 'success');
+    onShowToast(t('admCommExt.commonSuccess'), t('admCommExt.invCatCreatedDesc', { name: cleanName }), 'success');
   };
 
   const handleDeleteCategory = (cat: StoreCategory) => {
     if (cat.isSystem) {
-      onShowToast('Cảnh báo', 'Không thể xóa danh mục mặc định của hệ thống.', 'error');
+      onShowToast(t('admCommExt.commonWarning'), t('admCommExt.invCatSystemLockErr'), 'error');
       return;
     }
     const updated = adminDataService.deleteStoreCategory(cat.id);
@@ -488,13 +489,13 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
       setCategoryFilter('ALL');
     }
     setDeletingCat(null);
-    onShowToast('Thành công', `Đã xóa danh mục "${cat.label}".`, 'info');
+    onShowToast(t('admCommExt.commonSuccess'), t('admCommExt.invCatDeletedDesc', { label: cat.label }), 'info');
   };
 
   const handleProductSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!productForm.title.trim() || !productForm.game_name.trim()) {
-      onShowToast('Lỗi', 'Vui lòng nhập tên gói và chọn tựa game.', 'error');
+      onShowToast(t('admCommExt.commonError'), t('admCommExt.invProdNameGameReqErr'), 'error');
       return;
     }
 
@@ -546,7 +547,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
       .filter((item) => item.text || item.url);
 
     const primaryUrl = cleanGuideLinks.find((l) => l.url)?.url || (productForm.guide_url || '').trim();
-    const primaryText = cleanGuideLinks.find((l) => l.text)?.text || 'Xem hướng dẫn chi tiết tại đây';
+    const primaryText = cleanGuideLinks.find((l) => l.text)?.text || t('admCommExt.invDefaultGuideText');
 
     const finalImages = (productForm.product_images || []).filter((img) => typeof img === 'string' && img.trim().length > 0);
     const coverImg = (finalImages[0] || productForm.cover_image_url || '').trim();
@@ -573,7 +574,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
       guide_text: primaryText,
       show_guide_link: productForm.show_guide_link,
       show_warranty: Boolean(productForm.show_warranty),
-      warranty_text: (productForm.warranty_text || '').trim() || 'Bảo hành hoàn tiền 100%',
+      warranty_text: (productForm.warranty_text || '').trim() || t('admCommExt.invDefaultWarrantyText'),
       cover_image_url: coverImg,
       game_icon_url: coverImg || undefined,
       product_images: finalImages.length > 0 ? finalImages : (coverImg ? [coverImg] : []),
@@ -595,10 +596,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     });
 
     onShowToast(
-      'Thành công',
+      t('admCommExt.commonSuccess'),
       editingProduct
-        ? `Đã cập nhật gói ${productForm.title}.`
-        : `Đã tạo gói sản phẩm ${productForm.title} mới.`,
+        ? t('admCommExt.invProdUpdatedDesc', { title: productForm.title })
+        : t('admCommExt.invProdCreatedDesc', { title: productForm.title }),
       'success'
     );
     setIsProductModalOpen(false);
@@ -634,10 +635,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     adminDataService.pushFullStateToKV();
 
     onShowToast(
-      'Nhập kho thành công!',
+      t('admCommExt.invImportOkTitle'),
       duplicateCount > 0
-        ? `Đã nạp thành công ${itemsToImport.length} mã vào gói "${selectedProductForBatch.title}" (bao gồm ${duplicateCount} mã trùng lặp). Tổng kho hiện có: ${totalAvail} mã.`
-        : `Đã nạp thêm ${itemsToImport.length} mã vào gói "${selectedProductForBatch.title}". Tổng kho hiện có: ${totalAvail} mã.`,
+        ? t('admCommExt.invImportOkDupDesc', { count: itemsToImport.length, title: selectedProductForBatch.title, dupCount: duplicateCount, total: totalAvail })
+        : t('admCommExt.invImportOkDesc', { count: itemsToImport.length, title: selectedProductForBatch.title, total: totalAvail }),
       'success'
     );
     setIsBatchOpen(false);
@@ -659,7 +660,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
       .filter(Boolean);
 
     if (lines.length === 0) {
-      onShowToast('Lỗi', 'Vui lòng nhập ít nhất một dòng mã code.', 'error');
+      onShowToast(t('admCommExt.commonError'), t('admCommExt.invBatchMinLineErr'), 'error');
       return;
     }
 
@@ -694,14 +695,14 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
             code,
             serial,
             reason: 'ALREADY_IN_INVENTORY',
-            reasonText: 'Đã có trong kho',
+            reasonText: t('admCommExt.invDupAlreadyInVault'),
           });
         } else if (seenInBatchSet.has(lowerCode)) {
           detectedDuplicates.push({
             code,
             serial,
             reason: 'DUPLICATE_IN_INPUT',
-            reasonText: 'Trùng trong danh sách dán',
+            reasonText: t('admCommExt.invDupInInput'),
           });
         } else {
           seenInBatchSet.add(lowerCode);
@@ -711,7 +712,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     }
 
     if (allItems.length === 0) {
-      onShowToast('Lỗi', 'Không tìm thấy mã hợp lệ nào để nhập.', 'error');
+      onShowToast(t('admCommExt.commonError'), t('admCommExt.invBatchNoValidErr'), 'error');
       return;
     }
 
@@ -747,7 +748,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
   const handleDeleteProductConfirm = () => {
     if (!deletingProduct) return;
     adminDataService.deleteStoreProduct(deletingProduct.id);
-    onShowToast('Đã xóa', `Đã xóa gói "${deletingProduct.title}".`, 'info');
+    onShowToast(t('admCommExt.invDeletedTitle'), t('admCommExt.invDeletedProdDesc', { title: deletingProduct.title }), 'info');
     setDeletingProduct(null);
     loadData();
   };
@@ -764,7 +765,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
       adminDataService.saveStoreProductItem(targetProd);
     }
 
-    onShowToast('Đã xóa mã', 'Mã code đã được xóa khỏi kho.', 'info');
+    onShowToast(t('admCommExt.invDeletedCodeTitle'), t('admCommExt.invDeletedCodeDesc'), 'info');
     setDeletingInventoryItem(null);
     loadData();
   };
@@ -779,7 +780,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
       adminDataService.saveStoreProductItem(detailProduct);
     }
 
-    onShowToast('Đã xóa thành công', `Đã xóa ${count} mã khỏi kho của gói "${detailProduct.title}".`, 'success');
+    onShowToast(t('admCommExt.invBulkDeletedTitle'), t('admCommExt.invBulkDeletedDesc', { count, title: detailProduct.title }), 'success');
     setSelectedDetailIds([]);
     setIsBulkDeleteDetailOpen(false);
     loadData();
@@ -790,10 +791,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     const res = adminDataService.toggleProductStock(prod.id, 'store');
     if (res.success) {
       onShowToast(
-        res.isNowInStock ? 'Đã mở bán lại' : 'Đã chọn hết hàng',
+        res.isNowInStock ? t('admCommExt.invRestockedTitle') : t('admCommExt.invOutStockTitle'),
         res.isNowInStock
-          ? `Gói "${prod.title}" đã chuyển sang trạng thái còn hàng (${res.count} mã).`
-          : `Gói "${prod.title}" đã được đánh dấu hết hàng.`,
+          ? t('admCommExt.invRestockedDesc', { title: prod.title, count: res.count })
+          : t('admCommExt.invOutStockDesc', { title: prod.title }),
         res.isNowInStock ? 'success' : 'info'
       );
       loadData();
@@ -833,28 +834,22 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
           <div className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-amber-700 dark:text-amber-300">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
             <span>
-              {isEn
-                ? `Inventory sync issue (${inventorySyncError}) — displaying last loaded snapshot`
-                : `Lỗi đồng bộ kho mã (${inventorySyncError}) — đang hiển thị bản chụp gần nhất`}
+              {t('admCommExt.invSyncErrStrip', { error: inventorySyncError })}
             </span>
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-2 text-slate-500 dark:text-slate-400">
             <span
               className="inline-flex items-center rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-bold text-indigo-600 dark:text-indigo-300"
-              title={
-                isEn
-                  ? 'Inventory metrics are read from the latest /api/sync snapshot; click Sync Inventory to refresh from D1.'
-                  : 'Số liệu kho mã được hiển thị từ bản chụp (snapshot) /api/sync gần nhất; bấm Đồng bộ kho mã để cập nhật mới từ D1.'
-              }
+              title={t('admCommExt.invSnapshotTitle')}
             >
-              {isEn ? 'Snapshot (/api/sync)' : 'Bản chụp (Snapshot · /api/sync)'}
+              {t('admCommExt.invSnapshotBadge')}
             </span>
             <span>
-              {isEn ? 'Last synced: ' : 'Đồng bộ kho mã (UTC+7): '}
+              {t('admCommExt.invLastSyncedPrefix')}{' '}
               <strong className="font-mono">
                 {lastInventoryLoadedAt
-                  ? new Date(lastInventoryLoadedAt).toLocaleTimeString(isEn ? 'en-US' : 'vi-VN')
+                  ? new Date(lastInventoryLoadedAt).toLocaleTimeString(localeTag)
                   : '—'}
               </strong>
             </span>
@@ -869,8 +864,8 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
           <RefreshCw className={`h-3 w-3 ${isRefreshingInventory ? 'animate-spin' : ''}`} />
           <span>
             {isRefreshingInventory
-              ? isEn ? 'Syncing vault...' : 'Đang đồng bộ kho...'
-              : isEn ? 'Sync Inventory' : 'Đồng bộ kho mã'}
+              ? t('admCommExt.invSyncingBtn')
+              : t('admCommExt.invSyncBtn')}
           </span>
         </button>
       </div>
@@ -880,15 +875,13 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <span>{isEn ? 'VIP Code & Digital Package Inventory' : 'Danh Mục Code Chiết Khấu Bán VIP'}</span>
+              <span>{t('admCommExt.invHeaderTitle')}</span>
               <span className="text-xs bg-violet-50 text-violet-600 px-2 py-0.5 rounded-full dark:bg-violet-950/50 dark:text-violet-300 font-mono tabular-nums">
-                {storeProducts.length} {isEn ? 'Packs' : 'Gói'}
+                {t('admCommExt.invPacksBadge', { count: storeProducts.length })}
               </span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {isEn
-                ? 'Manage sellable packages, real code vault stock, and storefront pricing synced to Cloudflare D1.'
-                : 'Quản lý các gói giftcode bán, tồn kho mã thực tế và giá tiền tự động đồng bộ lên Web Khách.'}
+              {t('admCommExt.invHeaderSub')}
             </p>
           </div>
 
@@ -901,8 +894,8 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 onSelectGame={(g) => setSelectedGameFilter(g?.slug || 'ALL')}
                 label=""
                 allowClear
-                placeholder={isEn ? `All games (${games.length})` : `Tất cả tựa game (${games.length})`}
-                clearLabel={isEn ? `All games (${games.length})` : `Tất cả tựa game (${games.length})`}
+                placeholder={t('admCommExt.invAllGamesCount', { count: games.length })}
+                clearLabel={t('admCommExt.invAllGamesCount', { count: games.length })}
               />
             </div>
 
@@ -911,10 +904,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
               <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
               <input
                 type="text"
-                aria-label={isEn ? 'Search packages by game or title' : 'Tìm theo game, tiêu đề gói'}
+                aria-label={t('admCommExt.invSearchAria')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={isEn ? 'Search game, package title...' : 'Tìm theo game, tiêu đề gói...'}
+                placeholder={t('admCommExt.invSearchPlaceholder')}
                 className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-8 py-1.5 text-xs text-slate-900 focus:border-violet-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
               {searchQuery && (
@@ -922,8 +915,8 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                   type="button"
                   onClick={() => setSearchQuery('')}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5"
-                  aria-label={isEn ? 'Clear search' : 'Xóa tìm kiếm'}
-                  title={isEn ? 'Clear search' : 'Xóa tìm kiếm'}
+                  aria-label={t('admCommExt.invClearSearch')}
+                  title={t('admCommExt.invClearSearch')}
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -932,20 +925,20 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
 
             {/* Sort */}
             <select
-              aria-label={isEn ? 'Sort packages' : 'Sắp xếp gói'}
+              aria-label={t('admCommExt.invSortAria')}
               value={sortFilter}
               onChange={(e) => setSortFilter(e.target.value as any)}
               className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-violet-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
             >
-              <option value="NEWEST">{isEn ? 'Newest first' : 'Mới thêm nhất'}</option>
-              <option value="PRICE_ASC">{isEn ? 'Price: Low to High' : 'Giá tăng dần'}</option>
-              <option value="PRICE_DESC">{isEn ? 'Price: High to Low' : 'Giá giảm dần'}</option>
-              <option value="STOCK">{isEn ? 'Highest stock' : 'Tồn kho nhiều nhất'}</option>
+              <option value="NEWEST">{t('admCommExt.invSortNewest')}</option>
+              <option value="PRICE_ASC">{t('admCommExt.invSortPriceAsc')}</option>
+              <option value="PRICE_DESC">{t('admCommExt.invSortPriceDesc')}</option>
+              <option value="STOCK">{t('admCommExt.invSortStock')}</option>
             </select>
 
             {/* BỘ LỌC HIỂN THỊ CỘT TRỰC QUAN (ĐÃ BÁN, HÀNG CÒN, SỐ ẢO) */}
             <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs">
-              <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 px-1 uppercase tracking-wider">Hiển thị:</span>
+              <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 px-1 uppercase tracking-wider">{t('admCommExt.invDisplayLabel')}</span>
               {/* Nút 1: Đã bán */}
               <button
                 type="button"
@@ -960,8 +953,8 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     await adminDataService.pushFullStateToKV(true);
                   } catch (e) {}
                   onShowToast(
-                    'Cấu hình hiển thị Cửa Hàng',
-                    next ? 'Đã bật hiển thị "Đã bán" trên Web Khách & Admin' : 'Đã ẩn hiển thị "Đã bán" trên Web Khách & Admin',
+                    t('admCommExt.invDisplayConfigTitle'),
+                    next ? t('admCommExt.invDisplaySoldOnDesc') : t('admCommExt.invDisplaySoldOffDesc'),
                     'success'
                   );
                 }}
@@ -970,10 +963,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     ? 'bg-amber-500 text-white shadow-xs'
                     : 'text-slate-500 hover:text-slate-900 dark:hover:text-white line-through opacity-70'
                 }`}
-                title={showAdminSold ? 'Đang hiện "Đã bán" trên Web Khách & Admin (Nhấn để ẩn)' : 'Đang ẩn "Đã bán" trên Web Khách & Admin (Nhấn để hiện)'}
+                title={showAdminSold ? t('admCommExt.invToggleSoldHideTitle') : t('admCommExt.invToggleSoldShowTitle')}
               >
                 {showAdminSold ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                <span>Đã bán</span>
+                <span>{t('admCommExt.invToggleSold')}</span>
               </button>
 
               {/* Nút 2: Hàng còn */}
@@ -989,10 +982,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     ? 'bg-emerald-600 text-white shadow-xs'
                     : 'text-slate-500 hover:text-slate-900 dark:hover:text-white line-through opacity-70'
                 }`}
-                title={showAdminStock ? 'Đang hiện Hàng Còn (Nhấn để ẩn)' : 'Đang ẩn Hàng Còn (Nhấn để hiện)'}
+                title={showAdminStock ? t('admCommExt.invToggleStockHideTitle') : t('admCommExt.invToggleStockShowTitle')}
               >
                 {showAdminStock ? <Boxes className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                <span>Hàng còn</span>
+                <span>{t('admCommExt.invToggleStock')}</span>
               </button>
 
               {/* Nút 3: Số ảo Web (Chỉ hiện trong chế độ Dev nội bộ — ẩn ở Production theo D5) */}
@@ -1009,10 +1002,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                       ? 'bg-purple-600 text-white shadow-xs'
                       : 'text-slate-500 hover:text-slate-900 dark:hover:text-white line-through opacity-70'
                   }`}
-                  title={showVirtualStats ? 'Đang hiện Số Ảo Web (Nhấn để ẩn)' : 'Đang ẩn Số Ảo Web (Nhấn để hiện)'}
+                  title={showVirtualStats ? t('admCommExt.invToggleVirtualHideTitle') : t('admCommExt.invToggleVirtualShowTitle')}
                 >
                   {showVirtualStats ? <Sparkles className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                  <span>Số ảo Web</span>
+                  <span>{t('admCommExt.invToggleVirtual')}</span>
                 </button>
               )}
             </div>
@@ -1030,10 +1023,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
-                title="Gom nhóm các gói cùng tựa game thành sản phẩm đại diện"
+                title={t('admCommExt.invViewGroupedTitle')}
               >
                 <Layers className="h-3.5 w-3.5" />
-                <span>Nhóm theo Game</span>
+                <span>{t('admCommExt.invViewGrouped')}</span>
               </button>
               <button
                 type="button"
@@ -1046,10 +1039,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
-                title="Xem danh sách tất cả các gói nạp lẻ"
+                title={t('admCommExt.invViewFlatTitle')}
               >
                 <Tag className="h-3.5 w-3.5" />
-                <span>Tất cả gói lẻ</span>
+                <span>{t('admCommExt.invViewFlat')}</span>
               </button>
             </div>
 
@@ -1057,10 +1050,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
             <button
               onClick={() => setIsCategoryModalOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/50 px-3.5 py-2 text-xs font-bold text-indigo-700 dark:text-indigo-300 shadow-sm cursor-pointer transition-colors"
-              title="Quản lý và tạo danh mục mới"
+              title={t('admCommExt.invCreateCatTitle')}
             >
               <FolderPlus className="h-4 w-4" />
-              <span>+ Tạo Danh Mục</span>
+              <span>{t('admCommExt.invCreateCatBtn')}</span>
             </button>
 
             {/* Create Product Button */}
@@ -1069,7 +1062,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
               className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-4 py-2 text-xs font-bold text-white shadow hover:opacity-95 cursor-pointer"
             >
               <Plus className="h-4 w-4" />
-              <span>+ Tạo Gói Mới</span>
+              <span>{t('admCommExt.invCreatePackBtn')}</span>
             </button>
           </div>
         </div>
@@ -1085,7 +1078,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
             }`}
           >
             <Boxes className="w-3.5 h-3.5" />
-            <span>Tất cả gói</span>
+            <span>{t('admCommExt.invAllPacksTab')}</span>
           </button>
 
           {(() => {
@@ -1117,10 +1110,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
           <button
             onClick={() => setIsCategoryModalOpen(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/80 transition-all cursor-pointer shadow-sm ml-1"
-            title="Thêm danh mục mới"
+            title={t('admCommExt.invAddCatTitle')}
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Thêm</span>
+            <span>{t('admCommExt.invAddBtn')}</span>
           </button>
         </div>
 
@@ -1128,61 +1121,57 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
         <div className="mt-4 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 text-xs">
           <div className="bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
             <span className="text-slate-400 block text-[11px]">
-              {isEn ? 'Total Store Packages:' : 'Tổng Gói Bán:'}
+              {t('admCommExt.invKpiTotalPacks')}
             </span>
             <strong className="text-slate-800 dark:text-slate-200 font-mono text-sm">
               {stockBreakdown.totalPackages}
             </strong>
             <span className="block text-[10px] text-slate-400 mt-0.5">
-              {isEn
-                ? `Platform: ${stockBreakdown.platformPackageCount} · Seller: ${stockBreakdown.sellerAutoVaultPackageCount}`
-                : `Sàn: ${stockBreakdown.platformPackageCount} · Gian hàng: ${stockBreakdown.sellerAutoVaultPackageCount}`}
+              {t('admCommExt.invKpiPlatformSellerSplit', { platform: stockBreakdown.platformPackageCount, seller: stockBreakdown.sellerAutoVaultPackageCount })}
             </span>
           </div>
           <div className="bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
             <span className="text-slate-400 block text-[11px]">
-              {isEn ? 'Platform Vault Available:' : 'Mã Sẵn Bán Kho Sàn:'}
+              {t('admCommExt.invKpiPlatformAvail')}
             </span>
             <strong className="text-emerald-600 dark:text-emerald-400 font-mono text-sm">
-              {stockBreakdown.platformAvailableCodes} {isEn ? 'codes' : 'mã'}
+              {t('admCommExt.invCodesCount', { count: stockBreakdown.platformAvailableCodes })}
             </strong>
             <span className="block text-[10px] text-slate-400 mt-0.5">
-              {isEn ? 'Scope: inventory_codes' : 'Nguồn: inventory_codes'}
+              {t('admCommExt.invKpiScopePlatform')}
             </span>
           </div>
           <div className="bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-emerald-200/60 dark:border-emerald-900/40">
             <span className="text-slate-400 block text-[11px]">
-              {isEn ? 'Seller AUTO_VAULT Available:' : 'Mã Gian Hàng (AUTO_VAULT):'}
+              {t('admCommExt.invKpiSellerAvail')}
             </span>
             <strong className="text-teal-600 dark:text-teal-400 font-mono text-sm">
-              {stockBreakdown.sellerAutoVaultAvailableCodes} {isEn ? 'codes' : 'mã'}
+              {t('admCommExt.invCodesCount', { count: stockBreakdown.sellerAutoVaultAvailableCodes })}
             </strong>
             <span className="block text-[10px] text-slate-400 mt-0.5">
-              {isEn ? 'Scope: seller_codes (IN_STOCK)' : 'Nguồn: seller_codes (IN_STOCK)'}
+              {t('admCommExt.invKpiScopeSeller')}
             </span>
           </div>
           <div className="bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
             <span className="text-slate-400 block text-[11px]">
-              {isEn ? 'Manual / Physical Units:' : 'Tồn Giao Tay / Vật Lý:'}
+              {t('admCommExt.invKpiManualUnits')}
             </span>
             <strong className="text-amber-600 dark:text-amber-400 font-mono text-sm">
-              {stockBreakdown.manualOrPhysicalUnits} {isEn ? 'units' : 'SP'}
+              {t('admCommExt.invUnitsCount', { count: stockBreakdown.manualOrPhysicalUnits })}
             </strong>
             <span className="block text-[10px] text-slate-400 mt-0.5">
-              {isEn ? 'Tracked separately from codes' : 'Tách riêng khỏi kho mã'}
+              {t('admCommExt.invKpiScopeManual')}
             </span>
           </div>
           <div className="bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-100 dark:border-slate-800 col-span-2 md:col-span-1">
             <span className="text-slate-400 block text-[11px]">
-              {isEn ? 'Sold Codes (Total):' : 'Mã Đã Xuất (Tổng):'}
+              {t('admCommExt.invKpiSoldTotal')}
             </span>
             <strong className="text-indigo-600 dark:text-indigo-400 font-mono text-sm">
-              {totalSoldAllCodes} {isEn ? 'codes' : 'mã'}
+              {t('admCommExt.invCodesCount', { count: totalSoldAllCodes })}
             </strong>
             <span className="block text-[10px] text-slate-400 mt-0.5">
-              {isEn
-                ? `Platform: ${stockBreakdown.platformSoldCodes} · Seller: ${stockBreakdown.sellerAutoVaultSoldCodes}`
-                : `Sàn: ${stockBreakdown.platformSoldCodes} · Gian hàng: ${stockBreakdown.sellerAutoVaultSoldCodes}`}
+              {t('admCommExt.invKpiPlatformSellerSplit', { platform: stockBreakdown.platformSoldCodes, seller: stockBreakdown.sellerAutoVaultSoldCodes })}
             </span>
           </div>
         </div>
@@ -1217,7 +1206,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                         </span>
                       )}
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800 font-mono">
-                        {pkgs.length} gói nạp
+                        {t('admCommExt.invSubPacksCount', { count: pkgs.length })}
                       </span>
                     </div>
 
@@ -1228,7 +1217,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                           : 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200 dark:border-rose-800'
                       }`}
                     >
-                      {groupAvailableStock > 0 ? 'ĐANG BÁN' : 'HẾT HÀNG'}
+                      {groupAvailableStock > 0 ? t('admCommExt.invStatusOnSale') : t('admCommExt.invStatusSoldOut')}
                     </span>
                   </div>
 
@@ -1252,7 +1241,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                         {parentProd.title}
                       </h4>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 mt-0.5 leading-snug">
-                        {parentProd.description || 'Gói mã quà tặng và nạp game chính hãng.'}
+                        {parentProd.description || t('admCommExt.invGroupDescFallback')}
                       </p>
                     </div>
                   </div>
@@ -1261,28 +1250,28 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                   <div className="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                     <div>
                       <div className="flex items-baseline gap-1.5">
-                        <span className="text-[11px] text-slate-400 font-medium">Từ</span>
+                        <span className="text-[11px] text-slate-400 font-medium">{t('admCommExt.invPriceFrom')}</span>
                         <span className="font-mono text-base font-black text-amber-500 dark:text-amber-400">
-                          {formatCurrencyVND(minPrice)}
+                          {formatCurrencyVND(minPrice, language)}
                         </span>
                       </div>
                       <span className="text-[10px] font-bold text-indigo-500 font-mono">
-                        Quy đổi: {formatCore(minPrice)}
+                        {t('admCommExt.invEquivLabel', { amount: formatCore(minPrice, language) })}
                       </span>
                     </div>
 
                     <div className="text-right space-y-0.5 font-mono text-[11px]">
                       {showAdminStock && (
                         <div>
-                          <span className="text-slate-400 font-sans text-[10px]">Tổng kho: </span>
+                          <span className="text-slate-400 font-sans text-[10px]">{t('admCommExt.invTotalStockPrefix')} </span>
                           <strong className={`text-xs ${groupAvailableStock > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400 font-bold'}`}>
-                            {groupAvailableStock > 0 ? `${groupAvailableStock} mã` : 'Hết hàng'}
+                            {groupAvailableStock > 0 ? t('admCommExt.invCodesCount', { count: groupAvailableStock }) : t('admCommExt.prodOutOfStock')}
                           </strong>
                         </div>
                       )}
                       {showAdminSold && (
                         <div>
-                          <span className="text-slate-400 font-sans text-[10px]">Tổng bán: </span>
+                          <span className="text-slate-400 font-sans text-[10px]">{t('admCommExt.invTotalSoldPrefix')} </span>
                           <strong className="text-slate-700 dark:text-slate-300 text-xs">{groupSoldStock}</strong>
                         </div>
                       )}
@@ -1294,7 +1283,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     <div className="flex items-center justify-between text-xs font-bold text-slate-600 dark:text-slate-300">
                       <span className="flex items-center gap-1.5">
                         <Layers className="w-3.5 h-3.5 text-indigo-500" />
-                        <span>Danh Sách Các Gói Nạp Con ({pkgs.length}):</span>
+                        <span>{t('admCommExt.invSubPacksHeading', { count: pkgs.length })}</span>
                       </span>
                     </div>
 
@@ -1325,15 +1314,15 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                                       : 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400'
                                   }`}
                                 >
-                                  {subStock > 0 ? `Kho: ${subStock}` : 'Hết mã'}
+                                  {subStock > 0 ? t('admCommExt.prodStockCount', { count: subStock }) : t('admCommExt.invNoCodes')}
                                 </span>
                               </div>
 
                               <div className="flex items-center gap-2 mt-0.5 font-mono text-[11px]">
                                 <span className="font-bold text-amber-600 dark:text-amber-400">
-                                  {formatCurrencyVND(pkg.price)}
+                                  {formatCurrencyVND(pkg.price, language)}
                                 </span>
-                                <span className="text-slate-400">({formatCore(pkg.price)})</span>
+                                <span className="text-slate-400">({formatCore(pkg.price, language)})</span>
                               </div>
                             </div>
 
@@ -1343,20 +1332,20 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                                 type="button"
                                 onClick={() => handleOpenBatchImport(originalProd)}
                                 className="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/50 dark:text-indigo-300 text-[10px] font-bold transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
-                                title="Nhập thêm mã vào gói này"
+                                title={t('admCommExt.invImportSubTitle')}
                               >
                                 <Upload className="w-2.5 h-2.5" />
-                                <span>+ Nhập kho</span>
+                                <span>{t('admCommExt.invImportShortBtn')}</span>
                               </button>
 
                               <button
                                 type="button"
                                 onClick={() => handleOpenDetail(originalProd)}
                                 className="px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 dark:bg-teal-950/50 dark:hover:bg-teal-900/50 dark:text-teal-300 text-[10px] font-bold transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
-                                title="Xem danh sách mã trong kho"
+                                title={t('admCommExt.invViewVaultTitle')}
                               >
                                 <Boxes className="w-2.5 h-2.5" />
-                                <span>Kho</span>
+                                <span>{t('admCommExt.invVaultShortBtn')}</span>
                               </button>
 
                               {isDevMode && (
@@ -1364,10 +1353,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                                   type="button"
                                   onClick={() => setFomoAdjustProduct(originalProd)}
                                   className="px-1.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-[10px] font-bold transition-colors cursor-pointer flex items-center gap-0.5 border border-amber-500/20"
-                                  title="Chỉnh số ảo & FOMO gói này"
+                                  title={t('admCommExt.invFomoSubTitle')}
                                 >
                                   <Sparkles className="w-2.5 h-2.5 text-amber-500" />
-                                  <span>Ảo</span>
+                                  <span>{t('admCommExt.invVirtualShort')}</span>
                                 </button>
                               )}
 
@@ -1379,7 +1368,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                                     ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400'
                                     : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
                                 }`}
-                                title={subStock > 0 ? 'Đánh dấu hết hàng' : 'Mở bán lại'}
+                                title={subStock > 0 ? t('admCommExt.invMarkSoldOutTitle') : t('admCommExt.invMarkInStockTitle')}
                               >
                                 {subStock > 0 ? <Ban className="w-2.5 h-2.5" /> : <CheckCircle2 className="w-2.5 h-2.5" />}
                               </button>
@@ -1388,17 +1377,17 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                                 type="button"
                                 onClick={() => handleOpenEditProduct(originalProd)}
                                 className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-slate-200 text-[10px] font-bold transition-colors cursor-pointer flex items-center gap-1"
-                                title="Chỉnh sửa thông tin gói"
+                                title={t('admCommExt.invEditPackTitle')}
                               >
                                 <Edit2 className="w-2.5 h-2.5" />
-                                <span>Sửa</span>
+                                <span>{t('admCommExt.commonEdit')}</span>
                               </button>
 
                               <button
                                 type="button"
                                 onClick={() => setDeletingProduct(originalProd)}
                                 className="px-1.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/50 dark:hover:bg-rose-900/50 dark:text-rose-400 text-[10px] font-bold transition-colors cursor-pointer"
-                                title="Xóa gói này"
+                                title={t('admCommExt.invDeletePackTitle')}
                               >
                                 <Trash2 className="w-2.5 h-2.5" />
                               </button>
@@ -1436,9 +1425,9 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                         : (prod.guide_url?.trim() ? 1 : 0);
                       if (count === 0) return null;
                       return (
-                        <span className="inline-flex items-center gap-1 text-[9px] font-semibold px-1.5 py-0.2 rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800" title={`Số link hướng dẫn: ${count}`}>
+                        <span className="inline-flex items-center gap-1 text-[9px] font-semibold px-1.5 py-0.2 rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800" title={t('admCommExt.invGuideLinksCountTitle', { count })}>
                           <Link2 className="w-2.5 h-2.5" />
-                          {count > 1 ? `${count} HD` : 'Có HD'}
+                          {count > 1 ? t('admCommExt.invGuideCountBadge', { count }) : t('admCommExt.invHasGuideBadge')}
                         </span>
                       );
                     })()}
@@ -1448,7 +1437,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                       ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
                       : 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200 dark:border-rose-800'
                   }`}>
-                    {displayStock > 0 ? 'ĐANG BÁN' : 'HẾT HÀNG'}
+                    {displayStock > 0 ? t('admCommExt.invStatusOnSale') : t('admCommExt.invStatusSoldOut')}
                   </span>
                 </div>
 
@@ -1472,7 +1461,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                       {prod.title}
                     </h4>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5 leading-snug">
-                      {prod.description || 'Gói mã quà tặng độc quyền chính hãng.'}
+                      {prod.description || t('admCommExt.invFlatDescFallback')}
                     </p>
                   </div>
                 </div>
@@ -1482,18 +1471,18 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                   <div>
                     <div className="flex items-baseline gap-1.5 flex-wrap">
                       <span className="font-mono text-sm font-black text-amber-500 dark:text-amber-400">
-                        {formatCurrencyVND(prod.sale_mode === 'escalating' ? (prod.escalating_current_price ?? prod.current_price) : prod.current_price)}
+                        {formatCurrencyVND(prod.sale_mode === 'escalating' ? (prod.escalating_current_price ?? prod.current_price) : prod.current_price, language)}
                       </span>
                       {prod.sale_mode === 'escalating' ? (
                         <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-500 border border-amber-500/40 inline-flex items-center gap-0.5">
                           <Zap className="w-2.5 h-2.5" />
-                          +{formatCore(prod.escalating_step || 0)}/lượt
+                          {t('admCommExt.invEscStepPerOrder', { step: formatCore(prod.escalating_step || 0, language) })}
                         </span>
                       ) : (
                         prod.original_price > prod.current_price && (
                           <>
                             <span className="font-mono text-[10px] text-slate-400 line-through">
-                              {formatCurrencyVND(prod.original_price)}
+                              {formatCurrencyVND(prod.original_price, language)}
                             </span>
                             <span className="text-[9px] font-bold text-rose-500">
                               -{prod.discount_percent}%
@@ -1503,7 +1492,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                       )}
                     </div>
                     <span className="text-[9px] font-bold text-indigo-500 font-mono">
-                      Quy đổi: {formatCore(prod.sale_mode === 'escalating' ? (prod.escalating_current_price ?? prod.current_price) : prod.current_price)}
+                      {t('admCommExt.invEquivLabel', { amount: formatCore(prod.sale_mode === 'escalating' ? (prod.escalating_current_price ?? prod.current_price) : prod.current_price, language) })}
                     </span>
                   </div>
 
@@ -1512,21 +1501,21 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     <div className="text-[11px] font-mono">
                       {showAdminStock && (
                         <>
-                          <span className="text-slate-400 font-sans text-[10px]">Kho: </span>
+                          <span className="text-slate-400 font-sans text-[10px]">{t('admCommExt.invStockPrefix')} </span>
                           <strong className={`text-xs ${displayStock > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400 font-bold'}`}>
-                            {displayStock > 0 ? `${displayStock} mã` : 'Hết hàng'}
+                            {displayStock > 0 ? t('admCommExt.invCodesCount', { count: displayStock }) : t('admCommExt.prodOutOfStock')}
                           </strong>
                         </>
                       )}
                       {showAdminStock && showAdminSold && <span className="text-slate-400 font-sans text-[10px] ml-1">| </span>}
                       {showAdminSold && (
                         <>
-                          <span className="text-slate-400 font-sans text-[10px]">Bán: </span>
+                          <span className="text-slate-400 font-sans text-[10px]">{t('admCommExt.invSoldPrefix')} </span>
                           <strong className="text-slate-700 dark:text-slate-300 text-xs">{prod.sold_count || 0}</strong>
                         </>
                       )}
                       {!showAdminStock && !showAdminSold && (
-                        <span className="text-[10px] text-slate-400 italic">Đã ẩn kho & bán</span>
+                        <span className="text-[10px] text-slate-400 italic">{t('admCommExt.invHiddenStockSold')}</span>
                       )}
                     </div>
 
@@ -1545,18 +1534,18 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                           </span>
                           {showAdminStock && (
                             <span className={`font-bold ${webStock > 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-rose-500'}`}>
-                              Còn {webStock}
+                              {t('admCommExt.invWebStockShort', { count: webStock })}
                             </span>
                           )}
                           {showAdminStock && showAdminSold && <span className="text-slate-300 dark:text-slate-600">|</span>}
                           {showAdminSold && (
                             <span className="text-amber-600 dark:text-amber-400 font-bold">
-                              Bán {webSold}
+                              {t('admCommExt.invWebSoldShort', { count: webSold })}
                             </span>
                           )}
                           {(isStockFomoDiff || isSoldFomoDiff) && (
-                            <span className="inline-flex items-center px-1 rounded text-[8px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20" title="Đang có số ảo FOMO">
-                              Ảo
+                            <span className="inline-flex items-center px-1 rounded text-[8px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20" title={t('admCommExt.invHasVirtualFomoTitle')}>
+                              {t('admCommExt.invVirtualShort')}
                             </span>
                           )}
                         </div>
@@ -1574,7 +1563,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-[11px] font-bold transition-colors cursor-pointer"
                   >
                     <Upload className="h-3 w-3 text-indigo-600 dark:text-indigo-400" />
-                    <span>Nhập kho</span>
+                    <span>{t('admCommExt.invImportBtn')}</span>
                   </button>
 
                   <button
@@ -1582,7 +1571,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-[11px] font-bold transition-colors cursor-pointer"
                   >
                     <Boxes className="h-3 w-3 text-teal-600 dark:text-teal-400" />
-                    <span>Chi tiết</span>
+                    <span>{t('admCommExt.invDetailBtn')}</span>
                   </button>
 
                   {/* NÚT CHỈNH SỐ ẢO (DEV-ONLY in Production) */}
@@ -1591,10 +1580,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                       type="button"
                       onClick={() => setFomoAdjustProduct(prod)}
                       className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-[11px] font-bold transition-colors cursor-pointer border border-amber-500/25 shadow-xs"
-                      title="Điều chỉnh số ảo & FOMO hiển thị ngoài web cho gói bán này"
+                      title={t('admCommExt.invFomoBtnTitle')}
                     >
                       <Sparkles className="h-3 w-3 text-amber-500" />
-                      <span>Số ảo</span>
+                      <span>{t('admCommExt.invFomoBtn')}</span>
                     </button>
                   )}
 
@@ -1607,17 +1596,17 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                         ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50'
                         : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/50'
                     }`}
-                    title={displayStock > 0 ? 'Bấm để đánh dấu hết hàng' : 'Bấm để mở bán lại'}
+                    title={displayStock > 0 ? t('admCommExt.invClickSoldOutTitle') : t('admCommExt.invClickInStockTitle')}
                   >
                     {displayStock > 0 ? (
                       <>
                         <Ban className="h-3 w-3 text-rose-600 dark:text-rose-400" />
-                        <span>Hết hàng</span>
+                        <span>{t('admCommExt.prodOutOfStock')}</span>
                       </>
                     ) : (
                       <>
                         <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                        <span>Còn hàng</span>
+                        <span>{t('admCommExt.invInStockBtn')}</span>
                       </>
                     )}
                   </button>
@@ -1629,19 +1618,19 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                         type="button"
                         onClick={() => handleOpenHistoryModal(prod)}
                         className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold transition-colors cursor-pointer border border-indigo-500/25"
-                        title="Xem lịch sử lượt mua thành công và cảnh báo gom hàng"
+                        title={t('admCommExt.invHistoryBtnTitle')}
                       >
                         <History className="h-3 w-3 text-indigo-500" />
-                        <span>Lịch sử</span>
+                        <span>{t('admCommExt.invHistoryBtn')}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => handleOpenResetModal(prod)}
                         className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-[11px] font-bold transition-colors cursor-pointer border border-rose-500/25"
-                        title="Đặt lại thang giá gói về ban đầu (0 lượt mua)"
+                        title={t('admCommExt.invResetBtnTitle')}
                       >
                         <RotateCcw className="h-3 w-3 text-rose-500" />
-                        <span>Đặt lại</span>
+                        <span>{t('admCommExt.invResetBtn')}</span>
                       </button>
                     </>
                   )}
@@ -1651,18 +1640,18 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                   <button
                     onClick={() => handleOpenEditProduct(prod)}
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/50 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 text-[11px] font-bold transition-all cursor-pointer shadow-2xs"
-                    title="Chỉnh sửa gói code bán"
+                    title={t('admCommExt.invEditCodePackTitle')}
                   >
                     <Edit2 className="h-3 w-3" />
-                    <span>Sửa</span>
+                    <span>{t('admCommExt.commonEdit')}</span>
                   </button>
                   <button
                     onClick={() => setDeletingProduct(prod)}
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/50 dark:hover:bg-rose-900/50 dark:text-rose-400 border border-rose-200 dark:border-rose-800 text-[11px] font-bold transition-all cursor-pointer shadow-2xs"
-                    title="Xóa gói code bán"
+                    title={t('admCommExt.invDeleteCodePackTitle')}
                   >
                     <Trash2 className="h-3 w-3" />
-                    <span>Xóa</span>
+                    <span>{t('admCommExt.commonDelete')}</span>
                   </button>
                 </div>
               </div>
@@ -1676,8 +1665,8 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
       <FormModal
         isOpen={isProductModalOpen}
         onClose={() => setIsProductModalOpen(false)}
-        title={editingProduct ? 'Chỉnh Sửa Gói Code Bán' : 'Tạo Gói Code Bán Mới'}
-        subtitle="Thiết lập tên gói, game, giá niêm yết và tải ảnh từ máy tính (tự động nén siêu nhẹ)."
+        title={editingProduct ? t('admCommExt.invModalEditTitle') : t('admCommExt.invModalCreateTitle')}
+        subtitle={t('admCommExt.invModalSubtitle')}
         maxWidth="lg"
       >
         <form onSubmit={handleProductSubmit} className="space-y-4">
@@ -1694,21 +1683,21 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     cover_image_url: g.icon_url || p.cover_image_url,
                   }));
                 }}
-                label="Chọn Tựa Game"
+                label={t('admCommExt.invFieldGameLabel')}
                 required
               />
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Tên Gói Sản Phẩm <span className="text-rose-500">*</span>
+                {t('admCommExt.invFieldTitleLabel')} <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
                 required
                 value={productForm.title}
                 onChange={(e) => setProductForm((p) => ({ ...p, title: e.target.value }))}
-                placeholder="VD: Full code web / Code Triệu Vân"
+                placeholder={t('admCommExt.invFieldTitlePlaceholder')}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
@@ -1719,7 +1708,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
             <div className="flex items-center justify-between flex-wrap gap-2">
               <span className="text-xs font-bold text-indigo-700 dark:text-indigo-400 flex items-center gap-1.5">
                 <Boxes className="w-3.5 h-3.5" />
-                <span>Loại Hàng Hóa & Vận Chuyển:</span>
+                <span>{t('admCommExt.invFieldTypeHeading')}</span>
               </span>
               <div className="flex items-center gap-3">
                 <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
@@ -1730,7 +1719,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     onChange={() => setProductForm((p) => ({ ...p, product_type: 'physical' }))}
                     className="text-indigo-600 focus:ring-indigo-500"
                   />
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">📦 Hàng Vật Lý (Giao tận nơi)</span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">{t('admCommExt.invRadioPhysical')}</span>
                 </label>
                 <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
                   <input
@@ -1740,39 +1729,39 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     onChange={() => setProductForm((p) => ({ ...p, product_type: 'digital' }))}
                     className="text-indigo-600 focus:ring-indigo-500"
                   />
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">⚡ Hàng Số (Mã/Tài khoản)</span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">{t('admCommExt.invRadioDigital')}</span>
                 </label>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
-                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Thương Hiệu (Brand)</label>
+                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admCommExt.invFieldBrandLabel')}</label>
                 <input
                   type="text"
                   value={productForm.brand || ''}
                   onChange={(e) => setProductForm((p) => ({ ...p, brand: e.target.value }))}
-                  placeholder="VD: Apple, Nike, POLO MAN..."
+                  placeholder={t('admCommExt.invFieldBrandPlaceholder')}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Xuất Xứ (Origin)</label>
+                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admCommExt.invFieldOriginLabel')}</label>
                 <input
                   type="text"
                   value={productForm.origin || ''}
                   onChange={(e) => setProductForm((p) => ({ ...p, origin: e.target.value }))}
-                  placeholder="VD: Chính Hãng VN, Nhập Khẩu..."
+                  placeholder={t('admCommExt.invFieldOriginPlaceholder')}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Bảo Hành (Warranty)</label>
+                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admCommExt.invFieldWarrantyPeriodLabel')}</label>
                 <input
                   type="text"
                   value={productForm.warranty_period || ''}
                   onChange={(e) => setProductForm((p) => ({ ...p, warranty_period: e.target.value }))}
-                  placeholder="VD: 12 tháng chính hãng, Đổi 7 ngày..."
+                  placeholder={t('admCommExt.invFieldWarrantyPeriodPlaceholder')}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
@@ -1783,14 +1772,14 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Danh Mục Phân Vùng <span className="text-rose-500">*</span>
+                  {t('admCommExt.invFieldCatLabel')} <span className="text-rose-500">*</span>
                 </label>
                 <button
                   type="button"
                   onClick={() => setIsCategoryModalOpen(true)}
                   className="text-[11px] text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 font-semibold cursor-pointer"
                 >
-                  + Tạo danh mục mới
+                  {t('admCommExt.invCreateCatInlineBtn')}
                 </button>
               </div>
               <select
@@ -1808,13 +1797,13 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Badge / Nhãn Nổi Bật (Tùy chọn)
+                {t('admCommExt.invFieldBadgeLabel')}
               </label>
               <input
                 type="text"
                 value={productForm.badge || ''}
                 onChange={(e) => setProductForm((p) => ({ ...p, badge: e.target.value }))}
-                placeholder="VD: HOT BÁN CHẠY, PASS MÙA MỚI, VIP..."
+                placeholder={t('admCommExt.invFieldBadgePlaceholder')}
                 className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
@@ -1824,7 +1813,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Giá Gốc (VND / Core) <span className="text-rose-500">*</span>
+                {t('admCommExt.invFieldOrigPriceLabel')} <span className="text-rose-500">*</span>
               </label>
               <input
                 type="number"
@@ -1840,14 +1829,14 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     current_price: disc > 0 ? Math.round(val * (1 - disc / 100)) : val,
                   }));
                 }}
-                placeholder="Nhập giá bất kỳ (VD: 15000, 50000...)"
+                placeholder={t('admCommExt.invFieldOrigPricePlaceholder')}
                 className="mt-1 w-full font-mono font-bold rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Chiết Khấu (%)
+                {t('admCommExt.invFieldDiscountLabel')}
               </label>
               <input
                 type="number"
@@ -1870,12 +1859,13 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
           </div>
 
           <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-2.5 text-xs flex items-center justify-between border border-slate-200/60 dark:border-slate-700/60">
-            <span className="text-slate-500 dark:text-slate-400 text-[11px]">Giá bán niêm yết thực tế sau chiết khấu:</span>
+            <span className="text-slate-500 dark:text-slate-400 text-[11px]">{t('admCommExt.invFinalListedPriceLabel')}</span>
             <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
               {formatCurrencyVND(
                 productForm.discount_percent > 0
                   ? Math.round((productForm.original_price || 0) * (1 - (productForm.discount_percent || 0) / 100))
-                  : (productForm.original_price || 0)
+                  : (productForm.original_price || 0),
+                language
               )}
             </span>
           </div>
@@ -1889,10 +1879,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                    Ưu Đãi Mua Lần Đầu (Riêng Cho Gói Này)
+                    {t('admCommExt.invFirstOfferTitle')}
                   </h4>
                   <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                    Mỗi tài khoản được mua 1 lần giá ưu đãi cho gói này
+                    {t('admCommExt.invFirstOfferSub')}
                   </p>
                 </div>
               </div>
@@ -1918,12 +1908,12 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 {productForm.first_purchase_enabled ? (
                   <>
                     <Check className="w-3.5 h-3.5" />
-                    <span>ĐANG BẬT</span>
+                    <span>{t('admCommExt.invToggleOn')}</span>
                   </>
                 ) : (
                   <>
                     <X className="w-3.5 h-3.5" />
-                    <span>ĐANG TẮT</span>
+                    <span>{t('admCommExt.invToggleOff')}</span>
                   </>
                 )}
               </button>
@@ -1934,14 +1924,14 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 {productForm.sale_mode === 'escalating' && (
                   <div className="p-2 rounded-xl bg-purple-500/10 border border-purple-500/30 text-[11px] text-purple-600 dark:text-purple-400 flex items-center gap-1.5 font-medium">
                     <Sparkles className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                    <span>Đã tự động tắt hình thức Nâng Giá (mỗi gói chỉ áp dụng 1 hình thức duy nhất).</span>
+                    <span>{t('admCommExt.invEscAutoOffNote')}</span>
                   </div>
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Giá Ưu Đãi Riêng (Core)
+                      {t('admCommExt.invFirstPriceLabel')}
                     </label>
                     <input
                       type="number"
@@ -1951,17 +1941,17 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                         const val = e.target.value === '' ? '' : Number(e.target.value);
                         setProductForm((p) => ({ ...p, first_purchase_price: val }));
                       }}
-                      placeholder="Để trống = Mặc định 2.000 Core"
+                      placeholder={t('admCommExt.invFirstPricePlaceholder')}
                       className="mt-1 w-full font-mono font-bold rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-purple-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">
-                      Khách mua lần đầu sẽ trả giá này thay vì giá niêm yết
+                      {t('admCommExt.invFirstPriceHint')}
                     </span>
                   </div>
 
                   <div>
                     <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Trần Giá Gốc Riêng (Core)
+                      {t('admCommExt.invFirstCapLabel')}
                     </label>
                     <input
                       type="number"
@@ -1971,18 +1961,18 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                         const val = e.target.value === '' ? '' : Number(e.target.value);
                         setProductForm((p) => ({ ...p, first_purchase_max_price: val }));
                       }}
-                      placeholder="Để trống = Mặc định 30.000 Core"
+                      placeholder={t('admCommExt.invFirstCapPlaceholder')}
                       className="mt-1 w-full font-mono font-bold rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-purple-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">
-                      Nếu giá gốc gói &gt; trần này sẽ không áp dụng ưu đãi
+                      {t('admCommExt.invFirstCapHint')}
                     </span>
                   </div>
                 </div>
               </div>
             ) : (
               <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800/50 text-[11px] text-slate-500 dark:text-slate-400">
-                Gói này không áp dụng ưu đãi mua lần đầu (luôn bán theo giá niêm yết thông thường).
+                {t('admCommExt.invFirstOfferDisabledNote')}
               </div>
             )}
           </div>
@@ -1996,10 +1986,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                    Hình Thức Nâng Giá (Tăng Giá Theo Lượt Mua)
+                    {t('admCommExt.invEscTitle')}
                   </h4>
                   <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                    Giá tự động tăng sau mỗi lượt mua thành công
+                    {t('admCommExt.invEscSub')}
                   </p>
                 </div>
               </div>
@@ -2025,12 +2015,12 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 {productForm.sale_mode === 'escalating' ? (
                   <>
                     <Zap className="w-3.5 h-3.5 text-slate-950" />
-                    <span>ĐANG BẬT</span>
+                    <span>{t('admCommExt.invToggleOn')}</span>
                   </>
                 ) : (
                   <>
                     <X className="w-3.5 h-3.5" />
-                    <span>ĐANG TẮT</span>
+                    <span>{t('admCommExt.invToggleOff')}</span>
                   </>
                 )}
               </button>
@@ -2041,14 +2031,14 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-700 dark:text-amber-300 flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                   <span>
-                    <strong>Lưu ý quan trọng:</strong> Gói Nâng Giá được tự động loại trừ khỏi Ưu đãi mua lần đầu để tránh cộng dồn hai chính sách giá khác nhau.
+                    <strong>{t('admCommExt.invImportantNoteLabel')}</strong> {t('admCommExt.invEscExcludeFirstNote')}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Giá Ban Đầu (Core) <span className="text-rose-500">*</span>
+                      {t('admCommExt.invEscBaseLabel')} <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="number"
@@ -2059,15 +2049,15 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                         const val = e.target.value === '' ? 0 : Number(e.target.value);
                         setProductForm((p) => ({ ...p, escalating_base_price: val }));
                       }}
-                      placeholder="VD: 2000"
+                      placeholder={t('admCommExt.invEscBasePlaceholder')}
                       className="mt-1 w-full font-mono font-bold rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
-                    <span className="text-[10px] text-muted-foreground block mt-0.5">Giá cho người mua thứ 1</span>
+                    <span className="text-[10px] text-muted-foreground block mt-0.5">{t('admCommExt.invEscBaseHint')}</span>
                   </div>
 
                   <div>
                     <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Mức Tăng / Lượt (Core) <span className="text-rose-500">*</span>
+                      {t('admCommExt.invEscStepLabel')} <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="number"
@@ -2078,15 +2068,15 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                         const val = e.target.value === '' ? 0 : Number(e.target.value);
                         setProductForm((p) => ({ ...p, escalating_step: val }));
                       }}
-                      placeholder="VD: 500"
+                      placeholder={t('admCommExt.invEscStepPlaceholder')}
                       className="mt-1 w-full font-mono font-bold rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
-                    <span className="text-[10px] text-muted-foreground block mt-0.5">Cộng thêm sau mỗi đơn</span>
+                    <span className="text-[10px] text-muted-foreground block mt-0.5">{t('admCommExt.invEscStepHint')}</span>
                   </div>
 
                   <div>
                     <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Trần Giá Tối Đa (Core)
+                      {t('admCommExt.invEscMaxLabel')}
                     </label>
                     <input
                       type="number"
@@ -2096,23 +2086,23 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                         const val = e.target.value === '' ? '' : Number(e.target.value);
                         setProductForm((p) => ({ ...p, escalating_max_price: val }));
                       }}
-                      placeholder="Để trống = Không trần"
+                      placeholder={t('admCommExt.invEscMaxPlaceholder')}
                       className="mt-1 w-full font-mono font-bold rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
-                    <span className="text-[10px] text-muted-foreground block mt-0.5">Không bắt buộc</span>
+                    <span className="text-[10px] text-muted-foreground block mt-0.5">{t('admCommExt.invOptionalHint')}</span>
                   </div>
                 </div>
 
                 {/* Box Thống Kê & Nút Thao Tác Nâng Giá */}
                 <div className="p-3 rounded-xl bg-white dark:bg-slate-900/90 border border-amber-500/30 space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-600 dark:text-slate-400">Số lượt đã mua thành công:</span>
+                    <span className="text-slate-600 dark:text-slate-400">{t('admCommExt.invEscCompletedLabel')}</span>
                     <span className="font-mono font-bold text-foreground">
-                      {productForm.escalating_completed_count} lượt
+                      {t('admCommExt.invTurnsCount', { count: productForm.escalating_completed_count })}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-600 dark:text-slate-400">Giá hiện tại cho lượt tiếp theo:</span>
+                    <span className="text-slate-600 dark:text-slate-400">{t('admCommExt.invEscNextPriceLabel')}</span>
                     <span className="font-mono font-black text-amber-500 text-sm">
                       {formatCore(
                         productForm.escalating_max_price !== '' && productForm.escalating_max_price !== null && Number(productForm.escalating_max_price) > 0
@@ -2120,7 +2110,8 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                               Number(productForm.escalating_max_price),
                               Number(productForm.escalating_base_price || 0) + Number(productForm.escalating_completed_count) * Number(productForm.escalating_step || 0)
                             )
-                          : Number(productForm.escalating_base_price || 0) + Number(productForm.escalating_completed_count) * Number(productForm.escalating_step || 0)
+                          : Number(productForm.escalating_base_price || 0) + Number(productForm.escalating_completed_count) * Number(productForm.escalating_step || 0),
+                        language
                       )}
                     </span>
                   </div>
@@ -2133,7 +2124,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                         className="px-2.5 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-600 dark:text-indigo-400 font-bold text-xs flex items-center gap-1 cursor-pointer transition-all"
                       >
                         <History className="w-3.5 h-3.5" />
-                        <span>Xem lịch sử lượt mua</span>
+                        <span>{t('admCommExt.invViewHistoryBtn')}</span>
                       </button>
                       <button
                         type="button"
@@ -2141,7 +2132,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                         className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 font-bold text-xs flex items-center gap-1 cursor-pointer transition-all"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Đặt lại thang giá về 0</span>
+                        <span>{t('admCommExt.invResetToZeroBtn')}</span>
                       </button>
                     </div>
                   )}
@@ -2149,27 +2140,27 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
               </div>
             ) : (
               <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800/50 text-[11px] text-slate-500 dark:text-slate-400">
-                Gói này không áp dụng cơ chế Nâng Giá (giá không thay đổi theo lượt mua).
+                {t('admCommExt.invEscDisabledNote')}
               </div>
             )}
           </div>
 
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Mô Tả Gói Code & Hướng Dẫn Sử Dụng
+              {t('admCommExt.invFieldDescLabel')}
             </label>
             <textarea
               rows={2}
               value={productForm.description}
               onChange={(e) => setProductForm((p) => ({ ...p, description: e.target.value }))}
-              placeholder="VD: Gồm 5 code riêng web tester. mỗi tài khoản dùng 1 lần."
+              placeholder={t('admCommExt.invFieldDescPlaceholder')}
               className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
 
           {/* Compressed Image Gallery Upload Component */}
           <ProductGalleryUpload
-            label="Album Ảnh Gói Sản Phẩm (Nhiều Ảnh)"
+            label={t('admCommExt.invGalleryLabel')}
             images={productForm.product_images || []}
             onChange={(imgs) => {
               setProductForm((p) => ({
@@ -2178,7 +2169,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 cover_image_url: imgs[0] || '',
               }));
             }}
-            helperText="Tải lên nhiều ảnh từ máy tính hoặc dán link URL. Ảnh đầu tiên (⭐) sẽ tự động làm ảnh bìa chính trên trang chủ và danh sách."
+            helperText={t('admCommExt.invGalleryHelper')}
           />
 
           {/* Sold Count & Virtual Display Configuration */}
@@ -2186,10 +2177,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
-                  Hiển thị số lượng đã bán (Trang khách)
+                  {t('admCommExt.invShowSoldTitle')}
                 </span>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Bật/tắt huy hiệu "Đã bán: X" trên sản phẩm và modal chi tiết.
+                  {t('admCommExt.invShowSoldSub')}
                 </span>
               </div>
               <label className="relative inline-flex items-center cursor-pointer">
@@ -2206,9 +2197,13 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
             {isDevMode && productForm.show_sold_count && (
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                  <span>Số Lượng Đã Bán Ảo Bổ Sung</span>
+                  <span>{t('admCommExt.invVirtualSoldLabel')}</span>
                   <span className="text-[11px] text-indigo-600 dark:text-indigo-400 font-normal">
-                    Khách thấy: <strong className="font-bold">{(editingProduct?.sold_count || 0) + (Number(productForm.virtual_sold_count) || 0)}</strong> (Thật: {editingProduct?.sold_count || 0} + Ảo: {Number(productForm.virtual_sold_count) || 0})
+                    {t('admCommExt.invVirtualSoldPreview', {
+                      total: (editingProduct?.sold_count || 0) + (Number(productForm.virtual_sold_count) || 0),
+                      real: editingProduct?.sold_count || 0,
+                      virtual: Number(productForm.virtual_sold_count) || 0,
+                    })}
                   </span>
                 </label>
                 <input
@@ -2230,10 +2225,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 <Link2 className="w-4 h-4 text-indigo-500" />
                 <div>
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
-                    Đường Link Hướng Dẫn Cho Khách Hàng
+                    {t('admCommExt.invGuideLinksTitle')}
                   </span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Bật/tắt và tùy chỉnh các dòng chữ hướng dẫn kèm liên kết trên trang khách.
+                    {t('admCommExt.invGuideLinksSub')}
                   </span>
                 </div>
               </div>
@@ -2252,7 +2247,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
               <div className="space-y-3 pt-1">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Danh Sách Dòng Hướng Dẫn ({productForm.guide_links.length})
+                    {t('admCommExt.invGuideListCount', { count: productForm.guide_links.length })}
                   </span>
                   <button
                     type="button"
@@ -2260,7 +2255,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:text-indigo-400 dark:hover:bg-indigo-900/50 text-[11px] font-bold cursor-pointer transition-colors"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Thêm dòng hướng dẫn</span>
+                    <span>{t('admCommExt.invAddGuideBtn')}</span>
                   </button>
                 </div>
 
@@ -2272,14 +2267,14 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
-                          <span>Dòng hướng dẫn #{idx + 1}</span>
+                          <span>{t('admCommExt.invGuideRowIndex', { index: idx + 1 })}</span>
                         </span>
                         {productForm.guide_links.length > 1 && (
                           <button
                             type="button"
                             onClick={() => handleRemoveGuideLink(idx)}
                             className="p-1 rounded-md text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer transition-colors"
-                            title="Xóa dòng hướng dẫn này"
+                            title={t('admCommExt.invRemoveGuideTitle')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -2289,26 +2284,26 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
                           <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-                            Nội Dung Dòng Chữ Hiển Thị
+                            {t('admCommExt.invGuideDisplayTextLabel')}
                           </label>
                           <input
                             type="text"
                             value={linkItem.text}
                             onChange={(e) => handleUpdateGuideLink(idx, 'text', e.target.value)}
-                            placeholder="VD: Xem hướng dẫn chi tiết tại đây"
+                            placeholder={t('admCommExt.invGuideDisplayTextPlaceholder')}
                             className="w-full rounded-lg border border-slate-200 bg-slate-50 dark:bg-slate-800 p-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:text-white"
                           />
                         </div>
 
                         <div>
                           <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-                            Địa Chỉ Đường Link (URL)
+                            {t('admCommExt.invGuideUrlLabel')}
                           </label>
                           <input
                             type="text"
                             value={linkItem.url}
                             onChange={(e) => handleUpdateGuideLink(idx, 'url', e.target.value)}
-                            placeholder="VD: https://huongdan.com/cach-nhap-code"
+                            placeholder="https://example.com/redeem-guide"
                             className="w-full rounded-lg border border-slate-200 bg-slate-50 dark:bg-slate-800 p-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:text-white"
                           />
                         </div>
@@ -2318,12 +2313,8 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 </div>
 
                 <div className="p-2.5 rounded-lg bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/40 text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed space-y-1">
-                  <p>
-                    💡 <strong>Tùy chỉnh linh hoạt:</strong> Bạn có thể đổi chữ thành bất kỳ câu nào bạn muốn (VD: <em>"Xem video hướng dẫn nhập code tại đây"</em>, <em>"Group Zalo hỗ trợ khách hàng"</em>...).
-                  </p>
-                  <p>
-                    🔗 Nếu câu có chữ <span className="font-bold text-indigo-600 dark:text-indigo-400 underline">"tại đây"</span>, web sẽ tự động gạch chân và gắn link vào chữ đó. Bạn có thể bấm nút <strong>"+ Thêm dòng hướng dẫn"</strong> ở trên để thêm nhiều liên kết khác nhau.
-                  </p>
+                  <p>{t('admCommExt.invGuideTip1')}</p>
+                  <p>{t('admCommExt.invGuideTip2')}</p>
                 </div>
               </div>
             )}
@@ -2336,10 +2327,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
                 <div>
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
-                    Cam Kết Bảo Hành (Trang Khách)
+                    {t('admCommExt.invWarrantyTitle')}
                   </span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Bật/tắt huy hiệu cam kết bảo hành trong popup chi tiết gói sản phẩm. (Mặc định: Ẩn)
+                    {t('admCommExt.invWarrantySub')}
                   </span>
                 </div>
               </div>
@@ -2357,13 +2348,13 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
             {productForm.show_warranty && (
               <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60">
                 <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  Nội Dung Cam Kết Bảo Hành
+                  {t('admCommExt.invWarrantyTextLabel')}
                 </label>
                 <input
                   type="text"
                   value={productForm.warranty_text}
                   onChange={(e) => setProductForm((p) => ({ ...p, warranty_text: e.target.value }))}
-                  placeholder="VD: Bảo hành hoàn tiền 100%"
+                  placeholder={t('admCommExt.invWarrantyTextPlaceholder')}
                   className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
@@ -2376,14 +2367,14 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
               onClick={() => setIsProductModalOpen(false)}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
             >
-              Hủy
+              {t('admCommExt.commonCancel')}
             </button>
             <button
               type="submit"
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 cursor-pointer"
             >
               <Check className="h-4 w-4" />
-              <span>{editingProduct ? 'Cập Nhật Gói' : 'Tạo Gói Mới'}</span>
+              <span>{editingProduct ? t('admCommExt.invSubmitUpdatePack') : t('admCommExt.invSubmitCreatePack')}</span>
             </button>
           </div>
         </form>
@@ -2393,29 +2384,29 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
       <FormModal
         isOpen={isBatchOpen}
         onClose={() => setIsBatchOpen(false)}
-        title={`Nhập Kho Mã Code: ${selectedProductForBatch?.title}`}
-        subtitle="Dán danh sách mã code vào ô bên dưới (mỗi dòng 1 mã). Hệ thống sẽ tự động thêm vào kho."
+        title={t('admCommExt.invBatchModalTitle', { title: selectedProductForBatch?.title || '' })}
+        subtitle={t('admCommExt.invBatchModalSub')}
         maxWidth="lg"
       >
         <form onSubmit={handleBatchSubmit} className="space-y-4">
           <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3 text-xs flex items-center justify-between">
             <div>
-              <span className="text-slate-400 block text-[11px]">Sản phẩm nhập kho:</span>
+              <span className="text-slate-400 block text-[11px]">{t('admCommExt.invBatchProductLabel')}</span>
               <strong className="text-slate-900 dark:text-white font-bold">{selectedProductForBatch?.title}</strong>
             </div>
             <div className="text-right font-mono">
-              <span className="text-slate-400 block text-[11px]">Giá bán mỗi mã:</span>
-              <strong className="text-emerald-600 font-bold">{formatCurrencyVND(batchPrice)}</strong>
+              <span className="text-slate-400 block text-[11px]">{t('admCommExt.invBatchUnitPriceLabel')}</span>
+              <strong className="text-emerald-600 font-bold">{formatCurrencyVND(batchPrice, language)}</strong>
             </div>
           </div>
 
           <div>
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Danh Sách Mã Code (Mỗi dòng 1 mã, hoặc CODE | SERIAL) <span className="text-rose-500">*</span>
+                {t('admCommExt.invBatchCodesLabel')} <span className="text-rose-500">*</span>
               </label>
               <span className="text-[10px] font-mono text-indigo-600 font-bold">
-                {batchLines.split('\n').filter((l) => l.trim()).length} mã phát hiện
+                {t('admCommExt.invBatchDetectedCount', { count: batchLines.split('\n').filter((l) => l.trim()).length })}
               </span>
             </div>
             <textarea
@@ -2423,7 +2414,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
               rows={8}
               value={batchLines}
               onChange={(e) => setBatchLines(e.target.value)}
-              placeholder="VD:&#10;CODE-VIP-112233&#10;CODE-VIP-445566 | SN-01&#10;CODE-VIP-778899 | SN-02"
+              placeholder={t('admCommExt.invBatchCodesPlaceholder')}
               className="mt-1 w-full font-mono text-xs rounded-xl border border-slate-200 bg-white p-3 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
@@ -2434,14 +2425,14 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
               onClick={() => setIsBatchOpen(false)}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
             >
-              Hủy
+              {t('admCommExt.commonCancel')}
             </button>
             <button
               type="submit"
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 cursor-pointer"
             >
               <Upload className="h-4 w-4" />
-              <span>Nạp Tất Cả Vào Kho</span>
+              <span>{t('admCommExt.invBatchSubmitBtn')}</span>
             </button>
           </div>
         </form>
@@ -2454,8 +2445,8 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
           setIsDetailOpen(false);
           setSelectedDetailIds([]);
         }}
-        title={`Kho Chi Tiết: ${detailProduct?.title}`}
-        subtitle="Danh sách các mã code thực tế trong kho sẵn sàng giao cho khách hàng."
+        title={t('admCommExt.invDetailModalTitle', { title: detailProduct?.title || '' })}
+        subtitle={t('admCommExt.invDetailModalSub')}
         maxWidth="xl"
       >
         <div className="space-y-4">
@@ -2492,15 +2483,15 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                         }}
                         className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800"
                       />
-                      <span>Chọn tất cả ({productCodes.length} mã)</span>
+                      <span>{t('admCommExt.invSelectAllCodes', { count: productCodes.length })}</span>
                     </label>
 
                     <div className="hidden sm:flex items-center gap-2 text-[11px] font-mono">
                       <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 font-bold border border-emerald-200 dark:border-emerald-800/50">
-                        Sẵn bán: {availCount}
+                        {t('admCommExt.invAvailCountBadge', { count: availCount })}
                       </span>
                       <span className="px-2 py-0.5 rounded-md bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300 font-bold">
-                        Đã xuất: {soldCount}
+                        {t('admCommExt.invIssuedCountBadge', { count: soldCount })}
                       </span>
                     </div>
                   </div>
@@ -2512,7 +2503,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-sm cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      <span>Xóa {selectedDetailIds.length} mã đã chọn</span>
+                      <span>{t('admCommExt.invDeleteSelectedBtn', { count: selectedDetailIds.length })}</span>
                     </button>
                   )}
                 </div>
@@ -2521,7 +2512,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 <div className="max-h-[55vh] overflow-y-auto space-y-2">
                   {productCodes.length === 0 ? (
                     <div className="p-8 text-center text-slate-400 text-xs">
-                      Chưa có mã code nào trong kho cho gói này. Bấm "Nhập kho" để thêm mã.
+                      {t('admCommExt.invEmptyVaultMsg')}
                     </div>
                   ) : (
                     productCodes.map((item) => {
@@ -2567,14 +2558,14 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                                   : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
                               }`}
                             >
-                              {item.status === 'AVAILABLE' ? 'Sẵn Bán' : 'Đã Xuất'}
+                              {item.status === 'AVAILABLE' ? t('admCommExt.invCodeAvailBadge') : t('admCommExt.invCodeIssuedBadge')}
                             </span>
 
                             <button
                               type="button"
                               onClick={() => handleCopy(item.codeValue, item.id)}
                               className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-                              title="Sao chép"
+                              title={t('admCommExt.commonCopy')}
                             >
                               {copiedId === item.id ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
                             </button>
@@ -2583,7 +2574,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                               type="button"
                               onClick={() => setDeletingInventoryItem(item)}
                               className="p-1 rounded text-slate-400 hover:text-rose-500 cursor-pointer"
-                              title="Xóa mã"
+                              title={t('admCommExt.invDeleteCodeTitle')}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -2606,7 +2597,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
               }}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
             >
-              Đóng
+              {t('admCommExt.commonClose')}
             </button>
           </div>
         </div>
@@ -2617,9 +2608,9 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
         isOpen={!!deletingProduct}
         onClose={() => setDeletingProduct(null)}
         onConfirm={handleDeleteProductConfirm}
-        title="Xác Nhận Xóa Gói Sản Phẩm"
-        message={`Bạn có chắc muốn xóa gói "${deletingProduct?.title}" khỏi hệ thống? Thao tác này sẽ đồng thời xóa toàn bộ mã kho liên quan.`}
-        confirmText="Xóa Gói"
+        title={t('admCommExt.invConfirmDelPackTitle')}
+        message={t('admCommExt.invConfirmDelPackMsg', { title: deletingProduct?.title || '' })}
+        confirmText={t('admCommExt.invConfirmDelPackBtn')}
         variant="danger"
       />
 
@@ -2628,9 +2619,9 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
         isOpen={!!deletingInventoryItem}
         onClose={() => setDeletingInventoryItem(null)}
         onConfirm={handleDeleteInventoryConfirm}
-        title="Xác Nhận Xóa Mã Code"
-        message={`Bạn có chắc muốn xóa mã code ${deletingInventoryItem?.codeValue}?`}
-        confirmText="Xóa Mã"
+        title={t('admCommExt.invConfirmDelCodeTitle')}
+        message={t('admCommExt.invConfirmDelCodeMsg', { code: deletingInventoryItem?.codeValue || '' })}
+        confirmText={t('admCommExt.invConfirmDelCodeBtn')}
         variant="danger"
       />
 
@@ -2639,9 +2630,9 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
         isOpen={isBulkDeleteDetailOpen}
         onClose={() => setIsBulkDeleteDetailOpen(false)}
         onConfirm={handleBulkDeleteDetailConfirm}
-        title="Xác Nhận Xóa Nhiều Mã Code"
-        message={`Bạn có chắc muốn xóa vĩnh viễn ${selectedDetailIds.length} mã code đã chọn khỏi kho của gói "${detailProduct?.title}"?`}
-        confirmText={`Xóa ${selectedDetailIds.length} mã`}
+        title={t('admCommExt.invConfirmBulkDelTitle')}
+        message={t('admCommExt.invConfirmBulkDelMsg', { count: selectedDetailIds.length, title: detailProduct?.title || '' })}
+        confirmText={t('admCommExt.invConfirmBulkDelBtn', { count: selectedDetailIds.length })}
         variant="danger"
       />
 
@@ -2661,8 +2652,8 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
       <FormModal
         isOpen={isCategoryModalOpen}
         onClose={() => setIsCategoryModalOpen(false)}
-        title="Quản Lý Danh Mục Gói Code"
-        subtitle="Tạo danh mục mới bất kỳ lúc nào để phân loại các gói nạp, thẻ tháng, pass, giftcode VIP hoặc tài khoản."
+        title={t('admCommExt.invCatModalTitle')}
+        subtitle={t('admCommExt.invCatModalSub')}
         maxWidth="lg"
       >
         <div className="space-y-6">
@@ -2670,27 +2661,27 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
           <form onSubmit={handleCreateCategory} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 space-y-3">
             <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <FolderPlus className="h-4 w-4 text-indigo-500" />
-              Tạo Danh Mục Mới
+              {t('admCommExt.invCatCreateHeading')}
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
               <div className="sm:col-span-8">
                 <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-                  Tên Danh Mục <span className="text-rose-500">*</span>
+                  {t('admCommExt.invCatNameLabel')} <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={newCatName}
                   onChange={(e) => setNewCatName(e.target.value)}
-                  placeholder="VD: Gói Nạp Đá Quý, Vé Tháng VIP, Code Tân Thủ..."
+                  placeholder={t('admCommExt.invCatNamePlaceholder')}
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
 
               <div className="sm:col-span-4">
                 <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-                  Icon / Biểu Tượng
+                  {t('admCommExt.invCatIconLabel')}
                 </label>
                 <div className="flex items-center gap-1.5">
                   <input
@@ -2724,7 +2715,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition shadow-sm cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Thêm Danh Mục
+                {t('admCommExt.invCatSubmitBtn')}
               </button>
             </div>
           </form>
@@ -2733,10 +2724,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
           <div>
             <div className="flex items-center justify-between mb-2">
               <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                Danh Sách Danh Mục ({categoriesList.length})
+                {t('admCommExt.invCatListHeading', { count: categoriesList.length })}
               </h4>
               <span className="text-[11px] text-slate-400">
-                Các danh mục hệ thống mặc định được bảo vệ không thể xóa.
+                {t('admCommExt.invCatSystemProtectHint')}
               </span>
             </div>
 
@@ -2759,29 +2750,29 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                           </span>
                           {cat.isSystem ? (
                             <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-                              Hệ thống
+                              {t('admCommExt.invCatSystemBadge')}
                             </span>
                           ) : (
                             <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
-                              Tùy chỉnh
+                              {t('admCommExt.invCatCustomBadge')}
                             </span>
                           )}
                         </div>
                         <div className="text-[11px] text-slate-400 mt-0.5">
-                          Mã ID: <code className="font-mono text-slate-500">{cat.id}</code> • {count} sản phẩm
+                          ID: <code className="font-mono text-slate-500">{cat.id}</code> • {t('admCommExt.invCatProdCount', { count })}
                         </div>
                       </div>
                     </div>
 
                     <div>
                       {cat.isSystem ? (
-                        <span className="text-xs text-slate-400 italic px-2">Cố định</span>
+                        <span className="text-xs text-slate-400 italic px-2">{t('admCommExt.invCatFixedBadge')}</span>
                       ) : (
                         <button
                           type="button"
                           onClick={() => setDeletingCat(cat)}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
-                          title="Xóa danh mục"
+                          title={t('admCommExt.invDeleteCatTitle')}
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -2799,7 +2790,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
               onClick={() => setIsCategoryModalOpen(false)}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
             >
-              Đóng
+              {t('admCommExt.commonClose')}
             </button>
           </div>
         </div>
@@ -2810,9 +2801,9 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
         isOpen={!!deletingCat}
         onClose={() => setDeletingCat(null)}
         onConfirm={() => deletingCat && handleDeleteCategory(deletingCat)}
-        title="Xác Nhận Xóa Danh Mục"
-        message={`Bạn có chắc muốn xóa danh mục "${deletingCat?.label}"? Các gói sản phẩm thuộc danh mục này vẫn được giữ nguyên trong cơ sở dữ liệu.`}
-        confirmText="Xóa Danh Mục"
+        title={t('admCommExt.invConfirmDelCatTitle')}
+        message={t('admCommExt.invConfirmDelCatMsg', { label: deletingCat?.label || '' })}
+        confirmText={t('admCommExt.invConfirmDelCatBtn')}
         variant="danger"
       />
 
@@ -2839,30 +2830,33 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
       <FormModal
         isOpen={!!resetModalProduct}
         onClose={() => !isResetting && setResetModalProduct(null)}
-        title="Đặt Lại Thang Giá Nâng Giá"
-        description={`Đưa số lượt mua gói "${resetModalProduct?.title}" về 0 và quay về giá ban đầu (${formatCore(resetModalProduct?.escalating_base_price ?? resetModalProduct?.current_price ?? 0)}).`}
+        title={t('admCommExt.invResetModalTitle')}
+        description={t('admCommExt.invResetModalDesc', {
+          title: resetModalProduct?.title || '',
+          price: formatCore(resetModalProduct?.escalating_base_price ?? resetModalProduct?.current_price ?? 0, language),
+        })}
       >
         <div className="space-y-4 text-left">
           <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs space-y-1">
             <div className="flex items-center gap-1.5 font-bold">
               <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
-              <span>Lưu ý quan trọng:</span>
+              <span>{t('admCommExt.invImportantNoteLabel')}</span>
             </div>
             <p className="leading-relaxed">
-              Hành động này sẽ reset thang tính giá của gói về lượt 1. Các đơn hàng cũ đã hoàn tất vẫn được lưu nguyên vẹn trong hệ thống và nhật ký kiểm toán sẽ ghi lại thao tác reset này.
+              {t('admCommExt.invResetWarnBody')}
             </p>
           </div>
 
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-              Lý Do Đặt Lại Thang Giá <span className="text-rose-500">*</span>
+              {t('admCommExt.invResetReasonLabel')} <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
               required
               value={resetReason}
               onChange={(e) => setResetReason(e.target.value)}
-              placeholder="VD: Mở đợt phát hành mới, Reset sau kiểm thử..."
+              placeholder={t('admCommExt.invResetReasonPlaceholder')}
               className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
@@ -2874,7 +2868,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
               onClick={() => setResetModalProduct(null)}
               className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold cursor-pointer transition-all"
             >
-              Hủy bỏ
+              {t('admCommExt.commonCancel')}
             </button>
             <button
               type="button"
@@ -2883,7 +2877,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
               className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md cursor-pointer transition-all disabled:opacity-50 flex items-center gap-1.5"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>{isResetting ? 'Đang đặt lại...' : 'Xác Nhận Đặt Lại Về 0'}</span>
+              <span>{isResetting ? t('admCommExt.invResettingBtn') : t('admCommExt.invConfirmResetBtn')}</span>
             </button>
           </div>
         </div>
@@ -2893,17 +2887,17 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
       <FormModal
         isOpen={!!historyModalProduct}
         onClose={() => setHistoryModalProduct(null)}
-        title="Lịch Sử Lượt Mua & Kiểm Toán Nâng Giá"
-        description={`Chi tiết lượt mua và nhật ký kiểm toán gói "${historyModalProduct?.title}".`}
+        title={t('admCommExt.invHistModalTitle')}
+        description={t('admCommExt.invHistModalDesc', { title: historyModalProduct?.title || '' })}
       >
         <div className="space-y-4 text-left max-h-[75vh] overflow-y-auto pr-1">
           {isLoadingHistory ? (
             <div className="py-8 text-center text-xs text-muted-foreground animate-pulse">
-              Đang tải lịch sử từ Cloudflare D1...
+              {t('admCommExt.invHistLoading')}
             </div>
           ) : !historyData ? (
             <div className="py-6 text-center text-xs text-muted-foreground">
-              Không có dữ liệu lịch sử.
+              {t('admCommExt.invHistEmpty')}
             </div>
           ) : (
             <>
@@ -2912,10 +2906,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs space-y-1">
                   <div className="flex items-center gap-1.5 font-bold">
                     <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0 animate-bounce" />
-                    <span>Cảnh Báo Nghi Vấn Gom Hàng Dồn Dập:</span>
+                    <span>{t('admCommExt.invHistAbuseTitle')}</span>
                   </div>
                   <p className="leading-relaxed">
-                    {historyData.abuse_details || 'Phát hiện có từ 3 lượt mua thành công trở lên trong vòng 5 phút từ cùng tài khoản/IP.'}
+                    {historyData.abuse_details || t('admCommExt.invHistAbuseDefault')}
                   </p>
                 </div>
               )}
@@ -2923,33 +2917,33 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
               {/* Thông tin thang giá hiện tại */}
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                 <div>
-                  <span className="text-slate-500 dark:text-slate-400 block text-[10px]">Giá ban đầu</span>
-                  <strong className="font-mono text-foreground">{formatCore(historyModalProduct?.escalating_base_price ?? historyModalProduct?.current_price ?? 0)}</strong>
+                  <span className="text-slate-500 dark:text-slate-400 block text-[10px]">{t('admCommExt.invHistBaseLabel')}</span>
+                  <strong className="font-mono text-foreground">{formatCore(historyModalProduct?.escalating_base_price ?? historyModalProduct?.current_price ?? 0, language)}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-500 dark:text-slate-400 block text-[10px]">Mức tăng/lượt</span>
-                  <strong className="font-mono text-amber-500">+{formatCore(historyModalProduct?.escalating_step ?? 0)}</strong>
+                  <span className="text-slate-500 dark:text-slate-400 block text-[10px]">{t('admCommExt.invHistStepLabel')}</span>
+                  <strong className="font-mono text-amber-500">+{formatCore(historyModalProduct?.escalating_step ?? 0, language)}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-500 dark:text-slate-400 block text-[10px]">Đã mua (lượt)</span>
-                  <strong className="font-mono text-emerald-500">{historyData.orders?.length || 0} lượt</strong>
+                  <span className="text-slate-500 dark:text-slate-400 block text-[10px]">{t('admCommExt.invHistSoldTurnsLabel')}</span>
+                  <strong className="font-mono text-emerald-500">{t('admCommExt.invTurnsCount', { count: historyData.orders?.length || 0 })}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-500 dark:text-slate-400 block text-[10px]">Trần giá</span>
-                  <strong className="font-mono text-foreground">{historyModalProduct?.escalating_max_price ? formatCore(historyModalProduct.escalating_max_price) : 'Không trần'}</strong>
+                  <span className="text-slate-500 dark:text-slate-400 block text-[10px]">{t('admCommExt.invHistCapLabel')}</span>
+                  <strong className="font-mono text-foreground">{historyModalProduct?.escalating_max_price ? formatCore(historyModalProduct.escalating_max_price, language) : t('admCommExt.invHistNoCap')}</strong>
                 </div>
               </div>
 
               {/* Danh sách đơn hàng đã mua */}
               <div>
                 <h5 className="font-bold text-xs text-foreground mb-2 flex items-center justify-between">
-                  <span>Danh Sách Đơn Mua Thành Công ({historyData.orders?.length || 0})</span>
-                  <span className="text-[10px] text-muted-foreground font-normal">Chỉ tính đơn COMPLETED sau lần reset gần nhất</span>
+                  <span>{t('admCommExt.invHistOrdersHeading', { count: historyData.orders?.length || 0 })}</span>
+                  <span className="text-[10px] text-muted-foreground font-normal">{t('admCommExt.invHistOrdersHint')}</span>
                 </h5>
                 <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
                   {(!historyData.orders || historyData.orders.length === 0) ? (
                     <div className="p-3 rounded-xl bg-muted/40 text-center text-xs text-muted-foreground italic">
-                      Chưa có lượt mua nào sau lần reset gần nhất.
+                      {t('admCommExt.invHistNoOrders')}
                     </div>
                   ) : (
                     historyData.orders.map((o: any, idx: number) => (
@@ -2960,20 +2954,20 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
                             <span className="font-mono font-bold text-amber-400 text-[11px]">#{idx + 1}</span>
-                            <span className="font-bold text-foreground truncate">{o.buyer_name || o.buyer_email || 'Khách hàng'}</span>
+                            <span className="font-bold text-foreground truncate">{o.buyer_name || o.buyer_email || t('admCommExt.commonCustomer')}</span>
                             {o.buyer_email && (
                               <span className="text-[10px] text-muted-foreground truncate hidden sm:inline">({o.buyer_email})</span>
                             )}
                           </div>
                           <span className="text-[10px] text-muted-foreground font-mono block mt-0.5">
-                            {new Date(o.created_at).toLocaleString('vi-VN')} • Đơn: {o.id}
+                            {new Date(o.created_at).toLocaleString(localeTag)} • {t('admCommExt.invHistOrderPrefix')}: {o.id}
                           </span>
                         </div>
                         <div className="text-right shrink-0">
                           <span className="font-mono font-bold text-emerald-400 block text-xs">
-                            {formatCore(o.price_paid || o.total_amount)}
+                            {formatCore(o.price_paid || o.total_amount, language)}
                           </span>
-                          <span className="text-[9px] text-slate-400 uppercase font-bold">Thành công</span>
+                          <span className="text-[9px] text-slate-400 uppercase font-bold">{t('admCommExt.commonSuccess')}</span>
                         </div>
                       </div>
                     ))
@@ -2984,12 +2978,12 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
               {/* Nhật ký kiểm toán các lần Đặt Lại (Resets Audit) */}
               <div>
                 <h5 className="font-bold text-xs text-foreground mb-2 flex items-center justify-between">
-                  <span>Nhật Ký Kiểm Toán Đặt Lại Thang Giá ({historyData.resets?.length || 0})</span>
+                  <span>{t('admCommExt.invHistResetsHeading', { count: historyData.resets?.length || 0 })}</span>
                 </h5>
                 <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
                   {(!historyData.resets || historyData.resets.length === 0) ? (
                     <div className="p-3 rounded-xl bg-muted/40 text-center text-xs text-muted-foreground italic">
-                      Chưa từng có lần đặt lại thang giá nào cho gói này.
+                      {t('admCommExt.invHistNoResets')}
                     </div>
                   ) : (
                     historyData.resets.map((r: any, idx: number) => (
@@ -3000,16 +2994,16 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
                             <RotateCcw className="w-3 h-3 text-rose-400 shrink-0" />
-                            <span className="font-bold text-foreground truncate">{r.admin_name || 'Quản trị viên'}</span>
-                            <span className="text-[10px] text-slate-400">đã reset</span>
+                            <span className="font-bold text-foreground truncate">{r.admin_name || t('admCommExt.invAdminFallback')}</span>
+                            <span className="text-[10px] text-slate-400">{t('admCommExt.invHistResetAction')}</span>
                           </div>
                           <p className="text-[11px] text-muted-foreground mt-0.5 italic">
-                            &quot;{r.reason || 'Đặt lại về 0'}&quot;
+                            &quot;{r.reason || t('admCommExt.invHistResetReasonFallback')}&quot;
                           </p>
                         </div>
                         <div className="text-right shrink-0 text-[10px] text-muted-foreground">
-                          <span className="block font-mono">Trước reset: {r.previous_completed_count} lượt</span>
-                          <span className="block">{new Date(r.reset_at).toLocaleString('vi-VN')}</span>
+                          <span className="block font-mono">{t('admCommExt.invHistBeforeReset', { count: r.previous_completed_count })}</span>
+                          <span className="block">{new Date(r.reset_at).toLocaleString(localeTag)}</span>
                         </div>
                       </div>
                     ))
@@ -3023,7 +3017,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                   onClick={() => setHistoryModalProduct(null)}
                   className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold cursor-pointer transition-all"
                 >
-                  Đóng
+                  {t('admCommExt.commonClose')}
                 </button>
               </div>
             </>

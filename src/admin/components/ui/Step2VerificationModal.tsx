@@ -7,7 +7,6 @@ import {
   AlertCircle,
   X,
   Lock,
-  CheckCircle2,
   AlertTriangle,
 } from 'lucide-react';
 import {
@@ -16,6 +15,7 @@ import {
   recordStep2Attempt,
 } from '../../services/step2AuthService';
 import { useModalEscape } from '../../../hooks/useModalEscape';
+import { useLanguage } from '../../../context/LanguageContext';
 
 export interface Step2VerificationModalProps {
   isOpen: boolean;
@@ -32,18 +32,20 @@ export const Step2VerificationModal: React.FC<Step2VerificationModalProps> = ({
   isOpen,
   onClose,
   onSuccess,
-  title = 'Xác Minh Mật Khẩu Bước 2',
+  title,
   actionTitle,
   actionDetails,
-  confirmButtonText = 'Xác Nhận & Thực Hiện',
+  confirmButtonText,
   variant = 'danger',
 }) => {
+  const { t } = useLanguage();
+  const resolvedTitle = title || t('admShellExt.step2DefaultTitle');
+  const resolvedConfirmText = confirmButtonText || t('admShellExt.step2DefaultConfirm');
   const [code, setCode] = useState('');
   const [showCode, setShowCode] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isShake, setIsShake] = useState(false);
   const [lockCountdown, setLockCountdown] = useState(0);
-  const [remainingAttempts, setRemainingAttempts] = useState(5);
   const inputRef = useRef<HTMLInputElement>(null);
   useModalEscape(isOpen, onClose);
 
@@ -90,12 +92,12 @@ export const Step2VerificationModal: React.FC<Step2VerificationModalProps> = ({
     e.preventDefault();
 
     if (lockCountdown > 0) {
-      setErrorMsg(`Hệ thống đang tạm khóa. Vui lòng thử lại sau ${lockCountdown} giây.`);
+      setErrorMsg(t('admShellExt.step2LockedErr', { seconds: lockCountdown }));
       return;
     }
 
     if (!code.trim()) {
-      setErrorMsg('Vui lòng nhập mã bí mật xác minh bước 2.');
+      setErrorMsg(t('admShellExt.step2EmptyCodeErr'));
       setIsShake(true);
       setTimeout(() => setIsShake(false), 500);
       return;
@@ -111,12 +113,9 @@ export const Step2VerificationModal: React.FC<Step2VerificationModalProps> = ({
     } else {
       if (attemptResult.isLocked) {
         setLockCountdown(attemptResult.remainingSeconds);
-        setErrorMsg('Bạn đã nhập sai 5 lần! Thao tác bị tạm khóa trong 60 giây.');
+        setErrorMsg(t('admShellExt.step2MaxAttemptsErr'));
       } else {
-        setRemainingAttempts(attemptResult.remainingAttempts);
-        setErrorMsg(
-          `Mã xác minh bước 2 không chính xác! (Còn ${attemptResult.remainingAttempts} lần thử)`
-        );
+        setErrorMsg(t('admShellExt.step2InvalidCodeErr', { remaining: attemptResult.remainingAttempts }));
       }
       setIsShake(true);
       setTimeout(() => setIsShake(false), 500);
@@ -162,10 +161,10 @@ export const Step2VerificationModal: React.FC<Step2VerificationModalProps> = ({
           </div>
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              {title}
+              {resolvedTitle}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Cơ chế bảo mật 2FA cho thao tác tài chính trọng yếu
+              {t('admShellExt.step2Subtitle')}
             </p>
           </div>
         </div>
@@ -195,7 +194,7 @@ export const Step2VerificationModal: React.FC<Step2VerificationModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-              Mã Bí Mật Xác Minh Bước 2 <span className="text-rose-500">*</span>
+              {t('admShellExt.step2CodeLabel')} <span className="text-rose-500">*</span>
             </label>
             <div className="relative">
               <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
@@ -212,8 +211,8 @@ export const Step2VerificationModal: React.FC<Step2VerificationModalProps> = ({
                 }}
                 placeholder={
                   lockCountdown > 0
-                    ? `Bị khóa trong ${lockCountdown}s...`
-                    : 'Nhập mã xác minh bước 2...'
+                    ? t('admShellExt.step2LockedPlaceholder', { seconds: lockCountdown })
+                    : t('admShellExt.step2CodePlaceholder')
                 }
                 autoComplete="off"
                 className={`w-full rounded-xl border pl-9 pr-10 py-2.5 text-sm font-mono tracking-wider text-slate-900 focus:outline-none dark:bg-slate-800 dark:text-white transition-all ${
@@ -231,7 +230,7 @@ export const Step2VerificationModal: React.FC<Step2VerificationModalProps> = ({
               </button>
             </div>
             <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
-              🔒 Mã được bảo vệ bằng băm mật mã học một chiều (SHA-256), không lưu bản rõ trên hệ thống.
+              {t('admShellExt.step2Sha256Note')}
             </p>
           </div>
 
@@ -250,7 +249,7 @@ export const Step2VerificationModal: React.FC<Step2VerificationModalProps> = ({
               onClick={onClose}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
             >
-              Hủy Bỏ
+              {t('admin.modals.cancel')}
             </button>
             <button
               type="submit"
@@ -264,7 +263,7 @@ export const Step2VerificationModal: React.FC<Step2VerificationModalProps> = ({
               }`}
             >
               <Lock className="h-4 w-4" />
-              <span>{confirmButtonText}</span>
+              <span>{resolvedConfirmText}</span>
             </button>
           </div>
         </form>

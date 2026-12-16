@@ -27,8 +27,7 @@ export const FormModal: React.FC<FormModalProps> = ({
   disableDismiss = false,
 }) => {
   const titleId = useId();
-  const { language } = useLanguage();
-  const isEn = language === 'en';
+  const { t } = useLanguage();
   const resolvedSubtitle = subtitle || description;
 
   if (!isOpen) return null;
@@ -67,8 +66,8 @@ export const FormModal: React.FC<FormModalProps> = ({
           type="button"
           onClick={onClose}
           disabled={disableDismiss}
-          aria-label={isEn ? 'Close dialog' : 'Đóng hộp thoại'}
-          title={isEn ? 'Close dialog' : 'Đóng hộp thoại'}
+          aria-label={t('admShellExt.closeDialog')}
+          title={t('admShellExt.closeDialog')}
           className="min-w-[36px] min-h-[36px] touch-target-44 flex items-center justify-center rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 active:scale-95 transition-colors cursor-pointer shrink-0 disabled:opacity-40"
         >
           <X className="h-5 w-5" aria-hidden="true" />

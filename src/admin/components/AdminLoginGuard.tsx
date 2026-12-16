@@ -29,7 +29,7 @@ export const AdminLoginGuard: React.FC<AdminLoginGuardProps> = ({
   onGoToClientSite,
   initialErrorMessage,
 }) => {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const { brand } = useBrand();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -61,11 +61,8 @@ export const AdminLoginGuard: React.FC<AdminLoginGuardProps> = ({
   const [rememberSession, setRememberSession] = useState(true);
 
   useEffect(() => {
-    document.title =
-      language === 'en'
-        ? `Admin Login - Secure Console | ${brand.adminPortalName}`
-        : `Đăng Nhập Quản Trị - Bảo Mật | ${brand.adminPortalName}`;
-  }, [language, brand.adminPortalName]);
+    document.title = t('admShellExt.loginDocTitle', { portalName: brand.adminPortalName });
+  }, [t, brand.adminPortalName]);
 
   useEffect(() => {
     // Check if session token exists
@@ -86,28 +83,17 @@ export const AdminLoginGuard: React.FC<AdminLoginGuardProps> = ({
     setErrorMessage('');
 
     if (!identifier.trim()) {
-      setErrorMessage(
-        t.admin?.login?.errEnterUser ||
-          (language === 'en' ? 'Please enter your admin username.' : 'Vui lòng nhập tên đăng nhập quản trị.')
-      );
+      setErrorMessage(t('admin.login.errEnterUser'));
       return;
     }
 
     if (!password) {
-      setErrorMessage(
-        t.admin?.login?.errEnterPass ||
-          (language === 'en' ? 'Please enter your administrator password.' : 'Vui lòng nhập mật khẩu quản trị viên.')
-      );
+      setErrorMessage(t('admin.login.errEnterPass'));
       return;
     }
 
     if (isTurnstileEnabled === true && !turnstileToken) {
-      setErrorMessage(
-        t.admin?.login?.errTurnstileRequired ||
-          (language === 'en'
-            ? 'Please complete the Cloudflare Turnstile security verification.'
-            : 'Vui lòng hoàn thành xác thực bảo mật chống bot Cloudflare Turnstile.')
-      );
+      setErrorMessage(t('admin.login.errTurnstileRequired'));
       return;
     }
 
@@ -159,31 +145,15 @@ export const AdminLoginGuard: React.FC<AdminLoginGuardProps> = ({
           onLoginSuccess(adminUser);
           return;
         } else {
-          setErrorMessage(
-            t.admin?.login?.errNoAccess ||
-              (language === 'en'
-                ? 'This account does not have administrator privileges.'
-                : 'Tài khoản này không có quyền truy cập bảng Quản Trị.')
-          );
+          setErrorMessage(t('admin.login.errNoAccess'));
         }
       } else {
         setTurnstileResetTrigger((n) => n + 1);
-        setErrorMessage(
-          res.message ||
-            t.admin?.login?.errInvalidAuth ||
-            (language === 'en'
-              ? 'Incorrect username or password.'
-              : 'Tên đăng nhập hoặc mật khẩu quản trị không chính xác.')
-        );
+        setErrorMessage(res.message || t('admin.login.errInvalidAuth'));
       }
     } catch {
       setTurnstileResetTrigger((n) => n + 1);
-      setErrorMessage(
-        t.admin?.login?.errGeneric ||
-          (language === 'en'
-            ? 'Authentication error occurred. Please try again.'
-            : 'Đã xảy ra lỗi khi xác thực tài khoản. Vui lòng thử lại.')
-      );
+      setErrorMessage(t('admin.login.errGeneric'));
     } finally {
       setIsLoading(false);
     }
@@ -208,7 +178,7 @@ export const AdminLoginGuard: React.FC<AdminLoginGuardProps> = ({
             <ShieldCheck className="w-9 h-9 text-white" />
           </div>
           <h1 className="text-2xl font-black tracking-tight text-white flex items-center justify-center gap-2">
-            ADMIN CONSOLE <span className="text-xs px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-semibold">v4.0 SECURE</span>
+            {t('admin.login.title')} <span className="text-xs px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-semibold">{t('admin.login.version')}</span>
           </h1>
           <p className="text-xs text-slate-400 mt-1 font-medium">
             {t('admin.login.subtitle')}
@@ -219,12 +189,7 @@ export const AdminLoginGuard: React.FC<AdminLoginGuardProps> = ({
         <div className="bg-slate-900/90 border border-slate-800 backdrop-blur-xl rounded-2xl p-6 sm:p-8 shadow-2xl shadow-black/60">
           <div className="flex items-center gap-2 text-xs font-semibold text-cyan-400 bg-cyan-950/50 border border-cyan-800/50 px-3 py-2 rounded-xl mb-6">
             <KeyRound className="w-4 h-4 flex-shrink-0" />
-            <span>
-              {t.admin?.login?.securityNotice ||
-                (language === 'en'
-                  ? 'High Security Zone — Please authenticate to proceed'
-                  : 'Khu vực bảo mật cao — Vui lòng xác thực tài khoản để tiếp tục')}
-            </span>
+            <span>{t('admin.login.securityNotice')}</span>
           </div>
 
           {errorMessage && (
@@ -237,7 +202,7 @@ export const AdminLoginGuard: React.FC<AdminLoginGuardProps> = ({
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label htmlFor="admin-login-identifier" className="block text-xs font-semibold text-slate-300 mb-1.5">
-                {t.admin?.login?.usernameLabel || (language === 'en' ? 'Admin Username / Email' : 'Tài khoản Quản trị / Email')}
+                {t('admin.login.usernameLabel')}
               </label>
               <div className="relative">
                 <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
@@ -247,10 +212,7 @@ export const AdminLoginGuard: React.FC<AdminLoginGuardProps> = ({
                   autoComplete="username"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder={
-                    t.admin?.login?.usernamePlaceholder ||
-                    (language === 'en' ? 'Admin username or email' : 'Tên đăng nhập hoặc email quản trị')
-                  }
+                  placeholder={t('admin.login.usernamePlaceholder')}
                   className="w-full min-h-[44px] bg-slate-950 border border-slate-800 focus:border-violet-500 focus:ring-1 focus:ring-violet-500 text-white rounded-xl pl-10 pr-4 py-2.5 text-xs outline-none transition"
                   required
                 />
@@ -259,7 +221,7 @@ export const AdminLoginGuard: React.FC<AdminLoginGuardProps> = ({
 
             <div>
               <label htmlFor="admin-login-password" className="block text-xs font-semibold text-slate-300 mb-1.5">
-                {t.admin?.login?.passwordLabel || (language === 'en' ? 'Security Password' : 'Mật khẩu bảo mật')}
+                {t('admin.login.passwordLabel')}
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
@@ -269,27 +231,16 @@ export const AdminLoginGuard: React.FC<AdminLoginGuardProps> = ({
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={
-                    t.admin?.login?.passwordPlaceholder ||
-                    (language === 'en' ? 'Enter administrator password' : 'Nhập mật khẩu quản trị viên')
-                  }
+                  placeholder={t('admin.login.passwordPlaceholder')}
                   className="w-full min-h-[44px] bg-slate-950 border border-slate-800 focus:border-violet-500 focus:ring-1 focus:ring-violet-500 text-white rounded-xl pl-10 pr-12 py-2.5 text-xs outline-none transition"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  aria-label={
-                    showPassword
-                      ? (language === 'en' ? 'Hide password' : 'Ẩn mật khẩu')
-                      : (language === 'en' ? 'Show password' : 'Hiện mật khẩu')
-                  }
+                  aria-label={showPassword ? t('admShellExt.hidePassword') : t('admShellExt.showPassword')}
                   aria-pressed={showPassword}
-                  title={
-                    showPassword
-                      ? (language === 'en' ? 'Hide password' : 'Ẩn mật khẩu')
-                      : (language === 'en' ? 'Show password' : 'Hiện mật khẩu')
-                  }
+                  title={showPassword ? t('admShellExt.hidePassword') : t('admShellExt.showPassword')}
                   className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] touch-target-44 flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 focus-visible:outline-2 focus-visible:outline-violet-400 transition cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
@@ -306,10 +257,7 @@ export const AdminLoginGuard: React.FC<AdminLoginGuardProps> = ({
                   onChange={(e) => setRememberSession(e.target.checked)}
                   className="w-4 h-4 rounded border-slate-700 text-violet-500 focus:ring-violet-500 bg-slate-950"
                 />
-                <span>
-                  {t.admin?.login?.rememberSession ||
-                    (language === 'en' ? 'Remember this login session' : 'Ghi nhớ phiên đăng nhập này')}
-                </span>
+                <span>{t('admin.login.rememberSession')}</span>
               </label>
             </div>
 
@@ -332,10 +280,7 @@ export const AdminLoginGuard: React.FC<AdminLoginGuardProps> = ({
                 <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
               ) : (
                 <>
-                  <span>
-                    {t.admin?.login?.submitButton ||
-                      (language === 'en' ? 'Authenticate & Access Console' : 'Xác thực & Mở Bảng Điều Khiển')}
-                  </span>
+                  <span>{t('admin.login.submitButton')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}

@@ -35,7 +35,6 @@ interface WalletModuleProps {
 export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
   const { language, t } = useLanguage();
   const { platformWalletEnabled } = useBrand();
-  const isEn = language === 'en';
   const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
   const [d1Summary, setD1Summary] = useState<{
     totalDeposit: number;
@@ -73,7 +72,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
   const [selectedMemberId, setSelectedMemberId] = useState('');
   const [adjAmount, setAdjAmount] = useState(100000);
   const [adjType, setAdjType] = useState<'ADD' | 'SUBTRACT'>('ADD');
-  const [adjReason, setAdjReason] = useState('Điều chỉnh số dư ví thủ công');
+  const [adjReason, setAdjReason] = useState(() => t('admCommExt.walDefaultAdjReason'));
   const [memberSearchQuery, setMemberSearchQuery] = useState('');
 
   // Map tra cứu nhanh thành viên theo ID và email
@@ -132,7 +131,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     setSelectedMemberId(targetId);
     setAdjAmount(100000);
     setAdjType('ADD');
-    setAdjReason('Điều chỉnh số dư ví thủ công');
+    setAdjReason(t('admCommExt.walDefaultAdjReason'));
     setIsAdjustModalOpen(true);
   };
 
@@ -186,7 +185,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
             // Avoid displaying rows from a different filter under the newly selected filter dropdown
             setTransactions([]);
           }
-          setD1Error(res.error || 'Failed to load D1 wallet ledger');
+          setD1Error(res.error || t('admCommExt.walErrLoadD1'));
         }
         return false;
       } finally {
@@ -261,17 +260,15 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
       const applied = await loadFromD1Sequenced(typeFilter, { alsoPullKv: true, showSpinner: true });
       if (applied) {
         onShowToast(
-          isEn ? 'Data Refreshed' : 'Đã làm mới dữ liệu',
-          isEn
-            ? 'Wallet ledger and member balances synced directly from Cloudflare D1.'
-            : 'Sổ cái giao dịch và ví thành viên đã được đồng bộ trực tiếp từ Cloudflare D1.',
+          t('admCommExt.memRefreshedTitle'),
+          t('admCommExt.walRefreshedDesc'),
           'success'
         );
       }
     } catch {
       onShowToast(
-        isEn ? 'Sync Error' : 'Lỗi đồng bộ',
-        isEn ? 'Unable to reach server.' : 'Không thể kết nối đến máy chủ.',
+        t('admCommExt.memSyncErrTitle'),
+        t('admCommExt.commonServerError'),
         'error'
       );
     }
@@ -292,7 +289,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     e.preventDefault();
     const targetMemberId = selectedMemberId || (members.length > 0 ? members[0].id : '');
     if (!targetMemberId) {
-      onShowToast('Lỗi', 'Vui lòng chọn thành viên.', 'error');
+      onShowToast(t('admCommExt.commonError'), t('admCommExt.walErrSelectMember'), 'error');
       return;
     }
 
@@ -304,26 +301,26 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     // Require Step 2 Verification code before executing
     setStep2Action({
       type: 'ADJUST_BALANCE',
-      title: 'Xác Minh Bước 2: Điều Chỉnh Số Dư Ví',
-      actionTitle: `Điều chỉnh số dư ví cho ${targetMember?.displayName || targetMemberId}`,
+      title: t('admCommExt.memStep2Title'),
+      actionTitle: t('admCommExt.memStep2ActionTitle', { name: targetMember?.displayName || targetMemberId }),
       details: (
         <div className="space-y-1">
           <p>
-            Thành viên: <strong className="text-slate-900 dark:text-white">{targetMember?.displayName}</strong> ({targetMember?.email || targetMember?.id})
+            {t('admCommExt.memStep2MemberLabel')} <strong className="text-slate-900 dark:text-white">{targetMember?.displayName}</strong> ({targetMember?.email || targetMember?.id})
           </p>
           <p>
-            Biến động:{' '}
+            {t('admCommExt.memStep2DeltaLabel')}{' '}
             <strong className={amount >= 0 ? 'text-emerald-600 dark:text-emerald-400 font-mono' : 'text-rose-600 dark:text-rose-400 font-mono'}>
               {amount >= 0 ? '+' : '-'}{formatCore(Math.abs(amount), language)}
             </strong>
           </p>
           <p>
-            Số dư sau điều chỉnh:{' '}
+            {t('admCommExt.memStep2BalanceAfterLabel')}{' '}
             <strong className="text-slate-900 dark:text-white font-mono">{formatCore(newBal, language)}</strong>{' '}
-            <span className="text-slate-400 text-[10px]">(Trước: {formatCore(currentBal, language)})</span>
+            <span className="text-slate-400 text-[10px]">({t('admCommExt.memStep2BeforeLabel')} {formatCore(currentBal, language)})</span>
           </p>
           <p>
-            Lý do: <em>{adjReason}</em>
+            {t('admCommExt.memStep2ReasonLabel')} <em>{adjReason}</em>
           </p>
         </div>
       ),
@@ -342,22 +339,20 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
 
   const handleProceedTo2FA = () => {
     if (resetConfirmInput.trim() !== 'RESET_ZERO') {
-      onShowToast('Chưa khớp mã', 'Vui lòng gõ chính xác RESET_ZERO để tiếp tục.', 'error');
+      onShowToast(t('admCommExt.walResetCodeMismatchTitle'), t('admCommExt.walResetCodeMismatchDesc'), 'error');
       return;
     }
     setIsResetAllModalOpen(false);
     setStep2Action({
       type: 'RESET_ALL',
-      title: 'Xác Minh Bước 2: Reset Dữ Liệu Ví & Doanh Thu',
-      actionTitle: 'CẢNH BÁO NGUY HIỂM: Reset toàn bộ ví và tổng doanh thu về 0 đồng',
+      title: t('admCommExt.walResetStep2Title'),
+      actionTitle: t('admCommExt.walResetStep2ActionTitle'),
       details: (
         <div className="space-y-1 text-rose-700 dark:text-rose-300">
-          <p>
-            • Đưa số dư ví của <strong>TẤT CẢ ({members.length}) thành viên</strong> về <strong>0đ</strong>.
-          </p>
-          <p>• Xóa sạch toàn bộ lịch sử sổ cái giao dịch ví.</p>
-          <p>• <strong>Reset tổng doanh thu bán hàng về 0 đồng</strong> trên toàn hệ thống (bao gồm Cloudflare Edge/KV/D1).</p>
-          <p className="font-bold underline pt-1">Hành động này KHÔNG THỂ HOÀN TÁC!</p>
+          <p>{t('admCommExt.walResetBulletMembers', { count: members.length })}</p>
+          <p>{t('admCommExt.walResetBulletHistory')}</p>
+          <p>{t('admCommExt.walResetBulletRev')}</p>
+          <p className="font-bold underline pt-1">{t('admCommExt.walResetIrreversible')}</p>
         </div>
       ),
     });
@@ -367,14 +362,14 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     if (!step2Action) return;
 
     if (step2Action.type === 'RESET_ALL') {
-      await adminDataService.resetAllWalletsAndRevenueToZero('Xác thực bước 2 thành công: Reset toàn bộ ví và doanh thu về 0 đồng');
+      await adminDataService.resetAllWalletsAndRevenueToZero(t('admCommExt.walResetAuditNote'));
       const refreshedMembers = adminDataService.getMembers();
       setMembers(refreshedMembers);
       setTransactions([]);
       setD1Summary({ totalDeposit: 0, totalPurchase: 0, totalRefund: 0, totalMemberBalance: 0, memberCount: refreshedMembers.length, sepayReceivedVnd: 0 });
       setIsResetAllModalOpen(false);
       await loadFromD1Sequenced(typeFilterRef.current);
-      onShowToast('Thành công', 'Đã xác minh mật khẩu bước 2! Đã reset toàn bộ ví thành viên, sổ cái và tổng doanh thu về 0 đồng.', 'success');
+      onShowToast(t('admCommExt.commonSuccess'), t('admCommExt.walResetSuccessDesc'), 'success');
     } else if (step2Action.type === 'ADJUST_BALANCE' && step2Action.payload) {
       const { targetMemberId, amount, adjReason } = step2Action.payload;
       const type: 'ADD' | 'SUBTRACT' = amount >= 0 ? 'ADD' : 'SUBTRACT';
@@ -389,15 +384,19 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
       if (result.success) {
         const balanceAfter = result.member?.balance ?? result.transaction?.balanceAfter ?? 0;
         onShowToast(
-          'Đã ghi nhận sổ cái',
-          `Xác thực bước 2 thành công! Đã ${type === 'ADD' ? 'cộng' : 'trừ'} ${formatCore(Math.abs(amount), language)} cho ${result.member?.displayName || targetMemberId}. Số dư mới: ${formatCore(balanceAfter, language)}.`,
+          t('admCommExt.walLedgerRecordedTitle'),
+          t(type === 'ADD' ? 'admCommExt.walAdjCreditSuccessDesc' : 'admCommExt.walAdjDebitSuccessDesc', {
+            amount: formatCore(Math.abs(amount), language),
+            name: result.member?.displayName || targetMemberId,
+            balance: formatCore(balanceAfter, language),
+          }),
           'success'
         );
         setIsAdjustModalOpen(false);
         setMembers(adminDataService.getMembers());
         await loadFromD1Sequenced(typeFilter);
       } else {
-        onShowToast('Thất bại', result.error || 'Không thể điều chỉnh số dư ví.', 'error');
+        onShowToast(t('admCommExt.memFailedTitle'), result.error || t('admCommExt.walAdjFailedDesc'), 'error');
       }
     }
 
@@ -421,13 +420,13 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    onShowToast('Xuất sổ cái thành công', 'File CSV sổ cái tài chính đã tải về máy.', 'success');
+    onShowToast(t('admCommExt.walCsvExportTitle'), t('admCommExt.walCsvExportDesc'), 'success');
   };
 
   const columns: Column<WalletTransaction>[] = [
     {
       key: 'referenceId',
-      header: isEn ? 'Ref / Tx ID' : 'Mã GD / Tham Chiếu',
+      header: t('admCommExt.walColRef'),
       sortable: true,
       render: (item) => (
         <div className="font-mono text-xs">
@@ -438,7 +437,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     },
     {
       key: 'memberEmail',
-      header: isEn ? 'Member' : 'Thành Viên',
+      header: t('admCommExt.memColMember'),
       render: (item: any) => (
         <div className="text-xs">
           <p className="font-bold text-slate-800 dark:text-slate-200">
@@ -450,7 +449,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
                 </span>
               </>
             ) : (
-              item?.memberEmail || item?.memberId || (isEn ? 'Guest' : 'Khách vãng lai')
+              item?.memberEmail || item?.memberId || t('admCommExt.walGuest')
             )}
           </p>
         </div>
@@ -458,13 +457,13 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     },
     {
       key: 'type',
-      header: isEn ? 'Type' : 'Loại Giao Dịch',
+      header: t('admCommExt.walColType'),
       sortable: true,
       render: (item) => <StatusBadge status={item?.type || 'DEPOSIT'} size="sm" />,
     },
     {
       key: 'amount',
-      header: isEn ? 'Delta (Core)' : 'Số Tiền Biến Động',
+      header: t('admCommExt.walColDelta'),
       sortable: true,
       align: 'right',
       render: (item) => {
@@ -487,7 +486,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     },
     {
       key: 'balanceAfter',
-      header: isEn ? 'Balance After' : 'Số Dư Sau Biến Động',
+      header: t('admCommExt.walColBalanceAfter'),
       align: 'right',
       render: (item) => (
         <div className="text-xs font-mono text-right">
@@ -495,14 +494,14 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
             {formatCore(Number(item?.balanceAfter) || 0, language)}
           </p>
           <p className="text-[10px] text-slate-400">
-            {isEn ? 'Before:' : 'Trước:'} {formatCore(Number(item?.balanceBefore) || 0, language)}
+            {t('admCommExt.memStep2BeforeLabel')} {formatCore(Number(item?.balanceBefore) || 0, language)}
           </p>
         </div>
       ),
     },
     {
       key: 'note',
-      header: isEn ? 'Note / Description' : 'Ghi Chú / Nội Dung',
+      header: t('admCommExt.walColNote'),
       render: (item) => (
         <span className="text-xs text-slate-600 dark:text-slate-400 max-w-xs truncate block" title={item?.note || ''}>
           {item?.note || '—'}
@@ -511,7 +510,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     },
     {
       key: 'createdAt',
-      header: isEn ? 'Timestamp' : 'Thời Gian',
+      header: t('admCommExt.walColTime'),
       sortable: true,
       render: (item) => (
         <div className="text-xs">
@@ -544,9 +543,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
           <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
             <span className="truncate">
-              {isEn
-                ? `Unable to load D1 wallet ledger: ${d1Error}`
-                : `Không thể tải sổ cái ví D1: ${d1Error}`}
+              {t('admCommExt.walD1ErrBanner', { error: d1Error })}
             </span>
           </div>
           <button
@@ -555,54 +552,48 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
             className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer shrink-0"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isEn ? 'Retry' : 'Thử lại'}</span>
+            <span>{t('admCommExt.commonRetry')}</span>
           </button>
         </div>
       )}
 
-      {/* Financial KPIs (Consistent Core Unit · 1 Core = 1 đ · Direct D1 Admin API SSOT) */}
+      {/* Financial KPIs (Consistent Core Unit · 1 Core = 1 VND · Direct D1 Admin API SSOT) */}
       <div
         data-wallet-source="d1.wallets.transactions"
         className="grid grid-cols-2 gap-2.5 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
         <StatCard
-          title={isEn ? 'Total Deposits (Core)' : 'Tổng Tiền Nạp (Deposit)'}
+          title={t('admCommExt.walKpiDepositsTitle')}
           value={formatD1CoreKpi(totalDeposits)}
           icon={ArrowDownLeft}
           color="emerald"
-          subtext={isEn ? 'Bank VietQR & SePay (1 Core = 1 VND)' : 'Qua ngân hàng & SePay (1 Core = 1 đ)'}
+          subtext={t('admCommExt.walKpiDepositsSub')}
         />
         <StatCard
-          title={isEn ? 'Wallet Order Spend' : 'Chi Tiêu Đơn Hàng Ví'}
+          title={t('admCommExt.walKpiSpendTitle')}
           value={formatD1CoreKpi(totalSpent)}
           icon={ArrowUpRight}
           color="indigo"
-          subtext={isEn ? 'Paid via member wallets' : 'Thanh toán từ số dư ví'}
+          subtext={t('admCommExt.walKpiSpendSub')}
         />
         <StatCard
-          title={isEn ? 'Total Refunds' : 'Tổng Hoàn Tiền (Refund)'}
+          title={t('admCommExt.walKpiRefundsTitle')}
           value={formatD1CoreKpi(totalRefunds)}
           icon={RefreshCw}
           color="amber"
-          subtext={isEn ? 'Dispute & order refunds' : 'Các đơn khiếu nại & hoàn tiền'}
+          subtext={t('admCommExt.walKpiRefundsSub')}
         />
         <StatCard
-          title={isEn ? 'Total Member Balance' : 'Tổng Số Dư Thành Viên'}
+          title={t('admCommExt.walKpiBalanceTitle')}
           value={formatD1CoreKpi(totalMemberBalance)}
           icon={Scale}
           color="purple"
           subtext={
             d1Summary !== null
-              ? isEn
-                ? `Available across ${d1Summary.memberCount} D1 members`
-                : `Khả dụng trên ${d1Summary.memberCount} thành viên (D1)`
+              ? t('admCommExt.walKpiBalanceSubLoaded', { count: d1Summary.memberCount })
               : d1Error
-                ? isEn
-                  ? 'D1 ledger unavailable'
-                  : 'Chưa tải được sổ cái D1'
-                : isEn
-                  ? 'Loading D1 member balances...'
-                  : 'Đang tải số dư thành viên (D1)...'
+                ? t('admCommExt.walKpiBalanceSubErr')
+                : t('admCommExt.walKpiBalanceSubLoading')
           }
         />
       </div>
@@ -610,12 +601,8 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
       {/* Real-time Recent Balance Changes Feed */}
       <RecentBalanceChangesWidget
         transactions={transactions}
-        title={isEn ? 'Recent Balance Changes' : 'Biến Động Số Dư Gần Nhất'}
-        subtitle={
-          isEn
-            ? 'Real-time D1 ledger of SePay deposits, purchases, refunds & admin adjustments'
-            : 'Dòng tiền nạp rút SePay, mua code, hoàn tiền & biến động số dư thành viên trực tiếp từ D1'
-        }
+        title={t('admCommExt.walRecentTitle')}
+        subtitle={t('admCommExt.walRecentSub')}
         limit={8}
         compact={false}
         onAdjustWallet={() => handleOpenAdjustModal()}
@@ -628,22 +615,22 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
         columns={columns}
         keyExtractor={(item) => item?.id || `tx_${Math.random()}`}
         isLoading={isLoading}
-        searchPlaceholder="Tìm theo tên thành viên, mã GD, email, ghi chú..."
+        searchPlaceholder={t('admCommExt.walSearchPlaceholder')}
         searchKeys={['referenceId', 'memberName', 'memberUsername', 'memberEmail', 'memberId', 'note', 'type']}
         onRefresh={handleManualRefresh}
         onExportCsv={handleExportCsv}
         filters={[
           {
             key: 'type',
-            label: 'Loại GD',
+            label: t('admCommExt.walFilterTypeLabel'),
             selectedValue: typeFilter,
             options: [
-              { label: 'Tất cả giao dịch', value: 'ALL' },
-              { label: 'Nạp tiền (DEPOSIT)', value: 'DEPOSIT' },
-              { label: 'Thanh toán đơn (ORDER_PAYMENT)', value: 'ORDER_PAYMENT' },
-              { label: 'Hoàn tiền (REFUND)', value: 'REFUND' },
-              { label: 'Admin điều chỉnh (ADMIN_ADJUST)', value: 'ADMIN_ADJUST' },
-              { label: 'Thưởng đóng góp (REWARD)', value: 'REWARD' },
+              { label: t('admCommExt.walFilterAllTx'), value: 'ALL' },
+              { label: t('admCommExt.walFilterDeposit'), value: 'DEPOSIT' },
+              { label: t('admCommExt.walFilterOrderPay'), value: 'ORDER_PAYMENT' },
+              { label: t('admCommExt.walFilterRefund'), value: 'REFUND' },
+              { label: t('admCommExt.walFilterAdminAdj'), value: 'ADMIN_ADJUST' },
+              { label: t('admCommExt.walFilterReward'), value: 'REWARD' },
             ],
             onChange: setTypeFilter,
           },
@@ -656,7 +643,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-xs font-bold text-white shadow-sm transition-all cursor-pointer active:scale-95"
             >
               <PlusCircle className="h-4 w-4" />
-              <span>Điều Chỉnh Ví</span>
+              <span>{t('admCommExt.walAdjustWalletBtn')}</span>
             </button>
           </div>
         }
@@ -667,10 +654,10 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-rose-700 dark:text-rose-400 font-bold text-sm">
             <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>Vùng Nguy Hiểm (Danger Zone)</span>
+            <span>{t('admCommExt.walDangerTitle')}</span>
           </div>
           <p className="text-xs text-rose-600/90 dark:text-rose-300/80 max-w-2xl">
-            Thao tác dưới đây sẽ đặt lại số dư toàn bộ thành viên về 0 và xóa thống kê doanh thu. Yêu cầu nhập mã xác nhận <code>RESET_ZERO</code> và xác thực 2FA trước khi thực thi.
+            {t('admCommExt.walDangerDescPrefix')}<code>RESET_ZERO</code>{t('admCommExt.walDangerDescSuffix')}
           </p>
         </div>
         <button
@@ -679,10 +666,10 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
           data-action-danger="true"
           data-testid="btn-danger-reset-wallets"
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-300 dark:border-rose-800 bg-white dark:bg-rose-950/60 hover:bg-rose-600 hover:text-white dark:hover:bg-rose-600 px-4 py-2.5 text-xs font-bold text-rose-600 dark:text-rose-300 shadow-xs transition-all cursor-pointer shrink-0"
-          title="CẢNH BÁO NGUY HIỂM: Đặt lại số dư tất cả thành viên về 0 và reset tổng doanh thu"
+          title={t('admCommExt.walDangerResetBtnTitle')}
         >
           <RotateCcw className="h-3.5 w-3.5" />
-          <span>Reset Ví & Doanh Thu</span>
+          <span>{t('admCommExt.walDangerResetBtn')}</span>
         </button>
       </div>
 
@@ -690,8 +677,8 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
       <FormModal
         isOpen={isAdjustModalOpen}
         onClose={() => setIsAdjustModalOpen(false)}
-        title="Điều Chỉnh Sổ Cái & Số Dư Ví"
-        subtitle="Hệ thống tự động tính toán (Balance After = Balance Before + Amount) và lưu vết bất biến."
+        title={t('admCommExt.walAdjModalTitle')}
+        subtitle={t('admCommExt.walAdjModalSub')}
         maxWidth="md"
       >
         <form onSubmit={handleAdjustSubmit} className="space-y-4">
@@ -700,13 +687,13 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                 <User className="w-3.5 h-3.5 text-indigo-500" />
-                <span>Chọn Thành Viên Cần Điều Chỉnh</span>
+                <span>{t('admCommExt.walSelectMemberLabel')}</span>
                 <span className="text-rose-500">*</span>
               </label>
               <span className="text-[11px] font-semibold text-slate-400">
                 {memberSearchQuery.trim()
-                  ? `Khớp ${filteredMembers.length} / ${members.length} thành viên`
-                  : `Tổng ${members.length} thành viên`}
+                  ? t('admCommExt.walMemberMatchedCount', { matched: filteredMembers.length, total: members.length })
+                  : t('admCommExt.walMemberTotalCount', { total: members.length })}
               </span>
             </div>
 
@@ -720,7 +707,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
                   const val = e.target.value;
                   setMemberSearchQuery(val);
                 }}
-                placeholder="🔍 Gõ tìm theo tên hiển thị, username, email, SĐT hoặc ID..."
+                placeholder={t('admCommExt.walMemberSearchPlaceholder')}
                 className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-8 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500 shadow-2xs"
               />
               {memberSearchQuery && (
@@ -728,7 +715,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
                   type="button"
                   onClick={() => setMemberSearchQuery('')}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer"
-                  title="Xóa tìm kiếm"
+                  title={t('admCommExt.walClearSearchTitle')}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -746,7 +733,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
                 >
                   {filteredMembers.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.displayName} ({m.email}) - Số dư: {formatCore(m.balance || 0, language)}
+                      {m.displayName} ({m.email}) - {t('admCommExt.walOptionBalancePrefix')} {formatCore(m.balance || 0, language)}
                     </option>
                   ))}
                 </select>
@@ -755,7 +742,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
                 {memberSearchQuery.trim() && (
                   <div className="max-h-44 overflow-y-auto space-y-1 rounded-xl border border-slate-200 bg-slate-50/60 p-1.5 dark:border-slate-700 dark:bg-slate-900/60 scrollbar-thin">
                     <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider px-2 pt-0.5 block">
-                      Kết quả tìm kiếm ({filteredMembers.length}):
+                      {t('admCommExt.walSearchResultsHeader', { count: filteredMembers.length })}
                     </span>
                     {filteredMembers.slice(0, 5).map((m) => {
                       const isSelected = selectedMember?.id === m.id;
@@ -800,7 +787,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
                 <div className="flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                   <span>
-                    Không tìm thấy thành viên nào khớp với <strong>"{memberSearchQuery}"</strong>.
+                    {t('admCommExt.walNoMemberFound', { query: memberSearchQuery })}
                   </span>
                 </div>
                 <button
@@ -808,7 +795,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
                   onClick={() => setMemberSearchQuery('')}
                   className="text-[11px] font-bold text-amber-700 dark:text-amber-400 underline hover:opacity-80 shrink-0 cursor-pointer"
                 >
-                  Xóa lọc
+                  {t('admCommExt.walClearFilterBtn')}
                 </button>
               </div>
             )}
@@ -828,12 +815,12 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
                       )}
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                      {selectedMember.email} {selectedMember.phone ? `• SĐT: ${selectedMember.phone}` : ''}
+                      {selectedMember.email} {selectedMember.phone ? `• ${t('admCommExt.walPhonePrefix')} ${selectedMember.phone}` : ''}
                     </p>
                   </div>
                 </div>
                 <div className="text-right shrink-0">
-                  <span className="text-[10px] text-slate-400 block font-medium">Số dư hiện tại</span>
+                  <span className="text-[10px] text-slate-400 block font-medium">{t('admCommExt.walCurrentBalanceShort')}</span>
                   <span className="text-xs font-bold font-mono text-emerald-600 dark:text-emerald-400">
                     {formatCore(selectedMember.balance || 0, language)}
                   </span>
@@ -852,7 +839,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
                   : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
               }`}
             >
-              + Nạp Tiền
+              {t('admCommExt.walAddBtn')}
             </button>
             <button
               type="button"
@@ -863,13 +850,13 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
                   : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
               }`}
             >
-              - Khấu Trừ
+              {t('admCommExt.walSubtractBtn')}
             </button>
           </div>
 
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Số Tiền Core (1 Core = 1 VND) <span className="text-rose-500">*</span>
+              {t('admCommExt.memAdjAmountLabel')} <span className="text-rose-500">*</span>
             </label>
             <input
               type="number"
@@ -884,14 +871,14 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
 
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Lý Do Giao Dịch <span className="text-rose-500">*</span>
+              {t('admCommExt.walTxReasonLabel')} <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
               required
               value={adjReason}
               onChange={(e) => setAdjReason(e.target.value)}
-              placeholder="VD: Nạp tiền đối soát chuyển khoản MBBank"
+              placeholder={t('admCommExt.walTxReasonPlaceholder')}
               className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
@@ -899,7 +886,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
           {/* DỰ KIẾN SỐ DƯ SAU ĐIỀU CHỈNH */}
           {selectedMember && (
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-xs flex items-center justify-between">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">Dự kiến số dư sau giao dịch:</span>
+              <span className="text-slate-500 dark:text-slate-400 font-medium">{t('admCommExt.walExpectedBalanceLabel')}</span>
               <span className={`font-mono font-bold text-sm ${
                 adjType === 'ADD' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
               }`}>
@@ -919,14 +906,14 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
               onClick={() => setIsAdjustModalOpen(false)}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
             >
-              Hủy
+              {t('admCommExt.commonCancel')}
             </button>
             <button
               type="submit"
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700"
             >
               <CheckCircle2 className="h-4 w-4" />
-              <span>Thực Hiện Giao Dịch</span>
+              <span>{t('admCommExt.walExecuteTxBtn')}</span>
             </button>
           </div>
         </form>
@@ -936,31 +923,31 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
       <FormModal
         isOpen={isResetAllModalOpen}
         onClose={() => setIsResetAllModalOpen(false)}
-        title="🚨 VÙNG NGUY HIỂM: Reset Toàn Bộ Ví & Doanh Thu"
-        subtitle="Hành động này sẽ xóa sổ toàn bộ dữ liệu tài chính ví và đưa doanh thu về 0."
+        title={t('admCommExt.walResetModalTitle')}
+        subtitle={t('admCommExt.walResetModalSub')}
         maxWidth="md"
       >
         <div className="space-y-4 py-1">
           <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs space-y-1.5">
             <div className="flex items-center gap-2 font-bold text-sm text-rose-600 dark:text-rose-400">
               <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>CẢNH BÁO MẤT DỮ LIỆU VĨNH VIỄN</span>
+              <span>{t('admCommExt.walResetWarnBannerTitle')}</span>
             </div>
-            <p>• Số dư của <strong>TẤT CẢ ({members.length}) thành viên</strong> sẽ bị đưa về <strong>0 VNĐ</strong>.</p>
-            <p>• Toàn bộ lịch sử giao dịch sổ cái ví ({transactions.length} dòng) sẽ bị xóa trắng.</p>
-            <p>• Tổng doanh thu sàn sẽ bị reset về 0 trên toàn bộ D1 Database và Cloudflare Edge.</p>
-            <p className="font-bold underline text-rose-600 dark:text-rose-400 pt-1">HÀNH ĐỘNG NÀY TUYỆT ĐỐI KHÔNG THỂ HOÀN TÁC!</p>
+            <p>{t('admCommExt.walResetBulletMembers', { count: members.length })}</p>
+            <p>{t('admCommExt.walResetModalBullet2', { count: transactions.length })}</p>
+            <p>{t('admCommExt.walResetModalBullet3')}</p>
+            <p className="font-bold underline text-rose-600 dark:text-rose-400 pt-1">{t('admCommExt.walResetIrreversible')}</p>
           </div>
 
           <div className="space-y-2">
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Để tiếp tục, vui lòng gõ chính xác: <span className="font-mono text-rose-600 dark:text-rose-400 font-bold bg-rose-50 dark:bg-rose-950/60 px-2 py-0.5 rounded border border-rose-200 dark:border-rose-800">RESET_ZERO</span>
+              {t('admCommExt.walResetInputPrompt')} <span className="font-mono text-rose-600 dark:text-rose-400 font-bold bg-rose-50 dark:bg-rose-950/60 px-2 py-0.5 rounded border border-rose-200 dark:border-rose-800">RESET_ZERO</span>
             </label>
             <input
               type="text"
               value={resetConfirmInput}
               onChange={(e) => setResetConfirmInput(e.target.value)}
-              placeholder="Gõ RESET_ZERO vào đây"
+              placeholder={t('admCommExt.walResetInputPlaceholder')}
               className="w-full px-3.5 py-2 rounded-xl text-xs font-mono font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none"
               autoFocus
             />
@@ -972,7 +959,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
               onClick={() => setIsResetAllModalOpen(false)}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 cursor-pointer"
             >
-              Hủy Bỏ
+              {t('admCommExt.commonCancel')}
             </button>
             <button
               type="button"
@@ -982,7 +969,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
               className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-white shadow-sm transition-all cursor-pointer flex items-center gap-1.5"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Tiếp Tục Xác Thực 2FA →</span>
+              <span>{t('admCommExt.walProceed2faBtn')}</span>
             </button>
           </div>
         </div>
@@ -999,8 +986,8 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
           actionDetails={step2Action.details}
           confirmButtonText={
             step2Action.type === 'RESET_ALL'
-              ? 'Xác Nhận Reset Về 0'
-              : 'Xác Nhận Thay Đổi Số Dư'
+              ? t('admCommExt.walStep2ConfirmResetBtn')
+              : t('admCommExt.memAdjConfirmBtn')
           }
           variant={step2Action.type === 'RESET_ALL' ? 'danger' : 'warning'}
         />

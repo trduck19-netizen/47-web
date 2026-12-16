@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Plus, Trash2, Package, Sparkles, Layers, Check } from 'lucide-react';
+import { Plus, Trash2, Package } from 'lucide-react';
 import type { ProductPackageVariant } from '../../../types/game';
 import { formatCore } from '../../../utils/textUtils';
+import { useLanguage } from '../../../context/LanguageContext';
 
 interface PackageManagerSectionProps {
   packages: ProductPackageVariant[];
@@ -12,12 +13,13 @@ export const PackageManagerSection: React.FC<PackageManagerSectionProps> = ({
   packages = [],
   onChange,
 }) => {
+  const { language, t } = useLanguage();
   const [newPkgName, setNewPkgName] = useState('');
   const [newPkgPrice, setNewPkgPrice] = useState<number>(20000);
   const [newPkgOriginalPrice, setNewPkgOriginalPrice] = useState<number>(0);
-  const [newPkgNote, setNewPkgNote] = useState('Xử lý tiêu chuẩn');
+  const [newPkgNote, setNewPkgNote] = useState('');
   const [newPkgBadge, setNewPkgBadge] = useState('');
-  const [newPkgStock, setNewPkgStock] = useState<number>(50);
+  const [newPkgStock] = useState<number>(50);
 
   const handleAddPackage = () => {
     if (!newPkgName.trim()) return;
@@ -27,7 +29,7 @@ export const PackageManagerSection: React.FC<PackageManagerSectionProps> = ({
       name: newPkgName.trim(),
       price: Math.max(0, Number(newPkgPrice) || 0),
       original_price: newPkgOriginalPrice > 0 ? Number(newPkgOriginalPrice) : undefined,
-      note: newPkgNote.trim() || 'Xử lý tiêu chuẩn',
+      note: newPkgNote.trim() || t('admShellExt.pkgStandardProcessing'),
       badge: newPkgBadge.trim() || undefined,
       stock_quantity: Math.max(0, Number(newPkgStock) || 0),
       is_active: true,
@@ -52,30 +54,30 @@ export const PackageManagerSection: React.FC<PackageManagerSectionProps> = ({
       tpl = [
         {
           id: `pkg_${baseId}_1d`,
-          name: 'Gói 1 Ngày (Dùng thử)',
+          name: t('admShellExt.pkgTplDur1dName'),
           price: 15000,
           original_price: 25000,
-          note: 'Trải nghiệm 24h đầy đủ tính năng',
+          note: t('admShellExt.pkgTplDur1dNote'),
           stock_quantity: 50,
           is_active: true,
         },
         {
           id: `pkg_${baseId}_7d`,
-          name: 'Gói 7 Ngày (1 Tuần)',
+          name: t('admShellExt.pkgTplDur7dName'),
           price: 69000,
           original_price: 105000,
-          badge: 'TIẾT KIỆM',
-          note: 'Phù hợp cày sự kiện',
+          badge: t('admShellExt.pkgTplDur7dBadge'),
+          note: t('admShellExt.pkgTplDur7dNote'),
           stock_quantity: 50,
           is_active: true,
         },
         {
           id: `pkg_${baseId}_30d`,
-          name: 'Gói 30 Ngày (1 Tháng)',
+          name: t('admShellExt.pkgTplDur30dName'),
           price: 199000,
           original_price: 350000,
-          badge: 'HOT BÁN CHẠY',
-          note: 'Bảo hành full 30 ngày',
+          badge: t('admShellExt.pkgTplDur30dBadge'),
+          note: t('admShellExt.pkgTplDur30dNote'),
           stock_quantity: 100,
           is_active: true,
         },
@@ -84,38 +86,38 @@ export const PackageManagerSection: React.FC<PackageManagerSectionProps> = ({
       tpl = [
         {
           id: `pkg_${baseId}_100`,
-          name: '100 Like / Cảm xúc',
+          name: t('admShellExt.pkgTplSoc100Name'),
           price: 2500,
           original_price: 5000,
-          note: 'Xử lý tiêu chuẩn',
+          note: t('admShellExt.pkgStandardProcessing'),
           stock_quantity: 999,
           is_active: true,
         },
         {
           id: `pkg_${baseId}_500`,
-          name: '500 Like / Cảm xúc',
+          name: t('admShellExt.pkgTplSoc500Name'),
           price: 12500,
           original_price: 25000,
-          note: 'Xử lý tiêu chuẩn',
+          note: t('admShellExt.pkgStandardProcessing'),
           stock_quantity: 999,
           is_active: true,
         },
         {
           id: `pkg_${baseId}_1000`,
-          name: '1000 Like / Cảm xúc',
+          name: t('admShellExt.pkgTplSoc1000Name'),
           price: 25000,
           original_price: 50000,
-          badge: 'BÁN CHẠY',
-          note: 'Tặng kèm view story',
+          badge: t('admShellExt.pkgTplSoc1000Badge'),
+          note: t('admShellExt.pkgTplSoc1000Note'),
           stock_quantity: 999,
           is_active: true,
         },
         {
           id: `pkg_${baseId}_50cmt`,
-          name: '50 Bình luận theo yêu cầu',
+          name: t('admShellExt.pkgTplSoc50CmtName'),
           price: 25000,
           original_price: 50000,
-          note: 'Nội dung tùy chỉnh tự nhiên',
+          note: t('admShellExt.pkgTplSoc50CmtNote'),
           stock_quantity: 999,
           is_active: true,
         },
@@ -124,30 +126,30 @@ export const PackageManagerSection: React.FC<PackageManagerSectionProps> = ({
       tpl = [
         {
           id: `pkg_${baseId}_pack1`,
-          name: 'Gói Khởi Động (60 KNB / KC)',
+          name: t('admShellExt.pkgTplGame1Name'),
           price: 20000,
           original_price: 25000,
-          note: 'Giao tức thì trong 5s',
+          note: t('admShellExt.pkgTplGameInstantNote'),
           stock_quantity: 50,
           is_active: true,
         },
         {
           id: `pkg_${baseId}_pack2`,
-          name: 'Gói Tiêu Chuẩn (300+30 KNB / KC)',
+          name: t('admShellExt.pkgTplGame2Name'),
           price: 99000,
           original_price: 120000,
-          badge: 'PHỔ BIẾN',
-          note: 'Giao tức thì trong 5s',
+          badge: t('admShellExt.pkgTplGame2Badge'),
+          note: t('admShellExt.pkgTplGameInstantNote'),
           stock_quantity: 50,
           is_active: true,
         },
         {
           id: `pkg_${baseId}_pass`,
-          name: 'Thẻ Tháng / Battle Pass',
+          name: t('admShellExt.pkgTplGamePassName'),
           price: 109000,
           original_price: 150000,
-          badge: 'HOT',
-          note: 'Nhận quà điểm danh mỗi ngày',
+          badge: t('admShellExt.status_HOT'),
+          note: t('admShellExt.pkgTplGamePassNote'),
           stock_quantity: 50,
           is_active: true,
         },
@@ -166,36 +168,36 @@ export const PackageManagerSection: React.FC<PackageManagerSectionProps> = ({
           </div>
           <div>
             <h4 className="font-heading font-bold text-sm text-foreground">
-              Danh Sách Gói Sản Phẩm (Packages / Tùy Chọn)
+              {t('admShellExt.pkgSectionTitle')}
             </h4>
             <p className="text-[11px] text-muted-foreground">
-              Khách hàng có thể chọn các gói khác nhau trong cùng 1 sản phẩm đại diện.
+              {t('admShellExt.pkgSectionSubtitle')}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[10px] text-muted-foreground font-semibold">Tạo mẫu nhanh:</span>
+          <span className="text-[10px] text-muted-foreground font-semibold">{t('admShellExt.pkgQuickTemplates')}</span>
           <button
             type="button"
             onClick={() => handleApplyTemplate('duration')}
             className="px-2 py-1 rounded-lg bg-muted hover:bg-muted/80 text-[10px] font-bold text-foreground border border-border cursor-pointer transition-all active:scale-95"
           >
-            + Mẫu Thời Hạn
+            {t('admShellExt.pkgTplBtnDuration')}
           </button>
           <button
             type="button"
             onClick={() => handleApplyTemplate('social')}
             className="px-2 py-1 rounded-lg bg-muted hover:bg-muted/80 text-[10px] font-bold text-foreground border border-border cursor-pointer transition-all active:scale-95"
           >
-            + Mẫu MXH/Buff
+            {t('admShellExt.pkgTplBtnSocial')}
           </button>
           <button
             type="button"
             onClick={() => handleApplyTemplate('game')}
             className="px-2 py-1 rounded-lg bg-muted hover:bg-muted/80 text-[10px] font-bold text-foreground border border-border cursor-pointer transition-all active:scale-95"
           >
-            + Mẫu Nạp Game
+            {t('admShellExt.pkgTplBtnGame')}
           </button>
         </div>
       </div>
@@ -203,7 +205,7 @@ export const PackageManagerSection: React.FC<PackageManagerSectionProps> = ({
       {/* Danh sách các gói hiện có */}
       {packages.length === 0 ? (
         <div className="p-4 rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground">
-          Chưa có gói tùy chọn nào. Hệ thống sẽ tự động dùng thông tin sản phẩm chính làm gói mặc định.
+          {t('admShellExt.pkgEmptyNote')}
         </div>
       ) : (
         <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1 scrollbar-thin">
@@ -222,20 +224,20 @@ export const PackageManagerSection: React.FC<PackageManagerSectionProps> = ({
                   )}
                 </div>
                 <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
-                  <span>{pkg.note || 'Xử lý tiêu chuẩn'}</span>
+                  <span>{pkg.note || t('admShellExt.pkgStandardProcessing')}</span>
                   <span>•</span>
-                  <span>Kho: <strong className="text-foreground font-mono">{pkg.stock_quantity ?? 'Sẵn'}</strong></span>
+                  <span>{t('admShellExt.pkgStockLabel')} <strong className="text-foreground font-mono">{pkg.stock_quantity ?? t('admShellExt.pkgStockReady')}</strong></span>
                 </div>
               </div>
 
               <div className="flex items-center gap-3 shrink-0">
                 <div className="text-right">
                   <span className="font-mono font-bold text-emerald-400 block">
-                    {formatCore(pkg.price)}
+                    {formatCore(pkg.price, language)}
                   </span>
                   {pkg.original_price && pkg.original_price > pkg.price && (
                     <span className="font-mono text-[10px] text-muted-foreground line-through block">
-                      {formatCore(pkg.original_price)}
+                      {formatCore(pkg.original_price, language)}
                     </span>
                   )}
                 </div>
@@ -244,8 +246,8 @@ export const PackageManagerSection: React.FC<PackageManagerSectionProps> = ({
                   type="button"
                   onClick={() => handleRemovePackage(pkg.id)}
                   className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 cursor-pointer transition-all active:scale-95"
-                  title="Xóa gói này"
-                  aria-label="Xóa gói"
+                  title={t('admShellExt.pkgDeleteTitle')}
+                  aria-label={t('admShellExt.pkgDeleteAria')}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -262,7 +264,7 @@ export const PackageManagerSection: React.FC<PackageManagerSectionProps> = ({
             type="text"
             value={newPkgName}
             onChange={(e) => setNewPkgName(e.target.value)}
-            placeholder="Tên gói (ví dụ: 1000 Like, VIP 30 Ngày)"
+            placeholder={t('admShellExt.pkgNamePlaceholder')}
             className="w-full px-3 py-2 rounded-xl bg-muted/60 border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-secondary"
           />
         </div>
@@ -272,7 +274,7 @@ export const PackageManagerSection: React.FC<PackageManagerSectionProps> = ({
             type="number"
             value={newPkgPrice || ''}
             onChange={(e) => setNewPkgPrice(Number(e.target.value))}
-            placeholder="Giá bán"
+            placeholder={t('admShellExt.pkgPricePlaceholder')}
             className="w-full px-3 py-2 rounded-xl bg-muted/60 border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-secondary"
           />
         </div>
@@ -282,7 +284,7 @@ export const PackageManagerSection: React.FC<PackageManagerSectionProps> = ({
             type="number"
             value={newPkgOriginalPrice || ''}
             onChange={(e) => setNewPkgOriginalPrice(Number(e.target.value))}
-            placeholder="Giá gốc"
+            placeholder={t('admShellExt.pkgOriginalPricePlaceholder')}
             className="w-full px-3 py-2 rounded-xl bg-muted/60 border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-secondary"
           />
         </div>
@@ -292,7 +294,7 @@ export const PackageManagerSection: React.FC<PackageManagerSectionProps> = ({
             type="text"
             value={newPkgNote}
             onChange={(e) => setNewPkgNote(e.target.value)}
-            placeholder="Ghi chú (Xử lý tiêu chuẩn)"
+            placeholder={t('admShellExt.pkgNotePlaceholder')}
             className="w-full px-3 py-2 rounded-xl bg-muted/60 border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-secondary"
           />
         </div>
@@ -305,7 +307,7 @@ export const PackageManagerSection: React.FC<PackageManagerSectionProps> = ({
             className="w-full h-full py-2 px-3 rounded-xl bg-secondary hover:bg-secondary/90 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-1 cursor-pointer transition-all active:scale-95"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Thêm Gói</span>
+            <span>{t('admShellExt.pkgAddBtn')}</span>
           </button>
         </div>
       </div>

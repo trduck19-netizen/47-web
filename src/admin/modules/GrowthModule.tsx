@@ -22,12 +22,14 @@ import { growthService, DEFAULT_GROWTH_CONFIG } from '../../services/growthServi
 import { dataService } from '../../services/dataService';
 import type { GrowthConfig, WheelSlice } from '../../types/growth';
 import { formatCore } from '../../utils/textUtils';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface GrowthModuleProps {
   onShowToast: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
 }
 
 export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
+  const { t, language, formatCurrency } = useLanguage();
   const [config, setConfig] = useState<GrowthConfig>(() => growthService.getConfig());
   const [activeTab, setActiveTab] = useState<'welcome' | 'referral' | 'wheel' | 'checkin' | 'leaderboard'>('welcome');
   const [isSaving, setIsSaving] = useState(false);
@@ -51,23 +53,23 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
       const saved = growthService.saveConfig(config);
       await dataService.pushToCloudflareKV('pine_growth_config_v1', saved);
       onShowToast(
-        'Đã lưu cấu hình tăng trưởng!',
-        'Cấu hình Viral Loop & Thu hút người dùng mới đã được lưu và đồng bộ lên Cloudflare D1 thành công.',
+        t('admGrowthExt.grwSaveSuccessTitle'),
+        t('admGrowthExt.grwSaveSuccessDesc'),
         'success'
       );
     } catch {
-      onShowToast('Lỗi', 'Không thể lưu cấu hình tăng trưởng.', 'error');
+      onShowToast(t('admGrowthExt.grwErrTitle'), t('admGrowthExt.grwSaveErrDesc'), 'error');
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleResetDefaults = async () => {
-    if (window.confirm('Bạn có chắc chắn muốn khôi phục cấu hình tăng trưởng về mặc định không?')) {
+    if (window.confirm(t('admGrowthExt.grwConfirmReset'))) {
       setConfig(DEFAULT_GROWTH_CONFIG);
       const saved = growthService.saveConfig(DEFAULT_GROWTH_CONFIG);
       await dataService.pushToCloudflareKV('pine_growth_config_v1', saved);
-      onShowToast('Đã khôi phục mặc định', 'Cấu hình đã trở về thông số ban đầu và đồng bộ lên Cloudflare D1.', 'info');
+      onShowToast(t('admGrowthExt.grwResetSuccessTitle'), t('admGrowthExt.grwResetSuccessDesc'), 'info');
     }
   };
 
@@ -88,7 +90,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
           <div>
             <div className="flex items-center gap-2">
               <h2 className="font-heading font-extrabold text-xl text-slate-900 dark:text-white">
-                Tăng Trưởng & Lan Truyền (Growth & Viral Loop)
+                {t('admGrowthExt.grwTitle')}
               </h2>
               <span
                 className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
@@ -97,11 +99,11 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                     : 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30'
                 }`}
               >
-                {config.isEnabled ? 'ĐANG BẬT' : 'TẠM TẮT'}
+                {config.isEnabled ? t('admGrowthExt.grwStatusOn') : t('admGrowthExt.grwStatusOff')}
               </span>
             </div>
             <p className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">
-              Cơ chế thu hút người dùng mới, hoa hồng giới thiệu, ưu đãi nạp đầu, vòng quay may mắn & điểm danh 7 ngày
+              {t('admGrowthExt.grwSubtitle')}
             </p>
           </div>
         </div>
@@ -115,14 +117,14 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
               onChange={(e) => setConfig({ ...config, isEnabled: e.target.checked })}
               className="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer"
             />
-            <span className="font-bold text-slate-800 dark:text-slate-200 text-xs">Bật Hệ Thống</span>
+            <span className="font-bold text-slate-800 dark:text-slate-200 text-xs">{t('admGrowthExt.grwEnableSystem')}</span>
           </label>
 
           <button
             type="button"
             onClick={handleResetDefaults}
             className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 transition-all cursor-pointer"
-            title="Khôi phục mặc định"
+            title={t('admGrowthExt.grwResetTitle')}
           >
             <RefreshCw className="w-4 h-4" />
           </button>
@@ -134,7 +136,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
             className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition-all active:scale-95 cursor-pointer"
           >
             <Save className="w-4 h-4" />
-            <span>{isSaving ? 'Đang Lưu...' : 'Lưu Cấu Hình'}</span>
+            <span>{isSaving ? t('admGrowthExt.grwSavingBtn') : t('admGrowthExt.grwSaveBtn')}</span>
           </button>
         </div>
       </div>
@@ -142,32 +144,32 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <StatCard
-          title="Quà Tân Thủ"
-          value={formatCore(config.welcomeBonusCore)}
+          title={t('admGrowthExt.grwKpiWelcomeTitle')}
+          value={formatCore(config.welcomeBonusCore, language)}
           icon={Gift}
           color="amber"
-          subtext={`Tặng +${config.welcomeBonusSpins} lượt quay`}
+          subtext={t('admGrowthExt.grwKpiWelcomeSub', { count: config.welcomeBonusSpins })}
         />
         <StatCard
-          title="Hoa Hồng Nạp"
+          title={t('admGrowthExt.grwKpiRefTitle')}
           value={`${config.referralCommissionPercent}%`}
           icon={Users}
           color="emerald"
-          subtext="Trích từ đơn nạp của bạn bè"
+          subtext={t('admGrowthExt.grwKpiRefSub')}
         />
         <StatCard
-          title="Ưu Đãi Nạp Đầu"
+          title={t('admGrowthExt.grwKpiFirstDepTitle')}
           value={`+${config.firstDepositBonusPercent}%`}
           icon={Percent}
           color="indigo"
-          subtext="Áp dụng lần nạp đầu tiên"
+          subtext={t('admGrowthExt.grwKpiFirstDepSub')}
         />
         <StatCard
-          title="Vòng Quay May Mắn"
-          value={`${config.slices.length} Ô Quà`}
+          title={t('admGrowthExt.grwKpiWheelTitle')}
+          value={t('admGrowthExt.grwKpiWheelVal', { count: config.slices.length })}
           icon={Dices}
           color="rose"
-          subtext={`Free ${config.dailyFreeSpins} lượt/ngày`}
+          subtext={t('admGrowthExt.grwKpiWheelSub', { count: config.dailyFreeSpins })}
         />
       </div>
 
@@ -182,7 +184,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
           }`}
         >
           <Gift className="w-3.5 h-3.5" />
-          <span>Quà Tân Thủ & Nạp Đầu</span>
+          <span>{t('admGrowthExt.grwTabWelcome')}</span>
         </button>
 
         <button
@@ -194,7 +196,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
           }`}
         >
           <Users className="w-3.5 h-3.5" />
-          <span>Mời Bạn & Hoa Hồng</span>
+          <span>{t('admGrowthExt.grwTabReferral')}</span>
         </button>
 
         <button
@@ -206,7 +208,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
           }`}
         >
           <Dices className="w-3.5 h-3.5" />
-          <span>Vòng Quay May Mắn</span>
+          <span>{t('admGrowthExt.grwTabWheel')}</span>
         </button>
 
         <button
@@ -218,7 +220,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
           }`}
         >
           <Calendar className="w-3.5 h-3.5" />
-          <span>Điểm Danh 7 Ngày</span>
+          <span>{t('admGrowthExt.grwTabCheckin')}</span>
         </button>
 
         <button
@@ -230,7 +232,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
           }`}
         >
           <Trophy className="w-3.5 h-3.5" />
-          <span>Đua Top Bảng Xếp Hạng</span>
+          <span>{t('admGrowthExt.grwTabLeaderboard')}</span>
         </button>
       </div>
 
@@ -242,7 +244,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <Gift className="w-4 h-4 text-amber-500" />
-                <h3 className="font-bold text-slate-900 dark:text-white text-sm">Gói Quà Chào Mừng Tân Thủ</h3>
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">{t('admGrowthExt.grwWelcomeHeading')}</h3>
               </div>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -251,14 +253,14 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                   onChange={(e) => setConfig({ ...config, welcomeBonusEnabled: e.target.checked })}
                   className="w-4 h-4 text-indigo-600 rounded cursor-pointer"
                 />
-                <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">Kích hoạt</span>
+                <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">{t('admGrowthExt.grwEnableLabel')}</span>
               </label>
             </div>
 
             <div className="space-y-3">
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Số Core Tặng Tân Thủ (Core/VNĐ):
+                  {t('admGrowthExt.grwWelcomeCoreLabel')}
                 </label>
                 <input
                   type="number"
@@ -269,13 +271,13 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
                 />
                 <span className="text-[10px] text-slate-400 block mt-0.5">
-                  Tương đương: {formatCore(config.welcomeBonusCore)} nạp thẳng vào ví tân thủ
+                  {t('admGrowthExt.grwWelcomeCoreHint', { amount: formatCore(config.welcomeBonusCore, language) })}
                 </span>
               </div>
 
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Số Lượt Quay May Mắn Tặng Kèm:
+                  {t('admGrowthExt.grwWelcomeSpinsLabel')}
                 </label>
                 <input
                   type="number"
@@ -294,7 +296,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <Percent className="w-4 h-4 text-indigo-500" />
-                <h3 className="font-bold text-slate-900 dark:text-white text-sm">Ưu Đãi Nạp Lần Đầu (First Deposit)</h3>
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">{t('admGrowthExt.grwFirstDepHeading')}</h3>
               </div>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -303,14 +305,14 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                   onChange={(e) => setConfig({ ...config, firstDepositBonusEnabled: e.target.checked })}
                   className="w-4 h-4 text-indigo-600 rounded cursor-pointer"
                 />
-                <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">Kích hoạt</span>
+                <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">{t('admGrowthExt.grwEnableLabel')}</span>
               </label>
             </div>
 
             <div className="space-y-3">
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Phần Trăm Thưởng Nạp Đầu (%):
+                  {t('admGrowthExt.grwFirstDepPctLabel')}
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -326,19 +328,23 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                   <span className="font-bold text-slate-500">%</span>
                 </div>
                 <span className="text-[10px] text-slate-400 block mt-0.5">
-                  Ví dụ: Nạp 100,000đ nhận 120,000 Core (+{config.firstDepositBonusPercent}%)
+                  {t('admGrowthExt.grwFirstDepExample', {
+                    deposit: formatCurrency(100000),
+                    receive: formatCore(Math.round(100000 * (1 + (config.firstDepositBonusPercent || 0) / 100)), language),
+                    percent: config.firstDepositBonusPercent,
+                  })}
                 </span>
               </div>
 
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Mã Code VIP Kèm Theo (Tùy chọn):
+                  {t('admGrowthExt.grwFirstDepVipCodeLabel')}
                 </label>
                 <input
                   type="text"
                   value={config.firstDepositVipCode || ''}
                   onChange={(e) => setConfig({ ...config, firstDepositVipCode: e.target.value })}
-                  placeholder="VD: WCG-VIP20-TANTHU"
+                  placeholder={t('admGrowthExt.grwFirstDepVipCodePlaceholder')}
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
                 />
               </div>
@@ -354,7 +360,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-emerald-500" />
-                <h3 className="font-bold text-slate-900 dark:text-white text-sm">Cơ Chế Mời Bạn Cùng Có Lợi (Two-sided Referral)</h3>
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">{t('admGrowthExt.grwRefHeading')}</h3>
               </div>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -363,14 +369,14 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                   onChange={(e) => setConfig({ ...config, referralEnabled: e.target.checked })}
                   className="w-4 h-4 text-emerald-600 rounded cursor-pointer"
                 />
-                <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">Kích hoạt</span>
+                <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">{t('admGrowthExt.grwEnableLabel')}</span>
               </label>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Hoa Hồng Nạp Tiền (%):
+                  {t('admGrowthExt.grwRefCommLabel')}
                 </label>
                 <input
                   type="number"
@@ -382,12 +388,12 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                   }
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
                 />
-                <span className="text-[10px] text-slate-400 block mt-0.5">Trích % mỗi khi bạn bè nạp tiền</span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">{t('admGrowthExt.grwRefCommHint')}</span>
               </div>
 
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Thưởng Bạn Được Mời:
+                  {t('admGrowthExt.grwRefereeBonusLabel')}
                 </label>
                 <input
                   type="number"
@@ -399,12 +405,12 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                   }
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
                 />
-                <span className="text-[10px] text-slate-400 block mt-0.5">Cộng Core vào ví bạn mới</span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">{t('admGrowthExt.grwRefereeBonusHint')}</span>
               </div>
 
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Thưởng Người Mời (Core):
+                  {t('admGrowthExt.grwReferrerBonusLabel')}
                 </label>
                 <input
                   type="number"
@@ -416,12 +422,12 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                   }
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
                 />
-                <span className="text-[10px] text-slate-400 block mt-0.5">Thưởng mỗi lượt mời thành công</span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">{t('admGrowthExt.grwReferrerBonusHint')}</span>
               </div>
 
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Thưởng Lượt Quay Cho Người Mời:
+                  {t('admGrowthExt.grwReferrerSpinsLabel')}
                 </label>
                 <input
                   type="number"
@@ -433,7 +439,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                   }
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
                 />
-                <span className="text-[10px] text-slate-400 block mt-0.5">Thêm lượt quay vòng may mắn</span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">{t('admGrowthExt.grwReferrerSpinsHint')}</span>
               </div>
             </div>
           </div>
@@ -441,7 +447,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
           {/* Mốc Giới Thiệu (Milestones) */}
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3 shadow-sm">
             <span className="font-bold text-slate-900 dark:text-white text-sm block">
-              Các Mốc Mở Khóa Quà Tặng (Milestones Unlocking):
+              {t('admGrowthExt.grwMilestonesHeading')}
             </span>
             <div className="space-y-2">
               {config.milestones.map((ms, idx) => (
@@ -450,7 +456,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                   className="grid grid-cols-1 sm:grid-cols-4 gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 items-center"
                 >
                   <div>
-                    <span className="text-[10px] text-slate-400 block">Số bạn cần mời:</span>
+                    <span className="text-[10px] text-slate-400 block">{t('admGrowthExt.grwMilestoneReqLabel')}</span>
                     <input
                       type="number"
                       min="1"
@@ -465,7 +471,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                   </div>
 
                   <div className="sm:col-span-2">
-                    <span className="text-[10px] text-slate-400 block">Tiêu đề mốc thưởng:</span>
+                    <span className="text-[10px] text-slate-400 block">{t('admGrowthExt.grwMilestoneTitleLabel')}</span>
                     <input
                       type="text"
                       value={ms.title}
@@ -479,7 +485,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                   </div>
 
                   <div>
-                    <span className="text-[10px] text-slate-400 block">Giá trị thưởng:</span>
+                    <span className="text-[10px] text-slate-400 block">{t('admGrowthExt.grwMilestoneValLabel')}</span>
                     <input
                       type="text"
                       value={String(ms.rewardValue)}
@@ -505,7 +511,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <Dices className="w-4 h-4 text-amber-500" />
-                <h3 className="font-bold text-slate-900 dark:text-white text-sm">Cài Đặt Vòng Quay May Mắn</h3>
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">{t('admGrowthExt.grwWheelHeading')}</h3>
               </div>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -514,14 +520,14 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                   onChange={(e) => setConfig({ ...config, wheelEnabled: e.target.checked })}
                   className="w-4 h-4 text-amber-600 rounded cursor-pointer"
                 />
-                <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">Kích hoạt</span>
+                <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">{t('admGrowthExt.grwEnableLabel')}</span>
               </label>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Lượt Quay Miễn Phí Mỗi Ngày:
+                  {t('admGrowthExt.grwDailyFreeSpinsLabel')}
                 </label>
                 <input
                   type="number"
@@ -535,7 +541,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
 
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Giá Mua Thêm Lượt Bằng Core (0 = tắt mua):
+                  {t('admGrowthExt.grwExtraSpinCostLabel')}
                 </label>
                 <input
                   type="number"
@@ -552,19 +558,19 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
           {/* Slices Table */}
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3 shadow-sm">
             <span className="font-bold text-slate-900 dark:text-white text-sm block">
-              Cấu Hình 8 Ô Quà Trên Vòng Quay:
+              {t('admGrowthExt.grwWheelSlicesHeading')}
             </span>
 
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-slate-800 text-[11px] text-slate-400">
-                    <th className="pb-2">Ô</th>
-                    <th className="pb-2">Tên Quà</th>
-                    <th className="pb-2">Loại Thưởng</th>
-                    <th className="pb-2">Giá Trị</th>
-                    <th className="pb-2">Màu Ô</th>
-                    <th className="pb-2 text-right">Tỷ Lệ (%)</th>
+                    <th className="pb-2">{t('admGrowthExt.grwColSlot')}</th>
+                    <th className="pb-2">{t('admGrowthExt.grwColPrize')}</th>
+                    <th className="pb-2">{t('admGrowthExt.grwColType')}</th>
+                    <th className="pb-2">{t('admGrowthExt.grwColVal')}</th>
+                    <th className="pb-2">{t('admGrowthExt.grwColColor')}</th>
+                    <th className="pb-2 text-right">{t('admGrowthExt.grwColRate')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -585,11 +591,11 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                           onChange={(e) => updateSlice(i, 'type', e.target.value)}
                           className="px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
                         >
-                          <option value="CORE">CORE (Số dư ví)</option>
-                          <option value="SPIN">SPIN (Thêm lượt)</option>
-                          <option value="VOUCHER">VOUCHER (Giảm giá)</option>
-                          <option value="GIFTCODE">GIFTCODE (Mã VIP)</option>
-                          <option value="EMPTY">EMPTY (May mắn sau)</option>
+                          <option value="CORE">{t('admGrowthExt.grwSliceOptCore')}</option>
+                          <option value="SPIN">{t('admGrowthExt.grwSliceOptSpin')}</option>
+                          <option value="VOUCHER">{t('admGrowthExt.grwSliceOptVoucher')}</option>
+                          <option value="GIFTCODE">{t('admGrowthExt.grwSliceOptGiftcode')}</option>
+                          <option value="EMPTY">{t('admGrowthExt.grwSliceOptEmpty')}</option>
                         </select>
                       </td>
                       <td className="py-2.5 pr-2">
@@ -636,7 +642,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4 text-purple-500" />
-              <h3 className="font-bold text-slate-900 dark:text-white text-sm">Cài Đặt Phần Thưởng Điểm Danh 7 Ngày</h3>
+              <h3 className="font-bold text-slate-900 dark:text-white text-sm">{t('admGrowthExt.grwCheckinHeading')}</h3>
             </div>
             <label className="flex items-center gap-2 cursor-pointer">
               <input
@@ -645,7 +651,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                 onChange={(e) => setConfig({ ...config, checkInEnabled: e.target.checked })}
                 className="w-4 h-4 text-purple-600 rounded cursor-pointer"
               />
-              <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">Kích hoạt</span>
+              <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">{t('admGrowthExt.grwEnableLabel')}</span>
             </label>
           </div>
 
@@ -656,16 +662,16 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                 className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-900 dark:text-white">Ngày {reward.day}</span>
+                  <span className="font-bold text-slate-900 dark:text-white">{t('admGrowthExt.grwDayLabel', { day: reward.day })}</span>
                   {reward.highlight && (
                     <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950">
-                      JACKPOT
+                      {t('admGrowthExt.grwJackpotBadge')}
                     </span>
                   )}
                 </div>
 
                 <div>
-                  <span className="text-[10px] text-slate-400 block">Thưởng Core:</span>
+                  <span className="text-[10px] text-slate-400 block">{t('admGrowthExt.grwCoreRewardLabel')}</span>
                   <input
                     type="number"
                     min="0"
@@ -681,7 +687,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                 </div>
 
                 <div>
-                  <span className="text-[10px] text-slate-400 block">Lượt quay thưởng kèm:</span>
+                  <span className="text-[10px] text-slate-400 block">{t('admGrowthExt.grwBonusSpinsLabel')}</span>
                   <input
                     type="number"
                     min="0"
@@ -707,7 +713,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2">
               <Trophy className="w-4 h-4 text-rose-500" />
-              <h3 className="font-bold text-slate-900 dark:text-white text-sm">Cài Đặt Đua Top Bảng Xếp Hạng</h3>
+              <h3 className="font-bold text-slate-900 dark:text-white text-sm">{t('admGrowthExt.grwLeaderboardHeading')}</h3>
             </div>
             <label className="flex items-center gap-2 cursor-pointer">
               <input
@@ -716,14 +722,14 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                 onChange={(e) => setConfig({ ...config, leaderboardEnabled: e.target.checked })}
                 className="w-4 h-4 text-rose-600 rounded cursor-pointer"
               />
-              <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">Kích hoạt</span>
+              <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">{t('admGrowthExt.grwEnableLabel')}</span>
             </label>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Tiêu Đề Bảng Xếp Hạng:
+                {t('admGrowthExt.grwLeaderboardTitleLabel')}
               </label>
               <input
                 type="text"
@@ -735,15 +741,15 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
 
             <div>
               <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Chu Kỳ Đua Top:
+                {t('admGrowthExt.grwLeaderboardPeriodLabel')}
               </label>
               <select
                 value={config.leaderboardPeriod}
                 onChange={(e) => setConfig({ ...config, leaderboardPeriod: e.target.value as any })}
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-xs"
               >
-                <option value="weekly">Hàng Tuần (Weekly)</option>
-                <option value="monthly">Hàng Tháng (Monthly)</option>
+                <option value="weekly">{t('admGrowthExt.grwPeriodWeekly')}</option>
+                <option value="monthly">{t('admGrowthExt.grwPeriodMonthly')}</option>
               </select>
             </div>
           </div>
@@ -751,7 +757,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
           {/* Cơ cấu giải thưởng */}
           <div className="space-y-2 pt-2">
             <span className="font-bold text-slate-900 dark:text-white text-xs block">
-              Cơ Cấu Giải Thưởng Top 1, 2, 3:
+              {t('admGrowthExt.grwPrizesHeading')}
             </span>
             <div className="space-y-2">
               {config.leaderboardPrizes.map((pz, idx) => (
@@ -760,7 +766,10 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                   className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 items-center"
                 >
                   <span className="font-bold text-slate-800 dark:text-slate-200">
-                    Hạng #{pz.rank} ({pz.rank === 1 ? 'Quán Quân' : pz.rank === 2 ? 'Á Quân' : 'Hạng 3'})
+                    {t('admGrowthExt.grwRankLabel', {
+                      rank: pz.rank,
+                      title: pz.rank === 1 ? t('admGrowthExt.grwRank1') : pz.rank === 2 ? t('admGrowthExt.grwRank2') : t('admGrowthExt.grwRank3'),
+                    })}
                   </span>
                   <input
                     type="text"
@@ -770,7 +779,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                       updated[idx].prize = e.target.value;
                       setConfig({ ...config, leaderboardPrizes: updated });
                     }}
-                    placeholder="Mô tả phần thưởng"
+                    placeholder={t('admGrowthExt.grwPrizeDescPlaceholder')}
                     className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium"
                   />
                   <div className="flex items-center gap-1">

@@ -49,15 +49,20 @@ import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { ImageUploadInput } from '../components/ui/ImageUploadInput';
 import { getUpcomingGameIconUrl, handleUpcomingImageError } from '../../utils/upcomingGameIconUtils';
 import { generateRandomInRange, calculateEffectiveOrder, calculateEffectiveSubscribers } from '../../utils/upcomingGameGrowthUtils';
+import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 
 interface UpcomingGamesSectionProps {
   onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
   onGameLaunched?: () => void;
 }
 
-function getCountdownDetails(releaseDateStr?: string | null): { text: string; isPast: boolean; color: string; badgeBg: string } {
+function getCountdownDetails(
+  releaseDateStr: string | null | undefined,
+  t: (key: string, params?: Record<string, any>) => string
+): { text: string; isPast: boolean; color: string; badgeBg: string } {
   if (!releaseDateStr) {
-    return { text: 'Chưa rõ ngày ra mắt', isPast: false, color: 'text-amber-400/90 font-medium', badgeBg: 'bg-amber-950/30 border-amber-500/30 text-amber-300' };
+    return { text: t('admOpsAExt.ug_releaseUnknown'), isPast: false, color: 'text-amber-400/90 font-medium', badgeBg: 'bg-amber-950/30 border-amber-500/30 text-amber-300' };
   }
   const target = new Date(releaseDateStr).getTime();
   if (isNaN(target)) {
@@ -73,14 +78,14 @@ function getCountdownDetails(releaseDateStr?: string | null): { text: string; is
       const remHours = Math.floor(remainingMs / (1000 * 60 * 60));
       const remMins = Math.floor((remainingMs % (1000 * 60 * 60)) / (1000 * 60));
       return {
-        text: `🎉 Đã mở hôm nay (còn ${remHours}h ${remMins}m trên banner)`,
+        text: t('admOpsAExt.ug_openedTodayBanner', { hours: remHours, mins: remMins }),
         isPast: true,
         color: 'text-emerald-400 font-bold',
         badgeBg: 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300',
       };
     } else {
       return {
-        text: '✅ Đã chuyển xuống sàn chính thức (> 24h)',
+        text: t('admOpsAExt.ug_movedToOfficialStore'),
         isPast: true,
         color: 'text-indigo-400 font-bold',
         badgeBg: 'bg-indigo-950/40 border-indigo-500/40 text-indigo-300',
@@ -93,14 +98,14 @@ function getCountdownDetails(releaseDateStr?: string | null): { text: string; is
 
   if (days > 0) {
     return {
-      text: `⏳ Còn ${days} ngày ${hours} giờ`,
+      text: t('admOpsAExt.ug_countdownDaysHours', { days, hours }),
       isPast: false,
       color: 'text-amber-400 font-semibold',
       badgeBg: 'bg-amber-950/40 border-amber-500/40 text-amber-300',
     };
   }
   return {
-    text: `⏳ Còn ${hours} giờ ${minutes} phút`,
+    text: t('admOpsAExt.ug_countdownHoursMins', { hours, mins: minutes }),
     isPast: false,
     color: 'text-rose-400 font-bold animate-pulse',
     badgeBg: 'bg-rose-950/50 border-rose-500/50 text-rose-300',
@@ -108,6 +113,8 @@ function getCountdownDetails(releaseDateStr?: string | null): { text: string; is
 }
 
 export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onShowToast, onGameLaunched }) => {
+  const { t, language, formatNumber } = useLanguage();
+  const localeTag = getStorefrontLocaleTag(language);
   const [upcomingGames, setUpcomingGames] = useState<UpcomingGameAdminRecord[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeListTab, setActiveListTab] = useState<'LIVE' | 'PENDING' | 'API'>('LIVE');
@@ -156,9 +163,13 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
     try {
       const serverList = await adminDataService.fetchUpcomingGamesFromServer();
       setUpcomingGames(serverList);
-      onShowToast('Đã đồng bộ Server D1', `Đã cập nhật danh sách ${serverList.length} game chuẩn bị ra mắt từ Cloudflare D1.`, 'success');
+      onShowToast(
+        t('admOpsAExt.ug_toastSyncD1Title'),
+        t('admOpsAExt.ug_toastSyncD1Desc', { count: serverList.length }),
+        'success'
+      );
     } catch {
-      onShowToast('Lỗi đồng bộ', 'Không thể kết nối đến máy chủ Cloudflare D1.', 'error');
+      onShowToast(t('admOpsAExt.ug_toastSyncErrorTitle'), t('admOpsAExt.ug_toastSyncD1ErrorDesc'), 'error');
     } finally {
       setIsSyncingServer(false);
     }
@@ -195,7 +206,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
     const keyToDisplay = showApiKey ? rawKey : (rawKey.length > 8 ? `${rawKey.slice(0, 8)}••••••••••••` : '••••••••••••••••');
     const sample = {
       apiKey: keyToDisplay,
-      botName: 'Trợ lý Pine',
+      botName: t('admOpsAExt.ug_pineAssistant'),
       action: 'ingest',
       games: [
         {
@@ -203,25 +214,25 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
           slug: 'strinova-vn',
           publisher: 'Gzone',
           releaseDate: '2026-10-23T10:00:00+07:00',
-          category: 'Bắn Súng Anime 3D',
+          category: t('admOpsAExt.ug_sampleCategoryShooter'),
           platform: 'PC, Android, iOS',
           iconUrl: '/game_icons/strinova-vn.webp',
           bannerUrl: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1200&q=80',
-          description: 'Game bắn súng chiến thuật biến hình Anime 3D góc nhìn thứ ba đỉnh cao 2026.',
+          description: t('admOpsAExt.ug_sampleDescStrinova'),
           preRegUrl: 'https://strinova.vplay.vn',
           expectedCodes: ['STRINOVAOB', 'STRINOVAVN', 'VIP999'],
-          status: 'PENDING', // 'PENDING' để vào hàng chờ duyệt, hoặc 'UPCOMING' để duyệt thẳng lên web
+          status: 'PENDING',
           displayOrder: 1,
         },
       ],
     };
     setTestPayloadJson(JSON.stringify(sample, null, 2));
-  }, [crawlerConfig.apiKey, showApiKey]);
+  }, [crawlerConfig.apiKey, showApiKey, t]);
 
   const handleCopyText = (text: string, type: string) => {
     navigator.clipboard.writeText(text);
     setCopiedKey(type);
-    onShowToast('Đã sao chép!', text, 'info');
+    onShowToast(t('admOpsAExt.common_copiedTitle'), text, 'info');
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
@@ -240,7 +251,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
       name: '',
       slug: '',
       publisher: '',
-      category: 'Nhập Vai',
+      category: t('admOpsAExt.ug_defaultCategoryRpg'),
       platform: 'Android, iOS',
       releaseDate: defaultDatetime,
       iconUrl: '',
@@ -288,7 +299,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingGame?.name) {
-      onShowToast('Lỗi', 'Vui lòng nhập tên game.', 'error');
+      onShowToast(t('admOpsAExt.common_error'), t('admOpsAExt.ug_errEnterGameName'), 'error');
       return;
     }
 
@@ -313,9 +324,9 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
       id: editingGame.id || `ug_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       name,
       slug,
-      publisher: editingGame.publisher?.trim() || 'Nhà phát hành',
+      publisher: editingGame.publisher?.trim() || t('admOpsAExt.ug_defaultPublisher'),
       releaseDate: editingGame.releaseDate?.trim() ? editingGame.releaseDate.trim() : null,
-      category: editingGame.category?.trim() || 'Game Mới',
+      category: editingGame.category?.trim() || t('admOpsAExt.ug_defaultCategoryNew'),
       platform: editingGame.platform?.trim() || 'Android, iOS',
       iconUrl: editingGame.iconUrl?.trim() || '',
       icon_verified: editingGame.icon_verified ?? (editingGame.iconUrl?.trim() ? true : false),
@@ -351,8 +362,10 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
     setIsFormOpen(false);
     setEditingGame(null);
     onShowToast(
-      'Thành công',
-      `Đã ${editingGame.id ? 'cập nhật' : 'thêm'} game "${record.name}" vào danh sách.`,
+      t('admOpsAExt.common_success'),
+      editingGame.id
+        ? t('admOpsAExt.ug_toastUpdatedGame', { name: record.name })
+        : t('admOpsAExt.ug_toastAddedGame', { name: record.name }),
       'success'
     );
   };
@@ -363,7 +376,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
     loadData();
     setIsDeleteOpen(false);
     setDeletingGame(null);
-    onShowToast('Đã xóa', `Đã xóa game "${deletingGame.name}".`, 'info');
+    onShowToast(t('admOpsAExt.common_deleted'), t('admOpsAExt.ug_toastDeletedGame', { name: deletingGame.name }), 'info');
   };
 
   // Reorder actions
@@ -383,7 +396,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
     const orderedIds = liveList.map((g) => g.id);
     await adminDataService.reorderUpcomingGames(orderedIds);
     loadData();
-    onShowToast('Đã đổi thứ tự', `Đã đẩy "${liveList[index - 1].name}" lên vị trí ${index}.`, 'info');
+    onShowToast(t('admOpsAExt.ug_toastReordered'), t('admOpsAExt.ug_toastMovedUp', { name: liveList[index - 1].name, pos: index }), 'info');
   };
 
   const handleMoveDown = async (gameId: string) => {
@@ -402,7 +415,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
     const orderedIds = liveList.map((g) => g.id);
     await adminDataService.reorderUpcomingGames(orderedIds);
     loadData();
-    onShowToast('Đã đổi thứ tự', `Đã chuyển "${liveList[index + 1].name}" xuống vị trí ${index + 2}.`, 'info');
+    onShowToast(t('admOpsAExt.ug_toastReordered'), t('admOpsAExt.ug_toastMovedDown', { name: liveList[index + 1].name, pos: index + 2 }), 'info');
   };
 
   const handlePinTop1 = async (gameId: string) => {
@@ -419,11 +432,11 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
 
     await adminDataService.reorderUpcomingGames(orderedIds);
     loadData();
-    onShowToast('Đã ghim Top 1', `Đã đưa "${targetGame.name}" lên vị trí đầu tiên của Web Khách!`, 'success');
+    onShowToast(t('admOpsAExt.ug_toastPinnedTop1Title'), t('admOpsAExt.ug_toastPinnedTop1Desc', { name: targetGame.name }), 'success');
   };
 
   const handleBulkRandomize = async () => {
-    if (!window.confirm('Bạn có chắc muốn sinh số ngẫu nhiên cho tất cả game theo khoảng dao động cài đặt của từng game?')) return;
+    if (!window.confirm(t('admOpsAExt.ug_confirmBulkRandomize'))) return;
     const updatedList = upcomingGames.map((g) => {
       const minOrder = g.orderMinRange ?? 1;
       const maxOrder = g.orderMaxRange ?? 25;
@@ -441,7 +454,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
       await adminDataService.saveUpcomingGame(g);
     }
     loadData();
-    onShowToast('Thành công', 'Đã sinh số ngẫu nhiên hàng loạt cho toàn bộ game theo khoảng cài đặt!', 'success');
+    onShowToast(t('admOpsAExt.common_success'), t('admOpsAExt.ug_toastBulkRandomized'), 'success');
   };
 
   // Moderation Queue Actions
@@ -450,7 +463,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
     let adminOverride = false;
     if (g && !g.icon_verified) {
       const confirmManual = window.confirm(
-        `Tựa game "${g.name}" chưa được đối chiếu logo chính thức từ Store (Google Play / App Store).\n\nBạn có chắc chắn muốn duyệt tay (admin tay) đưa tựa game này lên Web Khách không?`
+        t('admOpsAExt.ug_confirmManualApproveUnverified', { name: g.name })
       );
       if (!confirmManual) return;
       adminOverride = true;
@@ -460,12 +473,14 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
     if (res.success) {
       loadData();
       onShowToast(
-        'Đã duyệt đưa lên Web Khách!',
-        `Tựa game "${g?.name || gameId}" đã xuất bản ra sàn${pinToTop ? ' và ghim lên Top đầu' : ''}.`,
+        t('admOpsAExt.ug_toastApprovedTitle'),
+        pinToTop
+          ? t('admOpsAExt.ug_toastApprovedPinnedDesc', { name: g?.name || gameId })
+          : t('admOpsAExt.ug_toastApprovedDesc', { name: g?.name || gameId }),
         'success'
       );
     } else {
-      onShowToast('Chưa thể duyệt', res.error || 'Vui lòng kiểm tra logo trước khi duyệt.', 'warning');
+      onShowToast(t('admOpsAExt.ug_toastCannotApproveTitle'), res.error || t('admOpsAExt.ug_toastCheckLogoBeforeApprove'), 'warning');
     }
   };
 
@@ -474,7 +489,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
     let adminOverride = false;
     if (unverifiedList.length > 0) {
       const confirmOverride = window.confirm(
-        `Có ${unverifiedList.length} game trong hàng chờ chưa được đối chiếu logo chính thức.\n\nBấm [OK] để duyệt TẤT CẢ (bao gồm cả các game chưa xác minh logo theo quyền admin tay).\nBấm [Cancel] để CHỈ duyệt các game đã xác minh logo hợp lệ.`
+        t('admOpsAExt.ug_confirmApproveAllUnverified', { count: unverifiedList.length })
       );
       adminOverride = confirmOverride;
     }
@@ -482,8 +497,10 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
     const res = await adminDataService.approveAllUpcomingGames(adminOverride);
     loadData();
     onShowToast(
-      'Duyệt hàng loạt thành công!',
-      `Đã duyệt ${res.approvedCount} tựa game lên Web Khách.${res.unverifiedCount > 0 ? ` Giữ lại ${res.unverifiedCount} game chưa xác minh logo.` : ''}`,
+      t('admOpsAExt.ug_toastBatchApprovedTitle'),
+      res.unverifiedCount > 0
+        ? t('admOpsAExt.ug_toastBatchApprovedWithSkipped', { approved: res.approvedCount, skipped: res.unverifiedCount })
+        : t('admOpsAExt.ug_toastBatchApprovedDesc', { approved: res.approvedCount }),
       'success'
     );
   };
@@ -492,14 +509,14 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
     await adminDataService.moveUpcomingGameToPending(gameId);
     loadData();
     const g = upcomingGames.find((x) => x.id === gameId);
-    onShowToast('Đã chuyển về hàng chờ', `Game "${g?.name || gameId}" đã được đưa vào hàng chờ duyệt.`, 'info');
+    onShowToast(t('admOpsAExt.ug_toastMovedPendingTitle'), t('admOpsAExt.ug_toastMovedPendingDesc', { name: g?.name || gameId }), 'info');
   };
 
   const handleClearExpectedCodes = async (gameId: string) => {
     const g = upcomingGames.find((x) => x.id === gameId);
     await adminDataService.clearUpcomingGameExpectedCodes(gameId);
     loadData();
-    onShowToast('Đã xóa mã dự kiến', `Đã xóa sạch mã code dự kiến của "${g?.name || gameId}".`, 'info');
+    onShowToast(t('admOpsAExt.ug_toastClearedCodesTitle'), t('admOpsAExt.ug_toastClearedCodesDesc', { name: g?.name || gameId }), 'info');
   };
 
   const handleLaunchGame = async (game: UpcomingGameAdminRecord) => {
@@ -508,12 +525,12 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
       loadData();
       if (onGameLaunched) onGameLaunched();
       onShowToast(
-        '🚀 Phát Hành Thành Công!',
-        `Đã tạo game chính thức "${res.gameName}" trên sàn & tự động nạp ${res.codesAdded} giftcode tân thủ.`,
+        t('admOpsAExt.ug_toastLaunchSuccessTitle'),
+        t('admOpsAExt.ug_toastLaunchSuccessDesc', { name: res.gameName, count: res.codesAdded }),
         'success'
       );
     } else {
-      onShowToast('Lỗi', 'Không thể kích hoạt phát hành game.', 'error');
+      onShowToast(t('admOpsAExt.common_error'), t('admOpsAExt.ug_toastLaunchErrorDesc'), 'error');
     }
   };
 
@@ -526,10 +543,10 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
       try {
         parsed = JSON.parse(testPayloadJson);
       } catch {
-        throw new Error('Dữ liệu JSON trong khung soạn thảo không hợp lệ.');
+        throw new Error(t('admOpsAExt.ug_errInvalidJson'));
       }
 
-      // Tự động khôi phục API Key thật nếu đang ở chế độ hiển thị che giấu (masked)
+      // Auto-restore real API key if currently displayed masked
       if (parsed && typeof parsed.apiKey === 'string' && parsed.apiKey.includes('•')) {
         parsed.apiKey = crawlerConfig.apiKey || '';
       }
@@ -552,19 +569,19 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
       });
 
       if (res.ok) {
-        onShowToast('API Test Thành Công', json.message || 'Đã thực thi yêu cầu qua API.', 'success');
+        onShowToast(t('admOpsAExt.ug_toastApiTestSuccessTitle'), json.message || t('admOpsAExt.ug_toastApiTestSuccessDesc'), 'success');
         loadData();
       } else {
-        onShowToast('API Test Báo Lỗi', json.error || 'Yêu cầu bị từ chối.', 'error');
+        onShowToast(t('admOpsAExt.ug_toastApiTestErrorTitle'), json.error || t('admOpsAExt.ug_toastApiTestRejected'), 'error');
       }
     } catch (err: any) {
       setApiTestResponse({
         status: 0,
         statusText: 'Client Network Error',
         ok: false,
-        data: { error: err.message || 'Lỗi kết nối tới endpoint' },
+        data: { error: err.message || t('admOpsAExt.ug_errEndpointConnect') },
       });
-      onShowToast('Lỗi Thực Thi', err.message, 'error');
+      onShowToast(t('admOpsAExt.ug_toastExecErrorTitle'), err.message, 'error');
     } finally {
       setIsExecutingApiTest(false);
     }
@@ -618,11 +635,15 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                 <Rocket className="w-5 h-5 text-amber-400 animate-bounce" style={{ animationDuration: '3s' }} />
               </span>
               <h2 className="text-lg sm:text-xl font-display font-extrabold text-white tracking-tight">
-                Quản Lý Game Chuẩn Bị Ra Mắt & Cổng API Trợ Lý Pine / Muse
+                {t('admOpsAExt.ug_bannerTitle')}
               </h2>
             </div>
             <p className="text-xs sm:text-sm text-slate-300 max-w-3xl">
-              Quản lý 2 danh sách rõ ràng: <strong className="text-cyan-300">Đang Hiển Thị Trên Web</strong> (Top 6 game trưng bày trực tiếp, các game còn lại hiện khi ấn xem thêm) và <strong className="text-amber-300">Hàng Chờ Duyệt</strong> (duyệt xong mới lên web). Cấp quyền toàn diện cho Trợ lý Pine & Muse Bot qua API.
+              {t('admOpsAExt.ug_bannerDescPrefix')}{' '}
+              <strong className="text-cyan-300">{t('admOpsAExt.ug_bannerDescLive')}</strong>{' '}
+              {t('admOpsAExt.ug_bannerDescMid')}{' '}
+              <strong className="text-amber-300">{t('admOpsAExt.ug_bannerDescPending')}</strong>{' '}
+              {t('admOpsAExt.ug_bannerDescSuffix')}
             </p>
           </div>
 
@@ -633,7 +654,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
               className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-indigo-600/20 active:scale-95 transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>Thêm Game Mới</span>
+              <span>{t('admOpsAExt.ug_btnAddGame')}</span>
             </button>
 
             <button
@@ -646,7 +667,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
               }`}
             >
               <Bot className="w-4 h-4 text-purple-400" />
-              <span>📡 Cổng API Trợ Lý Pine & Muse</span>
+              <span>{t('admOpsAExt.ug_btnApiGateway')}</span>
             </button>
 
             <button
@@ -654,20 +675,20 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
               onClick={handleSyncServerD1}
               disabled={isSyncingServer}
               className="px-3.5 py-2 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 border border-cyan-500/40 text-cyan-300 font-bold text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50"
-              title="Đồng bộ 2 chiều tức thì với cơ sở dữ liệu Cloudflare D1"
+              title={t('admOpsAExt.ug_btnSyncD1Title')}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSyncingServer ? 'animate-spin text-cyan-400' : 'text-cyan-400'}`} />
-              <span>{isSyncingServer ? 'Đang đồng bộ...' : '⚡ Đồng Bộ Server D1'}</span>
+              <span>{isSyncingServer ? t('admOpsAExt.common_syncing') : t('admOpsAExt.ug_btnSyncD1')}</span>
             </button>
 
             <button
               type="button"
               onClick={() => {
                 loadData();
-                onShowToast('Đã làm mới', 'Dữ liệu game sắp ra mắt đã được đồng bộ.', 'info');
+                onShowToast(t('admOpsAExt.common_refreshedTitle'), t('admOpsAExt.ug_toastRefreshedDesc'), 'info');
               }}
               className="p-2 rounded-xl bg-card hover:bg-card-hover border border-border text-slate-300 transition-all cursor-pointer"
-              title="Làm mới danh sách"
+              title={t('admOpsAExt.common_refreshList')}
             >
               <RefreshCw className="w-4 h-4" />
             </button>
@@ -684,12 +705,12 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
           }`}
         >
           <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-xs font-medium">Hiện Trên Web Khách</span>
+            <span className="text-xs font-medium">{t('admOpsAExt.ug_statLiveTitle')}</span>
             <Globe className="w-4 h-4 text-cyan-400" />
           </div>
           <div className="text-2xl font-bold font-display text-cyan-400">{liveGamesRaw.length}</div>
           <div className="text-[11px] text-slate-400 mt-1">
-            Top 6 trưng bày • {Math.max(0, liveGamesRaw.length - 6)} ở mục Xem Thêm
+            {t('admOpsAExt.ug_statLiveSub', { moreCount: Math.max(0, liveGamesRaw.length - 6) })}
           </div>
         </div>
 
@@ -700,20 +721,20 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
           }`}
         >
           <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-xs font-medium">Hàng Chờ Duyệt</span>
+            <span className="text-xs font-medium">{t('admOpsAExt.ug_statPendingTitle')}</span>
             <Clock className={`w-4 h-4 text-amber-400 ${pendingGamesRaw.length > 0 ? 'animate-pulse' : ''}`} />
           </div>
           <div className="text-2xl font-bold font-display text-amber-400">{pendingGamesRaw.length}</div>
-          <div className="text-[11px] text-slate-400 mt-1">Chờ Pine / Admin duyệt lên web</div>
+          <div className="text-[11px] text-slate-400 mt-1">{t('admOpsAExt.ug_statPendingSub')}</div>
         </div>
 
         <div className="p-4 rounded-2xl bg-card border border-border shadow-sm">
           <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-xs font-medium">Giftcode Tân Thủ Dự Kiến</span>
+            <span className="text-xs font-medium">{t('admOpsAExt.ug_statCodesTitle')}</span>
             <Gift className="w-4 h-4 text-emerald-400" />
           </div>
           <div className="text-2xl font-bold font-display text-emerald-400">{totalExpectedCodes}</div>
-          <div className="text-[11px] text-slate-400 mt-1">Sẵn sàng mở khóa giờ G</div>
+          <div className="text-[11px] text-slate-400 mt-1">{t('admOpsAExt.ug_statCodesSub')}</div>
         </div>
 
         <div
@@ -723,12 +744,12 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
           }`}
         >
           <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-xs font-medium">Cổng API Trợ Lý Pine & Muse</span>
+            <span className="text-xs font-medium">{t('admOpsAExt.ug_statApiTitle')}</span>
             <ShieldCheck className="w-4 h-4 text-purple-400" />
           </div>
           <div className="text-sm font-bold font-mono text-emerald-400 mt-1 flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-            <span>Đang Hoạt Động</span>
+            <span>{t('admOpsAExt.common_active')}</span>
           </div>
           <div className="text-[11px] text-slate-400 mt-1 truncate">POST /api/crawler/ingest-upcoming-games</div>
         </div>
@@ -737,7 +758,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
       {/* Main 2 Lists Tab Switcher */}
       <div className="flex items-center justify-between gap-3 border-b border-border/80 pb-2">
         <div className="flex items-center gap-2">
-          {/* Tab 1: Hiện Trên Web */}
+          {/* Tab 1 */}
           <button
             type="button"
             onClick={() => setActiveListTab('LIVE')}
@@ -748,13 +769,13 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
             }`}
           >
             <Globe className="w-4 h-4 text-cyan-300" />
-            <span>🌐 Đang Hiển Thị Trên Web</span>
+            <span>{t('admOpsAExt.ug_tabLive')}</span>
             <span className="px-2 py-0.5 rounded-full text-xs bg-slate-900/60 text-cyan-200 border border-cyan-400/30">
               {liveGamesRaw.length}
             </span>
           </button>
 
-          {/* Tab 2: Hàng Chờ Duyệt */}
+          {/* Tab 2 */}
           <button
             type="button"
             onClick={() => setActiveListTab('PENDING')}
@@ -765,7 +786,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
             }`}
           >
             <Clock className="w-4 h-4 text-amber-300" />
-            <span>⏳ Hàng Chờ Duyệt</span>
+            <span>{t('admOpsAExt.ug_tabPending')}</span>
             <span
               className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                 pendingGamesRaw.length > 0
@@ -777,7 +798,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
             </span>
           </button>
 
-          {/* Tab 3: API & Webhook */}
+          {/* Tab 3 */}
           <button
             type="button"
             onClick={() => setActiveListTab('API')}
@@ -788,7 +809,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
             }`}
           >
             <Bot className="w-4 h-4 text-purple-300" />
-            <span>📡 Cổng API & Webhook</span>
+            <span>{t('admOpsAExt.ug_tabApi')}</span>
           </button>
         </div>
 
@@ -800,13 +821,13 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
             className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer"
           >
             <CheckCircle2 className="w-4 h-4" />
-            <span>Duyệt Tất Cả ({pendingGamesRaw.length}) Lên Web</span>
+            <span>{t('admOpsAExt.ug_btnApproveAllCount', { count: pendingGamesRaw.length })}</span>
           </button>
         )}
       </div>
 
       {/* ============================================================== */}
-      {/* TAB 1: DANH SÁCH GAME ĐANG HIỂN THỊ TRÊN WEB KHÁCH             */}
+      {/* TAB 1: LIVE GAMES                                              */}
       {/* ============================================================== */}
       {activeListTab === 'LIVE' && (
         <div className="space-y-4">
@@ -818,9 +839,9 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
               </div>
               <div className="text-xs text-slate-300">
                 <span className="font-bold text-white text-sm block mb-0.5">
-                  Quy Tắc Trưng Bày Web Khách:
+                  {t('admOpsAExt.ug_liveRulesTitle')}
                 </span>
-                Mặc định <span className="text-amber-300 font-bold">6 tựa game đầu tiên (Top 1 - 6)</span> do Admin chỉnh sẽ hiển thị trực tiếp ngay trên Banner trang chủ Web Khách. Các tựa game từ vị trí thứ 7 trở đi sẽ xuất hiện cùng danh sách 6 game này khi khách bấm <span className="text-cyan-300 font-bold">"Xem tất cả"</span>. Sử dụng nút <span className="text-cyan-300 font-bold">▲ / ▼</span>, <span className="text-amber-400 font-bold">"Ghim Top 1"</span> hoặc cài đặt khoảng dao động & tăng trưởng theo thời gian.
+                {t('admOpsAExt.ug_liveRulesDesc')}
               </div>
             </div>
 
@@ -828,10 +849,10 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
               type="button"
               onClick={handleBulkRandomize}
               className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-amber-600/20 active:scale-95 transition-all cursor-pointer shrink-0"
-              title="Sinh ngẫu nhiên thứ tự hiển thị và người canh cho tất cả game theo khoảng cài đặt"
+              title={t('admOpsAExt.ug_btnBulkRandomizeTitle')}
             >
               <Dices className="w-4 h-4" />
-              <span>🎲 Sinh Random Hàng Loạt</span>
+              <span>{t('admOpsAExt.ug_btnBulkRandomize')}</span>
             </button>
           </div>
 
@@ -843,7 +864,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm theo tên game, slug, nhà phát hành, mã code..."
+                placeholder={t('admOpsAExt.ug_searchPlaceholder')}
                 className="w-full bg-slate-900 border border-border rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-500"
               />
             </div>
@@ -856,7 +877,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                   liveSubFilter === 'ALL' ? 'bg-cyan-600 text-white font-bold' : 'text-slate-400 hover:text-white'
                 }`}
               >
-                Tất Cả ({liveGamesRaw.length})
+                {t('admOpsAExt.ug_filterAllCount', { count: liveGamesRaw.length })}
               </button>
               <button
                 type="button"
@@ -866,7 +887,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                 }`}
               >
                 <Star className="w-3 h-3" />
-                <span>Top 6 Trưng Bày Web ({Math.min(6, liveGamesRaw.length)})</span>
+                <span>{t('admOpsAExt.ug_filterTop6Count', { count: Math.min(6, liveGamesRaw.length) })}</span>
               </button>
               <button
                 type="button"
@@ -875,7 +896,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                   liveSubFilter === 'UPCOMING' ? 'bg-cyan-600 text-white font-bold' : 'text-slate-400 hover:text-white'
                 }`}
               >
-                Sắp Ra Mắt ({liveGamesRaw.filter((g) => g.status !== 'LAUNCHED').length})
+                {t('admOpsAExt.ug_filterUpcomingCount', { count: liveGamesRaw.filter((g) => g.status !== 'LAUNCHED').length })}
               </button>
               <button
                 type="button"
@@ -884,7 +905,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                   liveSubFilter === 'LAUNCHED' ? 'bg-cyan-600 text-white font-bold' : 'text-slate-400 hover:text-white'
                 }`}
               >
-                Đã Mở Server ({liveGamesRaw.filter((g) => g.status === 'LAUNCHED').length})
+                {t('admOpsAExt.ug_filterLaunchedCount', { count: liveGamesRaw.filter((g) => g.status === 'LAUNCHED').length })}
               </button>
             </div>
           </div>
@@ -893,9 +914,9 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
           {filteredLiveGames.length === 0 ? (
             <div className="p-12 text-center rounded-2xl bg-card border border-border border-dashed space-y-3">
               <Rocket className="w-10 h-10 text-slate-500 mx-auto" />
-              <div className="text-sm font-bold text-white">Chưa có tựa game nào trong danh sách hiển thị</div>
+              <div className="text-sm font-bold text-white">{t('admOpsAExt.ug_emptyLiveTitle')}</div>
               <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                Bấm vào "Thêm Game Mới" hoặc duyệt các tựa game từ "Hàng Chờ Duyệt" để đưa lên Web Khách.
+                {t('admOpsAExt.ug_emptyLiveDesc')}
               </p>
             </div>
           ) : (
@@ -903,18 +924,18 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
               {filteredLiveGames.map((game) => {
                 const globalIndex = liveGamesRaw.findIndex((x) => x.id === game.id);
                 const isTop6 = globalIndex >= 0 && globalIndex < 6;
-                const countdown = getCountdownDetails(game.releaseDate);
+                const countdown = getCountdownDetails(game.releaseDate, t);
                 const hasDate = Boolean(game.releaseDate);
                 const dateObj = hasDate ? new Date(game.releaseDate as string) : null;
                 const formattedDate = (dateObj && !isNaN(dateObj.getTime()))
-                  ? dateObj.toLocaleString('vi-VN', {
+                  ? dateObj.toLocaleString(localeTag, {
                       hour: '2-digit',
                       minute: '2-digit',
                       day: '2-digit',
                       month: '2-digit',
                       year: 'numeric',
                     })
-                  : (game.releaseDate || 'Chưa rõ ngày');
+                  : (game.releaseDate || t('admOpsAExt.ug_dateUnknown'));
 
                 return (
                   <div
@@ -931,12 +952,12 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                           {isTop6 ? (
                             <span className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-gradient-to-r from-amber-500/20 to-cyan-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1.5 shadow-sm">
                               <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-                              <span>TOP {globalIndex + 1} • TRƯNG BÀY WEB KHÁCH</span>
+                              <span>{t('admOpsAExt.ug_badgeTopShowcase', { rank: globalIndex + 1 })}</span>
                             </span>
                           ) : (
                             <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 flex items-center gap-1.5">
                               <Layers className="w-3.5 h-3.5 text-indigo-400" />
-                              <span>VỊ TRÍ {globalIndex + 1} • XEM THÊM (MODAL)</span>
+                              <span>{t('admOpsAExt.ug_badgePosModal', { rank: globalIndex + 1 })}</span>
                             </span>
                           )}
                         </div>
@@ -952,7 +973,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                                 ? 'opacity-30 border-transparent text-slate-600 cursor-not-allowed'
                                 : 'border-border bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white cursor-pointer'
                             }`}
-                            title="Di chuyển lên trên 1 nấc"
+                            title={t('admOpsAExt.ug_btnMoveUpTitle')}
                           >
                             <ArrowUp className="w-3.5 h-3.5" />
                           </button>
@@ -966,7 +987,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                                 ? 'opacity-30 border-transparent text-slate-600 cursor-not-allowed'
                                 : 'border-border bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white cursor-pointer'
                             }`}
-                            title="Di chuyển xuống dưới 1 nấc"
+                            title={t('admOpsAExt.ug_btnMoveDownTitle')}
                           >
                             <ArrowDown className="w-3.5 h-3.5" />
                           </button>
@@ -976,7 +997,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                               type="button"
                               onClick={() => handlePinTop1(game.id)}
                               className="px-2 py-1 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1"
-                              title="Ghim lên vị trí Top 1 đầu bảng"
+                              title={t('admOpsAExt.ug_btnPinTop1Title')}
                             >
                               <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
                               <span>Top 1</span>
@@ -1010,11 +1031,11 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                               </h4>
                               {game.status === 'LAUNCHED' ? (
                                 <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold">
-                                  Đã Mở Server
+                                  {t('admOpsAExt.ug_statusLaunched')}
                                 </span>
                               ) : (
                                 <span className="px-1.5 py-0.5 rounded text-[10px] bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-semibold">
-                                  Sắp Ra Mắt
+                                  {t('admOpsAExt.ug_statusUpcoming')}
                                 </span>
                               )}
                             </div>
@@ -1036,14 +1057,14 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                         <div className={`text-xs font-bold ${countdown.color}`}>{countdown.text}</div>
                       </div>
 
-                      {/* Cài đặt Thứ tự & Số người canh */}
+                      {/* Order & Subscribers Settings */}
                       <div className="flex items-center justify-between text-[11px] p-2 rounded-xl bg-slate-950/70 border border-border/60">
                         <div className="flex items-center gap-1.5 text-slate-300">
                           <Users className="w-3.5 h-3.5 text-cyan-400" />
-                          <span className="font-semibold text-white">{calculateEffectiveSubscribers(game).toLocaleString('vi-VN')}</span>
-                          <span className="text-[10px] text-slate-400">người canh</span>
+                          <span className="font-semibold text-white">{formatNumber(calculateEffectiveSubscribers(game))}</span>
+                          <span className="text-[10px] text-slate-400">{t('admOpsAExt.ug_watchersUnit')}</span>
                           {game.subscribersGrowthEnabled && (
-                            <span className="text-[10px] text-emerald-400 font-mono font-bold flex items-center gap-0.5 ml-1" title="Tăng trưởng theo giờ">
+                            <span className="text-[10px] text-emerald-400 font-mono font-bold flex items-center gap-0.5 ml-1" title={t('admOpsAExt.ug_hourlyGrowthTitle')}>
                               <TrendingUp className="w-2.5 h-2.5" />
                               +{game.subscribersGrowthRatePerHour || 5}/h
                             </span>
@@ -1051,13 +1072,13 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                         </div>
                         <div className="text-slate-400 font-mono text-[10px] flex items-center gap-1">
                           {game.orderGrowthEnabled ? (
-                            <span className="text-amber-300 font-bold flex items-center gap-1" title="Thứ tự tăng trưởng theo ngày">
+                            <span className="text-amber-300 font-bold flex items-center gap-1" title={t('admOpsAExt.ug_dailyOrderGrowthTitle')}>
                               <TrendingUp className="w-2.5 h-2.5" />
-                              <span>Hiệu dụng: #{calculateEffectiveOrder(game)}</span>
+                              <span>{t('admOpsAExt.ug_effectiveOrderLabel', { order: calculateEffectiveOrder(game) })}</span>
                               <span className="text-[9px] text-slate-400">({(game.orderGrowthRate || 0) > 0 ? `+${game.orderGrowthRate}` : (game.orderGrowthRate || 0)}/d)</span>
                             </span>
                           ) : (
-                            <span className="text-slate-300 font-bold">Thứ tự: #{game.displayOrder || 999}</span>
+                            <span className="text-slate-300 font-bold">{t('admOpsAExt.ug_orderLabel', { order: game.displayOrder || 999 })}</span>
                           )}
                         </div>
                       </div>
@@ -1074,7 +1095,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                         <div className="flex items-center justify-between text-[11px] text-slate-400">
                           <span className="font-medium flex items-center gap-1 text-slate-300">
                             <Gift className="w-3.5 h-3.5 text-accent" />
-                            <span>Code Tân Thủ Dự Kiến ({game.expectedCodes?.length || 0}):</span>
+                            <span>{t('admOpsAExt.ug_expectedStarterCodesCount', { count: game.expectedCodes?.length || 0 })}</span>
                           </span>
                           <div className="flex items-center gap-2">
                             {game.expectedCodes && game.expectedCodes.length > 0 && (
@@ -1082,10 +1103,10 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                                 type="button"
                                 onClick={() => handleClearExpectedCodes(game.id)}
                                 className="text-[10px] text-slate-400 hover:text-rose-400 flex items-center gap-0.5 transition-colors cursor-pointer"
-                                title="Xóa toàn bộ mã code dự kiến của game này"
+                                title={t('admOpsAExt.ug_btnClearCodesTitle')}
                               >
                                 <Trash2 className="w-2.5 h-2.5" />
-                                <span>Xóa mã</span>
+                                <span>{t('admOpsAExt.ug_btnClearCodes')}</span>
                               </button>
                             )}
                             {game.source && (
@@ -1104,7 +1125,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                                 type="button"
                                 onClick={() => handleCopyText(codeStr, `code-${game.id}-${cIdx}`)}
                                 className="px-2 py-0.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-border text-[11px] font-mono text-emerald-400 font-bold flex items-center gap-1 transition-all cursor-pointer active:scale-95"
-                                title="Bấm để chép code"
+                                title={t('admOpsAExt.ug_btnCopyCodeTitle')}
                               >
                                 <span>{codeStr}</span>
                                 {copiedKey === `code-${game.id}-${cIdx}` ? (
@@ -1116,7 +1137,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                             ))}
                           </div>
                         ) : (
-                          <div className="text-[11px] text-slate-500 italic">Chưa có mã code dự kiến nào</div>
+                          <div className="text-[11px] text-slate-500 italic">{t('admOpsAExt.ug_noExpectedCodes')}</div>
                         )}
                       </div>
                     </div>
@@ -1132,7 +1153,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                             className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-[11px] text-cyan-400 hover:text-cyan-300 border border-border flex items-center gap-1 transition-colors"
                           >
                             <Globe className="w-3 h-3" />
-                            <span>Đăng Ký</span>
+                            <span>{t('admOpsAExt.ug_btnPreReg')}</span>
                             <ExternalLink className="w-2.5 h-2.5" />
                           </a>
                         )}
@@ -1141,10 +1162,10 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                           type="button"
                           onClick={() => handleMoveToPending(game.id)}
                           className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-amber-950/40 text-[11px] text-amber-300 hover:text-amber-200 border border-border hover:border-amber-500/40 flex items-center gap-1 transition-colors cursor-pointer"
-                          title="Chuyển game về lại Hàng Chờ Duyệt"
+                          title={t('admOpsAExt.ug_btnMovePendingTitle')}
                         >
                           <PauseCircle className="w-3 h-3 text-amber-400" />
-                          <span>Về Chờ Duyệt</span>
+                          <span>{t('admOpsAExt.ug_btnMovePending')}</span>
                         </button>
                       </div>
 
@@ -1154,10 +1175,10 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                             type="button"
                             onClick={() => handleLaunchGame(game)}
                             className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-[11px] flex items-center gap-1 shadow-sm transition-all cursor-pointer active:scale-95"
-                            title="Đẩy thành Game Chính Thức trên sàn khi mở server"
+                            title={t('admOpsAExt.ug_btnLaunchTitle')}
                           >
                             <Rocket className="w-3 h-3" />
-                            <span>Phát Hành</span>
+                            <span>{t('admOpsAExt.ug_btnLaunch')}</span>
                           </button>
                         )}
 
@@ -1165,7 +1186,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                           type="button"
                           onClick={() => handleOpenEditModal(game)}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-                          title="Sửa thông tin"
+                          title={t('admOpsAExt.common_editInfo')}
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
@@ -1177,7 +1198,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                             setIsDeleteOpen(true);
                           }}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/30 transition-colors cursor-pointer"
-                          title="Xóa game sắp ra mắt"
+                          title={t('admOpsAExt.ug_btnDeleteUpcomingTitle')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1192,7 +1213,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
       )}
 
       {/* ============================================================== */}
-      {/* TAB 2: HÀNG CHỜ DUYỆT (CHỜ PINE / ADMIN DUYỆT)                 */}
+      {/* TAB 2: PENDING APPROVAL QUEUE                                  */}
       {/* ============================================================== */}
       {activeListTab === 'PENDING' && (
         <div className="space-y-4">
@@ -1204,9 +1225,9 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
               </div>
               <div className="text-xs text-slate-300">
                 <span className="font-bold text-white text-sm block mb-0.5">
-                  Hàng Chờ Duyệt (Chưa Hiển Thị Trên Web Khách):
+                  {t('admOpsAExt.ug_pendingInfoTitle')}
                 </span>
-                Danh sách các tựa game do <strong className="text-amber-300">Trợ lý Pine</strong>, <strong className="text-purple-300">Muse Bot</strong> hoặc Admin nạp vào nhưng chưa được duyệt. Các game này <strong className="text-rose-400">hoàn toàn chưa xuất hiện trên web khách</strong>. Bấm <span className="text-emerald-300 font-bold">"Duyệt Đưa Lên Web"</span> để xuất bản ra sàn.
+                {t('admOpsAExt.ug_pendingInfoDesc')}
               </div>
             </div>
 
@@ -1217,7 +1238,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                 className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer whitespace-nowrap self-end md:self-auto shrink-0"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Duyệt Toàn Bộ ({pendingGamesRaw.length}) Game</span>
+                <span>{t('admOpsAExt.ug_btnApproveAllGames', { count: pendingGamesRaw.length })}</span>
               </button>
             )}
           </div>
@@ -1226,26 +1247,26 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
           {filteredPendingGames.length === 0 ? (
             <div className="p-12 text-center rounded-2xl bg-card border border-border border-dashed space-y-3">
               <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
-              <div className="text-sm font-bold text-white">Hàng chờ duyệt đang trống!</div>
+              <div className="text-sm font-bold text-white">{t('admOpsAExt.ug_emptyPendingTitle')}</div>
               <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                Tất cả các tựa game sắp ra mắt đã được duyệt lên web. Khi Trợ lý Pine hoặc Muse Bot quét và nạp game mới, chúng sẽ xuất hiện tại đây để chờ bạn duyệt.
+                {t('admOpsAExt.ug_emptyPendingDesc')}
               </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {filteredPendingGames.map((game) => {
-                const countdown = getCountdownDetails(game.releaseDate);
+                const countdown = getCountdownDetails(game.releaseDate, t);
                 const hasDate = Boolean(game.releaseDate);
                 const dateObj = hasDate ? new Date(game.releaseDate as string) : null;
                 const formattedDate = (dateObj && !isNaN(dateObj.getTime()))
-                  ? dateObj.toLocaleString('vi-VN', {
+                  ? dateObj.toLocaleString(localeTag, {
                       hour: '2-digit',
                       minute: '2-digit',
                       day: '2-digit',
                       month: '2-digit',
                       year: 'numeric',
                     })
-                  : (game.releaseDate || 'Chưa rõ ngày');
+                  : (game.releaseDate || t('admOpsAExt.ug_dateUnknown'));
 
                 return (
                   <div
@@ -1256,11 +1277,12 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                       <div className="flex items-center justify-between gap-2 pb-2 border-b border-border/50">
                         <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5 text-amber-400" />
-                          <span>⏳ ĐANG CHỜ DUYỆT</span>
+                          <span>{t('admOpsAExt.ug_badgePendingApproval')}</span>
                         </span>
 
                         <span className="text-[10px] text-slate-400 font-mono">
-                          Nguồn: <span className="text-purple-300 font-semibold">{game.source || 'Trợ lý Pine'}</span>
+                          {t('admOpsAExt.ug_sourcePrefix')}{' '}
+                          <span className="text-purple-300 font-semibold">{game.source || t('admOpsAExt.ug_pineAssistant')}</span>
                         </span>
                       </div>
 
@@ -1288,16 +1310,16 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                                 {game.name}
                               </h4>
                               {game.icon_verified ? (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1" title={game.icon_source || 'Store chính thức'}>
-                                  ✓ Logo Đã Xác Minh
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1" title={game.icon_source || t('admOpsAExt.ug_officialStore')}>
+                                  {t('admOpsAExt.ug_logoVerified')}
                                 </span>
                               ) : (game.iconUrl || (game as any).icon_url) ? (
                                 <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                                  Chờ Xác Minh Logo
+                                  {t('admOpsAExt.ug_logoPendingVerify')}
                                 </span>
                               ) : (
                                 <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                                  Chưa Có Logo
+                                  {t('admOpsAExt.ug_logoMissing')}
                                 </span>
                               )}
                             </div>
@@ -1323,15 +1345,15 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                       {game.expectedCodes && game.expectedCodes.length > 0 && (
                         <div className="space-y-1">
                           <div className="flex items-center justify-between text-[11px] text-slate-400 font-medium">
-                            <span>Giftcode dự kiến ({game.expectedCodes.length}):</span>
+                            <span>{t('admOpsAExt.ug_expectedGiftcodesCount', { count: game.expectedCodes.length })}</span>
                             <button
                               type="button"
                               onClick={() => handleClearExpectedCodes(game.id)}
                               className="text-[10px] text-slate-400 hover:text-rose-400 flex items-center gap-0.5 transition-colors cursor-pointer"
-                              title="Xóa toàn bộ mã code dự kiến của game này"
+                              title={t('admOpsAExt.ug_btnClearCodesTitle')}
                             >
                               <Trash2 className="w-2.5 h-2.5" />
-                              <span>Xóa mã</span>
+                              <span>{t('admOpsAExt.ug_btnClearCodes')}</span>
                             </button>
                           </div>
                           <div className="flex flex-wrap gap-1">
@@ -1355,20 +1377,20 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                           type="button"
                           onClick={() => handleApproveGame(game.id, false)}
                           className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center gap-1 shadow-sm transition-all cursor-pointer active:scale-95"
-                          title="Duyệt đưa lên Web Khách"
+                          title={t('admOpsAExt.ug_btnApproveWebTitle')}
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Duyệt Lên Web</span>
+                          <span>{t('admOpsAExt.ug_btnApproveWeb')}</span>
                         </button>
 
                         <button
                           type="button"
                           onClick={() => handleApproveGame(game.id, true)}
                           className="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-bold text-xs flex items-center gap-1 transition-all cursor-pointer active:scale-95"
-                          title="Duyệt và ghim luôn lên vị trí Top đầu"
+                          title={t('admOpsAExt.ug_btnApprovePinTopTitle')}
                         >
                           <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
-                          <span>Duyệt & Ghim Top 6</span>
+                          <span>{t('admOpsAExt.ug_btnApprovePinTop6')}</span>
                         </button>
                       </div>
 
@@ -1377,7 +1399,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                           type="button"
                           onClick={() => handleOpenEditModal(game)}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-                          title="Sửa thông tin trước khi duyệt"
+                          title={t('admOpsAExt.ug_btnEditBeforeApproveTitle')}
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
@@ -1389,7 +1411,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                             setIsDeleteOpen(true);
                           }}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/30 transition-colors cursor-pointer"
-                          title="Từ chối / Xóa game khỏi hàng chờ"
+                          title={t('admOpsAExt.ug_btnRejectPendingTitle')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1404,7 +1426,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
       )}
 
       {/* ============================================================== */}
-      {/* TAB 3: CỔNG API TRỢ LÝ PINE & MUSE BOT                          */}
+      {/* TAB 3: API GATEWAY FOR PINE ASSISTANT & MUSE BOT               */}
       {/* ============================================================== */}
       {activeListTab === 'API' && (
         <div className="space-y-6">
@@ -1417,10 +1439,10 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                 </div>
                 <div>
                   <h3 className="text-sm sm:text-base font-bold text-white">
-                    Thông Tin Cấp Quyền Cho Trợ Lý Pine & Muse Bot
+                    {t('admOpsAExt.ug_apiCredsTitle')}
                   </h3>
                   <p className="text-xs text-slate-400">
-                    Sử dụng API Key này để trợ lý Pine hoặc Muse Bot tự động nạp lịch mở server, duyệt game hoặc sắp xếp thứ tự 24/7.
+                    {t('admOpsAExt.ug_apiCredsDesc')}
                   </p>
                 </div>
               </div>
@@ -1429,16 +1451,16 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                 type="button"
                 onClick={() => setShowApiKey(!showApiKey)}
                 className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer border border-border shrink-0"
-                title={showApiKey ? 'Ẩn API Key (che giấu)' : 'Hiện API Key'}
+                title={showApiKey ? t('admOpsAExt.common_hideApiKeyTitle') : t('admOpsAExt.common_showApiKeyTitle')}
               >
                 {showApiKey ? <EyeOff className="w-3.5 h-3.5 text-amber-400" /> : <Eye className="w-3.5 h-3.5 text-slate-400" />}
-                <span>{showApiKey ? 'Ẩn Khóa API' : 'Hiện Khóa API'}</span>
+                <span>{showApiKey ? t('admOpsAExt.common_hideApiKey') : t('admOpsAExt.common_showApiKey')}</span>
               </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300">Endpoint Nhận Dữ Liệu (POST & GET)</label>
+                <label className="text-xs font-semibold text-slate-300">{t('admOpsAExt.ug_apiEndpointLabel')}</label>
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
@@ -1450,7 +1472,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                     type="button"
                     onClick={() => handleCopyText(apiEndpointUrl, 'endpoint')}
                     className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-border text-slate-300 hover:text-white transition-all cursor-pointer"
-                    title="Sao chép URL"
+                    title={t('admOpsAExt.common_copyUrl')}
                   >
                     {copiedKey === 'endpoint' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                   </button>
@@ -1459,22 +1481,22 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-300 flex items-center justify-between">
-                  <span>API Key Xác Thực (Hệ Thống / Trợ Lý Pine)</span>
-                  <span className="text-[10px] text-emerald-400 font-mono">Dùng chung cho Crawler & Upcoming</span>
+                  <span>{t('admOpsAExt.ug_apiKeyLabel')}</span>
+                  <span className="text-[10px] text-emerald-400 font-mono">{t('admOpsAExt.ug_apiKeySharedHint')}</span>
                 </label>
                 <div className="flex items-center gap-2">
                   <div className="relative flex-1 flex items-center">
                     <input
                       type={showApiKey ? 'text' : 'password'}
                       readOnly
-                      value={crawlerConfig.apiKey || 'CHƯA_CẤU_HÌNH'}
+                      value={crawlerConfig.apiKey || t('admOpsAExt.ug_notConfigured')}
                       className="w-full bg-slate-900 border border-border rounded-xl px-3 py-2 pr-10 text-xs font-mono text-emerald-400 select-all font-semibold tracking-wider"
                     />
                     <button
                       type="button"
                       onClick={() => setShowApiKey(!showApiKey)}
                       className="absolute right-2 p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors cursor-pointer"
-                      title={showApiKey ? 'Ẩn API Key (che giấu)' : 'Hiện API Key'}
+                      title={showApiKey ? t('admOpsAExt.common_hideApiKeyTitle') : t('admOpsAExt.common_showApiKeyTitle')}
                     >
                       {showApiKey ? <EyeOff className="w-4 h-4 text-amber-400" /> : <Eye className="w-4 h-4 text-slate-400" />}
                     </button>
@@ -1483,7 +1505,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                     type="button"
                     onClick={() => handleCopyText(crawlerConfig.apiKey || '', 'key')}
                     className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-border text-slate-300 hover:text-white transition-all cursor-pointer shrink-0"
-                    title="Sao chép API Key"
+                    title={t('admOpsAExt.common_copyApiKey')}
                   >
                     {copiedKey === 'key' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                   </button>
@@ -1496,51 +1518,51 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
               <div className="font-bold text-white flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
                   <Terminal className="w-4 h-4 text-purple-400" />
-                  <span>Các Action API Hỗ Trợ Toàn Diện Cho Trợ Lý Pine & Muse Bot:</span>
+                  <span>{t('admOpsAExt.ug_apiActionsTitle')}</span>
                 </div>
-                <span className="text-[11px] text-emerald-400 font-mono font-medium">✨ Tự động bảo toàn dữ liệu chuẩn (Anti-Defaulting)</span>
+                <span className="text-[11px] text-emerald-400 font-mono font-medium">{t('admOpsAExt.ug_apiAntiDefaultBadge')}</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-[11px]">
                 <div className="p-2.5 rounded-lg bg-card border border-border">
                   <div className="font-bold text-cyan-400 font-mono">action: "ingest"</div>
                   <div className="text-slate-400 mt-1">
-                    Thêm hoặc cập nhật game an toàn. <strong>Không bao giờ tự đè mất ngày giờ hoặc thể loại cũ khi gửi thiếu trường</strong>. Gửi kèm <code className="text-cyan-300">"status": "UPCOMING"</code> hoặc <code className="text-cyan-300">"directPublish": true</code> để xuất bản ngay ra Web Khách.
+                    {t('admOpsAExt.ug_apiActionIngestDesc')}
                   </div>
                 </div>
                 <div className="p-2.5 rounded-lg bg-card border border-border">
                   <div className="font-bold text-emerald-400 font-mono">action: "set_status"</div>
                   <div className="text-slate-400 mt-1">
-                    Đổi trạng thái game theo <code className="text-emerald-300">name</code>, <code className="text-emerald-300">slug</code> hoặc <code className="text-emerald-300">id</code> sang <code className="text-emerald-300">'UPCOMING'</code> (lên Web) hoặc <code className="text-amber-300">'PENDING'</code> (về hàng chờ).
+                    {t('admOpsAExt.ug_apiActionSetStatusDesc')}
                   </div>
                 </div>
                 <div className="p-2.5 rounded-lg bg-card border border-border">
                   <div className="font-bold text-rose-400 font-mono">action: "clear_expected_codes"</div>
                   <div className="text-slate-400 mt-1">
-                    Xóa sạch toàn bộ giftcode dự kiến rác / đoán sai bằng danh sách rỗng hoặc gọi action xóa theo tên game / slug / id.
+                    {t('admOpsAExt.ug_apiActionClearCodesDesc')}
                   </div>
                 </div>
                 <div className="p-2.5 rounded-lg bg-card border border-border">
                   <div className="font-bold text-blue-400 font-mono">action: "update_icon"</div>
                   <div className="text-slate-400 mt-1">
-                    Nạp và cập nhật icon chính xác cho game qua <code className="text-blue-300">iconUrl</code>, <code className="text-blue-300">icon</code> hoặc <code className="text-blue-300">gameIcon</code> theo <code className="text-blue-300">name</code> / <code className="text-blue-300">slug</code>.
+                    {t('admOpsAExt.ug_apiActionUpdateIconDesc')}
                   </div>
                 </div>
                 <div className="p-2.5 rounded-lg bg-card border border-border">
                   <div className="font-bold text-teal-400 font-mono">action: "approve"</div>
                   <div className="text-slate-400 mt-1">
-                    Duyệt game từ hàng chờ đưa lên Web Khách theo <code className="text-teal-300">id</code>, <code className="text-teal-300">slug</code> hoặc <code className="text-teal-300">name</code> (có cờ <code className="text-amber-300">pinToTop: true</code>).
+                    {t('admOpsAExt.ug_apiActionApproveDesc')}
                   </div>
                 </div>
                 <div className="p-2.5 rounded-lg bg-card border border-border">
                   <div className="font-bold text-amber-400 font-mono">action: "reorder"</div>
                   <div className="text-slate-400 mt-1">
-                    Sắp xếp thứ tự các game trên Web Khách theo mảng <code className="text-amber-300">orderedIds</code> (Top 6 game đầu tiên sẽ trưng bày trên banner).
+                    {t('admOpsAExt.ug_apiActionReorderDesc')}
                   </div>
                 </div>
                 <div className="p-2.5 rounded-lg bg-card border border-border">
                   <div className="font-bold text-purple-400 font-mono">action: "delete" / "reject"</div>
                   <div className="text-slate-400 mt-1">
-                    Xóa hoàn toàn game khỏi danh sách hoặc từ chối bản ghi trong hàng chờ duyệt.
+                    {t('admOpsAExt.ug_apiActionDeleteDesc')}
                   </div>
                 </div>
               </div>
@@ -1554,7 +1576,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-bold text-white flex items-center gap-1.5">
                   <Play className="w-4 h-4 text-emerald-400" />
-                  <span>Thực Thi Test API Trực Tiếp</span>
+                  <span>{t('admOpsAExt.ug_testConsoleTitle')}</span>
                 </span>
 
                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -1565,16 +1587,16 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                       if (val === 'ingest_safe') {
                         setTestPayloadJson(JSON.stringify({
                           apiKey: rawKey,
-                          botName: 'Trợ lý Pine',
+                          botName: t('admOpsAExt.ug_pineAssistant'),
                           action: 'ingest',
                           directPublish: true,
                           games: [
                             {
-                              name: 'Hiệp Khách Hành',
+                              name: 'Hiep Khach Hanh',
                               slug: 'hiep-khach-hanh',
                               publisher: 'VTC Mobile',
                               releaseDate: '2026-11-01T10:00:00+07:00',
-                              category: 'Kiếm Hiệp Kim Dung',
+                              category: t('admOpsAExt.ug_sampleCategoryWuxia'),
                               platform: 'Android, iOS',
                               status: 'UPCOMING',
                               expectedCodes: ['HIEPKHACHHANH', 'HKHVTC']
@@ -1584,32 +1606,32 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                       } else if (val === 'set_status_upcoming') {
                         setTestPayloadJson(JSON.stringify({
                           apiKey: rawKey,
-                          botName: 'Trợ lý Pine',
+                          botName: t('admOpsAExt.ug_pineAssistant'),
                           action: 'set_status',
-                          name: 'Hiệp Khách Hành',
+                          name: 'Hiep Khach Hanh',
                           status: 'UPCOMING',
                           pinToTop: true
                         }, null, 2));
                       } else if (val === 'clear_codes') {
                         setTestPayloadJson(JSON.stringify({
                           apiKey: rawKey,
-                          botName: 'Trợ lý Pine',
+                          botName: t('admOpsAExt.ug_pineAssistant'),
                           action: 'clear_expected_codes',
                           name: 'Monster Hunter Outlanders'
                         }, null, 2));
                       } else if (val === 'reorder') {
                         setTestPayloadJson(JSON.stringify({
                           apiKey: rawKey,
-                          botName: 'Trợ lý Pine',
+                          botName: t('admOpsAExt.ug_pineAssistant'),
                           action: 'reorder',
                           orderedIds: ['ug_strinova_vn', 'ug_tien_gioi', 'ug_hiep_khach_hanh', 'ug_monster_hunter_outlanders']
                         }, null, 2));
                       } else if (val === 'update_icon') {
                         setTestPayloadJson(JSON.stringify({
                           apiKey: rawKey,
-                          botName: 'Trợ lý Pine',
+                          botName: t('admOpsAExt.ug_pineAssistant'),
                           action: 'update_icon',
-                          name: 'Hiệp Khách Hành',
+                          name: 'Hiep Khach Hanh',
                           iconUrl: '/game_icons/hiep-khach-hanh.webp'
                         }, null, 2));
                       }
@@ -1617,11 +1639,11 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                     className="bg-slate-900 border border-border rounded-lg px-2 py-1 text-[11px] text-slate-300 focus:outline-none"
                     defaultValue="ingest_safe"
                   >
-                    <option value="ingest_safe">Mẫu 1: Ingest Game (Xuất Bản Trực Tiếp)</option>
-                    <option value="set_status_upcoming">Mẫu 2: Set Status (Duyệt Lên Web)</option>
-                    <option value="clear_codes">Mẫu 3: Clear Codes (Xóa Mã Code Rác)</option>
-                    <option value="reorder">Mẫu 4: Reorder (Sắp Xếp Top 6 Banner)</option>
-                    <option value="update_icon">Mẫu 5: Update Icon (Cập Nhật Logo Chuẩn)</option>
+                    <option value="ingest_safe">{t('admOpsAExt.ug_sampleOpt1')}</option>
+                    <option value="set_status_upcoming">{t('admOpsAExt.ug_sampleOpt2')}</option>
+                    <option value="clear_codes">{t('admOpsAExt.ug_sampleOpt3')}</option>
+                    <option value="reorder">{t('admOpsAExt.ug_sampleOpt4')}</option>
+                    <option value="update_icon">{t('admOpsAExt.ug_sampleOpt5')}</option>
                   </select>
 
                   <button
@@ -1635,7 +1657,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                     ) : (
                       <Send className="w-3.5 h-3.5" />
                     )}
-                    <span>Gửi Test</span>
+                    <span>{t('admOpsAExt.ug_btnSendTest')}</span>
                   </button>
                 </div>
               </div>
@@ -1650,7 +1672,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
               {apiTestResponse && (
                 <div className="p-3 rounded-xl bg-slate-950 border border-border space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-300">Kết quả phản hồi:</span>
+                    <span className="font-bold text-slate-300">{t('admOpsAExt.ug_responseResultLabel')}</span>
                     <span
                       className={`font-mono font-bold ${
                         apiTestResponse.ok ? 'text-emerald-400' : 'text-rose-400'
@@ -1671,7 +1693,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-white flex items-center gap-1.5">
                   <Code2 className="w-4 h-4 text-cyan-400" />
-                  <span>Mẫu Mã Nguồn Tích Hợp (Trợ Lý Pine)</span>
+                  <span>{t('admOpsAExt.ug_codeSnippetsTitle')}</span>
                 </span>
                 <div className="flex items-center gap-1 bg-slate-900 p-0.5 rounded-lg border border-border text-xs">
                   <button
@@ -1715,57 +1737,57 @@ headers = {
     "X-API-Key": "${displayedApiKey}"
 }
 
-# 1. Nạp game mới xuất bản thẳng lên Web Khách (hoặc cập nhật an toàn không đè dữ liệu cũ):
+# ${t('admOpsAExt.ug_snippetCommentIngest')}
 payload = {
-    "botName": "Trợ lý Pine",
+    "botName": "${t('admOpsAExt.ug_pineAssistant')}",
     "action": "ingest",
-    "directPublish": True,  # True để lên Web ngay, False để vào Hàng Chờ Duyệt
+    "directPublish": True,  # ${t('admOpsAExt.ug_snippetCommentDirectPublish')}
     "games": [
         {
-            "name": "Hiệp Khách Hành",
+            "name": "Hiep Khach Hanh",
             "slug": "hiep-khach-hanh",
             "publisher": "VTC Mobile",
             "releaseDate": "2026-11-01T10:00:00+07:00",
-            "category": "Kiếm Hiệp Kim Dung",
+            "category": "${t('admOpsAExt.ug_sampleCategoryWuxia')}",
             "platform": "Android, iOS",
             "status": "UPCOMING",
-            "expectedCodes": []  # Gửi mảng rỗng để xóa sạch mã dự đoán cũ
+            "expectedCodes": []  # ${t('admOpsAExt.ug_snippetCommentEmptyCodes')}
         }
     ]
 }
 
-# 2. Hoặc Đổi trạng thái game sang UPCOMING / PENDING theo Tên hoặc Slug:
-# payload = {"action": "set_status", "name": "Hiệp Khách Hành", "status": "UPCOMING", "pinToTop": True}
+# ${t('admOpsAExt.ug_snippetCommentSetStatus')}
+# payload = {"action": "set_status", "name": "Hiep Khach Hanh", "status": "UPCOMING", "pinToTop": True}
 
-# 3. Hoặc Xóa sạch mã code dự kiến:
+# ${t('admOpsAExt.ug_snippetCommentClearCodes')}
 # payload = {"action": "clear_expected_codes", "name": "Monster Hunter Outlanders"}
 
 response = requests.post(url, json=payload, headers=headers)
 print("Response:", response.status_code, response.json())`}
 
                   {apiSnippetLang === 'curl' &&
-`# 1. Nạp game & xuất bản thẳng lên Web Khách (hoặc xóa sạch mã dự kiến rỗng)
+`# ${t('admOpsAExt.ug_snippetCurlComment1')}
 curl -X POST "${apiEndpointUrl}" \\
   -H "Content-Type: application/json" \\
   -H "X-API-Key: ${displayedApiKey}" \\
   -d '{
-    "botName": "Trợ lý Pine",
+    "botName": "${t('admOpsAExt.ug_pineAssistant')}",
     "action": "ingest",
     "directPublish": true,
     "games": [
       {
-        "name": "Hiệp Khách Hành",
+        "name": "Hiep Khach Hanh",
         "slug": "hiep-khach-hanh",
         "publisher": "VTC Mobile",
         "releaseDate": "2026-11-01T10:00:00+07:00",
-        "category": "Kiếm Hiệp Kim Dung",
+        "category": "${t('admOpsAExt.ug_sampleCategoryWuxia')}",
         "expectedCodes": []
       }
     ]
   }'
 
-# 2. Đổi trạng thái game theo Tên sang UPCOMING
-# curl -X POST "${apiEndpointUrl}" -H "Content-Type: application/json" -H "X-API-Key: ${displayedApiKey}" -d '{"action": "set_status", "name": "Hiệp Khách Hành", "status": "UPCOMING"}'`}
+# ${t('admOpsAExt.ug_snippetCurlComment2')}
+# curl -X POST "${apiEndpointUrl}" -H "Content-Type: application/json" -H "X-API-Key: ${displayedApiKey}" -d '{"action": "set_status", "name": "Hiep Khach Hanh", "status": "UPCOMING"}'`}
 
                   {apiSnippetLang === 'js' &&
 `async function manageUpcomingGame() {
@@ -1776,10 +1798,10 @@ curl -X POST "${apiEndpointUrl}" \\
       "X-API-Key": "${displayedApiKey}"
     },
     body: JSON.stringify({
-      botName: "Trợ lý Pine",
+      botName: "${t('admOpsAExt.ug_pineAssistant')}",
       action: "set_status",
-      name: "Hiệp Khách Hành",
-      status: "UPCOMING", // 'UPCOMING' để duyệt ngay ra Web Khách
+      name: "Hiep Khach Hanh",
+      status: "UPCOMING", // ${t('admOpsAExt.ug_snippetJsCommentStatus')}
       pinToTop: true
     })
   });
@@ -1790,14 +1812,15 @@ curl -X POST "${apiEndpointUrl}" \\
                 <button
                   type="button"
                   onClick={() => {
+                    const botName = t('admOpsAExt.ug_pineAssistant');
                     const snippet =
                       apiSnippetLang === 'python'
-                        ? `import requests\n\nurl = "${apiEndpointUrl}"\nheaders = {"Content-Type": "application/json", "X-API-Key": "${crawlerConfig.apiKey}"}\npayload = {"botName": "Trợ lý Pine", "action": "ingest", "games": [{"name": "Strinova VN", "slug": "strinova-vn", "publisher": "Gzone", "releaseDate": "2026-10-23T10:00:00+07:00", "status": "PENDING", "expectedCodes": ["STRINOVAOB"]}]}\nres = requests.post(url, json=payload, headers=headers)\nprint(res.json())`
-                        : `curl -X POST "${apiEndpointUrl}" -H "Content-Type: application/json" -H "X-API-Key: ${crawlerConfig.apiKey}" -d '{"botName": "Trợ lý Pine", "action": "ingest", "games": [{"name": "Strinova VN", "slug": "strinova-vn", "status": "PENDING"}]}'`;
+                        ? `import requests\n\nurl = "${apiEndpointUrl}"\nheaders = {"Content-Type": "application/json", "X-API-Key": "${crawlerConfig.apiKey}"}\npayload = {"botName": "${botName}", "action": "ingest", "games": [{"name": "Strinova VN", "slug": "strinova-vn", "publisher": "Gzone", "releaseDate": "2026-10-23T10:00:00+07:00", "status": "PENDING", "expectedCodes": ["STRINOVAOB"]}]}\nres = requests.post(url, json=payload, headers=headers)\nprint(res.json())`
+                        : `curl -X POST "${apiEndpointUrl}" -H "Content-Type: application/json" -H "X-API-Key: ${crawlerConfig.apiKey}" -d '{"botName": "${botName}", "action": "ingest", "games": [{"name": "Strinova VN", "slug": "strinova-vn", "status": "PENDING"}]}'`;
                     handleCopyText(snippet, 'snippet');
                   }}
                   className="absolute top-2 right-2 p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-border text-slate-300 transition-all cursor-pointer"
-                  title="Sao chép mã nguồn"
+                  title={t('admOpsAExt.common_copyCode')}
                 >
                   <Copy className="w-3.5 h-3.5" />
                 </button>
@@ -1808,7 +1831,7 @@ curl -X POST "${apiEndpointUrl}" \\
       )}
 
       {/* ============================================================== */}
-      {/* FORM MODAL: THÊM / CHỈNH SỬA GAME CHUẨN BỊ RA MẮT             */}
+      {/* FORM MODAL: ADD / EDIT UPCOMING GAME                           */}
       {/* ============================================================== */}
       <FormModal
         isOpen={isFormOpen}
@@ -1816,55 +1839,56 @@ curl -X POST "${apiEndpointUrl}" \\
           setIsFormOpen(false);
           setEditingGame(null);
         }}
-        title={editingGame?.id ? 'Chỉnh Sửa Game Sắp Ra Mắt' : 'Thêm Game Chuẩn Bị Ra Mắt Mới'}
-        subtitle="Cập nhật lịch mở server, NPH, thứ tự hiển thị và gom giftcode tân thủ dự kiến."
+        title={editingGame?.id ? t('admOpsAExt.ug_modalEditTitle') : t('admOpsAExt.ug_modalAddTitle')}
+        subtitle={t('admOpsAExt.ug_modalSubtitle')}
         maxWidth="2xl"
       >
         <form onSubmit={handleFormSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Tên game */}
+            {/* Game Name */}
             <div className="space-y-1">
               <label className="text-xs font-semibold text-slate-300">
-                Tên Game <span className="text-rose-400">*</span>
+                {t('admOpsAExt.ug_fieldGameName')} <span className="text-rose-400">*</span>
               </label>
               <input
                 type="text"
                 required
                 value={editingGame?.name || ''}
                 onChange={(e) => setEditingGame((prev) => ({ ...prev, name: e.target.value }))}
-                placeholder="Ví dụ: Strinova VN"
+                placeholder={t('admOpsAExt.ug_placeholderGameName')}
                 className="w-full bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
               />
             </div>
 
             {/* Slug */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-300">Slug (Đường dẫn tĩnh)</label>
+              <label className="text-xs font-semibold text-slate-300">{t('admOpsAExt.ug_fieldSlug')}</label>
               <input
                 type="text"
                 value={editingGame?.slug || ''}
                 onChange={(e) => setEditingGame((prev) => ({ ...prev, slug: e.target.value }))}
-                placeholder="Tự động sinh nếu để trống"
+                placeholder={t('admOpsAExt.ug_placeholderSlug')}
                 className="w-full bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-cyan-500"
               />
             </div>
 
-            {/* Nhà phát hành */}
+            {/* Publisher */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-300">Nhà Phát Hành (NPH)</label>
+              <label className="text-xs font-semibold text-slate-300">{t('admOpsAExt.ug_fieldPublisher')}</label>
               <input
                 type="text"
                 value={editingGame?.publisher || ''}
                 onChange={(e) => setEditingGame((prev) => ({ ...prev, publisher: e.target.value }))}
-                placeholder="Ví dụ: VNG, VPlay, SohaGame, Funtap..."
+                placeholder={t('admOpsAExt.ug_placeholderPublisher')}
                 className="w-full bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
               />
             </div>
 
-            {/* Thời gian mở server */}
+            {/* Release Date */}
             <div className="space-y-1">
               <label className="text-xs font-semibold text-slate-300">
-                Ngày Giờ Mở Server <span className="text-slate-400 font-normal">(để trống nếu chưa rõ ngày)</span>
+                {t('admOpsAExt.ug_fieldReleaseDate')}{' '}
+                <span className="text-slate-400 font-normal">{t('admOpsAExt.ug_fieldReleaseDateHint')}</span>
               </label>
               <input
                 type="datetime-local"
@@ -1874,21 +1898,21 @@ curl -X POST "${apiEndpointUrl}" \\
               />
             </div>
 
-            {/* Thể loại */}
+            {/* Category */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-300">Thể Loại Game</label>
+              <label className="text-xs font-semibold text-slate-300">{t('admOpsAExt.ug_fieldCategory')}</label>
               <input
                 type="text"
                 value={editingGame?.category || ''}
                 onChange={(e) => setEditingGame((prev) => ({ ...prev, category: e.target.value }))}
-                placeholder="Nhập Vai, Bắn Súng, Tiên Hiệp, Chiến Thuật..."
+                placeholder={t('admOpsAExt.ug_placeholderCategory')}
                 className="w-full bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
               />
             </div>
 
-            {/* Nền tảng */}
+            {/* Platform */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-300">Nền Tảng Hỗ Trợ</label>
+              <label className="text-xs font-semibold text-slate-300">{t('admOpsAExt.ug_fieldPlatform')}</label>
               <input
                 type="text"
                 value={editingGame?.platform || ''}
@@ -1902,21 +1926,21 @@ curl -X POST "${apiEndpointUrl}" \\
           {/* Icon & Banner */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-300">Logo / Icon Game</label>
+              <label className="text-xs font-semibold text-slate-300">{t('admOpsAExt.ug_fieldIcon')}</label>
               <ImageUploadInput
                 value={editingGame?.iconUrl || ''}
                 onChange={(url) => setEditingGame((prev) => ({ ...prev, iconUrl: url }))}
-                placeholder="Đường dẫn ảnh hoặc tải lên..."
+                placeholder={t('admOpsAExt.ug_placeholderIcon')}
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-300">Link Đăng Ký Trước / Tải Trước</label>
+              <label className="text-xs font-semibold text-slate-300">{t('admOpsAExt.ug_fieldPreRegUrl')}</label>
               <input
                 type="url"
                 value={editingGame?.preRegUrl || ''}
                 onChange={(e) => setEditingGame((prev) => ({ ...prev, preRegUrl: e.target.value }))}
-                placeholder="https://game.vn hoặc link TapTap, Google Play..."
+                placeholder={t('admOpsAExt.ug_placeholderPreRegUrl')}
                 className="w-full bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
               />
             </div>
@@ -1925,76 +1949,76 @@ curl -X POST "${apiEndpointUrl}" \\
           {/* Expected Codes */}
           <div className="space-y-1">
             <label className="text-xs font-semibold text-slate-300 flex items-center justify-between">
-              <span>Danh Sách Giftcode Tân Thủ Dự Kiến</span>
-              <span className="text-[10px] text-slate-400">Cách nhau bằng dấu phẩy hoặc xuống dòng</span>
+              <span>{t('admOpsAExt.ug_fieldExpectedCodes')}</span>
+              <span className="text-[10px] text-slate-400">{t('admOpsAExt.ug_fieldExpectedCodesHint')}</span>
             </label>
             <textarea
               rows={2}
               value={expectedCodesInput}
               onChange={(e) => setExpectedCodesInput(e.target.value)}
-              placeholder="Ví dụ: STRINOVAOB, VIP666, TANTHU2026"
+              placeholder={t('admOpsAExt.ug_placeholderExpectedCodes')}
               className="w-full bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs font-mono text-emerald-400 focus:outline-none focus:border-cyan-500 resize-none"
             />
           </div>
 
           {/* Description */}
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-300">Mô Tả & Điểm Nổi Bật</label>
+            <label className="text-xs font-semibold text-slate-300">{t('admOpsAExt.ug_fieldDescription')}</label>
             <textarea
               rows={2}
               value={editingGame?.description || ''}
               onChange={(e) => setEditingGame((prev) => ({ ...prev, description: e.target.value }))}
-              placeholder="Giới thiệu tóm tắt tính năng, cốt truyện, điểm nhấn của tựa game..."
+              placeholder={t('admOpsAExt.ug_placeholderDescription')}
               className="w-full bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500 resize-none"
             />
           </div>
 
-          {/* Phân loại danh sách */}
+          {/* Status Classification */}
           <div className="p-3 rounded-xl bg-slate-900/60 border border-border">
             <label className="text-xs font-semibold text-slate-300 block mb-1.5">
-              Danh Sách Phân Loại & Trạng Thái Web
+              {t('admOpsAExt.ug_fieldStatusLabel')}
             </label>
             <select
               value={editingGame?.status || 'UPCOMING'}
               onChange={(e) => setEditingGame((prev) => ({ ...prev, status: e.target.value as any }))}
               className="w-full bg-slate-950 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
             >
-              <option value="UPCOMING">🌐 Đưa Lên Web Ngay (Đã duyệt - Top 6 Banner hoặc Xem Thêm)</option>
-              <option value="PENDING">⏳ Cho Vào Hàng Chờ Duyệt (Chưa hiện lên web khách)</option>
-              <option value="LAUNCHED">🟢 Đã Mở Server (Đã phát hành)</option>
-              <option value="CANCELLED">⚪ Tạm Hoãn / Hủy Lịch</option>
+              <option value="UPCOMING">{t('admOpsAExt.ug_optStatusUpcoming')}</option>
+              <option value="PENDING">{t('admOpsAExt.ug_optStatusPending')}</option>
+              <option value="LAUNCHED">{t('admOpsAExt.ug_optStatusLaunched')}</option>
+              <option value="CANCELLED">{t('admOpsAExt.ug_optStatusCancelled')}</option>
             </select>
           </div>
 
-          {/* Cài Đặt Thứ Tự Hiển Thị & Số Người Canh (Sinh Ngẫu Nhiên + Khoảng Dao Động + Tăng Trưởng) */}
+          {/* Display Order & Subscribers Settings */}
           <div className="p-4 rounded-2xl bg-gradient-to-b from-slate-900/90 to-slate-950 border border-cyan-500/20 space-y-4">
             <div className="flex items-center justify-between border-b border-border/50 pb-2.5">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-cyan-400" />
                 <span className="text-xs font-bold text-white uppercase tracking-wider">
-                  Cài Đặt Thứ Tự Hiển Thị & Người Canh
+                  {t('admOpsAExt.ug_growthSectionTitle')}
                 </span>
               </div>
               <span className="text-[10px] text-cyan-300 bg-cyan-950/60 border border-cyan-500/30 px-2 py-0.5 rounded-full font-mono">
-                Sinh Ngẫu Nhiên & Tăng Trưởng Realtime
+                {t('admOpsAExt.ug_growthSectionBadge')}
               </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* CARD 1: THỨ TỰ HIỂN THỊ (DISPLAY ORDER) */}
+              {/* CARD 1: DISPLAY ORDER */}
               <div className="p-3.5 rounded-xl bg-slate-900 border border-border/80 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                     <ListOrdered className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Thứ Tự Hiển Thị (Display Order)</span>
+                    <span>{t('admOpsAExt.ug_displayOrderCardTitle')}</span>
                   </span>
-                  <span className="text-[10px] text-amber-300 font-medium">1..6 = Banner Top</span>
+                  <span className="text-[10px] text-amber-300 font-medium">{t('admOpsAExt.ug_displayOrderTopHint')}</span>
                 </div>
 
                 {/* Current Value + Random Button */}
                 <div className="flex items-center gap-2">
                   <div className="flex-1">
-                    <label className="text-[10px] text-slate-400 block mb-0.5">Giá trị hiện tại</label>
+                    <label className="text-[10px] text-slate-400 block mb-0.5">{t('admOpsAExt.ug_currentValueLabel')}</label>
                     <input
                       type="number"
                       step="any"
@@ -2015,7 +2039,7 @@ curl -X POST "${apiEndpointUrl}" \\
                           displayOrder: isNaN(parsed) ? 1 : Math.max(0.1, Number(parsed.toFixed(2))),
                         }));
                       }}
-                      placeholder="VD: 1 hoặc 1.5, 2.5..."
+                      placeholder={t('admOpsAExt.ug_placeholderDisplayOrder')}
                       className="w-full bg-slate-950 border border-border rounded-lg px-2.5 py-1.5 text-xs text-white font-mono font-bold focus:outline-none focus:border-cyan-500"
                     />
                   </div>
@@ -2027,20 +2051,20 @@ curl -X POST "${apiEndpointUrl}" \\
                       const step = (min % 1 !== 0 || max % 1 !== 0) ? 0.5 : 1;
                       const rand = generateRandomInRange(min, max, step);
                       setEditingGame((prev) => ({ ...prev, displayOrder: rand }));
-                      onShowToast('Đã sinh số ngẫu nhiên', `Thứ tự hiển thị: #${rand}`, 'info');
+                      onShowToast(t('admOpsAExt.ug_toastRandomGeneratedTitle'), t('admOpsAExt.ug_toastRandomOrderDesc', { val: rand }), 'info');
                     }}
                     className="self-end px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer"
-                    title="Sinh ngẫu nhiên số thứ tự trong khoảng dao động"
+                    title={t('admOpsAExt.ug_btnRandomOrderTitle')}
                   >
                     <Dices className="w-3.5 h-3.5" />
-                    <span>Sinh Random</span>
+                    <span>{t('admOpsAExt.ug_btnRandomize')}</span>
                   </button>
                 </div>
 
-                {/* Khoảng Dao Động Cài Đặt (Min - Max) */}
+                {/* Range Settings (Min - Max) */}
                 <div className="p-2.5 rounded-lg bg-slate-950/60 border border-border/50 space-y-1.5">
                   <div className="text-[10px] font-semibold text-slate-300 flex items-center justify-between">
-                    <span>Khoảng Dao Động Cài Đặt</span>
+                    <span>{t('admOpsAExt.ug_rangeSettingsLabel')}</span>
                     <span className="text-slate-400 font-mono">[{editingGame?.orderMinRange ?? 1} - {editingGame?.orderMaxRange ?? 20}]</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -2095,7 +2119,7 @@ curl -X POST "${apiEndpointUrl}" \\
                   </div>
                 </div>
 
-                {/* Tăng Trưởng Theo Thời Gian */}
+                {/* Growth Over Time */}
                 <div className="p-2.5 rounded-lg bg-slate-950/60 border border-border/50 space-y-2">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -2109,14 +2133,14 @@ curl -X POST "${apiEndpointUrl}" \\
                       className="rounded border-border bg-slate-900 text-cyan-500 focus:ring-0 cursor-pointer"
                     />
                     <span className="text-[11px] font-semibold text-slate-200">
-                      Tự Động Tăng Trưởng Thứ Tự Theo Ngày
+                      {t('admOpsAExt.ug_autoOrderGrowthLabel')}
                     </span>
                   </label>
 
                   {editingGame?.orderGrowthEnabled && (
                     <div className="space-y-2 pt-1 border-t border-border/40 text-[10px]">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-400">Tốc độ thay đổi / ngày:</span>
+                        <span className="text-slate-400">{t('admOpsAExt.ug_dailyChangeRateLabel')}</span>
                         <div className="flex items-center gap-1">
                           <input
                             type="number"
@@ -2125,11 +2149,11 @@ curl -X POST "${apiEndpointUrl}" \\
                             onChange={(e) => setEditingGame((prev) => ({ ...prev, orderGrowthRate: parseFloat(e.target.value) || 0 }))}
                             className="w-16 bg-slate-900 border border-border rounded px-1.5 py-0.5 text-xs text-white font-mono text-center focus:outline-none focus:border-cyan-500"
                           />
-                          <span className="text-slate-400">/ ngày</span>
+                          <span className="text-slate-400">{t('admOpsAExt.ug_perDayUnit')}</span>
                         </div>
                       </div>
                       <div className="text-[10px] text-cyan-300 bg-cyan-950/40 p-1.5 rounded border border-cyan-500/20 flex items-center justify-between">
-                        <span>Thứ tự hiệu dụng hiện tại:</span>
+                        <span>{t('admOpsAExt.ug_currentEffectiveOrderLabel')}</span>
                         <strong className="text-white font-mono font-bold">
                           #{calculateEffectiveOrder(editingGame as any)}
                         </strong>
@@ -2139,20 +2163,20 @@ curl -X POST "${apiEndpointUrl}" \\
                 </div>
               </div>
 
-              {/* CARD 2: SỐ NGƯỜI CANH (SUBSCRIBERS COUNT) */}
+              {/* CARD 2: SUBSCRIBERS COUNT */}
               <div className="p-3.5 rounded-xl bg-slate-900 border border-border/80 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                     <Users className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>Số Người Canh (Subscribers)</span>
+                    <span>{t('admOpsAExt.ug_subscribersCardTitle')}</span>
                   </span>
-                  <span className="text-[10px] text-cyan-300 font-medium">Hiện trên Thẻ Web</span>
+                  <span className="text-[10px] text-cyan-300 font-medium">{t('admOpsAExt.ug_shownOnWebCard')}</span>
                 </div>
 
                 {/* Current Value + Random Button */}
                 <div className="flex items-center gap-2">
                   <div className="flex-1">
-                    <label className="text-[10px] text-slate-400 block mb-0.5">Giá trị hiện tại</label>
+                    <label className="text-[10px] text-slate-400 block mb-0.5">{t('admOpsAExt.ug_currentValueLabel')}</label>
                     <input
                       type="number"
                       step="any"
@@ -2172,7 +2196,7 @@ curl -X POST "${apiEndpointUrl}" \\
                           subscribersCount: isNaN(parsed) ? 0 : Math.max(0, Math.round(parsed)),
                         }));
                       }}
-                      placeholder="VD: 2843 (số lẻ tùy ý)"
+                      placeholder={t('admOpsAExt.ug_placeholderSubscribers')}
                       className="w-full bg-slate-950 border border-border rounded-lg px-2.5 py-1.5 text-xs text-white font-mono font-bold focus:outline-none focus:border-cyan-500"
                     />
                   </div>
@@ -2183,20 +2207,24 @@ curl -X POST "${apiEndpointUrl}" \\
                       const max = Number(editingGame?.subscribersMaxRange) || 3500;
                       const rand = generateRandomInRange(min, max, 1);
                       setEditingGame((prev) => ({ ...prev, subscribersCount: rand }));
-                      onShowToast('Đã sinh số ngẫu nhiên', `Số người canh: ${rand.toLocaleString('vi-VN')} người`, 'info');
+                      onShowToast(
+                        t('admOpsAExt.ug_toastRandomGeneratedTitle'),
+                        t('admOpsAExt.ug_toastRandomSubsDesc', { count: formatNumber(rand) }),
+                        'info'
+                      );
                     }}
                     className="self-end px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer"
-                    title="Sinh ngẫu nhiên số người canh trong khoảng dao động"
+                    title={t('admOpsAExt.ug_btnRandomSubsTitle')}
                   >
                     <Dices className="w-3.5 h-3.5" />
-                    <span>Sinh Random</span>
+                    <span>{t('admOpsAExt.ug_btnRandomize')}</span>
                   </button>
                 </div>
 
-                {/* Khoảng Dao Động Cài Đặt (Min - Max) */}
+                {/* Range Settings (Min - Max) */}
                 <div className="p-2.5 rounded-lg bg-slate-950/60 border border-border/50 space-y-1.5">
                   <div className="text-[10px] font-semibold text-slate-300 flex items-center justify-between">
-                    <span>Khoảng Dao Động Cài Đặt</span>
+                    <span>{t('admOpsAExt.ug_rangeSettingsLabel')}</span>
                     <span className="text-slate-400 font-mono">[{editingGame?.subscribersMinRange ?? 500} - {editingGame?.subscribersMaxRange ?? 3500}]</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -2251,7 +2279,7 @@ curl -X POST "${apiEndpointUrl}" \\
                   </div>
                 </div>
 
-                {/* Tăng Trưởng Người Canh Theo Thời Gian */}
+                {/* Subscribers Growth Over Time */}
                 <div className="p-2.5 rounded-lg bg-slate-950/60 border border-border/50 space-y-2">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -2265,14 +2293,14 @@ curl -X POST "${apiEndpointUrl}" \\
                       className="rounded border-border bg-slate-900 text-cyan-500 focus:ring-0 cursor-pointer"
                     />
                     <span className="text-[11px] font-semibold text-slate-200">
-                      Tự Động Tăng Người Canh Theo Giờ
+                      {t('admOpsAExt.ug_autoSubsGrowthLabel')}
                     </span>
                   </label>
 
                   {editingGame?.subscribersGrowthEnabled && (
                     <div className="space-y-2 pt-1 border-t border-border/40 text-[10px]">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-400">Tốc độ tăng mỗi giờ:</span>
+                        <span className="text-slate-400">{t('admOpsAExt.ug_hourlyRateLabel')}</span>
                         <div className="flex items-center gap-1">
                           <input
                             type="number"
@@ -2282,13 +2310,13 @@ curl -X POST "${apiEndpointUrl}" \\
                             onChange={(e) => setEditingGame((prev) => ({ ...prev, subscribersGrowthRatePerHour: Math.max(0, parseFloat(e.target.value) || 0) }))}
                             className="w-16 bg-slate-900 border border-border rounded px-1.5 py-0.5 text-xs text-white font-mono text-center focus:outline-none focus:border-cyan-500"
                           />
-                          <span className="text-slate-400">người / giờ</span>
+                          <span className="text-slate-400">{t('admOpsAExt.ug_usersPerHourUnit')}</span>
                         </div>
                       </div>
                       <div className="text-[10px] text-cyan-300 bg-cyan-950/40 p-1.5 rounded border border-cyan-500/20 flex items-center justify-between">
-                        <span>Số người canh hiệu dụng hiện tại:</span>
+                        <span>{t('admOpsAExt.ug_currentEffectiveSubsLabel')}</span>
                         <strong className="text-white font-mono font-bold">
-                          {calculateEffectiveSubscribers(editingGame as any).toLocaleString('vi-VN')} người
+                          {t('admOpsAExt.ug_usersCountText', { count: formatNumber(calculateEffectiveSubscribers(editingGame as any)) })}
                         </strong>
                       </div>
                     </div>
@@ -2308,13 +2336,13 @@ curl -X POST "${apiEndpointUrl}" \\
               }}
               className="px-4 py-2 rounded-xl bg-card hover:bg-card-hover border border-border text-slate-300 text-xs font-bold transition-all cursor-pointer"
             >
-              Hủy
+              {t('admOpsAExt.common_cancel')}
             </button>
             <button
               type="submit"
               className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold shadow-md shadow-cyan-600/20 transition-all cursor-pointer"
             >
-              {editingGame?.id ? 'Lưu Thay Đổi' : 'Thêm Game Mới'}
+              {editingGame?.id ? t('admOpsAExt.common_saveChanges') : t('admOpsAExt.ug_btnAddGame')}
             </button>
           </div>
         </form>
@@ -2328,13 +2356,15 @@ curl -X POST "${apiEndpointUrl}" \\
           setDeletingGame(null);
         }}
         onConfirm={handleDeleteConfirm}
-        title="Xác nhận xóa game sắp ra mắt"
+        title={t('admOpsAExt.ug_confirmDeleteTitle')}
         message={
           <span>
-            Bạn có chắc chắn muốn xóa game <strong className="text-rose-400">{deletingGame?.name}</strong> khỏi danh sách chuẩn bị ra mắt?
+            {t('admOpsAExt.ug_confirmDeletePrefix')}{' '}
+            <strong className="text-rose-400">{deletingGame?.name}</strong>{' '}
+            {t('admOpsAExt.ug_confirmDeleteSuffix')}
           </span>
         }
-        confirmText="Xác nhận xóa"
+        confirmText={t('admOpsAExt.common_confirmDelete')}
         variant="danger"
       />
     </div>

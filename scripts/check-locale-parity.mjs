@@ -283,7 +283,7 @@ function main() {
 
   // Validate all domain packs in src/locales/packs/{pack}-{lang}.json across all checked languages
   const packsDir = path.join(LOCALES_DIR, 'packs');
-  const DOMAIN_PACKS = ['storefront', 'seller', 'admin-core', 'admin-ops'];
+  const DOMAIN_PACKS = ['storefront', 'seller', 'admin-core', 'admin-growth', 'admin-ops', 'admin-ops-b'];
   const packsSummary = {};
   if (fs.existsSync(packsDir)) {
     for (const packName of DOMAIN_PACKS) {

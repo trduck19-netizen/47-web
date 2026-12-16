@@ -19,6 +19,8 @@ import { adminDataService } from '../services/adminDataService';
 import { DashboardMetrics, GameAdminRecord, WalletTransaction, GiftcodeSubmission } from '../types/adminTypes';
 import { AdminModuleTab } from '../components/AdminSidebar';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
+import { formatCore as formatCoreUtil } from '../../utils/textUtils';
 
 interface DashboardModuleProps {
   onNavigate: (tab: AdminModuleTab) => void;
@@ -26,8 +28,9 @@ interface DashboardModuleProps {
 }
 
 export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) => {
-  const { language } = useLanguage();
-  const isEn = language === 'en';
+  const { language, t, formatCurrency, formatNumber } = useLanguage();
+  const tRef = useRef(t);
+  tRef.current = t;
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [topGames, setTopGames] = useState<GameAdminRecord[]>([]);
   const [recentTransactions, setRecentTransactions] = useState<WalletTransaction[]>([]);
@@ -98,7 +101,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
         setD1WalletState({
           status: 'error',
           summary: null,
-          error: walletTxRes.error || 'D1 wallet ledger unavailable',
+          error: walletTxRes.error || tRef.current('admShellExt.dashD1WalletUnavailable'),
         });
       }
     } catch (e: any) {
@@ -106,7 +109,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
       setD1WalletState({
         status: 'error',
         summary: null,
-        error: e?.message || 'D1 wallet ledger unavailable',
+        error: e?.message || tRef.current('admShellExt.dashD1WalletUnavailable'),
       });
     }
   }, []);
@@ -207,11 +210,11 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
     } catch (e: any) {
       if (!isMountedRef.current) return;
       loadDashboardData(undefined, true);
-      setSyncError(e?.message || (isEn ? 'Failed to refresh KPI data' : 'Không thể làm mới số liệu KPI'));
+      setSyncError(e?.message || tRef.current('admShellExt.dashRefreshKpiFailed'));
     } finally {
       if (isMountedRef.current) setIsSyncing(false);
     }
-  }, [isEn, loadDashboardData, refreshD1WalletFeed]);
+  }, [loadDashboardData, refreshD1WalletFeed]);
 
   useEffect(() => {
     loadDashboardData();
@@ -254,13 +257,9 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
     };
   }, [loadDashboardData, refreshFromServer, refreshD1WalletFeed]);
 
-  const formatVnd = (val: number) => {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
-  };
+  const formatVnd = (val: number) => formatCurrency(val);
 
-  const formatCore = (val: number) => {
-    return `${Math.round(Number(val) || 0).toLocaleString(isEn ? 'en-US' : 'vi-VN')} Core`;
-  };
+  const formatCore = (val: number) => formatCoreUtil(Math.round(Number(val) || 0), language);
 
   if (!metrics) {
     return (
@@ -279,13 +278,13 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
       ? {
           value: `${revenuePct > 0 ? '+' : ''}${revenuePct}%`,
           trend: (revenuePct > 0 ? 'up' : revenuePct < 0 ? 'down' : 'neutral') as 'up' | 'down' | 'neutral',
-          label: isEn ? 'vs prior 7d' : 'so với 7 ngày trước',
+          label: t('admShellExt.dashVsPrior7d'),
         }
       : revenuePrev7 === 0 && revenueCurr7 > 0
         ? {
-            value: isEn ? 'New' : 'Mới',
+            value: t('admShellExt.newLabel'),
             trend: 'up' as const,
-            label: isEn ? 'this 7d' : '7 ngày này',
+            label: t('admShellExt.dashThis7d'),
           }
         : undefined;
 
@@ -301,28 +300,19 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
   const depositSummaryLabel =
     creditedCore !== null
       ? sepayReconcileError
-        ? isEn
-          ? `Wallet Top-ups (all-time): ${formatCore(creditedCore)} · SePay: — (reconcile error)`
-          : `Nạp ví (lũy kế): ${formatCore(creditedCore)} · SePay: — (lỗi đối soát)`
+        ? t('admShellExt.dashWalletTopupsReconcileErr', { core: formatCore(creditedCore) })
         : sepayVnd !== null
-          ? isEn
-            ? `Wallet Top-ups (all-time): ${formatCore(creditedCore)} · SePay: ${formatVnd(sepayVnd)}`
-            : `Nạp ví (lũy kế): ${formatCore(creditedCore)} · SePay: ${formatVnd(sepayVnd)}`
-          : isEn
-            ? `Wallet Top-ups (all-time): ${formatCore(creditedCore)}`
-            : `Nạp ví (lũy kế): ${formatCore(creditedCore)}`
+          ? t('admShellExt.dashWalletTopupsWithSepay', {
+              core: formatCore(creditedCore),
+              sepay: formatVnd(sepayVnd),
+            })
+          : t('admShellExt.dashWalletTopupsOnly', { core: formatCore(creditedCore) })
       : d1WalletState.status === 'error'
-        ? isEn
-          ? 'Wallet Top-ups (D1 sync error): —'
-          : 'Nạp ví (lỗi đồng bộ D1): —'
-        : isEn
-          ? 'Wallet Top-ups (all-time): ...'
-          : 'Nạp ví (lũy kế): ...';
+        ? t('admShellExt.dashWalletTopupsD1Err')
+        : t('admShellExt.dashWalletTopupsLoading');
 
   const revenueSubtext = !revenueChangeBadge
-    ? isEn
-      ? `${metrics.completedOrders} completed orders (VND)`
-      : `${metrics.completedOrders} đơn hoàn tất (VNĐ)`
+    ? t('admShellExt.dashCompletedOrdersVnd', { count: formatNumber(metrics.completedOrders) })
     : undefined;
 
   const isCatalogLoading = catalogState === 'loading' && isSyncing;
@@ -333,66 +323,48 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
   const giftcodesDisplayValue: string | number = isCatalogLoading ? '...' : metrics.totalGiftcodes;
 
   const gamesSubtext = isCatalogLoading
-    ? isEn
-      ? 'Syncing live catalog from server...'
-      : 'Đang đồng bộ kho game từ máy chủ...'
+    ? t('admShellExt.dashCatalogSyncing')
     : isCatalogLocalFallback
-      ? isEn
-        ? `${metrics.activeGames} active · Local estimate (server error)`
-        : `${metrics.activeGames} hoạt động · Ước tính cục bộ (lỗi máy chủ)`
+      ? t('admShellExt.dashGamesLocalFallback', { count: formatNumber(metrics.activeGames) })
       : isCatalogStale
-        ? isEn
-          ? `${metrics.activeGames} active · Cached snapshot (stale)`
-          : `${metrics.activeGames} hoạt động · Ảnh chụp tạm (cũ)`
+        ? t('admShellExt.dashGamesStale', { count: formatNumber(metrics.activeGames) })
         : metrics.gamesSource === 'SETTINGS_CATALOG' &&
             typeof metrics.sqlGamesCount === 'number' &&
             metrics.sqlGamesCount !== metrics.totalGames
-          ? isEn
-            ? `${metrics.activeGames} active · Catalog (${metrics.sqlGamesCount} SQL)`
-            : `${metrics.activeGames} hoạt động · Danh mục (${metrics.sqlGamesCount} SQL)`
-          : isEn
-            ? `${metrics.activeGames} active`
-            : `${metrics.activeGames} đang hoạt động`;
+          ? t('admShellExt.dashGamesCatalogSql', {
+              active: formatNumber(metrics.activeGames),
+              sqlCount: formatNumber(metrics.sqlGamesCount),
+            })
+          : t('admShellExt.dashGamesActive', { count: formatNumber(metrics.activeGames) });
 
-  const activeCodesFormatted = (metrics.activeFreeCodes ?? 0).toLocaleString(isEn ? 'en-US' : 'vi-VN');
-  const gamesCountFormatted = (metrics.totalGames ?? 0).toLocaleString(isEn ? 'en-US' : 'vi-VN');
+  const activeCodesFormatted = formatNumber(metrics.activeFreeCodes ?? 0);
+  const gamesCountFormatted = formatNumber(metrics.totalGames ?? 0);
   const giftcodeScopeNote =
     metrics.codesSource === 'SETTINGS_GAMES_AGGREGATED'
-      ? isEn
-        ? `Summed across ${gamesCountFormatted} games (differs from #/codes rows)`
-        : `Cộng dồn ${gamesCountFormatted} game (khác bảng #/codes)`
+      ? t('admShellExt.dashCodeScopeAggregated', { games: gamesCountFormatted })
       : metrics.codesSource === 'SETTINGS_FREE_CODES'
-        ? isEn
-          ? 'Synced with #/codes list'
-          : 'Đồng bộ danh sách #/codes'
+        ? t('admShellExt.dashCodeScopeSynced')
         : metrics.codesSource === 'SQL_CODES'
-          ? isEn
-            ? 'SQL codes table'
-            : 'Nguồn bảng SQL codes'
-          : isEn
-            ? 'Aggregated count (see detail rows in #/codes)'
-            : 'Tổng hợp danh mục (xem bảng chi tiết tại #/codes)';
+          ? t('admShellExt.dashCodeScopeSql')
+          : t('admShellExt.dashCodeScopeDefault');
 
-  const giftcodeScopeTooltip = isEn
-    ? `Dashboard total (${(metrics.totalGiftcodes ?? 0).toLocaleString('en-US')}) is aggregated across ${gamesCountFormatted} game counters (${metrics.codesSource || 'catalog'}). The Free Giftcodes page (#/codes) lists individual editable code rows.`
-    : `Tổng trên Dashboard (${(metrics.totalGiftcodes ?? 0).toLocaleString('vi-VN')}) cộng dồn bộ đếm trên ${gamesCountFormatted} game (${metrics.codesSource || 'danh mục'}). Trang Giftcode Công Khai (#/codes) hiển thị các dòng mã chi tiết để chỉnh sửa.`;
+  const giftcodeScopeTooltip = t('admShellExt.dashCodeScopeTooltip', {
+    total: formatNumber(metrics.totalGiftcodes ?? 0),
+    games: gamesCountFormatted,
+    source: metrics.codesSource || t('admShellExt.dashCodeSourceCatalog'),
+  });
 
   const giftcodeSubtext = isCatalogLoading
-    ? isEn
-      ? 'Syncing live counts from server...'
-      : 'Đang đồng bộ số liệu máy chủ...'
+    ? t('admShellExt.dashCountsSyncing')
     : isCatalogLocalFallback
-      ? isEn
-        ? `${activeCodesFormatted} active · Local estimate (server error)`
-        : `${activeCodesFormatted} hoạt động · Ước tính cục bộ (lỗi máy chủ)`
+      ? t('admShellExt.dashGamesLocalFallback', { count: activeCodesFormatted })
       : isCatalogStale
-        ? isEn
-          ? `${activeCodesFormatted} active · Cached snapshot (stale)`
-          : `${activeCodesFormatted} hoạt động · Ảnh chụp tạm (cũ)`
+        ? t('admShellExt.dashGamesStale', { count: activeCodesFormatted })
         : metrics.activeFreeCodes !== undefined
-          ? isEn
-            ? `${activeCodesFormatted} active · ${giftcodeScopeNote}`
-            : `${activeCodesFormatted} hoạt động · ${giftcodeScopeNote}`
+          ? t('admShellExt.dashCodesActiveScope', {
+              count: activeCodesFormatted,
+              scope: giftcodeScopeNote,
+            })
           : giftcodeScopeNote;
 
   return (
@@ -406,18 +378,14 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
               className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-amber-600 dark:text-amber-300"
             >
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>
-                {isEn
-                  ? `Server KPI sync issue (${syncError}) — displaying last verified state`
-                  : `Lỗi đồng bộ KPI từ máy chủ (${syncError}) — đang hiển thị dữ liệu gần nhất`}
-              </span>
+              <span>{t('admShellExt.dashServerSyncIssue', { error: syncError })}</span>
             </div>
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-1 text-slate-600 dark:text-slate-300">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-              <span>{isEn ? 'KPI synced (UTC+7):' : 'Cập nhật KPI (UTC+7):'}</span>
+              <span>{t('admShellExt.dashKpiSyncedLabel')}</span>
               <strong className="font-mono tabular-nums text-slate-900 dark:text-white">
-                {lastSyncedAt ? new Date(lastSyncedAt).toLocaleTimeString(isEn ? 'en-US' : 'vi-VN') : '—'}
+                {lastSyncedAt ? new Date(lastSyncedAt).toLocaleTimeString(getStorefrontLocaleTag(language)) : '—'}
               </strong>
             </span>
           )}
@@ -433,16 +401,12 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
             }`}
             title={
               d1WalletState.status === 'error' && d1WalletState.error
-                ? (isEn
-                    ? `D1 wallet ledger error (${d1WalletState.error}) — click to open Wallet module`
-                    : `Lỗi tải sổ cái ví D1 (${d1WalletState.error}) — bấm để mở mục Quản lý Ví`)
+                ? t('admShellExt.dashWalletChipD1ErrTitle', { error: d1WalletState.error })
                 : sepayReconcileError
-                  ? (isEn
-                      ? `SePay reconciliation query failed (${d1WalletSummary?.sepayReconciliationError || 'unknown error'}) — showing "—" instead of 0`
-                      : `Lỗi đối soát SePay (${d1WalletSummary?.sepayReconciliationError || 'không rõ'}) — hiển thị "—" thay vì 0đ`)
-                  : isEn
-                    ? 'Single source of truth: GET /api/admin/wallets/transactions (all-time Core top-ups, separated from VND order revenue)'
-                    : 'Nguồn duy nhất: GET /api/admin/wallets/transactions (lũy kế nạp ví Core toàn thời gian, tách riêng doanh thu đơn VNĐ)'
+                  ? t('admShellExt.dashWalletChipSepayErrTitle', {
+                      error: d1WalletSummary?.sepayReconciliationError || t('admShellExt.unknownError'),
+                    })
+                  : t('admShellExt.dashWalletChipNormalTitle')
             }
           >
             {depositSummaryLabel}
@@ -455,14 +419,14 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer shrink-0"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} aria-hidden="true" />
-          <span>{isSyncing ? (isEn ? 'Syncing...' : 'Đang đồng bộ...') : (isEn ? 'Sync KPI' : 'Đồng bộ KPI')}</span>
+          <span>{isSyncing ? t('admShellExt.dashSyncing') : t('admShellExt.dashSyncKpi')}</span>
         </button>
       </div>
 
       {/* Equal-Height KPI Stats Grid */}
       <div className="grid grid-cols-2 items-stretch gap-2.5 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
         <StatCard
-          title={isEn ? 'Order Revenue (VND)' : 'Doanh Thu Đơn (VNĐ)'}
+          title={t('admShellExt.dashStatRevenueTitle')}
           value={formatVnd(metrics.totalRevenue)}
           icon={DollarSign}
           color="emerald"
@@ -471,15 +435,15 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           onClick={() => onNavigate('orders')}
         />
         <StatCard
-          title={isEn ? 'Total Members' : 'Tổng Thành Viên'}
+          title={t('admShellExt.dashStatMembersTitle')}
           value={metrics.totalMembers}
           icon={Users}
           color="violet"
-          subtext={isEn ? 'Registered members' : 'Tài khoản thành viên'}
+          subtext={t('admShellExt.dashStatMembersSub')}
           onClick={() => onNavigate('members')}
         />
         <StatCard
-          title={isEn ? 'Managed Games' : 'Kho Game Quản Lý'}
+          title={t('admShellExt.dashStatGamesTitle')}
           value={gamesDisplayValue}
           icon={Gamepad2}
           color="indigo"
@@ -490,7 +454,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           testId="dashboard-giftcodes-stat-card"
           subtextTestId="dashboard-giftcodes-scope-note"
           subtextTitle={giftcodeScopeTooltip}
-          title={isEn ? 'Free Giftcodes' : 'Giftcode Công Khai'}
+          title={t('admShellExt.dashStatGiftcodesTitle')}
           value={giftcodesDisplayValue}
           icon={Gift}
           color="sky"
@@ -498,14 +462,14 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           onClick={() => onNavigate('free-codes')}
         />
         <StatCard
-          title={isEn ? 'Pending Submissions' : 'Code Chờ Duyệt'}
+          title={t('admShellExt.dashStatPendingTitle')}
           value={metrics.pendingSubmissions}
           icon={CheckSquare}
           color={metrics.pendingSubmissions > 0 ? 'amber' : 'purple'}
           subtext={
             metrics.pendingSubmissions > 0
-              ? (isEn ? 'Requires review' : 'Cần xử lý ngay')
-              : (isEn ? 'All reviewed' : 'Đã duyệt hết')
+              ? t('admShellExt.dashStatPendingNeedReview')
+              : t('admShellExt.dashStatPendingAllReviewed')
           }
           onClick={() => onNavigate('giftcodes')}
         />
@@ -520,13 +484,13 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              {isEn ? 'Managed Games Overview' : 'Danh Sách Game Quản Lý'}
+              {t('admShellExt.dashManagedGamesTitle')}
             </h3>
             <button
               onClick={() => onNavigate('games')}
               className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
             >
-              {isEn ? 'View all' : 'Xem tất cả'}
+              {t('admShellExt.viewAll')}
             </button>
           </div>
 
@@ -579,21 +543,21 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
             <div className="flex items-center gap-2">
               <CheckSquare className="h-4 w-4 text-amber-500" />
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                {isEn ? 'Pending Giftcode Submissions' : 'Giftcode Thành Viên Gửi Chờ Duyệt'}
+                {t('admShellExt.dashPendingSubsTitle')}
               </h3>
             </div>
             <button
               onClick={() => onNavigate('giftcodes')}
               className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
             >
-              {isEn ? `Review (${pendingSubmissions.length})` : `Mở duyệt (${pendingSubmissions.length})`}
+              {t('admShellExt.dashReviewCount', { count: pendingSubmissions.length })}
             </button>
           </div>
 
           <div className="mt-4 space-y-3">
             {pendingSubmissions.length === 0 ? (
               <p className="py-6 text-center text-xs text-slate-400">
-                {isEn ? 'No submissions currently pending review.' : 'Hiện không có mã code nào chờ duyệt.'}
+                {t('admShellExt.dashNoPendingSubs')}
               </p>
             ) : (
               pendingSubmissions.map((sub) => (
@@ -609,14 +573,14 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
                       <span className="text-[11px] text-slate-400">({sub.gameSlug})</span>
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {isEn ? 'Submitted by:' : 'Gửi bởi:'} <strong className="text-slate-700 dark:text-slate-300">{sub.submitterName}</strong>
+                      {t('admShellExt.dashSubmittedBy')} <strong className="text-slate-700 dark:text-slate-300">{sub.submitterName}</strong>
                     </p>
                   </div>
                   <button
                     onClick={() => onNavigate('giftcodes')}
                     className="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-indigo-700"
                   >
-                    {isEn ? 'Review' : 'Duyệt'}
+                    {t('admShellExt.dashReviewBtn')}
                   </button>
                 </div>
               ))
@@ -627,8 +591,8 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
         {/* Recent Balance Changes */}
         <RecentBalanceChangesWidget
           transactions={recentTransactions}
-          title={isEn ? 'Recent Balance Changes' : 'Biến Động Số Dư Gần Nhất'}
-          subtitle={isEn ? 'Real-time ledger updates' : 'Ghi nhận giao dịch thời gian thực'}
+          title={t('admShellExt.recentBalanceTitle')}
+          subtitle={t('admShellExt.dashRealtimeLedgerSub')}
           limit={5}
           totalCount={d1WalletTotalCount}
           latestLedgerAt={recentTransactions[0]?.createdAt || null}

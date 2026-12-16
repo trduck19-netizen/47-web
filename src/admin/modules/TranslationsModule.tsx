@@ -18,12 +18,16 @@ import {
 } from 'lucide-react';
 import { contentTranslationService, type ContentTranslationRecord } from '../../services/contentTranslationService';
 import { useModalEscape } from '../../hooks/useModalEscape';
+import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 
 interface TranslationsModuleProps {
   onShowToast?: (type: 'success' | 'error' | 'info' | 'warning', message: string) => void;
 }
 
 export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowToast }) => {
+  const { t, language } = useLanguage();
+  const localeTag = getStorefrontLocaleTag(language);
   const [translations, setTranslations] = useState<ContentTranslationRecord[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
@@ -87,7 +91,7 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
     e.preventDefault();
     if (!editingRecord) return;
     if (!modalContent.trim()) {
-      onShowToast?.('warning', 'Không được để trống bản dịch tiếng Anh!');
+      onShowToast?.('warning', t('admGrowthExt.trmEmptyContentWarn'));
       return;
     }
 
@@ -103,20 +107,20 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
         status: modalStatus,
       });
 
-      onShowToast?.('success', `Đã lưu bản dịch tiếng Anh cho [${editingRecord.object_id}]!`);
+      onShowToast?.('success', t('admGrowthExt.trmSavedSuccess', { id: editingRecord.object_id }));
       setEditingRecord(null);
       loadData();
     } catch (err: any) {
-      onShowToast?.('error', 'Lỗi lưu bản dịch: ' + err?.message);
+      onShowToast?.('error', t('admGrowthExt.trmSaveErr', { error: err?.message || '' }));
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleDelete = (item: ContentTranslationRecord) => {
-    if (window.confirm(`Bạn có chắc muốn xóa bản dịch tiếng Anh của [${item.object_id}]?`)) {
+    if (window.confirm(t('admGrowthExt.trmConfirmDelete', { id: item.object_id }))) {
       contentTranslationService.deleteTranslation(item.object_type, item.object_id, item.field, item.language);
-      onShowToast?.('info', 'Đã xóa bản dịch');
+      onShowToast?.('info', t('admGrowthExt.trmDeletedInfo'));
       loadData();
     }
   };
@@ -124,13 +128,13 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
   const getTypeBadge = (type: string) => {
     switch (type) {
       case 'industry':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">Ngành Hàng</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">{t('admGrowthExt.trmTypeIndustry')}</span>;
       case 'product':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">Sản Phẩm</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">{t('admGrowthExt.trmTypeProduct')}</span>;
       case 'instruction':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20">HD Nhập Code</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20">{t('admGrowthExt.trmTypeInstruction')}</span>;
       case 'category':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Danh Mục</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">{t('admGrowthExt.trmTypeCategory')}</span>;
       default:
         return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-800 text-neutral-300">{type}</span>;
     }
@@ -142,7 +146,7 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">Tổng Bản Dịch D1</div>
+            <div className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">{t('admGrowthExt.trmKpiTotal')}</div>
             <div className="text-xl font-black text-white mt-0.5">{stats.total}</div>
           </div>
           <div className="w-8 h-8 rounded-lg bg-neutral-800 text-neutral-300 flex items-center justify-center">
@@ -152,7 +156,7 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
 
         <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">Đã Duyệt (Active)</div>
+            <div className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">{t('admGrowthExt.trmKpiApproved')}</div>
             <div className="text-xl font-black text-emerald-400 mt-0.5">{stats.approved}</div>
           </div>
           <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
@@ -162,7 +166,7 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
 
         <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-amber-400 uppercase tracking-wider">Chờ Duyệt / Draft</div>
+            <div className="text-[11px] font-semibold text-amber-400 uppercase tracking-wider">{t('admGrowthExt.trmKpiPending')}</div>
             <div className="text-xl font-black text-amber-400 mt-0.5">{stats.pending}</div>
           </div>
           <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center">
@@ -172,7 +176,7 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
 
         <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-purple-400 uppercase tracking-wider">HD Nhập Code Kiểm Tay</div>
+            <div className="text-[11px] font-semibold text-purple-400 uppercase tracking-wider">{t('admGrowthExt.trmKpiInstructions')}</div>
             <div className="text-xl font-black text-purple-400 mt-0.5">{stats.instructionCount}</div>
           </div>
           <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center">
@@ -190,7 +194,7 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm theo ID, trường hoặc nội dung..."
+              placeholder={t('admGrowthExt.trmSearchPlaceholder')}
               className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-white placeholder-neutral-500 outline-none focus:border-amber-500"
             />
           </div>
@@ -200,11 +204,11 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
             onChange={(e) => setTypeFilter(e.target.value)}
             className="px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-300 outline-none focus:border-amber-500"
           >
-            <option value="all">Tất cả loại đối tượng</option>
-            <option value="industry">Ngành hàng</option>
-            <option value="product">Sản phẩm</option>
-            <option value="instruction">Hướng dẫn nhập code</option>
-            <option value="category">Danh mục</option>
+            <option value="all">{t('admGrowthExt.trmFilterAllTypes')}</option>
+            <option value="industry">{t('admGrowthExt.trmFilterIndustry')}</option>
+            <option value="product">{t('admGrowthExt.trmFilterProduct')}</option>
+            <option value="instruction">{t('admGrowthExt.trmFilterInstruction')}</option>
+            <option value="category">{t('admGrowthExt.trmFilterCategory')}</option>
           </select>
 
           <select
@@ -212,16 +216,16 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
             onChange={(e) => setStatusFilter(e.target.value)}
             className="px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-300 outline-none focus:border-amber-500"
           >
-            <option value="all">Tất cả trạng thái</option>
-            <option value="approved">Đã duyệt (Active)</option>
-            <option value="pending">Chờ duyệt</option>
-            <option value="draft">Bản nháp</option>
+            <option value="all">{t('admGrowthExt.trmFilterAllStatuses')}</option>
+            <option value="approved">{t('admGrowthExt.trmFilterApproved')}</option>
+            <option value="pending">{t('admGrowthExt.trmFilterPending')}</option>
+            <option value="draft">{t('admGrowthExt.trmFilterDraft')}</option>
           </select>
         </div>
 
         <div className="flex items-center gap-2">
           <span className="text-[11px] text-neutral-400 italic">
-            💡 Gốc Tiếng Việt (1 bản ghi) • Tiếng Anh gắn kèm
+            {t('admGrowthExt.trmArchitectureHint')}
           </span>
         </div>
       </div>
@@ -231,18 +235,18 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
         <table className="table-fixed w-full border-collapse text-left">
           <thead>
             <tr className="border-b border-neutral-800 bg-neutral-950/70 text-[11px] font-bold text-neutral-400 uppercase tracking-wider">
-              <th className="w-[22%] px-3 py-3">Đối Tượng & Trường</th>
-              <th className="w-[28%] px-3 py-3">Bản Dịch Tiếng Anh (🇺🇸)</th>
-              <th className="w-[28%] px-3 py-3">Ghi Chú & Người Duyệt</th>
-              <th className="w-[10%] px-3 py-3">Trạng Thái</th>
-              <th className="w-[12%] px-3 py-3 text-right">Thao Tác</th>
+              <th className="w-[22%] px-3 py-3">{t('admGrowthExt.trmColObject')}</th>
+              <th className="w-[28%] px-3 py-3">{t('admGrowthExt.trmColTranslation')}</th>
+              <th className="w-[28%] px-3 py-3">{t('admGrowthExt.trmColReviewer')}</th>
+              <th className="w-[10%] px-3 py-3">{t('admGrowthExt.trmColStatus')}</th>
+              <th className="w-[12%] px-3 py-3 text-right">{t('admGrowthExt.trmColActions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-800/60 text-xs">
             {filteredList.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-3 py-8 text-center text-neutral-500">
-                  Không tìm thấy bản dịch nội dung nào phù hợp.
+                  {t('admGrowthExt.trmEmptyTable')}
                 </td>
               </tr>
             ) : (
@@ -256,8 +260,8 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
                     <div className="font-bold text-white truncate font-mono text-[11px]" title={item.object_id}>
                       {item.object_id}
                     </div>
-                    <div className="text-[10px] text-amber-400 font-mono truncate" title={`Trường: ${item.field}`}>
-                      Field: {item.field}
+                    <div className="text-[10px] text-amber-400 font-mono truncate" title={t('admGrowthExt.trmFieldLabel', { field: item.field })}>
+                      {t('admGrowthExt.trmFieldLabel', { field: item.field })}
                     </div>
                   </td>
 
@@ -267,17 +271,17 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
                       {item.content}
                     </div>
                     <div className="text-[10px] text-neutral-500 font-mono mt-0.5">
-                      Lang: <span className="uppercase text-cyan-400 font-bold">{item.language}</span>
+                      {t('admGrowthExt.trmLangLabel')} <span className="uppercase text-cyan-400 font-bold">{item.language}</span>
                     </div>
                   </td>
 
                   {/* Column 3: Người Duyệt & Thời Gian (28%) */}
                   <td className="px-3 py-2.5 align-middle">
-                    <div className="text-xs text-neutral-300 truncate" title={item.reviewer || 'Chưa duyệt'}>
-                      👤 {item.reviewer || 'Hệ thống'}
+                    <div className="text-xs text-neutral-300 truncate" title={item.reviewer || t('admGrowthExt.trmNotReviewed')}>
+                      👤 {item.reviewer || t('admGrowthExt.trmSystemReviewer')}
                     </div>
                     <div className="text-[10px] text-neutral-500 truncate" title={item.updated_at}>
-                      🕒 {new Date(item.updated_at).toLocaleDateString('vi-VN')}
+                      🕒 {new Date(item.updated_at).toLocaleDateString(localeTag)}
                     </div>
                   </td>
 
@@ -285,11 +289,11 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
                   <td className="px-3 py-2.5 align-middle">
                     {item.status === 'approved' ? (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                        Đã Duyệt
+                        {t('admGrowthExt.trmStatusApproved')}
                       </span>
                     ) : (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">
-                        Chờ Duyệt
+                        {t('admGrowthExt.trmStatusPending')}
                       </span>
                     )}
                   </td>
@@ -300,14 +304,14 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
                       <button
                         onClick={() => handleOpenEdit(item)}
                         className="p-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white transition-colors"
-                        title="Sửa / Duyệt bản dịch"
+                        title={t('admGrowthExt.trmEditBtnTitle')}
                       >
                         <Edit className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => handleDelete(item)}
                         className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 transition-colors"
-                        title="Xóa bản dịch"
+                        title={t('admGrowthExt.trmDeleteBtnTitle')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -333,17 +337,17 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
 
             <h3 className="text-base font-bold text-white mb-1 flex items-center gap-2">
               <Globe className="w-4 h-4 text-amber-400" />
-              <span>Chỉnh Sửa & Phê Duyệt Bản Dịch Tiếng Anh</span>
+              <span>{t('admGrowthExt.trmModalTitle')}</span>
             </h3>
             <p className="text-xs text-neutral-400 mb-4 font-mono">
-              [{editingRecord.object_type}] • {editingRecord.object_id} • field: {editingRecord.field}
+              {t('admGrowthExt.trmModalSubtitle', { type: editingRecord.object_type, id: editingRecord.object_id, field: editingRecord.field })}
             </p>
 
             {editingRecord.object_type === 'instruction' && (
               <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-300 text-xs mb-3 flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 text-purple-400 shrink-0 mt-0.5" />
                 <span>
-                  <strong>Lưu ý quan trọng:</strong> Hướng dẫn nhập code phải được kiểm duyệt tay chính xác tuyệt đối để người chơi nước ngoài có thể nhập giftcode thành công trong game!
+                  <strong>{t('admGrowthExt.trmInstructionWarnTitle')}</strong> {t('admGrowthExt.trmInstructionWarnDesc')}
                 </span>
               </div>
             )}
@@ -351,14 +355,14 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
             <form onSubmit={handleSaveModal} className="space-y-3.5 text-xs">
               <div>
                 <label className="block text-xs font-bold text-neutral-300 mb-1">
-                  Nội Dung Bản Dịch Tiếng Anh (English Content) <span className="text-rose-500">*</span>
+                  {t('admGrowthExt.trmContentLabel')} <span className="text-rose-500">*</span>
                 </label>
                 <textarea
                   rows={4}
                   required
                   value={modalContent}
                   onChange={(e) => setModalContent(e.target.value)}
-                  placeholder="Enter verified English translation..."
+                  placeholder={t('admGrowthExt.trmContentPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500"
                 />
               </div>
@@ -366,30 +370,30 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-neutral-300 mb-1">
-                    Người Kiểm Duyệt (Reviewer)
+                    {t('admGrowthExt.trmReviewerLabel')}
                   </label>
                   <input
                     type="text"
                     required
                     value={modalReviewer}
                     onChange={(e) => setModalReviewer(e.target.value)}
-                    placeholder="Tên admin kiểm duyệt"
+                    placeholder={t('admGrowthExt.trmReviewerPlaceholder')}
                     className="w-full px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500"
                   />
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-bold text-neutral-300 mb-1">
-                    Trạng Thái Phê Duyệt
+                    {t('admGrowthExt.trmApprovalStatusLabel')}
                   </label>
                   <select
                     value={modalStatus}
                     onChange={(e) => setModalStatus(e.target.value)}
                     className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500"
                   >
-                    <option value="approved">Đã Phê Duyệt (Hiển thị ngay)</option>
-                    <option value="pending">Chờ Duyệt Thêm</option>
-                    <option value="draft">Bản Nháp</option>
+                    <option value="approved">{t('admGrowthExt.trmOptApproved')}</option>
+                    <option value="pending">{t('admGrowthExt.trmOptPending')}</option>
+                    <option value="draft">{t('admGrowthExt.trmOptDraft')}</option>
                   </select>
                 </div>
               </div>
@@ -400,7 +404,7 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
                   onClick={() => setEditingRecord(null)}
                   className="px-3.5 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-semibold"
                 >
-                  Đóng
+                  {t('admGrowthExt.trmCloseBtn')}
                 </button>
                 <button
                   type="submit"
@@ -408,7 +412,7 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
                   className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-neutral-950 text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <Check className="w-3.5 h-3.5" />
-                  <span>{isSaving ? 'Đang Lưu...' : 'Lưu & Phê Duyệt'}</span>
+                  <span>{isSaving ? t('admGrowthExt.trmSavingBtn') : t('admGrowthExt.trmSaveApproveBtn')}</span>
                 </button>
               </div>
             </form>

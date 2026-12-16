@@ -11,6 +11,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface AdminDailyBillingSubPanelProps {
@@ -23,7 +24,7 @@ function formatDateTime(iso: string | null | undefined, lang: string): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '—';
-  return d.toLocaleString(lang === 'en' ? 'en-US' : 'vi-VN', {
+  return d.toLocaleString(getStorefrontLocaleTag(lang), {
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
@@ -36,7 +37,7 @@ export const AdminDailyBillingSubPanel: React.FC<AdminDailyBillingSubPanelProps>
   getAdminHeaders,
   onShowToast,
 }) => {
-  const { t, language } = useLanguage();
+  const { t, language, formatCurrency } = useLanguage();
   const [loading, setLoading] = useState<boolean>(true);
   const [sweeping, setSweeping] = useState<boolean>(false);
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -229,7 +230,7 @@ export const AdminDailyBillingSubPanel: React.FC<AdminDailyBillingSubPanelProps>
             {t('adminSellerSepay.billing.kpiPaidRevenue')}
           </div>
           <div className="text-lg font-black text-indigo-600 dark:text-indigo-400 mt-0.5 truncate">
-            {loading && !kpi ? '…' : `${Number(kpi?.paidRevenueVnd || 0).toLocaleString()}đ`}
+            {loading && !kpi ? '…' : formatCurrency(Number(kpi?.paidRevenueVnd || 0))}
           </div>
         </div>
         <div className="p-3 rounded-xl bg-card border border-border">
@@ -387,7 +388,7 @@ export const AdminDailyBillingSubPanel: React.FC<AdminDailyBillingSubPanelProps>
                         </div>
                         <div className="text-[10px] text-muted-foreground truncate mt-0.5">
                           {sub.billing_mode === 'POSTPAID_DAILY' ? t('sellerBilling.modePostpaid') : t('sellerBilling.modePrepaid')} ·{' '}
-                          {Number(sub.unit_price_core || 0).toLocaleString()}đ/{Number(sub.interval_hours || 24)}h
+                          {formatCurrency(Number(sub.unit_price_core || 0))}/{Number(sub.interval_hours || 24)}h
                         </div>
                       </td>
                       <td className="px-3 py-2.5 align-top">

@@ -31,6 +31,7 @@ import {
   Download,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { pickBilingualRecordField } from '../../i18n/storefrontMultilangText';
 import viLocale from '../../locales/vi.json';
 import enLocale from '../../locales/en.json';
 import {
@@ -105,7 +106,6 @@ interface AddSubsectionFormState {
 
 export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ onShowToast }) => {
   const { language, t } = useLanguage();
-  const isEn = language === 'en';
 
   const [sections, setSections] = useState<HomepageSectionConfig[]>(() =>
     homepageSectionsService.getSectionsSnapshot()
@@ -117,7 +117,9 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
   const [loading, setLoading] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
   const [showPreview, setShowPreview] = useState<boolean>(false);
-  const [previewLang, setPreviewLang] = useState<'vi' | 'en'>(language === 'en' ? 'en' : 'vi');
+  const [previewLang, setPreviewLang] = useState<'vi' | 'en'>(
+    () => (pickBilingualRecordField(language, 'vi', 'en') as 'vi' | 'en')
+  );
 
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     top_announcement: true,
@@ -208,7 +210,11 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
       if (sec.image_url && sec.image_compression_status !== 'compressed') {
         list.push({
           id: sec.id,
-          name: (isEn ? sec.title_en : sec.title_vi) || sec.internal_name || sec.nameVi || sec.id,
+          name:
+            pickBilingualRecordField(language, sec.title_vi, sec.title_en) ||
+            sec.internal_name ||
+            pickBilingualRecordField(language, sec.nameVi, sec.nameEn) ||
+            sec.id,
           isParent: true,
           imageUrl: sec.image_url,
           originalSize: sec.image_original_size,
@@ -222,7 +228,11 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
           if (sub.image_url && sub.image_compression_status !== 'compressed') {
             list.push({
               id: sub.id,
-              name: (isEn ? sub.title_en : sub.title_vi) || sub.internal_name || sub.nameVi || sub.id,
+              name:
+                pickBilingualRecordField(language, sub.title_vi, sub.title_en) ||
+                sub.internal_name ||
+                pickBilingualRecordField(language, sub.nameVi, sub.nameEn) ||
+                sub.id,
               parentId: sec.id,
               isParent: false,
               imageUrl: sub.image_url,
@@ -237,7 +247,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     });
 
     return list;
-  }, [sections, isEn]);
+  }, [sections, language]);
 
   // Nén lại ảnh chưa đạt chuẩn (Nhóm 1)
   const handleRetryCompress = async (item: { id: string; parentId?: string; isParent: boolean; imageUrl: string }) => {
@@ -1357,17 +1367,21 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
               <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                 {sections.map((section, idx) => {
                   const reg = HOMEPAGE_SECTIONS_REGISTRY.find((r) => r.id === section.id);
-                  const customTitle = isEn ? section.title_en : section.title_vi;
+                  const customTitle = pickBilingualRecordField(language, section.title_vi, section.title_en);
                   const displayName =
                     customTitle ||
                     section.internal_name ||
-                    (isEn ? (section.nameEn || reg?.nameEn) : (section.nameVi || reg?.nameVi)) ||
+                    pickBilingualRecordField(language, section.nameVi || reg?.nameVi, section.nameEn || reg?.nameEn) ||
                     section.id;
                   const displayDesc =
-                    (isEn ? section.description_en : section.description_vi) ||
-                    (isEn ? (section.descriptionEn || reg?.descriptionEn) : (section.descriptionVi || reg?.descriptionVi)) ||
+                    pickBilingualRecordField(language, section.description_vi, section.description_en) ||
+                    pickBilingualRecordField(
+                      language,
+                      section.descriptionVi || reg?.descriptionVi,
+                      section.descriptionEn || reg?.descriptionEn
+                    ) ||
                     '';
-                  const badge = isEn ? section.badge_en : section.badge_vi;
+                  const badge = pickBilingualRecordField(language, section.badge_vi, section.badge_en);
                   const isFirst = idx === 0;
                   const isLast = idx === sections.length - 1;
                   const hasSubsections = Boolean(section.subsections && section.subsections.length > 0);
@@ -1592,9 +1606,11 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                                     (s) => s.group === grpKey
                                   );
                                   const grpName =
-                                    (isEn
-                                      ? groupSubs[0]?.groupNameEn || grpKey
-                                      : groupSubs[0]?.groupNameVi || grpKey);
+                                    pickBilingualRecordField(
+                                      language,
+                                      groupSubs[0]?.groupNameVi,
+                                      groupSubs[0]?.groupNameEn
+                                    ) || grpKey;
 
                                   return (
                                     <div
@@ -1633,15 +1649,17 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                                             const subReg = HOMEPAGE_SUBSECTIONS_REGISTRY.find(
                                               (r) => r.id === sub.id
                                             );
-                                            const customSubTitle = isEn ? sub.title_en : sub.title_vi;
+                                            const customSubTitle = pickBilingualRecordField(language, sub.title_vi, sub.title_en);
                                             const subName =
                                               customSubTitle ||
                                               sub.internal_name ||
-                                              (isEn
-                                                ? sub.nameEn || subReg?.nameEn
-                                                : sub.nameVi || subReg?.nameVi) ||
+                                              pickBilingualRecordField(
+                                                language,
+                                                sub.nameVi || subReg?.nameVi,
+                                                sub.nameEn || subReg?.nameEn
+                                              ) ||
                                               sub.id;
-                                            const subBadge = isEn ? sub.badge_en : sub.badge_vi;
+                                            const subBadge = pickBilingualRecordField(language, sub.badge_vi, sub.badge_en);
                                             const isSubFirst = subIdx === 0;
                                             const isSubLast = subIdx === groupSubs.length - 1;
                                             const isEffectivelyEnabled =
@@ -2317,7 +2335,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                       <option value="">-- {t('homepageSectionsModule.noLink')} --</option>
                       {SYSTEM_PAGE_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
-                          {isEn ? opt.labelEn : opt.labelVi} ({opt.value})
+                          {pickBilingualRecordField(language, opt.labelVi, opt.labelEn)} ({opt.value})
                         </option>
                       ))}
                     </select>
@@ -2777,7 +2795,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                 >
                   {sections.map((sec) => (
                     <option key={sec.id} value={sec.id}>
-                      {isEn ? sec.nameEn : sec.nameVi} ({sec.id})
+                      {pickBilingualRecordField(language, sec.nameVi, sec.nameEn)} ({sec.id})
                     </option>
                   ))}
                 </select>
@@ -2906,7 +2924,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                       <option value="">-- {t('homepageSectionsModule.selectSystemPage')} --</option>
                       {SYSTEM_PAGE_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
-                          {isEn ? opt.labelEn : opt.labelVi} ({opt.value})
+                          {pickBilingualRecordField(language, opt.labelVi, opt.labelEn)} ({opt.value})
                         </option>
                       ))}
                     </select>

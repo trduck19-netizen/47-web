@@ -24,15 +24,9 @@ export const ImageUploadInput: React.FC<ImageUploadInputProps> = ({
   maxHeight = 800,
   quality = 0.8,
 }) => {
-  const { language } = useLanguage();
-  const isEn = language === 'en';
-  const resolvedLabel =
-    label || (isEn ? 'Image / Banner (Upload or Paste URL)' : 'Hình Ảnh / Banner (Tải từ máy hoặc dán Link)');
-  const resolvedHelper =
-    helperText ??
-    (isEn
-      ? 'Auto-compresses images to lightweight WebP/JPEG on upload.'
-      : 'Tự động nén ảnh siêu nhẹ (WebP/JPEG) khi tải lên từ máy tính.');
+  const { t } = useLanguage();
+  const resolvedLabel = label || t('admShellExt.imgUploadDefaultLabel');
+  const resolvedHelper = helperText ?? t('admShellExt.imgUploadDefaultHelper');
   const [isCompressing, setIsCompressing] = useState(false);
   const [compressResult, setCompressResult] = useState<CompressionResult | null>(null);
   const [mode, setMode] = useState<'upload' | 'url'>(value && !value.startsWith('data:') ? 'url' : 'upload');
@@ -56,7 +50,7 @@ export const ImageUploadInput: React.FC<ImageUploadInputProps> = ({
       onChange(result.dataUrl);
     } catch (err: any) {
       console.error('Image compression error:', err);
-      alert(isEn ? 'Unable to process this image. Please try another file.' : 'Không thể xử lý hình ảnh này. Vui lòng thử ảnh khác.');
+      alert(t('admShellExt.imgUploadError'));
     } finally {
       setIsCompressing(false);
     }
@@ -86,7 +80,7 @@ export const ImageUploadInput: React.FC<ImageUploadInputProps> = ({
                 : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
-            {isEn ? '📁 Upload File' : '📁 Tải Từ Máy'}
+            {t('admShellExt.imgUploadTabFile')}
           </button>
           <button
             type="button"
@@ -97,7 +91,7 @@ export const ImageUploadInput: React.FC<ImageUploadInputProps> = ({
                 : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
-            {isEn ? '🔗 Paste URL' : '🔗 Nhập Link'}
+            {t('admShellExt.imgUploadTabUrl')}
           </button>
         </div>
       </div>
@@ -123,11 +117,11 @@ export const ImageUploadInput: React.FC<ImageUploadInputProps> = ({
                 </div>
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
                   {isCompressing
-                    ? (isEn ? '⏳ Compressing image...' : '⏳ Đang nén ảnh...')
-                    : (isEn ? '📁 Click here to choose an image from your device' : '📁 Bấm vào đây để chọn ảnh Logo từ máy tính')}
+                    ? t('admShellExt.imgCompressing')
+                    : t('admShellExt.imgChooseFromDevice')}
                 </span>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {isEn ? 'Supports PNG, JPG, JPEG, WEBP — Instant client-side compression' : 'Hỗ trợ PNG, JPG, JPEG, WEBP — Tự động nén siêu nhẹ 0ms'}
+                  {t('admShellExt.imgSupportedFormats')}
                 </span>
               </div>
             </div>
@@ -135,7 +129,7 @@ export const ImageUploadInput: React.FC<ImageUploadInputProps> = ({
             <div
               onClick={() => fileInputRef.current?.click()}
               className="relative rounded-2xl border-2 border-indigo-200 dark:border-indigo-800/60 bg-white dark:bg-slate-800/80 p-3.5 flex items-center gap-3 cursor-pointer hover:border-indigo-400 dark:hover:border-indigo-600 transition-all shadow-xs group"
-              title={isEn ? 'Click to choose another image' : 'Nhấn vào đây để đổi ảnh khác'}
+              title={t('admShellExt.imgClickToChange')}
             >
               <div className="h-16 w-16 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shrink-0">
                 <img src={value} alt="Preview" className="h-full w-full object-contain p-1" />
@@ -144,21 +138,25 @@ export const ImageUploadInput: React.FC<ImageUploadInputProps> = ({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
                   <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                  <span>{isEn ? 'Image Ready' : 'Ảnh Đã Tải Lên & Sẵn Sàng'}</span>
+                  <span>{t('admShellExt.imgReady')}</span>
                 </div>
 
                 {compressResult ? (
                   <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">
-                    ⚡ {compressResult.originalSizeFormatted} → {compressResult.compressedSizeFormatted} ({isEn ? `Saved ${compressResult.savedPercent}%` : `Giảm ${compressResult.savedPercent}%`})
+                    {t('admShellExt.imgCompressedStats', {
+                      orig: compressResult.originalSizeFormatted,
+                      comp: compressResult.compressedSizeFormatted,
+                      saved: compressResult.savedPercent,
+                    })}
                   </p>
                 ) : (
                   <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                    {value.startsWith('data:') ? (isEn ? 'Optimized Base64 image' : 'Ảnh Base64 đã tối ưu') : value}
+                    {value.startsWith('data:') ? t('admShellExt.imgOptimizedBase64') : value}
                   </p>
                 )}
 
                 <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 group-hover:underline mt-1 inline-flex items-center gap-1">
-                  {isEn ? '🔄 Click to choose another image' : '🔄 Bấm vào để chọn ảnh khác từ máy'}
+                  {t('admShellExt.imgChooseAnother')}
                 </span>
               </div>
 
@@ -169,7 +167,7 @@ export const ImageUploadInput: React.FC<ImageUploadInputProps> = ({
                   handleClear();
                 }}
                 className="p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer shrink-0"
-                title={isEn ? 'Remove image' : 'Xóa ảnh'}
+                title={t('admShellExt.imgRemove')}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -183,7 +181,7 @@ export const ImageUploadInput: React.FC<ImageUploadInputProps> = ({
             required={required}
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder={isEn ? 'https://images.unsplash.com/... or /logo.webp' : 'https://images.unsplash.com/... hoặc /game_icons/...'}
+            placeholder={t('admShellExt.imgUrlPlaceholder')}
             className="w-full rounded-xl border border-slate-200 bg-white p-2.5 pl-9 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           />
           <LinkIcon className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />

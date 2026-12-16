@@ -24,6 +24,7 @@ import {
   Power,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { useBrand } from '../../context/BrandContext';
 import { AccessibleModalShell } from '../../components/ui/AccessibleModalShell';
 
@@ -230,7 +231,7 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
 }) => {
   const { t, language } = useLanguage();
   const { platformWalletEnabled } = useBrand();
-  const locale = language === 'en' ? 'en-US' : 'vi-VN';
+  const locale = getStorefrontLocaleTag(language);
 
   const [activeTab, setActiveTab] = useState<SubTab>('partnerships');
   const [loading, setLoading] = useState(true);

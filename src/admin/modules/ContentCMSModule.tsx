@@ -86,7 +86,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
   // 0. WEBSITE BRANDING & ASSETS STATE
   // ==========================================
   const [siteTitle, setSiteTitle] = useState('Pine Universal Mall');
-  const [portalSubtitle, setPortalSubtitle] = useState('Cổng Tra Cứu Giftcode #1');
+  const [portalSubtitle, setPortalSubtitle] = useState(() => t('admOpsBExt.cms_defPortalSubtitle'));
   const [supportHotline, setSupportHotline] = useState('0987.654.321');
   const [currencyMode, setCurrencyMode] = useState<'VND' | 'CORE'>('VND');
   const [themeAccent, setThemeAccent] = useState<'orange' | 'blue' | 'red' | 'green' | 'purple'>('orange');
@@ -101,62 +101,48 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
   // 1. ANNOUNCEMENT BAR STATE
   // ==========================================
   const [announcementActive, setAnnouncementActive] = useState(true);
-  const [announcementText, setAnnouncementText] = useState(
-    '🎁 Sự Kiện Tân Thủ: Đăng ký nhận ngay 50.000đ vào ví trải nghiệm!'
-  );
-  const [announcementSubtext, setAnnouncementSubtext] = useState(
-    'Khuyến mãi nạp đầu tặng 20% giá trị qua cổng SePay MBBank.'
-  );
+  const [announcementText, setAnnouncementText] = useState(() => t('admOpsBExt.cms_defAnnText'));
+  const [announcementSubtext, setAnnouncementSubtext] = useState(() => t('admOpsBExt.cms_defAnnSubtext'));
 
   // ==========================================
   // 2. HERO BANNER (TRANG CHỦ & KHO CODE)
   // ==========================================
-  const [heroTitle, setHeroTitle] = useState('Kho Giftcode & Mã Quà Tặng Game');
-  const [heroTitleHighlight, setHeroTitleHighlight] = useState('Độc Quyền 2026');
-  const [heroBadge, setHeroBadge] = useState('🔥 CẬP NHẬT TỰ ĐỘNG 24/7');
-  const [heroSubtitle, setHeroSubtitle] = useState(
-    'Tra cứu tức thì hàng nghìn mã code quà tặng mới nhất của hơn 450+ tựa game mobile & PC. Sao chép 1-chạm, kiểm tra trạng thái hoạt động thực tế từ cộng đồng.'
-  );
+  const [heroTitle, setHeroTitle] = useState(() => t('admOpsBExt.cms_defHeroTitle'));
+  const [heroTitleHighlight, setHeroTitleHighlight] = useState(() => t('admOpsBExt.cms_defHeroHighlight'));
+  const [heroBadge, setHeroBadge] = useState(() => t('admOpsBExt.cms_defHeroBadge'));
+  const [heroSubtitle, setHeroSubtitle] = useState(() => t('admOpsBExt.cms_defHeroSubtitle'));
 
   // ==========================================
   // 3. GIVEAWAYS / SỰ KIỆN GIẬT CODE
   // ==========================================
-  const [giveawayTitle, setGiveawayTitle] = useState('Săn Giftcode Độc Quyền Miễn Phí');
-  const [giveawayBadge, setGiveawayBadge] = useState('Sự Kiện Giật Code Giới Hạn');
-  const [giveawaySubtitle, setGiveawaySubtitle] = useState(
-    'Các chiến dịch phát code độc quyền số lượng có hạn tài trợ từ NPH và sự kiện cộng đồng CH Play. Mỗi người nhận được 1 mã duy nhất, kích hoạt ngay trong game.'
-  );
+  const [giveawayTitle, setGiveawayTitle] = useState(() => t('admOpsBExt.cms_defGiveawayTitle'));
+  const [giveawayBadge, setGiveawayBadge] = useState(() => t('admOpsBExt.cms_defGiveawayBadge'));
+  const [giveawaySubtitle, setGiveawaySubtitle] = useState(() => t('admOpsBExt.cms_defGiveawaySubtitle'));
 
   // ==========================================
   // 4. STORE SECTION (CỬA HÀNG VIP)
   // ==========================================
-  const [storeTitle, setStoreTitle] = useState('Cửa Hàng Code Chiết Khấu Tới 60%');
-  const [storeBadge, setStoreBadge] = useState('Gói Nạp & Giftcode Chiết Khấu Chính Hãng');
-  const [storeSubtitle, setStoreSubtitle] = useState(
-    'Mã nạp game, thẻ tháng và giftcode sự kiện độc quyền. Nhận mã tự động 100% qua VietQR / Ví số dư.'
-  );
-  const [storeWarrantyTitle, setStoreWarrantyTitle] = useState('Bảo Hành 100%');
-  const [storeWarrantyDesc, setStoreWarrantyDesc] = useState('Đổi trả tức thì nếu mã lỗi');
+  const [storeTitle, setStoreTitle] = useState(() => t('admOpsBExt.cms_defStoreTitle'));
+  const [storeBadge, setStoreBadge] = useState(() => t('admOpsBExt.cms_defStoreBadge'));
+  const [storeSubtitle, setStoreSubtitle] = useState(() => t('admOpsBExt.cms_defStoreSubtitle'));
+  const [storeWarrantyTitle, setStoreWarrantyTitle] = useState(() => t('admOpsBExt.cms_defStoreWarrantyTitle'));
+  const [storeWarrantyDesc, setStoreWarrantyDesc] = useState(() => t('admOpsBExt.cms_defStoreWarrantyDesc'));
 
   // ==========================================
   // 5. UTILITIES SECTION (TIỆN ÍCH & DỊCH VỤ SỐ)
   // ==========================================
-  const [utilitiesTitle, setUtilitiesTitle] = useState('Tiện Ích & Dịch Vụ Chính Hãng');
-  const [utilitiesBadge, setUtilitiesBadge] = useState('Dịch Vụ Số & Sản Phẩm Ngoài Lề');
-  const [utilitiesSubtitle, setUtilitiesSubtitle] = useState(
-    'Tài khoản Premium giải trí, key bản quyền phần mềm, Cloud VPS treo game và các công cụ tiện ích số độc quyền. Giao hàng tự động 100%.'
-  );
-  const [utilitiesWarrantyTitle, setUtilitiesWarrantyTitle] = useState('Bảo Hành 1 Đổi 1');
-  const [utilitiesWarrantyDesc, setUtilitiesWarrantyDesc] = useState('Hỗ trợ kỹ thuật 24/7 tức thì');
+  const [utilitiesTitle, setUtilitiesTitle] = useState(() => t('admOpsBExt.cms_defUtilTitle'));
+  const [utilitiesBadge, setUtilitiesBadge] = useState(() => t('admOpsBExt.cms_defUtilBadge'));
+  const [utilitiesSubtitle, setUtilitiesSubtitle] = useState(() => t('admOpsBExt.cms_defUtilSubtitle'));
+  const [utilitiesWarrantyTitle, setUtilitiesWarrantyTitle] = useState(() => t('admOpsBExt.cms_defUtilWarrantyTitle'));
+  const [utilitiesWarrantyDesc, setUtilitiesWarrantyDesc] = useState(() => t('admOpsBExt.cms_defUtilWarrantyDesc'));
 
   // ==========================================
   // 6. FOOTER & BRANDING STATE
   // ==========================================
   const [footerBrandTitle, setFooterBrandTitle] = useState('Pine Universal Mall');
   const [footerLogoUrl, setFooterLogoUrl] = useState('');
-  const [footerText, setFooterText] = useState(
-    'Pine Universal Mall — Nền tảng tổng hợp và chia sẻ giftcode game mobile & PC hàng đầu Việt Nam. Cập nhật mã quà tặng mới nhất mỗi ngày từ NPH chính thức.'
-  );
+  const [footerText, setFooterText] = useState(() => t('admOpsBExt.cms_defFooterText'));
   const [footerBadge1Text, setFooterBadge1Text] = useState('Cloudflare Pages & D1');
   const [footerBadge1Visible, setFooterBadge1Visible] = useState(true);
   const [footerBadge2Text, setFooterBadge2Text] = useState('24/7 Realtime Sync');
@@ -169,10 +155,8 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
   // ==========================================
   // 7. LEGAL & POLICIES (ĐIỀU KHOẢN & BẢO MẬT)
   // ==========================================
-  const [termsTitle, setTermsTitle] = useState('Điều Khoản Sử Dụng');
-  const [termsContent, setTermsContent] = useState(
-    'Bộ khung 22 Điều Khoản Sử Dụng song ngữ VI/EN đang được kích hoạt tự động trên /dieu-khoan và /en/dieu-khoan. Mọi ghi chú phụ lục bên dưới sẽ hiển thị bổ sung trực tiếp trên trang.'
-  );
+  const [termsTitle, setTermsTitle] = useState(() => t('admOpsBExt.cms_defTermsTitle'));
+  const [termsContent, setTermsContent] = useState(() => t('admOpsBExt.cms_defTermsContent'));
   const [termsVersion, setTermsVersion] = useState('v2.0');
   const [termsEffectiveDate, setTermsEffectiveDate] = useState('2026-12-05');
   const [termsLastUpdatedVi, setTermsLastUpdatedVi] = useState('Tháng 12, 2026');
@@ -185,10 +169,8 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
   const [termsCustomNoticeEn, setTermsCustomNoticeEn] = useState('');
   const [termsCustomAddendumVi, setTermsCustomAddendumVi] = useState('');
   const [termsCustomAddendumEn, setTermsCustomAddendumEn] = useState('');
-  const [privacyTitle, setPrivacyTitle] = useState('Chính Sách Bảo Mật & An Toàn Thông Tin');
-  const [privacyContent, setPrivacyContent] = useState(
-    'Bộ khung 9 mục Chính Sách Bảo Mật song ngữ VI/EN đang được kích hoạt tự động trên /bao-mat và /en/bao-mat.'
-  );
+  const [privacyTitle, setPrivacyTitle] = useState(() => t('admOpsBExt.cms_defPrivacyTitle'));
+  const [privacyContent, setPrivacyContent] = useState(() => t('admOpsBExt.cms_defPrivacyContent'));
   const [privacyVersion, setPrivacyVersion] = useState('v2.0');
   const [privacyEffectiveDate, setPrivacyEffectiveDate] = useState('2026-12-05');
   const [privacyCustomNoticeVi, setPrivacyCustomNoticeVi] = useState('');
@@ -196,7 +178,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
   const [privacyCustomAddendumVi, setPrivacyCustomAddendumVi] = useState('');
   const [privacyCustomAddendumEn, setPrivacyCustomAddendumEn] = useState('');
 
-  const [sellerRulesTitle, setSellerRulesTitle] = useState('Quy Định Người Bán & Nền Tảng');
+  const [sellerRulesTitle, setSellerRulesTitle] = useState(() => t('admOpsBExt.cms_defSellerRulesTitle'));
   const [sellerRulesVersion, setSellerRulesVersion] = useState('v2.0');
   const [sellerRulesEffectiveDate, setSellerRulesEffectiveDate] = useState('2026-12-05');
   const [sellerRulesNoticeVi, setSellerRulesNoticeVi] = useState('');
@@ -215,11 +197,9 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
     getDefaultCategoriesConfig('gaming')
   );
   const [selectedPresetId, setSelectedPresetId] = useState<string>('gaming');
-  const [headerCatTitle, setHeaderCatTitle] = useState('Tất Cả Danh Mục');
-  const [footerCatTitle, setFooterCatTitle] = useState('Chuyên Mục Hàng Đầu');
-  const [searchKeywordsText, setSearchKeywordsText] = useState(
-    'Thẻ Garena, Hiệp Khách Hành, Liên Quân 0đ, Roblox Blox Fruits, Free Fire Kim Cương'
-  );
+  const [headerCatTitle, setHeaderCatTitle] = useState(() => t('admOpsBExt.cms_defHeaderCatTitle'));
+  const [footerCatTitle, setFooterCatTitle] = useState(() => t('admOpsBExt.cms_defFooterCatTitle'));
+  const [searchKeywordsText, setSearchKeywordsText] = useState(() => t('admOpsBExt.cms_defSearchKeywords'));
   const [editingCategory, setEditingCategory] = useState<ProductCategoryItem | null>(null);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   useModalEscape(isCategoryModalOpen, () => setIsCategoryModalOpen(false));
@@ -380,9 +360,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
       if (footer.content !== undefined && footer.content.trim()) {
         setFooterText(footer.content);
       } else {
-        setFooterText(
-          'Pine Universal Mall — Nền tảng tổng hợp và chia sẻ giftcode game mobile & PC hàng đầu Việt Nam. Cập nhật mã quà tặng mới nhất mỗi ngày từ NPH chính thức.'
-        );
+        setFooterText(t('admOpsBExt.cms_defFooterText'));
       }
       if (footer.extraData) {
         if (footer.extraData.brandTitle !== undefined) {
@@ -401,9 +379,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
         setSupportEmail(/webcodegame|codegame\.(shop|store)/i.test(rawMail) ? '' : rawMail);
       }
     } else {
-      setFooterText(
-        'Pine Universal Mall — Nền tảng tổng hợp và chia sẻ giftcode game mobile & PC hàng đầu Việt Nam. Cập nhật mã quà tặng mới nhất mỗi ngày từ NPH chính thức.'
-      );
+      setFooterText(t('admOpsBExt.cms_defFooterText'));
     }
 
     // 7. Terms & Privacy
@@ -465,8 +441,8 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
     const catCfg = adminDataService.getProductCategoriesConfig();
     setCategoriesConfig(catCfg);
     setSelectedPresetId(catCfg.activePresetId || 'gaming');
-    setHeaderCatTitle(catCfg.headerCategoryTitle || 'Tất Cả Danh Mục');
-    setFooterCatTitle(catCfg.footerCategoryTitle || 'Chuyên Mục Hàng Đầu');
+    setHeaderCatTitle(catCfg.headerCategoryTitle || t('admOpsBExt.cms_defHeaderCatTitle'));
+    setFooterCatTitle(catCfg.footerCategoryTitle || t('admOpsBExt.cms_defFooterCatTitle'));
     setSearchKeywordsText((catCfg.searchSuggestions || []).join(', '));
 
     setIsLoading(false);
@@ -493,8 +469,8 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
     if (preset.defaultAccent) setThemeAccent(preset.defaultAccent);
 
     onShowToast(
-      `Đã tải mẫu: ${preset.name}`,
-      `Đã chuyển sang ${preset.categories.length} danh mục & 5 từ khóa tìm kiếm. Bấm "Lưu Mục Này" để kích hoạt trên Web Khách.`,
+      t('admOpsBExt.cms_toastPresetTitle', { name: preset.name }),
+      t('admOpsBExt.cms_toastPresetDesc', { count: preset.categories.length }),
       'info'
     );
   };
@@ -522,7 +498,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
   const handleSaveCategoryModal = (e: React.FormEvent) => {
     e.preventDefault();
     if (!catFormLabel.trim()) {
-      onShowToast('Lỗi nhập liệu', 'Vui lòng điền tên danh mục.', 'error');
+      onShowToast(t('admOpsBExt.cms_toastInputErrTitle'), t('admOpsBExt.cms_toastCatNameReq'), 'error');
       return;
     }
     const cleanId = catFormId.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-') || `cat_${Date.now()}`;
@@ -550,17 +526,17 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
     const updatedConfig = { ...categoriesConfig, categories: updatedList };
     setCategoriesConfig(updatedConfig);
     setIsCategoryModalOpen(false);
-    onShowToast('Đã cập nhật', `Danh mục "${newItem.label}" đã được lưu tạm. Bấm "Lưu Mục Này" để đồng bộ lên hệ thống.`, 'success');
+    onShowToast(t('admOpsBExt.cms_toastUpdatedTitle'), t('admOpsBExt.cms_toastCatStagedDesc', { label: newItem.label }), 'success');
   };
 
   const handleDeleteCategory = (catId: string) => {
     if (catId === 'all') {
-      onShowToast('Cảnh báo', 'Không thể xóa danh mục mặc định [Tất cả].', 'error');
+      onShowToast(t('admOpsBExt.cms_toastWarnTitle'), t('admOpsBExt.cms_toastCannotDeleteAllCat'), 'error');
       return;
     }
     const updatedList = categoriesConfig.categories.filter((c) => c.id !== catId);
     setCategoriesConfig({ ...categoriesConfig, categories: updatedList });
-    onShowToast('Đã xóa', `Đã xóa danh mục khỏi danh sách. Bấm "Lưu Mục Này" để đồng bộ.`, 'info');
+    onShowToast(t('admOpsBExt.cms_toastDeletedTitle'), t('admOpsBExt.cms_toastCatDeletedDesc'), 'info');
   };
 
   const handleSaveSingleSection = async (sectionKey: string) => {
@@ -573,8 +549,11 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             pageSize: gamesPerPage,
           });
           onShowToast(
-            'Đã Lưu Cấu Hình Phân Trang!',
-            `Cơ chế: ${paginationMode === 'infinite' ? 'Cuộn vô tận tự động tải thêm' : 'Đánh số trang truyền thống'} (${gamesPerPage} game/trang) đã được cập nhật thành công.`,
+            t('admOpsBExt.cms_toastPagSavedTitle'),
+            t('admOpsBExt.cms_toastPagSavedDesc', {
+              mode: paginationMode === 'infinite' ? t('admOpsBExt.cms_pagModeInfiniteLabel') : t('admOpsBExt.cms_pagModeClassicLabel'),
+              size: gamesPerPage,
+            }),
             'success'
           );
           break;
@@ -588,7 +567,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
           adminDataService.saveContentItem({
             key: 'website_branding',
             title: currentSiteTitle,
-            content: 'Thiết lập nhận diện thương hiệu, logo, avatar, đơn vị tiền tệ và bảng màu website.',
+            content: t('admOpsBExt.cms_defBrandingMetaDesc'),
             isActive: true,
             type: 'BRANDING',
             extraData: {
@@ -620,7 +599,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             }
             adminDataService.saveContentItem({
               key: 'footer_support',
-              title: 'Chân Trang & Hỗ Trợ',
+              title: t('admOpsBExt.cms_defFooterTitle'),
               content: footerText.trim(),
               isActive: true,
               type: 'FOOTER',
@@ -712,7 +691,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
           const currentFooterLogo = footerLogoUrl.trim();
           adminDataService.saveContentItem({
             key: 'footer_support',
-            title: 'Chân Trang & Hỗ Trợ',
+            title: t('admOpsBExt.cms_defFooterTitle'),
             content: footerText.trim(),
             isActive: true,
             type: 'FOOTER',
@@ -735,7 +714,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             adminDataService.saveContentItem({
               key: 'website_branding',
               title: currentFooterTitle,
-              content: 'Thiết lập nhận diện thương hiệu, logo, avatar và hình nền website.',
+              content: t('admOpsBExt.cms_defBrandingBgMetaDesc'),
               isActive: true,
               type: 'BRANDING',
               extraData: {
@@ -748,13 +727,13 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               },
             });
           }
-          onShowToast('Đã lưu!', 'Cài đặt nội dung chân trang & nhận diện thương hiệu đã được cập nhật thành công.', 'success');
+          onShowToast(t('admOpsBExt.cms_toastFooterSavedTitle'), t('admOpsBExt.cms_toastFooterSavedDesc'), 'success');
           break;
 
         case 'legal':
           adminDataService.saveContentItem({
             key: 'terms_of_service',
-            title: termsTitle.trim() || 'Điều Khoản Sử Dụng',
+            title: termsTitle.trim() || t('admOpsBExt.cms_defTermsTitle'),
             content: termsContent.trim(),
             isActive: true,
             type: 'TERMS',
@@ -775,7 +754,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
           });
           adminDataService.saveContentItem({
             key: 'privacy_policy',
-            title: privacyTitle.trim() || 'Chính Sách Bảo Mật & An Toàn Thông Tin',
+            title: privacyTitle.trim() || t('admOpsBExt.cms_defPrivacyTitle'),
             content: privacyContent.trim(),
             isActive: true,
             type: 'PRIVACY',
@@ -790,7 +769,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
           });
           adminDataService.saveContentItem({
             key: 'seller_rules',
-            title: sellerRulesTitle.trim() || 'Quy Định Người Bán & Nền Tảng',
+            title: sellerRulesTitle.trim() || t('admOpsBExt.cms_defSellerRulesTitle'),
             content: '8-section bilingual seller rules active on /quy-dinh-nguoi-ban',
             isActive: true,
             type: 'RULES',
@@ -805,7 +784,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
           });
           adminDataService.saveContentItem({
             key: 'support_center',
-            title: 'Trung Tâm Hỗ Trợ',
+            title: t('admOpsBExt.cms_defSupportCenterTitle'),
             content: 'Bilingual support center active on /ho-tro',
             isActive: true,
             type: 'SUPPORT',
@@ -825,15 +804,15 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
           const finalCfg: ProductCategoriesConfig = {
             ...categoriesConfig,
             activePresetId: selectedPresetId,
-            headerCategoryTitle: headerCatTitle.trim() || 'Tất Cả Danh Mục',
-            footerCategoryTitle: footerCatTitle.trim() || 'Chuyên Mục Hàng Đầu',
+            headerCategoryTitle: headerCatTitle.trim() || t('admOpsBExt.cms_defHeaderCatTitle'),
+            footerCategoryTitle: footerCatTitle.trim() || t('admOpsBExt.cms_defFooterCatTitle'),
             searchSuggestions: suggestions.length > 0 ? suggestions : categoriesConfig.searchSuggestions,
           };
           adminDataService.saveProductCategoriesConfig(finalCfg);
           setCategoriesConfig(finalCfg);
           onShowToast(
-            'Đã cập nhật Danh mục Ngành hàng!',
-            `Đã lưu ${finalCfg.categories.length} danh mục theo mẫu [${finalCfg.activePresetId}].`,
+            t('admOpsBExt.cms_toastCatSavedTitle'),
+            t('admOpsBExt.cms_toastCatSavedDesc', { count: finalCfg.categories.length, preset: finalCfg.activePresetId }),
             'success'
           );
           break;
@@ -841,10 +820,10 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
       }
 
       await adminDataService.syncToCloudflareKV('pine_admin_content_v4', adminDataService.getContentItems());
-      onShowToast('Đã Lưu Thành Công!', 'Nội dung đã được cập nhật và đồng bộ Real-time lên Web Khách.', 'success');
+      onShowToast(t('admOpsBExt.cms_toastSaveSuccessTitle'), t('admOpsBExt.cms_toastSaveSuccessDesc'), 'success');
     } catch (err: any) {
       console.error('Error saving CMS section:', err);
-      onShowToast('Cảnh Báo Đồng Bộ', 'Đã lưu cục bộ nhưng chưa kết nối được máy chủ Cloudflare: ' + (err?.message || ''), 'error');
+      onShowToast(t('admOpsBExt.cms_toastSyncWarnTitle'), t('admOpsBExt.cms_toastSyncWarnDesc', { error: err?.message || '' }), 'error');
     } finally {
       setIsSaving(false);
     }
@@ -870,7 +849,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
       adminDataService.saveContentItem({
         key: 'website_branding',
         title: allSiteTitle,
-        content: 'Thiết lập nhận diện thương hiệu, logo, avatar, đơn vị tiền tệ và bảng màu website.',
+        content: t('admOpsBExt.cms_defBrandingMetaDesc'),
         isActive: true,
         type: 'BRANDING',
         extraData: {
@@ -951,7 +930,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
       // 6. Footer & Branding
       adminDataService.saveContentItem({
         key: 'footer_support',
-        title: 'Chân Trang & Hỗ Trợ',
+        title: t('admOpsBExt.cms_defFooterTitle'),
         content: footerText.trim(),
         isActive: true,
         type: 'FOOTER',
@@ -975,7 +954,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
       // 7. Terms & Privacy
       adminDataService.saveContentItem({
         key: 'terms_of_service',
-        title: termsTitle.trim() || 'Điều Khoản Sử Dụng',
+        title: termsTitle.trim() || t('admOpsBExt.cms_defTermsTitle'),
         content: termsContent.trim(),
         isActive: true,
         type: 'TERMS',
@@ -997,7 +976,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
 
       adminDataService.saveContentItem({
         key: 'privacy_policy',
-        title: privacyTitle.trim() || 'Chính Sách Bảo Mật & An Toàn Thông Tin',
+        title: privacyTitle.trim() || t('admOpsBExt.cms_defPrivacyTitle'),
         content: privacyContent.trim(),
         isActive: true,
         type: 'PRIVACY',
@@ -1013,7 +992,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
 
       adminDataService.saveContentItem({
         key: 'seller_rules',
-        title: sellerRulesTitle.trim() || 'Quy Định Người Bán & Nền Tảng',
+        title: sellerRulesTitle.trim() || t('admOpsBExt.cms_defSellerRulesTitle'),
         content: '8-section bilingual seller rules active on /quy-dinh-nguoi-ban',
         isActive: true,
         type: 'RULES',
@@ -1029,7 +1008,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
 
       adminDataService.saveContentItem({
         key: 'support_center',
-        title: 'Trung Tâm Hỗ Trợ',
+        title: t('admOpsBExt.cms_defSupportCenterTitle'),
         content: 'Bilingual support center active on /ho-tro',
         isActive: true,
         type: 'SUPPORT',
@@ -1048,8 +1027,8 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
       const allFinalCfg: ProductCategoriesConfig = {
         ...categoriesConfig,
         activePresetId: selectedPresetId,
-        headerCategoryTitle: headerCatTitle.trim() || 'Tất Cả Danh Mục',
-        footerCategoryTitle: footerCatTitle.trim() || 'Chuyên Mục Hàng Đầu',
+        headerCategoryTitle: headerCatTitle.trim() || t('admOpsBExt.cms_defHeaderCatTitle'),
+        footerCategoryTitle: footerCatTitle.trim() || t('admOpsBExt.cms_defFooterCatTitle'),
         searchSuggestions: allSuggestions.length > 0 ? allSuggestions : categoriesConfig.searchSuggestions,
       };
       adminDataService.saveProductCategoriesConfig(allFinalCfg);
@@ -1058,31 +1037,31 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
       await adminDataService.syncToCloudflareKV('pine_admin_content_v4', adminDataService.getContentItems());
 
       onShowToast(
-        'Đã Lưu Tất Cả Nội Dung & Thiết Lập Web!',
-        'Toàn bộ nội dung giới thiệu các mục trên Web Khách đã được cập nhật và đồng bộ Real-time.',
+        t('admOpsBExt.cms_toastSaveAllTitle'),
+        t('admOpsBExt.cms_toastSaveAllDesc'),
         'success'
       );
     } catch (err: any) {
       console.error('Error saving all CMS:', err);
-      onShowToast('Cảnh Báo Đồng Bộ', 'Đã lưu cục bộ nhưng chưa kết nối được máy chủ Cloudflare: ' + (err?.message || ''), 'error');
+      onShowToast(t('admOpsBExt.cms_toastSyncWarnTitle'), t('admOpsBExt.cms_toastSyncWarnDesc', { error: err?.message || '' }), 'error');
     } finally {
       setIsSaving(false);
     }
   };
 
   const navTabs: { id: SectionTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-    { id: 'all', label: 'Tất Cả Các Mục', icon: Globe },
-    { id: 'pagination', label: '1. Cài Đặt Phân Trang', icon: Sliders },
-    { id: 'hero', label: '2. Banner & Trang Chủ', icon: LayoutTemplate },
-    { id: 'giveaways', label: '3. Sự Kiện Giật Code', icon: Gift },
-    { id: 'store', label: '4. Cửa Hàng VIP', icon: ShoppingBag },
-    { id: 'utilities', label: '5. Tiện Ích & Dịch Vụ', icon: Wrench },
-    { id: 'announcement', label: '6. Thanh Thông Báo', icon: Bell },
-    { id: 'footer', label: '7. Chân Trang & Hỗ Trợ', icon: PhoneCall },
-    { id: 'legal', label: '8. Điều Khoản & Bảo Mật', icon: FileText },
-    { id: 'branding', label: '9. Nhận Diện Thương Hiệu & Bán Web (White-Label)', icon: Sparkles },
-    { id: 'categories', label: '10. Danh Mục Ngành Hàng (Đa Ngành)', icon: Layers },
-    { id: 'floating', label: '11. Cửa Sổ Thông Báo Nổi (Popup / Banner)', icon: BellRing },
+    { id: 'all', label: t('admOpsBExt.cms_tabAll'), icon: Globe },
+    { id: 'pagination', label: t('admOpsBExt.cms_tabPagination'), icon: Sliders },
+    { id: 'hero', label: t('admOpsBExt.cms_tabHero'), icon: LayoutTemplate },
+    { id: 'giveaways', label: t('admOpsBExt.cms_tabGiveaways'), icon: Gift },
+    { id: 'store', label: t('admOpsBExt.cms_tabStore'), icon: ShoppingBag },
+    { id: 'utilities', label: t('admOpsBExt.cms_tabUtilities'), icon: Wrench },
+    { id: 'announcement', label: t('admOpsBExt.cms_tabAnnouncement'), icon: Bell },
+    { id: 'footer', label: t('admOpsBExt.cms_tabFooter'), icon: PhoneCall },
+    { id: 'legal', label: t('admOpsBExt.cms_tabLegal'), icon: FileText },
+    { id: 'branding', label: t('admOpsBExt.cms_tabBranding'), icon: Sparkles },
+    { id: 'categories', label: t('admOpsBExt.cms_tabCategories'), icon: Layers },
+    { id: 'floating', label: t('admOpsBExt.cms_tabFloating'), icon: BellRing },
   ];
 
   return (
@@ -1095,10 +1074,10 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
           </div>
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              Quản Lý Nội Dung Giới Thiệu & Nhận Diện Web Khách (CMS)
+              {t('admOpsBExt.cms_headerTitle')}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Điều chỉnh linh hoạt các đoạn văn giới thiệu, tiêu đề, khẩu hiệu và chính sách hiển thị tại tất cả các khu vực trên Web Khách.
+              {t('admOpsBExt.cms_headerDesc')}
             </p>
           </div>
         </div>
@@ -1110,7 +1089,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 cursor-pointer transition-all"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Làm Mới</span>
+            <span>{t('admOpsBExt.cms_btnRefresh')}</span>
           </button>
         </div>
       </div>
@@ -1151,7 +1130,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center gap-2">
                 <Sliders className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
-                  1. Cấu Hình Phân Trang & Hiển Thị Game (Pagination & Infinite Scroll)
+                  {t('admOpsBExt.cms_sec1Title')}
                 </h4>
               </div>
               <button
@@ -1159,19 +1138,19 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 onClick={() => handleSaveSingleSection('pagination')}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 text-xs font-bold border border-indigo-200 dark:border-indigo-800 cursor-pointer transition-colors"
               >
-                <Save className="w-3.5 h-3.5" /> Lưu mục phân trang
+                <Save className="w-3.5 h-3.5" /> {t('admOpsBExt.cms_btnSavePagination')}
               </button>
             </div>
 
             {/* Description note */}
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Tùy chỉnh cơ chế phân trang danh sách game trên trang chủ. Bạn có thể chọn chuyển trang bằng số hoặc cuộn vô tận tự động tải thêm, kèm theo số lượng game hiển thị trên mỗi trang.
+              {t('admOpsBExt.cms_sec1Desc')}
             </p>
 
             {/* Mode Selection Cards */}
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-2">
-                Chọn cơ chế phân trang danh sách Game:
+                {t('admOpsBExt.cms_sec1ChooseMode')}
               </label>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 {/* Option 1: Classic Pagination (Default) */}
@@ -1188,21 +1167,21 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                       <div className="flex items-center gap-2">
                         <Layers className={`w-4 h-4 ${paginationMode === 'classic' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'}`} />
                         <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">
-                          Đánh Số Trang Truyền Thống (Classic)
+                          {t('admOpsBExt.cms_classicTitle')}
                         </span>
                       </div>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-                        KHUYẾN NGHỊ MẶC ĐỊNH
+                        {t('admOpsBExt.cms_classicBadge')}
                       </span>
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                      Hiển thị thanh phân trang đánh số rõ ràng (Trang 1, 2, 3...) với các nút chuyển trang Đầu/Trước/Sau/Cuối. Người dùng chủ động lật trang, giao diện ổn định và tải siêu nhanh.
+                      {t('admOpsBExt.cms_classicDesc')}
                     </p>
                   </div>
                   <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
-                    <span>Thanh phân trang số</span>
+                    <span>{t('admOpsBExt.cms_classicFooter')}</span>
                     <span className={`font-semibold ${paginationMode === 'classic' ? 'text-indigo-600 dark:text-indigo-400' : ''}`}>
-                      {paginationMode === 'classic' ? '✓ Đang kích hoạt' : 'Bấm để chọn'}
+                      {paginationMode === 'classic' ? t('admOpsBExt.cms_statusActiveCheck') : t('admOpsBExt.cms_clickToSelect')}
                     </span>
                   </div>
                 </div>
@@ -1221,21 +1200,21 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                       <div className="flex items-center gap-2">
                         <Sparkles className={`w-4 h-4 ${paginationMode === 'infinite' ? 'text-amber-500' : 'text-slate-400'}`} />
                         <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">
-                          Cuộn Vô Tận Tải Thêm (Infinite Scroll)
+                          {t('admOpsBExt.cms_infiniteTitle')}
                         </span>
                       </div>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
-                        TỰ ĐỘNG NỐI DÀI
+                        {t('admOpsBExt.cms_infiniteBadge')}
                       </span>
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                      Khi người dùng cuộn chuột xuống đáy trang, hệ thống sẽ tự động gọi API tải thêm đợt game tiếp theo mà không cần bấm chuyển trang, kèm theo nút bấm về đầu trang.
+                      {t('admOpsBExt.cms_infiniteDesc')}
                     </p>
                   </div>
                   <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
-                    <span>Tự động tải khi cuộn</span>
+                    <span>{t('admOpsBExt.cms_infiniteFooter')}</span>
                     <span className={`font-semibold ${paginationMode === 'infinite' ? 'text-indigo-600 dark:text-indigo-400' : ''}`}>
-                      {paginationMode === 'infinite' ? '✓ Đang kích hoạt' : 'Bấm để chọn'}
+                      {paginationMode === 'infinite' ? t('admOpsBExt.cms_statusActiveCheck') : t('admOpsBExt.cms_clickToSelect')}
                     </span>
                   </div>
                 </div>
@@ -1245,7 +1224,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             {/* Page Size Selection */}
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-2">
-                Số lượng game tải về trên mỗi trang / mỗi đợt:
+                {t('admOpsBExt.cms_pageSizeLabel')}
               </label>
               <div className="flex flex-wrap items-center gap-2">
                 {[12, 18, 24, 36, 48].map((size) => (
@@ -1259,8 +1238,8 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                         : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
                     }`}
                   >
-                    <span>{size} game / trang</span>
-                    {size === 24 && <span className="ml-1 text-[10px] opacity-80">(Mặc định)</span>}
+                    <span>{t('admOpsBExt.cms_itemsPerPage', { size })}</span>
+                    {size === 24 && <span className="ml-1 text-[10px] opacity-80">{t('admOpsBExt.cms_defaultTag')}</span>}
                   </button>
                 ))}
               </div>
@@ -1269,10 +1248,13 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             {/* Summary indicator */}
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 flex items-center justify-between text-xs">
               <span className="text-slate-600 dark:text-slate-300">
-                Thiết lập hiện tại: <strong className="text-indigo-600 dark:text-indigo-400">{paginationMode === 'classic' ? 'Đánh số trang (Classic)' : 'Cuộn vô tận (Infinite Scroll)'}</strong> với <strong className="text-slate-900 dark:text-white font-bold">{gamesPerPage} game/trang</strong>.
+                {t('admOpsBExt.cms_pagSummary', {
+                  mode: paginationMode === 'classic' ? t('admOpsBExt.cms_pagSummaryClassic') : t('admOpsBExt.cms_pagSummaryInfinite'),
+                  size: gamesPerPage,
+                })}
               </span>
               <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-bold">
-                ✓ Sẵn sàng áp dụng
+                {t('admOpsBExt.cms_readyToApply')}
               </span>
             </div>
           </div>
@@ -1287,7 +1269,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center gap-2">
                 <LayoutTemplate className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
-                  2. Mục Banner Đầu Trang Chủ & Giới Thiệu Kho Code (Hero Banner)
+                  {t('admOpsBExt.cms_sec2Title')}
                 </h4>
               </div>
               <button
@@ -1295,34 +1277,34 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 onClick={() => handleSaveSingleSection('hero')}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 text-xs font-bold border border-indigo-200 dark:border-indigo-800 cursor-pointer"
               >
-                <Save className="w-3.5 h-3.5" /> Lưu mục này
+                <Save className="w-3.5 h-3.5" /> {t('admOpsBExt.cms_btnSaveSection')}
               </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Tiêu đề chính (Title) <span className="text-rose-500">*</span>
+                  {t('admOpsBExt.cms_lblHeroTitle')} <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={heroTitle}
                   onChange={(e) => setHeroTitle(e.target.value)}
-                  placeholder="VD: Kho Giftcode & Mã Quà Tặng Game"
+                  placeholder={t('admOpsBExt.cms_phHeroTitle')}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
 
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Phần chữ nổi bật Gradient (Highlight Title)
+                  {t('admOpsBExt.cms_lblHeroHighlight')}
                 </label>
                 <input
                   type="text"
                   value={heroTitleHighlight}
                   onChange={(e) => setHeroTitleHighlight(e.target.value)}
-                  placeholder="VD: Độc Quyền 2026"
+                  placeholder={t('admOpsBExt.cms_phHeroHighlight')}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-bold text-indigo-600 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-400"
                 />
               </div>
@@ -1330,26 +1312,26 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Huy hiệu nhỏ đầu banner (Top Live Badge)
+                {t('admOpsBExt.cms_lblHeroBadge')}
               </label>
               <input
                 type="text"
                 value={heroBadge}
                 onChange={(e) => setHeroBadge(e.target.value)}
-                placeholder="VD: 🔥 CẬP NHẬT TỰ ĐỘNG 24/7"
+                placeholder={t('admOpsBExt.cms_phHeroBadge')}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Đoạn văn giới thiệu chi tiết (Hero Subtitle / Description)
+                {t('admOpsBExt.cms_lblHeroSubtitle')}
               </label>
               <textarea
                 rows={3}
                 value={heroSubtitle}
                 onChange={(e) => setHeroSubtitle(e.target.value)}
-                placeholder="VD: Tra cứu tức thì hàng nghìn mã code quà tặng mới nhất của hơn 450+ tựa game mobile & PC..."
+                placeholder={t('admOpsBExt.cms_phHeroSubtitle')}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white leading-relaxed"
               />
             </div>
@@ -1357,11 +1339,11 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             {/* Live Preview Mockup Box */}
             <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-center space-y-2 relative overflow-hidden">
               <span className="absolute top-2.5 right-3 text-[10px] font-mono text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800">
-                ● Mockup Xem Trước Web Khách
+                {t('admOpsBExt.cms_mockupStorefront')}
               </span>
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 text-[10px] font-bold">
                 <Sparkles className="w-3 h-3 text-amber-400" />
-                <span>{heroBadge || '🔥 CẬP NHẬT TỰ ĐỘNG 24/7'}</span>
+                <span>{heroBadge || t('admOpsBExt.cms_defHeroBadge')}</span>
               </div>
               <h3 className="text-base sm:text-xl font-black text-white">
                 {heroTitle}{' '}
@@ -1385,7 +1367,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center gap-2">
                 <Gift className="h-5 w-5 text-rose-500 dark:text-rose-400" />
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
-                  3. Mục Giới Thiệu Sự Kiện Giật Code & Vòng Quay (Giveaways)
+                  {t('admOpsBExt.cms_sec3Title')}
                 </h4>
               </div>
               <button
@@ -1393,34 +1375,34 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 onClick={() => handleSaveSingleSection('giveaways')}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 text-xs font-bold border border-rose-200 dark:border-rose-800 cursor-pointer"
               >
-                <Save className="w-3.5 h-3.5" /> Lưu mục này
+                <Save className="w-3.5 h-3.5" /> {t('admOpsBExt.cms_btnSaveSection')}
               </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Tiêu đề Sự Kiện <span className="text-rose-500">*</span>
+                  {t('admOpsBExt.cms_lblGiveawayTitle')} <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={giveawayTitle}
                   onChange={(e) => setGiveawayTitle(e.target.value)}
-                  placeholder="VD: Săn Giftcode Độc Quyền Miễn Phí"
+                  placeholder={t('admOpsBExt.cms_phGiveawayTitle')}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-bold text-slate-900 focus:border-rose-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
 
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Huy hiệu nổi bật (Badge)
+                  {t('admOpsBExt.cms_lblBadge')}
                 </label>
                 <input
                   type="text"
                   value={giveawayBadge}
                   onChange={(e) => setGiveawayBadge(e.target.value)}
-                  placeholder="VD: Sự Kiện Giật Code Giới Hạn"
+                  placeholder={t('admOpsBExt.cms_phGiveawayBadge')}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold text-rose-500 focus:border-rose-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-rose-400"
                 />
               </div>
@@ -1428,13 +1410,13 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Đoạn văn giới thiệu sự kiện (Giveaway Subtitle / Rules)
+                {t('admOpsBExt.cms_lblGiveawaySubtitle')}
               </label>
               <textarea
                 rows={3}
                 value={giveawaySubtitle}
                 onChange={(e) => setGiveawaySubtitle(e.target.value)}
-                placeholder="VD: Các chiến dịch phát code độc quyền số lượng có hạn tài trợ từ NPH..."
+                placeholder={t('admOpsBExt.cms_phGiveawaySubtitle')}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-900 focus:border-rose-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white leading-relaxed"
               />
             </div>
@@ -1442,11 +1424,11 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             {/* Live Preview Mockup Box */}
             <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border border-slate-800 relative space-y-1.5">
               <span className="absolute top-2.5 right-3 text-[10px] font-mono text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800">
-                ● Mockup Trang Sự Kiện
+                {t('admOpsBExt.cms_mockupGiveaway')}
               </span>
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30 text-[10px] font-bold">
                 <Flame className="w-3 h-3" />
-                <span>{giveawayBadge || 'Sự Kiện Giật Code Giới Hạn'}</span>
+                <span>{giveawayBadge || t('admOpsBExt.cms_defGiveawayBadge')}</span>
               </div>
               <h3 className="text-sm sm:text-base font-extrabold text-white">
                 {giveawayTitle}
@@ -1467,7 +1449,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center gap-2">
                 <ShoppingBag className="h-5 w-5 text-purple-600 dark:text-purple-400" />
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
-                  4. Mục Giới Thiệu Cửa Hàng Giftcode VIP (Store Section)
+                  {t('admOpsBExt.cms_sec4Title')}
                 </h4>
               </div>
               <button
@@ -1475,34 +1457,34 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 onClick={() => handleSaveSingleSection('store')}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 hover:bg-purple-100 text-xs font-bold border border-purple-200 dark:border-purple-800 cursor-pointer"
               >
-                <Save className="w-3.5 h-3.5" /> Lưu mục này
+                <Save className="w-3.5 h-3.5" /> {t('admOpsBExt.cms_btnSaveSection')}
               </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Tiêu đề Cửa Hàng <span className="text-rose-500">*</span>
+                  {t('admOpsBExt.cms_lblStoreTitle')} <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={storeTitle}
                   onChange={(e) => setStoreTitle(e.target.value)}
-                  placeholder="VD: Cửa Hàng Code Chiết Khấu Tới 60%"
+                  placeholder={t('admOpsBExt.cms_phStoreTitle')}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-bold text-slate-900 focus:border-purple-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
 
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Huy hiệu nổi bật (Badge)
+                  {t('admOpsBExt.cms_lblBadge')}
                 </label>
                 <input
                   type="text"
                   value={storeBadge}
                   onChange={(e) => setStoreBadge(e.target.value)}
-                  placeholder="VD: Gói Nạp & Giftcode Chiết Khấu Chính Hãng"
+                  placeholder={t('admOpsBExt.cms_phStoreBadge')}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold text-purple-500 focus:border-purple-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-purple-400"
                 />
               </div>
@@ -1510,13 +1492,13 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Đoạn văn giới thiệu Cửa Hàng (Store Subtitle)
+                {t('admOpsBExt.cms_lblStoreSubtitle')}
               </label>
               <textarea
                 rows={2}
                 value={storeSubtitle}
                 onChange={(e) => setStoreSubtitle(e.target.value)}
-                placeholder="VD: Mã nạp game, thẻ tháng và giftcode sự kiện độc quyền. Nhận mã tự động 100% qua VietQR / Ví số dư."
+                placeholder={t('admOpsBExt.cms_phStoreSubtitle')}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-900 focus:border-purple-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white leading-relaxed"
               />
             </div>
@@ -1524,25 +1506,25 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Tiêu đề Khối Cam Kết / Bảo Hành
+                  {t('admOpsBExt.cms_lblWarrantyTitle')}
                 </label>
                 <input
                   type="text"
                   value={storeWarrantyTitle}
                   onChange={(e) => setStoreWarrantyTitle(e.target.value)}
-                  placeholder="VD: Bảo Hành 100%"
+                  placeholder={t('admOpsBExt.cms_phStoreWarrantyTitle')}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-purple-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Nội dung Khối Cam Kết / Bảo Hành
+                  {t('admOpsBExt.cms_lblWarrantyDesc')}
                 </label>
                 <input
                   type="text"
                   value={storeWarrantyDesc}
                   onChange={(e) => setStoreWarrantyDesc(e.target.value)}
-                  placeholder="VD: Đổi trả tức thì nếu mã lỗi"
+                  placeholder={t('admOpsBExt.cms_phStoreWarrantyDesc')}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-purple-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
@@ -1551,12 +1533,12 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             {/* Live Preview Mockup Box */}
             <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 relative">
               <span className="absolute top-2.5 right-3 text-[10px] font-mono text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800">
-                ● Mockup Trang Cửa Hàng
+                {t('admOpsBExt.cms_mockupStore')}
               </span>
               <div className="space-y-1 max-w-xl">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-400 border border-purple-500/30 text-[10px] font-bold">
                   <ShoppingBag className="w-3 h-3" />
-                  <span>{storeBadge || 'Gói Nạp & Giftcode'}</span>
+                  <span>{storeBadge || t('admOpsBExt.cms_storeBadgeFallback')}</span>
                 </div>
                 <h3 className="text-sm sm:text-base font-extrabold text-white">
                   {storeTitle}
@@ -1584,7 +1566,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center gap-2">
                 <Wrench className="h-5 w-5 text-teal-600 dark:text-teal-400" />
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
-                  5. Mục Giới Thiệu Tiện Ích & Dịch Vụ Số (Utilities Section)
+                  {t('admOpsBExt.cms_sec5Title')}
                 </h4>
               </div>
               <button
@@ -1592,34 +1574,34 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 onClick={() => handleSaveSingleSection('utilities')}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400 hover:bg-teal-100 text-xs font-bold border border-teal-200 dark:border-teal-800 cursor-pointer"
               >
-                <Save className="w-3.5 h-3.5" /> Lưu mục này
+                <Save className="w-3.5 h-3.5" /> {t('admOpsBExt.cms_btnSaveSection')}
               </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Tiêu đề Tiện Ích <span className="text-rose-500">*</span>
+                  {t('admOpsBExt.cms_lblUtilTitle')} <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={utilitiesTitle}
                   onChange={(e) => setUtilitiesTitle(e.target.value)}
-                  placeholder="VD: Tiện Ích & Dịch Vụ Chính Hãng"
+                  placeholder={t('admOpsBExt.cms_phUtilTitle')}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-bold text-slate-900 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
 
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Huy hiệu nổi bật (Badge)
+                  {t('admOpsBExt.cms_lblBadge')}
                 </label>
                 <input
                   type="text"
                   value={utilitiesBadge}
                   onChange={(e) => setUtilitiesBadge(e.target.value)}
-                  placeholder="VD: Dịch Vụ Số & Sản Phẩm Ngoài Lề"
+                  placeholder={t('admOpsBExt.cms_phUtilBadge')}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold text-teal-500 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-teal-400"
                 />
               </div>
@@ -1627,13 +1609,13 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Đoạn văn giới thiệu Tiện Ích (Utilities Subtitle)
+                {t('admOpsBExt.cms_lblUtilSubtitle')}
               </label>
               <textarea
                 rows={2}
                 value={utilitiesSubtitle}
                 onChange={(e) => setUtilitiesSubtitle(e.target.value)}
-                placeholder="VD: Tài khoản Premium giải trí, key bản quyền phần mềm, Cloud VPS treo game..."
+                placeholder={t('admOpsBExt.cms_phUtilSubtitle')}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-900 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white leading-relaxed"
               />
             </div>
@@ -1641,25 +1623,25 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Tiêu đề Khối Cam Kết
+                  {t('admOpsBExt.cms_lblUtilWarrantyTitle')}
                 </label>
                 <input
                   type="text"
                   value={utilitiesWarrantyTitle}
                   onChange={(e) => setUtilitiesWarrantyTitle(e.target.value)}
-                  placeholder="VD: Bảo Hành 1 Đổi 1"
+                  placeholder={t('admOpsBExt.cms_phUtilWarrantyTitle')}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Nội dung Khối Cam Kết
+                  {t('admOpsBExt.cms_lblUtilWarrantyDesc')}
                 </label>
                 <input
                   type="text"
                   value={utilitiesWarrantyDesc}
                   onChange={(e) => setUtilitiesWarrantyDesc(e.target.value)}
-                  placeholder="VD: Hỗ trợ kỹ thuật 24/7 tức thì"
+                  placeholder={t('admOpsBExt.cms_phUtilWarrantyDesc')}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
@@ -1668,12 +1650,12 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             {/* Live Preview Mockup Box */}
             <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 relative">
               <span className="absolute top-2.5 right-3 text-[10px] font-mono text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800">
-                ● Mockup Trang Tiện Ích
+                {t('admOpsBExt.cms_mockupUtil')}
               </span>
               <div className="space-y-1 max-w-xl">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-teal-500/20 text-teal-400 border border-teal-500/30 text-[10px] font-bold">
                   <Wrench className="w-3 h-3" />
-                  <span>{utilitiesBadge || 'Dịch Vụ Số'}</span>
+                  <span>{utilitiesBadge || t('admOpsBExt.cms_utilBadgeFallback')}</span>
                 </div>
                 <h3 className="text-sm sm:text-base font-extrabold text-white">
                   {utilitiesTitle}
@@ -1701,7 +1683,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center gap-2">
                 <Bell className="h-5 w-5 text-amber-500" />
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
-                  6. Thanh Thông Báo Đầu Trang (Announcement Bar)
+                  {t('admOpsBExt.cms_sec6Title')}
                 </h4>
               </div>
               <div className="flex items-center gap-3">
@@ -1712,14 +1694,14 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     onChange={(e) => setAnnouncementActive(e.target.checked)}
                     className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
                   />
-                  <span>Bật hiển thị thanh này</span>
+                  <span>{t('admOpsBExt.cms_annToggle')}</span>
                 </label>
                 <button
                   type="button"
                   onClick={() => handleSaveSingleSection('announcement')}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 hover:bg-amber-100 text-xs font-bold border border-amber-200 dark:border-amber-800 cursor-pointer"
                 >
-                  <Save className="w-3.5 h-3.5" /> Lưu mục này
+                  <Save className="w-3.5 h-3.5" /> {t('admOpsBExt.cms_btnSaveSection')}
                 </button>
               </div>
             </div>
@@ -1727,55 +1709,55 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             {/* Quick Presets for Announcement Bar */}
             <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
               <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                ⚡ Mẫu điền nhanh:
+                ⚡ {t('admOpsBExt.cms_annQuickPresets')}
               </span>
               <button
                 type="button"
                 onClick={() => {
                   setAnnouncementActive(true);
-                  setAnnouncementText('🛠️ Web bảo trì hệ thống tài khoản & nạp ví: Tạm dừng nạp ví và mua hàng. Hệ thống tra cứu & sao chép 10.700+ Code Game của 627 tựa game vẫn hoạt động 100% bình thường!');
-                  setAnnouncementSubtext('Quý khách vẫn có thể tìm kiếm, tra cứu và sao chép giftcode miễn phí, đọc 94 bài viết tin tức hoàn toàn bình thường.');
+                  setAnnouncementText(t('admOpsBExt.cms_annPresetMaintText'));
+                  setAnnouncementSubtext(t('admOpsBExt.cms_annPresetMaintSub'));
                 }}
                 className="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 border border-rose-300 dark:border-rose-700 transition-colors cursor-pointer"
               >
-                🛠️ Mẫu: Web Bảo Trì
+                🛠️ {t('admOpsBExt.cms_annPresetMaintBtn')}
               </button>
               <button
                 type="button"
                 onClick={() => {
                   setAnnouncementActive(true);
-                  setAnnouncementText('🔥 CHÀO MỪNG BẠN ĐẾN VỚI CODEGAME STORE - KHO GIFTCODE GAME & DỊCH VỤ SỐ 1 VIỆT NAM');
-                  setAnnouncementSubtext('Khuyến mãi nạp đầu tặng 20% giá trị qua cổng SePay MBBank.');
+                  setAnnouncementText(t('admOpsBExt.cms_annPresetWelcomeText'));
+                  setAnnouncementSubtext(t('admOpsBExt.cms_defAnnSubtext'));
                 }}
                 className="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 border border-indigo-300 dark:border-indigo-700 transition-colors cursor-pointer"
               >
-                🎁 Mẫu Chào Mừng
+                🎁 {t('admOpsBExt.cms_annPresetWelcomeBtn')}
               </button>
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Nội dung thông báo nổi bật chính
+                {t('admOpsBExt.cms_lblAnnMain')}
               </label>
               <input
                 type="text"
                 required
                 value={announcementText}
                 onChange={(e) => setAnnouncementText(e.target.value)}
-                placeholder="VD: 🔥 CHÀO MỪNG BẠN ĐẾN VỚI CODEGAME STORE..."
+                placeholder={t('admOpsBExt.cms_phAnnMain')}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Nội dung phụ / Ưu đãi mở rộng (Hiển thị trên Desktop)
+                {t('admOpsBExt.cms_lblAnnSub')}
               </label>
               <input
                 type="text"
                 value={announcementSubtext}
                 onChange={(e) => setAnnouncementSubtext(e.target.value)}
-                placeholder="VD: Khuyến mãi nạp đầu tặng 20% giá trị qua cổng SePay MBBank."
+                placeholder={t('admOpsBExt.cms_phAnnSub')}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
@@ -1785,7 +1767,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="rounded-xl bg-gradient-to-r from-indigo-950 via-primary-dark to-purple-950 px-3 py-2 text-white text-xs font-bold flex items-center justify-between shadow-sm overflow-hidden border border-primary/30">
                 <div className="flex items-center gap-1.5 shrink-0 bg-indigo-950/90 px-2 py-1 rounded-lg border border-white/10 mr-2 z-10">
                   <Megaphone className="w-3 h-3 text-amber-400 animate-pulse" />
-                  <span className="text-[10px] uppercase font-black text-amber-300">Preview Live</span>
+                  <span className="text-[10px] uppercase font-black text-amber-300">{t('admOpsBExt.cms_previewLive')}</span>
                 </div>
                 <div className="flex-1 min-w-0 max-w-full overflow-hidden relative">
                   <div className="flex w-max animate-marquee">
@@ -1823,7 +1805,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center gap-2">
                 <PhoneCall className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
-                  7. Chân Trang & Nhận Diện Thương Hiệu (Footer Branding & Support)
+                  {t('admOpsBExt.cms_sec7Title')}
                 </h4>
               </div>
               <button
@@ -1831,7 +1813,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 onClick={() => handleSaveSingleSection('footer')}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 text-xs font-bold border border-emerald-200 dark:border-emerald-800 cursor-pointer"
               >
-                <Save className="w-3.5 h-3.5" /> Lưu mục này
+                <Save className="w-3.5 h-3.5" /> {t('admOpsBExt.cms_btnSaveSection')}
               </button>
             </div>
 
@@ -1840,29 +1822,29 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                   <Gamepad2 className="w-4 h-4 text-indigo-500" />
-                  <span>Khối Thương Hiệu & Giới Thiệu Chân Trang</span>
+                  <span>{t('admOpsBExt.cms_footerBrandBlockTitle')}</span>
                 </span>
-                <span className="text-[10px] text-slate-400">Hiển thị cột trái chân trang (Desktop & Mobile)</span>
+                <span className="text-[10px] text-slate-400">{t('admOpsBExt.cms_footerBrandBlockSub')}</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Tên Thương Hiệu Chân Trang (Brand Name)
+                    {t('admOpsBExt.cms_lblFooterBrandTitle')}
                   </label>
                   <input
                     type="text"
                     value={footerBrandTitle}
                     onChange={(e) => setFooterBrandTitle(e.target.value)}
-                    placeholder="VD: Pine Universal Mall"
+                    placeholder={t('admOpsBExt.cms_phFooterBrandTitle')}
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
-                  <p className="mt-1 text-[11px] text-slate-500">Mặc định: Pine Universal Mall (để trống sẽ dùng tên website).</p>
+                  <p className="mt-1 text-[11px] text-slate-500">{t('admOpsBExt.cms_hintFooterBrandTitle')}</p>
                 </div>
 
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Logo Chân Trang (Footer Logo URL)
+                    {t('admOpsBExt.cms_lblFooterLogoUrl')}
                   </label>
                   <div className="mt-1 flex items-center gap-2">
                     <input
@@ -1877,26 +1859,26 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                         type="button"
                         onClick={() => setFooterLogoUrl(logoUrl)}
                         className="px-2.5 py-2 text-[11px] font-bold rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 border border-indigo-200 dark:border-indigo-800 cursor-pointer shrink-0"
-                        title="Dùng chung với Logo chính của Web"
+                        title={t('admOpsBExt.cms_btnUseSiteLogoTip')}
                       >
-                        Dùng Logo Web
+                        {t('admOpsBExt.cms_btnUseSiteLogo')}
                       </button>
                     )}
                   </div>
-                  <p className="mt-1 text-[11px] text-slate-500">Để trống để tự động lấy Logo chính của website.</p>
+                  <p className="mt-1 text-[11px] text-slate-500">{t('admOpsBExt.cms_hintFooterLogoUrl')}</p>
                 </div>
               </div>
 
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Mô Tả / Slogan Giới Thiệu Chân Trang <span className="text-rose-500">*</span>
+                  {t('admOpsBExt.cms_lblFooterSlogan')} <span className="text-rose-500">*</span>
                 </label>
                 <textarea
                   rows={2}
                   required
                   value={footerText}
                   onChange={(e) => setFooterText(e.target.value)}
-                  placeholder="Pine Universal Mall — Nền tảng tổng hợp và chia sẻ giftcode game mobile & PC hàng đầu Việt Nam. Cập nhật mã quà tặng mới nhất mỗi ngày từ NPH chính thức."
+                  placeholder={t('admOpsBExt.cms_defFooterText')}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white leading-relaxed"
                 />
               </div>
@@ -1905,7 +1887,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60 space-y-3">
                 <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                   <Server className="w-4 h-4 text-emerald-500" />
-                  <span>Huy Hiệu Công Nghệ (Technology Badges)</span>
+                  <span>{t('admOpsBExt.cms_techBadgesTitle')}</span>
                 </span>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1914,7 +1896,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                         <Server className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>Huy Hiệu 1 (Server / D1)</span>
+                        <span>{t('admOpsBExt.cms_badge1Title')}</span>
                       </span>
                       <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
                         <input
@@ -1923,7 +1905,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                           onChange={(e) => setFooterBadge1Visible(e.target.checked)}
                           className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
                         />
-                        <span>Hiển thị</span>
+                        <span>{t('admOpsBExt.cms_lblShowBadge')}</span>
                       </label>
                     </div>
                     <input
@@ -1941,7 +1923,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                         <Zap className="w-3.5 h-3.5 text-secondary" />
-                        <span>Huy Hiệu 2 (Sync / Realtime)</span>
+                        <span>{t('admOpsBExt.cms_badge2Title')}</span>
                       </span>
                       <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
                         <input
@@ -1950,7 +1932,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                           onChange={(e) => setFooterBadge2Visible(e.target.checked)}
                           className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
                         />
-                        <span>Hiển thị</span>
+                        <span>{t('admOpsBExt.cms_lblShowBadge')}</span>
                       </label>
                     </div>
                     <input
@@ -1969,9 +1951,9 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="mt-3 p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                   <span className="text-[11px] uppercase tracking-wider font-bold text-indigo-400 flex items-center gap-1">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400" /> Xem Trước Chân Trang (Live Preview):
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400" /> {t('admOpsBExt.cms_footerPreviewTitle')}
                   </span>
-                  <span className="text-[10px] text-slate-500 font-mono">Tự động cập nhật trên Web Khách</span>
+                  <span className="text-[10px] text-slate-500 font-mono">{t('admOpsBExt.cms_footerPreviewAuto')}</span>
                 </div>
                 <div className="space-y-2.5 text-xs">
                   <div className="flex items-center gap-2.5">
@@ -1991,7 +1973,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     </span>
                   </div>
                   <p className="text-slate-300 text-xs leading-relaxed max-w-lg">
-                    {footerText || 'Pine Universal Mall — Nền tảng tổng hợp và chia sẻ giftcode game mobile & PC hàng đầu Việt Nam. Cập nhật mã quà tặng mới nhất mỗi ngày từ NPH chính thức.'}
+                    {footerText || t('admOpsBExt.cms_defFooterText')}
                   </p>
                   <div className="flex items-center gap-2 pt-0.5 flex-wrap">
                     {footerBadge1Visible && (
@@ -2014,13 +1996,13 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             {/* D. KÊNH HỖ TRỢ KHÁCH HÀNG */}
             <div className="space-y-3 pt-1">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Kênh Tiếp Nhận & Hỗ Trợ Khách Hàng (Hộp Thoại Hỗ Trợ Chân Trang)
+                {t('admOpsBExt.cms_supportChannelsTitle')}
               </span>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                     <Send className="h-3.5 w-3.5 text-sky-500" />
-                    <span>Telegram Hỗ Trợ</span>
+                    <span>{t('admOpsBExt.cms_lblTelegram')}</span>
                   </label>
                   <input
                     type="text"
@@ -2034,7 +2016,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                     <MessageSquare className="h-3.5 w-3.5 text-blue-500" />
-                    <span>Zalo Hỗ Trợ</span>
+                    <span>{t('admOpsBExt.cms_lblZalo')}</span>
                   </label>
                   <input
                     type="text"
@@ -2048,7 +2030,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                     <PhoneCall className="h-3.5 w-3.5 text-emerald-500" />
-                    <span>Hotline Hỗ Trợ</span>
+                    <span>{t('admOpsBExt.cms_lblHotline')}</span>
                   </label>
                   <input
                     type="text"
@@ -2062,7 +2044,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                     <Mail className="h-3.5 w-3.5 text-amber-500" />
-                    <span>Email Tiếp Nhận</span>
+                    <span>{t('admOpsBExt.cms_lblSupportEmail')}</span>
                   </label>
                   <input
                     type="text"
@@ -2086,7 +2068,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center gap-2">
                 <FileText className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
-                  8. Điều Khoản Dịch Vụ & Chính Sách Bảo Mật (Legal & Policies)
+                  {t('admOpsBExt.cms_sec8Title')}
                 </h4>
               </div>
               <button
@@ -2094,7 +2076,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 onClick={() => handleSaveSingleSection('legal')}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 text-xs font-bold border border-indigo-200 dark:border-indigo-800 cursor-pointer"
               >
-                <Save className="w-3.5 h-3.5" /> Lưu mục này
+                <Save className="w-3.5 h-3.5" /> {t('admOpsBExt.cms_btnSaveSection')}
               </button>
             </div>
 
@@ -2105,7 +2087,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                   <div className="flex items-center gap-2">
                     <FileText className="w-4 h-4 text-indigo-500" />
                     <span className="text-xs font-bold text-slate-900 dark:text-white">
-                      Điều Khoản Sử Dụng — 22 Điều Chuẩn VI/EN
+                      {t('admOpsBExt.cms_termsCardTitle')}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -2115,7 +2097,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                       rel="noopener noreferrer"
                       className="px-2 py-1 rounded-lg text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100"
                     >
-                      Xem VI
+                      {t('admOpsBExt.cms_btnViewVi')}
                     </a>
                     <a
                       href="https://universal-mall-shop.pages.dev/en/dieu-khoan"
@@ -2123,14 +2105,14 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                       rel="noopener noreferrer"
                       className="px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100"
                     >
-                      View EN
+                      {t('admOpsBExt.cms_btnViewEn')}
                     </a>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Tiêu đề trang (VI)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblPageTitleVi')}</label>
                     <input
                       type="text"
                       value={termsTitle}
@@ -2139,7 +2121,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Phiên bản & Ngày hiệu lực</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblVerEffDate')}</label>
                     <div className="mt-0.5 flex gap-2">
                       <input
                         type="text"
@@ -2161,17 +2143,17 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Nhãn cập nhật (VI)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblUpdatedVi')}</label>
                     <input
                       type="text"
                       value={termsLastUpdatedVi}
                       onChange={(e) => setTermsLastUpdatedVi(e.target.value)}
-                      placeholder="Tháng 12, 2026"
+                      placeholder={t('admOpsBExt.cms_phUpdatedVi')}
                       className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Last Updated Label (EN)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblUpdatedEn')}</label>
                     <input
                       type="text"
                       value={termsLastUpdatedEn}
@@ -2185,38 +2167,38 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 {/* Legal Entity SSOT Notice (Single Source of Truth lives in BrandIdentityModule) */}
                 <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-950/30 p-3 space-y-1">
                   <div className="text-[11px] font-extrabold text-emerald-800 dark:text-emerald-200">
-                    Nguồn chuẩn duy nhất (SSOT) cho Tên công ty, MST, Địa chỉ, SĐT &amp; Email
+                    {t('admOpsBExt.cms_ssotBoxTitle')}
                   </div>
                   <p className="text-[11px] text-emerald-700 dark:text-emerald-300 leading-relaxed m-0">
-                    Để đảm bảo thông tin pháp nhân giống nhau từng ký tự giữa Chân trang, Tờ khai Bộ Công Thương (online.gov.vn) và toàn bộ 6 trang chính sách, vui lòng cập nhật tại mục{' '}
+                    {t('admOpsBExt.cms_ssotBoxPre')}
                     <a
                       href="#/brand-identity"
                       className="font-bold underline hover:text-emerald-900 dark:hover:text-white"
                     >
-                      Nhận Diện Thương Hiệu → Hồ sơ Pháp lý Doanh nghiệp (SSOT)
+                      {t('admOpsBExt.cms_ssotBoxLink')}
                     </a>
-                    . Các ghi đè cũ (nếu có) chỉ dùng làm dự phòng khi hồ sơ SSOT chưa điền.
+                    {t('admOpsBExt.cms_ssotBoxPost')}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Thông báo cập nhật ghim đầu trang (VI)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblPinnedNoticeVi')}</label>
                     <textarea
                       rows={2}
                       value={termsCustomNoticeVi}
                       onChange={(e) => setTermsCustomNoticeVi(e.target.value)}
-                      placeholder="Để trống nếu không cần thông báo nổi bật..."
+                      placeholder={t('admOpsBExt.cms_phPinnedNoticeVi')}
                       className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Pinned Update Notice (EN)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblPinnedNoticeEn')}</label>
                     <textarea
                       rows={2}
                       value={termsCustomNoticeEn}
                       onChange={(e) => setTermsCustomNoticeEn(e.target.value)}
-                      placeholder="Leave blank if no pinned notice is needed..."
+                      placeholder={t('admOpsBExt.cms_phPinnedNoticeEn')}
                       className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                   </div>
@@ -2224,29 +2206,29 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Phụ lục / Điều khoản bổ sung (VI)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblAddendumVi')}</label>
                     <textarea
                       rows={3}
                       value={termsCustomAddendumVi}
                       onChange={(e) => setTermsCustomAddendumVi(e.target.value)}
-                      placeholder="Hiển thị ngay sau Điều 22 trên bản Tiếng Việt..."
+                      placeholder={t('admOpsBExt.cms_phAddendumVi')}
                       className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Supplementary Addendum (EN)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblAddendumEn')}</label>
                     <textarea
                       rows={3}
                       value={termsCustomAddendumEn}
                       onChange={(e) => setTermsCustomAddendumEn(e.target.value)}
-                      placeholder="Rendered after Article 22 on English page..."
+                      placeholder={t('admOpsBExt.cms_phAddendumEn')}
                       className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Ghi chú tóm tắt nội bộ CMS</label>
+                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblCmsSummaryNote')}</label>
                   <textarea
                     rows={2}
                     value={termsContent}
@@ -2262,16 +2244,16 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                   <div className="flex items-center gap-2">
                     <Lock className="w-4 h-4 text-emerald-500" />
                     <span className="text-xs font-bold text-slate-900 dark:text-white">
-                      Chính Sách Bảo Mật — 9 Mục (/bao-mat & /en/bao-mat)
+                      {t('admOpsBExt.cms_privacyCardTitle')}
                     </span>
                   </div>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                    NĐ 13/2023 • BVDLCN 2025
+                    {t('admOpsBExt.cms_privacyLawBadge')}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Tiêu đề (VI)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblTitleVi')}</label>
                     <input
                       type="text"
                       value={privacyTitle}
@@ -2280,7 +2262,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Phiên bản</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblVersion')}</label>
                     <input
                       type="text"
                       value={privacyVersion}
@@ -2289,7 +2271,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Ngày hiệu lực</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblEffDate')}</label>
                     <input
                       type="text"
                       value={privacyEffectiveDate}
@@ -2300,29 +2282,29 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Thông báo ghim (VI)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblNoticeViShort')}</label>
                     <textarea
                       rows={2}
                       value={privacyCustomNoticeVi}
                       onChange={(e) => setPrivacyCustomNoticeVi(e.target.value)}
-                      placeholder="Để trống nếu không cần thông báo nổi bật..."
+                      placeholder={t('admOpsBExt.cms_phPinnedNoticeVi')}
                       className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Pinned Notice (EN)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblNoticeEnShort')}</label>
                     <textarea
                       rows={2}
                       value={privacyCustomNoticeEn}
                       onChange={(e) => setPrivacyCustomNoticeEn(e.target.value)}
-                      placeholder="Leave blank if no pinned notice..."
+                      placeholder={t('admOpsBExt.cms_phPinnedNoticeEn')}
                       className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                   </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Phụ lục bổ sung (VI)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblAddendumViShort')}</label>
                     <textarea
                       rows={2}
                       value={privacyCustomAddendumVi}
@@ -2331,7 +2313,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Supplementary Addendum (EN)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblAddendumEn')}</label>
                     <textarea
                       rows={2}
                       value={privacyCustomAddendumEn}
@@ -2341,7 +2323,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                   </div>
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Ghi chú tóm tắt nội bộ CMS</label>
+                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblCmsSummaryNote')}</label>
                   <textarea
                     rows={2}
                     value={privacyContent}
@@ -2357,16 +2339,16 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-amber-500" />
                     <span className="text-xs font-bold text-slate-900 dark:text-white">
-                      Quy Định Người Bán — 8 Mục (/quy-dinh-nguoi-ban & /en/quy-dinh-nguoi-ban)
+                      {t('admOpsBExt.cms_sellerRulesCardTitle')}
                     </span>
                   </div>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                    Bản Song Ngữ
+                    {t('admOpsBExt.cms_bilingualBadge')}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Tiêu đề (VI)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblTitleVi')}</label>
                     <input
                       type="text"
                       value={sellerRulesTitle}
@@ -2375,7 +2357,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Phiên bản</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblVersion')}</label>
                     <input
                       type="text"
                       value={sellerRulesVersion}
@@ -2384,7 +2366,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Ngày hiệu lực</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblEffDate')}</label>
                     <input
                       type="text"
                       value={sellerRulesEffectiveDate}
@@ -2395,7 +2377,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Thông báo ghim (VI)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblNoticeViShort')}</label>
                     <textarea
                       rows={2}
                       value={sellerRulesNoticeVi}
@@ -2404,7 +2386,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Pinned Notice (EN)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblNoticeEnShort')}</label>
                     <textarea
                       rows={2}
                       value={sellerRulesNoticeEn}
@@ -2415,7 +2397,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Phụ lục bổ sung (VI)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblAddendumViShort')}</label>
                     <textarea
                       rows={2}
                       value={sellerRulesAddendumVi}
@@ -2424,7 +2406,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Supplementary Addendum (EN)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblAddendumEn')}</label>
                     <textarea
                       rows={2}
                       value={sellerRulesAddendumEn}
@@ -2440,12 +2422,12 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-blue-500" />
                   <span className="text-xs font-bold text-slate-900 dark:text-white">
-                    Trung Tâm Hỗ Trợ (/ho-tro & /en/ho-tro) — Video Hướng Dẫn & Thông Báo
+                    {t('admOpsBExt.cms_supportCenterCardTitle')}
                   </span>
                 </div>
                 <div>
                   <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
-                    Link Video YouTube Hướng Dẫn Người Bán (tùy chọn — để trống sẽ hiển thị thẻ Lộ trình 3 bước)
+                    {t('admOpsBExt.cms_lblSupportVideoUrl')}
                   </label>
                   <input
                     type="url"
@@ -2457,7 +2439,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Thông báo hỗ trợ ghim (VI)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblSupportNoticeVi')}</label>
                     <textarea
                       rows={2}
                       value={supportNoticeVi}
@@ -2466,7 +2448,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Pinned Support Notice (EN)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('admOpsBExt.cms_lblSupportNoticeEn')}</label>
                     <textarea
                       rows={2}
                       value={supportNoticeEn}
@@ -2489,19 +2471,19 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center gap-2">
                 <ImageIcon className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
-                  9. Tên Website, Logo, Hình Ảnh Nhận Diện & Nền Web (Branding & Media Assets)
+                  {t('admOpsBExt.cms_sec9Title')}
                 </h4>
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5" /> Tự Động Nén WebP
+                  <ShieldCheck className="w-3.5 h-3.5" /> {t('admOpsBExt.cms_autoWebpBadge')}
                 </span>
                 <button
                   type="button"
                   onClick={() => handleSaveSingleSection('branding')}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 text-xs font-bold border border-indigo-200 dark:border-indigo-800 cursor-pointer"
                 >
-                  <Save className="w-3.5 h-3.5" /> Lưu mục này
+                  <Save className="w-3.5 h-3.5" /> {t('admOpsBExt.cms_btnSaveSection')}
                 </button>
               </div>
             </div>
@@ -2543,10 +2525,10 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                   <Globe className="w-4 h-4 text-indigo-500" />
-                  <span>Tên Website & Tiêu Đề Thương Hiệu Chính (Site Title)</span>
+                  <span>{t('admOpsBExt.cms_siteTitleBlock')}</span>
                 </span>
                 <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-mono font-semibold">
-                  Hiển thị Header & Tab Trình Duyệt
+                  {t('admOpsBExt.cms_siteTitleBadge')}
                 </span>
               </div>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -2560,7 +2542,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                       setFooterBrandTitle(val);
                     }
                   }}
-                  placeholder="VD: Pine Universal Mall"
+                  placeholder={t('admOpsBExt.cms_phFooterBrandTitle')}
                   className="flex-1 rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white font-mono"
                 />
                 <button
@@ -2568,16 +2550,16 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                   onClick={() => {
                     const titleToSync = siteTitle.trim() || 'Pine Universal Mall';
                     setFooterBrandTitle(titleToSync);
-                    onShowToast('Đã Đồng Bộ!', `Đã gán tên "${titleToSync}" cho cả Chân Trang.`, 'info');
+                    onShowToast(t('admOpsBExt.cms_toastSyncedTitle'), t('admOpsBExt.cms_toastSyncedDesc', { title: titleToSync }), 'info');
                   }}
                   className="px-3 py-2 text-xs font-semibold rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 cursor-pointer shrink-0 transition-colors"
-                  title="Đồng bộ sang Tên Thương Hiệu Chân Trang"
+                  title={t('admOpsBExt.cms_btnSyncFooterTip')}
                 >
-                  Đồng bộ chân trang
+                  {t('admOpsBExt.cms_btnSyncFooter')}
                 </button>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Tên này xuất hiện tại Logo Header trên cùng, Tab tiêu đề trình duyệt (Title) và các thông báo của hệ thống.
+                {t('admOpsBExt.cms_hintSiteTitle')}
               </p>
 
               {/* KHẨU HIỆU / PHỤ ĐỀ HEADER (PORTAL SUBTITLE) */}
@@ -2585,10 +2567,10 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                     <Sparkles className="w-4 h-4 text-amber-500" />
-                    <span>Khẩu Hiệu / Phụ Đề Header (Cổng tra cứu Giftcode #1)</span>
+                    <span>{t('admOpsBExt.cms_portalSubBlock')}</span>
                   </span>
                   <span className="text-[10px] text-amber-600 dark:text-amber-400 font-mono font-semibold">
-                    Dòng chữ nhỏ dưới Logo Header
+                    {t('admOpsBExt.cms_portalSubBadge')}
                   </span>
                 </div>
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -2596,23 +2578,24 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     type="text"
                     value={portalSubtitle}
                     onChange={(e) => setPortalSubtitle(e.target.value)}
-                    placeholder="VD: Cổng Tra Cứu Giftcode #1"
+                    placeholder={t('admOpsBExt.cms_phPortalSub')}
                     className="flex-1 rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                   <button
                     type="button"
                     onClick={() => {
-                      setPortalSubtitle('Cổng Tra Cứu Giftcode #1');
-                      onShowToast('Mặc định', 'Đã đặt lại khẩu hiệu mặc định "Cổng Tra Cứu Giftcode #1".', 'info');
+                      const defSub = t('admOpsBExt.cms_defPortalSubtitle');
+                      setPortalSubtitle(defSub);
+                      onShowToast(t('admOpsBExt.cms_toastDefaultTitle'), t('admOpsBExt.cms_toastDefaultPortalSub', { value: defSub }), 'info');
                     }}
                     className="px-3 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 cursor-pointer shrink-0 transition-colors"
-                    title="Đặt lại khẩu hiệu mặc định"
+                    title={t('admOpsBExt.cms_btnDefaultTip')}
                   >
-                    Mặc định
+                    {t('admOpsBExt.cms_btnDefault')}
                   </button>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Đây chính là dòng chữ hiển thị ngay dưới Tên Website ở thanh Header góc trên bên trái (Mặc định: <em>Cổng Tra Cứu Giftcode #1</em>).
+                  {t('admOpsBExt.cms_hintPortalSub')}
                 </p>
               </div>
 
@@ -2621,10 +2604,10 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                     <Phone className="w-4 h-4 text-emerald-500" />
-                    <span>Hotline & Số Zalo Hỗ Trợ Khách Hàng (Support Phone)</span>
+                    <span>{t('admOpsBExt.cms_hotlineBlock')}</span>
                   </span>
                   <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono font-semibold">
-                    Hiển thị trên Header & Chân trang
+                    {t('admOpsBExt.cms_hotlineBadge')}
                   </span>
                 </div>
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -2632,18 +2615,18 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     type="text"
                     value={supportHotline}
                     onChange={(e) => setSupportHotline(e.target.value)}
-                    placeholder="VD: 0987.654.321"
+                    placeholder={t('admOpsBExt.cms_phHotline')}
                     className="flex-1 rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white font-mono"
                   />
                   <button
                     type="button"
                     onClick={() => {
                       setSupportHotline('0987.654.321');
-                      onShowToast('Mặc định', 'Đã đặt lại số hotline mặc định "0987.654.321".', 'info');
+                      onShowToast(t('admOpsBExt.cms_toastDefaultTitle'), t('admOpsBExt.cms_toastDefaultHotline'), 'info');
                     }}
                     className="px-3 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 cursor-pointer shrink-0 transition-colors"
                   >
-                    Mặc định
+                    {t('admOpsBExt.cms_btnDefault')}
                   </button>
                 </div>
               </div>
@@ -2655,10 +2638,10 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                       <Coins className="w-4 h-4 text-amber-500" />
-                      <span>Đơn Vị Tiền Tệ Hiển Thị</span>
+                      <span>{t('admOpsBExt.cms_currencyBlock')}</span>
                     </span>
                     <span className="text-[10px] text-amber-600 dark:text-amber-400 font-mono font-semibold">
-                      {currencyMode === 'VND' ? 'VNĐ (Tiền mặt)' : 'Core (Điểm nạp)'}
+                      {currencyMode === 'VND' ? t('admOpsBExt.cms_currVndLabel') : t('admOpsBExt.cms_currCoreLabel')}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -2672,11 +2655,11 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                       }`}
                     >
                       <div className="font-bold text-xs flex items-center justify-between">
-                        <span>💵 VNĐ (đ)</span>
-                        {currencyMode === 'VND' && <span className="text-[10px] font-mono">✓ Bật</span>}
+                        <span>💵 {t('admOpsBExt.cms_currVndBtn')}</span>
+                        {currencyMode === 'VND' && <span className="text-[10px] font-mono">{t('admOpsBExt.cms_currOn')}</span>}
                       </div>
                       <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                        Đa ngành: Thời trang, Mỹ phẩm, Khóa học, Phần mềm...
+                        {t('admOpsBExt.cms_currVndDesc')}
                       </p>
                     </button>
 
@@ -2691,10 +2674,10 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     >
                       <div className="font-bold text-xs flex items-center justify-between">
                         <span>💎 Core Point</span>
-                        {currencyMode === 'CORE' && <span className="text-[10px] font-mono">✓ Bật</span>}
+                        {currencyMode === 'CORE' && <span className="text-[10px] font-mono">{t('admOpsBExt.cms_currOn')}</span>}
                       </div>
                       <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                        Dành cho web game, tài khoản và ví điểm nạp.
+                        {t('admOpsBExt.cms_currCoreDesc')}
                       </p>
                     </button>
                   </div>
@@ -2705,7 +2688,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                       <Palette className="w-4 h-4 text-purple-500" />
-                      <span>Tông Màu Nhận Diện Sàn</span>
+                      <span>{t('admOpsBExt.cms_paletteBlock')}</span>
                     </span>
                     <span className="text-[10px] text-purple-600 dark:text-purple-400 font-mono font-semibold capitalize">
                       {themeAccent}
@@ -2713,11 +2696,11 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                   </div>
                   <div className="grid grid-cols-5 gap-1.5">
                     {[
-                      { id: 'orange', name: 'Cam', bg: 'bg-[#ee4d2d]', desc: 'Shopee' },
-                      { id: 'blue', name: 'Lam', bg: 'bg-blue-600', desc: 'Tech' },
-                      { id: 'red', name: 'Đỏ', bg: 'bg-rose-600', desc: 'Hot' },
-                      { id: 'green', name: 'Lá', bg: 'bg-emerald-600', desc: 'Fresh' },
-                      { id: 'purple', name: 'Tím', bg: 'bg-purple-600', desc: 'Luxury' },
+                      { id: 'orange', name: t('admOpsBExt.cms_colorOrange'), bg: 'bg-[#ee4d2d]', desc: 'Shopee' },
+                      { id: 'blue', name: t('admOpsBExt.cms_colorBlue'), bg: 'bg-blue-600', desc: 'Tech' },
+                      { id: 'red', name: t('admOpsBExt.cms_colorRed'), bg: 'bg-rose-600', desc: 'Hot' },
+                      { id: 'green', name: t('admOpsBExt.cms_colorGreen'), bg: 'bg-emerald-600', desc: 'Fresh' },
+                      { id: 'purple', name: t('admOpsBExt.cms_colorPurple'), bg: 'bg-purple-600', desc: 'Luxury' },
                     ].map((c) => (
                       <button
                         key={c.id}
@@ -2747,14 +2730,14 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     </div>
                     <div>
                       <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                        <span>Cổng Thanh Toán Tự Động VietQR / SePay</span>
-                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 font-mono font-bold">0 Giây</span>
+                        <span>{t('admOpsBExt.cms_sepayTitle')}</span>
+                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 font-mono font-bold">{t('admOpsBExt.cms_sepayZeroSec')}</span>
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                         {sepaySummary?.accountNumber ? (
-                          <span>Nhận tiền qua: <strong className="text-slate-800 dark:text-slate-200 font-mono">{sepaySummary.bankName} - {sepaySummary.accountNumber}</strong> ({sepaySummary.bankAccount})</span>
+                          <span>{t('admOpsBExt.cms_sepayConfigured', { bank: sepaySummary.bankName, acc: sepaySummary.accountNumber, holder: sepaySummary.bankAccount })}</span>
                         ) : (
-                          <span>Chưa cấu hình tài khoản ngân hàng nhận tiền.</span>
+                          <span>{t('admOpsBExt.cms_sepayUnconfigured')}</span>
                         )}
                       </div>
                     </div>
@@ -2771,7 +2754,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     }}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer shrink-0"
                   >
-                    <span>Cấu hình SePay</span>
+                    <span>{t('admOpsBExt.cms_btnConfigSepay')}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -2786,13 +2769,13 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     </div>
                     <div>
                       <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                        <span>Cây Danh Mục Hàng Hóa & Ngành Hàng (Tab 10)</span>
+                        <span>{t('admOpsBExt.cms_catLinkTitle')}</span>
                         <span className="text-[10px] px-1.5 py-0.2 rounded bg-purple-200 text-purple-800 dark:bg-purple-900/60 dark:text-purple-300 font-mono font-bold uppercase">
                           {selectedPresetId}
                         </span>
                       </div>
                       <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                        Đang cấu hình <strong>{categoriesConfig.categories.length} danh mục</strong> cho sàn. Chuyển sang Tab 10 để đổi mẫu hoặc thêm/sửa danh mục.
+                        {t('admOpsBExt.cms_catLinkDesc', { count: categoriesConfig.categories.length })}
                       </div>
                     </div>
                   </div>
@@ -2802,7 +2785,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     onClick={() => setActiveTab('categories')}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition cursor-pointer shrink-0"
                   >
-                    <span>Xem & Đổi Danh Mục</span>
+                    <span>{t('admOpsBExt.cms_btnViewSwitchCat')}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -2815,24 +2798,24 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                     <Gamepad2 className="w-4 h-4 text-indigo-500" />
-                    <span>Logo Cho Web (Brand Logo)</span>
+                    <span>{t('admOpsBExt.cms_logoBlockTitle')}</span>
                   </span>
-                  <span className="text-[10px] text-slate-400">Khuyên dùng: PNG trong suốt / SVG / WebP</span>
+                  <span className="text-[10px] text-slate-400">{t('admOpsBExt.cms_logoBlockHint')}</span>
                 </div>
 
                 <ImageUploadInput
-                  label="Tải ảnh Logo hoặc dán link"
+                  label={t('admOpsBExt.cms_logoUploadLabel')}
                   value={logoUrl}
                   onChange={(val) => setLogoUrl(val)}
                   maxWidth={400}
                   maxHeight={400}
                   quality={0.9}
-                  helperText="Logo sẽ hiển thị trên thanh Header và tiêu đề trang web."
+                  helperText={t('admOpsBExt.cms_logoUploadHelper')}
                 />
 
                 {/* Logo Preview */}
                 <div className="p-3 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-between gap-3">
-                  <span className="text-[11px] text-slate-400 font-mono">Xem trước Header Logo:</span>
+                  <span className="text-[11px] text-slate-400 font-mono">{t('admOpsBExt.cms_logoPreviewLabel')}</span>
                   <div className="flex items-center gap-2.5">
                     <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center overflow-hidden shrink-0 shadow-md">
                       {logoUrl ? (
@@ -2843,7 +2826,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     </div>
                     <div className="flex flex-col min-w-0">
                       <span className="font-bold text-white text-xs truncate">{siteTitle || 'Pine Universal Mall'}</span>
-                      <span className="text-[10px] text-slate-400 truncate">{portalSubtitle || 'Cổng Tra Cứu Giftcode #1'}</span>
+                      <span className="text-[10px] text-slate-400 truncate">{portalSubtitle || t('admOpsBExt.cms_defPortalSubtitle')}</span>
                     </div>
                   </div>
                 </div>
@@ -2854,24 +2837,24 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                     <Globe className="w-4 h-4 text-emerald-500" />
-                    <span>Hình Ảnh Đại Diện Web (Avatar / Favicon / App Icon)</span>
+                    <span>{t('admOpsBExt.cms_avatarBlockTitle')}</span>
                   </span>
-                  <span className="text-[10px] text-slate-400">Tỷ lệ vuông 1:1</span>
+                  <span className="text-[10px] text-slate-400">{t('admOpsBExt.cms_avatarBlockHint')}</span>
                 </div>
 
                 <ImageUploadInput
-                  label="Tải ảnh đại diện hoặc dán link"
+                  label={t('admOpsBExt.cms_avatarUploadLabel')}
                   value={avatarUrl}
                   onChange={(val) => setAvatarUrl(val)}
                   maxWidth={300}
                   maxHeight={300}
                   quality={0.85}
-                  helperText="Hình ảnh đại diện tab trình duyệt và ảnh chia sẻ mạng xã hội (OG:Image)."
+                  helperText={t('admOpsBExt.cms_avatarUploadHelper')}
                 />
 
                 {/* Avatar Preview */}
                 <div className="p-3 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-between gap-3">
-                  <span className="text-[11px] text-slate-400 font-mono">Xem trước Favicon & Avatar:</span>
+                  <span className="text-[11px] text-slate-400 font-mono">{t('admOpsBExt.cms_avatarPreviewLabel')}</span>
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-full overflow-hidden border border-slate-600 bg-slate-800 flex items-center justify-center">
                       {avatarUrl ? (
@@ -2897,37 +2880,37 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                   <Layers className="w-4 h-4 text-purple-500" />
-                  <span>Hình Nền Web (Website Background Wallpaper / Ambient Theme)</span>
+                  <span>{t('admOpsBExt.cms_bgBlockTitle')}</span>
                 </span>
-                <span className="text-[10px] text-slate-400">Hỗ trợ ảnh phong cảnh game, wallpaper 1920x1080</span>
+                <span className="text-[10px] text-slate-400">{t('admOpsBExt.cms_bgBlockHint')}</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <ImageUploadInput
-                  label="Tải ảnh nền từ máy tính hoặc dán link"
+                  label={t('admOpsBExt.cms_bgUploadLabel')}
                   value={backgroundUrl}
                   onChange={(val) => setBackgroundUrl(val)}
                   maxWidth={1920}
                   maxHeight={1080}
                   quality={0.8}
-                  helperText="Ảnh nền sẽ được nén tự động để tải nhanh 0ms từ Cloudflare CDN."
+                  helperText={t('admOpsBExt.cms_bgUploadHelper')}
                 />
 
                 {/* Background Options */}
                 <div className="space-y-3">
                   <div>
                     <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Kiểu Hiển Thị Nền
+                      {t('admOpsBExt.cms_lblBgStyle')}
                     </label>
                     <select
                       value={backgroundStyle}
                       onChange={(e: any) => setBackgroundStyle(e.target.value)}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white cursor-pointer"
                     >
-                      <option value="ambient">🎮 Nền Mờ Gaming Ambient (Khuyên dùng - Dịu mắt, làm nổi bật thẻ game)</option>
-                      <option value="cover">🖼️ Nền Toàn Trang (Full Cover Wallpaper)</option>
-                      <option value="header_only">⚡ Nền Banner Đầu Trang (Hero Only)</option>
-                      <option value="pattern">🔲 Nền Hoa Văn Lặp Lại (Repeat Pattern)</option>
+                      <option value="ambient">🎮 {t('admOpsBExt.cms_optBgAmbient')}</option>
+                      <option value="cover">🖼️ {t('admOpsBExt.cms_optBgCover')}</option>
+                      <option value="header_only">⚡ {t('admOpsBExt.cms_optBgHeaderOnly')}</option>
+                      <option value="pattern">🔲 {t('admOpsBExt.cms_optBgPattern')}</option>
                     </select>
                   </div>
 
@@ -2935,7 +2918,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
                         <Sliders className="w-3.5 h-3.5 text-slate-400" />
-                        <span>Độ Mờ Ảnh Nền (Opacity)</span>
+                        <span>{t('admOpsBExt.cms_lblBgOpacity')}</span>
                       </label>
                       <span className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">
                         {Math.round(backgroundOpacity * 100)}%
@@ -2951,10 +2934,10 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                       className="w-full mt-2 cursor-pointer accent-indigo-600"
                     />
                     <div className="flex justify-between text-[10px] text-slate-400 mt-0.5">
-                      <span>5% (Rất nhẹ)</span>
-                      <span>35% (Chuẩn Gaming)</span>
+                      <span>{t('admOpsBExt.cms_opacityLow')}</span>
+                      <span>{t('admOpsBExt.cms_opacityMid')}</span>
                       <span>60%</span>
-                      <span>100% (Đậm)</span>
+                      <span>{t('admOpsBExt.cms_opacityHigh')}</span>
                     </div>
                   </div>
                 </div>
@@ -2989,7 +2972,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     <span className="text-xs font-bold text-white">{siteTitle}</span>
                   </div>
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-mono">
-                    ● Live Preview
+                    ● {t('admOpsBExt.cms_previewLive')}
                   </span>
                 </div>
 
@@ -3003,7 +2986,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 </div>
 
                 <div className="relative z-10 flex items-center justify-center gap-2 text-[10px] text-slate-400">
-                  <span>Trang web khách sẽ tự động phản ánh ảnh nền này</span>
+                  <span>{t('admOpsBExt.cms_bgPreviewNote')}</span>
                 </div>
               </div>
             </div>
@@ -3023,13 +3006,13 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <span>10. Danh Mục Ngành Hàng & Từ Khóa Tìm Kiếm (Universal Categories)</span>
+                    <span>{t('admOpsBExt.cms_sec10Title')}</span>
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-400 font-mono font-bold">
-                      Đa Ngành
+                      {t('admOpsBExt.cms_multiIndustryBadge')}
                     </span>
                   </h4>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Cấu hình danh mục hàng hóa linh hoạt phù hợp mọi ngành nghề (Thời trang, Mỹ phẩm, Đồ công nghệ, Khóa học số, Game...).
+                    {t('admOpsBExt.cms_sec10Desc')}
                   </p>
                 </div>
               </div>
@@ -3041,7 +3024,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                   className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 text-xs font-bold transition shadow-sm cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Thêm Danh Mục</span>
+                  <span>{t('admOpsBExt.cms_btnAddCategory')}</span>
                 </button>
                 <button
                   type="button"
@@ -3050,7 +3033,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                   className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-bold transition shadow-sm cursor-pointer disabled:opacity-50"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  <span>Lưu Mục Này</span>
+                  <span>{t('admOpsBExt.cms_btnSaveThisSection')}</span>
                 </button>
               </div>
             </div>
@@ -3060,10 +3043,10 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-amber-500" />
-                  <span>Chọn Mẫu Ngành Hàng Sẵn Có (1-Click Chuyển Đổi Sàn):</span>
+                  <span>{t('admOpsBExt.cms_choosePresetTitle')}</span>
                 </span>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Đang chọn: <strong className="text-indigo-600 dark:text-indigo-400 font-bold uppercase">{selectedPresetId}</strong>
+                  {t('admOpsBExt.cms_currentlySelected')} <strong className="text-indigo-600 dark:text-indigo-400 font-bold uppercase">{selectedPresetId}</strong>
                 </span>
               </div>
 
@@ -3092,15 +3075,15 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                           {preset.name}
                         </div>
                         <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                          {preset.categories.length} danh mục mẫu
+                          {t('admOpsBExt.cms_presetCatCount', { count: preset.categories.length })}
                         </div>
                       </div>
 
                       <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-700/60 text-[10px] font-bold">
                         {isSelected ? (
-                          <span className="text-indigo-600 dark:text-indigo-400">✓ Đang kích hoạt</span>
+                          <span className="text-indigo-600 dark:text-indigo-400">{t('admOpsBExt.cms_statusActiveCheck')}</span>
                         ) : (
-                          <span className="text-slate-400">Bấm để tải mẫu</span>
+                          <span className="text-slate-400">{t('admOpsBExt.cms_clickToLoadPreset')}</span>
                         )}
                       </div>
                     </button>
@@ -3114,25 +3097,25 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Tiêu Đề Danh Mục (Hiển Thị Tại Header):
+                    {t('admOpsBExt.cms_lblHeaderCatTitle')}
                   </label>
                   <input
                     type="text"
                     value={headerCatTitle}
                     onChange={(e) => setHeaderCatTitle(e.target.value)}
-                    placeholder="VD: Tất Cả Danh Mục Thời Trang"
+                    placeholder={t('admOpsBExt.cms_phHeaderCatTitle')}
                     className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Tiêu Đề Danh Mục (Hiển Thị Tại Footer Cột 2):
+                    {t('admOpsBExt.cms_lblFooterCatTitle')}
                   </label>
                   <input
                     type="text"
                     value={footerCatTitle}
                     onChange={(e) => setFooterCatTitle(e.target.value)}
-                    placeholder="VD: Chuyên Mục Thời Trang Hot"
+                    placeholder={t('admOpsBExt.cms_phFooterCatTitle')}
                     className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
@@ -3140,14 +3123,14 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
 
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1 flex items-center justify-between">
-                  <span>Từ Khóa Gợi Ý Dưới Thanh Tìm Kiếm (Cách nhau bằng dấu phẩy):</span>
-                  <span className="text-[10px] text-slate-400">Hiển thị dưới ô tìm kiếm Shopee Header</span>
+                  <span>{t('admOpsBExt.cms_lblSearchKeywords')}</span>
+                  <span className="text-[10px] text-slate-400">{t('admOpsBExt.cms_hintSearchKeywords')}</span>
                 </label>
                 <input
                   type="text"
                   value={searchKeywordsText}
                   onChange={(e) => setSearchKeywordsText(e.target.value)}
-                  placeholder="VD: Áo polo nam, Quần jeans, Váy đầm, Sneaker trắng, Túi xách da"
+                  placeholder={t('admOpsBExt.cms_phSearchKeywords')}
                   className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
@@ -3158,10 +3141,10 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                   <Tag className="w-4 h-4 text-indigo-500" />
-                  <span>Danh Sách Cây Danh Mục Hàng Hóa ({categoriesConfig.categories.length}):</span>
+                  <span>{t('admOpsBExt.cms_catTreeListTitle', { count: categoriesConfig.categories.length })}</span>
                 </span>
                 <span className="text-[10px] text-slate-400">
-                  Hiển thị thành thanh biểu tượng danh mục trên trang chủ
+                  {t('admOpsBExt.cms_catTreeListHint')}
                 </span>
               </div>
 
@@ -3169,11 +3152,11 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 <table className="table-fixed w-full text-xs text-left">
                   <thead className="bg-slate-100/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 font-bold uppercase text-[10px] border-b border-slate-200 dark:border-slate-800">
                     <tr>
-                      <th className="p-2.5 w-[12%] text-center">Icon</th>
-                      <th className="p-2.5 w-[28%]">Tên Danh Mục</th>
-                      <th className="p-2.5 w-[22%]">Mã ID (Slug)</th>
-                      <th className="p-2.5 w-[24%]">Mô Tả / Từ Khóa Lọc</th>
-                      <th className="p-2.5 w-[14%] text-right pr-3">Thao Tác</th>
+                      <th className="p-2.5 w-[12%] text-center">{t('admOpsBExt.cms_thIcon')}</th>
+                      <th className="p-2.5 w-[28%]">{t('admOpsBExt.cms_thCatName')}</th>
+                      <th className="p-2.5 w-[22%]">{t('admOpsBExt.cms_thSlug')}</th>
+                      <th className="p-2.5 w-[24%]">{t('admOpsBExt.cms_thDescKeywords')}</th>
+                      <th className="p-2.5 w-[14%] text-right pr-3">{t('admOpsBExt.cms_thActions')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -3190,7 +3173,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                           </div>
                           {cat.id === 'all' && (
                             <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400 font-mono font-bold">
-                              Mặc định sàn
+                              {t('admOpsBExt.cms_platformDefaultBadge')}
                             </span>
                           )}
                         </td>
@@ -3210,7 +3193,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                               type="button"
                               onClick={() => handleOpenEditCategory(cat)}
                               className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-400 text-slate-600 dark:text-slate-300 transition cursor-pointer"
-                              title="Chỉnh sửa danh mục"
+                              title={t('admOpsBExt.cms_tipEditCat')}
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
@@ -3219,7 +3202,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                                 type="button"
                                 onClick={() => handleDeleteCategory(cat.id)}
                                 className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 text-slate-600 dark:text-slate-300 transition cursor-pointer"
-                                title="Xóa danh mục"
+                                title={t('admOpsBExt.cms_tipDeleteCat')}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -3239,7 +3222,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
         <div className="sticky bottom-4 z-20 flex items-center justify-between rounded-2xl bg-slate-900/90 backdrop-blur-md p-4 border border-slate-700 shadow-2xl">
           <div className="flex items-center gap-2 text-xs text-slate-300">
             <Sparkles className="h-4 w-4 text-amber-400" />
-            <span>Mọi thay đổi nội dung giới thiệu sẽ đồng bộ tức thì 0ms tới Web Khách</span>
+            <span>{t('admOpsBExt.cms_stickySyncNote')}</span>
           </div>
 
           <button
@@ -3248,7 +3231,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-6 py-3 text-xs font-bold text-white shadow-lg hover:opacity-95 cursor-pointer disabled:opacity-50 transition-all active:scale-95"
           >
             <CheckCircle2 className="h-4 w-4" />
-            <span>{isSaving ? 'Đang Lưu...' : '✓ Lưu Tất Cả Nội Dung Web Khách'}</span>
+            <span>{isSaving ? t('admOpsBExt.cms_btnSaving') : t('admOpsBExt.cms_btnSaveAll')}</span>
           </button>
         </div>
       </form>
@@ -3262,7 +3245,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center gap-2">
                 <Layers className="w-5 h-5" />
                 <h4 className="font-bold text-sm">
-                  {editingCategory ? 'Chỉnh Sửa Danh Mục' : 'Thêm Danh Mục Mới'}
+                  {editingCategory ? t('admOpsBExt.cms_modalEditCatTitle') : t('admOpsBExt.cms_modalAddCatTitle')}
                 </h4>
               </div>
               <button
@@ -3277,13 +3260,13 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             <form onSubmit={handleSaveCategoryModal} className="p-5 space-y-4 text-xs">
               <div>
                 <label className="font-bold block mb-1 text-slate-700 dark:text-slate-300">
-                  Tên Danh Mục:
+                  {t('admOpsBExt.cms_lblModalCatName')}
                 </label>
                 <input
                   type="text"
                   value={catFormLabel}
                   onChange={(e) => setCatFormLabel(e.target.value)}
-                  placeholder="VD: Áo Thun & Polo Nam"
+                  placeholder={t('admOpsBExt.cms_phModalCatName')}
                   required
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
                 />
@@ -3292,26 +3275,26 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold block mb-1 text-slate-700 dark:text-slate-300">
-                    Biểu Tượng (Icon Emoji):
+                    {t('admOpsBExt.cms_lblModalCatIcon')}
                   </label>
                   <input
                     type="text"
                     value={catFormIcon}
                     onChange={(e) => setCatFormIcon(e.target.value)}
-                    placeholder="VD: 👕, 👗, 💄, ⚡"
+                    placeholder={t('admOpsBExt.cms_phModalCatIcon')}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500 text-center text-lg"
                   />
                 </div>
                 <div>
                   <label className="font-bold block mb-1 text-slate-700 dark:text-slate-300">
-                    Mã ID (Slug):
+                    {t('admOpsBExt.cms_lblModalCatSlug')}
                   </label>
                   <input
                     type="text"
                     value={catFormId}
                     onChange={(e) => setCatFormId(e.target.value)}
                     disabled={editingCategory?.id === 'all'}
-                    placeholder="VD: ao-thun-nam"
+                    placeholder={t('admOpsBExt.cms_phModalCatSlug')}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:opacity-50 font-mono"
                   />
                 </div>
@@ -3319,30 +3302,30 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
 
               <div>
                 <label className="font-bold block mb-1 text-slate-700 dark:text-slate-300">
-                  Mô Tả Ngắn:
+                  {t('admOpsBExt.cms_lblModalCatDesc')}
                 </label>
                 <input
                   type="text"
                   value={catFormDesc}
                   onChange={(e) => setCatFormDesc(e.target.value)}
-                  placeholder="VD: Áo thun cổ tròn, polo thể thao, sơ mi cao cấp"
+                  placeholder={t('admOpsBExt.cms_phModalCatDesc')}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
                 />
               </div>
 
               <div>
                 <label className="font-bold block mb-1 text-slate-700 dark:text-slate-300">
-                  Từ Khóa Lọc Tự Động (Cách nhau bằng dấu phẩy):
+                  {t('admOpsBExt.cms_lblModalCatKw')}
                 </label>
                 <input
                   type="text"
                   value={catFormKeywords}
                   onChange={(e) => setCatFormKeywords(e.target.value)}
-                  placeholder="VD: áo, polo, thun, tee, jacket"
+                  placeholder={t('admOpsBExt.cms_phModalCatKw')}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
                 />
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                  Sản phẩm có chứa các từ khóa này trong tên/mô tả sẽ tự động xuất hiện khi người dùng bấm vào danh mục.
+                  {t('admOpsBExt.cms_hintModalCatKw')}
                 </p>
               </div>
 
@@ -3352,13 +3335,13 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                   onClick={() => setIsCategoryModalOpen(false)}
                   className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                 >
-                  Hủy
+                  {t('admOpsBExt.cms_btnCancel')}
                 </button>
                 <button
                   type="submit"
                   className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl shadow-sm transition cursor-pointer"
                 >
-                  {editingCategory ? 'Lưu Thay Đổi' : 'Thêm Vào Danh Sách'}
+                  {editingCategory ? t('admOpsBExt.cms_btnSaveChanges') : t('admOpsBExt.cms_btnAddToList')}
                 </button>
               </div>
             </form>

@@ -32,11 +32,8 @@ interface MembersModuleProps {
 
 export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => {
   const { language, formatCurrency, t } = useLanguage();
-  const isEn = language === 'en';
   const tRef = useRef(t);
   tRef.current = t;
-  const isEnRef = useRef(isEn);
-  isEnRef.current = isEn;
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [isLoading, setIsLoading] = useState(false);
@@ -47,7 +44,7 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
   const [adjustingMember, setAdjustingMember] = useState<MemberRecord | null>(null);
   const [adjAmount, setAdjAmount] = useState<number>(100);
   const [adjType, setAdjType] = useState<'ADD' | 'SUBTRACT'>('ADD');
-  const [adjReason, setAdjReason] = useState('Thưởng sự kiện thành viên tích cực');
+  const [adjReason, setAdjReason] = useState(() => t('admCommExt.memDefaultAdjReason'));
   const [isSubmittingAdjust, setIsSubmittingAdjust] = useState<boolean>(false);
 
   // Step 2 Security Verification (2FA Confirmation)
@@ -63,7 +60,7 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
 
   // Ban modal state
   const [banningMember, setBanningMember] = useState<MemberRecord | null>(null);
-  const [banReason] = useState('Vi phạm chính sách cộng đồng');
+  const [banReason] = useState(() => t('admCommExt.memDefaultBanReason'));
 
   // Reset Member Password modal state
   const [resetPassMember, setResetPassMember] = useState<MemberRecord | null>(null);
@@ -126,8 +123,8 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
           onShowToast(
             tRef.current('toast.adminNewMemberTitle'),
             tRef.current('toast.adminNewMemberDesc', {
-              name: newMember?.displayName || newMember?.username || (isEnRef.current ? 'Customer' : 'Khách hàng'),
-              email: newMember?.email || (isEnRef.current ? 'New' : 'Mới'),
+              name: newMember?.displayName || newMember?.username || tRef.current('admCommExt.commonCustomer'),
+              email: newMember?.email || tRef.current('admCommExt.memDefaultNew'),
             }),
             'success'
           );
@@ -155,8 +152,8 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
         onShowToast(
           tRef.current('toast.adminNewMemberTitle'),
           tRef.current('toast.adminNewMemberDesc', {
-            name: m.displayName || m.username || (isEnRef.current ? 'Customer' : 'Khách hàng'),
-            email: m.email || (isEnRef.current ? 'New' : 'Mới'),
+            name: m.displayName || m.username || tRef.current('admCommExt.commonCustomer'),
+            email: m.email || tRef.current('admCommExt.memDefaultNew'),
           }),
           'success'
         );
@@ -187,14 +184,14 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
       setRefreshTrigger((prev) => prev + 1);
       const count = adminDataService.getMembers().length;
       onShowToast(
-        isEn ? 'Data Refreshed' : 'Đã làm mới dữ liệu',
-        isEn ? `Synced ${count} members from Cloudflare D1.` : `Đã đồng bộ thành công ${count} thành viên từ Cloudflare D1.`,
+        t('admCommExt.memRefreshedTitle'),
+        t('admCommExt.memRefreshedDesc', { count }),
         'success'
       );
     } catch {
       onShowToast(
-        isEn ? 'Sync Error' : 'Lỗi đồng bộ',
-        isEn ? 'Could not connect to Cloudflare D1.' : 'Không thể kết nối đến Cloudflare D1.',
+        t('admCommExt.memSyncErrTitle'),
+        t('admCommExt.memSyncErrDesc'),
         'error'
       );
     } finally {
@@ -243,8 +240,8 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
 
       if (!result.success) {
         onShowToast(
-          isEn ? 'Failed' : 'Thất bại',
-          result.error || (isEn ? 'Could not adjust member wallet balance.' : 'Không thể điều chỉnh số dư ví của thành viên.'),
+          t('admCommExt.memFailedTitle'),
+          result.error || t('admCommExt.memAdjustFailedDesc'),
           'error'
         );
         return;
@@ -252,10 +249,12 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
 
       const balanceAfter = result.member?.balance ?? result.transaction?.balanceAfter ?? 0;
       onShowToast(
-        isEn ? 'Wallet Balance Adjusted' : 'Đã điều chỉnh số dư ví',
-        isEn
-          ? `Step-2 verified! ${type === 'ADD' ? 'Credited' : 'Debited'} ${formatCore(Math.abs(amount))}. ${member.displayName}'s balance is now ${formatCore(balanceAfter)}.`
-          : `Xác thực bước 2 thành công! Đã ${type === 'ADD' ? 'cộng' : 'trừ'} ${formatCore(Math.abs(amount))}. Số dư của ${member.displayName} hiện là ${formatCore(balanceAfter)}.`,
+        t('admCommExt.memAdjustSuccessTitle'),
+        t(type === 'ADD' ? 'admCommExt.memAdjustCreditSuccessDesc' : 'admCommExt.memAdjustDebitSuccessDesc', {
+          amount: formatCore(Math.abs(amount), language),
+          name: member.displayName,
+          balance: formatCore(balanceAfter, language),
+        }),
         'success'
       );
       setAdjustingMember(null);
@@ -263,8 +262,8 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
       setRefreshTrigger((prev) => prev + 1);
     } catch (err: any) {
       onShowToast(
-        isEn ? 'Error' : 'Lỗi',
-        isEn ? `An error occurred: ${err.message || 'Unknown'}` : `Đã xảy ra sự cố: ${err.message || 'Không xác định'}`,
+        t('admCommExt.commonError'),
+        t('admCommExt.memGenericErrDesc', { error: err.message || t('admCommExt.memUnknownErr') }),
         'error'
       );
     } finally {
@@ -284,23 +283,20 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
       if (!res.ok) {
         const forbidden = res.status === 403;
         onShowToast(
-          forbidden ? (isEn ? 'Permission Denied' : 'Không đủ quyền') : (isEn ? 'Role Not Saved' : 'Chưa lưu được vai trò'),
+          forbidden ? t('admCommExt.memPermDeniedTitle') : t('admCommExt.memRoleNotSavedTitle'),
           forbidden
-            ? isEn
-              ? `Only SUPER_ADMIN or an ADMIN_FULL key can grant or change ADMIN / SUPER_ADMIN (${res.code || 'HTTP 403'}). Nothing was changed.`
-              : `Chỉ SUPER_ADMIN hoặc khóa ADMIN_FULL mới được cấp/đổi vai trò ADMIN / SUPER_ADMIN (${res.code || 'HTTP 403'}). Không có thay đổi nào được lưu.`
-            : isEn
-              ? `D1 rejected the change: ${res.error}`
-              : `D1 từ chối thay đổi: ${res.error}`,
+            ? t('admCommExt.memRoleForbiddenDesc', { code: res.code || 'HTTP 403' })
+            : t('admCommExt.memD1RejectedDesc', { error: res.error }),
           'error'
         );
         return;
       }
       onShowToast(
-        isEn ? 'Role Updated' : 'Cập nhật vai trò',
-        isEn
-          ? `Saved ${roleChangingMember.displayName || roleChangingMember.id}'s role as ${res.member.role} in D1.`
-          : `Đã lưu vai trò ${res.member.role} cho ${roleChangingMember.displayName || roleChangingMember.id} trên D1.`,
+        t('admCommExt.memRoleUpdatedTitle'),
+        t('admCommExt.memRoleUpdatedDesc', {
+          name: roleChangingMember.displayName || roleChangingMember.id,
+          role: res.member.role,
+        }),
         'success'
       );
       setRoleChangingMember(null);
@@ -323,10 +319,8 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
 
       if (!res.ok) {
         onShowToast(
-          res.status === 403 ? (isEn ? 'Permission Denied' : 'Không đủ quyền') : (isEn ? 'Action Failed' : 'Thao tác thất bại'),
-          isEn
-            ? `D1 rejected the change: ${res.error}`
-            : `D1 từ chối thao tác: ${res.error}`,
+          res.status === 403 ? t('admCommExt.memPermDeniedTitle') : t('admCommExt.memActionFailedTitle'),
+          t('admCommExt.memD1RejectedDesc', { error: res.error }),
           'error'
         );
         return;
@@ -334,14 +328,14 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
 
       if (wasActive) {
         onShowToast(
-          isEn ? 'Account Suspended' : 'Đã khóa tài khoản',
-          isEn ? `Account ${banningMember.displayName} has been disabled.` : `Tài khoản ${banningMember.displayName} đã bị vô hiệu hóa.`,
+          t('admCommExt.memBannedTitle'),
+          t('admCommExt.memBannedDesc', { name: banningMember.displayName }),
           'info'
         );
       } else {
         onShowToast(
-          isEn ? 'Account Reactivated' : 'Đã mở khóa tài khoản',
-          isEn ? `Account ${banningMember.displayName} is active again.` : `Tài khoản ${banningMember.displayName} đã hoạt động trở lại.`,
+          t('admCommExt.memUnbannedTitle'),
+          t('admCommExt.memUnbannedDesc', { name: banningMember.displayName }),
           'success'
         );
       }
@@ -356,7 +350,7 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
     e.preventDefault();
     if (!resetPassMember) return;
     if (newMemberPassword.length < 6) {
-      onShowToast(isEn ? 'Error' : 'Lỗi', isEn ? 'New password must be at least 6 characters.' : 'Mật khẩu mới phải có ít nhất 6 ký tự.', 'error');
+      onShowToast(t('admCommExt.commonError'), t('admCommExt.memPassMinLenErr'), 'error');
       return;
     }
 
@@ -376,10 +370,8 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
 
       if (res.ok && data.success) {
         onShowToast(
-          isEn ? 'Password Reset' : 'Đã đổi mật khẩu thành viên',
-          isEn
-            ? `New password for account ${resetPassMember.displayName} saved successfully.`
-            : `Mật khẩu mới cho tài khoản ${resetPassMember.displayName} đã được lưu thành công.`,
+          t('admCommExt.memPassResetTitle'),
+          t('admCommExt.memPassResetDesc', { name: resetPassMember.displayName }),
           'success'
         );
         setResetPassMember(null);
@@ -387,13 +379,13 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
         setRefreshTrigger((prev) => prev + 1);
       } else {
         onShowToast(
-          isEn ? 'Error' : 'Lỗi',
-          data.error || data.message || (isEn ? 'Failed to reset member password.' : 'Không thể đổi mật khẩu cho thành viên.'),
+          t('admCommExt.commonError'),
+          data.error || data.message || t('admCommExt.memPassResetFailed'),
           'error'
         );
       }
     } catch {
-      onShowToast(isEn ? 'Error' : 'Lỗi', isEn ? 'Server connection error.' : 'Không thể kết nối đến máy chủ để đổi mật khẩu.', 'error');
+      onShowToast(t('admCommExt.commonError'), t('admCommExt.commonServerError'), 'error');
     } finally {
       setIsResettingPassword(false);
     }
@@ -402,12 +394,12 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
   const columns: Column<MemberRecord>[] = [
     {
       key: 'displayName',
-      header: isEn ? 'Member' : 'Thành Viên',
+      header: t('admCommExt.memColMember'),
       sortable: true,
       width: '24%',
       render: (item) => {
-        const name = item?.displayName || item?.id || (isEn ? 'Customer' : 'Khách hàng');
-        const email = item?.email || (isEn ? 'Email not set' : 'Chưa cập nhật email');
+        const name = item?.displayName || item?.id || t('admCommExt.commonCustomer');
+        const email = item?.email || t('admCommExt.memNoEmail');
         const avatarUrl =
           item?.avatar ||
           `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(name)}&backgroundColor=0b0d19,16192e,241a45`;
@@ -433,14 +425,14 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
     },
     {
       key: 'role',
-      header: isEn ? 'Role' : 'Vai Trò',
+      header: t('admCommExt.memColRole'),
       sortable: true,
       width: '11%',
       render: (item) => <StatusBadge status={item?.role || 'MEMBER'} size="sm" />,
     },
     {
       key: 'balance',
-      header: isEn ? 'Balance & Spent' : 'Số Dư & Đã Mua',
+      header: t('admCommExt.memColBalanceSpent'),
       sortable: true,
       width: '17%',
       render: (item) => {
@@ -449,10 +441,10 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
         return (
           <div className="text-xs">
             <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 block truncate">
-              {formatCore(bal)}
+              {formatCore(bal, language)}
             </span>
             <span className="text-[10px] text-slate-400 font-mono block truncate">
-              {isEn ? 'Spent:' : 'Đã mua:'} {formatCore(spent)}
+              {t('admCommExt.memSpentPrefix')} {formatCore(spent, language)}
             </span>
           </div>
         );
@@ -460,7 +452,7 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
     },
     {
       key: 'status',
-      header: isEn ? 'Status' : 'Trạng Thái',
+      header: t('admCommExt.commonStatus'),
       sortable: true,
       width: '13%',
       render: (item) => {
@@ -479,7 +471,7 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
     },
     {
       key: 'actions',
-      header: isEn ? 'Admin Actions' : 'Thao Tác Quản Trị',
+      header: t('admCommExt.memColActions'),
       width: '35%',
       align: 'right',
       sticky: 'right',
@@ -490,11 +482,11 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
               setAdjustingMember(item);
               setAdjAmount(50000);
             }}
-            title={isEn ? 'Adjust wallet balance (Credit / Debit)' : 'Điều chỉnh số dư ví (Nạp / Trừ)'}
+            title={t('admCommExt.memBtnWalletTitle')}
             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer shadow-xs whitespace-nowrap"
           >
             <Wallet className="h-3 w-3 text-emerald-500" />
-            <span>{isEn ? 'Wallet' : 'Ví'}</span>
+            <span>{t('admCommExt.memBtnWallet')}</span>
           </button>
           <button
             onClick={() => {
@@ -506,22 +498,22 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
                   : 'MEMBER') as UserRole
               );
             }}
-            title={isEn ? 'Change member role' : 'Đổi phân quyền'}
+            title={t('admCommExt.memBtnRoleTitle')}
             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer shadow-xs whitespace-nowrap"
           >
             <Shield className="h-3 w-3 text-indigo-500" />
-            <span>{isEn ? 'Role' : 'Quyền'}</span>
+            <span>{t('admCommExt.memBtnRole')}</span>
           </button>
           <button
             onClick={() => {
               setResetPassMember(item);
               setNewMemberPassword('');
             }}
-            title={isEn ? 'Reset member password' : 'Đổi mật khẩu tài khoản'}
+            title={t('admCommExt.memBtnPassTitle')}
             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer shadow-xs whitespace-nowrap"
           >
             <KeyRound className="h-3 w-3 text-amber-500" />
-            <span>Pass</span>
+            <span>{t('admCommExt.memBtnPass')}</span>
           </button>
           <button
             type="button"
@@ -536,8 +528,8 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
             onClick={() => setBanningMember(item)}
             title={
               item?.status === 'ACTIVE'
-                ? (isEn ? 'Ban account' : 'Khóa tài khoản')
-                : (isEn ? 'Unban account' : 'Mở khóa')
+                ? t('admCommExt.memBtnBanTitle')
+                : t('admCommExt.memBtnUnbanTitle')
             }
             className={`rounded-lg px-1.5 py-1 text-[11px] font-semibold border flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shadow-xs ${
               item?.status === 'ACTIVE'
@@ -546,7 +538,7 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
             }`}
           >
             {item?.status === 'ACTIVE' ? <UserX className="h-3.5 w-3.5" /> : <UserCheck className="h-3.5 w-3.5" />}
-            <span>{item?.status === 'ACTIVE' ? (isEn ? 'Ban' : 'Khóa') : (isEn ? 'Unban' : 'Mở')}</span>
+            <span>{item?.status === 'ACTIVE' ? t('admCommExt.memBtnBan') : t('admCommExt.memBtnUnban')}</span>
           </button>
         </div>
       ),
@@ -558,29 +550,29 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
       {/* Customer / Member KPI Summary Cards */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title={isEn ? 'Total Customers / Members' : 'Tổng Khách Hàng / Thành Viên'}
+          title={t('admCommExt.memKpiTotalTitle')}
           value={totalMembersCount}
-          subtext={isEn ? 'Real-time 24/7 sync from store' : 'Đồng bộ tự động 24/7 từ web khách'}
+          subtext={t('admCommExt.memKpiTotalSub')}
           icon={Users}
           color="indigo"
         />
         <StatCard
-          title={isEn ? 'VIP Customers & Depositors' : 'Khách Hàng VIP & Nạp Tiền'}
+          title={t('admCommExt.memKpiVipTitle')}
           value={vipMembersCount}
-          subtext={isEn ? 'Funded accounts & trusted members' : 'Tài khoản nạp Core & thành viên uy tín'}
+          subtext={t('admCommExt.memKpiVipSub')}
           icon={Crown}
           color="amber"
         />
         <StatCard
-          title={isEn ? 'Total System Wallet Balances' : 'Tổng Số Dư Ví Toàn Hệ Thống'}
-          value={formatCore(totalSystemBalance)}
+          title={t('admCommExt.memKpiBalanceTitle')}
+          value={formatCore(totalSystemBalance, language)}
           subtext={`~${formatVnd(totalSystemBalance)}`}
           icon={Coins}
           color="emerald"
         />
         <StatCard
-          title={isEn ? 'Total Spent / Consumed' : 'Tổng Core Đã Mua / Tiêu Thụ'}
-          value={formatCore(totalSystemSpent)}
+          title={t('admCommExt.memKpiSpentTitle')}
+          value={formatCore(totalSystemSpent, language)}
           subtext={`~${formatVnd(totalSystemSpent)}`}
           icon={TrendingUp}
           color="sky"
@@ -592,32 +584,32 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
         columns={columns}
         keyExtractor={(item) => item?.id || `usr_${Math.random()}`}
         isLoading={isLoading}
-        searchPlaceholder={isEn ? 'Search by display name, email, phone, account ID...' : 'Tìm theo tên hiển thị, email, số điện thoại, ID tài khoản...'}
+        searchPlaceholder={t('admCommExt.memSearchPlaceholder')}
         searchKeys={['displayName', 'email', 'phone', 'id']}
         onRefresh={handleManualRefresh}
         filters={[
           {
             key: 'role',
-            label: isEn ? 'Role' : 'Vai trò',
+            label: t('admCommExt.memColRole'),
             selectedValue: roleFilter,
             options: [
-              { label: isEn ? 'All Roles' : 'Tất cả vai trò', value: 'ALL' },
+              { label: t('admCommExt.memFilterAllRoles'), value: 'ALL' },
               { label: 'Super Admin', value: 'SUPER_ADMIN' },
               { label: 'Admin', value: 'ADMIN' },
               { label: 'Moderator', value: 'MODERATOR' },
               { label: 'VIP Gold', value: 'VIP' },
-              { label: isEn ? 'Member' : 'Thành viên', value: 'MEMBER' },
+              { label: t('admCommExt.memRoleMember'), value: 'MEMBER' },
             ],
             onChange: setRoleFilter,
           },
           {
             key: 'status',
-            label: isEn ? 'Status' : 'Trạng thái',
+            label: t('admCommExt.commonStatus'),
             selectedValue: statusFilter,
             options: [
-              { label: isEn ? 'All Status' : 'Tất cả trạng thái', value: 'ALL' },
-              { label: isEn ? 'Active (ACTIVE)' : 'Hoạt động (ACTIVE)', value: 'ACTIVE' },
-              { label: isEn ? 'Banned (BANNED)' : 'Bị khóa (BANNED)', value: 'BANNED' },
+              { label: t('admCommExt.commonAllStatus'), value: 'ALL' },
+              { label: t('admCommExt.memStatusActiveOpt'), value: 'ACTIVE' },
+              { label: t('admCommExt.memStatusBannedOpt'), value: 'BANNED' },
             ],
             onChange: setStatusFilter,
           },
@@ -628,15 +620,15 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
       <FormModal
         isOpen={Boolean(adjustingMember)}
         onClose={() => setAdjustingMember(null)}
-        title={isEn ? `Adjust Wallet Balance: ${adjustingMember?.displayName || adjustingMember?.id}` : `Điều Chỉnh Số Dư Ví: ${adjustingMember?.displayName || adjustingMember?.id}`}
-        subtitle={isEn ? 'All balance modifications will be logged in Ledger and Security Audit Trail.' : 'Mọi thay đổi số dư sẽ được ghi nhận vào Sổ Cái Tài Chính (Ledger) và Nhật Ký Bảo Mật.'}
+        title={t('admCommExt.memAdjModalTitle', { name: adjustingMember?.displayName || adjustingMember?.id || '' })}
+        subtitle={t('admCommExt.memAdjModalSub')}
         maxWidth="md"
       >
         <form onSubmit={handleAdjustWalletSubmit} className="space-y-4">
           <div className="rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-800/60">
-            <p className="text-slate-500 dark:text-slate-400">{isEn ? 'Current Balance:' : 'Số dư hiện tại:'}</p>
+            <p className="text-slate-500 dark:text-slate-400">{t('admCommExt.memCurrentBalanceLabel')}</p>
             <p className="text-lg font-mono font-bold text-emerald-600 dark:text-emerald-400">
-              {formatCore(Number(adjustingMember?.balance) || 0)}{' '}
+              {formatCore(Number(adjustingMember?.balance) || 0, language)}{' '}
               <span className="text-xs font-normal text-slate-500">(~{formatVnd(Number(adjustingMember?.balance) || 0)})</span>
             </p>
           </div>
@@ -651,7 +643,7 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
                   : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
               }`}
             >
-              {isEn ? '+ Credit Balance' : '+ Cộng Tiền Số Dư'}
+              {t('admCommExt.memAdjCreditBtn')}
             </button>
             <button
               type="button"
@@ -662,13 +654,13 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
                   : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
               }`}
             >
-              {isEn ? '- Debit Balance' : '- Trừ Tiền Số Dư'}
+              {t('admCommExt.memAdjDebitBtn')}
             </button>
           </div>
 
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              {isEn ? 'Amount Core (1 Core = 1 VND)' : 'Số Tiền Core (1 Core = 1 VND)'} <span className="text-rose-500">*</span>
+              {t('admCommExt.memAdjAmountLabel')} <span className="text-rose-500">*</span>
             </label>
             <input
               type="number"
@@ -683,14 +675,14 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
 
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              {isEn ? 'Adjustment Reason' : 'Lý Do Điều Chỉnh'} <span className="text-rose-500">*</span>
+              {t('admCommExt.memAdjReasonLabel')} <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
               required
               value={adjReason}
               onChange={(e) => setAdjReason(e.target.value)}
-              placeholder={isEn ? 'e.g. Event bonus / Order refund' : 'VD: Thưởng sự kiện / Hoàn tiền đơn lỗi'}
+              placeholder={t('admCommExt.memAdjReasonPlaceholder')}
               className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
@@ -701,7 +693,7 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
               onClick={() => setAdjustingMember(null)}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
             >
-              {t?.glossary?.cancel || (isEn ? 'Cancel' : 'Hủy')}
+              {t('admCommExt.commonCancel')}
             </button>
             <button
               type="submit"
@@ -709,7 +701,7 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
             >
               <Save className="h-4 w-4" />
-              <span>{isSubmittingAdjust ? (isEn ? 'Processing...' : 'Đang xử lý...') : (isEn ? 'Confirm Balance Change' : 'Xác Nhận Thay Đổi Số Dư')}</span>
+              <span>{isSubmittingAdjust ? t('admCommExt.commonProcessing') : t('admCommExt.memAdjConfirmBtn')}</span>
             </button>
           </div>
         </form>
@@ -719,23 +711,23 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
       <FormModal
         isOpen={Boolean(roleChangingMember)}
         onClose={() => setRoleChangingMember(null)}
-        title={isEn ? `Change Role: ${roleChangingMember?.displayName || roleChangingMember?.id}` : `Thay Đổi Vai Trò: ${roleChangingMember?.displayName || roleChangingMember?.id}`}
+        title={t('admCommExt.memRoleModalTitle', { name: roleChangingMember?.displayName || roleChangingMember?.id || '' })}
         maxWidth="sm"
       >
         <form onSubmit={handleChangeRoleSubmit} className="space-y-4">
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              {isEn ? 'Select New Role' : 'Chọn Vai Trò Mới'}
+              {t('admCommExt.memRoleSelectLabel')}
             </label>
             <select
               value={newRole}
               onChange={(e) => setNewRole(e.target.value as any)}
               className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
-              <option value="MEMBER">{isEn ? 'Regular Member' : 'Thành viên thông thường'}</option>
-              <option value="VIP">{isEn ? 'VIP Gold (Discounts & Codes)' : 'VIP Gold (Ưu đãi nạp & code)'}</option>
-              <option value="ADMIN">{isEn ? 'Admin (Content & inventory)' : 'Admin (Quản lý nội dung & kho)'}</option>
-              <option value="SUPER_ADMIN">{isEn ? 'Super Admin (Full access)' : 'Super Admin (Toàn quyền)'}</option>
+              <option value="MEMBER">{t('admCommExt.memRoleOptMember')}</option>
+              <option value="VIP">{t('admCommExt.memRoleOptVip')}</option>
+              <option value="ADMIN">{t('admCommExt.memRoleOptAdmin')}</option>
+              <option value="SUPER_ADMIN">{t('admCommExt.memRoleOptSuperAdmin')}</option>
             </select>
           </div>
 
@@ -744,17 +736,13 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
             className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-[11px] leading-relaxed text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200"
           >
             <p className="font-bold">
-              {isEn ? 'Human account role ≠ API key scope' : 'Vai trò tài khoản người ≠ Phạm vi khóa API'}
+              {t('admCommExt.memRoleScopeTitle')}
             </p>
             <p className="mt-1">
-              {isEn
-                ? 'This sets the human login role stored in D1 members.role: MEMBER / VIP (no admin access), ADMIN (admin portal), SUPER_ADMIN (full, incl. Tier-0). Only SUPER_ADMIN or an ADMIN_FULL key can grant or change ADMIN / SUPER_ADMIN (server answers 403 otherwise).'
-                : 'Mục này đổi vai trò đăng nhập của người dùng lưu tại D1 members.role: MEMBER / VIP (không vào quản trị), ADMIN (cổng quản trị), SUPER_ADMIN (toàn quyền, gồm Tier-0). Chỉ SUPER_ADMIN hoặc khóa ADMIN_FULL mới cấp/đổi được ADMIN / SUPER_ADMIN (máy chủ trả 403 nếu không đủ quyền).'}
+              {t('admCommExt.memRoleScopeNote1')}
             </p>
             <p className="mt-1">
-              {isEn
-                ? 'Machine/bot access is separate: API keys (mission_ai_api_keys) carry Tier-0 / Tier-1 / Tier-2 scopes managed in the API Keys module.'
-                : 'Quyền cho máy/bot là riêng biệt: khóa API (mission_ai_api_keys) mang phạm vi Tier-0 / Tier-1 / Tier-2, quản lý tại mục Khóa API.'}
+              {t('admCommExt.memRoleScopeNote2', { table: 'mission_ai_api_keys' })}
             </p>
           </div>
 
@@ -764,7 +752,7 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
               onClick={() => setRoleChangingMember(null)}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
             >
-              {t?.glossary?.cancel || (isEn ? 'Cancel' : 'Hủy')}
+              {t('admCommExt.commonCancel')}
             </button>
             <button
               type="submit"
@@ -772,7 +760,7 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
             >
               <Save className="h-4 w-4" />
-              <span>{isSubmittingRole ? (isEn ? 'Saving to D1...' : 'Đang lưu D1...') : (isEn ? 'Save Role Permission' : 'Lưu Phân Quyền')}</span>
+              <span>{isSubmittingRole ? t('admCommExt.memSavingD1') : t('admCommExt.memSaveRoleBtn')}</span>
             </button>
           </div>
         </form>
@@ -784,21 +772,22 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
         onClose={() => { if (!isSubmittingBan) setBanningMember(null); }}
         onConfirm={() => { void handleBanToggleConfirm(); }}
         isLoading={isSubmittingBan}
-        title={banningMember?.status === 'ACTIVE' ? (isEn ? 'Block Member Account' : 'Khóa Tài Khoản Thành Viên') : (isEn ? 'Unblock Member Account' : 'Mở Khóa Tài Khoản')}
+        title={banningMember?.status === 'ACTIVE' ? t('admCommExt.memBanModalTitle') : t('admCommExt.memUnbanModalTitle')}
         message={
           banningMember?.status === 'ACTIVE' ? (
             <span>
-              {isEn ? 'Are you sure you want to block ' : 'Bạn có chắc chắn muốn khóa tài khoản '}
-              <strong className="text-rose-600 dark:text-rose-400">{banningMember.displayName || banningMember.id}</strong>? {isEn ? 'Member will not be able to log in, redeem codes, or execute wallet transactions.' : 'Thành viên sẽ không thể đăng nhập, nhận code hay thực hiện giao dịch ví.'}
+              {t('admCommExt.memBanConfirmPrefix')}
+              <strong className="text-rose-600 dark:text-rose-400">{banningMember.displayName || banningMember.id}</strong>
+              {t('admCommExt.memBanConfirmSuffix')}
             </span>
           ) : (
             <span>
-              {isEn ? 'Confirm unblocking account for ' : 'Xác nhận kích hoạt lại tài khoản cho '}
+              {t('admCommExt.memUnbanConfirmPrefix')}
               <strong>{banningMember?.displayName || banningMember?.id}</strong>.
             </span>
           )
         }
-        confirmText={banningMember?.status === 'ACTIVE' ? (isEn ? 'Block Account' : 'Khóa tài khoản') : (isEn ? 'Unblock Now' : 'Mở khóa ngay')}
+        confirmText={banningMember?.status === 'ACTIVE' ? t('admCommExt.memBanConfirmBtn') : t('admCommExt.memUnbanConfirmBtn')}
         variant={banningMember?.status === 'ACTIVE' ? 'danger' : 'success'}
       />
 
@@ -808,33 +797,33 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
           isOpen={Boolean(step2Action)}
           onClose={() => setStep2Action(null)}
           onSuccess={handleStep2Success}
-          title={isEn ? 'Step 2 Verification: Wallet Balance Adjustment' : 'Xác Minh Bước 2: Điều Chỉnh Số Dư Ví'}
-          actionTitle={isEn ? `Adjust wallet balance for ${step2Action.member.displayName || step2Action.member.id}` : `Điều chỉnh số dư ví cho ${step2Action.member.displayName || step2Action.member.id}`}
+          title={t('admCommExt.memStep2Title')}
+          actionTitle={t('admCommExt.memStep2ActionTitle', { name: step2Action.member.displayName || step2Action.member.id })}
           actionDetails={
             <div className="space-y-1">
               <p>
-                {isEn ? 'Member:' : 'Thành viên:'} <strong>{step2Action.member.displayName}</strong> ({step2Action.member.email || step2Action.member.id})
+                {t('admCommExt.memStep2MemberLabel')} <strong>{step2Action.member.displayName}</strong> ({step2Action.member.email || step2Action.member.id})
               </p>
               <p>
-                {isEn ? 'Change:' : 'Biến động:'}{' '}
+                {t('admCommExt.memStep2DeltaLabel')}{' '}
                 <strong className={step2Action.amount >= 0 ? 'text-emerald-600 dark:text-emerald-400 font-mono' : 'text-rose-600 dark:text-rose-400 font-mono'}>
-                  {step2Action.amount >= 0 ? '+' : ''}{formatCore(step2Action.amount)}
+                  {step2Action.amount >= 0 ? '+' : ''}{formatCore(step2Action.amount, language)}
                 </strong>{' '}
                 <span className="text-slate-400 text-[10px]">({step2Action.amount >= 0 ? '+' : ''}{formatVnd(step2Action.amount)})</span>
               </p>
               <p>
-                {isEn ? 'Balance after adjustment:' : 'Số dư sau điều chỉnh:'}{' '}
+                {t('admCommExt.memStep2BalanceAfterLabel')}{' '}
                 <strong className="text-slate-900 dark:text-white font-mono">
-                  {formatCore(Math.max(0, (Number(step2Action.member.balance) || 0) + step2Action.amount))}
+                  {formatCore(Math.max(0, (Number(step2Action.member.balance) || 0) + step2Action.amount), language)}
                 </strong>{' '}
-                <span className="text-slate-400 text-[10px]">({isEn ? 'Before:' : 'Trước:'} {formatCore(step2Action.member.balance)})</span>
+                <span className="text-slate-400 text-[10px]">({t('admCommExt.memStep2BeforeLabel')} {formatCore(step2Action.member.balance, language)})</span>
               </p>
               <p>
-                {isEn ? 'Reason:' : 'Lý do:'} <em>{step2Action.reason}</em>
+                {t('admCommExt.memStep2ReasonLabel')} <em>{step2Action.reason}</em>
               </p>
             </div>
           }
-          confirmButtonText={isEn ? 'Confirm Balance Change' : 'Xác Nhận Thay Đổi Số Dư'}
+          confirmButtonText={t('admCommExt.memAdjConfirmBtn')}
           variant="warning"
         />
       )}
@@ -843,14 +832,14 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
       <FormModal
         isOpen={Boolean(resetPassMember)}
         onClose={() => setResetPassMember(null)}
-        title={isEn ? `Reset Member Password: ${resetPassMember?.displayName || resetPassMember?.id}` : `Đổi Mật Khẩu Thành Viên: ${resetPassMember?.displayName || resetPassMember?.id}`}
-        subtitle={isEn ? 'New password will be hashed and updated directly in the database for the member to log in.' : 'Mật khẩu mới sẽ được mã hóa và cập nhật trực tiếp vào cơ sở dữ liệu để thành viên có thể đăng nhập.'}
+        title={t('admCommExt.memResetPassTitle', { name: resetPassMember?.displayName || resetPassMember?.id || '' })}
+        subtitle={t('admCommExt.memResetPassSub')}
         maxWidth="sm"
       >
         <form onSubmit={handleResetMemberPasswordSubmit} className="space-y-4">
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              {isEn ? 'New Password (min 6 chars)' : 'Mật Khẩu Mới (Tối thiểu 6 ký tự)'} <span className="text-rose-500">*</span>
+              {t('admCommExt.memNewPassLabel')} <span className="text-rose-500">*</span>
             </label>
             <input
               type="password"
@@ -859,7 +848,7 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
               minLength={6}
               value={newMemberPassword}
               onChange={(e) => setNewMemberPassword(e.target.value)}
-              placeholder={isEn ? 'Enter new password...' : 'Nhập mật khẩu mới...'}
+              placeholder={t('admCommExt.memNewPassPlaceholder')}
               className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
@@ -870,7 +859,7 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
               onClick={() => setResetPassMember(null)}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
             >
-              {t?.glossary?.cancel || (isEn ? 'Cancel' : 'Hủy')}
+              {t('admCommExt.commonCancel')}
             </button>
             <button
               type="submit"
@@ -878,7 +867,7 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
               className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-700 disabled:opacity-50 cursor-pointer"
             >
               <Save className="h-4 w-4" />
-              <span>{isResettingPassword ? (isEn ? 'Saving...' : 'Đang lưu...') : (isEn ? 'Save New Password' : 'Lưu Mật Khẩu Mới')}</span>
+              <span>{isResettingPassword ? t('admCommExt.commonSaving') : t('admCommExt.memSaveNewPassBtn')}</span>
             </button>
           </div>
         </form>

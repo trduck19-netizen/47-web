@@ -41,7 +41,7 @@ export const AdminCryptoGatewayPanel: React.FC<AdminCryptoGatewayPanelProps> = (
   getAdminHeaders,
   onShowToast,
 }) => {
-  const { t, language } = useLanguage();
+  const { t, language, formatCurrency } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [savingPolicy, setSavingPolicy] = useState(false);
   const [lockingId, setLockingId] = useState<string | null>(null);
@@ -196,7 +196,7 @@ export const AdminCryptoGatewayPanel: React.FC<AdminCryptoGatewayPanelProps> = (
             <span className="truncate">{t('adminSellerCrypto.kpiVolume')}</span>
           </div>
           <div className="mt-1 text-2xl font-black tabular-nums text-emerald-600 dark:text-emerald-400 truncate">
-            {loading && !kpi ? '…' : `${Number(kpi?.total_crypto_volume_vnd || 0).toLocaleString()}đ`}
+            {loading && !kpi ? '…' : formatCurrency(Number(kpi?.total_crypto_volume_vnd || 0))}
           </div>
           <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
             {t('adminSellerCrypto.kpiOrders', { count: Number(kpi?.total_crypto_orders || 0) })}
@@ -209,7 +209,7 @@ export const AdminCryptoGatewayPanel: React.FC<AdminCryptoGatewayPanelProps> = (
             <span className="truncate">{t('adminSellerCrypto.kpiFxRate')}</span>
           </div>
           <div className="mt-1 text-2xl font-black tabular-nums text-slate-900 dark:text-white">
-            {Number(vndPerUsd || 25500).toLocaleString()}đ
+            {formatCurrency(Number(vndPerUsd || 25500))}
           </div>
           <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
             {t('adminSellerCrypto.kpiFxHint', { spread: fxSpreadPct, fee: feePct })}
@@ -394,7 +394,7 @@ export const AdminCryptoGatewayPanel: React.FC<AdminCryptoGatewayPanelProps> = (
                       </td>
                       <td className="py-2.5 px-2 align-top text-right font-mono">
                         <div className="font-bold text-emerald-600 dark:text-emerald-400 truncate">
-                          {Number(row.total_volume_vnd || 0).toLocaleString()}đ
+                          {formatCurrency(Number(row.total_volume_vnd || 0))}
                         </div>
                         <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
                           {t('adminSellerCrypto.rowOrders', { count: Number(row.total_orders || 0) })}
@@ -454,7 +454,7 @@ export const AdminCryptoGatewayPanel: React.FC<AdminCryptoGatewayPanelProps> = (
                   <div className="text-[11px] text-slate-600 dark:text-slate-400 flex justify-between">
                     <span>{row.provider} ({row.environment || 'sandbox'})</span>
                     <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                      {Number(row.total_volume_vnd || 0).toLocaleString()}đ
+                      {formatCurrency(Number(row.total_volume_vnd || 0))}
                     </span>
                   </div>
                 </div>
@@ -509,7 +509,7 @@ export const AdminCryptoGatewayPanel: React.FC<AdminCryptoGatewayPanelProps> = (
                       </td>
                       <td className="py-2.5 px-2 align-top text-right font-mono">
                         <div className="font-bold text-emerald-600 dark:text-emerald-400 truncate">
-                          +{Number(tx.amount_vnd || 0).toLocaleString()}đ
+                          +{formatCurrency(Number(tx.amount_vnd || 0))}
                         </div>
                         <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
                           {tx.paid_usd_cents ? `$${(Number(tx.paid_usd_cents) / 100).toFixed(2)}` : (tx.pay_amount_crypto ? `${tx.pay_amount_crypto} ${tx.pay_currency || ''}` : '—')}
@@ -549,7 +549,7 @@ export const AdminCryptoGatewayPanel: React.FC<AdminCryptoGatewayPanelProps> = (
                 <div className="flex justify-between gap-2">
                   <span className="font-bold truncate">{tx.seller_name || tx.shop_id}</span>
                   <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
-                    +{Number(tx.amount_vnd || 0).toLocaleString()}đ
+                    +{formatCurrency(Number(tx.amount_vnd || 0))}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">

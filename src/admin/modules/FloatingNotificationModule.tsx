@@ -27,6 +27,9 @@ import {
 } from 'lucide-react';
 import { RichTextRenderer } from '../../components/RichTextRenderer';
 import { adminDataService } from '../services/adminDataService';
+import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
+import { formatCore } from '../../utils/textUtils';
 import {
   FloatingNotificationConfig,
   DEFAULT_FLOATING_NOTIFICATION,
@@ -42,6 +45,8 @@ interface FloatingNotificationModuleProps {
 }
 
 export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProps> = ({ onShowToast }) => {
+  const { t, language } = useLanguage();
+  const defaultLinkText = t('admGrowthExt.fnDefaultLinkText');
   const [config, setConfig] = useState<FloatingNotificationConfig>(() =>
     adminDataService.getFloatingNotificationConfig()
   );
@@ -52,15 +57,15 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
 
   // Link Inserter State
   const [showLinkModal, setShowLinkModal] = useState(false);
-  const [linkText, setLinkText] = useState('Tại đây');
+  const [linkText, setLinkText] = useState(() => defaultLinkText);
   const [linkUrl, setLinkUrl] = useState('');
   const messageTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   const handleInsertLink = () => {
-    const text = linkText.trim() || 'Tại đây';
+    const text = linkText.trim() || defaultLinkText;
     const url = linkUrl.trim();
     if (!url) {
-      onShowToast('Vui lòng nhập đường dẫn URL', 'Ví dụ: https://universal-mall-shop.pages.dev hoặc /store, /news', 'error');
+      onShowToast(t('admGrowthExt.fnUrlRequiredTitle'), t('admGrowthExt.fnUrlRequiredDesc'), 'error');
       return;
     }
 
@@ -75,7 +80,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
       setConfig({ ...config, message: nextMessage });
       setShowLinkModal(false);
       setLinkUrl('');
-      setLinkText('Tại đây');
+      setLinkText(defaultLinkText);
       setTimeout(() => {
         textarea.focus();
         const newPos = start + markdownLink.length;
@@ -86,10 +91,10 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
       setConfig({ ...config, message: current });
       setShowLinkModal(false);
       setLinkUrl('');
-      setLinkText('Tại đây');
+      setLinkText(defaultLinkText);
     }
 
-    onShowToast('Đã chèn liên kết vào nội dung', `Đã thêm [${text}](${url})`, 'success');
+    onShowToast(t('admGrowthExt.fnLinkInsertedTitle'), t('admGrowthExt.fnLinkInsertedDesc', { text, url }), 'success');
   };
 
   // Live Events from DB for Spotlight
@@ -114,10 +119,10 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
     const currentSp = config.eventSpotlight || {
       enabled: false,
       type: 'giveaway',
-      title: '🎁 Sự Kiện Đang Diễn Ra',
-      subtitle: 'Nhanh tay nhận ngay quà tặng độc quyền',
-      badgeText: '🔴 ĐANG DIỄN RA',
-      ctaText: 'Đến Ngay ➔',
+      title: t('admGrowthExt.fnSpDefaultTitle'),
+      subtitle: t('admGrowthExt.fnSpDefaultSubtitle'),
+      badgeText: t('admGrowthExt.fnSpDefaultBadge'),
+      ctaText: t('admGrowthExt.fnSpDefaultCta'),
       ctaLink: '#giveaways',
     };
     setConfig({
@@ -146,15 +151,21 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
           type: 'giveaway',
           targetId: found.id,
           title: found.title,
-          subtitle: `🎁 Mã quà tặng miễn phí ${found.game_name ? `game ${found.game_name}` : ''} • Còn ${stock} suất`,
-          badgeText: '🔴 ĐANG DIỄN RA',
+          subtitle: found.game_name
+            ? t('admGrowthExt.fnSpGwSubtitleGame', { game: found.game_name, stock })
+            : t('admGrowthExt.fnSpGwSubtitleNoGame', { stock }),
+          badgeText: t('admGrowthExt.fnSpDefaultBadge'),
           imageUrl: found.banner_url || found.image_url || (found.game_slug ? `/game_icons/${found.game_slug}.webp` : '') || '',
           remainingCodes: stock,
-          ctaText: 'Săn Quà Ngay ➔',
+          ctaText: t('admGrowthExt.fnSpGwCta'),
           ctaLink: `#giveaways?gw=${found.id}`,
         },
       });
-      onShowToast('Đã chọn chiến dịch Giveaway', `Gắn sự kiện "${found.title}" thành công!`, 'info');
+      onShowToast(
+        t('admGrowthExt.fnToastGwSelectedTitle'),
+        t('admGrowthExt.fnToastGwSelectedDesc', { title: found.title }),
+        'info'
+      );
     } else if (type === 'store_discount') {
       const found = storeProducts.find((p) => p.id === itemId);
       if (!found) return;
@@ -170,16 +181,24 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
           type: 'store_discount',
           targetId: found.id,
           title: found.title,
-          subtitle: `⚡ Ưu đãi Flash Sale ${percent > 0 ? `giảm giá -${percent}%` : ''} • Giá chỉ ${formatCore(found.price)}`,
-          badgeText: percent > 0 ? `⚡ GIẢM -${percent}%` : '⚡ FLASH SALE',
+          subtitle: percent > 0
+            ? t('admGrowthExt.fnSpStoreSubtitleDiscount', { percent, price: formatCore(found.price, language) })
+            : t('admGrowthExt.fnSpStoreSubtitleNoDiscount', { price: formatCore(found.price, language) }),
+          badgeText: percent > 0
+            ? t('admGrowthExt.fnSpStoreBadgeDiscount', { percent })
+            : t('admGrowthExt.fnSpStoreBadgeFlash'),
           imageUrl: found.cover_image_url || found.icon_url || (found.game_slug ? `/game_icons/${found.game_slug}.webp` : '') || '',
           originalPrice: found.original_price,
           discountPrice: found.price,
-          ctaText: 'Đến Ngay ➔',
+          ctaText: t('admGrowthExt.fnSpDefaultCta'),
           ctaLink: `#store?product=${found.id}`,
         },
       });
-      onShowToast('Đã chọn sản phẩm Cửa Hàng', `Gắn ưu đãi "${found.title}" thành công!`, 'info');
+      onShowToast(
+        t('admGrowthExt.fnToastStoreSelectedTitle'),
+        t('admGrowthExt.fnToastStoreSelectedDesc', { title: found.title }),
+        'info'
+      );
     } else if (type === 'utility_hot') {
       const found = utilities.find((u) => u.id === itemId);
       if (!found) return;
@@ -192,28 +211,34 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
           type: 'utility_hot',
           targetId: found.id,
           title: found.name,
-          subtitle: `🔥 Tiện ích treo game VIP • Chỉ từ ${formatCore(price)}`,
-          badgeText: '🔥 HOT NHẤT',
+          subtitle: t('admGrowthExt.fnSpUtilitySubtitle', { price: formatCore(price, language) }),
+          badgeText: t('admGrowthExt.fnSpUtilityBadge'),
           imageUrl: found.cover_image_url || found.icon_url || '',
-          ctaText: 'Đến Ngay ➔',
+          ctaText: t('admGrowthExt.fnSpDefaultCta'),
           ctaLink: `#utilities?utility=${found.id}`,
         },
       });
-      onShowToast('Đã chọn tiện ích', `Gắn dịch vụ "${found.name}" thành công!`, 'info');
+      onShowToast(
+        t('admGrowthExt.fnToastUtilitySelectedTitle'),
+        t('admGrowthExt.fnToastUtilitySelectedDesc', { name: found.name }),
+        'info'
+      );
     }
   };
 
   const handleApplySpotlightToNotification = () => {
     const sp = config.eventSpotlight;
     if (!sp || !sp.title) {
-      onShowToast('Chưa chọn sự kiện', 'Vui lòng chọn hoặc nhập sự kiện trước khi điền mẫu.', 'error');
+      onShowToast(t('admGrowthExt.fnToastNoEventTitle'), t('admGrowthExt.fnToastNoEventDesc'), 'error');
       return;
     }
 
-    const newTitle = `🔥 SỰ KIỆN: ${sp.title}`;
-    const newMsg = `Sự kiện "${sp.title}" đang diễn ra trực tiếp trên hệ thống Pine Universal Mall! ${sp.subtitle || ''}. Số lượng quà và ưu đãi có hạn, nhấn nút bên dưới để tham gia ngay!`;
+    const newTitle = t('admGrowthExt.fnAppliedEventTitle', { title: sp.title });
+    const newMsg = sp.subtitle
+      ? t('admGrowthExt.fnAppliedEventMsgWithSub', { title: sp.title, subtitle: sp.subtitle })
+      : t('admGrowthExt.fnAppliedEventMsg', { title: sp.title });
     const newIcon = sp.type === 'giveaway' ? 'gift' : 'flame';
-    const newCta = sp.ctaText || 'Đến Ngay ➔';
+    const newCta = sp.ctaText || t('admGrowthExt.fnSpDefaultCta');
     const newLink = sp.ctaLink || '#giveaways';
 
     setConfig({
@@ -227,7 +252,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
       ctaTargetBlank: false,
     });
 
-    onShowToast('Đã áp dụng mẫu thành công! 🎉', 'Toàn bộ tiêu đề, nội dung, biểu tượng và liên kết đã được cập nhật đồng bộ.', 'success');
+    onShowToast(t('admGrowthExt.fnToastAppliedTitle'), t('admGrowthExt.fnToastAppliedDesc'), 'success');
   };
 
   const handleUpdateSpotlightField = (field, value) => {
@@ -235,7 +260,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
       enabled: true,
       type: 'giveaway',
       title: '',
-      ctaText: 'Đến Ngay ➔',
+      ctaText: t('admGrowthExt.fnSpDefaultCta'),
       ctaLink: '#giveaways',
     };
     setConfig({
@@ -252,13 +277,13 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
     const updateTime = () => {
       const now = new Date();
       setCurrentTimeStr(
-        now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        now.toLocaleTimeString(getStorefrontLocaleTag(language), { hour: '2-digit', minute: '2-digit', second: '2-digit' })
       );
     };
     updateTime();
     const timer = setInterval(updateTime, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [language]);
 
   // Listen to remote changes if any
   useEffect(() => {
@@ -307,29 +332,29 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
       }
       if (d1SyncWarning) {
         onShowToast(
-          'Đã lưu cục bộ — cảnh báo đồng bộ máy chủ',
-          `Không thể ghi trực tiếp lên /api/admin/floating-notification (${d1SyncWarning}). Vui lòng kiểm tra quyền FLOATING_NOTIFICATIONS_MANAGE.`,
+          t('admGrowthExt.fnToastLocalSyncWarnTitle'),
+          t('admGrowthExt.fnToastLocalSyncWarnDesc', { warning: d1SyncWarning }),
           'info'
         );
       } else {
         onShowToast(
-          'Đã lưu thông báo nổi thành công!',
-          'Cài đặt đã được đồng bộ lên hệ thống và sẽ áp dụng ngay lập tức cho khách truy cập.',
+          t('admGrowthExt.fnToastSaveSuccessTitle'),
+          t('admGrowthExt.fnToastSaveSuccessDesc'),
           'success'
         );
       }
     } catch (err: any) {
-      onShowToast('Lỗi khi lưu cài đặt', err.message || 'Vui lòng thử lại', 'error');
+      onShowToast(t('admGrowthExt.fnToastSaveErrorTitle'), err.message || t('admGrowthExt.fnToastSaveErrorFallback'), 'error');
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleResetToDefault = () => {
-    if (window.confirm('Bạn có chắc chắn muốn khôi phục cài đặt thông báo nổi về mặc định không?')) {
+    if (window.confirm(t('admGrowthExt.fnConfirmReset'))) {
       setConfig({ ...DEFAULT_FLOATING_NOTIFICATION, updatedAt: new Date().toISOString() });
       setPreviewDismissed(false);
-      onShowToast('Đã khôi phục mặc định', 'Nhấn Lưu Cài Đặt để áp dụng thay đổi.', 'info');
+      onShowToast(t('admGrowthExt.fnToastResetTitle'), t('admGrowthExt.fnToastResetDesc'), 'info');
     }
   };
 
@@ -337,8 +362,8 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
     setConfig({ ...MAINTENANCE_FLOATING_NOTIFICATION, updatedAt: new Date().toISOString() });
     setPreviewDismissed(false);
     onShowToast(
-      'Đã điền mẫu "Web bảo trì"! 🛠️',
-      'Đã tự động nạp tiêu đề "Web bảo trì", nội dung việc không làm & vẫn làm, icon khiên và màu cảnh báo. Nhấn "Lưu Cài Đặt" để kích hoạt.',
+      t('admGrowthExt.fnToastMaintenanceTitle'),
+      t('admGrowthExt.fnToastMaintenanceDesc'),
       'success'
     );
   };
@@ -432,13 +457,13 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
             </div>
             <div>
               <h1 className="text-xl md:text-2xl font-bold text-white flex items-center gap-2">
-                Cài Đặt Thông Báo Nổi
+                {t('admGrowthExt.fnHeaderTitle')}
                 <span className="text-xs px-2.5 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-medium">
-                  Client Widget
+                  {t('admGrowthExt.fnClientWidgetBadge')}
                 </span>
               </h1>
               <p className="text-xs md:text-sm text-zinc-400 mt-0.5">
-                Tùy chỉnh nội dung, vị trí, giờ hiển thị trong ngày và popup chào mừng cho người dùng truy cập web
+                {t('admGrowthExt.fnHeaderSubtitle')}
               </p>
             </div>
           </div>
@@ -451,7 +476,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
             className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-zinc-400 bg-zinc-800/80 hover:bg-zinc-800 hover:text-white border border-zinc-700/60 transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Mặc Định
+            {t('admGrowthExt.fnResetBtn')}
           </button>
           <button
             type="button"
@@ -460,7 +485,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
             className="flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-500 hover:to-cyan-500 shadow-lg shadow-purple-900/30 transition-all disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
-            {isSaving ? 'Đang Lưu...' : 'Lưu Cài Đặt'}
+            {isSaving ? t('admGrowthExt.fnSavingBtn') : t('admGrowthExt.fnSaveBtn')}
           </button>
         </div>
       </div>
@@ -473,11 +498,11 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-amber-400">⚡ Mẫu Cài Đặt Sẵn (Quick Presets)</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-bold border border-rose-500/30">Mới Cập Nhật</span>
+              <span className="text-xs font-black uppercase tracking-wider text-amber-400">{t('admGrowthExt.fnPresetsHeading')}</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-bold border border-rose-500/30">{t('admGrowthExt.fnPresetsNewBadge')}</span>
             </div>
             <p className="text-xs text-zinc-300 mt-0.5">
-              Nạp nhanh mẫu thông báo đã soạn thảo đầy đủ nội dung chỉ với 1 cú click:
+              {t('admGrowthExt.fnPresetsSubtitle')}
             </p>
           </div>
         </div>
@@ -489,7 +514,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
             className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 border border-rose-400/40 shadow-md shadow-rose-900/30 transition-all hover:scale-[1.02] cursor-pointer"
           >
             <Shield className="w-4 h-4 text-rose-200" />
-            <span>🛠️ Áp Dụng Mẫu: Web Bảo Trì</span>
+            <span>{t('admGrowthExt.fnPresetMaintenanceBtn')}</span>
           </button>
 
           <button
@@ -498,7 +523,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-zinc-300 bg-zinc-800/80 hover:bg-zinc-700 hover:text-white border border-zinc-700 transition-colors cursor-pointer"
           >
             <Gift className="w-3.5 h-3.5 text-purple-400" />
-            <span>Mẫu Chào Mừng</span>
+            <span>{t('admGrowthExt.fnPresetWelcomeBtn')}</span>
           </button>
         </div>
       </div>
@@ -515,8 +540,8 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                   <Sliders className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-semibold text-white">Trạng Thái & Nội Dung Chính</h3>
-                  <p className="text-xs text-zinc-400">Bật hoặc tắt và chỉnh sửa tiêu đề thông điệp</p>
+                  <h3 className="text-sm font-semibold text-white">{t('admGrowthExt.fnCard1Title')}</h3>
+                  <p className="text-xs text-zinc-400">{t('admGrowthExt.fnCard1Subtitle')}</p>
                 </div>
               </div>
 
@@ -533,7 +558,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                 />
                 <div className="w-11 h-6 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-gradient-to-r peer-checked:from-purple-600 peer-checked:to-cyan-500"></div>
                 <span className="ml-3 text-xs font-semibold text-zinc-300">
-                  {config.enabled ? 'Đang Bật' : 'Đang Tắt'}
+                  {config.enabled ? t('admGrowthExt.fnStatusOn') : t('admGrowthExt.fnStatusOff')}
                 </span>
               </label>
             </div>
@@ -542,25 +567,25 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-                  Tiêu đề thông báo (VI) <span className="text-rose-400">*</span>
+                  {t('admGrowthExt.fnTitleViLabel')} <span className="text-rose-400">*</span>
                 </label>
                 <input
                   type="text"
                   value={config.title}
                   onChange={(e) => setConfig({ ...config, title: e.target.value })}
-                  placeholder="VD: 🎁 Chào Mừng Đến Với Pine Mall Store!"
+                  placeholder={t('admGrowthExt.fnTitleViPlaceholder')}
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500 transition-colors"
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-                  Announcement Title (EN)
+                  {t('admGrowthExt.fnTitleEnLabel')}
                 </label>
                 <input
                   type="text"
                   value={config.title_en || ''}
                   onChange={(e) => setConfig({ ...config, title_en: e.target.value })}
-                  placeholder="e.g. 🎁 Welcome to Pine Universal Mall!"
+                  placeholder={t('admGrowthExt.fnTitleEnPlaceholder')}
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500 transition-colors"
                 />
               </div>
@@ -570,7 +595,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-xs font-semibold text-zinc-300">
-                  Nội dung chi tiết / Thông điệp gửi tới khách
+                  {t('admGrowthExt.fnMsgLabel')}
                 </label>
                 <button
                   type="button"
@@ -583,10 +608,10 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                     setShowLinkModal(!showLinkModal);
                   }}
                   className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25 border border-cyan-500/30 transition-all cursor-pointer shadow-xs active:scale-95"
-                  title="Chèn liên kết dạng [Tại đây](URL) vào nội dung"
+                  title={t('admGrowthExt.fnInsertLinkTitleAttr')}
                 >
                   <Link2 className="w-3.5 h-3.5" />
-                  <span>+ Chèn Link</span>
+                  <span>{t('admGrowthExt.fnInsertLinkBtn')}</span>
                 </button>
               </div>
 
@@ -596,13 +621,13 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                   <div className="flex items-center justify-between text-xs font-bold text-cyan-300">
                     <span className="flex items-center gap-1.5">
                       <Link2 className="w-4 h-4 text-cyan-400" />
-                      Chèn liên kết vào nội dung thông báo
+                      {t('admGrowthExt.fnLinkModalHeading')}
                     </span>
                     <button
                       type="button"
                       onClick={() => setShowLinkModal(false)}
                       className="text-zinc-400 hover:text-white p-0.5 rounded"
-                      title="Đóng hộp thoại"
+                      title={t('admGrowthExt.fnCloseDialogTitle')}
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -611,26 +636,26 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <label className="block text-[11px] font-medium text-zinc-400 mb-1">
-                        Chữ hiển thị (nhấp vào chữ này để mở link)
+                        {t('admGrowthExt.fnLinkTextLabel')}
                       </label>
                       <input
                         type="text"
                         value={linkText}
                         onChange={(e) => setLinkText(e.target.value)}
-                        placeholder="Ví dụ: Tại đây, Xem chi tiết, Nhận quà..."
+                        placeholder={t('admGrowthExt.fnLinkTextPlaceholder')}
                         className="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-cyan-400"
                       />
                     </div>
 
                     <div>
                       <label className="block text-[11px] font-medium text-zinc-400 mb-1">
-                        Đường dẫn URL đích (link trang) <span className="text-rose-400">*</span>
+                        {t('admGrowthExt.fnLinkUrlLabel')} <span className="text-rose-400">*</span>
                       </label>
                       <input
                         type="text"
                         value={linkUrl}
                         onChange={(e) => setLinkUrl(e.target.value)}
-                        placeholder="https://... hoặc /store, /news"
+                        placeholder={t('admGrowthExt.fnLinkUrlPlaceholder')}
                         className="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-cyan-400"
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
@@ -645,19 +670,19 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
 
                   {/* Quick Preset Links */}
                   <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                    <span className="text-[10px] text-zinc-500">Mẫu link nội bộ:</span>
+                    <span className="text-[10px] text-zinc-500">{t('admGrowthExt.fnQuickLinksLabel')}</span>
                     {[
-                      { label: 'Cửa hàng code', url: '/store' },
-                      { label: 'Săn Giveaway', url: '/giveaways' },
-                      { label: 'Tin tức & sự kiện', url: '/news' },
-                      { label: 'Tiện ích nạp game', url: '/utilities' },
+                      { label: t('admGrowthExt.fnQuickLinkStore'), url: '/store' },
+                      { label: t('admGrowthExt.fnQuickLinkGiveaways'), url: '/giveaways' },
+                      { label: t('admGrowthExt.fnQuickLinkNews'), url: '/news' },
+                      { label: t('admGrowthExt.fnQuickLinkUtilities'), url: '/utilities' },
                     ].map((preset) => (
                       <button
                         key={preset.url}
                         type="button"
                         onClick={() => {
                           setLinkUrl(preset.url);
-                          if (!linkText || linkText === 'Tại đây') setLinkText(preset.label);
+                          if (!linkText || linkText === defaultLinkText) setLinkText(preset.label);
                         }}
                         className="text-[10px] px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-700 border border-zinc-700 transition-colors"
                       >
@@ -672,14 +697,14 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                       onClick={() => setShowLinkModal(false)}
                       className="px-3 py-1.5 rounded-lg text-xs text-zinc-400 hover:text-white bg-zinc-900 border border-zinc-800"
                     >
-                      Hủy
+                      {t('admGrowthExt.fnCancelBtn')}
                     </button>
                     <button
                       type="button"
                       onClick={handleInsertLink}
                       className="px-4 py-1.5 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-cyan-600 to-purple-600 hover:from-cyan-500 hover:to-purple-500 shadow-md shadow-cyan-900/30 transition-all active:scale-95 flex items-center gap-1.5"
                     >
-                      <span>Chèn vào nội dung</span>
+                      <span>{t('admGrowthExt.fnInsertIntoContentBtn')}</span>
                     </button>
                   </div>
                 </div>
@@ -690,17 +715,17 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                 rows={3}
                 value={config.message}
                 onChange={(e) => setConfig({ ...config, message: e.target.value })}
-                placeholder="Nhập nội dung thông báo nổi... (Ví dụ: Nhận quà VIP ngay [Tại đây](https://universal-mall-shop.pages.dev))"
+                placeholder={t('admGrowthExt.fnMsgPlaceholder')}
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-cyan-500 transition-colors"
               />
 
               <div className="flex items-center justify-between text-[11px] text-zinc-500 mt-1.5 flex-wrap gap-2">
                 <span>
-                  Số ký tự: {config.message.length} | Cú pháp chèn link: <code className="text-cyan-400 font-mono">[Chữ hiển thị](Đường dẫn URL)</code>
+                  {t('admGrowthExt.fnCharCountLabel', { count: config.message.length })}<code className="text-cyan-400 font-mono">{t('admGrowthExt.fnLinkSyntaxSample')}</code>
                 </span>
                 {config.message.includes('](') && (
                   <span className="text-emerald-400 font-medium inline-flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Đã nhận diện liên kết
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> {t('admGrowthExt.fnLinkDetectedBadge')}
                   </span>
                 )}
               </div>
@@ -709,7 +734,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
               {config.message.includes('](') && (
                 <div className="mt-2.5 p-2.5 rounded-xl bg-zinc-950/80 border border-cyan-500/30 text-xs text-zinc-300">
                   <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider block mb-1">
-                    Xem trước liên kết trong văn bản:
+                    {t('admGrowthExt.fnLinkPreviewHeading')}
                   </span>
                   <RichTextRenderer content={config.message} />
                 </div>
@@ -718,13 +743,13 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
               {/* English Message Body */}
               <div className="mt-3">
                 <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-                  Message Body (EN) — Optional English translation
+                  {t('admGrowthExt.fnMsgEnLabel')}
                 </label>
                 <textarea
                   rows={2}
                   value={config.message_en || ''}
                   onChange={(e) => setConfig({ ...config, message_en: e.target.value })}
-                  placeholder="English announcement copy shown on /en/* routes..."
+                  placeholder={t('admGrowthExt.fnMsgEnPlaceholder')}
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500 transition-colors"
                 />
               </div>
@@ -732,16 +757,16 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
 
             {/* Icon Picker */}
             <div>
-              <label className="block text-xs font-semibold text-zinc-300 mb-2">Biểu tượng thông báo</label>
+              <label className="block text-xs font-semibold text-zinc-300 mb-2">{t('admGrowthExt.fnIconPickerLabel')}</label>
               <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
                 {[
-                  { id: 'gift', label: 'Quà tặng', icon: Gift },
-                  { id: 'bell', label: 'Chuông báo', icon: BellRing },
-                  { id: 'flame', label: 'Khuyến mãi', icon: Flame },
-                  { id: 'sparkles', label: 'Sự kiện', icon: Sparkles },
-                  { id: 'star', label: 'Ngôi sao', icon: Star },
-                  { id: 'shield', label: 'Uy tín', icon: Shield },
-                  { id: 'custom', label: 'Tùy chỉnh', icon: Palette },
+                  { id: 'gift', label: t('admGrowthExt.fnIconGift'), icon: Gift },
+                  { id: 'bell', label: t('admGrowthExt.fnIconBell'), icon: BellRing },
+                  { id: 'flame', label: t('admGrowthExt.fnIconFlame'), icon: Flame },
+                  { id: 'sparkles', label: t('admGrowthExt.fnIconSparkles'), icon: Sparkles },
+                  { id: 'star', label: t('admGrowthExt.fnIconStar'), icon: Star },
+                  { id: 'shield', label: t('admGrowthExt.fnIconShield'), icon: Shield },
+                  { id: 'custom', label: t('admGrowthExt.fnIconCustom'), icon: Palette },
                 ].map((item) => {
                   const IconComp = item.icon;
                   const isSelected = config.iconType === item.id;
@@ -765,12 +790,12 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
 
               {config.iconType === 'custom' && (
                 <div className="mt-3">
-                  <label className="block text-[11px] text-zinc-400 mb-1">URL ảnh icon tùy chỉnh (PNG/WebP/SVG)</label>
+                  <label className="block text-[11px] text-zinc-400 mb-1">{t('admGrowthExt.fnCustomIconUrlLabel')}</label>
                   <input
                     type="text"
                     value={config.customIconUrl || ''}
                     onChange={(e) => setConfig({ ...config, customIconUrl: e.target.value })}
-                    placeholder="https://... hoặc /logo.png"
+                    placeholder={t('admGrowthExt.fnCustomIconUrlPlaceholder')}
                     className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-cyan-500"
                   />
                 </div>
@@ -787,12 +812,12 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                 </div>
                 <div>
                   <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                    <span>Gắn Sự Kiện Đang Diễn Ra</span>
+                    <span>{t('admGrowthExt.fnCardSpotlightTitle')}</span>
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-medium">
-                      Event Spotlight
+                      {t('admGrowthExt.fnCardSpotlightBadge')}
                     </span>
                   </h3>
-                  <p className="text-xs text-zinc-400">Chèn thẻ sự kiện Giveaway, Giảm giá hoặc Tiện ích kèm nút "Đến Ngay"</p>
+                  <p className="text-xs text-zinc-400">{t('admGrowthExt.fnCardSpotlightSubtitle')}</p>
                 </div>
               </div>
 
@@ -805,7 +830,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                 />
                 <div className="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
                 <span className="ml-2.5 text-xs text-zinc-300">
-                  {config.eventSpotlight?.enabled ? 'Đang Bật' : 'Đang Tắt'}
+                  {config.eventSpotlight?.enabled ? t('admGrowthExt.fnStatusOn') : t('admGrowthExt.fnStatusOff')}
                 </span>
               </label>
             </div>
@@ -815,10 +840,10 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                 {/* Tabs chọn nguồn sự kiện */}
                 <div className="flex flex-wrap items-center gap-2 p-1 rounded-xl bg-zinc-950 border border-zinc-800">
                   {[
-                    { id: 'giveaway', label: '🎁 Giveaway / Giật Code', count: giveaways.length },
-                    { id: 'store_discount', label: '🔥 Giảm Giá Cửa Hàng', count: storeProducts.length },
-                    { id: 'utility_hot', label: '⚡ Tiện Ích Hot', count: utilities.length },
-                    { id: 'custom', label: '🎨 Tự Nhập Tùy Chỉnh' },
+                    { id: 'giveaway', label: t('admGrowthExt.fnTabGiveaway'), count: giveaways.length },
+                    { id: 'store_discount', label: t('admGrowthExt.fnTabStoreDiscount'), count: storeProducts.length },
+                    { id: 'utility_hot', label: t('admGrowthExt.fnTabUtilityHot'), count: utilities.length },
+                    { id: 'custom', label: t('admGrowthExt.fnTabCustom') },
                   ].map((tab) => (
                     <button
                       key={tab.id}
@@ -839,14 +864,14 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                 {spotlightTab === 'giveaway' && (
                   <div className="space-y-2">
                     <label className="block text-xs font-semibold text-zinc-300">
-                      Chọn Chiến Dịch Giveaway Đang Mở:
+                      {t('admGrowthExt.fnSelectGwLabel')}
                     </label>
                     <select
                       value={config.eventSpotlight?.targetId || ''}
                       onChange={(e) => handleSelectSpotlightItem('giveaway', e.target.value)}
                       className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500"
                     >
-                      <option value="">-- Bấm chọn 1 sự kiện Giveaway trên web --</option>
+                      <option value="">{t('admGrowthExt.fnSelectGwPlaceholder')}</option>
                       {giveaways.map((gw) => {
                         const stock = typeof gw.remaining_codes === 'number'
                           ? gw.remaining_codes
@@ -855,7 +880,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                           : 0;
                         return (
                           <option key={gw.id} value={gw.id}>
-                            {gw.title} {gw.game_name ? `(${gw.game_name})` : ''} - [Còn ${stock} mã]
+                            {gw.title} {gw.game_name ? `(${gw.game_name})` : ''} - {t('admGrowthExt.fnGwStockSuffix', { stock })}
                           </option>
                         );
                       })}
@@ -866,19 +891,19 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                 {spotlightTab === 'store_discount' && (
                   <div className="space-y-2">
                     <label className="block text-xs font-semibold text-zinc-300">
-                      Chọn Sản Phẩm Cửa Hàng / Flash Sale:
+                      {t('admGrowthExt.fnSelectStoreLabel')}
                     </label>
                     <select
                       value={config.eventSpotlight?.targetId || ''}
                       onChange={(e) => handleSelectSpotlightItem('store_discount', e.target.value)}
                       className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500"
                     >
-                      <option value="">-- Bấm chọn 1 sản phẩm Cửa hàng --</option>
+                      <option value="">{t('admGrowthExt.fnSelectStorePlaceholder')}</option>
                       {storeProducts.map((sp) => {
                         const hasDiscount = sp.original_price && sp.original_price > sp.price;
                         return (
                           <option key={sp.id} value={sp.id}>
-                            {sp.title} - {formatCore(sp.price)} {hasDiscount ? `(Gốc ${formatCore(sp.original_price)})` : ''}
+                            {sp.title} - {formatCore(sp.price, language)} {hasDiscount ? t('admGrowthExt.fnStoreOriginalPrice', { price: formatCore(sp.original_price, language) }) : ''}
                           </option>
                         );
                       })}
@@ -889,17 +914,17 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                 {spotlightTab === 'utility_hot' && (
                   <div className="space-y-2">
                     <label className="block text-xs font-semibold text-zinc-300">
-                      Chọn Gói Tiện Ích Đang Hot:
+                      {t('admGrowthExt.fnSelectUtilityLabel')}
                     </label>
                     <select
                       value={config.eventSpotlight?.targetId || ''}
                       onChange={(e) => handleSelectSpotlightItem('utility_hot', e.target.value)}
                       className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500"
                     >
-                      <option value="">-- Bấm chọn 1 gói Tiện ích --</option>
+                      <option value="">{t('admGrowthExt.fnSelectUtilityPlaceholder')}</option>
                       {utilities.map((ut) => (
                         <option key={ut.id} value={ut.id}>
-                          {ut.name} - {formatCore(ut.current_price || ut.price)}
+                          {ut.name} - {formatCore(ut.current_price || ut.price, language)}
                         </option>
                       ))}
                     </select>
@@ -924,7 +949,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                       )}
                       <div className="min-w-0">
                         <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider block">
-                          {config.eventSpotlight.badgeText || 'Đang diễn ra'}
+                          {config.eventSpotlight.badgeText || t('admGrowthExt.fnSpDefaultBadgePlain')}
                         </span>
                         <h4 className="text-xs font-bold text-white truncate">
                           {config.eventSpotlight.title}
@@ -939,10 +964,10 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                       type="button"
                       onClick={handleApplySpotlightToNotification}
                       className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs shadow-md transition-transform active:scale-95 shrink-0 cursor-pointer"
-                      title="Tự động đồng bộ tiêu đề, thông điệp, biểu tượng và liên kết CTA theo sự kiện này"
+                      title={t('admGrowthExt.fnApplySpotlightTitleAttr')}
                     >
                       <Sparkles className="w-3.5 h-3.5" />
-                      <span>⚡ Áp Dụng Vào Toàn Bộ Thông Báo</span>
+                      <span>{t('admGrowthExt.fnApplySpotlightBtn')}</span>
                     </button>
                   </div>
                 )}
@@ -951,65 +976,65 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                 <div className="pt-3 border-t border-zinc-800 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="sm:col-span-2">
                     <label className="block text-[11px] font-semibold text-zinc-300 mb-1">
-                      Tên Sự Kiện Hiển Thị Trên Thẻ Mini
+                      {t('admGrowthExt.fnSpFieldTitleLabel')}
                     </label>
                     <input
                       type="text"
                       value={config.eventSpotlight?.title || ''}
                       onChange={(e) => handleUpdateSpotlightField('title', e.target.value)}
-                      placeholder="VD: Giveaway 500 Giftcode VIP Black Myth: Wukong"
+                      placeholder={t('admGrowthExt.fnSpFieldTitlePlaceholder')}
                       className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
                     />
                   </div>
 
                   <div>
                     <label className="block text-[11px] font-semibold text-zinc-300 mb-1">
-                      Dòng Phụ / Chi Tiết Ưu Đãi (Subtitle)
+                      {t('admGrowthExt.fnSpFieldSubtitleLabel')}
                     </label>
                     <input
                       type="text"
                       value={config.eventSpotlight?.subtitle || ''}
                       onChange={(e) => handleUpdateSpotlightField('subtitle', e.target.value)}
-                      placeholder="VD: Còn 15 suất quà miễn phí • Hạn chót hôm nay"
+                      placeholder={t('admGrowthExt.fnSpFieldSubtitlePlaceholder')}
                       className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
                     />
                   </div>
 
                   <div>
                     <label className="block text-[11px] font-semibold text-zinc-300 mb-1">
-                      Nhãn Huy Hiệu Nhấp Nháy (Badge)
+                      {t('admGrowthExt.fnSpFieldBadgeLabel')}
                     </label>
                     <input
                       type="text"
-                      value={config.eventSpotlight?.badgeText || '🔴 ĐANG DIỄN RA'}
+                      value={config.eventSpotlight?.badgeText || t('admGrowthExt.fnSpDefaultBadge')}
                       onChange={(e) => handleUpdateSpotlightField('badgeText', e.target.value)}
-                      placeholder="VD: 🔴 ĐANG DIỄN RA, ⚡ FLASH SALE..."
+                      placeholder={t('admGrowthExt.fnSpFieldBadgePlaceholder')}
                       className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
                     />
                   </div>
 
                   <div>
                     <label className="block text-[11px] font-semibold text-zinc-300 mb-1">
-                      Chữ Trên Nút Bấm (CTA Label)
+                      {t('admGrowthExt.fnSpFieldCtaLabel')}
                     </label>
                     <input
                       type="text"
-                      value={config.eventSpotlight?.ctaText || 'Đến Ngay ➔'}
+                      value={config.eventSpotlight?.ctaText || t('admGrowthExt.fnSpDefaultCta')}
                       onChange={(e) => handleUpdateSpotlightField('ctaText', e.target.value)}
-                      placeholder="VD: Đến Ngay ➔ hoặc Săn Quà Ngay ➔"
+                      placeholder={t('admGrowthExt.fnSpFieldCtaPlaceholder')}
                       className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
                     />
                   </div>
 
                   <div>
                     <label className="block text-[11px] font-semibold text-zinc-300 mb-1">
-                      Đường Dẫn Sự Kiện (Deep-link)
+                      {t('admGrowthExt.fnSpFieldLinkLabel')}
                     </label>
                     <input
                       type="text"
                       value={config.eventSpotlight?.ctaLink || '#giveaways'}
                       onChange={(e) => handleUpdateSpotlightField('ctaLink', e.target.value)}
-                      placeholder="VD: #giveaways?gw=gw_1 hoặc #utilities?utility=ut_1"
+                      placeholder={t('admGrowthExt.fnSpFieldLinkPlaceholder')}
                       className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
                     />
                   </div>
@@ -1025,8 +1050,8 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                 <Layout className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-semibold text-white">Vị Trí Xuất Hiện Trên Màn Hình</h3>
-                <p className="text-xs text-zinc-400">Chọn vị trí cố định hoặc dạng cửa sổ bật lên</p>
+                <h3 className="text-sm font-semibold text-white">{t('admGrowthExt.fnCardPositionTitle')}</h3>
+                <p className="text-xs text-zinc-400">{t('admGrowthExt.fnCardPositionSubtitle')}</p>
               </div>
             </div>
 
@@ -1034,32 +1059,32 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
               {[
                 {
                   id: 'bottom_right',
-                  title: 'Góc Dưới Bên Phải',
-                  desc: 'Hộp nổi góc phải (Toast Widget) - Tự nhiên, không che khuất nội dung',
-                  badge: 'Được khuyên dùng',
+                  title: t('admGrowthExt.fnPosBottomRightTitle'),
+                  desc: t('admGrowthExt.fnPosBottomRightDesc'),
+                  badge: t('admGrowthExt.fnPosRecommendedBadge'),
                 },
                 {
                   id: 'center_modal',
-                  title: 'Popup Giữa Màn Hình',
-                  desc: 'Cửa sổ Modal nổi giữa trang kèm lớp phủ mờ - Thu hút chú ý tối đa',
-                  badge: 'Nổi bật nhất',
+                  title: t('admGrowthExt.fnPosCenterModalTitle'),
+                  desc: t('admGrowthExt.fnPosCenterModalDesc'),
+                  badge: t('admGrowthExt.fnPosMostVisibleBadge'),
                 },
                 {
                   id: 'bottom_left',
-                  title: 'Góc Dưới Bên Trái',
-                  desc: 'Hộp nổi góc trái - Thích hợp nếu góc phải đã có nút chat hỗ trợ',
+                  title: t('admGrowthExt.fnPosBottomLeftTitle'),
+                  desc: t('admGrowthExt.fnPosBottomLeftDesc'),
                   badge: '',
                 },
                 {
                   id: 'top_bar',
-                  title: 'Thanh Ghim Đỉnh Trang',
-                  desc: 'Thanh banner dải mỏng trải ngang đỉnh màn hình',
+                  title: t('admGrowthExt.fnPosTopBarTitle'),
+                  desc: t('admGrowthExt.fnPosTopBarDesc'),
                   badge: '',
                 },
                 {
                   id: 'bottom_bar',
-                  title: 'Thanh Ghim Đáy Trang',
-                  desc: 'Thanh banner dải mỏng ghim sát chân màn hình',
+                  title: t('admGrowthExt.fnPosBottomBarTitle'),
+                  desc: t('admGrowthExt.fnPosBottomBarDesc'),
                   badge: '',
                 },
               ].map((pos) => {
@@ -1103,14 +1128,14 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                   <Clock className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-semibold text-white">Thời Điểm Xuất Hiện Trong Ngày</h3>
-                  <p className="text-xs text-zinc-400">Lên lịch khung giờ thông báo hoạt động</p>
+                  <h3 className="text-sm font-semibold text-white">{t('admGrowthExt.fnCardScheduleTitle')}</h3>
+                  <p className="text-xs text-zinc-400">{t('admGrowthExt.fnCardScheduleSubtitle')}</p>
                 </div>
               </div>
 
               {/* Status indicator */}
               <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-xs">
-                <span className="text-zinc-400">Giờ hiện tại:</span>
+                <span className="text-zinc-400">{t('admGrowthExt.fnCurrentTimeLabel')}</span>
                 <span className="font-mono text-cyan-400 font-semibold">{currentTimeStr || '--:--'}</span>
                 <span
                   className={`w-2 h-2 rounded-full ${
@@ -1137,8 +1162,8 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                   className="text-purple-600 focus:ring-purple-500"
                 />
                 <div>
-                  <div className="text-xs font-semibold">Cả Ngày (24/24)</div>
-                  <div className="text-[11px] text-zinc-400">Xuất hiện mọi lúc người dùng truy cập</div>
+                  <div className="text-xs font-semibold">{t('admGrowthExt.fnScheduleAllDayTitle')}</div>
+                  <div className="text-[11px] text-zinc-400">{t('admGrowthExt.fnScheduleAllDayDesc')}</div>
                 </div>
               </label>
 
@@ -1157,8 +1182,8 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                   className="text-purple-600 focus:ring-purple-500"
                 />
                 <div>
-                  <div className="text-xs font-semibold">Khung Giờ Cụ Thể</div>
-                  <div className="text-[11px] text-zinc-400">Chỉ bật trong khoảng giờ đã định</div>
+                  <div className="text-xs font-semibold">{t('admGrowthExt.fnScheduleTimeRangeTitle')}</div>
+                  <div className="text-[11px] text-zinc-400">{t('admGrowthExt.fnScheduleTimeRangeDesc')}</div>
                 </div>
               </label>
             </div>
@@ -1166,24 +1191,24 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
             {config.scheduleMode === 'time_range' && (
               <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-zinc-950 border border-zinc-800/80">
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-300 mb-1">Giờ bắt đầu xuất hiện</label>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1">{t('admGrowthExt.fnStartTimeLabel')}</label>
                   <input
                     type="time"
                     value={config.startTime}
                     onChange={(e) => setConfig({ ...config, startTime: e.target.value })}
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
                   />
-                  <p className="text-[10px] text-zinc-500 mt-1">VD: 08:00 sáng</p>
+                  <p className="text-[10px] text-zinc-500 mt-1">{t('admGrowthExt.fnStartTimeHint')}</p>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-300 mb-1">Giờ kết thúc trong ngày</label>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1">{t('admGrowthExt.fnEndTimeLabel')}</label>
                   <input
                     type="time"
                     value={config.endTime}
                     onChange={(e) => setConfig({ ...config, endTime: e.target.value })}
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
                   />
-                  <p className="text-[10px] text-zinc-500 mt-1">VD: 23:00 đêm</p>
+                  <p className="text-[10px] text-zinc-500 mt-1">{t('admGrowthExt.fnEndTimeHint')}</p>
                 </div>
               </div>
             )}
@@ -1197,8 +1222,8 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                   <ExternalLink className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-semibold text-white">Nút Hành Động & Liên Kết (CTA)</h3>
-                  <p className="text-xs text-zinc-400">Điều hướng khách đến mục ưu đãi hoặc trang chỉ định</p>
+                  <h3 className="text-sm font-semibold text-white">{t('admGrowthExt.fnCardCtaTitle')}</h3>
+                  <p className="text-xs text-zinc-400">{t('admGrowthExt.fnCardCtaSubtitle')}</p>
                 </div>
               </div>
 
@@ -1210,39 +1235,39 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                   className="sr-only peer"
                 />
                 <div className="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
-                <span className="ml-2.5 text-xs text-zinc-300">{config.showCta ? 'Hiện Nút' : 'Ẩn Nút'}</span>
+                <span className="ml-2.5 text-xs text-zinc-300">{config.showCta ? t('admGrowthExt.fnShowCtaOn') : t('admGrowthExt.fnShowCtaOff')}</span>
               </label>
             </div>
 
             {config.showCta && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-300 mb-1">Chữ trên nút (VI)</label>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1">{t('admGrowthExt.fnCtaTextViLabel')}</label>
                   <input
                     type="text"
                     value={config.ctaText}
                     onChange={(e) => setConfig({ ...config, ctaText: e.target.value })}
-                    placeholder="VD: Khám Phá Cửa Hàng"
+                    placeholder={t('admGrowthExt.fnCtaTextViPlaceholder')}
                     className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-300 mb-1">CTA Button Label (EN)</label>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1">{t('admGrowthExt.fnCtaTextEnLabel')}</label>
                   <input
                     type="text"
                     value={config.ctaText_en || ''}
                     onChange={(e) => setConfig({ ...config, ctaText_en: e.target.value })}
-                    placeholder="e.g. Explore Store"
+                    placeholder={t('admGrowthExt.fnCtaTextEnPlaceholder')}
                     className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-zinc-300 mb-1">Đường dẫn liên kết (Link)</label>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1">{t('admGrowthExt.fnCtaLinkLabel')}</label>
                   <input
                     type="text"
                     value={config.ctaLink}
                     onChange={(e) => setConfig({ ...config, ctaLink: e.target.value })}
-                    placeholder="VD: /store hoặc https://..."
+                    placeholder={t('admGrowthExt.fnCtaLinkPlaceholder')}
                     className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500"
                   />
                 </div>
@@ -1255,7 +1280,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                     className="rounded bg-zinc-900 border-zinc-700 text-purple-600 focus:ring-purple-500"
                   />
                   <label htmlFor="targetBlank" className="text-xs text-zinc-400 cursor-pointer">
-                    Mở liên kết trong tab mới (`target="_blank"`)
+                    {t('admGrowthExt.fnOpenNewTabLabel')}
                   </label>
                 </div>
               </div>
@@ -1264,7 +1289,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
             {/* Secondary Button / Dismiss settings */}
             <div className="pt-3 border-t border-zinc-800/80 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-zinc-300">Nút đóng phụ (Secondary button)</span>
+                <span className="text-xs font-semibold text-zinc-300">{t('admGrowthExt.fnSecondaryBtnToggleLabel')}</span>
                 <label className="relative inline-flex items-center cursor-pointer">
                   <input
                     type="checkbox"
@@ -1279,22 +1304,22 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
               {config.showSecondaryButton && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] text-zinc-400 mb-1">Chữ nút phụ (VI)</label>
+                    <label className="block text-[11px] text-zinc-400 mb-1">{t('admGrowthExt.fnSecondaryBtnViLabel')}</label>
                     <input
                       type="text"
                       value={config.secondaryButtonText}
                       onChange={(e) => setConfig({ ...config, secondaryButtonText: e.target.value })}
-                      placeholder="VD: Để sau"
+                      placeholder={t('admGrowthExt.fnSecondaryBtnViPlaceholder')}
                       className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-violet-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-zinc-400 mb-1">Secondary Button (EN)</label>
+                    <label className="block text-[11px] text-zinc-400 mb-1">{t('admGrowthExt.fnSecondaryBtnEnLabel')}</label>
                     <input
                       type="text"
                       value={config.secondaryButtonText_en || ''}
                       onChange={(e) => setConfig({ ...config, secondaryButtonText_en: e.target.value })}
-                      placeholder="e.g. Later"
+                      placeholder={t('admGrowthExt.fnSecondaryBtnEnPlaceholder')}
                       className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-violet-500"
                     />
                   </div>
@@ -1310,7 +1335,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                   className="rounded bg-zinc-900 border-zinc-700 text-purple-600 focus:ring-purple-500"
                 />
                 <label htmlFor="showDoNotShowAgain" className="text-xs text-zinc-400 cursor-pointer">
-                  Hiển thị nút / checkbox: <em>"Không hiển thị lại trong ngày hôm nay"</em>
+                  {t('admGrowthExt.fnDoNotShowAgainTogglePrefix')}<em>{t('admGrowthExt.fnDoNotShowAgainToggleQuote')}</em>
                 </label>
               </div>
             </div>
@@ -1323,19 +1348,19 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                 <Layers className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-semibold text-white">Tần Suất & Trải Nghiệm Khách Hàng</h3>
-                <p className="text-xs text-zinc-400">Tối ưu để không gây phiền toái cho người dùng</p>
+                <h3 className="text-sm font-semibold text-white">{t('admGrowthExt.fnCardFreqTitle')}</h3>
+                <p className="text-xs text-zinc-400">{t('admGrowthExt.fnCardFreqSubtitle')}</p>
               </div>
             </div>
 
             {/* Frequency */}
             <div>
-              <label className="block text-xs font-semibold text-zinc-300 mb-2">Tần suất hiển thị</label>
+              <label className="block text-xs font-semibold text-zinc-300 mb-2">{t('admGrowthExt.fnFreqLabel')}</label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {[
-                  { id: 'once_session', label: '1 lần mỗi phiên', desc: 'Đóng là tắt đến khi mở tab mới' },
-                  { id: 'once_day', label: '1 lần mỗi ngày', desc: 'Chỉ hiện lại sau 24h' },
-                  { id: 'always', label: 'Mỗi lần tải trang', desc: 'Luôn hiện khi refresh web' },
+                  { id: 'once_session', label: t('admGrowthExt.fnFreqOnceSessionLabel'), desc: t('admGrowthExt.fnFreqOnceSessionDesc') },
+                  { id: 'once_day', label: t('admGrowthExt.fnFreqOnceDayLabel'), desc: t('admGrowthExt.fnFreqOnceDayDesc') },
+                  { id: 'always', label: t('admGrowthExt.fnFreqAlwaysLabel'), desc: t('admGrowthExt.fnFreqAlwaysDesc') },
                 ].map((item) => (
                   <button
                     key={item.id}
@@ -1358,7 +1383,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-zinc-300 mb-1">
-                  Thời gian trễ khi vào web (Giây)
+                  {t('admGrowthExt.fnDelayLabel')}
                 </label>
                 <div className="flex items-center gap-3">
                   <input
@@ -1374,12 +1399,12 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                     {config.delaySeconds}s
                   </span>
                 </div>
-                <p className="text-[10px] text-zinc-500 mt-1">Trang web sẽ tải xong {config.delaySeconds}s rồi mới hiển thị.</p>
+                <p className="text-[10px] text-zinc-500 mt-1">{t('admGrowthExt.fnDelayHint', { seconds: config.delaySeconds })}</p>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-zinc-300 mb-1">
-                  Tự động đóng sau (Giây)
+                  {t('admGrowthExt.fnAutoDismissLabel')}
                 </label>
                 <div className="flex items-center gap-3">
                   <input
@@ -1392,11 +1417,13 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                     className="w-full accent-purple-500"
                   />
                   <span className="text-xs font-mono font-bold text-purple-400 min-w-[3rem]">
-                    {config.autoDismissSeconds === 0 ? 'Không' : `${config.autoDismissSeconds}s`}
+                    {config.autoDismissSeconds === 0 ? t('admGrowthExt.fnAutoDismissNone') : `${config.autoDismissSeconds}s`}
                   </span>
                 </div>
                 <p className="text-[10px] text-zinc-500 mt-1">
-                  {config.autoDismissSeconds === 0 ? 'Người dùng bấm đóng mới ẩn.' : `Tự biến mất sau ${config.autoDismissSeconds} giây.`}
+                  {config.autoDismissSeconds === 0
+                    ? t('admGrowthExt.fnAutoDismissManualHint')
+                    : t('admGrowthExt.fnAutoDismissAutoHint', { seconds: config.autoDismissSeconds })}
                 </p>
               </div>
             </div>
@@ -1404,40 +1431,40 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
             {/* Theme & Page Targeting */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">Giao diện màu sắc</label>
+                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">{t('admGrowthExt.fnThemeLabel')}</label>
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    { id: 'cyber', label: 'Neon Cyber', color: 'from-purple-500 to-cyan-500' },
-                    { id: 'gold', label: 'Hoàng Gia Gold', color: 'from-amber-400 to-yellow-600' },
-                    { id: 'emerald', label: 'Ngọc Lục Bảo', color: 'from-emerald-400 to-teal-500' },
-                    { id: 'crimson', label: 'Đỏ Ruby Hot', color: 'from-rose-500 to-red-600' },
-                  ].map((t) => (
+                    { id: 'cyber', label: t('admGrowthExt.fnThemeCyber'), color: 'from-purple-500 to-cyan-500' },
+                    { id: 'gold', label: t('admGrowthExt.fnThemeGold'), color: 'from-amber-400 to-yellow-600' },
+                    { id: 'emerald', label: t('admGrowthExt.fnThemeEmerald'), color: 'from-emerald-400 to-teal-500' },
+                    { id: 'crimson', label: t('admGrowthExt.fnThemeCrimson'), color: 'from-rose-500 to-red-600' },
+                  ].map((themeOpt) => (
                     <button
-                      key={t.id}
+                      key={themeOpt.id}
                       type="button"
-                      onClick={() => setConfig({ ...config, theme: t.id as FloatingNotificationTheme })}
+                      onClick={() => setConfig({ ...config, theme: themeOpt.id as FloatingNotificationTheme })}
                       className={`flex items-center gap-2 p-2 rounded-lg border text-left transition-all ${
-                        config.theme === t.id
+                        config.theme === themeOpt.id
                           ? 'bg-zinc-800 border-white/40 text-white'
                           : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-white'
                       }`}
                     >
-                      <span className={`w-3 h-3 rounded-full bg-gradient-to-br ${t.color}`} />
-                      <span className="text-xs font-medium">{t.label}</span>
+                      <span className={`w-3 h-3 rounded-full bg-gradient-to-br ${themeOpt.color}`} />
+                      <span className="text-xs font-medium">{themeOpt.label}</span>
                     </button>
                   ))}
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">Trang áp dụng</label>
+                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">{t('admGrowthExt.fnTargetPagesLabel')}</label>
                 <select
                   value={config.targetPages}
                   onChange={(e) => setConfig({ ...config, targetPages: e.target.value as 'all' | 'home_only' })}
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
                 >
-                  <option value="all">Tất cả các trang trên website</option>
-                  <option value="home_only">Chỉ hiển thị tại trang chủ</option>
+                  <option value="all">{t('admGrowthExt.fnTargetPagesAll')}</option>
+                  <option value="home_only">{t('admGrowthExt.fnTargetPagesHome')}</option>
                 </select>
               </div>
             </div>
@@ -1451,7 +1478,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
               <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
                 <div className="flex items-center gap-2">
                   <Eye className="w-4 h-4 text-cyan-400" />
-                  <span className="text-sm font-bold text-white">Xem Trước Trực Quan</span>
+                  <span className="text-sm font-bold text-white">{t('admGrowthExt.fnPreviewTitle')}</span>
                 </div>
 
                 <div className="flex items-center gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
@@ -1461,7 +1488,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                     className={`p-1.5 rounded-lg text-xs transition-colors ${
                       previewDevice === 'desktop' ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-zinc-300'
                     }`}
-                    title="Mô phỏng Desktop"
+                    title={t('admGrowthExt.fnPreviewDesktopTitle')}
                   >
                     <Monitor className="w-3.5 h-3.5" />
                   </button>
@@ -1471,7 +1498,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                     className={`p-1.5 rounded-lg text-xs transition-colors ${
                       previewDevice === 'mobile' ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-zinc-300'
                     }`}
-                    title="Mô phỏng Mobile"
+                    title={t('admGrowthExt.fnPreviewMobileTitle')}
                   >
                     <Smartphone className="w-3.5 h-3.5" />
                   </button>
@@ -1487,7 +1514,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                     }`}
                   />
                   <span className="text-zinc-300 font-medium">
-                    {config.enabled ? 'Đang kích hoạt' : 'Đang tạm dừng'}
+                    {config.enabled ? t('admGrowthExt.fnPreviewStatusActive') : t('admGrowthExt.fnPreviewStatusPaused')}
                   </span>
                 </div>
                 {previewDismissed && (
@@ -1496,7 +1523,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                     onClick={() => setPreviewDismissed(false)}
                     className="text-cyan-400 hover:underline flex items-center gap-1 text-[11px]"
                   >
-                    <RotateCcw className="w-3 h-3" /> Hiện lại
+                    <RotateCcw className="w-3 h-3" /> {t('admGrowthExt.fnPreviewShowAgainBtn')}
                   </button>
                 )}
               </div>
@@ -1518,8 +1545,8 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                     Pine Mall Store
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-zinc-500">Mã Giftcode</span>
-                    <span className="text-zinc-500">Nạp ví</span>
+                    <span className="text-zinc-500">{t('admGrowthExt.fnMockGiftcode')}</span>
+                    <span className="text-zinc-500">{t('admGrowthExt.fnMockTopup')}</span>
                   </div>
                 </div>
 
@@ -1571,7 +1598,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                               type="button"
                               className={`px-2.5 py-1 rounded-md text-[10px] shadow transition-transform ${themeStyles.cta}`}
                             >
-                              {config.ctaText || 'Xem'}
+                              {config.ctaText || t('admGrowthExt.fnPreviewViewBtnFallback')}
                             </button>
                           )}
                           <button
@@ -1605,13 +1632,13 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                           </div>
                           <div className="pr-4">
                             <h4 className={`text-xs font-bold leading-tight ${themeStyles.title}`}>
-                              {config.title || 'Tiêu đề thông báo'}
+                              {config.title || t('admGrowthExt.fnPreviewTitleFallback')}
                             </h4>
                           </div>
                         </div>
 
                         <div className="text-[11px] text-zinc-300 leading-relaxed mb-3 line-clamp-3">
-                          <RichTextRenderer content={config.message || 'Nội dung thông báo nổi chi tiết...'} />
+                          <RichTextRenderer content={config.message || t('admGrowthExt.fnPreviewMsgFallback')} />
                         </div>
 
                         {/* Actions */}
@@ -1621,7 +1648,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                               type="button"
                               className={`flex-1 py-1.5 px-3 rounded-lg text-xs text-center shadow transition-transform active:scale-95 ${themeStyles.cta}`}
                             >
-                              {config.ctaText || 'Khám Phá'}
+                              {config.ctaText || t('admGrowthExt.fnPreviewExploreFallback')}
                             </button>
                           )}
                           {config.showSecondaryButton && (
@@ -1630,7 +1657,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                               onClick={() => setPreviewDismissed(true)}
                               className="py-1.5 px-2.5 rounded-lg text-[11px] text-zinc-400 hover:text-white bg-zinc-800/80 border border-zinc-700/60"
                             >
-                              {config.secondaryButtonText || 'Đóng'}
+                              {config.secondaryButtonText || t('admGrowthExt.fnPreviewCloseFallback')}
                             </button>
                           )}
                         </div>
@@ -1638,7 +1665,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                         {config.showDoNotShowAgain && (
                           <div className="mt-2 text-center">
                             <span className="text-[9px] text-zinc-400 hover:text-zinc-300 cursor-pointer">
-                              ✕ Không hiển thị lại hôm nay
+                              {t('admGrowthExt.fnPreviewDismissToday')}
                             </span>
                           </div>
                         )}
@@ -1652,7 +1679,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
               <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-300 text-xs flex items-start gap-2">
                 <Sparkles className="w-4 h-4 shrink-0 mt-0.5 text-purple-400" />
                 <p className="text-[11px] leading-relaxed">
-                  Thông báo nổi được đồng bộ tức thì qua Cloudflare KV. Khi lưu thành công, bất kỳ người dùng nào đang hoặc vừa vào web sẽ nhận được thông báo theo cấu hình bạn đã đặt.
+                  {t('admGrowthExt.fnSyncInfoBanner')}
                 </p>
               </div>
             </div>

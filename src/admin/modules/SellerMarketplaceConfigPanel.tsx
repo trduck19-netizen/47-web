@@ -12,6 +12,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { pickBilingualRecordField } from '../../i18n/storefrontMultilangText';
 import { useBrand } from '../../context/BrandContext';
 import { mapPlatformWalletErrorCode } from '../../utils/brandRuntime';
 import { AccessibleModalShell } from '../../components/ui/AccessibleModalShell';
@@ -94,6 +95,15 @@ export interface SellerMarketplaceConfigPanelProps {
 }
 
 type ConfigGroupId = 'finance' | 'quotas_promo' | 'seller_ui' | 'trust_billing' | 'holiday';
+
+const HOLIDAY_PRESET_KEY_MAP: Record<HolidayBannerPresetId, string> = {
+  lunar_tet: 'admApiExt.holidayPreset_lunar_tet',
+  christmas_winter: 'admApiExt.holidayPreset_christmas_winter',
+  black_friday: 'admApiExt.holidayPreset_black_friday',
+  halloween_night: 'admApiExt.holidayPreset_halloween_night',
+  valentine_love: 'admApiExt.holidayPreset_valentine_love',
+  new_year_gala: 'admApiExt.holidayPreset_new_year_gala',
+};
 
 const GROUP_FIELD_MAP: Record<ConfigGroupId, Array<keyof MarketplaceConfigValues>> = {
   finance: [
@@ -1478,7 +1488,11 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                           }}
                           className="w-3.5 h-3.5 rounded accent-violet-600"
                         />
-                        <span className="truncate">{language === 'en' ? hp.labelEn : hp.labelVi}</span>
+                        <span className="truncate">
+                          {HOLIDAY_PRESET_KEY_MAP[hp.id as HolidayBannerPresetId]
+                            ? t(HOLIDAY_PRESET_KEY_MAP[hp.id as HolidayBannerPresetId])
+                            : pickBilingualRecordField(language, hp.labelVi, hp.labelEn)}
+                        </span>
                       </label>
                     );
                   })}

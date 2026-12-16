@@ -46,12 +46,14 @@ const LanguageContext = createContext<LanguageContextType | undefined>(undefined
 const LANGUAGE_STORAGE_KEY = 'pine_language';
 
 // Từ điển ngôn ngữ nội bộ (en nạp tĩnh 0ms cho '/', các ngôn ngữ và gói phân khu tách lazy chunks <= 650 KB)
-export type LocaleDomainPack = 'storefront' | 'seller' | 'admin-core' | 'admin-ops';
+export type LocaleDomainPack = 'storefront' | 'seller' | 'admin-core' | 'admin-growth' | 'admin-ops' | 'admin-ops-b';
 export const ALL_LOCALE_DOMAIN_PACKS: readonly LocaleDomainPack[] = [
   'storefront',
   'seller',
   'admin-core',
+  'admin-growth',
   'admin-ops',
+  'admin-ops-b',
 ] as const;
 
 const dictionaries: Record<string, any> = {
@@ -110,7 +112,7 @@ for (const [globPath, loader] of Object.entries(localeModules)) {
 
 const PACK_LOADERS: Record<string, () => Promise<any>> = {};
 for (const [globPath, loader] of Object.entries(packModules)) {
-  const m = /\/(storefront|seller|admin-core|admin-ops)-([a-z]{2,5})\.json$/i.exec(globPath);
+  const m = /\/(storefront|seller|admin-core|admin-growth|admin-ops-b|admin-ops)-([a-z]{2,5})\.json$/i.exec(globPath);
   if (m && typeof loader === 'function') {
     PACK_LOADERS[`${m[1].toLowerCase()}:${m[2].toLowerCase()}`] = loader;
   }
@@ -129,7 +131,7 @@ export function resolveRequiredDomainPacks(pathname?: string, hostname?: string)
     h.startsWith('admin.') ||
     /^\/(?:(?:vi|en|zh|lo|th|ru)\/)?admin(?:\/|$)/i.test(p)
   ) {
-    packs.push('admin-core', 'admin-ops');
+    packs.push('admin-core', 'admin-growth', 'admin-ops', 'admin-ops-b');
   }
   return packs;
 }

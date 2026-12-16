@@ -3,6 +3,7 @@ import { Search, ChevronDown, Check, X, Gamepad2, Sparkles, Flame, Tag } from 'l
 import { GameAdminRecord } from '../../types/adminTypes';
 import { calculateGameSearchScore, splitMatchHighlight } from '../../../utils/textUtils';
 import { decodeHtmlEntities } from '../../../utils/codeUtils';
+import { useLanguage } from '../../../context/LanguageContext';
 
 export interface SearchableGameSelectProps {
   games: GameAdminRecord[];
@@ -22,15 +23,20 @@ export const SearchableGameSelect: React.FC<SearchableGameSelectProps> = ({
   games,
   selectedGameSlug,
   onSelectGame,
-  label = 'Chọn Tựa Game',
+  label,
   required = false,
   disabled = false,
   className = '',
-  placeholder = 'Chọn tựa game...',
+  placeholder,
   allowClear = false,
-  clearLabel = 'Tự động nhận diện (Fuzzy match)',
+  clearLabel,
   dropdownAlign = 'left',
 }) => {
+  const { t } = useLanguage();
+  const resolvedLabel = label === undefined ? t('admShellExt.gameSelectDefaultLabel') : label;
+  const resolvedPlaceholder = placeholder || t('admShellExt.gameSelectDefaultPlaceholder');
+  const resolvedClearLabel = clearLabel || t('admShellExt.gameSelectDefaultClearLabel');
+  const quickKeywords = t('admShellExt.gameSelectQuickKeywords').split('|').filter(Boolean);
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
@@ -137,9 +143,9 @@ export const SearchableGameSelect: React.FC<SearchableGameSelectProps> = ({
 
   return (
     <div className={`relative ${className}`} ref={containerRef} onKeyDown={handleKeyDown}>
-      {label && (
+      {resolvedLabel && (
         <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-          {label} {required && <span className="text-rose-500">*</span>}
+          {resolvedLabel} {required && <span className="text-rose-500">*</span>}
         </label>
       )}
 
@@ -183,7 +189,7 @@ export const SearchableGameSelect: React.FC<SearchableGameSelectProps> = ({
           ) : (
             <div className="flex items-center gap-2 text-slate-400 dark:text-slate-500">
               <Gamepad2 className="w-4 h-4 text-slate-400 dark:text-slate-500" />
-              <span className="truncate">{placeholder}</span>
+              <span className="truncate">{resolvedPlaceholder}</span>
             </div>
           )}
         </div>
@@ -197,7 +203,7 @@ export const SearchableGameSelect: React.FC<SearchableGameSelectProps> = ({
                 onSelectGame(null);
               }}
               className="p-1 rounded-md text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              title="Bỏ chọn / Đặt về tất cả game"
+              title={t('admShellExt.gameSelectClearTooltip')}
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -228,7 +234,7 @@ export const SearchableGameSelect: React.FC<SearchableGameSelectProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Gõ tên game tiếng Việt (VD: Tiên Giới, Hắc Ngộ Không, vltk, ff, roblox...)..."
+                placeholder={t('admShellExt.gameSelectSearchPlaceholder')}
                 className="w-full bg-transparent text-xs text-slate-900 dark:text-white focus:outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500 font-medium"
               />
               {searchQuery && (
@@ -236,7 +242,7 @@ export const SearchableGameSelect: React.FC<SearchableGameSelectProps> = ({
                   type="button"
                   onClick={() => setSearchQuery('')}
                   className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
-                  title="Xóa tìm kiếm"
+                  title={t('admShellExt.clearSearch')}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -249,8 +255,8 @@ export const SearchableGameSelect: React.FC<SearchableGameSelectProps> = ({
             {/* Quick Keyword Suggestions if empty */}
             {!searchQuery.trim() && (
               <div className="flex flex-wrap items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 pt-0.5">
-                <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">Gợi ý nhanh:</span>
-                {['Liên Quân', 'Tiên Giới', 'Hắc Ngộ Không', 'Roblox', 'Genshin', 'Free Fire', 'Võ Lâm', 'Honkai'].map((kw) => (
+                <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">{t('admShellExt.gameSelectQuickHints')}</span>
+                {quickKeywords.map((kw) => (
                   <button
                     key={kw}
                     type="button"
@@ -289,10 +295,10 @@ export const SearchableGameSelect: React.FC<SearchableGameSelectProps> = ({
                   </div>
                   <div className="min-w-0 flex-1">
                     <span className="font-bold block truncate text-slate-800 dark:text-slate-200">
-                      {clearLabel}
+                      {resolvedClearLabel}
                     </span>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">
-                      Hiển thị dữ liệu của toàn bộ danh mục game
+                      {t('admShellExt.gameSelectAllCatalogDesc')}
                     </span>
                   </div>
                 </div>
@@ -305,12 +311,12 @@ export const SearchableGameSelect: React.FC<SearchableGameSelectProps> = ({
             {scoredGames.length === 0 ? (
               <div className="py-8 px-4 text-center text-xs text-slate-500 dark:text-slate-400 space-y-1.5">
                 <Gamepad2 className="w-7 h-7 mx-auto text-slate-400 dark:text-slate-600 mb-1" />
-                <p>Không tìm thấy game nào khớp với</p>
+                <p>{t('admShellExt.gameSelectNotFound')}</p>
                 <p className="font-bold text-amber-600 dark:text-amber-300 font-mono text-sm">
                   "{searchQuery}"
                 </p>
                 <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 max-w-xs mx-auto">
-                  💡 Hỗ trợ gõ tiếng Việt có dấu, không dấu, tên NPH hoặc viết tắt (VD: vltk, lq, ff, roblox, dldl...)
+                  {t('admShellExt.gameSelectSearchTip')}
                 </p>
               </div>
             ) : (
@@ -369,7 +375,7 @@ export const SearchableGameSelect: React.FC<SearchableGameSelectProps> = ({
                             )}
                           </span>
                           {game.is_hot && (
-                            <span className="shrink-0 flex items-center text-[10px] text-rose-500 font-semibold" title="Game HOT">
+                            <span className="shrink-0 flex items-center text-[10px] text-rose-500 font-semibold" title={t('admShellExt.gameSelectHotTitle')}>
                               <Flame className="w-3 h-3 fill-rose-500 text-rose-500" />
                             </span>
                           )}
@@ -399,7 +405,7 @@ export const SearchableGameSelect: React.FC<SearchableGameSelectProps> = ({
                     <div className="flex items-center gap-2 shrink-0">
                       {(game.codes_count || 0) > 0 && (
                         <span className="text-[10px] text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-300 font-mono font-bold px-1.5 py-0.5 rounded dark:bg-amber-500/15 dark:border-amber-500/30 border">
-                          {game.codes_count} code
+                          {t('admShellExt.gameSelectCodesBadge', { count: game.codes_count })}
                         </span>
                       )}
                       {isSelected && (

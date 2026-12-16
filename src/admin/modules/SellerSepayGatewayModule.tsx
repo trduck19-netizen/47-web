@@ -35,7 +35,7 @@ interface SellerSepayGatewayModuleProps {
 }
 
 export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> = ({ onShowToast }) => {
-  const { t } = useLanguage();
+  const { t, formatCurrency, formatNumber, formatDateTime } = useLanguage();
   const { platformWalletEnabled } = useBrand();
   const [loading, setLoading] = useState<boolean>(true);
   const [savingPolicy, setSavingPolicy] = useState<boolean>(false);
@@ -305,7 +305,7 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
             <QrCode className="w-3.5 h-3.5 text-primary" /> {t('adminSellerSepay.kpiTotalVolume')}
           </div>
           <div className="mt-1 text-2xl font-black text-emerald-600 dark:text-emerald-400">
-            {loading && !kpi ? '…' : `${Number(kpi?.total_direct_volume_vnd || 0).toLocaleString()}đ`}
+            {loading && !kpi ? '…' : formatCurrency(Number(kpi?.total_direct_volume_vnd || 0))}
           </div>
           <div className="text-[10px] text-muted-foreground">
             {t('adminSellerSepay.kpiOrderCount', { count: Number(kpi?.total_direct_orders || 0) })}
@@ -317,7 +317,7 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
             <Coins className="w-3.5 h-3.5 text-amber-500" /> {t('adminSellerSepay.kpiTotalDebt')}
           </div>
           <div className="mt-1 text-2xl font-black text-foreground">
-            {loading && !kpi ? '…' : `${Number(kpi?.total_fee_debt_core || 0).toLocaleString()} Core`}
+            {loading && !kpi ? '…' : `${formatNumber(Number(kpi?.total_fee_debt_core || 0))} Core`}
           </div>
           <div className="text-[10px] text-muted-foreground">
             {feePct === 0 ? t('adminSellerSepay.kpiCurrentFeeFree') : t('adminSellerSepay.kpiCurrentFeePct', { pct: feePct })}
@@ -540,12 +540,12 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
                       </td>
                       <td className="py-2.5 pr-2 align-top text-right">
                         <div className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                          {Number(row.total_direct_volume_vnd || 0).toLocaleString()}đ
+                          {formatCurrency(Number(row.total_direct_volume_vnd || 0))}
                         </div>
                         <div className="text-[10px] text-muted-foreground">
                           {t('adminSellerSepay.rowOrdersAndDebt', {
                             orders: Number(row.total_direct_orders || 0),
-                            debt: Number(row.fee_debt_core || 0).toLocaleString(),
+                            debt: formatNumber(Number(row.fee_debt_core || 0)),
                           })}
                         </div>
                       </td>
@@ -615,7 +615,7 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
                       )}
                     </td>
                     <td className="py-2.5 pr-2 align-top text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                      +{Number(tx.amount_in || 0).toLocaleString()}đ
+                      +{formatCurrency(Number(tx.amount_in || 0))}
                     </td>
                     <td className="py-2.5 pr-2 align-top">
                       <span
@@ -631,7 +631,7 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
                       </span>
                     </td>
                     <td className="py-2.5 align-top text-right text-[10px] text-muted-foreground font-mono">
-                      {tx.created_at ? new Date(tx.created_at).toLocaleString() : '—'}
+                      {tx.created_at ? formatDateTime(tx.created_at) : '—'}
                     </td>
                   </tr>
                 ))

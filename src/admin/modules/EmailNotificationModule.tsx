@@ -24,6 +24,8 @@ import {
 import { buildCyberpunkEmailHtml, EmailProviderConfig, DEFAULT_EMAIL_CONFIG } from '../../../functions/api/notifications/_emailHelper';
 import { dataService } from '../../services/dataService';
 import type { GameItem } from '../../types/game';
+import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 
 interface SubscriberItem {
   id: string;
@@ -56,6 +58,8 @@ export interface EmailNotificationModuleProps {
 }
 
 export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = ({ onShowToast }) => {
+  const { t, language } = useLanguage();
+  const localeTag = getStorefrontLocaleTag(language);
   const [activeTab, setActiveTab] = useState<'subscribers' | 'broadcast' | 'settings' | 'logs'>('subscribers');
 
   // Subscribers State
@@ -74,10 +78,10 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
   const [broadcastType, setBroadcastType] = useState<'BROADCAST' | 'GIVEAWAY' | 'FLASH_SALE' | 'CODE_DROP'>('BROADCAST');
   const [targetGroup, setTargetGroup] = useState<'ALL' | 'GIVEAWAY' | 'SALE' | 'GAME'>('ALL');
   const [selectedGameSlug, setSelectedGameSlug] = useState('');
-  const [emailSubject, setEmailSubject] = useState('🎁 Nhận Ngay Mã Giftcode Mới Nhất Tại Pine Universal Mall');
-  const [emailTitle, setEmailTitle] = useState('Thông Báo Quà Tặng Mới Dành Cho Bạn');
-  const [emailDescription, setEmailDescription] = useState('Hệ thống vừa cập nhật danh sách mã code độc quyền mới. Bấm nút bên dưới để mở web và nhận quà ngay!');
-  const [ctaText, setCtaText] = useState('Mở Trang Nhận Quà Ngay');
+  const [emailSubject, setEmailSubject] = useState(() => t('admGrowthExt.emlDefaultSubject'));
+  const [emailTitle, setEmailTitle] = useState(() => t('admGrowthExt.emlDefaultTitle'));
+  const [emailDescription, setEmailDescription] = useState(() => t('admGrowthExt.emlDefaultDesc'));
+  const [ctaText, setCtaText] = useState(() => t('admGrowthExt.emlDefaultCta'));
   const [ctaUrl, setCtaUrl] = useState('https://universal-mall-shop.pages.dev');
   const [isSendingBroadcast, setIsSendingBroadcast] = useState(false);
   const [allGames, setAllGames] = useState<GameItem[]>([]);
@@ -160,7 +164,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
 
   // Xóa subscriber
   const handleDeleteSub = async (id: string, email: string) => {
-    if (!window.confirm(`Xóa người đăng ký [${email}] khỏi hệ thống?`)) return;
+    if (!window.confirm(t('admGrowthExt.emlConfirmDeleteSub', { email }))) return;
     try {
       const res = await fetch(`/api/notifications/subscribers?id=${encodeURIComponent(id)}`, {
         method: 'DELETE',
@@ -168,13 +172,13 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
       });
       const data: any = await res.json().catch(() => null);
       if (res.ok && data?.success) {
-        showStatus(`Đã xóa ${email}`, 'success');
+        showStatus(t('admGrowthExt.emlDeletedSub', { email }), 'success');
         setSubscribers((prev) => prev.filter((s) => s.id !== id));
       } else {
-        showStatus(data?.message || 'Lỗi xóa người đăng ký', 'error');
+        showStatus(data?.message || t('admGrowthExt.emlDeleteSubErr'), 'error');
       }
     } catch {
-      showStatus('Lỗi mạng khi xóa', 'error');
+      showStatus(t('admGrowthExt.emlDeleteNetErr'), 'error');
     }
   };
 
@@ -190,13 +194,13 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
       });
       const data: any = await res.json().catch(() => null);
       if (res.ok && data?.success) {
-        showStatus('Đã lưu cấu hình email thành công!', 'success');
+        showStatus(t('admGrowthExt.emlConfigSaved'), 'success');
         if (data.config) setConfig(data.config);
       } else {
-        showStatus(data?.message || 'Lỗi lưu cấu hình', 'error');
+        showStatus(data?.message || t('admGrowthExt.emlConfigSaveErr'), 'error');
       }
     } catch {
-      showStatus('Không thể lưu cấu hình', 'error');
+      showStatus(t('admGrowthExt.emlConfigSaveNetErr'), 'error');
     } finally {
       setIsSavingConfig(false);
     }
@@ -205,7 +209,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
   // Gửi test email
   const handleSendTestEmail = async () => {
     if (!testEmail || !testEmail.includes('@')) {
-      showStatus('Vui lòng nhập địa chỉ email nhận thử nghiệm hợp lệ.', 'error');
+      showStatus(t('admGrowthExt.emlInvalidTestEmail'), 'error');
       return;
     }
     setIsSendingTest(true);
@@ -216,23 +220,23 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
         body: JSON.stringify({
           type: 'TEST',
           testEmail: testEmail.trim(),
-          title: 'Kiểm Tra Kết Nối Hệ Thống Email Pine Universal Mall',
-          subject: '[TEST] Kiểm tra gửi thông báo từ Pine Universal Mall',
-          description: 'Xin chào Admin! Nếu bạn đọc được email này, tính năng gửi email thông báo sự kiện và giftcode của Pine Universal Mall đã kết nối thành công và sẵn sàng phục vụ khách hàng.',
-          ctaText: 'Kiểm Tra Trang Web',
+          title: t('admGrowthExt.emlTestTitle'),
+          subject: t('admGrowthExt.emlTestSubject'),
+          description: t('admGrowthExt.emlTestDesc'),
+          ctaText: t('admGrowthExt.emlTestCta'),
           ctaUrl: 'https://universal-mall-shop.pages.dev',
         }),
       });
 
       const data: any = await res.json().catch(() => null);
       if (res.ok && data?.success) {
-        showStatus(`Gửi email thử nghiệm tới [${testEmail}] thành công!`, 'success');
+        showStatus(t('admGrowthExt.emlTestSentSuccess', { email: testEmail }), 'success');
         fetchLogs();
       } else {
-        showStatus(data?.message || 'Gửi thử nghiệm thất bại.', 'error');
+        showStatus(data?.message || t('admGrowthExt.emlTestSentFail'), 'error');
       }
     } catch {
-      showStatus('Lỗi mạng khi gửi thử nghiệm', 'error');
+      showStatus(t('admGrowthExt.emlTestNetErr'), 'error');
     } finally {
       setIsSendingTest(false);
     }
@@ -242,14 +246,14 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
   const handleSendBroadcast = async () => {
     const targetDesc =
       targetGroup === 'ALL'
-        ? 'TẤT CẢ người đăng ký active'
+        ? t('admGrowthExt.emlTargetAll')
         : targetGroup === 'GIVEAWAY'
-        ? 'nhóm đăng ký nhận thông báo Giveaway'
+        ? t('admGrowthExt.emlTargetGiveaway')
         : targetGroup === 'SALE'
-        ? 'nhóm đăng ký nhận thông báo Flash Sale'
-        : `nhóm theo dõi game [${selectedGameSlug}]`;
+        ? t('admGrowthExt.emlTargetSale')
+        : t('admGrowthExt.emlTargetGame', { slug: selectedGameSlug });
 
-    if (!window.confirm(`Xác nhận bắn email [${broadcastType}] tới ${targetDesc}?`)) {
+    if (!window.confirm(t('admGrowthExt.emlConfirmBroadcast', { type: broadcastType, target: targetDesc }))) {
       return;
     }
 
@@ -274,13 +278,13 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
 
       const data: any = await res.json().catch(() => null);
       if (res.ok && data?.success) {
-        showStatus(`Đã gửi thành công ${data.successCount}/${data.recipientCount} email!`, 'success');
+        showStatus(t('admGrowthExt.emlBroadcastSuccess', { success: data.successCount, total: data.recipientCount }), 'success');
         fetchLogs();
       } else {
-        showStatus(data?.message || 'Bắn email không thành công.', 'error');
+        showStatus(data?.message || t('admGrowthExt.emlBroadcastFail'), 'error');
       }
     } catch {
-      showStatus('Lỗi kết nối khi gửi broadcast', 'error');
+      showStatus(t('admGrowthExt.emlBroadcastNetErr'), 'error');
     } finally {
       setIsSendingBroadcast(false);
     }
@@ -330,38 +334,38 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-card border border-border/80 rounded-2xl p-4 shadow-cyber-card">
           <div className="flex items-center justify-between text-muted-foreground mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Tổng Đăng Ký</span>
+            <span className="text-xs font-bold uppercase tracking-wider">{t('admGrowthExt.emlKpiTotalTitle')}</span>
             <Users className="w-4 h-4 text-secondary" />
           </div>
           <div className="text-2xl font-black font-display text-foreground">{totalSubs}</div>
-          <p className="text-[11px] text-muted-foreground mt-1">Người nhận tin đang hoạt động</p>
+          <p className="text-[11px] text-muted-foreground mt-1">{t('admGrowthExt.emlKpiTotalSub')}</p>
         </div>
 
         <div className="bg-card border border-border/80 rounded-2xl p-4 shadow-cyber-card">
           <div className="flex items-center justify-between text-muted-foreground mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Theo Dõi Code Game</span>
+            <span className="text-xs font-bold uppercase tracking-wider">{t('admGrowthExt.emlKpiCodeTitle')}</span>
             <Gamepad2 className="w-4 h-4 text-emerald-400" />
           </div>
           <div className="text-2xl font-black font-display text-emerald-400">{codeSubs}</div>
-          <p className="text-[11px] text-muted-foreground mt-1">Đăng ký nhận code game cụ thể</p>
+          <p className="text-[11px] text-muted-foreground mt-1">{t('admGrowthExt.emlKpiCodeSub')}</p>
         </div>
 
         <div className="bg-card border border-border/80 rounded-2xl p-4 shadow-cyber-card">
           <div className="flex items-center justify-between text-muted-foreground mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Sự Kiện Giveaway</span>
+            <span className="text-xs font-bold uppercase tracking-wider">{t('admGrowthExt.emlKpiGwTitle')}</span>
             <Gift className="w-4 h-4 text-amber-400" />
           </div>
           <div className="text-2xl font-black font-display text-amber-400">{gwSubs}</div>
-          <p className="text-[11px] text-muted-foreground mt-1">Báo giờ G phát mã VIP</p>
+          <p className="text-[11px] text-muted-foreground mt-1">{t('admGrowthExt.emlKpiGwSub')}</p>
         </div>
 
         <div className="bg-card border border-border/80 rounded-2xl p-4 shadow-cyber-card">
           <div className="flex items-center justify-between text-muted-foreground mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Flash Sale</span>
+            <span className="text-xs font-bold uppercase tracking-wider">{t('admGrowthExt.emlKpiSaleTitle')}</span>
             <Flame className="w-4 h-4 text-rose-400" />
           </div>
           <div className="text-2xl font-black font-display text-rose-400">{saleSubs}</div>
-          <p className="text-[11px] text-muted-foreground mt-1">Báo giảm giá gói nạp & sale</p>
+          <p className="text-[11px] text-muted-foreground mt-1">{t('admGrowthExt.emlKpiSaleSub')}</p>
         </div>
       </div>
 
@@ -376,7 +380,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
           }`}
         >
           <Users className="w-4 h-4" />
-          <span>Danh Sách Người Đăng Ký ({filteredSubs.length})</span>
+          <span>{t('admGrowthExt.emlTabSubs', { count: filteredSubs.length })}</span>
         </button>
 
         <button
@@ -388,7 +392,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
           }`}
         >
           <Send className="w-4 h-4" />
-          <span>Soạn & Bắn Email</span>
+          <span>{t('admGrowthExt.emlTabBroadcast')}</span>
         </button>
 
         <button
@@ -400,9 +404,9 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
           }`}
         >
           <Settings className="w-4 h-4" />
-          <span>Cài Đặt Cấu Hình Gửi Mail</span>
+          <span>{t('admGrowthExt.emlTabSettings')}</span>
           {!config.isEnabled && (
-            <span className="w-2 h-2 rounded-full bg-amber-400" title="Chưa kích hoạt" />
+            <span className="w-2 h-2 rounded-full bg-amber-400" title={t('admGrowthExt.emlNotActivatedTitle')} />
           )}
         </button>
 
@@ -415,7 +419,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
           }`}
         >
           <History className="w-4 h-4" />
-          <span>Nhật Ký Gửi Mail ({logs.length})</span>
+          <span>{t('admGrowthExt.emlTabLogs', { count: logs.length })}</span>
         </button>
       </div>
 
@@ -429,7 +433,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                 type="text"
                 value={subSearch}
                 onChange={(e) => setSubSearch(e.target.value)}
-                placeholder="Tìm kiếm email, tên game theo dõi..."
+                placeholder={t('admGrowthExt.emlSubSearchPlaceholder')}
                 className="w-full pl-10 pr-4 py-2 bg-muted/40 border border-border rounded-xl text-xs text-foreground focus:outline-none focus:border-secondary"
               />
             </div>
@@ -439,7 +443,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
               className="px-3.5 py-2 rounded-xl bg-card border border-border text-xs font-bold text-foreground hover:border-secondary flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoadingSubs ? 'animate-spin' : ''}`} />
-              <span>Làm mới</span>
+              <span>{t('admGrowthExt.emlRefreshBtn')}</span>
             </button>
           </div>
 
@@ -448,19 +452,19 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
               <table className="w-full text-left text-xs">
                 <thead className="bg-muted/40 border-b border-border/80 text-muted-foreground uppercase text-[10px] font-bold">
                   <tr>
-                    <th className="p-3.5">Email Người Nhận</th>
-                    <th className="p-3.5">Tùy Chọn Nhận Tin</th>
-                    <th className="p-3.5">Game Theo Dõi</th>
-                    <th className="p-3.5">Trạng Thái</th>
-                    <th className="p-3.5">Ngày Đăng Ký</th>
-                    <th className="p-3.5 text-right">Thao Tác</th>
+                    <th className="p-3.5">{t('admGrowthExt.emlColEmail')}</th>
+                    <th className="p-3.5">{t('admGrowthExt.emlColPrefs')}</th>
+                    <th className="p-3.5">{t('admGrowthExt.emlColGames')}</th>
+                    <th className="p-3.5">{t('admGrowthExt.emlColStatus')}</th>
+                    <th className="p-3.5">{t('admGrowthExt.emlColSubDate')}</th>
+                    <th className="p-3.5 text-right">{t('admGrowthExt.emlColActions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60 font-mono">
                   {filteredSubs.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="p-8 text-center text-muted-foreground font-sans">
-                        Chưa có người đăng ký nào phù hợp.
+                        {t('admGrowthExt.emlSubsEmpty')}
                       </td>
                     </tr>
                   ) : (
@@ -470,7 +474,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                           {sub.email}
                           {sub.userId && (
                             <span className="ml-1.5 text-[9px] px-1.5 py-0.2 rounded bg-secondary/15 text-secondary border border-secondary/30">
-                              Thành viên
+                              {t('admGrowthExt.emlBadgeMember')}
                             </span>
                           )}
                         </td>
@@ -478,17 +482,17 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                           <div className="flex flex-wrap gap-1">
                             {sub.notifyFollowedCodes && (
                               <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold">
-                                Code Game
+                                {t('admGrowthExt.emlBadgeCodeGame')}
                               </span>
                             )}
                             {sub.notifyGiveaways && (
                               <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 font-bold">
-                                Giveaway
+                                {t('admGrowthExt.emlBadgeGiveaway')}
                               </span>
                             )}
                             {sub.notifySales && (
                               <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400 border border-rose-500/30 font-bold">
-                                Sale
+                                {t('admGrowthExt.emlBadgeSale')}
                               </span>
                             )}
                           </div>
@@ -513,20 +517,20 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                           {sub.isActive ? (
                             <span className="text-[10px] font-bold text-emerald-400 flex items-center gap-1">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                              Hoạt động
+                              {t('admGrowthExt.emlStatusActive')}
                             </span>
                           ) : (
-                            <span className="text-[10px] text-muted-foreground">Đã hủy</span>
+                            <span className="text-[10px] text-muted-foreground">{t('admGrowthExt.emlStatusUnsub')}</span>
                           )}
                         </td>
                         <td className="p-3.5 text-slate-400 text-[11px]">
-                          {sub.createdAt ? new Date(sub.createdAt).toLocaleDateString('vi-VN') : '-'}
+                          {sub.createdAt ? new Date(sub.createdAt).toLocaleDateString(localeTag) : '-'}
                         </td>
                         <td className="p-3.5 text-right font-sans">
                           <button
                             onClick={() => handleDeleteSub(sub.id, sub.email)}
                             className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 transition-all cursor-pointer"
-                            title="Xóa người đăng ký này"
+                            title={t('admGrowthExt.emlDeleteSubTitle')}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -549,18 +553,18 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
             <div className="bg-card border border-border/80 rounded-2xl p-5 shadow-cyber-card space-y-4">
               <h3 className="font-heading font-black text-sm text-foreground flex items-center gap-2">
                 <Send className="w-4 h-4 text-secondary" />
-                <span>Cấu Hình Bắn Email Thông Báo</span>
+                <span>{t('admGrowthExt.emlBroadcastHeading')}</span>
               </h3>
 
               {/* Loại thông báo */}
               <div>
-                <label className="block text-xs font-bold text-muted-foreground mb-1.5">Loại Thông Báo</label>
+                <label className="block text-xs font-bold text-muted-foreground mb-1.5">{t('admGrowthExt.emlBroadcastTypeLabel')}</label>
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    { id: 'BROADCAST', label: 'Thông Báo Chung', icon: Sparkles, color: 'text-secondary' },
-                    { id: 'CODE_DROP', label: 'Phát Code Mới', icon: Gamepad2, color: 'text-emerald-400' },
-                    { id: 'GIVEAWAY', label: 'Sự Kiện Giveaway', icon: Gift, color: 'text-amber-400' },
-                    { id: 'FLASH_SALE', label: 'Flash Sale Giảm Giá', icon: Flame, color: 'text-rose-400' },
+                    { id: 'BROADCAST', label: t('admGrowthExt.emlTypeBroadcast'), icon: Sparkles, color: 'text-secondary' },
+                    { id: 'CODE_DROP', label: t('admGrowthExt.emlTypeCodeDrop'), icon: Gamepad2, color: 'text-emerald-400' },
+                    { id: 'GIVEAWAY', label: t('admGrowthExt.emlTypeGiveaway'), icon: Gift, color: 'text-amber-400' },
+                    { id: 'FLASH_SALE', label: t('admGrowthExt.emlTypeFlashSale'), icon: Flame, color: 'text-rose-400' },
                   ].map((item) => (
                     <button
                       key={item.id}
@@ -581,32 +585,32 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
 
               {/* Nhóm đối tượng nhận */}
               <div>
-                <label className="block text-xs font-bold text-muted-foreground mb-1.5">Nhóm Người Nhận</label>
+                <label className="block text-xs font-bold text-muted-foreground mb-1.5">{t('admGrowthExt.emlTargetGroupLabel')}</label>
                 <select
                   value={targetGroup}
                   onChange={(e) => setTargetGroup(e.target.value as any)}
                   className="w-full px-3.5 py-2.5 bg-muted/40 border border-border rounded-xl text-xs text-foreground focus:outline-none focus:border-secondary"
                 >
-                  <option value="ALL">Tất cả người đăng ký ({totalSubs} người)</option>
-                  <option value="GIVEAWAY">Chỉ nhóm đăng ký Giveaway ({gwSubs} người)</option>
-                  <option value="SALE">Chỉ nhóm đăng ký Flash Sale ({saleSubs} người)</option>
-                  <option value="GAME">Chỉ nhóm theo dõi game cụ thể</option>
+                  <option value="ALL">{t('admGrowthExt.emlOptTargetAll', { count: totalSubs })}</option>
+                  <option value="GIVEAWAY">{t('admGrowthExt.emlOptTargetGw', { count: gwSubs })}</option>
+                  <option value="SALE">{t('admGrowthExt.emlOptTargetSale', { count: saleSubs })}</option>
+                  <option value="GAME">{t('admGrowthExt.emlOptTargetGame')}</option>
                 </select>
               </div>
 
               {/* Nếu chọn nhóm GAME */}
               {targetGroup === 'GAME' && (
                 <div>
-                  <label className="block text-xs font-bold text-muted-foreground mb-1.5">Chọn Game Đang Theo Dõi</label>
+                  <label className="block text-xs font-bold text-muted-foreground mb-1.5">{t('admGrowthExt.emlSelectGameLabel')}</label>
                   <select
                     value={selectedGameSlug}
                     onChange={(e) => setSelectedGameSlug(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-muted/40 border border-border rounded-xl text-xs text-foreground focus:outline-none focus:border-secondary"
                   >
-                    <option value="">-- Chọn game --</option>
+                    <option value="">{t('admGrowthExt.emlSelectGamePlaceholder')}</option>
                     {allGames.map((g) => (
                       <option key={g.slug} value={g.slug}>
-                        {g.name} ({g.publisher || 'NPH'})
+                        {g.name} ({g.publisher || t('admGrowthExt.emlPublisherFallback')})
                       </option>
                     ))}
                   </select>
@@ -616,7 +620,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
               {/* Tiêu đề Email */}
               <div>
                 <label className="block text-xs font-bold text-muted-foreground mb-1.5">
-                  Tiêu Đề Email (Subject Line)
+                  {t('admGrowthExt.emlSubjectLabel')}
                 </label>
                 <input
                   type="text"
@@ -629,7 +633,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
               {/* Tiêu đề hiển thị trong thư */}
               <div>
                 <label className="block text-xs font-bold text-muted-foreground mb-1.5">
-                  Tiêu Đề Hiển Thị (H1 trong thư)
+                  {t('admGrowthExt.emlH1Label')}
                 </label>
                 <input
                   type="text"
@@ -642,7 +646,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
               {/* Nội dung thư */}
               <div>
                 <label className="block text-xs font-bold text-muted-foreground mb-1.5">
-                  Nội Dung Thư (Lời nhắn chi tiết)
+                  {t('admGrowthExt.emlBodyLabel')}
                 </label>
                 <textarea
                   rows={4}
@@ -655,7 +659,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
               {/* CTA Link */}
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-bold text-muted-foreground mb-1.5">Chữ Trên Nút</label>
+                  <label className="block text-xs font-bold text-muted-foreground mb-1.5">{t('admGrowthExt.emlCtaTextLabel')}</label>
                   <input
                     type="text"
                     value={ctaText}
@@ -664,7 +668,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-muted-foreground mb-1.5">Link Đích (URL)</label>
+                  <label className="block text-xs font-bold text-muted-foreground mb-1.5">{t('admGrowthExt.emlCtaUrlLabel')}</label>
                   <input
                     type="text"
                     value={ctaUrl}
@@ -682,7 +686,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                   className="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-secondary to-blue-600 hover:from-secondary/90 hover:to-blue-500 shadow-neon-teal transition-all flex items-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50"
                 >
                   <Send className="w-4 h-4" />
-                  <span>{isSendingBroadcast ? 'Đang Bắn Email...' : 'Bắn Email Ngay'}</span>
+                  <span>{isSendingBroadcast ? t('admGrowthExt.emlSendingBroadcastBtn') : t('admGrowthExt.emlSendBroadcastBtn')}</span>
                 </button>
               </div>
             </div>
@@ -694,20 +698,20 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
               <div className="flex items-center justify-between">
                 <h3 className="font-heading font-black text-sm text-foreground flex items-center gap-2">
                   <Eye className="w-4 h-4 text-emerald-400" />
-                  <span>Xem Trước Trực Quan (Live Preview)</span>
+                  <span>{t('admGrowthExt.emlPreviewHeading')}</span>
                 </h3>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                  Dark Mode
+                  {t('admGrowthExt.emlDarkModeBadge')}
                 </span>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Giao diện thực tế người dùng sẽ nhận được trong Gmail, Outlook hoặc Apple Mail:
+                {t('admGrowthExt.emlPreviewDesc')}
               </p>
 
               {/* Iframe preview */}
               <div className="rounded-xl overflow-hidden border border-border/80 bg-black min-h-[460px] shadow-inner">
                 <iframe
-                  title="Email Live Preview"
+                  title={t('admGrowthExt.emlPreviewIframeTitle')}
                   srcDoc={buildCyberpunkEmailHtml({
                     type: broadcastType,
                     title: emailTitle,
@@ -731,15 +735,15 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
             <form onSubmit={handleSaveConfig} className="bg-card border border-border/80 rounded-2xl p-5 shadow-cyber-card space-y-4">
               <h3 className="font-heading font-black text-sm text-foreground flex items-center gap-2">
                 <Settings className="w-4 h-4 text-secondary" />
-                <span>Cấu Hình Nhà Cung Cấp Gửi Email (Resend / Brevo)</span>
+                <span>{t('admGrowthExt.emlProviderHeading')}</span>
               </h3>
 
               {/* Bật/Tắt gửi email */}
               <div className="p-3.5 rounded-xl bg-muted/30 border border-border flex items-center justify-between">
                 <div>
-                  <div className="font-bold text-xs text-foreground">Kích Hoạt Tính Năng Gửi Email</div>
+                  <div className="font-bold text-xs text-foreground">{t('admGrowthExt.emlEnableEmailTitle')}</div>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
-                    Cho phép hệ thống tự động bắn email khi có sự kiện hoặc duyệt giftcode
+                    {t('admGrowthExt.emlEnableEmailDesc')}
                   </p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer">
@@ -755,7 +759,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
 
               {/* Chọn Provider */}
               <div>
-                <label className="block text-xs font-bold text-muted-foreground mb-1.5">Chọn Nhà Cung Cấp</label>
+                <label className="block text-xs font-bold text-muted-foreground mb-1.5">{t('admGrowthExt.emlSelectProviderLabel')}</label>
                 <div className="grid grid-cols-2 gap-3">
                   <button
                     type="button"
@@ -766,9 +770,9 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                         : 'bg-muted/30 border-border text-muted-foreground'
                     }`}
                   >
-                    <div className="text-secondary font-black">Resend API (Khuyên dùng)</div>
+                    <div className="text-secondary font-black">{t('admGrowthExt.emlResendTitle')}</div>
                     <div className="text-[10px] text-muted-foreground mt-1">
-                      3.000 mail/tháng miễn phí, tốc độ Edge siêu nhanh, vào Inbox 99%.
+                      {t('admGrowthExt.emlResendDesc')}
                     </div>
                   </button>
 
@@ -781,9 +785,9 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                         : 'bg-muted/30 border-border text-muted-foreground'
                     }`}
                   >
-                    <div className="text-secondary font-black">Brevo (Sendinblue)</div>
+                    <div className="text-secondary font-black">{t('admGrowthExt.emlBrevoTitle')}</div>
                     <div className="text-[10px] text-muted-foreground mt-1">
-                      300 mail/ngày (9.000/tháng), REST API trực tiếp.
+                      {t('admGrowthExt.emlBrevoDesc')}
                     </div>
                   </button>
                 </div>
@@ -817,7 +821,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-muted-foreground mb-1.5">
-                    Email Người Gửi (Sender Email)
+                    {t('admGrowthExt.emlSenderEmailLabel')}
                   </label>
                   <input
                     type="email"
@@ -830,13 +834,13 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
 
                 <div>
                   <label className="block text-xs font-bold text-muted-foreground mb-1.5">
-                    Tên Người Gửi Hiển Thị
+                    {t('admGrowthExt.emlSenderNameLabel')}
                   </label>
                   <input
                     type="text"
                     value={config.senderName}
                     onChange={(e) => setConfig({ ...config, senderName: e.target.value })}
-                    placeholder="Pine Universal Mall - Thông Báo"
+                    placeholder={t('admGrowthExt.emlSenderNamePlaceholder')}
                     className="w-full px-3.5 py-2.5 bg-muted/40 border border-border rounded-xl text-xs text-foreground focus:outline-none focus:border-secondary"
                   />
                 </div>
@@ -849,7 +853,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                   className="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-secondary hover:bg-secondary/90 shadow-neon-teal transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>{isSavingConfig ? 'Đang Lưu...' : 'Lưu Cấu Hình'}</span>
+                  <span>{isSavingConfig ? t('admGrowthExt.emlSavingBtn') : t('admGrowthExt.emlSaveConfigBtn')}</span>
                 </button>
               </div>
             </form>
@@ -860,15 +864,15 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
             <div className="bg-card border border-border/80 rounded-2xl p-5 shadow-cyber-card space-y-4">
               <h3 className="font-heading font-black text-sm text-foreground flex items-center gap-2">
                 <Mail className="w-4 h-4 text-emerald-400" />
-                <span>Gửi Thử Nghiệm Kiểm Tra Kết Nối</span>
+                <span>{t('admGrowthExt.emlTestBoxHeading')}</span>
               </h3>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Nhập email của bạn để gửi 1 bức thư thử nghiệm mẫu từ nhà cung cấp đã cấu hình. Giúp kiểm tra API Key và khả năng vào hộp thư chính (Inbox).
+                {t('admGrowthExt.emlTestBoxDesc')}
               </p>
 
               <div>
                 <label className="block text-xs font-bold text-muted-foreground mb-1.5">
-                  Email Nhận Thử Nghiệm
+                  {t('admGrowthExt.emlTestEmailLabel')}
                 </label>
                 <input
                   type="email"
@@ -886,7 +890,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                 className="w-full py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>{isSendingTest ? 'Đang Gửi Thử...' : 'Gửi Thử Nghiệm Ngay'}</span>
+                <span>{isSendingTest ? t('admGrowthExt.emlSendingTestBtn') : t('admGrowthExt.emlSendTestBtn')}</span>
               </button>
             </div>
           </div>
@@ -898,7 +902,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <p className="text-xs text-muted-foreground">
-              Lịch sử các đợt bắn email tự động và thủ công (100 lượt gần nhất):
+              {t('admGrowthExt.emlLogsIntro')}
             </p>
             <button
               onClick={fetchLogs}
@@ -906,7 +910,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
               className="px-3 py-1.5 rounded-xl bg-card border border-border text-xs font-bold text-foreground hover:border-secondary flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoadingLogs ? 'animate-spin' : ''}`} />
-              <span>Tải lại</span>
+              <span>{t('admGrowthExt.emlReloadBtn')}</span>
             </button>
           </div>
 
@@ -915,26 +919,26 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
               <table className="w-full text-left text-xs">
                 <thead className="bg-muted/40 border-b border-border/80 text-muted-foreground uppercase text-[10px] font-bold">
                   <tr>
-                    <th className="p-3.5">Thời Gian</th>
-                    <th className="p-3.5">Loại</th>
-                    <th className="p-3.5">Tiêu Đề Email</th>
-                    <th className="p-3.5">Số Người Nhận</th>
-                    <th className="p-3.5">Thành Công</th>
-                    <th className="p-3.5">Trạng Thái</th>
+                    <th className="p-3.5">{t('admGrowthExt.emlLogColTime')}</th>
+                    <th className="p-3.5">{t('admGrowthExt.emlLogColType')}</th>
+                    <th className="p-3.5">{t('admGrowthExt.emlLogColSubject')}</th>
+                    <th className="p-3.5">{t('admGrowthExt.emlLogColRecipients')}</th>
+                    <th className="p-3.5">{t('admGrowthExt.emlLogColSuccess')}</th>
+                    <th className="p-3.5">{t('admGrowthExt.emlLogColStatus')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60 font-mono text-[11px]">
                   {logs.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="p-8 text-center text-muted-foreground font-sans text-xs">
-                        Chưa có nhật ký gửi email nào.
+                        {t('admGrowthExt.emlLogsEmpty')}
                       </td>
                     </tr>
                   ) : (
                     logs.map((log) => (
                       <tr key={log.id} className="hover:bg-muted/20 transition-colors">
                         <td className="p-3.5 text-slate-400">
-                          {log.createdAt ? new Date(log.createdAt).toLocaleString('vi-VN') : '-'}
+                          {log.createdAt ? new Date(log.createdAt).toLocaleString(localeTag) : '-'}
                         </td>
                         <td className="p-3.5 font-sans font-bold">
                           <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted border border-border">
@@ -949,14 +953,14 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                         <td className="p-3.5 font-sans">
                           {log.status === 'SENT' ? (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                              THÀNH CÔNG
+                              {t('admGrowthExt.emlLogStatusSent')}
                             </span>
                           ) : (
                             <span
                               className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30 cursor-help"
-                              title={log.errorMessage || 'Lỗi gửi'}
+                              title={log.errorMessage || t('admGrowthExt.emlLogErrFallback')}
                             >
-                              THẤT BẠI
+                              {t('admGrowthExt.emlLogStatusFailed')}
                             </span>
                           )}
                         </td>

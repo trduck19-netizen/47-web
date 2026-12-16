@@ -37,9 +37,11 @@ import { missionService } from '../../services/missionService';
 import { useModalEscape } from '../../hooks/useModalEscape';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 
 export const MissionsModule: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, language, formatCurrency, formatNumber } = useLanguage();
+  const localeTag = getStorefrontLocaleTag(language);
   const { platformWalletEnabled } = useBrand();
   const [activeTab, setActiveTab] = useState<'missions' | 'submissions' | 'pools' | 'ai_keys'>('missions');
   const [isLoading, setIsLoading] = useState(false);
@@ -100,7 +102,7 @@ export const MissionsModule: React.FC = () => {
         }
       }
     } catch (err: any) {
-      showNotification('error', err?.message || 'Lỗi tải danh sách nhiệm vụ.');
+      showNotification('error', err?.message || t('admOpsBExt.ms_errLoadMissions'));
     } finally {
       setIsLoading(false);
     }
@@ -115,7 +117,7 @@ export const MissionsModule: React.FC = () => {
         setSubmissions(res.submissions);
       }
     } catch (err: any) {
-      showNotification('error', err?.message || 'Lỗi tải hàng chờ duyệt.');
+      showNotification('error', err?.message || t('admOpsBExt.ms_errLoadSubmissions'));
     } finally {
       setIsLoading(false);
     }
@@ -132,7 +134,7 @@ export const MissionsModule: React.FC = () => {
         setPoolStats(res.stats);
       }
     } catch (err: any) {
-      showNotification('error', err?.message || 'Lỗi tải kho mã.');
+      showNotification('error', err?.message || t('admOpsBExt.ms_errLoadPool'));
     } finally {
       setIsLoading(false);
     }
@@ -149,7 +151,7 @@ export const MissionsModule: React.FC = () => {
       if (keysRes.success) setAiKeys(keysRes.keys);
       if (logsRes.success) setAuditLogs(logsRes.logs);
     } catch (err: any) {
-      showNotification('error', err?.message || 'Lỗi tải khóa AI và nhật ký.');
+      showNotification('error', err?.message || t('admOpsBExt.ms_errLoadAiLogs'));
     } finally {
       setIsLoading(false);
     }
@@ -179,11 +181,11 @@ export const MissionsModule: React.FC = () => {
       target_channel_name: '',
       target_channel_url: '',
       guide_steps: [
-        'Truy cập vào nhóm/trang theo liên kết được cung cấp.',
-        'Đăng một bài viết giới thiệu sàn Pine Universal Mall kèm nội dung yêu cầu.',
-        'Lấy đường link bài đăng đã công khai và dán vào ô bằng chứng bên dưới.',
+        t('admOpsBExt.ms_guideStep1'),
+        t('admOpsBExt.ms_guideStep2'),
+        t('admOpsBExt.ms_guideStep3'),
       ],
-      content_requirements: 'Bài viết có ít nhất 15 từ, kèm hashtag #codegameshop #choigame và ảnh minh họa sàn.',
+      content_requirements: t('admOpsBExt.ms_defaultContentReq'),
       reward_type: 'CODE',
       reward_value: 0,
       quota: 50,
@@ -191,7 +193,7 @@ export const MissionsModule: React.FC = () => {
       max_resubmissions: 2,
       resubmission_cooldown_seconds: 60,
       review_mode: 'AI_AUTO',
-      ai_prompt_guidelines: 'Kiểm tra xem link có công khai không, nội dung có hashtag #codegameshop và ảnh game hay không.',
+      ai_prompt_guidelines: t('admOpsBExt.ms_defaultAiPrompt'),
       allowed_domains: 'facebook.com,fb.com,fb.watch',
       recurrence_type: 'ONCE',
       start_time: '',
@@ -205,7 +207,7 @@ export const MissionsModule: React.FC = () => {
   const handleSaveMission = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingMission || !editingMission.title?.trim()) {
-      showNotification('error', 'Vui lòng nhập tiêu đề nhiệm vụ.');
+      showNotification('error', t('admOpsBExt.ms_errTitleRequired'));
       return;
     }
 
@@ -214,58 +216,58 @@ export const MissionsModule: React.FC = () => {
       if (editingMission.id) {
         const res = await missionService.updateMission(editingMission.id, editingMission);
         if (res.success) {
-          showNotification('success', 'Cập nhật nhiệm vụ thành công!');
+          showNotification('success', t('admOpsBExt.ms_updatedOk'));
           setIsMissionModalOpen(false);
           loadMissions();
         } else {
-          showNotification('error', res.message || 'Lỗi cập nhật.');
+          showNotification('error', res.message || t('admOpsBExt.ms_errUpdate'));
         }
       } else {
         const res = await missionService.createMission(editingMission);
         if (res.success) {
-          showNotification('success', 'Tạo nhiệm vụ mới thành công!');
+          showNotification('success', t('admOpsBExt.ms_createdOk'));
           setIsMissionModalOpen(false);
           loadMissions();
         } else {
-          showNotification('error', res.message || 'Lỗi tạo nhiệm vụ.');
+          showNotification('error', res.message || t('admOpsBExt.ms_errCreate'));
         }
       }
     } catch (err: any) {
-      showNotification('error', err?.message || 'Lỗi lưu nhiệm vụ.');
+      showNotification('error', err?.message || t('admOpsBExt.ms_errSave'));
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleDeleteMission = async (id: string) => {
-    if (!window.confirm('Bạn có chắc chắn muốn xóa nhiệm vụ này? (Chỉ xóa thường được khi chưa có bài nộp)')) return;
+    if (!window.confirm(t('admOpsBExt.ms_confirmDelete'))) return;
     setIsLoading(true);
     try {
       const res = await missionService.deleteMission(id, false);
       if (res.success) {
-        showNotification('success', 'Xóa nhiệm vụ thành công!');
+        showNotification('success', t('admOpsBExt.ms_deletedOk'));
         loadMissions();
       } else {
         if (res.message && res.message.includes('hồ sơ nộp bài')) {
           if (
             window.confirm(
-              `${res.message}\n\nBạn có muốn XÓA TOÀN DIỆN (?force=true) không?\n(Lưu ý: Toàn bộ Nhật ký kiểm tra Audit Logs sẽ được bảo lưu bất biến để đối soát!).`
+              t('admOpsBExt.ms_confirmForceDelete', { msg: res.message })
             )
           ) {
             const forceRes = await missionService.deleteMission(id, true);
             if (forceRes.success) {
-              showNotification('success', 'Xóa toàn diện thành công! Nhật ký kiểm toán được bảo tồn.');
+              showNotification('success', t('admOpsBExt.ms_forceDeletedOk'));
               loadMissions();
             } else {
-              showNotification('error', forceRes.message || 'Lỗi khi xóa toàn diện.');
+              showNotification('error', forceRes.message || t('admOpsBExt.ms_errForceDelete'));
             }
           }
         } else {
-          showNotification('error', res.message || 'Không thể xóa.');
+          showNotification('error', res.message || t('admOpsBExt.ms_errCannotDelete'));
         }
       }
     } catch (err: any) {
-      showNotification('error', err?.message || 'Lỗi khi xóa.');
+      showNotification('error', err?.message || t('admOpsBExt.ms_errDelete'));
     } finally {
       setIsLoading(false);
     }
@@ -275,7 +277,7 @@ export const MissionsModule: React.FC = () => {
   const handleToggleMissionStatus = async (m: Mission) => {
     const isCurrentlyActive = m.status === 'ACTIVE';
     const newStatus = isCurrentlyActive ? 'CLOSED' : 'ACTIVE';
-    const actionLabel = newStatus === 'ACTIVE' ? 'Mở (Hiện trên web)' : 'Đóng (Ẩn trên web)';
+    const actionLabel = newStatus === 'ACTIVE' ? t('admOpsBExt.ms_actionOpen') : t('admOpsBExt.ms_actionClose');
 
     setTogglingMissionId(m.id);
 
@@ -287,19 +289,19 @@ export const MissionsModule: React.FC = () => {
     try {
       const res = await missionService.updateMission(m.id, { ...m, status: newStatus });
       if (res.success) {
-        showNotification('success', `Đã ${actionLabel} nhiệm vụ thành công!`);
+        showNotification('success', t('admOpsBExt.ms_toggleStatusOk', { action: actionLabel }));
       } else {
         // Revert on failure
         setMissions((prev) =>
           prev.map((item) => (item.id === m.id ? { ...item, status: m.status } : item))
         );
-        showNotification('error', res.message || 'Lỗi khi cập nhật trạng thái.');
+        showNotification('error', res.message || t('admOpsBExt.ms_errUpdateStatus'));
       }
     } catch (err: any) {
       setMissions((prev) =>
         prev.map((item) => (item.id === m.id ? { ...item, status: m.status } : item))
       );
-      showNotification('error', err?.message || 'Lỗi khi cập nhật trạng thái.');
+      showNotification('error', err?.message || t('admOpsBExt.ms_errUpdateStatus'));
     } finally {
       setTogglingMissionId(null);
     }
@@ -343,7 +345,7 @@ export const MissionsModule: React.FC = () => {
 
   const handleBatchUpdateStatus = async (status: 'ACTIVE' | 'CLOSED') => {
     if (selectedMissionIds.length === 0) return;
-    const actionLabel = status === 'ACTIVE' ? 'Mở (Hiện trên web)' : 'Đóng (Ẩn trên web)';
+    const actionLabel = status === 'ACTIVE' ? t('admOpsBExt.ms_actionOpen') : t('admOpsBExt.ms_actionClose');
     setIsBatchProcessing(true);
 
     // Optimistic UI update
@@ -354,15 +356,15 @@ export const MissionsModule: React.FC = () => {
     try {
       const res = await missionService.batchUpdateStatus(selectedMissionIds, status);
       if (res.success) {
-        showNotification('success', res.message || `Đã ${actionLabel} ${selectedMissionIds.length} nhiệm vụ thành công!`);
+        showNotification('success', res.message || t('admOpsBExt.ms_batchStatusOk', { action: actionLabel, count: selectedMissionIds.length }));
         setSelectedMissionIds([]);
         loadMissions();
       } else {
-        showNotification('error', res.message || 'Lỗi khi cập nhật hàng loạt.');
+        showNotification('error', res.message || t('admOpsBExt.ms_errBatchUpdate'));
         loadMissions();
       }
     } catch (err: any) {
-      showNotification('error', err?.message || 'Lỗi khi cập nhật hàng loạt.');
+      showNotification('error', err?.message || t('admOpsBExt.ms_errBatchUpdate'));
       loadMissions();
     } finally {
       setIsBatchProcessing(false);
@@ -373,7 +375,7 @@ export const MissionsModule: React.FC = () => {
     if (selectedMissionIds.length === 0) return;
     if (
       !window.confirm(
-        `Bạn có chắc chắn muốn XÓA ${selectedMissionIds.length} nhiệm vụ đã chọn không?\n(Những nhiệm vụ chưa có bài nộp sẽ được chuyển vào thùng rác/tombstone).`
+        t('admOpsBExt.ms_confirmBatchDelete', { count: selectedMissionIds.length })
       )
     ) {
       return;
@@ -383,31 +385,31 @@ export const MissionsModule: React.FC = () => {
     try {
       const res = await missionService.batchDelete(selectedMissionIds, false);
       if (res.success) {
-        showNotification('success', res.message || `Đã xóa ${selectedMissionIds.length} nhiệm vụ.`);
+        showNotification('success', res.message || t('admOpsBExt.ms_batchDeleteOk', { count: selectedMissionIds.length }));
         setSelectedMissionIds([]);
         loadMissions();
       } else {
         if (res.message && res.message.includes('force=true')) {
           if (
             window.confirm(
-              `${res.message}\n\nBạn có muốn XÓA TOÀN DIỆN (?force=true) cho tất cả nhiệm vụ đã chọn không?\n(Toàn bộ hồ sơ nộp sẽ bị xóa, nhật ký kiểm tra Audit Log được bảo lưu bất biến).`
+              t('admOpsBExt.ms_confirmBatchForceDelete', { msg: res.message })
             )
           ) {
             const forceRes = await missionService.batchDelete(selectedMissionIds, true);
             if (forceRes.success) {
-              showNotification('success', forceRes.message || 'Đã xóa toàn diện thành công.');
+              showNotification('success', forceRes.message || t('admOpsBExt.ms_batchForceDeleteOk'));
               setSelectedMissionIds([]);
               loadMissions();
             } else {
-              showNotification('error', forceRes.message || 'Lỗi khi xóa toàn diện.');
+              showNotification('error', forceRes.message || t('admOpsBExt.ms_errForceDelete'));
             }
           }
         } else {
-          showNotification('error', res.message || 'Lỗi khi xóa hàng loạt.');
+          showNotification('error', res.message || t('admOpsBExt.ms_errBatchDelete'));
         }
       }
     } catch (err: any) {
-      showNotification('error', err?.message || 'Lỗi mạng khi xóa hàng loạt.');
+      showNotification('error', err?.message || t('admOpsBExt.ms_errBatchDeleteNet'));
     } finally {
       setIsBatchProcessing(false);
     }
@@ -419,14 +421,14 @@ export const MissionsModule: React.FC = () => {
     try {
       const res = await missionService.reviewSubmission(subId, 'APPROVE');
       if (res.success) {
-        showNotification('success', `Duyệt thành công! Đã trao thưởng: ${res.rewardDelivered || ''}`);
+        showNotification('success', t('admOpsBExt.ms_approveOk', { reward: res.rewardDelivered || '' }));
         loadSubmissions();
         loadMissions();
       } else {
-        showNotification('error', res.message || 'Lỗi duyệt hồ sơ.');
+        showNotification('error', res.message || t('admOpsBExt.ms_errApprove'));
       }
     } catch (err: any) {
-      showNotification('error', err?.message || 'Lỗi mạng.');
+      showNotification('error', err?.message || t('admOpsBExt.ms_errNetwork'));
     } finally {
       setIsLoading(false);
     }
@@ -438,35 +440,35 @@ export const MissionsModule: React.FC = () => {
     try {
       const res = await missionService.reviewSubmission(rejectingSubId, 'REJECT', rejectionReason);
       if (res.success) {
-        showNotification('success', 'Đã từ chối bài nộp.');
+        showNotification('success', t('admOpsBExt.ms_rejectOk'));
         setRejectingSubId(null);
         setRejectionReason('');
         loadSubmissions();
         loadMissions();
       } else {
-        showNotification('error', res.message || 'Lỗi khi từ chối.');
+        showNotification('error', res.message || t('admOpsBExt.ms_errReject'));
       }
     } catch (err: any) {
-      showNotification('error', err?.message || 'Lỗi mạng.');
+      showNotification('error', err?.message || t('admOpsBExt.ms_errNetwork'));
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleBatchApprove = async () => {
-    if (!window.confirm('Bạn có chắc chắn muốn duyệt nhanh TẤT CẢ các hồ sơ đang chờ trong danh sách và trao thưởng ngay lập tức?')) return;
+    if (!window.confirm(t('admOpsBExt.ms_confirmBatchApprove'))) return;
     setIsLoading(true);
     try {
       const res = await missionService.batchApprove(undefined, filterMissionId);
       if (res.success) {
-        showNotification('success', res.message || `Đã duyệt ${res.successCount} hồ sơ.`);
+        showNotification('success', res.message || t('admOpsBExt.ms_batchApproveOk', { count: res.successCount }));
         loadSubmissions();
         loadMissions();
       } else {
-        showNotification('error', res.message || 'Lỗi khi duyệt hàng loạt.');
+        showNotification('error', res.message || t('admOpsBExt.ms_errBatchApprove'));
       }
     } catch (err: any) {
-      showNotification('error', err?.message || 'Lỗi mạng.');
+      showNotification('error', err?.message || t('admOpsBExt.ms_errNetwork'));
     } finally {
       setIsLoading(false);
     }
@@ -475,25 +477,25 @@ export const MissionsModule: React.FC = () => {
   // --- Handlers: Reward Pool ---
   const handleImportCodes = async () => {
     if (!selectedPoolMissionId) {
-      showNotification('error', 'Vui lòng chọn nhiệm vụ.');
+      showNotification('error', t('admOpsBExt.ms_errSelectMission'));
       return;
     }
     if (!rawCodesInput.trim()) {
-      showNotification('error', 'Vui lòng dán danh sách mã code.');
+      showNotification('error', t('admOpsBExt.ms_errPasteCodes'));
       return;
     }
     setIsLoading(true);
     try {
       const res = await missionService.importRewardCodes(selectedPoolMissionId, rawCodesInput.trim());
       if (res.success) {
-        showNotification('success', `Đã nạp thành công ${res.count} mã vào kho!`);
+        showNotification('success', t('admOpsBExt.ms_importPoolOk', { count: res.count }));
         setRawCodesInput('');
         loadPoolCodes(selectedPoolMissionId);
       } else {
-        showNotification('error', res.message || 'Lỗi nạp mã.');
+        showNotification('error', res.message || t('admOpsBExt.ms_errImportPool'));
       }
     } catch (err: any) {
-      showNotification('error', err?.message || 'Lỗi mạng.');
+      showNotification('error', err?.message || t('admOpsBExt.ms_errNetwork'));
     } finally {
       setIsLoading(false);
     }
@@ -503,7 +505,7 @@ export const MissionsModule: React.FC = () => {
   const handleCreateAiKey = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newKeyName.trim()) {
-      showNotification('error', 'Vui lòng nhập tên cho khóa API.');
+      showNotification('error', t('admOpsBExt.ms_errKeyNameRequired'));
       return;
     }
     setIsLoading(true);
@@ -512,13 +514,13 @@ export const MissionsModule: React.FC = () => {
       if (res.success && res.rawKey) {
         setGeneratedRawKey(res.rawKey);
         setNewKeyName('');
-        showNotification('success', 'Đã tạo khóa API thành công! Hãy lưu lại khóa ngay.');
+        showNotification('success', t('admOpsBExt.ms_keyCreatedOk'));
         loadAiKeysAndLogs();
       } else {
-        showNotification('error', res.message || 'Lỗi tạo khóa API.');
+        showNotification('error', res.message || t('admOpsBExt.ms_errCreateKey'));
       }
     } catch (err: any) {
-      showNotification('error', err?.message || 'Lỗi mạng.');
+      showNotification('error', err?.message || t('admOpsBExt.ms_errNetwork'));
     } finally {
       setIsLoading(false);
     }
@@ -529,31 +531,31 @@ export const MissionsModule: React.FC = () => {
     try {
       const res = await missionService.toggleAiKey(id, currentStatus === 0);
       if (res.success) {
-        showNotification('success', 'Đã thay đổi trạng thái khóa API.');
+        showNotification('success', t('admOpsBExt.ms_keyToggledOk'));
         loadAiKeysAndLogs();
       } else {
-        showNotification('error', res.message || 'Lỗi cập nhật.');
+        showNotification('error', res.message || t('admOpsBExt.ms_errUpdate'));
       }
     } catch (err: any) {
-      showNotification('error', err?.message || 'Lỗi mạng.');
+      showNotification('error', err?.message || t('admOpsBExt.ms_errNetwork'));
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleDeleteAiKey = async (id: string) => {
-    if (!window.confirm('Bạn có chắc muốn xóa khóa API này?')) return;
+    if (!window.confirm(t('admOpsBExt.ms_confirmDeleteKey'))) return;
     setIsLoading(true);
     try {
       const res = await missionService.deleteAiKey(id);
       if (res.success) {
-        showNotification('success', 'Đã xóa khóa API.');
+        showNotification('success', t('admOpsBExt.ms_keyDeletedOk'));
         loadAiKeysAndLogs();
       } else {
-        showNotification('error', res.message || 'Lỗi xóa khóa.');
+        showNotification('error', res.message || t('admOpsBExt.ms_errDeleteKey'));
       }
     } catch (err: any) {
-      showNotification('error', err?.message || 'Lỗi mạng.');
+      showNotification('error', err?.message || t('admOpsBExt.ms_errNetwork'));
     } finally {
       setIsLoading(false);
     }
@@ -589,11 +591,11 @@ export const MissionsModule: React.FC = () => {
               <Sparkles className="w-4 h-4" />
             </span>
             <h1 className="text-lg sm:text-xl font-bold font-display text-foreground">
-              Quản Lý Nhiệm Vụ & Duyệt Bài (Missions)
+              {t('admOpsBExt.ms_pageTitle')}
             </h1>
           </div>
           <p className="text-[11px] text-muted-foreground mt-0.5">
-            Thiết lập nhiệm vụ, đóng/mở (ẩn/hiện trên web), duyệt bài tự động/thủ công và quản lý kho mã thưởng.
+            {t('admOpsBExt.ms_pageDesc')}
           </p>
         </div>
 
@@ -605,7 +607,7 @@ export const MissionsModule: React.FC = () => {
               activeTab === 'missions' ? 'bg-primary text-white shadow-sm' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            Nhiệm Vụ ({missions.length})
+            {t('admOpsBExt.ms_tabMissions', { count: missions.length })}
           </button>
 
           <button
@@ -614,7 +616,7 @@ export const MissionsModule: React.FC = () => {
               activeTab === 'submissions' ? 'bg-primary text-white shadow-sm' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            Hàng Chờ Duyệt
+            {t('admOpsBExt.ms_tabSubmissions')}
           </button>
 
           <button
@@ -623,7 +625,7 @@ export const MissionsModule: React.FC = () => {
               activeTab === 'pools' ? 'bg-primary text-white shadow-sm' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            Kho Mã Thưởng
+            {t('admOpsBExt.ms_tabPools')}
           </button>
 
           <button
@@ -632,7 +634,7 @@ export const MissionsModule: React.FC = () => {
               activeTab === 'ai_keys' ? 'bg-primary text-white shadow-sm' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            Khóa AI & Nhật Ký
+            {t('admOpsBExt.ms_tabAiKeys')}
           </button>
         </div>
       </div>
@@ -646,7 +648,7 @@ export const MissionsModule: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs text-muted-foreground">
-                Tổng cộng: <strong className="text-foreground">{missions.length}</strong>
+                {t('admOpsBExt.ms_totalLabel')} <strong className="text-foreground">{formatNumber(missions.length)}</strong>
               </span>
               <span className="text-border">|</span>
               <div className="flex items-center gap-1 bg-muted/50 p-0.5 rounded-lg border border-border/60 text-[11px]">
@@ -656,7 +658,7 @@ export const MissionsModule: React.FC = () => {
                     missionFilterStatus === 'ALL' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  Tất cả ({missions.length})
+                  {t('admOpsBExt.ms_filterAll', { count: missions.length })}
                 </button>
                 <button
                   onClick={() => setMissionFilterStatus('ACTIVE')}
@@ -665,7 +667,7 @@ export const MissionsModule: React.FC = () => {
                   }`}
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  Đang Mở ({missions.filter((m) => m.status === 'ACTIVE').length})
+                  {t('admOpsBExt.ms_filterActive', { count: missions.filter((m) => m.status === 'ACTIVE').length })}
                 </button>
                 <button
                   onClick={() => setMissionFilterStatus('CLOSED')}
@@ -674,7 +676,7 @@ export const MissionsModule: React.FC = () => {
                   }`}
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-slate-500" />
-                  Đã Đóng ({missions.filter((m) => m.status !== 'ACTIVE').length})
+                  {t('admOpsBExt.ms_filterClosed', { count: missions.filter((m) => m.status !== 'ACTIVE').length })}
                 </button>
               </div>
 
@@ -683,7 +685,7 @@ export const MissionsModule: React.FC = () => {
                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Tìm nhiệm vụ..."
+                  placeholder={t('admOpsBExt.ms_searchPlaceholder')}
                   value={missionSearch}
                   onChange={(e) => setMissionSearch(e.target.value)}
                   className="pl-8 pr-2.5 py-1 text-xs bg-muted/40 border border-border/80 rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary w-36 sm:w-44"
@@ -696,7 +698,7 @@ export const MissionsModule: React.FC = () => {
                 onClick={loadMissions}
                 disabled={isLoading}
                 className="p-1.5 rounded-lg border border-border/80 bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                title="Tải lại danh sách"
+                title={t('admOpsBExt.ms_reloadTitle')}
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
               </button>
@@ -706,7 +708,7 @@ export const MissionsModule: React.FC = () => {
                 className="cg-btn cg-btn--primary flex items-center gap-1.5 text-xs font-bold px-3 py-1.5"
               >
                 <Plus className="w-4 h-4" />
-                <span>Tạo Nhiệm Vụ Mới</span>
+                <span>{t('admOpsBExt.ms_btnCreate')}</span>
               </button>
             </div>
           </div>
@@ -717,7 +719,7 @@ export const MissionsModule: React.FC = () => {
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
                 <span>
-                  Đã chọn: <strong className="text-primary font-bold">{selectedMissionIds.length}</strong> / {filteredMissions.length} nhiệm vụ
+                  {t('admOpsBExt.ms_selectedPrefix')} <strong className="text-primary font-bold">{selectedMissionIds.length}</strong> {t('admOpsBExt.ms_selectedSuffix', { total: filteredMissions.length })}
                 </span>
               </div>
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -725,35 +727,35 @@ export const MissionsModule: React.FC = () => {
                   onClick={() => handleBatchUpdateStatus('ACTIVE')}
                   disabled={isBatchProcessing}
                   className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1 transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
-                  title="Mở tất cả nhiệm vụ đã chọn (hiển thị trên web khách)"
+                  title={t('admOpsBExt.ms_batchOpenTitle')}
                 >
                   <Eye className="w-3.5 h-3.5" />
-                  <span>Mở (Hiện web)</span>
+                  <span>{t('admOpsBExt.ms_batchOpenBtn')}</span>
                 </button>
                 <button
                   onClick={() => handleBatchUpdateStatus('CLOSED')}
                   disabled={isBatchProcessing}
                   className="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold flex items-center gap-1 transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
-                  title="Đóng tất cả nhiệm vụ đã chọn (ẩn khỏi web khách)"
+                  title={t('admOpsBExt.ms_batchCloseTitle')}
                 >
                   <EyeOff className="w-3.5 h-3.5" />
-                  <span>Đóng (Ẩn web)</span>
+                  <span>{t('admOpsBExt.ms_batchCloseBtn')}</span>
                 </button>
                 <button
                   onClick={handleBatchDeleteMissions}
                   disabled={isBatchProcessing}
                   className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold flex items-center gap-1 transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
-                  title="Xóa tất cả nhiệm vụ đã chọn"
+                  title={t('admOpsBExt.ms_batchDeleteTitle')}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>Xóa ({selectedMissionIds.length})</span>
+                  <span>{t('admOpsBExt.ms_batchDeleteBtn', { count: selectedMissionIds.length })}</span>
                 </button>
                 <button
                   onClick={() => setSelectedMissionIds([])}
                   disabled={isBatchProcessing}
                   className="px-2 py-1 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground text-xs cursor-pointer"
                 >
-                  Bỏ chọn
+                  {t('admOpsBExt.ms_deselectBtn')}
                 </button>
               </div>
             </div>
@@ -774,14 +776,14 @@ export const MissionsModule: React.FC = () => {
                         }}
                         onChange={handleToggleSelectAllMissions}
                         className="w-4 h-4 rounded border-border/80 text-primary focus:ring-primary/40 cursor-pointer accent-primary"
-                        title="Chọn tất cả"
+                        title={t('admOpsBExt.ms_selectAllTitle')}
                       />
                     </th>
-                    <th className="w-[36%] py-2.5 px-3">Nhiệm Vụ & Kênh Đích</th>
-                    <th className="w-[14%] py-2.5 px-3">Phần Thưởng</th>
-                    <th className="w-[22%] py-2.5 px-3">Tiến Độ & Quota</th>
-                    <th className="w-[18%] py-2.5 px-3 text-center">Đóng / Mở (Web)</th>
-                    <th className="w-[10%] py-2.5 pr-3 pl-1 text-right">Thao Tác</th>
+                    <th className="w-[36%] py-2.5 px-3">{t('admOpsBExt.ms_colMissionChannel')}</th>
+                    <th className="w-[14%] py-2.5 px-3">{t('admOpsBExt.ms_colReward')}</th>
+                    <th className="w-[22%] py-2.5 px-3">{t('admOpsBExt.ms_colProgressQuota')}</th>
+                    <th className="w-[18%] py-2.5 px-3 text-center">{t('admOpsBExt.ms_colToggleWeb')}</th>
+                    <th className="w-[10%] py-2.5 pr-3 pl-1 text-right">{t('admOpsBExt.ms_colActions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
@@ -789,8 +791,8 @@ export const MissionsModule: React.FC = () => {
                     <tr>
                       <td colSpan={6} className="p-8 text-center text-muted-foreground">
                         {missions.length === 0
-                          ? 'Chưa có nhiệm vụ nào. Nhấn "Tạo Nhiệm Vụ Mới" để bắt đầu!'
-                          : 'Không tìm thấy nhiệm vụ phù hợp với bộ lọc.'}
+                          ? t('admOpsBExt.ms_emptyMissions')
+                          : t('admOpsBExt.ms_emptyFilteredMissions')}
                       </td>
                     </tr>
                   ) : (
@@ -844,16 +846,16 @@ export const MissionsModule: React.FC = () => {
                                     className="text-primary hover:underline inline-flex items-center gap-1 max-w-[160px] truncate font-medium"
                                     title={m.target_channel_url}
                                   >
-                                    <span className="truncate">{m.target_channel_name || 'Kênh đích'}</span>
+                                    <span className="truncate">{m.target_channel_name || t('admOpsBExt.ms_targetChannelDefault')}</span>
                                     <ExternalLink className="w-2.5 h-2.5 shrink-0" />
                                   </a>
                                 )}
                                 <span className="text-slate-400 font-medium">
                                   {m.review_mode === 'AI_AUTO'
-                                    ? '⚡ AI Tự Duyệt'
+                                    ? t('admOpsBExt.ms_modeAiAuto')
                                     : m.review_mode === 'AI_ASSISTED'
-                                    ? '🤖 AI Hỗ Trợ'
-                                    : '👤 Duyệt Tay'}
+                                    ? t('admOpsBExt.ms_modeAiAssisted')
+                                    : t('admOpsBExt.ms_modeManual')}
                                 </span>
                               </div>
                             </div>
@@ -865,19 +867,19 @@ export const MissionsModule: React.FC = () => {
                               <div>
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 font-semibold text-[10px]">
                                   <Gift className="w-3 h-3 shrink-0" />
-                                  Mã Code
+                                  {t('admOpsBExt.ms_rewardCodeBadge')}
                                 </span>
                                 <span className="text-[10px] text-muted-foreground block mt-0.5 font-mono">
-                                  Kho: <strong className="text-amber-300 font-bold">{m.available_codes_count ?? stats?.available_codes ?? 0}</strong> mã
+                                  {t('admOpsBExt.ms_poolStock')} <strong className="text-amber-300 font-bold">{m.available_codes_count ?? stats?.available_codes ?? 0}</strong> {t('admOpsBExt.ms_codesUnit')}
                                 </span>
                               </div>
                             ) : (
                               <div>
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-semibold text-[10px]">
                                   <Wallet className="w-3 h-3 shrink-0" />
-                                  +{(Number(m.reward_value) || 0).toLocaleString('vi-VN')}đ
+                                  +{formatCurrency(Number(m.reward_value) || 0)}
                                 </span>
-                                <span className="text-[10px] text-muted-foreground block mt-0.5">Số dư ví</span>
+                                <span className="text-[10px] text-muted-foreground block mt-0.5">{t('admOpsBExt.ms_walletBalanceLabel')}</span>
                               </div>
                             )}
                           </td>
@@ -886,28 +888,28 @@ export const MissionsModule: React.FC = () => {
                           <td className="w-[22%] py-2.5 px-3 overflow-hidden">
                             <div className="space-y-1 text-[11px]">
                               <div className="flex items-center gap-1.5 text-[10px] text-slate-300 font-medium flex-wrap">
-                                <span className="inline-flex items-center gap-0.5" title="Lượt xem">
+                                <span className="inline-flex items-center gap-0.5" title={t('admOpsBExt.ms_statViewsTitle')}>
                                   <Eye className="w-3 h-3 text-cyan-400" />
                                   <strong>{viewsCount}</strong>
                                 </span>
                                 <span>•</span>
-                                <span className="inline-flex items-center gap-0.5" title="Người tham gia">
+                                <span className="inline-flex items-center gap-0.5" title={t('admOpsBExt.ms_statParticipantsTitle')}>
                                   <Users className="w-3 h-3 text-indigo-400" />
                                   <strong>{participantsCount}</strong>
                                 </span>
                                 <span>•</span>
-                                <span className="inline-flex items-center gap-0.5" title="Hồ sơ đã nộp">
+                                <span className="inline-flex items-center gap-0.5" title={t('admOpsBExt.ms_statSubmissionsTitle')}>
                                   <FileText className="w-3 h-3 text-amber-400" />
                                   <strong>{totalSubmissions}</strong>
                                 </span>
                                 <span>•</span>
-                                <span className="text-emerald-400 font-semibold" title="Đã duyệt">✓{approvedSubmissions}</span>
-                                <span className="text-rose-400 font-semibold" title="Từ chối">✕{rejectedSubmissions}</span>
+                                <span className="text-emerald-400 font-semibold" title={t('admOpsBExt.ms_statApprovedTitle')}>✓{approvedSubmissions}</span>
+                                <span className="text-rose-400 font-semibold" title={t('admOpsBExt.ms_statRejectedTitle')}>✕{rejectedSubmissions}</span>
                               </div>
 
                               <div className="flex items-center justify-between text-[10px] font-mono">
                                 <span className="text-muted-foreground">Quota: {rewardsDelivered}/{m.quota}</span>
-                                <span className="text-primary font-bold">Còn: {remainingQuota}</span>
+                                <span className="text-primary font-bold">{t('admOpsBExt.ms_quotaRemaining', { count: remainingQuota })}</span>
                               </div>
                               <div className="w-full h-1.5 rounded-full bg-muted/60 overflow-hidden">
                                 <div
@@ -933,8 +935,8 @@ export const MissionsModule: React.FC = () => {
                                 }`}
                                 title={
                                   m.status === 'ACTIVE'
-                                    ? 'Nhiệm vụ đang HIỆN trên web khách. Bấm để ĐÓNG (ẨN khỏi web khách)'
-                                    : 'Nhiệm vụ đang ẨN khỏi web khách. Bấm để MỞ (HIỆN trên web khách)'
+                                    ? t('admOpsBExt.ms_toggleCloseTitle')
+                                    : t('admOpsBExt.ms_toggleOpenTitle')
                                 }
                               >
                                 {isToggling ? (
@@ -943,18 +945,18 @@ export const MissionsModule: React.FC = () => {
                                   <>
                                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                                     <Eye className="w-3.5 h-3.5" />
-                                    <span>Đang Mở</span>
+                                    <span>{t('admOpsBExt.ms_statusOpen')}</span>
                                   </>
                                 ) : (
                                   <>
                                     <span className="w-2 h-2 rounded-full bg-slate-500" />
                                     <EyeOff className="w-3.5 h-3.5" />
-                                    <span>Đã Đóng</span>
+                                    <span>{t('admOpsBExt.ms_statusClosed')}</span>
                                   </>
                                 )}
                               </button>
                               <span className="text-[10px] text-muted-foreground mt-0.5">
-                                {m.status === 'ACTIVE' ? 'Hiện trên web' : 'Ẩn khỏi web'}
+                                {m.status === 'ACTIVE' ? t('admOpsBExt.ms_visibleOnWeb') : t('admOpsBExt.ms_hiddenFromWeb')}
                               </span>
                             </div>
                           </td>
@@ -968,14 +970,14 @@ export const MissionsModule: React.FC = () => {
                                   setIsMissionModalOpen(true);
                                 }}
                                 className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                                title="Sửa nhiệm vụ"
+                                title={t('admOpsBExt.ms_editMissionTitle')}
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 onClick={() => handleDeleteMission(m.id)}
                                 className="p-1.5 rounded-lg hover:bg-rose-500/20 text-muted-foreground hover:text-rose-400 transition-colors cursor-pointer"
-                                title="Xóa nhiệm vụ"
+                                title={t('admOpsBExt.ms_deleteMissionTitle')}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -1005,7 +1007,7 @@ export const MissionsModule: React.FC = () => {
                 onChange={(e) => setFilterMissionId(e.target.value)}
                 className="px-3 py-1.5 rounded-xl bg-card border border-border/80 text-xs text-foreground focus:outline-none"
               >
-                <option value="all">Tất cả nhiệm vụ</option>
+                <option value="all">{t('admOpsBExt.ms_optAllMissions')}</option>
                 {missions.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.title}
@@ -1018,17 +1020,17 @@ export const MissionsModule: React.FC = () => {
                 onChange={(e) => setFilterStatus(e.target.value)}
                 className="px-3 py-1.5 rounded-xl bg-card border border-border/80 text-xs text-foreground focus:outline-none"
               >
-                <option value="all">Tất cả trạng thái</option>
-                <option value="PENDING">Đang chờ duyệt</option>
-                <option value="NEEDS_HUMAN">Cần người kiểm tra</option>
-                <option value="APPROVED">Đã duyệt</option>
-                <option value="REJECTED">Đã từ chối</option>
+                <option value="all">{t('admOpsBExt.ms_optAllStatuses')}</option>
+                <option value="PENDING">{t('admOpsBExt.ms_optPending')}</option>
+                <option value="NEEDS_HUMAN">{t('admOpsBExt.ms_optNeedsHuman')}</option>
+                <option value="APPROVED">{t('admOpsBExt.ms_optApproved')}</option>
+                <option value="REJECTED">{t('admOpsBExt.ms_optRejected')}</option>
               </select>
 
               <button
                 onClick={loadSubmissions}
                 className="p-2 rounded-xl bg-card border border-border/80 hover:bg-muted text-muted-foreground hover:text-foreground"
-                title="Làm mới"
+                title={t('admOpsBExt.ms_refreshTitle')}
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
               </button>
@@ -1039,7 +1041,7 @@ export const MissionsModule: React.FC = () => {
               className="cg-btn cg-btn--small bg-primary hover:bg-primary-hover text-white flex items-center gap-1.5 self-start sm:self-auto"
             >
               <Zap className="w-3.5 h-3.5" />
-              <span>Duyệt hàng loạt hồ sơ đang chờ (Admin)</span>
+              <span>{t('admOpsBExt.ms_btnBatchApprove')}</span>
             </button>
           </div>
 
@@ -1048,29 +1050,29 @@ export const MissionsModule: React.FC = () => {
             <table className="w-full text-left text-xs">
               <thead className="bg-muted/40 border-b border-border/80 text-muted-foreground font-semibold">
                 <tr>
-                  <th className="p-3.5">Người nộp / Thời gian</th>
-                  <th className="p-3.5">Nhiệm vụ</th>
-                  <th className="p-3.5">Link bài đăng & Ghi chú</th>
-                  <th className="p-3.5">Đề xuất của AI</th>
-                  <th className="p-3.5">Trạng thái / Phần thưởng</th>
-                  <th className="p-3.5 text-right">Thao tác</th>
+                  <th className="p-3.5">{t('admOpsBExt.ms_colSubmitterTime')}</th>
+                  <th className="p-3.5">{t('admOpsBExt.ms_colMission')}</th>
+                  <th className="p-3.5">{t('admOpsBExt.ms_colProofLink')}</th>
+                  <th className="p-3.5">{t('admOpsBExt.ms_colAiRec')}</th>
+                  <th className="p-3.5">{t('admOpsBExt.ms_colStatusReward')}</th>
+                  <th className="p-3.5 text-right">{t('admOpsBExt.ms_colActionShort')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
                 {submissions.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="p-8 text-center text-muted-foreground">
-                      Không có hồ sơ nào trong hàng chờ.
+                      {t('admOpsBExt.ms_emptySubmissions')}
                     </td>
                   </tr>
                 ) : (
                   submissions.map((sub) => (
                     <tr key={sub.id} className="hover:bg-muted/20 transition-colors">
                       <td className="p-3.5 whitespace-nowrap">
-                        <strong className="text-foreground block">{sub.user_name || 'Thành viên'}</strong>
+                        <strong className="text-foreground block">{sub.user_name || t('admOpsBExt.ms_memberFallback')}</strong>
                         <span className="text-[11px] text-muted-foreground block">{sub.user_email}</span>
                         <span className="text-[10px] text-slate-500 font-mono">
-                          {new Date(sub.created_at).toLocaleString('vi-VN')}
+                          {new Date(sub.created_at).toLocaleString(localeTag)}
                         </span>
                       </td>
 
@@ -1079,7 +1081,7 @@ export const MissionsModule: React.FC = () => {
                           {sub.mission_title || sub.mission_id}
                         </span>
                         <span className="text-[10px] text-muted-foreground block">
-                          Nộp lại: {sub.resubmission_count} lần
+                          {t('admOpsBExt.ms_resubmitCount', { count: sub.resubmission_count })}
                         </span>
                       </td>
 
@@ -1095,7 +1097,7 @@ export const MissionsModule: React.FC = () => {
                         </a>
                         {sub.proof_note && (
                           <span className="text-[11px] text-muted-foreground block mt-0.5">
-                            Ghi chú: {sub.proof_note}
+                            {t('admOpsBExt.ms_notePrefix', { note: sub.proof_note })}
                           </span>
                         )}
                       </td>
@@ -1113,10 +1115,10 @@ export const MissionsModule: React.FC = () => {
                               }`}
                             >
                               {sub.ai_recommendation === 'APPROVE'
-                                ? '✓ AI: Nên Duyệt'
+                                ? t('admOpsBExt.ms_aiRecApprove')
                                 : sub.ai_recommendation === 'REJECT'
-                                ? '✗ AI: Nên Từ Chối'
-                                : '⚠ AI: Cần Người Xem'}
+                                ? t('admOpsBExt.ms_aiRecReject')
+                                : t('admOpsBExt.ms_aiRecHuman')}
                             </span>
                             {sub.ai_reason && (
                               <p className="text-[11px] text-slate-300 line-clamp-2 leading-tight">
@@ -1125,7 +1127,7 @@ export const MissionsModule: React.FC = () => {
                             )}
                           </div>
                         ) : (
-                          <span className="text-muted-foreground text-[11px]">Chưa quét</span>
+                          <span className="text-muted-foreground text-[11px]">{t('admOpsBExt.ms_notScanned')}</span>
                         )}
                       </td>
 
@@ -1140,10 +1142,10 @@ export const MissionsModule: React.FC = () => {
                           }`}
                         >
                           {sub.status === 'APPROVED'
-                            ? 'Đã Duyệt'
+                            ? t('admOpsBExt.ms_subApproved')
                             : sub.status === 'REJECTED'
-                            ? 'Bị Từ Chối'
-                            : 'Chờ Duyệt'}
+                            ? t('admOpsBExt.ms_subRejected')
+                            : t('admOpsBExt.ms_subPending')}
                         </span>
                         {sub.reward_delivered && (
                           <span className="text-[11px] text-emerald-400 font-mono font-bold block mt-1">
@@ -1159,21 +1161,21 @@ export const MissionsModule: React.FC = () => {
                               onClick={() => handleApprove(sub.id)}
                               className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 font-bold text-xs transition-colors"
                             >
-                              Duyệt
+                              {t('admOpsBExt.ms_btnApprove')}
                             </button>
                             <button
                               onClick={() => {
                                 setRejectingSubId(sub.id);
-                                setRejectionReason('Link bài đăng không đạt yêu cầu theo quy định của nhiệm vụ.');
+                                setRejectionReason(t('admOpsBExt.ms_defaultRejectReason'));
                               }}
                               className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 font-bold text-xs transition-colors"
                             >
-                              Từ chối
+                              {t('admOpsBExt.ms_btnReject')}
                             </button>
                           </>
                         ) : (
                           <span className="text-[11px] text-muted-foreground">
-                            {sub.reviewed_by ? `Bởi ${sub.reviewed_by}` : 'Đã xử lý'}
+                            {sub.reviewed_by ? t('admOpsBExt.ms_reviewedBy', { actor: sub.reviewed_by }) : t('admOpsBExt.ms_processed')}
                           </span>
                         )}
                       </td>
@@ -1194,7 +1196,7 @@ export const MissionsModule: React.FC = () => {
           {/* Select Mission */}
           <div className="p-4 rounded-2xl bg-card border border-border/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <label className="text-xs font-bold text-foreground">Chọn Nhiệm Vụ Cần Quản Lý Kho Mã:</label>
+              <label className="text-xs font-bold text-foreground">{t('admOpsBExt.ms_poolSelectLabel')}</label>
               <select
                 value={selectedPoolMissionId}
                 onChange={(e) => setSelectedPoolMissionId(e.target.value)}
@@ -1213,15 +1215,15 @@ export const MissionsModule: React.FC = () => {
             {poolStats && (
               <div className="flex items-center gap-3">
                 <div className="text-center px-4 py-2 rounded-xl bg-muted/40 border border-border/60">
-                  <span className="text-[10px] text-muted-foreground block">Tổng mã</span>
+                  <span className="text-[10px] text-muted-foreground block">{t('admOpsBExt.ms_poolTotal')}</span>
                   <strong className="text-sm font-mono text-foreground">{poolStats.total}</strong>
                 </div>
                 <div className="text-center px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-                  <span className="text-[10px] text-emerald-400 block">Khả dụng</span>
+                  <span className="text-[10px] text-emerald-400 block">{t('admOpsBExt.ms_poolAvailable')}</span>
                   <strong className="text-sm font-mono text-emerald-400">{poolStats.available}</strong>
                 </div>
                 <div className="text-center px-4 py-2 rounded-xl bg-muted/40 border border-border/60">
-                  <span className="text-[10px] text-muted-foreground block">Đã trao</span>
+                  <span className="text-[10px] text-muted-foreground block">{t('admOpsBExt.ms_poolClaimed')}</span>
                   <strong className="text-sm font-mono text-foreground">{poolStats.claimed}</strong>
                 </div>
               </div>
@@ -1232,7 +1234,7 @@ export const MissionsModule: React.FC = () => {
           <div className="p-5 rounded-2xl bg-card border border-border/80 space-y-3">
             <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
               <Plus className="w-4 h-4 text-primary" />
-              Nạp Mã Mới Vào Kho (Mỗi dòng 1 mã)
+              {t('admOpsBExt.ms_poolImportHeading')}
             </h3>
             <textarea
               rows={4}
@@ -1246,7 +1248,7 @@ export const MissionsModule: React.FC = () => {
               disabled={isLoading || !rawCodesInput.trim()}
               className="cg-btn cg-btn--primary text-xs font-bold"
             >
-              Nạp Vào Kho
+              {t('admOpsBExt.ms_poolImportBtn')}
             </button>
           </div>
 
@@ -1255,17 +1257,17 @@ export const MissionsModule: React.FC = () => {
             <table className="w-full text-left text-xs">
               <thead className="bg-muted/40 border-b border-border/80 text-muted-foreground font-semibold">
                 <tr>
-                  <th className="p-3.5">Mã Code</th>
-                  <th className="p-3.5">Trạng thái</th>
-                  <th className="p-3.5">Người nhận / Thời gian trao</th>
-                  <th className="p-3.5 text-right">Thao tác</th>
+                  <th className="p-3.5">{t('admOpsBExt.ms_colCode')}</th>
+                  <th className="p-3.5">{t('admOpsBExt.ms_colStatus')}</th>
+                  <th className="p-3.5">{t('admOpsBExt.ms_colClaimedBy')}</th>
+                  <th className="p-3.5 text-right">{t('admOpsBExt.ms_colActionShort')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
                 {poolCodes.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="p-6 text-center text-muted-foreground">
-                      Kho chưa có mã nào. Hãy dán mã vào ô trên để nạp!
+                      {t('admOpsBExt.ms_emptyPool')}
                     </td>
                   </tr>
                 ) : (
@@ -1282,7 +1284,7 @@ export const MissionsModule: React.FC = () => {
                               : 'bg-muted text-muted-foreground'
                           }`}
                         >
-                          {c.status === 'AVAILABLE' ? 'Khả dụng' : 'Đã trao'}
+                          {c.status === 'AVAILABLE' ? t('admOpsBExt.ms_poolAvailable') : t('admOpsBExt.ms_poolClaimed')}
                         </span>
                       </td>
                       <td className="p-3.5 text-muted-foreground">
@@ -1299,14 +1301,14 @@ export const MissionsModule: React.FC = () => {
                         {c.status === 'AVAILABLE' && (
                           <button
                             onClick={async () => {
-                              if (window.confirm('Xóa mã này khỏi kho?')) {
+                              if (window.confirm(t('admOpsBExt.ms_confirmDeletePoolCode'))) {
                                 await missionService.deleteRewardCode(c.id);
                                 loadPoolCodes(selectedPoolMissionId);
                               }
                             }}
                             className="text-rose-400 hover:underline text-[11px]"
                           >
-                            Xóa
+                            {t('admOpsBExt.ms_btnDelete')}
                           </button>
                         )}
                       </td>
@@ -1329,10 +1331,10 @@ export const MissionsModule: React.FC = () => {
             <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 space-y-2 animate-fade-in">
               <div className="flex items-center gap-2 font-bold text-sm">
                 <Key className="w-4 h-4" />
-                <span>Khóa API AI đã được tạo thành công! (Chỉ hiển thị 1 lần duy nhất)</span>
+                <span>{t('admOpsBExt.ms_keyBannerTitle')}</span>
               </div>
               <p className="text-xs text-amber-200/80">
-                Hãy sao chép và lưu trữ mã khóa an toàn để tích hợp vào Pine AI hoặc bot bên ngoài. Hệ thống sẽ không hiển thị lại mã bí mật này.
+                {t('admOpsBExt.ms_keyBannerDesc')}
               </p>
               <div className="flex items-center gap-2 max-w-xl">
                 <input
@@ -1350,7 +1352,7 @@ export const MissionsModule: React.FC = () => {
                   className="cg-btn cg-btn--small bg-amber-500 text-neutral-950 font-bold shrink-0 flex items-center gap-1"
                 >
                   {isCopiedKey ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{isCopiedKey ? 'Đã sao chép' : 'Sao chép'}</span>
+                  <span>{isCopiedKey ? t('admOpsBExt.ms_copied') : t('admOpsBExt.ms_copy')}</span>
                 </button>
               </div>
             </div>
@@ -1361,16 +1363,16 @@ export const MissionsModule: React.FC = () => {
             <div>
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <Key className="w-4 h-4 text-primary" />
-                <span>Cấp Khóa API Quản Trị & Tự Động Hóa Nhiệm Vụ</span>
+                <span>{t('admOpsBExt.ms_keyCardTitle')}</span>
               </h3>
               <p className="text-xs text-muted-foreground leading-relaxed mt-1">
-                Khóa API có thể được cấp <b>Toàn Quyền Quản Lý (FULL)</b> để bot/AI bên ngoài tự động CRUD nhiệm vụ, nạp kho code, duyệt bài nộp, hoặc <b>Chỉ Thẩm Định (REVIEW_ONLY)</b>.
+                {t('admOpsBExt.ms_keyCardDesc')}
               </p>
             </div>
             <form onSubmit={handleCreateAiKey} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 max-w-2xl">
               <input
                 type="text"
-                placeholder="Tên khóa (vd: Pine AI Manager, Script Auto-Reward...)"
+                placeholder={t('admOpsBExt.ms_keyNamePlaceholder')}
                 value={newKeyName}
                 onChange={(e) => setNewKeyName(e.target.value)}
                 className="flex-1 px-3.5 py-2 rounded-xl bg-muted/40 border border-border/80 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
@@ -1380,15 +1382,15 @@ export const MissionsModule: React.FC = () => {
                 onChange={(e) => setNewKeyScope(e.target.value as 'FULL' | 'REVIEW_ONLY')}
                 className="px-3 py-2 rounded-xl bg-muted/60 border border-border/80 text-xs font-semibold text-foreground focus:outline-none cursor-pointer"
               >
-                <option value="FULL">🚀 Toàn Quyền Quản Lý (FULL)</option>
-                <option value="REVIEW_ONLY">🤖 Chỉ Thẩm Định (REVIEW_ONLY)</option>
+                <option value="FULL">{t('admOpsBExt.ms_scopeFullOpt')}</option>
+                <option value="REVIEW_ONLY">{t('admOpsBExt.ms_scopeReviewOpt')}</option>
               </select>
               <button
                 type="submit"
                 disabled={isLoading || !newKeyName.trim()}
                 className="cg-btn cg-btn--primary text-xs font-bold shrink-0 cursor-pointer"
               >
-                Tạo Khóa API
+                {t('admOpsBExt.ms_btnCreateKey')}
               </button>
             </form>
           </div>
@@ -1398,20 +1400,20 @@ export const MissionsModule: React.FC = () => {
             <table className="w-full text-left text-xs">
               <thead className="bg-muted/40 border-b border-border/80 text-muted-foreground font-semibold">
                 <tr>
-                  <th className="p-3.5">Tên khóa</th>
-                  <th className="p-3.5">Tiền tố nhận diện</th>
-                  <th className="p-3.5">Phạm vi quyền</th>
-                  <th className="p-3.5">Trạng thái</th>
-                  <th className="p-3.5">Lần gọi gần nhất</th>
-                  <th className="p-3.5">Ngày tạo</th>
-                  <th className="p-3.5 text-right">Thao tác</th>
+                  <th className="p-3.5">{t('admOpsBExt.ms_colKeyName')}</th>
+                  <th className="p-3.5">{t('admOpsBExt.ms_colKeyPrefix')}</th>
+                  <th className="p-3.5">{t('admOpsBExt.ms_colKeyScope')}</th>
+                  <th className="p-3.5">{t('admOpsBExt.ms_colStatus')}</th>
+                  <th className="p-3.5">{t('admOpsBExt.ms_colKeyLastUsed')}</th>
+                  <th className="p-3.5">{t('admOpsBExt.ms_colKeyCreated')}</th>
+                  <th className="p-3.5 text-right">{t('admOpsBExt.ms_colActionShort')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
                 {aiKeys.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="p-6 text-center text-muted-foreground">
-                      Chưa có khóa API nào. Hãy tạo khóa mới để cấp quyền cho AI!
+                      {t('admOpsBExt.ms_emptyKeys')}
                     </td>
                   </tr>
                 ) : (
@@ -1427,7 +1429,7 @@ export const MissionsModule: React.FC = () => {
                               : 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
                           }`}
                         >
-                          {k.scope === 'REVIEW_ONLY' ? 'Chỉ Thẩm Định' : 'Toàn Quyền (FULL)'}
+                          {k.scope === 'REVIEW_ONLY' ? t('admOpsBExt.ms_scopeReviewBadge') : t('admOpsBExt.ms_scopeFullBadge')}
                         </span>
                       </td>
                       <td className="p-3.5">
@@ -1439,21 +1441,21 @@ export const MissionsModule: React.FC = () => {
                               : 'bg-rose-500/20 text-rose-400'
                           }`}
                         >
-                          {k.is_active === 1 ? 'Đang hoạt động' : 'Đã vô hiệu hóa'}
+                          {k.is_active === 1 ? t('admOpsBExt.ms_keyActive') : t('admOpsBExt.ms_keyDisabled')}
                         </button>
                       </td>
                       <td className="p-3.5 text-muted-foreground">
-                        {k.last_used_at ? new Date(k.last_used_at).toLocaleString('vi-VN') : 'Chưa sử dụng'}
+                        {k.last_used_at ? new Date(k.last_used_at).toLocaleString(localeTag) : t('admOpsBExt.ms_neverUsed')}
                       </td>
                       <td className="p-3.5 text-muted-foreground">
-                        {new Date(k.created_at).toLocaleDateString('vi-VN')}
+                        {new Date(k.created_at).toLocaleDateString(localeTag)}
                       </td>
                       <td className="p-3.5 text-right">
                         <button
                           onClick={() => handleDeleteAiKey(k.id)}
                           className="text-rose-400 hover:underline text-[11px]"
                         >
-                          Xóa
+                          {t('admOpsBExt.ms_btnDelete')}
                         </button>
                       </td>
                     </tr>
@@ -1468,27 +1470,27 @@ export const MissionsModule: React.FC = () => {
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-bold text-purple-300 uppercase tracking-wider flex items-center gap-2">
                 <Zap className="w-3.5 h-3.5 text-purple-400" />
-                <span>Tài Liệu Hướng Dẫn Tích Hợp API Toàn Quyền Cho Nhiệm Vụ</span>
+                <span>{t('admOpsBExt.ms_apiDocTitle')}</span>
               </h4>
               <span className="text-[10px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono">
                 Base URL: /api/missions
               </span>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Mọi request từ bot / hệ thống bên ngoài chỉ cần đính kèm header <code className="bg-black/40 px-1.5 py-0.5 rounded text-purple-300 font-mono">X-Api-Key: &lt;API_KEY&gt;</code> hoặc <code className="bg-black/40 px-1.5 py-0.5 rounded text-purple-300 font-mono">Authorization: Bearer &lt;API_KEY&gt;</code>.
+              {t('admOpsBExt.ms_apiDocDescBefore')} <code className="bg-black/40 px-1.5 py-0.5 rounded text-purple-300 font-mono">X-Api-Key: &lt;API_KEY&gt;</code> {t('admOpsBExt.ms_apiDocOr')} <code className="bg-black/40 px-1.5 py-0.5 rounded text-purple-300 font-mono">Authorization: Bearer &lt;API_KEY&gt;</code>.
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
               <div className="p-3 rounded-xl bg-black/40 border border-slate-800 text-[11px] font-mono space-y-1">
-                <span className="text-emerald-400 font-bold block">1. Lấy danh sách nhiệm vụ (Toàn bộ trạng thái):</span>
+                <span className="text-emerald-400 font-bold block">{t('admOpsBExt.ms_apiDocStep1')}</span>
                 <p className="text-slate-400">GET /api/missions?status=ALL</p>
-                <span className="text-emerald-400 font-bold block pt-1">2. Tạo nhiệm vụ mới:</span>
+                <span className="text-emerald-400 font-bold block pt-1">{t('admOpsBExt.ms_apiDocStep2')}</span>
                 <p className="text-slate-400">POST /api/missions &#123; title, quota, reward_type... &#125;</p>
               </div>
               <div className="p-3 rounded-xl bg-black/40 border border-slate-800 text-[11px] font-mono space-y-1">
-                <span className="text-purple-400 font-bold block">3. Lấy hồ sơ bài nộp & Duyệt thưởng:</span>
+                <span className="text-purple-400 font-bold block">{t('admOpsBExt.ms_apiDocStep3')}</span>
                 <p className="text-slate-400">GET /api/missions/submissions?status=PENDING</p>
                 <p className="text-slate-400">POST /api/missions/submissions &#123; action: "APPROVE", submission_id &#125;</p>
-                <span className="text-purple-400 font-bold block pt-1">4. Nạp mã code vào kho:</span>
+                <span className="text-purple-400 font-bold block pt-1">{t('admOpsBExt.ms_apiDocStep4')}</span>
                 <p className="text-slate-400">POST /api/missions/pools &#123; mission_id, codes: [...] &#125;</p>
               </div>
             </div>
@@ -1498,31 +1500,31 @@ export const MissionsModule: React.FC = () => {
           <div className="space-y-3 pt-4">
             <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
               <FileText className="w-4 h-4 text-primary" />
-              Nhật Ký Kiểm Toán (Audit Logs)
+              {t('admOpsBExt.ms_auditTitle')}
             </h3>
             <div className="overflow-x-auto rounded-2xl border border-border/80 bg-card max-h-96">
               <table className="w-full text-left text-xs">
                 <thead className="bg-muted/40 border-b border-border/80 text-muted-foreground font-semibold sticky top-0">
                   <tr>
-                    <th className="p-3.5">Thời gian</th>
-                    <th className="p-3.5">Nhiệm vụ</th>
-                    <th className="p-3.5">Hành động</th>
-                    <th className="p-3.5">Người thực hiện</th>
-                    <th className="p-3.5">Chi tiết</th>
+                    <th className="p-3.5">{t('admOpsBExt.ms_colAuditTime')}</th>
+                    <th className="p-3.5">{t('admOpsBExt.ms_colMission')}</th>
+                    <th className="p-3.5">{t('admOpsBExt.ms_colAuditAction')}</th>
+                    <th className="p-3.5">{t('admOpsBExt.ms_colAuditActor')}</th>
+                    <th className="p-3.5">{t('admOpsBExt.ms_colAuditDetails')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
                   {auditLogs.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="p-6 text-center text-muted-foreground">
-                        Chưa có lịch sử kiểm toán nào.
+                        {t('admOpsBExt.ms_emptyAudit')}
                       </td>
                     </tr>
                   ) : (
                     auditLogs.map((log) => (
                       <tr key={log.id} className="hover:bg-muted/20">
                         <td className="p-3.5 whitespace-nowrap text-muted-foreground font-mono text-[11px]">
-                          {new Date(log.created_at).toLocaleString('vi-VN')}
+                          {new Date(log.created_at).toLocaleString(localeTag)}
                         </td>
                         <td className="p-3.5 font-semibold text-foreground">{log.mission_title || log.mission_id}</td>
                         <td className="p-3.5">
@@ -1553,7 +1555,7 @@ export const MissionsModule: React.FC = () => {
           >
             <div className="px-6 py-4 border-b border-border/80 flex items-center justify-between bg-muted/30">
               <h3 className="font-bold text-base text-foreground">
-                {editingMission.id ? 'Chỉnh Sửa Nhiệm Vụ' : 'Tạo Nhiệm Vụ Mới'}
+                {editingMission.id ? t('admOpsBExt.ms_modalEditTitle') : t('admOpsBExt.ms_modalCreateTitle')}
               </h3>
               <button
                 onClick={() => setIsMissionModalOpen(false)}
@@ -1566,12 +1568,12 @@ export const MissionsModule: React.FC = () => {
             <form onSubmit={handleSaveMission} className="p-6 overflow-y-auto space-y-4 flex-1 text-xs">
               <div>
                 <label className="block font-semibold text-muted-foreground mb-1">
-                  Tiêu đề nhiệm vụ <span className="text-rose-400">*</span>
+                  {t('admOpsBExt.ms_fieldTitle')} <span className="text-rose-400">*</span>
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="Ví dụ: Đăng bài chia sẻ nhận Code VIP Tiên Nghịch Mobile"
+                  placeholder={t('admOpsBExt.ms_fieldTitlePlaceholder')}
                   value={editingMission.title || ''}
                   onChange={(e) => setEditingMission({ ...editingMission, title: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl bg-muted/40 border border-border/80 text-foreground focus:outline-none"
@@ -1579,10 +1581,10 @@ export const MissionsModule: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-semibold text-muted-foreground mb-1">Mô tả ngắn</label>
+                <label className="block font-semibold text-muted-foreground mb-1">{t('admOpsBExt.ms_fieldDesc')}</label>
                 <textarea
                   rows={2}
-                  placeholder="Mô tả tóm tắt nội dung nhiệm vụ cho người dùng..."
+                  placeholder={t('admOpsBExt.ms_fieldDescPlaceholder')}
                   value={editingMission.description || ''}
                   onChange={(e) => setEditingMission({ ...editingMission, description: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl bg-muted/40 border border-border/80 text-foreground focus:outline-none"
@@ -1591,17 +1593,17 @@ export const MissionsModule: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-muted-foreground mb-1">Tên nhóm / Trang đích</label>
+                  <label className="block font-semibold text-muted-foreground mb-1">{t('admOpsBExt.ms_fieldChannelName')}</label>
                   <input
                     type="text"
-                    placeholder="Ví dụ: Nhóm Tiên Nghịch Mobile VN"
+                    placeholder={t('admOpsBExt.ms_fieldChannelNamePlaceholder')}
                     value={editingMission.target_channel_name || ''}
                     onChange={(e) => setEditingMission({ ...editingMission, target_channel_name: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl bg-muted/40 border border-border/80 text-foreground focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-muted-foreground mb-1">Link nhóm / Trang đích</label>
+                  <label className="block font-semibold text-muted-foreground mb-1">{t('admOpsBExt.ms_fieldChannelUrl')}</label>
                   <input
                     type="url"
                     placeholder="https://facebook.com/groups/..."
@@ -1615,15 +1617,15 @@ export const MissionsModule: React.FC = () => {
               {/* Reward Type & Value */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-muted/30 border border-border/60">
                 <div>
-                  <label className="block font-semibold text-muted-foreground mb-1">Loại phần thưởng</label>
+                  <label className="block font-semibold text-muted-foreground mb-1">{t('admOpsBExt.ms_fieldRewardType')}</label>
                   <select
                     value={editingMission.reward_type || 'CODE'}
                     onChange={(e) => setEditingMission({ ...editingMission, reward_type: e.target.value as any })}
                     className="w-full px-3 py-2 rounded-xl bg-card border border-border/80 text-foreground focus:outline-none font-semibold"
                   >
-                    <option value="CODE">Mã Giftcode (Kho mã riêng)</option>
+                    <option value="CODE">{t('admOpsBExt.ms_optRewardCode')}</option>
                     <option value="WALLET_BALANCE" disabled={!platformWalletEnabled}>
-                      Cộng số dư Ví thành viên{!platformWalletEnabled ? ` (${t('pw.statusOff')})` : ''}
+                      {t('admOpsBExt.ms_optRewardWallet')}{!platformWalletEnabled ? ` (${t('pw.statusOff')})` : ''}
                     </option>
                   </select>
                   {!platformWalletEnabled && (
@@ -1635,7 +1637,7 @@ export const MissionsModule: React.FC = () => {
 
                 {editingMission.reward_type === 'WALLET_BALANCE' ? (
                   <div>
-                    <label className="block font-semibold text-muted-foreground mb-1">Số tiền ví cộng thưởng (VNĐ)</label>
+                    <label className="block font-semibold text-muted-foreground mb-1">{t('admOpsBExt.ms_fieldRewardVnd')}</label>
                     <input
                       type="number"
                       min={1000}
@@ -1647,9 +1649,9 @@ export const MissionsModule: React.FC = () => {
                   </div>
                 ) : (
                   <div>
-                    <label className="block font-semibold text-muted-foreground mb-1">Cơ chế phát thưởng Giftcode</label>
+                    <label className="block font-semibold text-muted-foreground mb-1">{t('admOpsBExt.ms_fieldCodeMechanism')}</label>
                     <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300">
-                      Kho mã quà tặng riêng là nguồn duy nhất phát thưởng cho thành viên khi duyệt bài. Không sử dụng giá trị tiền mặt.
+                      {t('admOpsBExt.ms_codeMechanismNote')}
                     </div>
                   </div>
                 )}
@@ -1658,7 +1660,7 @@ export const MissionsModule: React.FC = () => {
               {/* Lên lịch giờ bắt đầu & kết thúc */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-muted/30 border border-border/60">
                 <div>
-                  <label className="block font-semibold text-muted-foreground mb-1">Giờ bắt đầu (Mở nhiệm vụ)</label>
+                  <label className="block font-semibold text-muted-foreground mb-1">{t('admOpsBExt.ms_fieldStartTime')}</label>
                   <input
                     type="datetime-local"
                     value={editingMission.start_time ? editingMission.start_time.substring(0, 16) : ''}
@@ -1666,12 +1668,12 @@ export const MissionsModule: React.FC = () => {
                     className="w-full px-3 py-2 rounded-xl bg-card border border-border/80 text-foreground focus:outline-none text-xs"
                   />
                   <span className="text-[11px] text-muted-foreground block pt-1">
-                    Để trống để mở ngay lập tức (Mặc định). Chưa tới giờ: chưa mở với người dùng.
+                    {t('admOpsBExt.ms_fieldStartHint')}
                   </span>
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-muted-foreground mb-1">Giờ kết thúc (Đóng nhận bài)</label>
+                  <label className="block font-semibold text-muted-foreground mb-1">{t('admOpsBExt.ms_fieldEndTime')}</label>
                   <input
                     type="datetime-local"
                     value={editingMission.end_time ? editingMission.end_time.substring(0, 16) : ''}
@@ -1679,7 +1681,7 @@ export const MissionsModule: React.FC = () => {
                     className="w-full px-3 py-2 rounded-xl bg-card border border-border/80 text-foreground focus:outline-none text-xs"
                   />
                   <span className="text-[11px] text-muted-foreground block pt-1">
-                    Để trống nếu không giới hạn. Quá giờ: tự đóng với người mới, hồ sơ đang chờ vẫn xử lý được.
+                    {t('admOpsBExt.ms_fieldEndHint')}
                   </span>
                 </div>
               </div>
@@ -1687,7 +1689,7 @@ export const MissionsModule: React.FC = () => {
               {/* Quota & Review Mode */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-semibold text-muted-foreground mb-1">Tổng Quota (Lượt thưởng)</label>
+                  <label className="block font-semibold text-muted-foreground mb-1">{t('admOpsBExt.ms_fieldQuota')}</label>
                   <input
                     type="number"
                     min={1}
@@ -1698,40 +1700,40 @@ export const MissionsModule: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-muted-foreground mb-1">Chế độ duyệt</label>
+                  <label className="block font-semibold text-muted-foreground mb-1">{t('admOpsBExt.ms_fieldReviewMode')}</label>
                   <select
                     value={editingMission.review_mode || 'AI_AUTO'}
                     onChange={(e) => setEditingMission({ ...editingMission, review_mode: e.target.value as any })}
                     className="w-full px-3 py-2 rounded-xl bg-muted/40 border border-border/80 text-foreground focus:outline-none font-semibold"
                   >
-                    <option value="AI_AUTO">AI Tự Duyệt & Phát Thưởng Ngay (Mặc định)</option>
-                    <option value="AI_ASSISTED">AI Hỗ Trợ Đánh Giá</option>
-                    <option value="MANUAL">Quản Trị Duyệt Thủ Công</option>
+                    <option value="AI_AUTO">{t('admOpsBExt.ms_optReviewAiAuto')}</option>
+                    <option value="AI_ASSISTED">{t('admOpsBExt.ms_optReviewAiAssisted')}</option>
+                    <option value="MANUAL">{t('admOpsBExt.ms_optReviewManual')}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-muted-foreground mb-1">Trạng thái</label>
+                  <label className="block font-semibold text-muted-foreground mb-1">{t('admOpsBExt.ms_colStatus')}</label>
                   <select
                     value={editingMission.status || 'ACTIVE'}
                     onChange={(e) => setEditingMission({ ...editingMission, status: e.target.value as any })}
                     className="w-full px-3 py-2 rounded-xl bg-muted/40 border border-border/80 text-foreground focus:outline-none font-semibold"
                   >
-                    <option value="ACTIVE">Đang Mở — Hiện trên web khách (ACTIVE)</option>
-                    <option value="CLOSED">Đã Đóng — Ẩn khỏi web khách (CLOSED)</option>
-                    <option value="PAUSED">Tạm Dừng — Ẩn khỏi web khách (PAUSED)</option>
-                    <option value="ENDED">Đã Kết Thúc (ENDED)</option>
-                    <option value="DRAFT">Bản Nháp (DRAFT)</option>
+                    <option value="ACTIVE">{t('admOpsBExt.ms_optStatusActive')}</option>
+                    <option value="CLOSED">{t('admOpsBExt.ms_optStatusClosed')}</option>
+                    <option value="PAUSED">{t('admOpsBExt.ms_optStatusPaused')}</option>
+                    <option value="ENDED">{t('admOpsBExt.ms_optStatusEnded')}</option>
+                    <option value="DRAFT">{t('admOpsBExt.ms_optStatusDraft')}</option>
                   </select>
                 </div>
               </div>
 
               {/* Content Requirements & AI Prompt Guidelines */}
               <div>
-                <label className="block font-semibold text-muted-foreground mb-1">Yêu cầu nội dung bài đăng</label>
+                <label className="block font-semibold text-muted-foreground mb-1">{t('admOpsBExt.ms_fieldContentReq')}</label>
                 <textarea
                   rows={2}
-                  placeholder="Hashtag, ảnh chụp màn hình, độ dài tối thiểu..."
+                  placeholder={t('admOpsBExt.ms_fieldContentReqPlaceholder')}
                   value={editingMission.content_requirements || ''}
                   onChange={(e) => setEditingMission({ ...editingMission, content_requirements: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl bg-muted/40 border border-border/80 text-foreground focus:outline-none"
@@ -1740,11 +1742,11 @@ export const MissionsModule: React.FC = () => {
 
               <div>
                 <label className="block font-semibold text-muted-foreground mb-1">
-                  Gợi ý cho AI kiểm tra (AI prompt guidelines)
+                  {t('admOpsBExt.ms_fieldAiGuidelines')}
                 </label>
                 <textarea
                   rows={2}
-                  placeholder="Ví dụ: Link bài đăng phải có hashtag #codegameshop và ảnh chụp trang chủ..."
+                  placeholder={t('admOpsBExt.ms_fieldAiGuidelinesPlaceholder')}
                   value={editingMission.ai_prompt_guidelines || ''}
                   onChange={(e) => setEditingMission({ ...editingMission, ai_prompt_guidelines: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl bg-muted/40 border border-border/80 text-foreground focus:outline-none"
@@ -1754,7 +1756,7 @@ export const MissionsModule: React.FC = () => {
               {/* Anti Cheat & Restrictions */}
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-3.5 rounded-2xl bg-muted/30 border border-border/60">
                 <div>
-                  <label className="block font-semibold text-muted-foreground mb-1">Miền link cho phép</label>
+                  <label className="block font-semibold text-muted-foreground mb-1">{t('admOpsBExt.ms_fieldAllowedDomains')}</label>
                   <input
                     type="text"
                     value={editingMission.allowed_domains || 'facebook.com,fb.com,fb.watch'}
@@ -1764,7 +1766,7 @@ export const MissionsModule: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-muted-foreground mb-1">Số lần cho nộp lại</label>
+                  <label className="block font-semibold text-muted-foreground mb-1">{t('admOpsBExt.ms_fieldMaxResub')}</label>
                   <input
                     type="number"
                     min={0}
@@ -1776,7 +1778,7 @@ export const MissionsModule: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-muted-foreground mb-1">Giãn cách nộp lại (giây)</label>
+                  <label className="block font-semibold text-muted-foreground mb-1">{t('admOpsBExt.ms_fieldCooldown')}</label>
                   <input
                     type="number"
                     min={0}
@@ -1787,7 +1789,7 @@ export const MissionsModule: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-muted-foreground mb-1">Tuổi tài khoản (ngày)</label>
+                  <label className="block font-semibold text-muted-foreground mb-1">{t('admOpsBExt.ms_fieldAccountAge')}</label>
                   <input
                     type="number"
                     min={0}
@@ -1804,14 +1806,14 @@ export const MissionsModule: React.FC = () => {
                   onClick={() => setIsMissionModalOpen(false)}
                   className="px-4 py-2 rounded-xl bg-muted text-foreground hover:bg-muted/80 font-bold"
                 >
-                  Hủy
+                  {t('admOpsBExt.ms_btnCancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={isLoading}
                   className="cg-btn cg-btn--primary font-bold"
                 >
-                  {editingMission.id ? 'Lưu Thay Đổi' : 'Tạo Nhiệm Vụ'}
+                  {editingMission.id ? t('admOpsBExt.ms_btnSaveChanges') : t('admOpsBExt.ms_btnCreateSubmit')}
                 </button>
               </div>
             </form>
@@ -1830,19 +1832,19 @@ export const MissionsModule: React.FC = () => {
           >
             <h3 className="font-bold text-base text-foreground flex items-center gap-2">
               <XCircle className="w-5 h-5 text-rose-400" />
-              Lý Do Từ Chối Hồ Sơ
+              {t('admOpsBExt.ms_rejectModalTitle')}
             </h3>
 
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Vui lòng chọn hoặc nhập lý do từ chối rõ ràng để người dùng có thể điều chỉnh và nộp lại:
+              {t('admOpsBExt.ms_rejectModalDesc')}
             </p>
 
             <div className="space-y-1.5">
               {[
-                'Link bài đăng không tồn tại hoặc đặt ở chế độ riêng tư.',
-                'Bài viết chưa có hashtag #codegameshop theo quy định.',
-                'Bài viết không đăng vào đúng nhóm/fanpage được yêu cầu.',
-                'Bài viết đã bị quản trị viên nhóm xóa hoặc ẩn.',
+                t('admOpsBExt.ms_quickReject1'),
+                t('admOpsBExt.ms_quickReject2'),
+                t('admOpsBExt.ms_quickReject3'),
+                t('admOpsBExt.ms_quickReject4'),
               ].map((quickReason, i) => (
                 <button
                   key={i}
@@ -1859,7 +1861,7 @@ export const MissionsModule: React.FC = () => {
               rows={3}
               value={rejectionReason}
               onChange={(e) => setRejectionReason(e.target.value)}
-              placeholder="Nhập lý do chi tiết..."
+              placeholder={t('admOpsBExt.ms_rejectReasonPlaceholder')}
               className="w-full p-3 rounded-xl bg-muted/40 border border-border/80 text-xs text-foreground focus:outline-none"
             />
 
@@ -1869,14 +1871,14 @@ export const MissionsModule: React.FC = () => {
                 onClick={() => setRejectingSubId(null)}
                 className="px-4 py-2 rounded-xl bg-muted text-foreground font-bold text-xs"
               >
-                Hủy
+                {t('admOpsBExt.ms_btnCancel')}
               </button>
               <button
                 type="button"
                 onClick={handleConfirmReject}
                 className="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs shadow-sm"
               >
-                Xác Nhận Từ Chối
+                {t('admOpsBExt.ms_btnConfirmReject')}
               </button>
             </div>
           </div>

@@ -15,6 +15,7 @@ import {
   User,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { useModalEscape } from '../../hooks/useModalEscape';
 import {
   ChatConversationItem,
@@ -739,7 +740,7 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
                         </span>
                         <span className="text-[10px] text-slate-400 shrink-0">
                           {conv.last_message_at
-                            ? new Date(conv.last_message_at).toLocaleDateString(language === 'en' ? 'en-US' : 'vi-VN', {
+                            ? new Date(conv.last_message_at).toLocaleDateString(getStorefrontLocaleTag(language), {
                                 month: '2-digit',
                                 day: '2-digit',
                               })

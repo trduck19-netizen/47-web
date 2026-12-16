@@ -61,6 +61,7 @@ import {
   Ticket,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { getActiveBrandIdentity } from '../../utils/brandRuntime';
 
 export type ApiKeyScope =
@@ -283,9 +284,9 @@ export interface ScopeOption {
 export const ALL_API_SCOPES: ScopeOption[] = [
   {
     id: 'DEAL_HUNTER_MANAGE',
-    name: 'Săn Giá Shopee/TikTok — Quản Trị Công Tắc & Kho Deal (Deal Hunter Manage)',
-    category: 'Sàn TMĐT',
-    description: 'Quản trị 5 công tắc cách thức giảm giá, 4 cổng API đối chiếu (/api/admin/deal-hunter/settings), duyệt/khóa nóng/override từng Shop Con (/sellers), kho Deal & Mã giảm giá toàn sàn (/catalog) và xem sổ đối soát click/đơn (/conversions).',
+    name: 'admApiExt.akScope_DEAL_HUNTER_MANAGE_name',
+    category: 'admApiExt.akCat_marketplace',
+    description: 'admApiExt.akScope_DEAL_HUNTER_MANAGE_desc',
     color: 'orange',
     badgeBg: 'bg-orange-500/10',
     badgeText: 'text-orange-500',
@@ -294,9 +295,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'DEAL_HUNTER_SETTLE',
-    name: 'Săn Giá Shopee/TikTok — Duyệt Giải Ngân Hoàn Ví Core (Deal Hunter Settle — Tier-0)',
-    category: 'Tài Chính',
-    description: 'Quyền Tier-0 duyệt giải ngân đối soát 2 bước (POST /api/admin/deal-hunter/conversions action=approve_settle|reject) cộng Core nguyên tử vào Ví Thành Viên & Ví Seller.',
+    name: 'admApiExt.akScope_DEAL_HUNTER_SETTLE_name',
+    category: 'admApiExt.akCat_finance',
+    description: 'admApiExt.akScope_DEAL_HUNTER_SETTLE_desc',
     color: 'rose',
     badgeBg: 'bg-rose-500/10',
     badgeText: 'text-rose-500',
@@ -305,9 +306,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'DIGITAL_FEATURES_READ',
-    name: 'Tính Năng Hàng Số — Chỉ Đọc (Digital Features Read)',
-    category: 'Sàn TMĐT',
-    description: 'Đọc trạng thái 7 cờ tính năng hàng số (/api/admin/digital-features), danh mục so sánh chuẩn hóa (/catalog-items), liên kết chào giá (/offer-links) và nhật ký audit cấu hình (/audit).',
+    name: 'admApiExt.akScope_DIGITAL_FEATURES_READ_name',
+    category: 'admApiExt.akCat_marketplace',
+    description: 'admApiExt.akScope_DIGITAL_FEATURES_READ_desc',
     color: 'sky',
     badgeBg: 'bg-sky-500/10',
     badgeText: 'text-sky-500',
@@ -316,9 +317,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'DIGITAL_FEATURES_MANAGE',
-    name: 'Tính Năng Hàng Số — Quản Trị & Công Tắc (Digital Features Manage)',
-    category: 'Sàn TMĐT',
-    description: 'Bật/tắt 7 công tắc tính năng hàng số có kiểm soát phiên bản (PATCH /api/admin/digital-features/:key), tạo/cập nhật danh mục so sánh chuẩn hóa và duyệt/từ chối liên kết chào giá giữa các shop.',
+    name: 'admApiExt.akScope_DIGITAL_FEATURES_MANAGE_name',
+    category: 'admApiExt.akCat_marketplace',
+    description: 'admApiExt.akScope_DIGITAL_FEATURES_MANAGE_desc',
     color: 'violet',
     badgeBg: 'bg-violet-500/10',
     badgeText: 'text-violet-500',
@@ -327,9 +328,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'SPONSORED_SLOTS_MANAGE',
-    name: 'Slot Tài Trợ & Đấu Giá Vị Trí Nổi Bật (Sponsored Slots & Auctions)',
-    category: 'Sàn TMĐT',
-    description: 'Quản trị cấu hình 3 khu vực quảng cáo (/api/admin/sponsored/overview, /config, /zones/:id), duyệt/từ chối/AI thẩm định chiến dịch (/campaigns/:id/review, /ai-review), chốt phiên đấu giá (/auctions/settle), tặng Slot 0đ (/grant-free), Allowlist tên miền ngoài & Voucher Quảng Cáo.',
+    name: 'admApiExt.akScope_SPONSORED_SLOTS_MANAGE_name',
+    category: 'admApiExt.akCat_marketplace',
+    description: 'admApiExt.akScope_SPONSORED_SLOTS_MANAGE_desc',
     color: 'orange',
     badgeBg: 'bg-orange-500/10',
     badgeText: 'text-orange-500',
@@ -338,9 +339,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'PEER_MARKET_MANAGE',
-    name: 'Mua Bán Trực Tiếp 0 ₫ (Cấu Hình Thí Điểm & Theo Dõi Phễu)',
-    category: 'Sàn TMĐT',
-    description: 'Quản lý cờ thí điểm (/api/admin/peer-market/config), danh sách người bán thí điểm (/pilot-sellers) và số liệu phễu Mua bán trực tiếp 0 ₫ phí sàn (tách biệt hoàn toàn khỏi doanh thu đơn shop/Core).',
+    name: 'admApiExt.akScope_PEER_MARKET_MANAGE_name',
+    category: 'admApiExt.akCat_marketplace',
+    description: 'admApiExt.akScope_PEER_MARKET_MANAGE_desc',
     color: 'emerald',
     badgeBg: 'bg-emerald-500/10',
     badgeText: 'text-emerald-500',
@@ -349,9 +350,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'PEER_MARKET_DISPUTES_MANAGE',
-    name: 'Xử Lý Sự Cố Mua Bán Trực Tiếp 0 ₫ (Peer Trade Reports)',
-    category: 'Sàn TMĐT',
-    description: 'Xem danh sách báo cáo sự cố (/api/admin/peer-market/reports) và ghi kết quả xử lý có kiểm toán (/api/admin/peer-market/reports/:id/resolve) kèm giữ/mở lại tin đăng.',
+    name: 'admApiExt.akScope_PEER_MARKET_DISPUTES_MANAGE_name',
+    category: 'admApiExt.akCat_marketplace',
+    description: 'admApiExt.akScope_PEER_MARKET_DISPUTES_MANAGE_desc',
     color: 'rose',
     badgeBg: 'bg-rose-500/10',
     badgeText: 'text-rose-500',
@@ -360,9 +361,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'SCAM_RISK_MANAGE',
-    name: 'Cảnh Báo Lừa Đảo (Chấm Điểm Rủi Ro, Queues & Import CSV)',
-    category: 'Sàn TMĐT',
-    description: 'Quản lý cấu hình ngưỡng rủi ro lừa đảo (/api/admin/scam-risk/config), import CSV hàng loạt (/import-csv), tra cứu định danh băm (/lookup), duyệt queue (/queue), chạy backfill (/backfill), đồng bộ Cloudflare Queue (/sync-queue), và xem nhật ký (/logs).',
+    name: 'admApiExt.akScope_SCAM_RISK_MANAGE_name',
+    category: 'admApiExt.akCat_marketplace',
+    description: 'admApiExt.akScope_SCAM_RISK_MANAGE_desc',
     color: 'amber',
     badgeBg: 'bg-amber-500/10',
     badgeText: 'text-amber-500',
@@ -371,9 +372,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'AI_AUTOMATION_MANAGE',
-    name: 'AI Tự Động Hóa (CSKH 24/7 & Tự Duyệt Sản Phẩm Gemini)',
-    category: 'Sàn TMĐT',
-    description: 'Cấu hình AI CSKH 24/7, gọi AI soạn nháp trả lời (/api/admin/messages/:id/ai-draft), chạy AI tự duyệt sản phẩm (/api/admin/seller-products/:id/ai-review, /ai-scan-pending), và xem nhật ký quyết định (/api/admin/ai/*).',
+    name: 'admApiExt.akScope_AI_AUTOMATION_MANAGE_name',
+    category: 'admApiExt.akCat_marketplace',
+    description: 'admApiExt.akScope_AI_AUTOMATION_MANAGE_desc',
     color: 'violet',
     badgeBg: 'bg-violet-500/10',
     badgeText: 'text-violet-500',
@@ -382,9 +383,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'MESSAGES_OVERSIGHT',
-    name: 'Giám Sát Tin Nhắn Toàn Sàn (Chủ Web Oversight)',
-    category: 'Sàn TMĐT',
-    description: 'Quyền Chủ Web (Super Admin): Bật/tắt chế độ Giám Sát Toàn Sàn (mặc định tắt), xem mọi hội thoại Khách ↔ Shop, Mở khóa phòng và Ẩn tin vi phạm (/api/admin/messages/oversight-setting).',
+    name: 'admApiExt.akScope_MESSAGES_OVERSIGHT_name',
+    category: 'admApiExt.akCat_marketplace',
+    description: 'admApiExt.akScope_MESSAGES_OVERSIGHT_desc',
     color: 'rose',
     badgeBg: 'bg-rose-500/10',
     badgeText: 'text-rose-500',
@@ -393,9 +394,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'MESSAGES_MANAGE',
-    name: 'Trung Tâm Nhắn Tin Sàn (Platform Messaging API)',
-    category: 'Sàn TMĐT',
-    description: 'Quản lý hộp thư hỗ trợ Khách ↔ Admin, Gian hàng ↔ Admin, đối soát tranh chấp và khóa phòng chat vi phạm (/api/admin/messages/*).',
+    name: 'admApiExt.akScope_MESSAGES_MANAGE_name',
+    category: 'admApiExt.akCat_marketplace',
+    description: 'admApiExt.akScope_MESSAGES_MANAGE_desc',
     color: 'blue',
     badgeBg: 'bg-blue-500/10',
     badgeText: 'text-blue-500',
@@ -404,9 +405,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'SELLER_GATEWAYS_MANAGE',
-    name: 'Cổng Thanh Toán Gian Hàng (SePay & MoMo Business API)',
-    category: 'Sàn TMĐT',
-    description: 'Quản trị thống nhất các cổng thanh toán trực tiếp từng Shop (/api/admin/seller-sepay/*, /api/admin/seller-momo/*): bật/tắt toàn sàn, cấu hình % phí MoMo ước tính, khóa/mở khóa cổng shop vi phạm và đối soát IPN.',
+    name: 'admApiExt.akScope_SELLER_GATEWAYS_MANAGE_name',
+    category: 'admApiExt.akCat_marketplace',
+    description: 'admApiExt.akScope_SELLER_GATEWAYS_MANAGE_desc',
     color: 'fuchsia',
     badgeBg: 'bg-fuchsia-500/10',
     badgeText: 'text-fuchsia-500',
@@ -415,9 +416,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'SELLER_SEPAY_MANAGE',
-    name: 'Cổng SePay Riêng Gian Hàng (Seller Direct SePay API)',
-    category: 'Sàn TMĐT',
-    description: 'Quản trị cổng SePay & Thu tiền theo ngày toàn sàn: giám sát đối soát DIRECT_SEPAY, cấu hình % phí/trần công nợ, khóa shop vi phạm, xem thuê bao & nhật ký cảnh báo cắt dịch vụ (/api/admin/seller-sepay/*, /api/admin/seller-sepay/billing*).',
+    name: 'admApiExt.akScope_SELLER_SEPAY_MANAGE_name',
+    category: 'admApiExt.akCat_marketplace',
+    description: 'admApiExt.akScope_SELLER_SEPAY_MANAGE_desc',
     color: 'emerald',
     badgeBg: 'bg-emerald-500/10',
     badgeText: 'text-emerald-500',
@@ -426,9 +427,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'SELLER_TELEGRAM_BOT_MANAGE',
-    name: 'Gian Hàng Bot Telegram Seller (Seller Telegram Bots Governance API)',
-    category: 'Sàn TMĐT',
-    description: 'Quản trị toàn quyền hệ thống Bot Telegram của các Gian hàng (/api/admin/seller-telegram-bots/*): bật/tắt toàn cục, bật/tắt chế độ duyệt thủ công, phê duyệt/từ chối bot mới, bật/tắt hoặc khóa nóng (admin_locked + deleteWebhook) và kiểm tra getWebhookInfo.',
+    name: 'admApiExt.akScope_SELLER_TELEGRAM_BOT_MANAGE_name',
+    category: 'admApiExt.akCat_marketplace',
+    description: 'admApiExt.akScope_SELLER_TELEGRAM_BOT_MANAGE_desc',
     color: 'sky',
     badgeBg: 'bg-sky-500/10',
     badgeText: 'text-sky-500',
@@ -437,9 +438,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'AUTOMATION_CENTER_FULL',
-    name: 'Trung Tâm Tự Động Hóa (Automation Center API)',
-    category: 'Hệ Thống',
-    description: 'Toàn quyền kiểm tra trạng thái sức khỏe, test kết nối trực tiếp và cấu hình 6 kênh tích hợp qua /api/admin/automation/*.',
+    name: 'admApiExt.akScope_AUTOMATION_CENTER_FULL_name',
+    category: 'admApiExt.akCat_system',
+    description: 'admApiExt.akScope_AUTOMATION_CENTER_FULL_desc',
     color: 'purple',
     badgeBg: 'bg-purple-500/10',
     badgeText: 'text-purple-500',
@@ -448,9 +449,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'SUPPLIER_CONNECTORS_FULL',
-    name: 'Nguồn Hàng API Ngoài & Sổ Công Nợ (External Supplier Connector API)',
-    category: 'Hệ Thống',
-    description: 'Toàn quyền cấu hình nhà cung cấp API ngoài, đồng bộ danh mục chống lỗ, quản lý hạn mức công nợ & quyết toán (/api/admin/suppliers/*).',
+    name: 'admApiExt.akScope_SUPPLIER_CONNECTORS_FULL_name',
+    category: 'admApiExt.akCat_system',
+    description: 'admApiExt.akScope_SUPPLIER_CONNECTORS_FULL_desc',
     color: 'indigo',
     badgeBg: 'bg-indigo-500/10',
     badgeText: 'text-indigo-500',
@@ -459,9 +460,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'SUPPLIER_FULFILLMENT_MANAGE',
-    name: 'Webhook Thông Báo NCC & Đối Soát (Supplier Fulfillment Webhook API)',
-    category: 'Kết Nối',
-    description: 'Quản lý webhook ký HMAC-SHA256 thông báo bán hàng, gửi ping test, xem nhật ký và retry gửi lại (/api/admin/suppliers/webhooks/*).',
+    name: 'admApiExt.akScope_SUPPLIER_FULFILLMENT_MANAGE_name',
+    category: 'admApiExt.akCat_integrations',
+    description: 'admApiExt.akScope_SUPPLIER_FULFILLMENT_MANAGE_desc',
     color: 'teal',
     badgeBg: 'bg-teal-500/10',
     badgeText: 'text-teal-500',
@@ -470,9 +471,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'INTERSHOP_AFFILIATE_MANAGE',
-    name: 'Liên Kết Gian Hàng Nội Bộ (Inter-Shop Affiliate API)',
-    category: 'Hệ Thống',
-    description: 'Quản lý toàn sàn các cặp liên kết gian hàng (duyệt PENDING_ADMIN, tạo cặp, tạm khóa/thu hồi) và sản phẩm bán lại liên shop (/api/admin/affiliate/*).',
+    name: 'admApiExt.akScope_INTERSHOP_AFFILIATE_MANAGE_name',
+    category: 'admApiExt.akCat_system',
+    description: 'admApiExt.akScope_INTERSHOP_AFFILIATE_MANAGE_desc',
     color: 'indigo',
     badgeBg: 'bg-indigo-500/10',
     badgeText: 'text-indigo-500',
@@ -481,9 +482,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'TELEGRAM_NOTIFY',
-    name: 'Đăng Thông Báo Telegram (Telegram Notify & Followers API)',
-    category: 'Kết Nối',
-    description: 'Đăng bài viết/giftcode lên Nhóm qua /api/telegram/notify, báo mã mới riêng cho người theo dõi game qua /api/telegram/notify-followers và xả hàng chờ tin tổng hợp qua /api/telegram/send-pending-digest.',
+    name: 'admApiExt.akScope_TELEGRAM_NOTIFY_name',
+    category: 'admApiExt.akCat_integrations',
+    description: 'admApiExt.akScope_TELEGRAM_NOTIFY_desc',
     color: 'blue',
     badgeBg: 'bg-blue-500/10',
     badgeText: 'text-blue-500',
@@ -492,9 +493,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'TELEGRAM_FULL',
-    name: 'Toàn Quyền Telegram (Telegram Full & Management API)',
-    category: 'Kết Nối',
-    description: 'Toàn quyền điều hành và quản lý nhóm Telegram qua POST /api/telegram/manage (trạng thái nhóm, admin, tin nhắn webhook, xóa/ghim tin, quản lý thành viên, đổi tên/mô tả, link mời) và đăng bài qua /api/telegram/notify.',
+    name: 'admApiExt.akScope_TELEGRAM_FULL_name',
+    category: 'admApiExt.akCat_integrations',
+    description: 'admApiExt.akScope_TELEGRAM_FULL_desc',
     color: 'cyan',
     badgeBg: 'bg-cyan-500/10',
     badgeText: 'text-cyan-500',
@@ -503,9 +504,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'NEWS_FULL',
-    name: 'Quản Lý Tin Tức & Sự Kiện (News & Events API)',
-    category: 'Nội Dung',
-    description: 'Thêm mới, chỉnh sửa, xóa bài viết tin tức và toàn quyền đăng, sửa link nguồn, duyệt hàng chờ sự kiện game (/api/events).',
+    name: 'admApiExt.akScope_NEWS_FULL_name',
+    category: 'admApiExt.akCat_content',
+    description: 'admApiExt.akScope_NEWS_FULL_desc',
     color: 'emerald',
     badgeBg: 'bg-emerald-500/10',
     badgeText: 'text-emerald-500',
@@ -514,9 +515,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'EVENTS_FULL',
-    name: 'Quản Lý Sự Kiện Game (Game Events API)',
-    category: 'Nội Dung',
-    description: 'Toàn quyền đăng, sửa link nguồn, cập nhật cách tham gia, duyệt và xóa sự kiện (/api/events). Dùng chung hoặc kế thừa từ NEWS_FULL.',
+    name: 'admApiExt.akScope_EVENTS_FULL_name',
+    category: 'admApiExt.akCat_content',
+    description: 'admApiExt.akScope_EVENTS_FULL_desc',
     color: 'amber',
     badgeBg: 'bg-amber-500/10',
     badgeText: 'text-amber-500',
@@ -525,9 +526,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'GAME_ICONS_FULL',
-    name: 'Pipeline Logo & Icon Game (Game Icons API)',
-    category: 'Dữ Liệu',
-    description: 'Tải file logo thật, tự động đối chiếu Store (CH Play / App Store), xác minh cờ icon_verified và cập nhật bản ghi game (/api/games/upload-icon). Kế thừa từ NEWS_FULL, EVENTS_FULL, GAMES_FULL.',
+    name: 'admApiExt.akScope_GAME_ICONS_FULL_name',
+    category: 'admApiExt.akCat_data',
+    description: 'admApiExt.akScope_GAME_ICONS_FULL_desc',
     color: 'sky',
     badgeBg: 'bg-sky-500/10',
     badgeText: 'text-sky-500',
@@ -536,9 +537,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'MISSIONS_FULL',
-    name: 'Quản Lý Nhiệm Vụ (Missions API)',
-    category: 'Vận Hành',
-    description: 'Tạo chiến dịch, chỉnh sửa, xóa, nạp kho code thưởng, duyệt và từ chối bài nộp của người dùng.',
+    name: 'admApiExt.akScope_MISSIONS_FULL_name',
+    category: 'admApiExt.akCat_operations',
+    description: 'admApiExt.akScope_MISSIONS_FULL_desc',
     color: 'indigo',
     badgeBg: 'bg-indigo-500/10',
     badgeText: 'text-indigo-500',
@@ -547,9 +548,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'MISSIONS_REVIEW',
-    name: 'Thẩm Định Nhiệm Vụ AI (Pine AI Reviewer)',
-    category: 'Tự Động Hóa AI',
-    description: 'Tra cứu danh sách hồ sơ PENDING, gửi kết quả phê duyệt và trả thưởng tự động tức thì.',
+    name: 'admApiExt.akScope_MISSIONS_REVIEW_name',
+    category: 'admApiExt.akCat_aiAutomation',
+    description: 'admApiExt.akScope_MISSIONS_REVIEW_desc',
     color: 'amber',
     badgeBg: 'bg-amber-500/10',
     badgeText: 'text-amber-500',
@@ -558,9 +559,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'GAMES_FULL',
-    name: 'Kho Giftcode & Tựa Game (Games & Codes API)',
-    category: 'Dữ Liệu',
-    description: 'Tra cứu, bổ sung giftcode mới, chỉnh sửa thông tin game live (update_game), xóa lẻ mã (delete_codes), đặt icon live (update_icon_live) và đồng bộ danh mục game toàn sàn.',
+    name: 'admApiExt.akScope_GAMES_FULL_name',
+    category: 'admApiExt.akCat_data',
+    description: 'admApiExt.akScope_GAMES_FULL_desc',
     color: 'teal',
     badgeBg: 'bg-teal-500/10',
     badgeText: 'text-teal-500',
@@ -569,9 +570,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'GAMES_MANAGE',
-    name: 'Quản Trị Bản Ghi Game (Games Management API)',
-    category: 'Dữ Liệu',
-    description: 'Toàn quyền tra cứu chi tiết game (get_game), danh sách quản trị (list_games), cập nhật thông tin game live (update_game), xóa lẻ từng mã (delete_codes), đặt icon live (update_icon_live), ẩn/hiện và quản lý giấy phép.',
+    name: 'admApiExt.akScope_GAMES_MANAGE_name',
+    category: 'admApiExt.akCat_data',
+    description: 'admApiExt.akScope_GAMES_MANAGE_desc',
     color: 'emerald',
     badgeBg: 'bg-emerald-500/10',
     badgeText: 'text-emerald-500',
@@ -580,9 +581,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'GIVEAWAYS_FULL',
-    name: 'Sự Kiện Giật Code (Giveaways API)',
-    category: 'Vận Hành',
-    description: 'Cài đặt chiến dịch giật code, nạp mã kho, điều chỉnh thông số mô phỏng hiển thị.',
+    name: 'admApiExt.akScope_GIVEAWAYS_FULL_name',
+    category: 'admApiExt.akCat_operations',
+    description: 'admApiExt.akScope_GIVEAWAYS_FULL_desc',
     color: 'purple',
     badgeBg: 'bg-purple-500/10',
     badgeText: 'text-purple-500',
@@ -591,9 +592,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'EVENT_SCHEDULER_FULL',
-    name: 'Lịch Sự Kiện & Đếm Ngược (Event Scheduler API)',
-    category: 'Vận Hành',
-    description: 'Toàn quyền tạo lịch đếm ngược tự động, lên lịch phát code/flash sale, bật tắt trạng thái và ghim banner.',
+    name: 'admApiExt.akScope_EVENT_SCHEDULER_FULL_name',
+    category: 'admApiExt.akCat_operations',
+    description: 'admApiExt.akScope_EVENT_SCHEDULER_FULL_desc',
     color: 'amber',
     badgeBg: 'bg-amber-500/10',
     badgeText: 'text-amber-500',
@@ -602,9 +603,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'STORE_FULL',
-    name: 'Kho Code Bán & Gói Sản Phẩm (Store & Paid Codes API)',
-    category: 'Thương Mại & Kho',
-    description: 'Toàn quyền quản trị gói sản phẩm bán, kho mã code bán, tiện ích và đơn hàng kho sàn (/api/store/manage, /api/admin/store/*, /api/admin/utilities/*). Tách biệt an toàn khỏi Thành viên và Ví tiền.',
+    name: 'admApiExt.akScope_STORE_FULL_name',
+    category: 'admApiExt.akCat_commerceInventory',
+    description: 'admApiExt.akScope_STORE_FULL_desc',
     color: 'purple',
     badgeBg: 'bg-purple-500/10',
     badgeText: 'text-purple-400',
@@ -613,9 +614,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'MARKETPLACE_MANAGE',
-    name: 'Quản Lý Sàn TMĐT & Gian Hàng (Marketplace & Sellers API)',
-    category: 'Thương Mại & Kho',
-    description: 'Toàn quyền duyệt hồ sơ mở gian hàng (TRIAL, REJECT, REQUEST_INFO, SUSPEND), duyệt sản phẩm người bán mở bán, cấu hình hạn mức thử việc và giám sát chất lượng kho mã sàn TMĐT.',
+    name: 'admApiExt.akScope_MARKETPLACE_MANAGE_name',
+    category: 'admApiExt.akCat_commerceInventory',
+    description: 'admApiExt.akScope_MARKETPLACE_MANAGE_desc',
     color: 'amber',
     badgeBg: 'bg-amber-500/10',
     badgeText: 'text-amber-400',
@@ -624,9 +625,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'TRUST_MANAGE',
-    name: 'Quản Trị Điểm Uy Tín 2 Chiều (Two-Way Trust & Reputation API)',
-    category: 'Thương Mại & Kho',
-    description: 'Quyền đặc biệt xem nhật ký và điều chỉnh thủ công Điểm Uy Tín Gian Hàng & Người Mua (POST /api/admin/trust/adjust). Mặc định chỉ cấp cho Super Admin hoặc Khóa API được ủy quyền rõ ràng.',
+    name: 'admApiExt.akScope_TRUST_MANAGE_name',
+    category: 'admApiExt.akCat_commerceInventory',
+    description: 'admApiExt.akScope_TRUST_MANAGE_desc',
     color: 'emerald',
     badgeBg: 'bg-emerald-500/10',
     badgeText: 'text-emerald-400',
@@ -635,9 +636,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'MARKETPLACE_FINANCE_MANAGE',
-    name: 'Tài Chính & Đối Soát Sàn TMĐT (Marketplace Finance & Reconciliation API)',
-    category: 'Thương Mại & Kho',
-    description: 'Toàn quyền quản trị tài chính sàn TMĐT: Giám sát sổ cái 3 ngăn, đối soát 3 nguồn (sổ đơn - SePay - sổ cái), giải ngân đơn hết giữ, duyệt và xác nhận chi trả rút tiền, xử lý ngoại lệ webhook.',
+    name: 'admApiExt.akScope_MARKETPLACE_FINANCE_MANAGE_name',
+    category: 'admApiExt.akCat_commerceInventory',
+    description: 'admApiExt.akScope_MARKETPLACE_FINANCE_MANAGE_desc',
     color: 'emerald',
     badgeBg: 'bg-emerald-500/10',
     badgeText: 'text-emerald-400',
@@ -646,9 +647,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'MARKETPLACE_RATINGS_MANAGE',
-    name: 'Kiểm Duyệt Đánh Giá Sàn (Marketplace Ratings Moderation API)',
-    category: 'Thương Mại & Kho',
-    description: 'Toàn quyền tra cứu danh sách đánh giá gian hàng, phê duyệt (APPROVED) hiển thị công khai hoặc từ chối (REJECTED) kèm lý do qua /api/admin/seller-ratings.',
+    name: 'admApiExt.akScope_MARKETPLACE_RATINGS_MANAGE_name',
+    category: 'admApiExt.akCat_commerceInventory',
+    description: 'admApiExt.akScope_MARKETPLACE_RATINGS_MANAGE_desc',
     color: 'yellow',
     badgeBg: 'bg-yellow-500/10',
     badgeText: 'text-yellow-400',
@@ -657,9 +658,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'MARKETPLACE_DISPUTES_MANAGE',
-    name: 'Xử Lý Khiếu Nại Sàn (Marketplace Disputes Resolution API)',
-    category: 'Thương Mại & Kho',
-    description: 'Toàn quyền điều hành khiếu nại sàn TMĐT: Xem chi tiết tranh chấp, giám sát cờ lạm dụng, và ra quyết định xử lý (Hoàn tiền REFUND, Đổi mã REPLACE, Từ chối REJECT) qua /api/admin/seller-disputes.',
+    name: 'admApiExt.akScope_MARKETPLACE_DISPUTES_MANAGE_name',
+    category: 'admApiExt.akCat_commerceInventory',
+    description: 'admApiExt.akScope_MARKETPLACE_DISPUTES_MANAGE_desc',
     color: 'red',
     badgeBg: 'bg-red-500/10',
     badgeText: 'text-red-400',
@@ -668,9 +669,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'FIRST_PURCHASE_MANAGE',
-    name: 'Ưu Đãi Mua Lần Đầu (First Purchase Offer API)',
-    category: 'Thương Mại & Kho',
-    description: 'Quản trị chiến dịch ưu đãi mua lần đầu (bật/tắt, giá ưu đãi, trần giá gốc, danh sách gói loại trừ, yêu cầu xác minh email), xem lượt đã dùng và đặt lại quyền ưu đãi cho thành viên qua /api/admin/first-purchase.',
+    name: 'admApiExt.akScope_FIRST_PURCHASE_MANAGE_name',
+    category: 'admApiExt.akCat_commerceInventory',
+    description: 'admApiExt.akScope_FIRST_PURCHASE_MANAGE_desc',
     color: 'rose',
     badgeBg: 'bg-rose-500/10',
     badgeText: 'text-rose-400',
@@ -679,9 +680,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'ESCALATING_MANAGE',
-    name: 'Quản Lý Nâng Giá (Escalating Price API)',
-    category: 'Thương Mại & Kho',
-    description: 'Tra cứu danh sách gói đang bật Nâng Giá (/api/admin/escalating/packages), xem lịch sử mua hàng theo thang giá (/api/admin/escalating/history), và đặt lại thang giá về mốc ban đầu (/api/admin/escalating/reset).',
+    name: 'admApiExt.akScope_ESCALATING_MANAGE_name',
+    category: 'admApiExt.akCat_commerceInventory',
+    description: 'admApiExt.akScope_ESCALATING_MANAGE_desc',
     color: 'amber',
     badgeBg: 'bg-amber-500/10',
     badgeText: 'text-amber-400',
@@ -690,9 +691,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'MEMBERS_FULL',
-    name: 'Quản Lý Thành Viên (Members API)',
-    category: 'Hệ Thống',
-    description: 'Tra cứu thông tin tài khoản, xem danh sách thành viên, cập nhật thông tin cơ bản và khóa/mở tài khoản (/api/admin/members/*). Điều chỉnh số dư thủ công tách riêng sang WALLET_ADJUST_MANAGE.',
+    name: 'admApiExt.akScope_MEMBERS_FULL_name',
+    category: 'admApiExt.akCat_system',
+    description: 'admApiExt.akScope_MEMBERS_FULL_desc',
     color: 'blue',
     badgeBg: 'bg-blue-500/10',
     badgeText: 'text-blue-500',
@@ -701,9 +702,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'WALLET_MANAGE',
-    name: 'Quản Lý Ví & Giao Dịch (Wallets & Balance API)',
-    category: 'Tài Chính & Ví',
-    description: 'Toàn quyền tra cứu lịch sử giao dịch ví toàn sàn (/api/admin/wallets/transactions), xem chi tiết số dư thành viên (/api/admin/wallets/:memberId) và duyệt nạp tiền thủ công.',
+    name: 'admApiExt.akScope_WALLET_MANAGE_name',
+    category: 'admApiExt.akCat_financeWallet',
+    description: 'admApiExt.akScope_WALLET_MANAGE_desc',
     color: 'emerald',
     badgeBg: 'bg-emerald-500/10',
     badgeText: 'text-emerald-400',
@@ -712,10 +713,10 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'ORDERS_FULL',
-    name: 'Quản Lý Đơn Hàng Hợp Nhất & Hoàn Tiền (Unified Orders & Refunds API)',
-    category: 'Thương Mại & Kho',
+    name: 'admApiExt.akScope_ORDERS_FULL_name',
+    category: 'admApiExt.akCat_commerceInventory',
     description:
-      'Tra cứu phân trang SQL toàn bộ đơn hàng nền tảng & gian hàng (/api/admin/orders?source=ALL|PLATFORM|MARKETPLACE&status=...&paymentMethod=...&paymentGroup=VIETQR|WALLET&orderType=PHYSICAL|DIGITAL&page=1&limit=25), xem chi tiết kèm mã kho (/api/admin/orders/:id) và hoàn tiền (/api/admin/orders/:id/refund).',
+      'admApiExt.akScope_ORDERS_FULL_desc',
     color: 'amber',
     badgeBg: 'bg-amber-500/10',
     badgeText: 'text-amber-400',
@@ -724,9 +725,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'SEPAY_FULL',
-    name: 'Liên Kết SePay & Đối Soát (SePay Transactions & Config API)',
-    category: 'Tài Chính & Ví',
-    description: 'Xem lịch sử biến động số dư SePay D1 (/api/admin/sepay/transactions) và đọc/ghi cấu hình kết nối tài khoản ngân hàng SePay (/api/admin/sepay/config).',
+    name: 'admApiExt.akScope_SEPAY_FULL_name',
+    category: 'admApiExt.akCat_financeWallet',
+    description: 'admApiExt.akScope_SEPAY_FULL_desc',
     color: 'teal',
     badgeBg: 'bg-teal-500/10',
     badgeText: 'text-teal-400',
@@ -735,9 +736,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'FREE_CODES_FULL',
-    name: 'Quản Lý Code Miễn Phí (Free Giftcodes API)',
-    category: 'Dữ Liệu',
-    description: 'Toàn quyền tra cứu danh sách (/api/admin/free-codes), thêm mới, cập nhật và xóa mã giftcode miễn phí (kèm xóa hàng loạt).',
+    name: 'admApiExt.akScope_FREE_CODES_FULL_name',
+    category: 'admApiExt.akCat_data',
+    description: 'admApiExt.akScope_FREE_CODES_FULL_desc',
     color: 'indigo',
     badgeBg: 'bg-indigo-500/10',
     badgeText: 'text-indigo-400',
@@ -746,9 +747,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'SUBMISSIONS_FULL',
-    name: 'Duyệt Giftcode Khách & Báo Lỗi / Đánh Giá (Submissions & Moderation API)',
-    category: 'Vận Hành',
-    description: 'Xem và duyệt giftcode khách đóng góp (/api/admin/submissions), quản lý báo mã lỗi một chạm (/api/admin/code-reports) và duyệt/từ chối bình luận, đánh giá game (/api/admin/comments).',
+    name: 'admApiExt.akScope_SUBMISSIONS_FULL_name',
+    category: 'admApiExt.akCat_operations',
+    description: 'admApiExt.akScope_SUBMISSIONS_FULL_desc',
     color: 'sky',
     badgeBg: 'bg-sky-500/10',
     badgeText: 'text-sky-400',
@@ -757,9 +758,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'CONTENT_FULL',
-    name: 'Quản Lý Nội Dung CMS Web (Web Content CMS API)',
-    category: 'Nội Dung',
-    description: 'Xem và cập nhật các khối nội dung, banner chiến dịch, thông báo nổi và chân trang website qua /api/admin/content.',
+    name: 'admApiExt.akScope_CONTENT_FULL_name',
+    category: 'admApiExt.akCat_content',
+    description: 'admApiExt.akScope_CONTENT_FULL_desc',
     color: 'purple',
     badgeBg: 'bg-purple-500/10',
     badgeText: 'text-purple-400',
@@ -768,9 +769,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'UTILITIES_FULL',
-    name: 'Quản Lý Gói Tiện Ích & Kho (Utilities Management API)',
-    category: 'Thương Mại & Kho',
-    description: 'Tạo mới, chỉnh sửa, xóa vĩnh viễn và cập nhật kho hàng gói tiện ích qua /api/admin/utilities (kèm cờ ưu đãi mua lần đầu).',
+    name: 'admApiExt.akScope_UTILITIES_FULL_name',
+    category: 'admApiExt.akCat_commerceInventory',
+    description: 'admApiExt.akScope_UTILITIES_FULL_desc',
     color: 'cyan',
     badgeBg: 'bg-cyan-500/10',
     badgeText: 'text-cyan-400',
@@ -779,9 +780,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'GROWTH_FULL',
-    name: 'Cấu Hình Tăng Trưởng & Viral (Growth & Gamification API)',
-    category: 'Vận Hành',
-    description: 'Đọc và cập nhật các thông số tăng trưởng, gamification (vòng quay, điểm danh, nạp đầu, đua top) qua /api/admin/growth.',
+    name: 'admApiExt.akScope_GROWTH_FULL_name',
+    category: 'admApiExt.akCat_operations',
+    description: 'admApiExt.akScope_GROWTH_FULL_desc',
     color: 'emerald',
     badgeBg: 'bg-emerald-500/10',
     badgeText: 'text-emerald-400',
@@ -790,9 +791,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'DASHBOARD_STATS_FULL',
-    name: 'Báo Cáo & Thống Kê Tổng Quan (Dashboard Stats API)',
-    category: 'Báo Cáo & Thống Kê',
-    description: 'Truy xuất toàn bộ số liệu thống kê thời gian thực: doanh thu đơn hàng, dòng tiền SePay, số dư ví thành viên, dung lượng kho code bán, tổng thành viên và bài nộp nhiệm vụ qua GET /api/admin/dashboard/stats.',
+    name: 'admApiExt.akScope_DASHBOARD_STATS_FULL_name',
+    category: 'admApiExt.akCat_analytics',
+    description: 'admApiExt.akScope_DASHBOARD_STATS_FULL_desc',
     color: 'emerald',
     badgeBg: 'bg-emerald-500/10',
     badgeText: 'text-emerald-400',
@@ -801,9 +802,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'INVENTORY_ITEMS_MANAGE',
-    name: 'Nạp Kho Mã Bán Theo Lô & Quản Lý Mã Kho Bán (Inventory Codes API)',
-    category: 'Thương Mại & Kho',
-    description: 'Quản lý mã code thực tế trong từng gói sản phẩm bán: lấy danh sách mã kèm trạng thái AVAILABLE/SOLD (/api/admin/store/products/:id/codes), nạp kho hàng loạt mã chống trùng lặp, và xóa mã chưa bán tự động cập nhật base_stock.',
+    name: 'admApiExt.akScope_INVENTORY_ITEMS_MANAGE_name',
+    category: 'admApiExt.akCat_commerceInventory',
+    description: 'admApiExt.akScope_INVENTORY_ITEMS_MANAGE_desc',
     color: 'purple',
     badgeBg: 'bg-purple-500/10',
     badgeText: 'text-purple-400',
@@ -812,9 +813,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'MARKETING_FULL',
-    name: 'Quản Trị Tiếp Thị & Sự Kiện Ảo FOMO (Marketing & FOMO Events API)',
-    category: 'Tiếp Thị & FOMO',
-    description: 'Đọc/ghi cấu hình pop-up mua hàng ảo (/api/admin/marketing/config) và kích hoạt broadcast sự kiện mua hàng tức thì lên toàn bộ màn hình người dùng qua POST /api/admin/marketing/trigger.',
+    name: 'admApiExt.akScope_MARKETING_FULL_name',
+    category: 'admApiExt.akCat_marketingFomo',
+    description: 'admApiExt.akScope_MARKETING_FULL_desc',
     color: 'rose',
     badgeBg: 'bg-rose-500/10',
     badgeText: 'text-rose-400',
@@ -823,9 +824,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'CRAWLER_MANAGE',
-    name: 'Cấu Hình & Vận Hành Crawler Tự Động (Crawler Sources & Trigger API)',
-    category: 'Tự Động Hóa AI',
-    description: 'Quản lý danh sách nguồn cào giftcode (/api/admin/crawler/sources) và kích hoạt tác vụ cào mã tức thì theo yêu cầu (/api/admin/crawler/trigger).',
+    name: 'admApiExt.akScope_CRAWLER_MANAGE_name',
+    category: 'admApiExt.akCat_aiAutomation',
+    description: 'admApiExt.akScope_CRAWLER_MANAGE_desc',
     color: 'cyan',
     badgeBg: 'bg-cyan-500/10',
     badgeText: 'text-cyan-400',
@@ -834,9 +835,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'NOTIFICATIONS_FULL',
-    name: 'Quản Trị Email & Chiến Dịch Thông Báo (Notifications & Broadcast API)',
-    category: 'Thông Báo & Email',
-    description: 'Quản lý danh sách người dùng đăng ký nhận tin (/api/admin/notifications/subscribers), gửi email thông báo hàng loạt qua Resend/Brevo (/api/admin/notifications/broadcast), và cấu hình nhà cung cấp email (/api/admin/notifications/settings).',
+    name: 'admApiExt.akScope_NOTIFICATIONS_FULL_name',
+    category: 'admApiExt.akCat_notificationsEmail',
+    description: 'admApiExt.akScope_NOTIFICATIONS_FULL_desc',
     color: 'indigo',
     badgeBg: 'bg-indigo-500/10',
     badgeText: 'text-indigo-400',
@@ -845,9 +846,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'SECURITY_LOGS_FULL',
-    name: 'Tra Cứu Nhật Ký Bảo Mật & Audit Logs (Security & Audit Logs API)',
-    category: 'Bảo Mật',
-    description: 'Tra cứu lịch sử thao tác quản trị, sự kiện bảo mật hệ thống (/api/admin/security-logs) kèm bộ lọc đa năng (action, actor, severity, date) và cho phép remote agent ghi log kiểm toán.',
+    name: 'admApiExt.akScope_SECURITY_LOGS_FULL_name',
+    category: 'admApiExt.akCat_security',
+    description: 'admApiExt.akScope_SECURITY_LOGS_FULL_desc',
     color: 'amber',
     badgeBg: 'bg-amber-500/10',
     badgeText: 'text-amber-500',
@@ -856,9 +857,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'SYSTEM_SETTINGS_FULL',
-    name: 'Cấu Hình Hệ Thống & Bảo Trì (System Settings & Maintenance API)',
-    category: 'Hệ Thống',
-    description: 'Đọc và cập nhật các thông số hệ thống toàn sàn: bật/tắt chế độ bảo trì, khuyến mãi nạp tiền %, thông báo thanh banner, kênh hỗ trợ Telegram/Zalo qua /api/admin/settings.',
+    name: 'admApiExt.akScope_SYSTEM_SETTINGS_FULL_name',
+    category: 'admApiExt.akCat_system',
+    description: 'admApiExt.akScope_SYSTEM_SETTINGS_FULL_desc',
     color: 'blue',
     badgeBg: 'bg-blue-500/10',
     badgeText: 'text-blue-500',
@@ -867,9 +868,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'HOMEPAGE_SECTIONS_MANAGE',
-    name: 'Cấu Hình Hiển Thị Trang Chủ (Homepage Sections Layout API)',
-    category: 'Giao Diện',
-    description: 'Bật/tắt và sắp xếp thứ tự các khối/phần trên trang chủ web khách qua /api/admin/homepage-sections.',
+    name: 'admApiExt.akScope_HOMEPAGE_SECTIONS_MANAGE_name',
+    category: 'admApiExt.akCat_ui',
+    description: 'admApiExt.akScope_HOMEPAGE_SECTIONS_MANAGE_desc',
     color: 'emerald',
     badgeBg: 'bg-emerald-500/10',
     badgeText: 'text-emerald-500',
@@ -878,9 +879,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'SYNC_FULL',
-    name: 'Đồng Bộ & Sao Lưu (Cloudflare KV/D1 Sync)',
-    category: 'Hệ Thống',
-    description: 'Đồng bộ hai chiều dữ liệu KV/D1, truy cập snapshot hệ thống và phục hồi sao lưu.',
+    name: 'admApiExt.akScope_SYNC_FULL_name',
+    category: 'admApiExt.akCat_system',
+    description: 'admApiExt.akScope_SYNC_FULL_desc',
     color: 'violet',
     badgeBg: 'bg-violet-500/10',
     badgeText: 'text-violet-500',
@@ -889,9 +890,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'HISTORY_FULL',
-    name: 'Lịch Sử Xóa & Khôi Phục (History API)',
-    category: 'Vận Hành',
-    description: 'Tra cứu danh sách bản ghi đã xóa mềm (game, mã, bài viết, giveaway), thực hiện khôi phục tường minh vào hệ thống.',
+    name: 'admApiExt.akScope_HISTORY_FULL_name',
+    category: 'admApiExt.akCat_operations',
+    description: 'admApiExt.akScope_HISTORY_FULL_desc',
     color: 'rose',
     badgeBg: 'bg-rose-500/10',
     badgeText: 'text-rose-500',
@@ -900,9 +901,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'API_KEYS_FULL',
-    name: 'Quản Lý Khóa API & Phân Quyền (API Keys Set Permissions)',
-    category: 'Bảo Mật',
-    description: 'Quyền dùng chính mã API này để tạo khóa mới, set quyền linh hoạt cho các mã API khác.',
+    name: 'admApiExt.akScope_API_KEYS_FULL_name',
+    category: 'admApiExt.akCat_security',
+    description: 'admApiExt.akScope_API_KEYS_FULL_desc',
     color: 'orange',
     badgeBg: 'bg-orange-500/10',
     badgeText: 'text-orange-500',
@@ -911,9 +912,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'SHIPPING_MANAGE',
-    name: 'Quản Lý Vận Chuyển & Đấu Nối Hãng Vận Đơn (GHTK / GHN / Viettel Post)',
-    category: 'Vận Chuyển',
-    description: 'Cấu hình API kết nối 3 hãng vận chuyển lớn nhất Việt Nam, tự động sinh mã vận đơn và tra cứu hành trình kiện hàng thời gian thực.',
+    name: 'admApiExt.akScope_SHIPPING_MANAGE_name',
+    category: 'admApiExt.akCat_shipping',
+    description: 'admApiExt.akScope_SHIPPING_MANAGE_desc',
     color: 'emerald',
     badgeBg: 'bg-emerald-500/10',
     badgeText: 'text-emerald-500',
@@ -922,9 +923,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'SHIPPING_FULL',
-    name: 'Toàn Quyền Vận Chuyển & Cập Nhật Vận Đơn (Shipping Full API)',
-    category: 'Vận Chuyển',
-    description: 'Tra cứu trạng thái cấu hình vận chuyển, tạo/cập nhật và đối soát vận đơn (/api/admin/orders/:id/shipping, /api/shipping/*).',
+    name: 'admApiExt.akScope_SHIPPING_FULL_name',
+    category: 'admApiExt.akCat_shipping',
+    description: 'admApiExt.akScope_SHIPPING_FULL_desc',
     color: 'emerald',
     badgeBg: 'bg-emerald-500/10',
     badgeText: 'text-emerald-500',
@@ -933,9 +934,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'CARRIER_API_MANAGE',
-    name: 'Cấu Hình Khóa API Hãng Vận Chuyển & Webhook Secret (Carrier API Manage)',
-    category: 'Vận Chuyển',
-    description: 'Quyền nhạy cảm cấp cao: lưu khóa API GHTK/GHN/Viettel Post, chuyển chế độ sandbox/production và thay đổi SHIPPING_WEBHOOK_SECRET (PUT /api/admin/shipping/config).',
+    name: 'admApiExt.akScope_CARRIER_API_MANAGE_name',
+    category: 'admApiExt.akCat_shipping',
+    description: 'admApiExt.akScope_CARRIER_API_MANAGE_desc',
     color: 'rose',
     badgeBg: 'bg-rose-500/10',
     badgeText: 'text-rose-500',
@@ -944,9 +945,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'VOUCHERS_MANAGE',
-    name: 'Quản Lý Mã Giảm Giá Đa Tầng (Shopee Vouchers Management)',
-    category: 'Khuyến Mãi',
-    description: 'Thêm, sửa, xóa và cấu hình hệ thống mã giảm giá 2 tầng chuyên sản phẩm số: Mã Giảm Giá Sàn và Duyệt Mã Gian Hàng (Shop).',
+    name: 'admApiExt.akScope_VOUCHERS_MANAGE_name',
+    category: 'admApiExt.akCat_promotions',
+    description: 'admApiExt.akScope_VOUCHERS_MANAGE_desc',
     color: 'orange',
     badgeBg: 'bg-orange-500/10',
     badgeText: 'text-orange-500',
@@ -955,9 +956,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'PRODUCTS_FULL',
-    name: 'Quản Lý Sản Phẩm & Biến Thể Đa Ngành (Products & Variants API)',
-    category: 'Sản Phẩm',
-    description: 'Thêm, sửa, xóa sản phẩm đa ngành (vật lý & số), quản lý biến thể màu sắc/size/SKU, cập nhật kho hàng và giá bán.',
+    name: 'admApiExt.akScope_PRODUCTS_FULL_name',
+    category: 'admApiExt.akCat_products',
+    description: 'admApiExt.akScope_PRODUCTS_FULL_desc',
     color: 'sky',
     badgeBg: 'bg-sky-500/10',
     badgeText: 'text-sky-500',
@@ -966,9 +967,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'CATEGORIES_FULL',
-    name: 'Quản Lý Ngành Hàng & Danh Mục (Categories API)',
-    category: 'Sản Phẩm',
-    description: 'Quản lý cấu trúc ngành hàng (Thời trang, Mỹ phẩm, Công nghệ, Dịch vụ số, Gaming) và danh mục sản phẩm.',
+    name: 'admApiExt.akScope_CATEGORIES_FULL_name',
+    category: 'admApiExt.akCat_products',
+    description: 'admApiExt.akScope_CATEGORIES_FULL_desc',
     color: 'indigo',
     badgeBg: 'bg-indigo-500/10',
     badgeText: 'text-indigo-500',
@@ -977,9 +978,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'PLATFORM_LEADS_FULL',
-    name: 'Quản Lý Khách Hàng Nền Tảng B2B (Platform Solutions Leads API)',
-    category: 'Doanh Nghiệp',
-    description: 'Tra cứu, phân loại và cập nhật tiến trình liên hệ khách hàng doanh nghiệp đăng ký thuê sàn / mở nền tảng riêng.',
+    name: 'admApiExt.akScope_PLATFORM_LEADS_FULL_name',
+    category: 'admApiExt.akCat_enterprise',
+    description: 'admApiExt.akScope_PLATFORM_LEADS_FULL_desc',
     color: 'purple',
     badgeBg: 'bg-purple-500/10',
     badgeText: 'text-purple-500',
@@ -988,9 +989,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'BRAND_MANAGE',
-    name: 'Quản Lý Đổi Tên Sàn, Nhãn AI & Đơn Vị Ví (Brand Identity API)',
-    category: 'Hệ Thống',
-    description: 'Đọc và cập nhật tên sàn, tên ngắn, Cổng Người Bán, nhãn AI, tên đơn vị Ví và nhận diện thương hiệu toàn sàn (/api/admin/brand).',
+    name: 'admApiExt.akScope_BRAND_MANAGE_name',
+    category: 'admApiExt.akCat_system',
+    description: 'admApiExt.akScope_BRAND_MANAGE_desc',
     color: 'purple',
     badgeBg: 'bg-purple-500/10',
     badgeText: 'text-purple-500',
@@ -999,9 +1000,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'SELLER_MEDIA_MANAGE',
-    name: 'Tải Lên & Phục Vụ Tối Đa 10 Ảnh Sản Phẩm Gian Hàng (Seller Media CDN API)',
-    category: 'Gian Hàng & Đối Tác',
-    description: 'Tải ảnh WebP (<= 350 KB, khử trùng SHA-256) qua POST /api/seller/media/upload và phân phối qua Edge Cache GET /api/product-media/:file.',
+    name: 'admApiExt.akScope_SELLER_MEDIA_MANAGE_name',
+    category: 'admApiExt.akCat_sellersPartners',
+    description: 'admApiExt.akScope_SELLER_MEDIA_MANAGE_desc',
     color: 'sky',
     badgeBg: 'bg-sky-500/10',
     badgeText: 'text-sky-500',
@@ -1010,9 +1011,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'SELLER_VOUCHERS_MANAGE',
-    name: 'Quản Lý Mã Giảm Giá Riêng Từng Gian Hàng (Seller Shop Vouchers API)',
-    category: 'Khuyến Mãi',
-    description: 'Tạo, bật/tắt và xóa mã giảm giá riêng của từng gian hàng đối tác qua GET/POST/PATCH/DELETE /api/seller/vouchers.',
+    name: 'admApiExt.akScope_SELLER_VOUCHERS_MANAGE_name',
+    category: 'admApiExt.akCat_promotions',
+    description: 'admApiExt.akScope_SELLER_VOUCHERS_MANAGE_desc',
     color: 'orange',
     badgeBg: 'bg-orange-500/10',
     badgeText: 'text-orange-500',
@@ -1021,9 +1022,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'ADMIN_SELLER_VOUCHERS_MANAGE',
-    name: 'Kiểm Duyệt Mã Giảm Giá Gian Hàng & Chính Sách Sàn (Admin Seller Vouchers API)',
-    category: 'Khuyến Mãi',
-    description: 'Duyệt, từ chối, tạm ngưng, ghim nổi bật mã gian hàng và cấu hình chính sách giới hạn voucher qua /api/admin/seller-vouchers.',
+    name: 'admApiExt.akScope_ADMIN_SELLER_VOUCHERS_MANAGE_name',
+    category: 'admApiExt.akCat_promotions',
+    description: 'admApiExt.akScope_ADMIN_SELLER_VOUCHERS_MANAGE_desc',
     color: 'orange',
     badgeBg: 'bg-orange-500/10',
     badgeText: 'text-orange-500',
@@ -1032,9 +1033,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'REVIEWS_MANAGE',
-    name: 'Kiểm Duyệt Đánh Giá Sản Phẩm (Product Reviews Moderation API)',
-    category: 'Thương Mại & Kho',
-    description: 'Tra cứu, phê duyệt, từ chối và xóa đánh giá sản phẩm trên sàn qua /api/admin/reviews, /api/admin/reviews/:id/approve, /reject.',
+    name: 'admApiExt.akScope_REVIEWS_MANAGE_name',
+    category: 'admApiExt.akCat_commerceInventory',
+    description: 'admApiExt.akScope_REVIEWS_MANAGE_desc',
     color: 'amber',
     badgeBg: 'bg-amber-500/10',
     badgeText: 'text-amber-500',
@@ -1043,9 +1044,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'ORDERS_DISPUTES_MANAGE',
-    name: 'Xử Lý Tranh Chấp Đơn Hàng (Order Disputes Resolution API)',
-    category: 'Thương Mại & Kho',
-    description: 'Giải quyết khiếu nại đơn hàng sàn, hoàn tiền hoặc giữ kết quả giao dịch qua POST /api/admin/orders/:id/resolve-dispute.',
+    name: 'admApiExt.akScope_ORDERS_DISPUTES_MANAGE_name',
+    category: 'admApiExt.akCat_commerceInventory',
+    description: 'admApiExt.akScope_ORDERS_DISPUTES_MANAGE_desc',
     color: 'rose',
     badgeBg: 'bg-rose-500/10',
     badgeText: 'text-rose-500',
@@ -1054,9 +1055,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'ESCROW_MANAGE',
-    name: 'Giải Ngân Ký Quỹ Tự Động (Escrow Auto-Release API)',
-    category: 'Tài Chính & Ví',
-    description: 'Kích hoạt quét và tự động giải ngân các đơn hàng hết hạn giữ tiền ký quỹ (Escrow) qua POST /api/orders/auto-release-escrow.',
+    name: 'admApiExt.akScope_ESCROW_MANAGE_name',
+    category: 'admApiExt.akCat_financeWallet',
+    description: 'admApiExt.akScope_ESCROW_MANAGE_desc',
     color: 'emerald',
     badgeBg: 'bg-emerald-500/10',
     badgeText: 'text-emerald-500',
@@ -1065,9 +1066,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'WALLET_ADJUST_MANAGE',
-    name: 'Điều Chỉnh Số Dư Ví Thủ Công (Manual Core Balance Adjust — Tier-0)',
-    category: 'Tài Chính & Ví',
-    description: 'Quyền Tier-0 đặc biệt: cộng hoặc trừ thủ công số dư Core của thành viên kèm nhật ký kiểm toán qua POST /api/admin/members/adjust-balance.',
+    name: 'admApiExt.akScope_WALLET_ADJUST_MANAGE_name',
+    category: 'admApiExt.akCat_financeWallet',
+    description: 'admApiExt.akScope_WALLET_ADJUST_MANAGE_desc',
     color: 'rose',
     badgeBg: 'bg-rose-500/10',
     badgeText: 'text-rose-500',
@@ -1076,9 +1077,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'MARKETING_AUDIT_READ',
-    name: 'Kiểm Toán Marketing & FOMO — Chỉ Đọc (Marketing Audit Read API)',
-    category: 'Tiếp Thị & FOMO',
-    description: 'Truy vấn chỉ đọc cấu hình FOMO, trọng số thông báo và danh sách sự kiện gần đây qua /api/crawler/marketing.',
+    name: 'admApiExt.akScope_MARKETING_AUDIT_READ_name',
+    category: 'admApiExt.akCat_marketingFomo',
+    description: 'admApiExt.akScope_MARKETING_AUDIT_READ_desc',
     color: 'cyan',
     badgeBg: 'bg-cyan-500/10',
     badgeText: 'text-cyan-500',
@@ -1087,9 +1088,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'TRANSLATIONS_MANAGE',
-    name: 'Quản Lý Bản Dịch Nội Dung D1 (Translations CRUD API)',
-    category: 'Nội Dung',
-    description: 'Tạo, cập nhật và xóa bản dịch nội dung đa ngôn ngữ VI/EN lưu trong D1 qua /api/translations và /api/admin/translations.',
+    name: 'admApiExt.akScope_TRANSLATIONS_MANAGE_name',
+    category: 'admApiExt.akCat_content',
+    description: 'admApiExt.akScope_TRANSLATIONS_MANAGE_desc',
     color: 'sky',
     badgeBg: 'bg-sky-500/10',
     badgeText: 'text-sky-500',
@@ -1098,9 +1099,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'FLOATING_NOTIFICATIONS_MANAGE',
-    name: 'Quản Lý Thông Báo Nổi & Bảo Trì (Floating Notification API)',
-    category: 'Giao Diện',
-    description: 'Đọc và cập nhật cấu hình hộp thoại thông báo nổi, lịch phát sóng và thông báo bảo trì qua /api/admin/floating-notification.',
+    name: 'admApiExt.akScope_FLOATING_NOTIFICATIONS_MANAGE_name',
+    category: 'admApiExt.akCat_ui',
+    description: 'admApiExt.akScope_FLOATING_NOTIFICATIONS_MANAGE_desc',
     color: 'amber',
     badgeBg: 'bg-amber-500/10',
     badgeText: 'text-amber-500',
@@ -1109,9 +1110,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'HOMEPAGE_SECTIONS_READ',
-    name: 'Đọc Bố Cục Trang Chủ (Homepage Sections Read API)',
-    category: 'Giao Diện',
-    description: 'Chỉ đọc cấu hình hiển thị và thứ tự các khối trên trang chủ qua GET /api/admin/homepage-sections.',
+    name: 'admApiExt.akScope_HOMEPAGE_SECTIONS_READ_name',
+    category: 'admApiExt.akCat_ui',
+    description: 'admApiExt.akScope_HOMEPAGE_SECTIONS_READ_desc',
     color: 'teal',
     badgeBg: 'bg-teal-500/10',
     badgeText: 'text-teal-500',
@@ -1120,9 +1121,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'SYSTEM_SETTINGS_READ',
-    name: 'Đọc Cấu Hình Hệ Thống (System Settings Read API)',
-    category: 'Hệ Thống',
-    description: 'Quyền chỉ đọc các tham số cấu hình không nhạy cảm của hệ thống.',
+    name: 'admApiExt.akScope_SYSTEM_SETTINGS_READ_name',
+    category: 'admApiExt.akCat_system',
+    description: 'admApiExt.akScope_SYSTEM_SETTINGS_READ_desc',
     color: 'blue',
     badgeBg: 'bg-blue-500/10',
     badgeText: 'text-blue-500',
@@ -1131,9 +1132,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'SYSTEM_DIAGNOSTICS_READ',
-    name: 'Chẩn Đoán Hệ Thống & Kiểm Toán Kho (Diagnostics & Audit Counters API)',
-    category: 'Bảo Mật',
-    description: 'Kiểm tra trạng thái bảng CSDL D1 (/api/db-status) và chạy kiểm toán đối soát bộ đếm kho (/api/admin/audit-counters).',
+    name: 'admApiExt.akScope_SYSTEM_DIAGNOSTICS_READ_name',
+    category: 'admApiExt.akCat_security',
+    description: 'admApiExt.akScope_SYSTEM_DIAGNOSTICS_READ_desc',
     color: 'cyan',
     badgeBg: 'bg-cyan-500/10',
     badgeText: 'text-cyan-500',
@@ -1142,9 +1143,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'SYSTEM_MAINTENANCE_MANAGE',
-    name: 'Bảo Trì Hệ Thống & Token Kiểm Toán Tạm (Maintenance — Tier-0)',
-    category: 'Bảo Mật',
-    description: 'Quyền Tier-0: tạo/thu hồi Token kiểm toán tạm thời (/api/admin/temporary-token), chạy init/schema maintenance (/api/init-database) và tự tái cân bằng kho.',
+    name: 'admApiExt.akScope_SYSTEM_MAINTENANCE_MANAGE_name',
+    category: 'admApiExt.akCat_security',
+    description: 'admApiExt.akScope_SYSTEM_MAINTENANCE_MANAGE_desc',
     color: 'rose',
     badgeBg: 'bg-rose-500/10',
     badgeText: 'text-rose-500',
@@ -1153,9 +1154,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'D1_GUARD_MANAGE',
-    name: 'Quản Lý Kill Switch D1 & Hạn Mức Rows Read (D1 Guard — Tier-0)',
-    category: 'Bảo Mật',
-    description: 'Quyền Tier-0: xem/sửa ngưỡng cảnh báo & ngắt D1 Rows Read, chuyển chế độ AUTO/FORCE_ON/FORCE_OFF và kích hoạt kiểm tra ngay (/api/admin/d1-guard).',
+    name: 'admApiExt.akScope_D1_GUARD_MANAGE_name',
+    category: 'admApiExt.akCat_security',
+    description: 'admApiExt.akScope_D1_GUARD_MANAGE_desc',
     color: 'rose',
     badgeBg: 'bg-rose-500/10',
     badgeText: 'text-rose-500',
@@ -1164,9 +1165,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'UPCOMING_GAMES_FULL',
-    name: 'Quản Lý Game Sắp Ra Mắt (Upcoming Games API)',
-    category: 'Dữ Liệu',
-    description: 'Thêm, sửa, xóa và cập nhật lịch phát hành các tựa game sắp ra mắt trên sàn.',
+    name: 'admApiExt.akScope_UPCOMING_GAMES_FULL_name',
+    category: 'admApiExt.akCat_data',
+    description: 'admApiExt.akScope_UPCOMING_GAMES_FULL_desc',
     color: 'indigo',
     badgeBg: 'bg-indigo-500/10',
     badgeText: 'text-indigo-500',
@@ -1175,9 +1176,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'BUNDLE_CONTENT_SEO',
-    name: 'Gói Đa Năng: Nội Dung, Tin Tức & SEO (Role Bundle)',
-    category: 'Gói Đa Năng',
-    description: 'Tổ hợp sẵn cho biên tập & bot nội dung: Game, Icon, Free Codes, Submissions, Tin tức, Sự kiện, CMS, Bản dịch, Trang chủ, Thông báo nổi, Crawler & Giveaway.',
+    name: 'admApiExt.akScope_BUNDLE_CONTENT_SEO_name',
+    category: 'admApiExt.akCat_roleBundles',
+    description: 'admApiExt.akScope_BUNDLE_CONTENT_SEO_desc',
     color: 'emerald',
     badgeBg: 'bg-emerald-500/10',
     badgeText: 'text-emerald-500',
@@ -1186,9 +1187,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'BUNDLE_COMMERCE_OPS',
-    name: 'Gói Đa Năng: Thương Mại, Đơn Hàng & Kho (Role Bundle)',
-    category: 'Gói Đa Năng',
-    description: 'Tổ hợp sẵn cho vận hành kho bán: Store, Sản phẩm, Danh mục, Mã kho, Tiện ích, Đơn hàng, Tranh chấp đơn, Vận chuyển, Voucher & Kiểm duyệt đánh giá.',
+    name: 'admApiExt.akScope_BUNDLE_COMMERCE_OPS_name',
+    category: 'admApiExt.akCat_roleBundles',
+    description: 'admApiExt.akScope_BUNDLE_COMMERCE_OPS_desc',
     color: 'amber',
     badgeBg: 'bg-amber-500/10',
     badgeText: 'text-amber-500',
@@ -1197,9 +1198,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'BUNDLE_MARKETPLACE_MOD',
-    name: 'Gói Đa Năng: Kiểm Duyệt Sàn TMĐT & Gian Hàng (Role Bundle)',
-    category: 'Gói Đa Năng',
-    description: 'Tổ hợp sẵn cho kiểm duyệt Marketplace: Gian hàng, Tranh chấp, Đánh giá shop, Cảnh báo lừa đảo, Affiliate, Mua bán 0đ, Slot tài trợ, Hàng số & Tin nhắn.',
+    name: 'admApiExt.akScope_BUNDLE_MARKETPLACE_MOD_name',
+    category: 'admApiExt.akCat_roleBundles',
+    description: 'admApiExt.akScope_BUNDLE_MARKETPLACE_MOD_desc',
     color: 'violet',
     badgeBg: 'bg-violet-500/10',
     badgeText: 'text-violet-500',
@@ -1208,9 +1209,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'BUNDLE_FINANCE_WALLET',
-    name: 'Gói Đa Năng: Tài Chính, Ví & Đối Soát (Role Bundle — Tier-0)',
-    category: 'Gói Đa Năng',
-    description: 'Tổ hợp tài chính cấp cao: Ví tiền, Điều chỉnh số dư, SePay, Tài chính gian hàng, Ký quỹ Escrow, Cổng thanh toán shop & Thống kê doanh thu.',
+    name: 'admApiExt.akScope_BUNDLE_FINANCE_WALLET_name',
+    category: 'admApiExt.akCat_roleBundles',
+    description: 'admApiExt.akScope_BUNDLE_FINANCE_WALLET_desc',
     color: 'rose',
     badgeBg: 'bg-rose-500/10',
     badgeText: 'text-rose-500',
@@ -1219,9 +1220,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'BUNDLE_GROWTH_CRM',
-    name: 'Gói Đa Năng: Tăng Trưởng, CRM & Marketing (Role Bundle)',
-    category: 'Gói Đa Năng',
-    description: 'Tổ hợp tăng trưởng: Thành viên, Nhiệm vụ, AI Reviewer, Tăng trưởng, Marketing/FOMO, Email Broadcast, Telegram, Leads B2B, AI CSKH & Nhà cung cấp ngoài.',
+    name: 'admApiExt.akScope_BUNDLE_GROWTH_CRM_name',
+    category: 'admApiExt.akCat_roleBundles',
+    description: 'admApiExt.akScope_BUNDLE_GROWTH_CRM_desc',
     color: 'sky',
     badgeBg: 'bg-sky-500/10',
     badgeText: 'text-sky-500',
@@ -1230,9 +1231,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'BUNDLE_FULL_OPERATIONS',
-    name: 'Gói Đa Năng: Toàn Bộ Vận Hành Sàn (Full Operational Bundle)',
-    category: 'Gói Đa Năng',
-    description: 'Cấp toàn bộ quyền vận hành hằng ngày trên mọi phân hệ (tự động loại trừ nhóm khóa hệ thống tối mật Tier-0 như API_KEYS_FULL, SYSTEM_SETTINGS_FULL, ADMIN_FULL).',
+    name: 'admApiExt.akScope_BUNDLE_FULL_OPERATIONS_name',
+    category: 'admApiExt.akCat_roleBundles',
+    description: 'admApiExt.akScope_BUNDLE_FULL_OPERATIONS_desc',
     color: 'purple',
     badgeBg: 'bg-purple-500/10',
     badgeText: 'text-purple-500',
@@ -1241,9 +1242,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'UNIVERSAL_MALL_FULL',
-    name: 'Toàn Quyền Nền Tảng Sàn TMĐT Đa Ngành (Universal Mall Platform Full)',
-    category: 'Tối Cao',
-    description: 'Toàn quyền điều hành toàn bộ Sàn: Sản phẩm, Danh mục, Voucher đa tầng, Vận chuyển bưu chính và Khách hàng B2B.',
+    name: 'admApiExt.akScope_UNIVERSAL_MALL_FULL_name',
+    category: 'admApiExt.akCat_supreme',
+    description: 'admApiExt.akScope_UNIVERSAL_MALL_FULL_desc',
     color: 'amber',
     badgeBg: 'bg-amber-500/10',
     badgeText: 'text-amber-500',
@@ -1252,9 +1253,9 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'ADMIN_FULL',
-    name: 'Toàn Quyền Quản Trị Tối Cao (Master Admin Full)',
-    category: 'Tối Cao',
-    description: 'Sở hữu 100% tất cả các quyền trên website, có thể can thiệp vào mọi module quản trị.',
+    name: 'admApiExt.akScope_ADMIN_FULL_name',
+    category: 'admApiExt.akCat_supreme',
+    description: 'admApiExt.akScope_ADMIN_FULL_desc',
     color: 'rose',
     badgeBg: 'bg-rose-500/10',
     badgeText: 'text-rose-500',
@@ -1284,9 +1285,8 @@ interface ApiKeysModuleProps {
 }
 
 export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => {
-  const { t, language } = useLanguage();
-  const isEn = language === 'en';
-  const locale = isEn ? 'en-US' : 'vi-VN';
+  const { t, language, formatDateTime } = useLanguage();
+  const locale = getStorefrontLocaleTag(language);
 
   const [keys, setKeys] = useState<ManagedApiKey[]>([]);
   const [masterKey, setMasterKey] = useState<ManagedApiKey | null>(null);
@@ -1416,10 +1416,10 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
           });
         }
       } else {
-        showToast(data.message || 'Không thể tải danh sách khóa API', 'error');
+        showToast(data.message || t('admApiExt.akErrLoadKeys'), 'error');
       }
     } catch (e: any) {
-      showToast('Lỗi kết nối khi tải danh sách khóa API', 'error');
+      showToast(t('admApiExt.akErrLoadKeysConn'), 'error');
     } finally {
       setIsLoading(false);
     }
@@ -1431,7 +1431,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
 
   const handleCopy = (text: string, id: string) => {
     if (!text) {
-      showToast(isEn ? 'No key value available to copy' : 'Khóa không có giá trị để sao chép', 'error');
+      showToast(t('admApiExt.akErrNoCopyValue'), 'error');
       return;
     }
     if (text.includes('•')) {
@@ -1440,7 +1440,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
     }
     navigator.clipboard.writeText(text).catch(() => {});
     setCopiedKeyId(id);
-    showToast(isEn ? 'API key copied to clipboard!' : 'Đã sao chép khóa API vào clipboard!', 'success');
+    showToast(t('admApiExt.akOkKeyCopied'), 'success');
     setTimeout(() => {
       setCopiedKeyId(null);
     }, 2000);
@@ -1471,7 +1471,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
   const handleCreateKey = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newKeyName.trim()) {
-      showToast('Vui lòng nhập tên định danh cho khóa API', 'error');
+      showToast(t('admApiExt.akErrKeyNameRequired'), 'error');
       return;
     }
 
@@ -1488,19 +1488,14 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
         ? newKeyScopes
         : newKeyScopes.filter((s) => !TIER0_RESTRICTED_SCOPES.has(String(s).toUpperCase().trim()));
       if (effectiveNewScopes.length === 0) {
-        showToast('Vui lòng chọn ít nhất 1 quyền cho khóa API Đa Năng', 'error');
+        showToast(t('admApiExt.akErrMultiScopeRequired'), 'error');
         return;
       }
       finalPayload.scopes = effectiveNewScopes;
     } else {
       // §4(o) post-55979bb: never silently downgrade a Tier-0 pick to NEWS_FULL — refuse explicitly.
       if (!capabilities.canCreateAdminFull && TIER0_RESTRICTED_SCOPES.has(String(newKeyScope).toUpperCase().trim())) {
-        showToast(
-          isEn
-            ? `Scope ${newKeyScope} is Tier-0 (SUPER_ADMIN / ADMIN_FULL only). Pick a Tier-1 or Tier-2 scope.`
-            : `Quyền ${newKeyScope} thuộc Tier-0 (chỉ SUPER_ADMIN / ADMIN_FULL được cấp). Vui lòng chọn quyền Tier-1 hoặc Tier-2.`,
-          'error'
-        );
+        showToast(t('admApiExt.akErrTier0Refused', { scope: newKeyScope }), 'error');
         return;
       }
       finalPayload.scope = newKeyScope;
@@ -1516,7 +1511,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
 
       const data = await res.json();
       if (data.success && data.key) {
-        showToast('Khởi tạo khóa API thành công!', 'success');
+        showToast(t('admApiExt.akOkKeyCreated'), 'success');
         setGeneratedKeyResult({
           key_name: data.key.key_name,
           raw_key: data.key.raw_key,
@@ -1529,10 +1524,10 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
         setValidityType('90');
         loadApiKeys();
       } else {
-        showToast(data.message || 'Lỗi khi tạo khóa API mới', 'error');
+        showToast(data.message || t('admApiExt.akErrCreateKey'), 'error');
       }
     } catch (e: any) {
-      showToast('Lỗi máy chủ khi tạo khóa API', 'error');
+      showToast(t('admApiExt.akErrCreateKeyServer'), 'error');
     } finally {
       setIsCreating(false);
     }
@@ -1560,7 +1555,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
         headers: getAuthHeaders(),
         body: JSON.stringify({
           is_master: true,
-          key_name: 'ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao)',
+          key_name: t('admApiExt.akDefaultMasterKeyName'),
           expires_at: '',
         }),
       });
@@ -1577,21 +1572,13 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
           setCopiedKeyId('newly_generated');
           setTimeout(() => setCopiedKeyId(null), 3000);
         }
-        showToast(
-          isEn
-            ? 'New ADMIN_API_KEY generated successfully!'
-            : 'Đã khởi tạo khóa ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao) thành công!',
-          'success'
-        );
+        showToast(t('admApiExt.akOkMasterKeyCreated'), 'success');
         await loadApiKeys();
       } else {
-        showToast(
-          data.message || (isEn ? 'Failed to generate ADMIN_API_KEY' : 'Lỗi khi khởi tạo khóa ADMIN_API_KEY'),
-          'error'
-        );
+        showToast(data.message || t('admApiExt.akErrMasterKeyCreate'), 'error');
       }
     } catch {
-      showToast(isEn ? 'Server error while generating ADMIN_API_KEY' : 'Lỗi máy chủ khi khởi tạo ADMIN_API_KEY', 'error');
+      showToast(t('admApiExt.akErrMasterKeyServer'), 'error');
     } finally {
       setIsCreatingMaster(false);
     }
@@ -1599,7 +1586,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
 
   const handleQuickCreateMulti = () => {
     setCreateMode('MULTI');
-    setNewKeyName(isEn ? 'Custom Multi-Scope API Key' : 'Khóa API Đa Năng Tùy Chỉnh');
+    setNewKeyName(t('admApiExt.akDefaultMultiKeyName'));
     setNewKeyScopes(['NEWS_FULL', 'MISSIONS_FULL', 'GAMES_FULL', 'GIVEAWAYS_FULL', 'SYNC_FULL']);
     setValidityType('90');
     setIsCreateModalOpen(true);
@@ -1629,7 +1616,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
       : selectedScopes.filter((s) => !TIER0_RESTRICTED_SCOPES.has(String(s).toUpperCase().trim()));
 
     if (effectiveSelected.length === 0) {
-      showToast(isEn ? 'API key must have at least 1 scope' : 'Khóa API phải có ít nhất 1 quyền', 'error');
+      showToast(t('admApiExt.akErrAtLeastOneScope'), 'error');
       return;
     }
 
@@ -1656,18 +1643,13 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
             k.id === permissionModalKey.id ? { ...k, scope: data.key.scope } : k
           )
         );
-        showToast(
-          isEn
-            ? `Updated scopes for "${permissionModalKey.key_name}"!`
-            : `Đã cập nhật phân quyền thành công cho khóa "${permissionModalKey.key_name}"!`,
-          'success'
-        );
+        showToast(t('admApiExt.akOkScopesUpdated', { name: permissionModalKey.key_name }), 'success');
         setPermissionModalKey(null);
       } else {
-        showToast(data.message || (isEn ? 'Error saving permissions' : 'Lỗi khi lưu phân quyền'), 'error');
+        showToast(data.message || t('admApiExt.akErrSaveScopes'), 'error');
       }
     } catch (e) {
-      showToast(isEn ? 'Connection error while saving permissions' : 'Lỗi kết nối khi lưu phân quyền', 'error');
+      showToast(t('admApiExt.akErrSaveScopesConn'), 'error');
     } finally {
       setIsSavingPermissions(false);
     }
@@ -1693,19 +1675,15 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
         }
         showToast(
           nextState === 1
-            ? isEn
-              ? `Enabled key "${keyItem.key_name}"`
-              : `Đã kích hoạt khóa "${keyItem.key_name}"`
-            : isEn
-            ? `Disabled key "${keyItem.key_name}"`
-            : `Đã vô hiệu hóa khóa "${keyItem.key_name}"`,
+            ? t('admApiExt.akOkKeyEnabled', { name: keyItem.key_name })
+            : t('admApiExt.akOkKeyDisabled', { name: keyItem.key_name }),
           nextState === 1 ? 'success' : 'info'
         );
       } else {
-        showToast(data.message || (isEn ? 'Failed to update key status' : 'Lỗi cập nhật trạng thái khóa API'), 'error');
+        showToast(data.message || t('admApiExt.akErrToggleStatus'), 'error');
       }
     } catch (e) {
-      showToast(isEn ? 'Cannot connect to server' : 'Không thể kết nối đến máy chủ', 'error');
+      showToast(t('admApiExt.akErrServerConn'), 'error');
     }
   };
 
@@ -1742,16 +1720,16 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
         );
         showToast(
           extendDaysOption > 0
-            ? `Đã gia hạn thêm ${extendDaysOption} ngày cho khóa "${extendingKey.key_name}"!`
-            : `Đã chuyển khóa "${extendingKey.key_name}" sang trạng thái Vĩnh viễn!`,
+            ? t('admApiExt.akOkKeyExtendedDays', { days: extendDaysOption, name: extendingKey.key_name })
+            : t('admApiExt.akOkKeySetPermanent', { name: extendingKey.key_name }),
           'success'
         );
         setExtendingKey(null);
       } else {
-        showToast(data.message || 'Lỗi gia hạn khóa', 'error');
+        showToast(data.message || t('admApiExt.akErrExtendKey'), 'error');
       }
     } catch (e) {
-      showToast('Lỗi kết nối khi gia hạn khóa', 'error');
+      showToast(t('admApiExt.akErrExtendKeyConn'), 'error');
     } finally {
       setIsExtending(false);
     }
@@ -1793,22 +1771,14 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
         if (data.success) {
           if (type === 'REVOKE_MASTER') {
             await loadApiKeys();
-            showToast(
-              isEn
-                ? 'Temporary Admin Portal ADMIN_API_KEY revoked cleanly!'
-                : 'Đã thu hồi khóa ADMIN_API_KEY tạm thời trên Web Quản Trị!',
-              'success'
-            );
+            showToast(t('admApiExt.akOkMasterRevoked'), 'success');
           } else {
             setKeys((prev) => prev.filter((k) => k.id !== keyItem.id));
-            showToast(
-              isEn ? 'API key revoked and deleted!' : 'Đã thu hồi và xóa khóa API thành công!',
-              'success'
-            );
+            showToast(t('admApiExt.akOkKeyDeleted'), 'success');
           }
           setConfirmActionModal(null);
         } else {
-          showToast(data.message || (isEn ? 'Error revoking API key' : 'Lỗi khi xóa khóa API'), 'error');
+          showToast(data.message || t('admApiExt.akErrRevokeKey'), 'error');
         }
         return;
       }
@@ -1852,18 +1822,13 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
           setTimeout(() => setRecentlyRotatedKeyId(null), 5000);
           setConfirmActionModal(null);
 
-          showToast(
-            isEn
-              ? `Rotated key for "${keyItem.key_name}"! Previous key invalidated.`
-              : `Đã đổi khóa mới cho "${keyItem.key_name}"! Khóa cũ đã hết hạn.`,
-            'success'
-          );
+          showToast(t('admApiExt.akOkKeyRotated', { name: keyItem.key_name }), 'success');
         } else {
-          showToast(data.message || (isEn ? 'Error rotating API key' : 'Lỗi khi đổi khóa API mới'), 'error');
+          showToast(data.message || t('admApiExt.akErrRotateKey'), 'error');
         }
       }
     } catch {
-      showToast(isEn ? 'Connection error while processing key action' : 'Lỗi kết nối khi xử lý khóa API', 'error');
+      showToast(t('admApiExt.akErrKeyActionConn'), 'error');
     } finally {
       setIsProcessingConfirm(false);
       setRotatingKeyId(null);
@@ -1872,19 +1837,9 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
 
   // §4(l) post-55979bb: visible 3-tier security chips (Tier-0 rose / Tier-1 amber / Tier-2 emerald)
   const getTierTitle = (tier: ScopeSecurityTier) => {
-    if (tier === 'TIER_0') {
-      return isEn
-        ? 'Tier-0: super-admin only (SUPER_ADMIN / ADMIN_FULL) — keys, system settings, wallet adjust, gateways, security logs'
-        : 'Tier-0: chỉ SUPER_ADMIN / ADMIN_FULL — khóa API, cấu hình hệ thống, điều chỉnh ví, cổng thanh toán, nhật ký bảo mật';
-    }
-    if (tier === 'TIER_1') {
-      return isEn
-        ? 'Tier-1: sensitive operations — finance, wallet, escrow/settlement, disputes, member data'
-        : 'Tier-1: vận hành nhạy cảm — tài chính, ví, bảo chứng/đối soát, khiếu nại, dữ liệu thành viên';
-    }
-    return isEn
-      ? 'Tier-2: routine — content, catalogue, read-only and day-to-day tasks'
-      : 'Tier-2: tác vụ thường — nội dung, danh mục, tra cứu chỉ đọc và vận hành hằng ngày';
+    if (tier === 'TIER_0') return t('admApiExt.akTier0Title');
+    if (tier === 'TIER_1') return t('admApiExt.akTier1Title');
+    return t('admApiExt.akTier2Title');
   };
 
   const renderTierChip = (tier: ScopeSecurityTier) => (
@@ -1904,10 +1859,10 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
           {renderTierChip(tier)}
           <span className="truncate">
             {tier === 'TIER_0'
-              ? isEn ? 'Super-admin only' : 'Chỉ Super Admin'
+              ? t('admApiExt.akTier0Short')
               : tier === 'TIER_1'
-                ? isEn ? 'Finance / sensitive ops' : 'Tài chính / vận hành nhạy cảm'
-                : isEn ? 'Content / read / routine' : 'Nội dung / tra cứu / tác vụ thường'}
+                ? t('admApiExt.akTier1Short')
+                : t('admApiExt.akTier2Short')}
           </span>
         </span>
       ))}
@@ -1945,12 +1900,17 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
     }
 
     if (scopes.length >= 3) {
-      const scopeNames = scopes.map((s) => ALL_API_SCOPES.find((item) => item.id === s)?.name || s).join(', ');
+      const scopeNames = scopes
+        .map((s) => {
+          const foundItem = ALL_API_SCOPES.find((item) => item.id === s);
+          return foundItem ? t(foundItem.name) : s;
+        })
+        .join(', ');
       return (
         <div className="flex items-center gap-1 flex-wrap">
           <span
             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-500/15 text-purple-400 border border-purple-500/30 shadow-sm cursor-help"
-            title={`${isEn ? 'Granted scopes' : 'Các quyền sở hữu'} (${scopes.length}):\n${scopeNames}`}
+            title={`${t('admApiExt.akGrantedScopesTooltip', { count: scopes.length })}\n${scopeNames}`}
           >
             <Sparkles className="w-3 h-3" />
             <span>{t('apiKeys.scopeMultiCount', { count: scopes.length })}</span>
@@ -1974,14 +1934,12 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
             );
           }
           const Icon = found.icon;
-          const shortLabel = isEn
-            ? (found.name.match(/\(([^)]+)\)/)?.[1] || found.id)
-            : found.name.split(' (')[0];
+          const shortLabel = t(found.name).split(' (')[0];
           return (
             <span
               key={s}
               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium ${found.badgeBg} ${found.badgeText} border ${found.badgeBorder}`}
-              title={found.description}
+              title={t(found.description)}
             >
               <Icon className="w-3 h-3" />
               {shortLabel}
@@ -2028,7 +1986,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
             {t('apiKeys.expExpired')}
           </span>
         ),
-        text: `${isEn ? 'Expired:' : 'Hết hạn:'} ${formattedDate}`,
+        text: t('admApiExt.akExpExpiredPrefix', { date: formattedDate }),
         isExpired: true,
       };
     }
@@ -2044,7 +2002,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
             {t('apiKeys.expHoursLeft', { count: hoursLeft })}
           </span>
         ),
-        text: `${isEn ? 'Expires:' : 'Hết hạn:'} ${formattedDate}`,
+        text: t('admApiExt.akExpExpiresPrefix', { date: formattedDate }),
         isExpired: false,
       };
     }
@@ -2056,7 +2014,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
           {t('apiKeys.expDaysLeft', { count: daysLeft })}
         </span>
       ),
-      text: `${isEn ? 'Until:' : 'Hạn:'} ${formattedDate}`,
+      text: t('admApiExt.akExpUntilPrefix', { date: formattedDate }),
       isExpired: false,
     };
   };
@@ -2156,7 +2114,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
         </div>
       </div>
 
-      {/* Quick Action Presets (Tạo Nhanh 1-Click) */}
+      {/* Quick Action Presets (1-Click) */}
       <div className="p-4 rounded-2xl border border-border/80 bg-muted/20 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
           <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
@@ -2168,9 +2126,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
               onClick={() =>
                 handleQuickCreate(
                   'ADMIN_FULL',
-                  isEn
-                    ? 'ADMIN_FULL API Key (Full API Privileges)'
-                    : 'Khóa ADMIN_FULL (Toàn Quyền API)',
+                  t('admApiExt.akPresetAdminFullName'),
                   'permanent'
                 )
               }
@@ -2188,14 +2144,14 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
             {t('apiKeys.presetVersatile')}
           </button>
           <button
-            onClick={() => handleQuickCreate('NEWS_FULL', isEn ? 'News Bot 24/7' : 'Bot Tin Tức 24/7')}
+            onClick={() => handleQuickCreate('NEWS_FULL', t('admApiExt.akPresetNewsBotName'))}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border border-emerald-500/30 transition-all"
           >
             <Plus className="w-3 h-3" />
             {t('apiKeys.presetNews')}
           </button>
           <button
-            onClick={() => handleQuickCreate('MISSIONS_FULL', isEn ? 'Missions Admin' : 'Admin Nhiệm Vụ')}
+            onClick={() => handleQuickCreate('MISSIONS_FULL', t('admApiExt.akPresetMissionsAdminName'))}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/10 text-indigo-500 hover:bg-indigo-500/20 border border-indigo-500/30 transition-all"
           >
             <Plus className="w-3 h-3" />
@@ -2204,7 +2160,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
           <button
             onClick={() => {
               const aiLabel = getActiveBrandIdentity().aiBrandName;
-              handleQuickCreate('MISSIONS_REVIEW', isEn ? `${aiLabel} Reviewer` : `${aiLabel} Thẩm Định`);
+              handleQuickCreate('MISSIONS_REVIEW', t('admApiExt.akPresetAiReviewerName', { aiLabel }));
             }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 border border-amber-500/30 transition-all"
           >
@@ -2394,7 +2350,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
               </div>
             )}
 
-            {/* Spotlight 2: Khóa API Đa Năng (Versatile Multi-Scope Key) */}
+            {/* Spotlight 2: Versatile Multi-Scope API Key */}
             {versatileKey && (
               <div className="relative overflow-hidden rounded-2xl border-2 border-purple-500/40 bg-gradient-to-br from-purple-500/10 via-indigo-500/5 to-card p-5 sm:p-6 shadow-sm flex flex-col justify-between">
                 <div className="space-y-2">
@@ -2517,7 +2473,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
                 ))}
               </div>
 
-              {/* View Mode Switcher: 1 Màn Hình (Table) vs Dạng Thẻ (Cards) */}
+              {/* View Mode Switcher: Single-Screen Table vs Cards */}
               <div className="flex items-center gap-1 border-l border-border pl-3">
                 <button
                   onClick={() => setViewMode('table')}
@@ -2672,7 +2628,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
                           </div>
                         </td>
 
-                        {/* Col 5: Actions (Set Quyền, Gia Hạn, Vô Hiệu/Kích Hoạt, Xóa) */}
+                        {/* Col 5: Actions (Scopes, Extend, Toggle, Revoke) */}
                         <td className="py-2.5 px-3 align-middle text-right">
                           <div className="flex items-center justify-end gap-1 flex-nowrap">
                             <button
@@ -2710,7 +2666,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
                               <button
                                 onClick={() => handleDeleteKey(item)}
                                 className="p-1 rounded-lg border border-rose-500/30 text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors shrink-0 shadow-sm cursor-pointer"
-                                title={isEn ? 'Revoke & Delete Key' : 'Thu hồi & Xóa vĩnh viễn khóa API này'}
+                                title={t('admApiExt.akRevokeDeleteTooltip')}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -2858,7 +2814,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
                           <button
                             onClick={() => handleDeleteKey(item)}
                             className="p-1.5 rounded-xl border border-rose-500/30 text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors cursor-pointer"
-                            title={isEn ? 'Revoke & Delete Key' : 'Thu hồi & Xóa vĩnh viễn khóa này'}
+                            title={t('admApiExt.akRevokeDeleteTooltip')}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -2909,9 +2865,9 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
               if (!q) return true;
               return (
                 scopeItem.id.toLowerCase().includes(q) ||
-                scopeItem.name.toLowerCase().includes(q) ||
-                scopeItem.category.toLowerCase().includes(q) ||
-                scopeItem.description.toLowerCase().includes(q)
+                t(scopeItem.name).toLowerCase().includes(q) ||
+                t(scopeItem.category).toLowerCase().includes(q) ||
+                t(scopeItem.description).toLowerCase().includes(q)
               );
             }).map((scopeItem) => {
               const Icon = scopeItem.icon;
@@ -2923,7 +2879,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
                   <div className="flex items-center justify-between">
                     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${scopeItem.badgeBg} ${scopeItem.badgeText}`}>
                       <Icon className="w-3.5 h-3.5" />
-                      {scopeItem.category}
+                      {t(scopeItem.category)}
                     </span>
                     <span className="inline-flex items-center gap-1.5 min-w-0">
                       {renderTierChip(getScopeSecurityTier(scopeItem.id))}
@@ -2932,8 +2888,8 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
                       </span>
                     </span>
                   </div>
-                  <h4 className="text-sm font-bold text-foreground">{scopeItem.name}</h4>
-                  <p className="text-xs text-muted-foreground leading-relaxed">{scopeItem.description}</p>
+                  <h4 className="text-sm font-bold text-foreground">{t(scopeItem.name)}</h4>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{t(scopeItem.description)}</p>
                 </div>
               );
             })}
@@ -2954,7 +2910,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
               }`}
             >
               <Terminal className="w-3.5 h-3.5" />
-              🚀 7 API Điều Khiển Từ Xa (Remote Control)
+              {t('admApiExt.akDocTabRemote')}
             </button>
             <button
               onClick={() => setDocCategory('universal')}
@@ -2965,7 +2921,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              ⚡ API Đa Năng (Set Quyền Bằng 1 Mã API)
+              {t('admApiExt.akDocTabUniversal')}
             </button>
             <button
               onClick={() => setDocCategory('store')}
@@ -2976,7 +2932,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
               }`}
             >
               <ShoppingBag className="w-3.5 h-3.5" />
-              🛍️ API Code Bán & Gói Bán (Mới)
+              {t('admApiExt.akDocTabStore')}
             </button>
             <button
               onClick={() => setDocCategory('telegram')}
@@ -2987,7 +2943,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
               }`}
             >
               <Send className="w-3.5 h-3.5" />
-              🤖 API Quản Lý Telegram (Mới)
+              {t('admApiExt.akDocTabTelegram')}
             </button>
             <button
               onClick={() => setDocCategory('news')}
@@ -2998,7 +2954,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
               }`}
             >
               <Newspaper className="w-3.5 h-3.5" />
-              API Tin Tức
+              {t('admApiExt.akDocTabNews')}
             </button>
             <button
               onClick={() => setDocCategory('icons')}
@@ -3009,7 +2965,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              API Logo & Icon Game (Mới)
+              {t('admApiExt.akDocTabIcons')}
             </button>
             <button
               onClick={() => setDocCategory('missions')}
@@ -3020,7 +2976,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
-              API Nhiệm Vụ & AI Pine
+              {t('admApiExt.akDocTabMissions')}
             </button>
             <button
               onClick={() => setDocCategory('giveaways')}
@@ -3031,7 +2987,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
               }`}
             >
               <Gift className="w-3.5 h-3.5" />
-              API Giveaway (Mới)
+              {t('admApiExt.akDocTabGiveaways')}
             </button>
             <button
               onClick={() => setDocCategory('events')}
@@ -3042,7 +2998,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
               }`}
             >
               <Clock className="w-3.5 h-3.5" />
-              API Lịch Đếm Ngược (Mới)
+              {t('admApiExt.akDocTabEvents')}
             </button>
             <button
               onClick={() => setDocCategory('games')}
@@ -3053,7 +3009,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
               }`}
             >
               <Gamepad2 className="w-3.5 h-3.5" />
-              API Quản Lý Game & Mã (Mới)
+              {t('admApiExt.akDocTabGames')}
             </button>
             <button
               onClick={() => setDocCategory('sync')}
@@ -3064,7 +3020,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
               }`}
             >
               <Shield className="w-3.5 h-3.5" />
-              API Đồng Bộ Master
+              {t('admApiExt.akDocTabSync')}
             </button>
             <button
               onClick={() => setDocCategory('history')}
@@ -3075,7 +3031,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
               }`}
             >
               <Trash2 className="w-3.5 h-3.5" />
-              API Lịch Sử & Xóa Mềm (Mới)
+              {t('admApiExt.akDocTabHistory')}
             </button>
           </div>
           
@@ -3084,40 +3040,40 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
               <div className="p-4 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-300 text-xs leading-relaxed space-y-2">
                 <div className="flex items-center gap-2 font-bold text-purple-400 text-sm">
                   <ShoppingBag className="w-4 h-4" />
-                  <span>🛍️ Cổng Quản Lý Code Bán & Gói Sản Phẩm (Store & Inventory API)</span>
+                  <span>{t('admApiExt.akDocStoreTitle')}</span>
                 </div>
                 <p>
-                  Endpoint <code>/api/store/manage</code> cung cấp toàn quyền quản trị danh mục gói sản phẩm bán (tạo, cập nhật, xóa gói, điều chỉnh giá bán / giá gốc, cấu hình hiển thị FOMO) và nạp kho mã code bán thực tế cho website. Mọi thay đổi về tồn kho mã code tự động kích hoạt tính toán lại số lượng tồn kho hiển thị (Quy tắc kho hàng thật = 0 thì hiển thị = 0 "HẾT HÀNG") và đồng bộ nguyên tử 1 - 1 lên Cửa Hàng <code>universal-mall-shop.pages.dev/store</code>.
+                  {t('admApiExt.akDocStoreDesc')}
                 </p>
                 <div className="flex flex-wrap gap-2 pt-1 font-mono text-[11px]">
-                  <span className="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">Scope yêu cầu: STORE_FULL</span>
+                  <span className="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">{t('admApiExt.akDocScopeRequiredStore')}</span>
                   <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300">Method: GET &amp; POST</span>
-                  <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Edge Cache Auto-Purge: Có</span>
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">{t('admApiExt.akDocEdgePurgeYes')}</span>
                 </div>
               </div>
 
-              {/* Mẫu 1 */}
+              {/* Example 1 */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-purple-400" />
-                  Mẫu 1: Liệt kê danh sách gói sản phẩm &amp; số lượng tồn kho thực tế (GET - cURL)
+                  {t('admApiExt.akDocStoreEx1')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# Lấy toàn bộ danh sách gói sản phẩm bán trên sàn
+{`# Fetch all store product packs
 curl -X GET "https://universal-mall-shop.pages.dev/api/store/manage?action=list_products" \
   -H "X-API-Key: YOUR_API_KEY_HERE"
 
-# Lọc theo game_slug hoặc danh mục (category: pack, card, item...)
+# Filter by game_slug or category (pack, card, item...)
 curl -X GET "https://universal-mall-shop.pages.dev/api/store/manage?action=list_products&game_slug=3q-dao-dao-dao&status=ACTIVE" \
   -H "Authorization: Bearer YOUR_API_KEY_HERE"`}
                 </pre>
               </div>
 
-              {/* Mẫu 2 */}
+              {/* Example 2 */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-emerald-400" />
-                  Mẫu 2: Tạo mới gói sản phẩm / gói nạp chiết khấu (Action: create_product - cURL)
+                  {t('admApiExt.akDocStoreEx2')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X POST https://universal-mall-shop.pages.dev/api/store/manage \
@@ -3125,15 +3081,15 @@ curl -X GET "https://universal-mall-shop.pages.dev/api/store/manage?action=list_
   -H "X-API-Key: YOUR_API_KEY_HERE" \
   -d '{
     "action": "create_product",
-    "title": "Gói Nạp Đầu 200K Kim Cương",
+    "title": "Starter 200K Diamonds Pack",
     "game_slug": "sword-x-staff",
     "game_name": "Sword x Staff",
     "category": "pack",
-    "category_label": "Gói nạp",
+    "category_label": "Top-up Pack",
     "original_price": 200000,
     "current_price": 149000,
-    "badge": "HOT BÁN CHẠY",
-    "description": "Nhận ngay 200.000 Kim Cương và Quà Nạp Đầu Độc Quyền.",
+    "badge": "BEST SELLER",
+    "description": "Receive 200,000 Diamonds and an Exclusive Starter Bonus.",
     "cover_image_url": "https://universal-mall-shop.pages.dev/game_icons/sword-x-staff.webp",
     "virtual_sold_count": 86,
     "show_sold_count": true,
@@ -3146,11 +3102,11 @@ curl -X GET "https://universal-mall-shop.pages.dev/api/store/manage?action=list_
                 </pre>
               </div>
 
-              {/* Mẫu 3 */}
+              {/* Example 3 */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-cyan-400" />
-                  Mẫu 3: Nạp kho hàng loạt mã code bán mới (Action: import_codes - cURL)
+                  {t('admApiExt.akDocStoreEx3')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X POST https://universal-mall-shop.pages.dev/api/store/manage \
@@ -3170,31 +3126,31 @@ curl -X GET "https://universal-mall-shop.pages.dev/api/store/manage?action=list_
                 </pre>
               </div>
 
-              {/* Mẫu 4 */}
+              {/* Example 4 */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-sky-400" />
-                  Mẫu 4: Tra cứu danh sách mã code trong kho theo gói (GET list_codes - cURL)
+                  {t('admApiExt.akDocStoreEx4')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# Xem danh sách mã code chưa bán (AVAILABLE) của gói sản phẩm
+{`# List AVAILABLE (unsold) codes for a product pack
 curl -X GET "https://universal-mall-shop.pages.dev/api/store/manage?action=list_codes&product_id=sp_sword-x-staff_pack1&status=AVAILABLE&limit=100" \
   -H "X-API-Key: YOUR_API_KEY_HERE"
 
-# Xem toàn bộ mã đã bán kèm ID đơn hàng
+# List all SOLD codes along with order IDs
 curl -X GET "https://universal-mall-shop.pages.dev/api/store/manage?action=list_codes&product_id=sp_sword-x-staff_pack1&status=SOLD" \
   -H "X-API-Key: YOUR_API_KEY_HERE"`}
                 </pre>
               </div>
 
-              {/* Mẫu 5 */}
+              {/* Example 5 */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-amber-400" />
-                  Mẫu 5: Cập nhật thông tin gói bán &amp; Điều chỉnh FOMO (Action: update_product / adjust_fomo)
+                  {t('admApiExt.akDocStoreEx5')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# Cập nhật giá bán và huy hiệu khuyến mãi
+{`# Update selling price and promo badge
 curl -X POST https://universal-mall-shop.pages.dev/api/store/manage \
   -H "Content-Type: application/json" \
   -H "X-API-Key: YOUR_API_KEY_HERE" \
@@ -3202,11 +3158,11 @@ curl -X POST https://universal-mall-shop.pages.dev/api/store/manage \
     "action": "update_product",
     "id": "sp_sword-x-staff_pack1",
     "current_price": 129000,
-    "badge": "GIẢM SỐC 35%",
+    "badge": "35% FLASH SALE",
     "is_active": true
   }'
 
-# Điều chỉnh số lượng đã bán ảo và hiển thị FOMO
+# Adjust displayed sold count and FOMO metrics
 curl -X POST https://universal-mall-shop.pages.dev/api/store/manage \
   -H "Content-Type: application/json" \
   -H "X-API-Key: YOUR_API_KEY_HERE" \
@@ -3219,14 +3175,14 @@ curl -X POST https://universal-mall-shop.pages.dev/api/store/manage \
                 </pre>
               </div>
 
-              {/* Mẫu 6 */}
+              {/* Example 6 */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-rose-400" />
-                  Mẫu 6: Xóa lẻ mã code hoặc xóa toàn bộ gói bán (Action: delete_codes / delete_product)
+                  {t('admApiExt.akDocStoreEx6')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# Xóa các mã code chưa bán cụ thể khỏi kho
+{`# Delete specific unsold codes from stock
 curl -X POST https://universal-mall-shop.pages.dev/api/store/manage \
   -H "Content-Type: application/json" \
   -H "X-API-Key: YOUR_API_KEY_HERE" \
@@ -3236,7 +3192,7 @@ curl -X POST https://universal-mall-shop.pages.dev/api/store/manage \
     "codes": ["CODE_VIP_001", "CODE_VIP_002"]
   }'
 
-# Xóa vĩnh viễn gói sản phẩm khỏi Cửa Hàng (kèm toàn bộ mã tồn kho chưa bán)
+# Permanently delete a store pack (including all unsold stock codes)
 curl -X POST https://universal-mall-shop.pages.dev/api/store/manage \
   -H "Content-Type: application/json" \
   -H "X-API-Key: YOUR_API_KEY_HERE" \
@@ -3247,11 +3203,11 @@ curl -X POST https://universal-mall-shop.pages.dev/api/store/manage \
                 </pre>
               </div>
 
-              {/* Mẫu 7: JavaScript Fetch */}
+              {/* Example 7: JavaScript Fetch */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Code2 className="w-4 h-4 text-purple-400" />
-                  Mẫu 7: Tích hợp tự động hóa nạp kho (Node.js / JavaScript Fetch)
+                  {t('admApiExt.akDocStoreEx7')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`const res = await fetch('https://universal-mall-shop.pages.dev/api/store/manage', {
@@ -3268,22 +3224,22 @@ curl -X POST https://universal-mall-shop.pages.dev/api/store/manage \
 });
 
 const data = await res.json();
-console.log('Kết quả nạp kho:', data.imported_count, 'Tồn kho mới:', data.total_stock_now);`}
+console.log('Import result:', data.imported_count, 'New stock:', data.total_stock_now);`}
                 </pre>
               </div>
 
-              {/* Mẫu 8: First Purchase Campaign Management */}
+              {/* Example 8: First Purchase Campaign Management */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-rose-400" />
-                  Mẫu 8: Quản lý Chiến Dịch Ưu Đãi Mua Lần Đầu (GET / POST - Scope: FIRST_PURCHASE_MANAGE)
+                  {t('admApiExt.akDocStoreEx8')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Đọc toàn bộ cấu hình chiến dịch, thống kê và danh sách lượt mua
+{`# 1. Read full campaign config, stats, and claim logs
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/first-purchase" \\
   -H "X-API-Key: YOUR_API_KEY_HERE"
 
-# 2. Cập nhật cấu hình từng phần (Partial Update)
+# 2. Partial update campaign settings
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/first-purchase" \\
   -H "Content-Type: application/json" \\
   -H "X-API-Key: YOUR_API_KEY_HERE" \\
@@ -3292,10 +3248,10 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/admin/first-purchase" \\
     "offer_price": 2000,
     "max_original_price": 30000,
     "require_verified_email": false,
-    "excluded_product_ids": ["sp_1793943215070_fxm", "BỘ CODE"]
+    "excluded_product_ids": ["sp_1793943215070_fxm", "CODE_BUNDLE"]
   }'
 
-# 3. Đặt lại quyền mua ưu đãi (Reset Offer) cho 1 thành viên
+# 3. Reset first-purchase eligibility for a member
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/first-purchase" \\
   -H "Content-Type: application/json" \\
   -H "X-API-Key: YOUR_API_KEY_HERE" \\
@@ -3303,14 +3259,14 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/admin/first-purchase" \\
     "action": "reset_offer",
     "memberEmail": "member@gmail.com",
     "productId": "sp_hiep-khach-hanh_nhu-lai",
-    "reason": "Hỗ trợ khách hàng đổi thiết bị"
+    "reason": "Customer device switch support"
   }'
 
-# 4. Tra cứu cờ ưu đãi mua lần đầu riêng từng tiện ích (Utilities)
+# 4. Query per-utility first-purchase flags
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/utilities/first-purchase" \\
   -H "Authorization: Bearer YOUR_API_KEY_OR_SECRET"
 
-# 5. Cập nhật cờ ưu đãi mua lần đầu riêng cho 1 tiện ích (Bật / Giá riêng / Trần riêng)
+# 5. Update per-utility first-purchase flag (enable / price / cap)
 curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/utilities/first-purchase/ut_vs_05_vip_7d" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_OR_SECRET" \\
@@ -3320,7 +3276,7 @@ curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/utilities/first-pur
     "first_purchase_max_price": 30000
   }'
 
-# 6. Cập nhật cờ ưu đãi mua lần đầu riêng cho 1 gói cửa hàng (Store Product)
+# 6. Update per-pack first-purchase flag (Store Product)
 curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/store/first-purchase/sp_hiep-khach-hanh_nhu-lai" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_OR_SECRET" \\
@@ -3331,57 +3287,57 @@ curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/store/first-purchas
                 </pre>
               </div>
 
-              {/* Mẫu 9: Escalating Price Management */}
+              {/* Example 9: Escalating Price Management */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <SlidersHorizontal className="w-4 h-4 text-amber-400" />
-                  Mẫu 9: Quản lý Hình Thức Nâng Giá Theo Gói (Scope: ESCALATING_MANAGE)
+                  {t('admApiExt.akDocStoreEx9')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Liệt kê toàn bộ các gói đang bật hình thức Nâng Giá kèm bậc giá hiện tại & tiếp theo
+{`# 1. List all packs with escalating price enabled and current/next tiers
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/escalating/packages" \\
   -H "X-API-Key: YOUR_API_KEY_HERE"
 
-# 2. Xem lịch sử đơn hàng đã mua theo thang giá của 1 gói
+# 2. View escalating price purchase history for a pack
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/escalating/history?product_id=sp_idle-cat-gunner_mw5yrnka" \\
   -H "X-API-Key: YOUR_API_KEY_HERE"
 
-# 3. Đặt lại thang giá về mốc ban đầu (Reset Escalating Price)
+# 3. Reset escalating price tiers to base price
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/escalating/reset" \\
   -H "Content-Type: application/json" \\
   -H "X-API-Key: YOUR_API_KEY_HERE" \\
   -d '{
     "productId": "sp_idle-cat-gunner_mw5yrnka",
-    "reason": "Khởi động mùa giải mới, đưa giá về mốc ban đầu"
+    "reason": "New season launch, reset pricing to base tier"
   }'`}
                 </pre>
               </div>
 
-              {/* Mẫu 10: Security & Audit Logs */}
+              {/* Example 10: Security & Audit Logs */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                  Mẫu 10: Tra Cứu Nhật Ký Kiểm Toán (Scope: FIRST_PURCHASE_MANAGE / ESCALATING_MANAGE / ADMIN_FULL)
+                  {t('admApiExt.akDocStoreEx10')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# Tra cứu nhật ký thay đổi chiến dịch mua lần đầu (phân trang page 1, 20 bản ghi)
+{`# Query first-purchase campaign audit logs (page 1, limit 20)
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/audit-log?scope=first-purchase&page=1&limit=20" \\
   -H "X-API-Key: YOUR_API_KEY_HERE"
 
-# Tra cứu nhật ký thao tác Nâng Giá
+# Query escalating price audit logs
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/audit-log?scope=escalating&page=1&limit=20" \\
   -H "X-API-Key: YOUR_API_KEY_HERE"`}
                 </pre>
               </div>
 
-              {/* Mẫu 11: Member Wallet Balance Adjustment */}
+              {/* Example 11: Member Wallet Balance Adjustment */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Users className="w-4 h-4 text-blue-400" />
-                  Mẫu 11: Điều Chỉnh Số Dư Ví Thành Viên — Nạp / Trừ Core (Scope: MEMBERS_FULL / ADMIN_FULL)
+                  {t('admApiExt.akDocStoreEx11')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Cộng Core cho thành viên (type: ADD)
+{`# 1. Credit Core to a member (type: ADD)
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/members/adjust-balance" \\
   -H "Content-Type: application/json" \\
   -H "X-API-Key: YOUR_API_KEY_HERE" \\
@@ -3389,11 +3345,11 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/admin/members/adjust-bal
     "memberId": "usr_1793366379892_cb88",
     "amount": 100,
     "type": "ADD",
-    "reason": "Thưởng sự kiện thành viên tích cực",
+    "reason": "Active community event reward",
     "idempotencyKey": "adj_muse_reward_001"
   }'
 
-# 2. Trừ Core của thành viên (type: SUBTRACT)
+# 2. Debit Core from a member (type: SUBTRACT)
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/members/adjust-balance" \\
   -H "Content-Type: application/json" \\
   -H "X-API-Key: YOUR_API_KEY_HERE" \\
@@ -3401,127 +3357,127 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/admin/members/adjust-bal
     "memberId": "muse@synqp.com",
     "amount": 50,
     "type": "SUBTRACT",
-    "reason": "Thu hồi Core nạp nhầm"
+    "reason": "Reclaim mistaken Core deposit"
   }'`}
                 </pre>
               </div>
 
-              {/* Mẫu 12: Members API */}
+              {/* Example 12: Members API */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Users className="w-4 h-4 text-blue-400" />
-                  Mẫu 12: Quản Lý Danh Sách & Tài Khoản Thành Viên (Scope: MEMBERS_FULL)
+                  {t('admApiExt.akDocStoreEx12')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Danh sách thành viên (lọc theo role, status, tìm kiếm, phân trang)
+{`# 1. List members (filter by role, status, search, pagination)
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/members?page=1&limit=20&status=ACTIVE&search=minh" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 2. Xem chi tiết 1 thành viên
+# 2. Get details for a single member
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/members/usr_1793366379892_cb88" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 3. Cập nhật thông tin thành viên (displayName, phone, status, role)
+# 3. Update member profile (displayName, phone, status, role)
 curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/members/usr_1793366379892_cb88" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
-  -d '{"displayName": "Minh Huỳnh Pro", "phone": "0987654321"}'
+  -d '{"displayName": "Minh Huynh Pro", "phone": "0987654321"}'
 
-# 4. Khóa tài khoản thành viên
+# 4. Lock a member account
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/members/usr_1793366379892_cb88/ban" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
-  -d '{"reason": "Gian lận nhiệm vụ"}'
+  -d '{"reason": "Mission abuse detected"}'
 
-# 5. Mở khóa tài khoản thành viên
+# 5. Unlock a member account
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/members/usr_1793366379892_cb88/unban" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"`}
                 </pre>
               </div>
 
-              {/* Mẫu 13: Wallets API */}
+              {/* Example 13: Wallets API */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Coins className="w-4 h-4 text-emerald-400" />
-                  Mẫu 13: Quản Lý Ví & Biến Động Số Dư (Scope: WALLET_MANAGE / MEMBERS_FULL)
+                  {t('admApiExt.akDocStoreEx13')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Tra cứu biến động số dư ví toàn sàn (lọc theo memberId, loại DEPOSIT/PURCHASE/REFUND, phân trang)
+{`# 1. Query platform-wide wallet ledger (filter by memberId, DEPOSIT/PURCHASE/REFUND, pagination)
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/wallets/transactions?page=1&limit=20&type=DEPOSIT" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 2. Tra cứu số dư và 20 giao dịch gần nhất của 1 thành viên
+# 2. Query balance and latest 20 transactions of a member
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/wallets/usr_1793366379892_cb88" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"`}
                 </pre>
               </div>
 
-              {/* Mẫu 14: Orders API */}
+              {/* Example 14: Orders API */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <ShoppingBag className="w-4 h-4 text-amber-400" />
-                  Mẫu 14: Quản Lý Đơn Hàng Code & Hoàn Tiền (Scope: ORDERS_FULL / STORE_FULL)
+                  {t('admApiExt.akDocStoreEx14')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Danh sách đơn hàng hợp nhất nền tảng + gian hàng (lọc trạng thái, phương thức cụ thể hoặc nhóm, phân trang D1 SQL + KPI)
+{`# 1. Unified platform + marketplace orders list (filter status, method/group, D1 SQL pagination + KPI)
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/orders?page=1&limit=25&source=ALL&status=DELIVERED&paymentMethod=momo_direct" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# Hoặc lọc theo nhóm thanh toán (paymentGroup=VIETQR|WALLET) và loại sản phẩm (orderType=PHYSICAL|DIGITAL)
+# Or filter by paymentGroup=VIETQR|WALLET and orderType=PHYSICAL|DIGITAL
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/orders?page=1&limit=25&paymentGroup=VIETQR&orderType=DIGITAL" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 2. Chi tiết 1 đơn hàng (hỗ trợ cả đơn sàn orders và đơn gian hàng seller_orders, kèm mã kho đã phát)
+# 2. Order details (supports both platform orders and seller_orders with delivered codes)
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/orders/ORD-1793366379892" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 3. Hoàn tiền đơn hàng (hồi mã kho, hoàn Core về ví thành viên)
+# 3. Refund order (restore stock code, credit Core back to member wallet)
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/orders/ORD-1793366379892/refund" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
-  -d '{"reason": "Khách mua nhầm gói, hoàn tiền theo yêu cầu"}'`}
+  -d '{"reason": "Wrong pack purchased, refunded on request"}'`}
                 </pre>
               </div>
 
-              {/* Mẫu 14b: Mua Bán Trực Tiếp 0 ₫ (Peer Direct Market API) */}
+              {/* Example 14b: Peer Direct Market API */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <ShoppingBag className="w-4 h-4 text-emerald-400" />
-                  Mẫu 14b: Quản Trị Mua Bán Trực Tiếp 0 ₫ & Xử Lý Sự Cố (Scope: PEER_MARKET_MANAGE / PEER_MARKET_DISPUTES_MANAGE)
+                  {t('admApiExt.akDocStoreEx14b')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Xem cấu hình cờ thí điểm & số liệu phễu Mua bán trực tiếp (0 ₫ phí sàn)
+{`# 1. Get pilot flags & 0-fee Peer Direct Market funnel metrics
 curl -X GET "https://admin-universal-mall.pages.dev/api/admin/peer-market/config" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 2. Bật/tắt cờ thí điểm & danh sách người bán thí điểm (tạm dừng allow_create không ảnh hưởng giao dịch đang chạy)
+# 2. Toggle pilot flags & pilot sellers (pausing allow_create preserves active deals)
 curl -X POST "https://admin-universal-mall.pages.dev/api/admin/peer-market/config" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
   -d '{"enabled": true, "allow_create": false, "pilot_seller_ids": ["sel_pilot_01"], "default_hold_hours": 24}'
 
-# 3. Xem danh sách báo cáo sự cố & ghi kết quả xử lý
+# 3. List peer trade incident reports & record resolution
 curl -X GET "https://admin-universal-mall.pages.dev/api/admin/peer-market/reports?status=OPEN" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 curl -X POST "https://admin-universal-mall.pages.dev/api/admin/peer-market/reports/prep_xxx/resolve" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
-  -d '{"status": "RESOLVED_REOPEN_LISTING", "admin_resolution": "Xác nhận hai bên chưa giao hàng, mở lại tin đăng."}'`}
+  -d '{"status": "RESOLVED_REOPEN_LISTING", "admin_resolution": "Confirmed no handoff occurred, reopened listing."}'`}
                 </pre>
               </div>
 
-              {/* Mẫu 14c: Quản Trị Slot Tài Trợ & Đấu Giá Vị Trí Nổi Bật (Scope: SPONSORED_SLOTS_MANAGE) */}
+              {/* Example 14c: Sponsored Slots & Auctions */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-orange-400" />
-                  Mẫu 14c: Quản Trị Slot Tài Trợ &amp; Đấu Giá Vị Trí (Scope: SPONSORED_SLOTS_MANAGE)
+                  {t('admApiExt.akDocStoreEx14c')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Xem tổng quan doanh thu Core, cấu hình 3 khu vực, hàng chờ duyệt & phiên đấu giá
+{`# 1. Get Core revenue overview, 3 ad zones config, review queue & auctions
 curl -X GET "https://admin-universal-mall.pages.dev/api/admin/sponsored/overview" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 2. Tặng Slot 0đ cho Gian hàng nội bộ hoặc chốt phiên đấu giá hằng ngày
+# 2. Grant a free slot to a partner shop or settle daily auctions
 curl -X POST "https://admin-universal-mall.pages.dev/api/admin/sponsored/grant-free" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
@@ -3532,45 +3488,45 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/sponsored/auction
                 </pre>
               </div>
 
-              {/* Mẫu 14d: Trung Tâm Công Tắc Tính Năng Hàng Số (Scope: DIGITAL_FEATURES_READ / DIGITAL_FEATURES_MANAGE) */}
+              {/* Example 14d: Digital Features Hub */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Zap className="w-4 h-4 text-violet-400" />
-                  Mẫu 14d: Trung Tâm Công Tắc Tính Năng Hàng Số (Scope: DIGITAL_FEATURES_READ / DIGITAL_FEATURES_MANAGE)
+                  {t('admApiExt.akDocStoreEx14d')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Đọc 7 cờ tính năng hàng số & phiên bản hiện hành (Scope: DIGITAL_FEATURES_READ)
+{`# 1. Read 7 digital feature flags & current version (Scope: DIGITAL_FEATURES_READ)
 curl -X GET "https://admin-universal-mall.pages.dev/api/admin/digital-features" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 2. Bật/tắt công tắc có chống ghi đè đồng thời expectedVersion (Scope: DIGITAL_FEATURES_MANAGE)
+# 2. Toggle flag with optimistic lock expectedVersion (Scope: DIGITAL_FEATURES_MANAGE)
 curl -X PATCH "https://admin-universal-mall.pages.dev/api/admin/digital-features/offer_compare" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
   -d '{"enabled": true, "expectedVersion": 1}'
 
-# 3. Xem nhật ký audit bật/tắt cờ & duyệt chào giá (Scope: DIGITAL_FEATURES_READ)
+# 3. Query flag toggle & offer approval audit logs (Scope: DIGITAL_FEATURES_READ)
 curl -X GET "https://admin-universal-mall.pages.dev/api/admin/digital-features/audit?limit=30" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"`}
                 </pre>
               </div>
 
-              {/* Mẫu 15: SePay API */}
+              {/* Example 15: SePay API */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <CreditCard className="w-4 h-4 text-teal-400" />
-                  Mẫu 15: Liên Kết SePay & Cấu Hình Ngân Hàng (Scope: SEPAY_FULL / WALLET_MANAGE)
+                  {t('admApiExt.akDocStoreEx15')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Lịch sử giao dịch SePay D1 (phân trang, tìm kiếm mã GD/nội dung, tính tổng tiền)
+{`# 1. SePay D1 transaction history (paginated, searchable, with totals)
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/sepay/transactions?page=1&limit=20&search=97104172" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 2. Xem cấu hình tài khoản nhận tiền SePay
+# 2. Read SePay receiving bank account config
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/sepay/config" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 3. Cập nhật cấu hình SePay (hỗ trợ cập nhật từng trường riêng)
+# 3. Update SePay config (supports partial field updates)
 curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/sepay/config" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
@@ -3578,34 +3534,34 @@ curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/sepay/config" \\
                 </pre>
               </div>
 
-              {/* Mẫu 16: Free Codes API */}
+              {/* Example 16: Free Codes API */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Tag className="w-4 h-4 text-indigo-400" />
-                  Mẫu 16: Quản Lý Giftcode Miễn Phí (Scope: FREE_CODES_FULL / GAMES_FULL)
+                  {t('admApiExt.akDocStoreEx16')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Danh sách giftcode miễn phí (lọc theo game_slug, status, tìm kiếm)
+{`# 1. List free giftcodes (filter by game_slug, status, search)
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/free-codes?game_slug=genshin-impact&status=ACTIVE&limit=20" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 2. Thêm mới 1 mã giftcode
+# 2. Add a new giftcode
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/free-codes" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
-  -d '{"code": "GENSHIN2026", "game_slug": "genshin-impact", "rewards": "300 Nguyên Thạch", "status": "ACTIVE"}'
+  -d '{"code": "GENSHIN2026", "game_slug": "genshin-impact", "rewards": "300 Primogems", "status": "ACTIVE"}'
 
-# 3. Sửa mã giftcode
+# 3. Update a giftcode
 curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/free-codes/code_12345" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
-  -d '{"rewards": "500 Nguyên Thạch + 50k Mora"}'
+  -d '{"rewards": "500 Primogems + 50k Mora"}'
 
-# 4. Xóa lẻ 1 mã
+# 4. Delete a single code
 curl -X DELETE "https://universal-mall-shop.pages.dev/api/admin/free-codes/code_12345" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 5. Xóa hàng loạt danh sách mã
+# 5. Bulk delete codes
 curl -X DELETE "https://universal-mall-shop.pages.dev/api/admin/free-codes" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
@@ -3613,69 +3569,69 @@ curl -X DELETE "https://universal-mall-shop.pages.dev/api/admin/free-codes" \\
                 </pre>
               </div>
 
-              {/* Mẫu 17: Submissions API */}
+              {/* Example 17: Submissions API */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Inbox className="w-4 h-4 text-sky-400" />
-                  Mẫu 17: Duyệt Giftcode Khách Đóng Góp (Scope: SUBMISSIONS_FULL / GAMES_FULL)
+                  {t('admApiExt.akDocStoreEx17')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Danh sách mã khách gửi (lọc status: PENDING / APPROVED / REJECTED)
+{`# 1. List community-submitted codes (filter: PENDING / APPROVED / REJECTED)
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/submissions?status=PENDING" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 2. Duyệt mã (tự động nạp vào bảng codes)
+# 2. Approve code (auto-inserts into codes table)
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/submissions/sub_1793366379892/approve" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 3. Từ chối mã kèm lý do
+# 3. Reject code with reason
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/submissions/sub_1793366379892/reject" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
-  -d '{"reason": "Mã đã hết hạn sử dụng"}'
+  -d '{"reason": "Giftcode has expired"}'
 
-# 4. Lấy danh sách báo mã lỗi một chạm (PENDING / RESOLVED_CONFIRMED)
+# 4. List one-tap invalid code reports (PENDING / RESOLVED_CONFIRMED)
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/code-reports?status=PENDING" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 5. Xử lý báo cáo mã lỗi (action: confirmed / invalid / dismiss)
+# 5. Resolve code report (action: confirmed / invalid / dismiss)
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/code-reports/rep_1794295831_abc/resolve" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
-  -d '{"action": "confirmed", "note": "Xác nhận mã đã hết hạn"}'
+  -d '{"action": "confirmed", "note": "Confirmed code expired"}'
 
-# 6. Lấy danh sách bình luận game chờ duyệt
+# 6. List pending game comments
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/comments?status=PENDING" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 7. Duyệt bình luận game công khai
+# 7. Approve game comment for public display
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/comments/cm_1794295832_xyz/approve" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"`}
                 </pre>
               </div>
 
-              {/* Mẫu 18: Web Content CMS API */}
+              {/* Example 18: Web Content CMS API */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <FileText className="w-4 h-4 text-purple-400" />
-                  Mẫu 18: Quản Lý Khối Nội Dung CMS Web (Scope: CONTENT_FULL / NEWS_FULL)
+                  {t('admApiExt.akDocStoreEx18')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Lấy toàn bộ danh sách khối nội dung CMS
+{`# 1. List all CMS content blocks
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/content" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 2. Xem chi tiết khối nội dung theo key
+# 2. Get CMS content block by key
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/content/hero_banner" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 3. Cập nhật khối nội dung CMS
+# 3. Update CMS content block
 curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/content/hero_banner" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
-  -d '{"title": "Cổng Giftcode Game Số 1 Việt Nam 2026", "subtitle": "Cập nhật giftcode 24/7"}'
+  -d '{"title": "Premier Game Giftcode Hub 2026", "subtitle": "Updated 24/7"}'
 
-# 4. Đổi tên sàn, nhãn AI & đơn vị Ví toàn hệ thống (Scope: BRAND_MANAGE)
+# 4. Update mall name, AI label & wallet unit globally (Scope: BRAND_MANAGE)
 curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/brand" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
@@ -3683,53 +3639,53 @@ curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/brand" \\
                 </pre>
               </div>
 
-              {/* Mẫu 19: Utilities API */}
+              {/* Example 19: Utilities API */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Wrench className="w-4 h-4 text-cyan-400" />
-                  Mẫu 19: Quản Lý Gói Tiện Ích & Kho Hàng (Scope: UTILITIES_FULL / STORE_FULL)
+                  {t('admApiExt.akDocStoreEx19')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Danh sách toàn bộ 18 tiện ích game
+{`# 1. List all 18 gaming utility packs
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/utilities" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 2. Tạo mới 1 gói tiện ích
+# 2. Create a new utility pack
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/utilities" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
-  -d '{"id": "ut_custom_vpn", "title": "Gói VPN Game VIP 30 Ngày", "price": 45000, "stock": 100}'
+  -d '{"id": "ut_custom_vpn", "title": "VIP Gaming VPN 30-Day Pass", "price": 45000, "stock": 100}'
 
-# 3. Cập nhật thông tin gói tiện ích
+# 3. Update utility pack metadata
 curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/utilities/ut_custom_vpn" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
-  -d '{"price": 39000, "description": "VPN giảm ping siêu tốc"}'
+  -d '{"price": 39000, "description": "Ultra-low latency gaming VPN"}'
 
-# 4. Cập nhật kho hàng tiện ích (đặt số tuyệt đối hoặc cộng/trừ delta)
+# 4. Update utility stock (absolute count or +/- delta)
 curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/utilities/ut_custom_vpn/stock" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
   -d '{"stock_quantity": 250}'
 
-# 5. Xóa vĩnh viễn gói tiện ích khỏi CSDL và setting KV
+# 5. Permanently delete utility pack from D1 and KV
 curl -X DELETE "https://universal-mall-shop.pages.dev/api/admin/utilities/ut_custom_vpn" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"`}
                 </pre>
               </div>
 
-              {/* Mẫu 20: Growth & Viral API */}
+              {/* Example 20: Growth & Viral API */}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <TrendingUp className="w-4 h-4 text-emerald-400" />
-                  Mẫu 20: Cấu Hình Tăng Trưởng & Viral (Scope: GROWTH_FULL / STORE_FULL)
+                  {t('admApiExt.akDocStoreEx20')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Đọc cấu hình tăng trưởng (vòng quay, điểm danh, nạp đầu, đua top)
+{`# 1. Read growth config (lucky wheel, check-in, first top-up, leaderboard)
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/growth" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 2. Cập nhật cấu hình tăng trưởng (hỗ trợ partial update)
+# 2. Update growth config (partial update supported)
 curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/growth" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
@@ -3742,22 +3698,22 @@ curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/growth" \\
           {docCategory === 'telegram' && (
             <div className="space-y-4 bg-card border border-border p-5 rounded-2xl">
               <div className="p-3.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs leading-relaxed">
-                <span className="font-bold text-cyan-400">🤖 Cổng Điều Hành Nhóm Telegram Cho AI Agent (Muse) & Quản Trị Viên:</span> Endpoint <code>POST /api/telegram/manage</code> cho phép quản lý toàn bộ nhóm chat Telegram (đọc trạng thái nhóm/admin, phân trang tin nhắn webhook, xóa/ghim tin nhắn, cấm/hạn chế thành viên, sửa tên/mô tả nhóm, tạo/thu hồi link mời) bằng Khóa API mang scope <code>TELEGRAM_FULL</code> mà <b>không cần cầm Bot Token</b>.
+                <span className="font-bold text-cyan-400">{t('admApiExt.akDocTgBannerTitle')}</span> {t('admApiExt.akDocTgBannerDesc')}
               </div>
 
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-cyan-400" />
-                  Mẫu 1: Đọc Thông Tin Nhóm & Danh Sách Admin (Action: get_chat / get_administrators)
+                  {t('admApiExt.akDocTgEx1')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# Lấy thông tin nhóm (Tên, mô tả, số lượng thành viên, permissions)
+{`# Fetch group metadata (title, description, member count, permissions)
 curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer YOUR_API_KEY_WITH_TELEGRAM_FULL" \
   -d '{ "action": "get_chat" }'
 
-# Lấy danh sách quản trị viên của nhóm
+# List group administrators
 curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer YOUR_API_KEY_WITH_TELEGRAM_FULL" \
@@ -3768,7 +3724,7 @@ curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-cyan-400" />
-                  Mẫu 2: Phân Trang Lịch Sử Tin Nhắn Nhận Từ Webhook (Action: get_recent_messages)
+                  {t('admApiExt.akDocTgEx2')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
@@ -3785,10 +3741,10 @@ curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-cyan-400" />
-                  Mẫu 3: Xóa & Ghim Tin Nhắn Trong Nhóm (Action: delete_message / pin_message / unpin_message)
+                  {t('admApiExt.akDocTgEx3')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Ghim tin nhắn thông báo quan trọng
+{`# 1. Pin an important announcement message
 curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer YOUR_API_KEY_WITH_TELEGRAM_FULL" \
@@ -3798,7 +3754,7 @@ curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
     "disable_notification": false
   }'
 
-# 2. Xóa tin nhắn rác hoặc vi phạm quy tắc
+# 2. Delete spam or rule-violating message
 curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer YOUR_API_KEY_WITH_TELEGRAM_FULL" \
@@ -3812,10 +3768,10 @@ curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-cyan-400" />
-                  Mẫu 4: Cấm & Hạn Chế Thành Viên (Action: ban_member / restrict_member)
+                  {t('admApiExt.akDocTgEx4')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# Cấm thành viên vi phạm và thu hồi mọi tin nhắn cũ
+{`# Ban violating member and revoke past messages
 curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer YOUR_API_KEY_WITH_TELEGRAM_FULL" \
@@ -3825,7 +3781,7 @@ curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
     "revoke_messages": true
   }'
 
-# Hạn chế quyền gửi tin nhắn trong 24 giờ
+# Restrict member messaging for 24 hours
 curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer YOUR_API_KEY_WITH_TELEGRAM_FULL" \
@@ -3844,7 +3800,7 @@ curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-cyan-400" />
-                  Mẫu 5: Đăng Tin Tức / Mã Code / Thông Báo Lên Nhóm (POST /api/telegram/notify)
+                  {t('admApiExt.akDocTgEx5')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X POST https://universal-mall-shop.pages.dev/api/telegram/notify \
@@ -3855,7 +3811,7 @@ curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
     "game_slug": "genshin-impact",
     "game_name": "Genshin Impact",
     "codes": ["GENSHINGIFT", "NATLAN2026"],
-    "title": "Mã mới khám phá Natlan",
+    "title": "New Natlan Exploration Codes",
     "source_name": "Pine Universal Mall",
     "source_url": "https://universal-mall-shop.pages.dev/code/genshin-impact"
   }'`}
@@ -3865,10 +3821,10 @@ curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-emerald-400" />
-                  Mẫu 6: Báo Mã Mới Cho Người Theo Dõi Game Qua Telegram DM (POST /api/telegram/notify-followers)
+                  {t('admApiExt.akDocTgEx6')}
                 </h4>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Gửi thông báo mã mới trực tiếp vào tin nhắn riêng Telegram cho những người dùng đã liên kết bot và theo dõi tựa game này (Khung giờ gửi: 09:00 - 22:00 VN, ngoài khung giờ tự lưu hàng chờ).
+                  {t('admApiExt.akDocTgEx6Desc')}
                 </p>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X POST https://universal-mall-shop.pages.dev/api/telegram/notify-followers \\
@@ -3876,13 +3832,13 @@ curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
   -H "Authorization: Bearer YOUR_API_KEY_WITH_TELEGRAM_NOTIFY" \\
   -d '{
     "game_slug": "hiep-khach-hanh",
-    "game_name": "Hiệp Khách Hành",
+    "game_name": "Hiep Khach Hanh",
     "codes": [
       {
         "code": "HKHVIP888",
-        "reward": "100 Kim Cương, 5 Rương Trang Bị Tím",
+        "reward": "100 Diamonds, 5 Epic Gear Chests",
         "expired_at": "31/12/2026",
-        "notes": "Mã mới phát hành từ NPH Joy Game"
+        "notes": "Newly released by Joy Game Publisher"
       }
     ],
     "source_name": "NPH Joy Game",
@@ -3894,10 +3850,10 @@ curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-purple-400" />
-                  Mẫu 7: Xả Hàng Chờ & Gửi Tin Tổng Hợp Ngoài Giờ (POST /api/telegram/send-pending-digest)
+                  {t('admApiExt.akDocTgEx7')}
                 </h4>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Gom toàn bộ mã chờ phát sinh ban đêm (ngoài 09:00 - 22:00) thành 1 tin nhắn tổng hợp duy nhất cho từng người theo dõi để không spam thông báo.
+                  {t('admApiExt.akDocTgEx7Desc')}
                 </p>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X POST https://universal-mall-shop.pages.dev/api/telegram/send-pending-digest \\
@@ -3912,13 +3868,13 @@ curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
           {docCategory === 'universal' && (
             <div className="space-y-4 bg-card border border-border p-5 rounded-2xl">
               <div className="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-300 text-xs leading-relaxed">
-                <span className="font-bold text-purple-400">⚡ API Đa Năng:</span> Sử dụng 1 mã API Quản trị (hoặc khóa Đa Năng có quyền <code>API_KEYS_FULL</code> / <code>ADMIN_FULL</code>) để gọi endpoint <code>POST /api/api-keys/set-permissions</code> nhằm cấu hình và set bất kỳ tổ hợp quyền nào cho các mã API trên hệ thống.
+                <span className="font-bold text-purple-400">{t('admApiExt.akDocUniBannerTitle')}</span> {t('admApiExt.akDocUniBannerDesc')}
               </div>
 
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-purple-400" />
-                  Mẫu 1: Dùng 1 Mã API Để Set Quyền Cho Mã Khác (cURL)
+                  {t('admApiExt.akDocUniEx1')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X POST https://universal-mall-shop.pages.dev/api/api-keys/set-permissions \\
@@ -3940,7 +3896,7 @@ curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Code2 className="w-4 h-4 text-purple-400" />
-                  Mẫu 2: Set Quyền Bằng JavaScript (Node.js / Fetch API)
+                  {t('admApiExt.akDocUniEx2')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`const res = await fetch('https://universal-mall-shop.pages.dev/api/api-keys/set-permissions', {
@@ -3952,11 +3908,11 @@ curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
   body: JSON.stringify({
     key_id: 'ak_preset_multi_versatile',
     scopes: ['NEWS_FULL', 'MISSIONS_FULL', 'SYNC_FULL'],
-    description: 'Khóa đa năng cập nhật qua API tự động'
+    description: 'Multi-scope key updated via automated API'
   })
 });
 const data = await res.json();
-console.log('Kết quả cập nhật:', data);`}
+console.log('Update result:', data);`}
                 </pre>
               </div>
             </div>
@@ -3967,16 +3923,16 @@ console.log('Kết quả cập nhật:', data);`}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-emerald-500" />
-                  Mẫu 1: Đăng bài viết mới hoặc Đặt lịch hẹn giờ (cURL)
+                  {t('admApiExt.akDocNewsEx1')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X POST https://universal-mall-shop.pages.dev/api/news \\
   -H "Content-Type: application/json" \\
   -H "X-API-Key: YOUR_API_KEY_HERE" \\
   -d '{
-    "title": "Tổng Hợp Giftcode Game Mới Tháng 11/2026",
-    "content": "Nội dung bài viết chi tiết ở đây...",
-    "tags": ["Tin Mới", "Giftcode"],
+    "title": "New Game Giftcode Roundup Nov 2026",
+    "content": "Detailed article body here...",
+    "tags": ["News", "Giftcode"],
     "status": "SCHEDULED",
     "scheduled_publish_at": "2026-11-01T08:00:00.000Z"
   }'`}
@@ -3986,7 +3942,7 @@ console.log('Kết quả cập nhật:', data);`}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Code2 className="w-4 h-4 text-emerald-500" />
-                  Mẫu 2: Cập nhật / Sửa nội dung bài viết (JavaScript)
+                  {t('admApiExt.akDocNewsEx2')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`const res = await fetch('https://universal-mall-shop.pages.dev/api/news/news_123', {
@@ -3996,8 +3952,8 @@ console.log('Kết quả cập nhật:', data);`}
     'X-API-Key': 'YOUR_API_KEY_HERE',
   },
   body: JSON.stringify({
-    title: 'Tiêu đề bài viết sau khi cập nhật',
-    content: 'Nội dung mới...',
+    title: 'Updated Article Title',
+    content: 'Updated body content...',
     status: 'PUBLISHED'
   })
 });
@@ -4013,7 +3969,7 @@ console.log(data);`}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-sky-400" />
-                  Mẫu 1: Tải logo thật và tự động đối chiếu Store (JSON Payload)
+                  {t('admApiExt.akDocIconsEx1')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X POST https://universal-mall-shop.pages.dev/api/games/upload-icon \\
@@ -4031,7 +3987,7 @@ console.log(data);`}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-sky-400" />
-                  Mẫu 2: Tải file ảnh trực tiếp từ máy (Multipart Form-Data)
+                  {t('admApiExt.akDocIconsEx2')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X POST https://universal-mall-shop.pages.dev/api/games/upload-icon \\
@@ -4045,7 +4001,7 @@ console.log(data);`}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Code2 className="w-4 h-4 text-sky-400" />
-                  Mẫu 3: Tải và xác minh logo tự động (JavaScript Fetch)
+                  {t('admApiExt.akDocIconsEx3')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`const res = await fetch('https://universal-mall-shop.pages.dev/api/games/upload-icon', {
@@ -4072,13 +4028,13 @@ console.log(data); // { success: true, iconUrl: '/game_icons/kof-legend.webp?v=.
           {docCategory === 'games' && (
             <div className="space-y-4 bg-card border border-border p-5 rounded-2xl">
               <div className="p-3.5 rounded-xl bg-teal-500/10 border border-teal-500/30 text-teal-300 text-xs leading-relaxed">
-                <span className="font-bold text-teal-400">🎮 Quyền Quản Trị GAMES_MANAGE & GAMES_FULL:</span> Toàn quyền sửa thông tin game live (<code className="bg-black/40 px-1.5 py-0.5 rounded text-teal-200 font-mono">update_game</code>: chỉ đổi trường được gửi, giữ nguyên mã), xóa lẻ từng mã khỏi game live (<code className="bg-black/40 px-1.5 py-0.5 rounded text-teal-200 font-mono">delete_codes</code>: đúng phạm vi slug, phân biệt hoa/thường, không ảnh hưởng game khác), và đặt icon live (<code className="bg-black/40 px-1.5 py-0.5 rounded text-teal-200 font-mono">update_icon_live</code>: xác minh file tồn tại và là ảnh thật). Chấp nhận Header <code className="bg-black/40 px-1.5 py-0.5 rounded text-teal-200 font-mono">Authorization: Bearer &lt;KEY&gt;</code> hoặc <code className="bg-black/40 px-1.5 py-0.5 rounded text-teal-200 font-mono">X-Api-Key: &lt;KEY&gt;</code>.
+                <span className="font-bold text-teal-400">{t('admApiExt.akDocGamesBannerTitle')}</span> {t('admApiExt.akDocGamesBannerDesc')}
               </div>
 
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-teal-400" />
-                  Mẫu 1: Sửa Thông Tin Game Live (Action: update_game - cURL)
+                  {t('admApiExt.akDocGamesEx1')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X POST https://universal-mall-shop.pages.dev/api/crawler/ingest-codes \\
@@ -4095,7 +4051,7 @@ console.log(data); // { success: true, iconUrl: '/game_icons/kof-legend.webp?v=.
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-rose-400" />
-                  Mẫu 2: Xóa Lẻ Từng Mã Khỏi Game Live (Action: delete_codes - cURL)
+                  {t('admApiExt.akDocGamesEx2')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X POST https://universal-mall-shop.pages.dev/api/crawler/ingest-codes \\
@@ -4112,7 +4068,7 @@ console.log(data); // { success: true, iconUrl: '/game_icons/kof-legend.webp?v=.
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-sky-400" />
-                  Mẫu 3: Đặt Icon Live Về Tập Tin Có Sẵn (Action: update_icon_live - cURL)
+                  {t('admApiExt.akDocGamesEx3')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X POST https://universal-mall-shop.pages.dev/api/crawler/ingest-codes \\
@@ -4129,7 +4085,7 @@ console.log(data); // { success: true, iconUrl: '/game_icons/kof-legend.webp?v=.
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-emerald-400" />
-                  Mẫu 4: Cập Nhật &amp; Tải Icon Game Live Từ URL Ảnh (Action: update_icon_from_url - cURL)
+                  {t('admApiExt.akDocGamesEx4')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X POST https://universal-mall-shop.pages.dev/api/crawler/ingest-codes \\
@@ -4150,7 +4106,7 @@ console.log(data); // { success: true, iconUrl: '/game_icons/kof-legend.webp?v=.
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-indigo-400" />
-                  Mẫu 1: AI Lấy danh sách bài nộp chờ duyệt (GET /api/missions/ai/pending)
+                  {t('admApiExt.akDocMissionsEx1')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X GET "https://universal-mall-shop.pages.dev/api/missions/ai/pending?limit=20" \\
@@ -4161,7 +4117,7 @@ console.log(data); // { success: true, iconUrl: '/game_icons/kof-legend.webp?v=.
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Code2 className="w-4 h-4 text-indigo-400" />
-                  Mẫu 2: AI Gửi kết quả duyệt bài và tự động trả thưởng (POST /api/missions/ai/review)
+                  {t('admApiExt.akDocMissionsEx2')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`const res = await fetch('https://universal-mall-shop.pages.dev/api/missions/ai/review', {
@@ -4172,8 +4128,8 @@ console.log(data); // { success: true, iconUrl: '/game_icons/kof-legend.webp?v=.
   },
   body: JSON.stringify({
     submission_id: 'sub_123456789',
-    decision: 'APPROVED', // hoặc 'REJECTED'
-    reason: 'Link bài đăng hợp lệ trên nhóm, đủ hashtag yêu cầu.',
+    decision: 'APPROVED', // or 'REJECTED'
+    reason: 'Valid group post URL with all required hashtags.',
     ai_confidence: 0.98
   })
 });
@@ -4189,7 +4145,7 @@ console.log(result);`}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-rose-500" />
-                  Mẫu: Đồng bộ toàn bộ dữ liệu qua Master API (POST /api/sync)
+                  {t('admApiExt.akDocSyncEx1')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X POST https://universal-mall-shop.pages.dev/api/sync \\
@@ -4268,13 +4224,13 @@ console.log(result);`}
           {docCategory === 'giveaways' && (
             <div className="space-y-4 bg-card border border-border p-5 rounded-2xl">
               <div className="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-300 text-xs leading-relaxed">
-                <span className="font-bold text-purple-400">🎁 Quyền Quản Trị GIVEAWAYS_FULL:</span> Cho phép bot và hệ thống bên ngoài toàn quyền tra cứu chiến dịch giveaway, lấy danh sách mã kho, nạp hàng loạt giftcode, bật/tắt đợt phát và reset hồi chiêu. Chấp nhận Header <code className="bg-black/40 px-1.5 py-0.5 rounded text-purple-200 font-mono">X-Api-Key: &lt;KEY&gt;</code> hoặc <code className="bg-black/40 px-1.5 py-0.5 rounded text-purple-200 font-mono">Authorization: Bearer &lt;KEY&gt;</code>.
+                <span className="font-bold text-purple-400">{t('admApiExt.akDocGiveBannerTitle')}</span> {t('admApiExt.akDocGiveBannerDesc')}
               </div>
 
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-purple-400" />
-                  Mẫu 1: Tra Cứu Toàn Bộ Đợt Phát & Tồn Kho Chi Tiết (cURL)
+                  {t('admApiExt.akDocGiveEx1')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X GET "https://universal-mall-shop.pages.dev/api/giveaways/manage?status=ALL" \\
@@ -4285,7 +4241,7 @@ console.log(result);`}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-purple-400" />
-                  Mẫu 2: Nạp Thêm Hàng Loạt Mã Giftcode Vào Kho Đợt Phát (cURL)
+                  {t('admApiExt.akDocGiveEx2')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X PUT https://universal-mall-shop.pages.dev/api/giveaways/manage \\
@@ -4306,18 +4262,18 @@ console.log(result);`}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-purple-400" />
-                  Mẫu 3: Tạo Mới Chiến Dịch Giveaway Đầy Đủ Thông Số (cURL)
+                  {t('admApiExt.akDocGiveEx3')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X POST https://universal-mall-shop.pages.dev/api/giveaways/manage \\
   -H "Content-Type: application/json" \\
   -H "X-Api-Key: YOUR_GIVEAWAY_OR_ADMIN_KEY" \\
   -d '{
-    "title": "Code riêng Honkai Star Rail VIP",
+    "title": "Exclusive Honkai Star Rail VIP Code",
     "game_slug": "honkai-star-rail",
     "game_name": "Honkai: Star Rail",
-    "description": "Code VIP độc quyền dành cho thành viên may mắn.",
-    "rewards": "300 Ngọc Ánh Sao + 50.000 Điểm Tín Dụng",
+    "description": "Exclusive VIP code for lucky members.",
+    "rewards": "300 Stellar Jades + 50,000 Credits",
     "max_per_user": 1,
     "max_per_ip": 1,
     "cooldown_minutes": 60,
@@ -4334,10 +4290,10 @@ console.log(result);`}
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Code2 className="w-4 h-4 text-purple-400" />
-                  Mẫu 4: Bật/Tắt Đợt Phát Hoặc Mở Ngay Lập Tức (JavaScript / Fetch)
+                  {t('admApiExt.akDocGiveEx4')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`// 1. Reset thời gian chờ toàn sàn (Khách có thể giật code tiếp theo ngay lập tức)
+{`// 1. Reset global cooldown (users can claim next code immediately)
 await fetch('https://universal-mall-shop.pages.dev/api/giveaways/manage', {
   method: 'PUT',
   headers: {
@@ -4360,7 +4316,7 @@ await fetch('https://universal-mall-shop.pages.dev/api/giveaways/manage', {
   body: JSON.stringify({
     action: 'TOGGLE_ACTIVE',
     id: 'gw_genshin-impact',
-    is_active: false, // hoặc true để mở lại
+    is_active: false, // or true to re-enable
   }),
 });`}
                 </pre>
@@ -4372,13 +4328,13 @@ await fetch('https://universal-mall-shop.pages.dev/api/giveaways/manage', {
           {docCategory === 'events' && (
             <div className="space-y-4 bg-card border border-border p-5 rounded-2xl">
               <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs leading-relaxed">
-                <span className="font-bold text-amber-400">⏰ Quyền Quản Trị EVENT_SCHEDULER_FULL:</span> Toàn quyền quản trị lịch sự kiện, đồng hồ đếm ngược tự động, lên lịch phát code/flash sale sản phẩm, kích hoạt Giờ G ngay lập tức và ghim banner trang chủ. Chấp nhận Header <code className="bg-black/40 px-1.5 py-0.5 rounded text-amber-200 font-mono">X-Api-Key: &lt;KEY&gt;</code> hoặc <code className="bg-black/40 px-1.5 py-0.5 rounded text-amber-200 font-mono">Authorization: Bearer &lt;KEY&gt;</code>.
+                <span className="font-bold text-amber-400">{t('admApiExt.akDocEvtBannerTitle')}</span> {t('admApiExt.akDocEvtBannerDesc')}
               </div>
 
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-amber-400" />
-                  Mẫu 1: Lấy Danh Sách Lịch Sự Kiện Kèm Trạng Thái Đếm Ngược Realtime (cURL)
+                  {t('admApiExt.akDocEvtEx1')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X GET "https://universal-mall-shop.pages.dev/api/event-scheduler?status=ALL" \\
@@ -4389,27 +4345,27 @@ await fetch('https://universal-mall-shop.pages.dev/api/giveaways/manage', {
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-amber-400" />
-                  Mẫu 2: Tạo Lịch Sự Kiện Đếm Ngược Mới (cURL)
+                  {t('admApiExt.akDocEvtEx2')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
 {`curl -X POST https://universal-mall-shop.pages.dev/api/event-scheduler \\
   -H "Content-Type: application/json" \\
   -H "X-Api-Key: YOUR_EVENT_OR_ADMIN_KEY" \\
   -d '{
-    "title": "Đợt Phát Giftcode VIP Giang Hồ Kỳ Ngộ",
-    "subtitle": "Đếm ngược đến giờ mở kho mã đặc biệt dành riêng cho thành viên",
+    "title": "VIP Giftcode Drop: Martial Odyssey",
+    "subtitle": "Countdown to exclusive member code vault opening",
     "type": "GIVEAWAY",
     "target_id": "gw_giang-ho-ky-ngo",
     "game_slug": "giang-ho-ky-ngo",
-    "game_name": "Giang Hồ Kỳ Ngộ",
+    "game_name": "Martial Odyssey",
     "start_time": "2026-11-01T12:00:00.000Z",
     "end_time": "2026-11-01T18:00:00.000Z",
     "countdown_lead_hours": 72,
     "show_top_banner": true,
     "show_in_giveaways": true,
     "theme": "fire",
-    "badge_label": "SẮP DIỄN RA",
-    "cta_text": "Săn Mã Ngay",
+    "badge_label": "COMING SOON",
+    "cta_text": "Claim Now",
     "is_active": true
   }'`}
                 </pre>
@@ -4418,10 +4374,10 @@ await fetch('https://universal-mall-shop.pages.dev/api/giveaways/manage', {
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-amber-400" />
-                  Mẫu 3: Kích Hoạt Giờ G (LIVE Ngay Lập Tức) hoặc Gia Hạn Sự Kiện (cURL)
+                  {t('admApiExt.akDocEvtEx3')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Kích hoạt LIVE ngay lập tức trong 120 phút
+{`# 1. Launch LIVE immediately for 120 minutes
 curl -X PUT https://universal-mall-shop.pages.dev/api/event-scheduler \\
   -H "Content-Type: application/json" \\
   -H "X-Api-Key: YOUR_EVENT_OR_ADMIN_KEY" \\
@@ -4431,7 +4387,7 @@ curl -X PUT https://universal-mall-shop.pages.dev/api/event-scheduler \\
     "duration_minutes": 120
   }'
 
-# 2. Gia hạn thêm 60 phút
+# 2. Extend live window by 60 minutes
 curl -X PUT https://universal-mall-shop.pages.dev/api/event-scheduler \\
   -H "Content-Type: application/json" \\
   -H "X-Api-Key: YOUR_EVENT_OR_ADMIN_KEY" \\
@@ -4446,10 +4402,10 @@ curl -X PUT https://universal-mall-shop.pages.dev/api/event-scheduler \\
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Code2 className="w-4 h-4 text-amber-400" />
-                  Mẫu 4: Xóa Sự Kiện Hoặc Bật/Tắt Trạng Thái (JavaScript / Fetch)
+                  {t('admApiExt.akDocEvtEx4')}
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`// Bật/tắt sự kiện
+{`// Toggle event active state
 await fetch('https://universal-mall-shop.pages.dev/api/event-scheduler', {
   method: 'PUT',
   headers: {
@@ -4478,10 +4434,10 @@ await fetch('https://universal-mall-shop.pages.dev/api/event-scheduler?id=ev_179
               <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs leading-relaxed space-y-2">
                 <div className="flex items-center gap-2 font-bold text-emerald-400 text-sm">
                   <Terminal className="w-4 h-4" />
-                  <span>🚀 Bộ 7 API Điều Khiển Web Từ Xa (Remote Control & Headless APIs)</span>
+                  <span>{t('admApiExt.akDocRemoteTitle')}</span>
                 </div>
                 <p>
-                  Toàn bộ 7 module API dưới đây được thiết kế chuẩn RESTful, hỗ trợ xác thực bằng mã API Bearer (Header <code>Authorization: Bearer &lt;KEY&gt;</code>) hoặc Header <code>X-Api-Key: &lt;KEY&gt;</code>, được bảo vệ theo cơ chế phân quyền hạt nhân độc lập và tự động ghi nhận kiểm toán an ninh.
+                  {t('admApiExt.akDocRemoteDesc')}
                 </p>
               </div>
 
@@ -4489,13 +4445,13 @@ await fetch('https://universal-mall-shop.pages.dev/api/event-scheduler?id=ev_179
               <div className="space-y-2">
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <BarChart3 className="w-4 h-4 text-emerald-400" />
-                  1. Báo Cáo & Thống Kê Tổng Quan (Scope: DASHBOARD_STATS_FULL)
+                  {t('admApiExt.akDocRem1Title')}
                 </h4>
                 <div className="text-xs text-muted-foreground">
-                  Truy xuất realtime doanh thu bán code, dòng tiền nạp SePay, số dư ví thành viên, tổng gói/mã tồn kho và bài nộp nhiệm vụ.
+                  {t('admApiExt.akDocRem1Desc')}
                 </div>
                 <pre className="p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# Lấy toàn bộ số liệu thống kê thời gian thực
+{`# Fetch all real-time executive KPIs
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/dashboard/stats" \
   -H "Authorization: Bearer YOUR_API_KEY"`}
                 </pre>
@@ -4505,17 +4461,17 @@ curl -X GET "https://universal-mall-shop.pages.dev/api/admin/dashboard/stats" \
               <div className="space-y-2">
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Boxes className="w-4 h-4 text-purple-400" />
-                  2. Quản Lý Mã Kho Bán & Nạp Mã Theo Lô (Scope: INVENTORY_ITEMS_MANAGE)
+                  {t('admApiExt.akDocRem2Title')}
                 </h4>
                 <div className="text-xs text-muted-foreground">
-                  Tra cứu danh sách mã, nạp mã hàng loạt chống trùng lặp, xóa mã tồn kho chưa bán (tự động cập nhật base_stock).
+                  {t('admApiExt.akDocRem2Desc')}
                 </div>
                 <pre className="p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Tra cứu danh sách mã code trong kho theo gói sản phẩm
+{`# 1. List inventory codes for a store pack
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/store/products/sp_12345/codes?status=AVAILABLE&page=1&limit=50" \
   -H "X-Api-Key: YOUR_API_KEY"
 
-# 2. Nạp hàng loạt mã code bán mới vào kho (tự động lọc trùng + cập nhật tồn kho)
+# 2. Batch import new codes (auto-deduplicates & syncs stock)
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/store/products/sp_12345/codes" \
   -H "Content-Type: application/json" \
   -H "X-Api-Key: YOUR_API_KEY" \
@@ -4523,7 +4479,7 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/admin/store/products/sp_
     "codes": ["CODE_A1_XYZ", "CODE_B2_ABC", "CODE_C3_123"]
   }'
 
-# 3. Xóa danh sách mã tồn kho chưa bán
+# 3. Delete unsold stock codes
 curl -X DELETE "https://universal-mall-shop.pages.dev/api/admin/store/products/sp_12345/codes" \
   -H "Content-Type: application/json" \
   -H "X-Api-Key: YOUR_API_KEY" \
@@ -4537,17 +4493,17 @@ curl -X DELETE "https://universal-mall-shop.pages.dev/api/admin/store/products/s
               <div className="space-y-2">
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Megaphone className="w-4 h-4 text-rose-400" />
-                  3. Quản Trị Tiếp Thị & Sự Kiện Ảo FOMO (Scope: MARKETING_FULL)
+                  {t('admApiExt.akDocRem3Title')}
                 </h4>
                 <div className="text-xs text-muted-foreground">
-                  Đọc/ghi cấu hình thông báo đơn hàng ảo và kích hoạt sự kiện phát thông báo mua hàng tức thì tới người dùng.
+                  {t('admApiExt.akDocRem3Desc')}
                 </div>
                 <pre className="p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Đọc cấu hình tiếp thị FOMO hiện tại
+{`# 1. Read current FOMO marketing config
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/marketing/config" \
   -H "X-Api-Key: YOUR_API_KEY"
 
-# 2. Cập nhật cấu hình thông báo FOMO
+# 2. Update FOMO notification config
 curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/marketing/config" \
   -H "Content-Type: application/json" \
   -H "X-Api-Key: YOUR_API_KEY" \
@@ -4558,14 +4514,14 @@ curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/marketing/config" \
     "virtual_buyers_count": 88
   }'
 
-# 3. Kích hoạt phát sự kiện mua hàng ảo tức thì lên toàn website
+# 3. Broadcast an instant simulated purchase event site-wide
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/marketing/trigger" \
   -H "Content-Type: application/json" \
   -H "X-Api-Key: YOUR_API_KEY" \
   -d '{
     "type": "PURCHASE_POPUP",
-    "buyer_name": "Game Thủ VIP ***9",
-    "product_name": "Gói 10.000 Kim Cương",
+    "buyer_name": "VIP Gamer ***9",
+    "product_name": "10,000 Diamonds Pack",
     "game_slug": "3q-dao-dao-dao"
   }'`}
                 </pre>
@@ -4575,28 +4531,28 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/admin/marketing/trigger"
               <div className="space-y-2">
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Globe className="w-4 h-4 text-cyan-400" />
-                  4. Cấu Hình & Vận Hành Crawler Tự Động (Scope: CRAWLER_MANAGE)
+                  {t('admApiExt.akDocRem4Title')}
                 </h4>
                 <div className="text-xs text-muted-foreground">
-                  Quản lý danh sách URL nguồn thu thập giftcode và kích hoạt cào mã tức thì theo yêu cầu.
+                  {t('admApiExt.akDocRem4Desc')}
                 </div>
                 <pre className="p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Lấy danh sách các nguồn cào giftcode
+{`# 1. List giftcode crawler sources
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/crawler/sources" \
   -H "X-Api-Key: YOUR_API_KEY"
 
-# 2. Thêm nguồn cào mới
+# 2. Add a new crawler source
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/crawler/sources" \
   -H "Content-Type: application/json" \
   -H "X-Api-Key: YOUR_API_KEY" \
   -d '{
-    "name": "Nguồn Giftcode GameK VIP",
+    "name": "GameK VIP Giftcode Feed",
     "url": "https://gamek.vn/giftcode",
     "game_slug": "3q-dao-dao-dao",
     "active": true
   }'
 
-# 3. Kích hoạt cào giftcode tức thì
+# 3. Trigger immediate giftcode crawl
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/crawler/trigger" \
   -H "Content-Type: application/json" \
   -H "X-Api-Key: YOUR_API_KEY" \
@@ -4611,27 +4567,27 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/admin/crawler/trigger" \
               <div className="space-y-2">
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Mail className="w-4 h-4 text-indigo-400" />
-                  5. Quản Trị Email & Thông Báo Broadcast (Scope: NOTIFICATIONS_FULL)
+                  {t('admApiExt.akDocRem5Title')}
                 </h4>
                 <div className="text-xs text-muted-foreground">
-                  Quản lý người đăng ký nhận tin, phát email hàng loạt qua Resend/Brevo và cấu hình email.
+                  {t('admApiExt.akDocRem5Desc')}
                 </div>
                 <pre className="p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Lấy danh sách email đăng ký nhận giftcode
+{`# 1. List giftcode newsletter subscribers
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/notifications/subscribers?page=1&limit=50" \
   -H "X-Api-Key: YOUR_API_KEY"
 
-# 2. Phát email thông báo hàng loạt (Broadcast)
+# 2. Send bulk email broadcast
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/notifications/broadcast" \
   -H "Content-Type: application/json" \
   -H "X-Api-Key: YOUR_API_KEY" \
   -d '{
-    "subject": "🎁 Siêu Giftcode Mới Đã Cập Bến Pine Universal Mall!",
-    "content_html": "<h2>Chào bạn,</h2><p>Bộ giftcode VIP đã có sẵn, vào nhận ngay nhé!</p>",
+    "subject": "🎁 New VIP Giftcodes Live on Universal Mall!",
+    "content_html": "<h2>Hello,</h2><p>Fresh VIP giftcodes are now available to claim!</p>",
     "target_game_slug": "3q-dao-dao-dao"
   }'
 
-# 3. Cập nhật cấu hình email provider
+# 3. Update email provider settings
 curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/notifications/settings" \
   -H "Content-Type: application/json" \
   -H "X-Api-Key: YOUR_API_KEY" \
@@ -4647,17 +4603,17 @@ curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/notifications/setti
               <div className="space-y-2">
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-amber-500" />
-                  6. Tra Cứu Nhật Ký Bảo Mật & Audit Logs (Scope: SECURITY_LOGS_FULL)
+                  {t('admApiExt.akDocRem6Title')}
                 </h4>
                 <div className="text-xs text-muted-foreground">
-                  Tra cứu lịch sử an ninh, thao tác quản trị viên và ghi nhận log kiểm toán từ xa.
+                  {t('admApiExt.akDocRem6Desc')}
                 </div>
                 <pre className="p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Tra cứu nhật ký bảo mật (kèm lọc action, actor, severity)
+{`# 1. Query security audit logs (filter by action, actor, severity)
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/security-logs?severity=WARNING&limit=30" \
   -H "X-Api-Key: YOUR_API_KEY"
 
-# 2. Ghi nhận nhật ký kiểm toán mới từ remote agent
+# 2. Append a remote agent audit log entry
 curl -X POST "https://universal-mall-shop.pages.dev/api/admin/security-logs" \
   -H "Content-Type: application/json" \
   -H "X-Api-Key: YOUR_API_KEY" \
@@ -4673,23 +4629,23 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/admin/security-logs" \
               <div className="space-y-2">
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Settings className="w-4 h-4 text-blue-500" />
-                  7. Cấu Hình Hệ Thống & Bảo Trì Toàn Sàn (Scope: SYSTEM_SETTINGS_FULL)
+                  {t('admApiExt.akDocRem7Title')}
                 </h4>
                 <div className="text-xs text-muted-foreground">
-                  Bật/tắt chế độ bảo trì, khuyến mãi nạp tiền %, thông báo thanh banner và kênh hỗ trợ.
+                  {t('admApiExt.akDocRem7Desc')}
                 </div>
                 <pre className="p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Đọc cấu hình hệ thống hiện tại
+{`# 1. Read current system settings
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/settings" \
   -H "X-Api-Key: YOUR_API_KEY"
 
-# 2. Bật khuyến mãi nạp tiền hoặc bật chế độ bảo trì
+# 2. Enable deposit bonus or toggle maintenance mode
 curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/settings" \
   -H "Content-Type: application/json" \
   -H "X-Api-Key: YOUR_API_KEY" \
   -d '{
     "deposit_bonus_percent": 10,
-    "site_announcement": "🔥 Khuyến mãi nạp ví tặng 10% giá trị nạp trong tuần này!",
+    "site_announcement": "🔥 10% wallet top-up bonus active all week!",
     "site_announcement_enabled": true
   }'`}
                 </pre>
@@ -4699,25 +4655,25 @@ curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/settings" \
               <div className="space-y-2">
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Ticket className="w-4 h-4 text-orange-500" />
-                  8. Ảnh Sản Phẩm Đa Ngành (Tối Đa 10 Ảnh) & Mã Giảm Giá Gian Hàng (Scopes: SELLER_MEDIA_MANAGE, SELLER_VOUCHERS_MANAGE)
+                  {t('admApiExt.akDocRem8Title')}
                 </h4>
                 <div className="text-xs text-muted-foreground">
-                  Tải ảnh WebP khử trùng SHA-256 lên CDN Edge và quản lý mã giảm giá riêng của từng gian hàng đối tác.
+                  {t('admApiExt.akDocRem8Desc')}
                 </div>
                 <pre className="p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Tải ảnh sản phẩm WebP (<= 350 KB) lên Edge CDN
+{`# 1. Upload WebP product image (<= 350 KB) to Edge CDN
 curl -X POST "https://universal-mall-shop.pages.dev/api/seller/media/upload" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_SELLER_OR_API_TOKEN" \\
   -d '{ "image_url": "https://example.com/product-photo-1.webp" }'
 
-# 2. Tạo mã giảm giá riêng cho Gian hàng
+# 2. Create a seller shop voucher
 curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_SELLER_OR_API_TOKEN" \\
   -d '{
     "code": "SHOP30K",
-    "title": "Ưu đãi khách mới giảm 30K",
+    "title": "New Buyer 30K Off Voucher",
     "discount_type": "FIXED",
     "discount_value": 30,
     "min_order_core": 100,
@@ -4730,9 +4686,7 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                     <Sparkles className="w-4 h-4 text-orange-500" />
-                    {isEn
-                      ? 'Shopee & TikTok Deal Hunter Governance & Tier-0 Core Settlement (DEAL_HUNTER_MANAGE / DEAL_HUNTER_SETTLE)'
-                      : 'Quản Trị Săn Giá Shopee/TikTok & Duyệt Giải Ngân Hoàn Ví Core (DEAL_HUNTER_MANAGE / DEAL_HUNTER_SETTLE)'}
+                    {t('admApiExt.akDocRemDhTitle')}
                   </div>
                   <div className="flex items-center gap-1.5">
                     {renderTierChip('TIER_1')}
@@ -4740,7 +4694,7 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
                   </div>
                 </div>
                 <pre className="p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Cập nhật 5 công tắc cách thức & tỷ lệ chia hoa hồng (Scope: DEAL_HUNTER_MANAGE)
+{`# 1. Update 5 mechanism switches & revenue split % (Scope: DEAL_HUNTER_MANAGE)
 curl -X PUT "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/settings" \\
   -H "Content-Type: application/json" \\
   -H "X-Api-Key: YOUR_ADMIN_OR_SCOPED_API_KEY" \\
@@ -4751,7 +4705,7 @@ curl -X PUT "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/settin
     "split_pct": { "platform": 30, "seller": 20, "buyer_cashback": 50 }
   }'
 
-# 2. Duyệt đối soát 2 bước cộng Hoàn Ví Core nguyên tử (Scope Tier-0: DEAL_HUNTER_SETTLE)
+# 2. Approve 2-step atomic Core cashback settlement (Scope Tier-0: DEAL_HUNTER_SETTLE)
 curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conversions" \\
   -H "Content-Type: application/json" \\
   -H "X-Api-Key: YOUR_TIER0_SETTLE_API_KEY" \\
@@ -4763,7 +4717,7 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
         </div>
       )}
 
-      {/* Modal: Set Permissions for API Key (Cài Đặt Phân Quyền Đa Năng) */}
+      {/* Modal: Set Permissions for API Key */}
       {permissionModalKey && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="w-full max-w-2xl bg-card rounded-2xl border border-border shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
@@ -4775,13 +4729,13 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                 </div>
                 <div>
                   <h3 className="font-bold text-base text-foreground flex items-center gap-2">
-                    Cài Đặt Phân Quyền Cho Khóa API
+                    {t('admApiExt.akPermModalTitle')}
                     <span className="text-xs px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20 font-mono">
                       {permissionModalKey.id}
                     </span>
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    Chọn các quyền bạn muốn cấp cho khóa "{permissionModalKey.key_name}"
+                    {t('admApiExt.akPermModalSubtitle', { name: permissionModalKey.key_name })}
                   </p>
                 </div>
               </div>
@@ -4799,7 +4753,7 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
               <div className="p-3.5 rounded-xl bg-background border border-border flex items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
                   <Key className="w-4 h-4 text-purple-400 shrink-0" />
-                  <span className="text-muted-foreground shrink-0 font-medium">Mã Khóa:</span>
+                  <span className="text-muted-foreground shrink-0 font-medium">{t('admApiExt.akPermModalKeyPrefix')}</span>
                   <span className="font-mono font-semibold text-foreground truncate">
                     {permissionModalKey.key_prefix}
                   </span>
@@ -4817,7 +4771,7 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                   {copiedKeyId === 'modal_perm_copy' ? (
                     <>
                       <Check className="w-3 h-3 text-emerald-500" />
-                      <span className="text-emerald-500">Đã Copy</span>
+                      <span className="text-emerald-500">{t('admApiExt.akCopiedShort')}</span>
                     </>
                   ) : (
                     <>
@@ -4896,9 +4850,9 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                       if (!q) return true;
                       return (
                         s.id.toLowerCase().includes(q) ||
-                        s.name.toLowerCase().includes(q) ||
-                        s.category.toLowerCase().includes(q) ||
-                        s.description.toLowerCase().includes(q)
+                        t(s.name).toLowerCase().includes(q) ||
+                        t(s.category).toLowerCase().includes(q) ||
+                        t(s.description).toLowerCase().includes(q)
                       );
                     })
                     .map((scopeItem) => {
@@ -4937,12 +4891,12 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                           <div className="flex items-center justify-between gap-1">
                             <span className="text-xs font-bold text-foreground truncate flex items-center gap-1.5">
                               <Icon className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                              {scopeItem.name}
+                              {t(scopeItem.name)}
                             </span>
                             {renderTierChip(getScopeSecurityTier(scopeItem.id))}
                           </div>
                           <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed line-clamp-2">
-                            {scopeItem.description}
+                            {t(scopeItem.description)}
                           </p>
                         </div>
                       </div>
@@ -4955,7 +4909,7 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
             {/* Modal Footer */}
             <div className="p-4 border-t border-border bg-muted/20 shrink-0 flex items-center justify-between gap-3">
               <div className="text-xs text-muted-foreground">
-                Đã chọn <strong className="text-foreground">{selectedScopes.length}</strong> quyền.
+                {t('admApiExt.akSelectedScopesCount', { count: selectedScopes.length })}
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -4963,7 +4917,7 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                   onClick={() => setPermissionModalKey(null)}
                   className="px-4 py-2 rounded-xl border border-border hover:bg-muted text-xs font-medium"
                 >
-                  Hủy Bỏ
+                  {t('admApiExt.akCancelBtn')}
                 </button>
                 <button
                   type="button"
@@ -4974,12 +4928,12 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                   {isSavingPermissions ? (
                     <>
                       <RefreshCw className="w-4 h-4 animate-spin" />
-                      Đang Lưu...
+                      {t('admApiExt.akSavingBtn')}
                     </>
                   ) : (
                     <>
                       <Check className="w-4 h-4" />
-                      Lưu Cấu Hình Phân Quyền
+                      {t('admApiExt.akSavePermsBtn')}
                     </>
                   )}
                 </button>
@@ -4999,8 +4953,8 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                   <KeyRound className="w-5 h-5 text-purple-500" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-foreground">Tạo Khóa API & Phân Quyền</h3>
-                  <p className="text-xs text-muted-foreground">Tạo khóa đơn quyền hoặc khóa đa năng tự chọn quyền</p>
+                  <h3 className="font-bold text-foreground">{t('admApiExt.akCreateModalTitle')}</h3>
+                  <p className="text-xs text-muted-foreground">{t('admApiExt.akCreateModalSubtitle')}</p>
                 </div>
               </div>
               <button
@@ -5014,11 +4968,11 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
             <form onSubmit={handleCreateKey} className="p-5 space-y-4 overflow-y-auto">
               <div>
                 <label className="block text-xs font-semibold text-foreground mb-1.5">
-                  Tên Định Danh Khóa <span className="text-rose-500">*</span>
+                  {t('admApiExt.akFieldKeyName')} <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
-                  placeholder="Ví dụ: Khóa Đa Năng Auto Bot, Pine AI Agent..."
+                  placeholder={t('admApiExt.akFieldKeyNamePlaceholder')}
                   value={newKeyName}
                   onChange={(e) => setNewKeyName(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-xs sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
@@ -5029,7 +4983,7 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
               {/* Mode Selection */}
               <div>
                 <label className="block text-xs font-semibold text-foreground mb-1.5">
-                  Loại Khóa API <span className="text-rose-500">*</span>
+                  {t('admApiExt.akFieldKeyType')} <span className="text-rose-500">*</span>
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -5044,12 +4998,12 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                     <div className="flex items-center justify-between mb-1">
                       <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                         <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-                        Khóa API Đa Năng
+                        {t('admApiExt.akModeMultiTitle')}
                       </span>
                       {createMode === 'MULTI' && <Check className="w-3.5 h-3.5 text-purple-400" />}
                     </div>
                     <div className="text-[11px] text-muted-foreground">
-                      Tự chọn tổ hợp nhiều quyền cùng lúc
+                      {t('admApiExt.akModeMultiDesc')}
                     </div>
                   </button>
 
@@ -5065,12 +5019,12 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                     <div className="flex items-center justify-between mb-1">
                       <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                         <Key className="w-3.5 h-3.5 text-indigo-400" />
-                        Khóa Đơn Quyền
+                        {t('admApiExt.akModeSingleTitle')}
                       </span>
                       {createMode === 'SINGLE' && <Check className="w-3.5 h-3.5 text-primary" />}
                     </div>
                     <div className="text-[11px] text-muted-foreground">
-                      Gán 1 quyền cố định duy nhất
+                      {t('admApiExt.akModeSingleDesc')}
                     </div>
                   </button>
                 </div>
@@ -5150,7 +5104,7 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                           >
                             {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
                           </div>
-                          <span className="truncate flex-1 min-w-0">{s.name.split(' (')[0]}</span>
+                          <span className="truncate flex-1 min-w-0">{t(s.name).split(' (')[0]}</span>
                           {renderTierChip(getScopeSecurityTier(s.id))}
                         </div>
                       );
@@ -5160,7 +5114,7 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
               ) : (
                 <div>
                   <label className="block text-xs font-semibold text-foreground mb-1.5">
-                    Chọn Mục Quyền Áp Dụng <span className="text-rose-500">*</span>
+                    {t('admApiExt.akFieldSelectScope')} <span className="text-rose-500">*</span>
                   </label>
                   <div className="grid grid-cols-1 gap-2 max-h-48 overflow-y-auto">
                     {selectableApiScopes.map((s) => {
@@ -5180,14 +5134,14 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                             <Icon className={`w-4 h-4 ${isSelected ? 'text-primary' : 'text-muted-foreground'}`} />
                             <div className="flex-1">
                               <div className="text-xs font-bold flex items-center justify-between gap-1.5">
-                                <span className="min-w-0 truncate">{s.name}</span>
+                                <span className="min-w-0 truncate">{t(s.name)}</span>
                                 <span className="inline-flex items-center gap-1 shrink-0">
                                   {renderTierChip(getScopeSecurityTier(s.id))}
                                   {isSelected && <Check className="w-3.5 h-3.5 text-primary" />}
                                 </span>
                               </div>
                               <div className="text-[11px] text-muted-foreground mt-0.5 line-clamp-1">
-                                {s.description}
+                                {t(s.description)}
                               </div>
                             </div>
                           </div>
@@ -5198,19 +5152,19 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                 </div>
               )}
 
-              {/* Time-based Permission (Thời Hạn Hiệu Lực) */}
+              {/* Time-based Permission */}
               <div>
                 <label className="block text-xs font-semibold text-foreground mb-1.5 flex items-center gap-1.5">
                   <Hourglass className="w-3.5 h-3.5 text-purple-400" />
-                  Thời Hạn Hiệu Lực Của Khóa
+                  {t('admApiExt.akFieldValidity')}
                 </label>
                 <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 mb-2">
                   {[
-                    { id: '30', label: '30 Ngày' },
-                    { id: '90', label: '90 Ngày' },
-                    { id: '365', label: '1 Năm' },
-                    { id: 'permanent', label: 'Vĩnh Viễn' },
-                    { id: 'custom', label: 'Tự Chọn' },
+                    { id: '30', label: t('admApiExt.akVal30Days') },
+                    { id: '90', label: t('admApiExt.akVal90Days') },
+                    { id: '365', label: t('admApiExt.akVal1Year') },
+                    { id: 'permanent', label: t('admApiExt.akValPermanent') },
+                    { id: 'custom', label: t('admApiExt.akValCustom') },
                   ].map((opt) => (
                     <button
                       key={opt.id}
@@ -5237,7 +5191,7 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                       required
                     />
                     <p className="text-[11px] text-muted-foreground mt-1">
-                      Khóa sẽ tự động ngắt quyền truy cập đúng vào thời điểm trên.
+                      {t('admApiExt.akCustomExpiryHint')}
                     </p>
                   </div>
                 )}
@@ -5245,10 +5199,10 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
 
               <div>
                 <label className="block text-xs font-semibold text-foreground mb-1.5">
-                  Mô Tả / Ghi Chú Sử Dụng (Không bắt buộc)
+                  {t('admApiExt.akFieldDescLabel')}
                 </label>
                 <textarea
-                  placeholder="Ghi rõ ai đang sử dụng hoặc mục đích tích hợp của khóa này..."
+                  placeholder={t('admApiExt.akFieldDescPlaceholder')}
                   value={newKeyDescription}
                   onChange={(e) => setNewKeyDescription(e.target.value)}
                   rows={2}
@@ -5262,7 +5216,7 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                   onClick={() => setIsCreateModalOpen(false)}
                   className="px-4 py-2.5 rounded-xl border border-border hover:bg-muted text-xs sm:text-sm font-medium transition-colors"
                 >
-                  Hủy Bỏ
+                  {t('admApiExt.akCancelBtn')}
                 </button>
                 <button
                   type="submit"
@@ -5272,12 +5226,12 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                   {isCreating ? (
                     <>
                       <RefreshCw className="w-4 h-4 animate-spin" />
-                      Đang Khởi Tạo...
+                      {t('admApiExt.akCreatingBtn')}
                     </>
                   ) : (
                     <>
                       <Sparkles className="w-4 h-4" />
-                      Xác Nhận Tạo Khóa
+                      {t('admApiExt.akConfirmCreateBtn')}
                     </>
                   )}
                 </button>
@@ -5287,7 +5241,7 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
         </div>
       )}
 
-      {/* Modal: Extend / Modify Expiration (Gia Hạn Khóa) */}
+      {/* Modal: Extend / Modify Expiration */}
       {extendingKey && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="w-full max-w-md bg-card rounded-2xl border border-border shadow-2xl overflow-hidden">
@@ -5297,8 +5251,8 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                   <Hourglass className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-foreground">Gia Hạn Hiệu Lực Khóa API</h3>
-                  <p className="text-xs text-muted-foreground">Phân quyền theo thời gian cho "{extendingKey.key_name}"</p>
+                  <h3 className="font-bold text-foreground">{t('admApiExt.akExtendModalTitle')}</h3>
+                  <p className="text-xs text-muted-foreground">{t('admApiExt.akExtendModalSubtitle', { name: extendingKey.key_name })}</p>
                 </div>
               </div>
               <button
@@ -5311,24 +5265,24 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
 
             <div className="p-5 space-y-4">
               <div className="p-3 rounded-xl bg-muted/30 border border-border text-xs space-y-1">
-                <div className="text-muted-foreground">Thời hạn hiện tại:</div>
+                <div className="text-muted-foreground">{t('admApiExt.akCurrentExpiryLabel')}</div>
                 <div className="font-semibold text-foreground">
                   {extendingKey.expires_at
-                    ? new Date(extendingKey.expires_at).toLocaleString('vi-VN')
-                    : 'Vĩnh viễn (Không thời hạn)'}
+                    ? formatDateTime(extendingKey.expires_at)
+                    : t('admApiExt.akPermanentUnlimited')}
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-foreground mb-2">
-                  Chọn thời gian gia hạn thêm:
+                  {t('admApiExt.akExtendSelectLabel')}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    { days: 7, label: '+7 Ngày' },
-                    { days: 30, label: '+30 Ngày (Khuyên dùng)' },
-                    { days: 90, label: '+90 Ngày' },
-                    { days: 0, label: 'Đặt Vĩnh Viễn' },
+                    { days: 7, label: t('admApiExt.akExtendPlus7') },
+                    { days: 30, label: t('admApiExt.akExtendPlus30Rec') },
+                    { days: 90, label: t('admApiExt.akExtendPlus90') },
+                    { days: 0, label: t('admApiExt.akExtendSetPermanent') },
                   ].map((opt) => (
                     <button
                       key={opt.days}
@@ -5352,7 +5306,7 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                   onClick={() => setExtendingKey(null)}
                   className="px-4 py-2.5 rounded-xl border border-border hover:bg-muted text-xs font-medium"
                 >
-                  Hủy Bỏ
+                  {t('admApiExt.akCancelBtn')}
                 </button>
                 <button
                   type="button"
@@ -5363,12 +5317,12 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                   {isExtending ? (
                     <>
                       <RefreshCw className="w-4 h-4 animate-spin" />
-                      Đang Xử Lý...
+                      {t('admApiExt.akProcessingBtn')}
                     </>
                   ) : (
                     <>
                       <Check className="w-4 h-4" />
-                      Lưu & Gia Hạn Ngay
+                      {t('admApiExt.akSaveExtendBtn')}
                     </>
                   )}
                 </button>
@@ -5389,11 +5343,11 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                 </div>
                 <div>
                   <h3 className="text-lg font-bold text-foreground">
-                    {isEn ? 'API Key Generated Successfully!' : 'Khởi Tạo Khóa API Thành Công!'}
+                    {t('admApiExt.akRevealModalTitle')}
                   </h3>
                   <div className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
                     <span>
-                      {isEn ? 'Key:' : 'Khóa:'} <strong>{generatedKeyResult.key_name}</strong>
+                      {t('admApiExt.akRevealKeyLabel')} <strong>{generatedKeyResult.key_name}</strong>
                     </span>
                   </div>
                 </div>
@@ -5406,7 +5360,7 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
 
               <div>
                 <label className="block text-xs font-semibold text-foreground mb-1.5">
-                  {isEn ? 'Full Raw API Key:' : 'Khóa API Hoàn Chỉnh:'}
+                  {t('admApiExt.akRevealRawKeyLabel')}
                 </label>
                 <div className="flex items-center gap-2 bg-slate-950 p-3 rounded-xl border border-border">
                   <code className="text-emerald-400 font-mono text-xs sm:text-sm select-all break-all flex-1">
@@ -5436,7 +5390,7 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
                   onClick={() => setGeneratedKeyResult(null)}
                   className="px-5 py-2.5 rounded-xl bg-foreground text-background font-semibold text-xs sm:text-sm hover:opacity-90 transition-opacity cursor-pointer"
                 >
-                  {isEn ? 'Done & View List' : 'Hoàn Tất & Xem Danh Sách'}
+                  {t('admApiExt.akRevealDoneBtn')}
                 </button>
               </div>
             </div>

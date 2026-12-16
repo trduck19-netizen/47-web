@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, Bot, Eye, Loader2, Pencil, Plus, RefreshCw, RotateCcw, Search, ShieldAlert, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { AccessibleModalShell } from '../../components/ui/AccessibleModalShell';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag, pickBilingualRecordField } from '../../i18n/storefrontMultilangText';
 
 export type AiTraceModuleFilter = 'ALL' | 'CSKH' | 'PRODUCT_MOD' | 'HOMEPAGE_AI';
 export type AiControlCenterTab = 'traces' | 'knowledge' | 'config';
@@ -475,7 +476,7 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
     setKbTesting(true);
     setErrorMsg('');
     try {
-      const langParam = language === 'en' ? 'en' : 'vi';
+      const langParam = pickBilingualRecordField(language, 'vi', 'en');
       const res = await fetch(`/api/admin/ai/knowledge?test_query=${encodeURIComponent(q)}&lang=${langParam}`, {
         method: 'GET',
         headers: getAdminHeadersRef.current(),
@@ -657,11 +658,11 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
     }
   };
 
-  const formatNum = (n: number) => Number(n || 0).toLocaleString(language === 'en' ? 'en-US' : 'vi-VN');
+  const formatNum = (n: number) => Number(n || 0).toLocaleString(getStorefrontLocaleTag(language));
   const formatTime = (iso: string) => {
     if (!iso) return '—';
     const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(language === 'en' ? 'en-US' : 'vi-VN');
+    return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(getStorefrontLocaleTag(language));
   };
 
   const filterButtons: Array<{ id: AiTraceModuleFilter; label: string }> = [
@@ -970,7 +971,7 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
                     </div>
                     <pre className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px] font-mono text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
                       {selectedLog.output_snapshot ||
-                        (language === 'en' ? selectedLog.summary_en || selectedLog.summary_vi : selectedLog.summary_vi || selectedLog.summary_en) ||
+                        pickBilingualRecordField(language, selectedLog.summary_vi, selectedLog.summary_en) ||
                         t('aiAutomation.snapshotEmptyLegacy')}
                     </pre>
                   </div>
@@ -1006,8 +1007,7 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
                     </tr>
                   ) : (
                     logs.map((row) => {
-                      const summaryText =
-                        language === 'en' ? row.summary_en || row.summary_vi || '' : row.summary_vi || row.summary_en || '';
+                      const summaryText = pickBilingualRecordField(language, row.summary_vi, row.summary_en);
                       const isSelected = selectedLog?.id === row.id;
                       const isLoadingRow = loadingDetailId === row.id;
                       return (
@@ -1306,8 +1306,8 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
                   </tr>
                 ) : (
                   kbChunks.map((c) => {
-                    const displayTitle = language === 'en' ? c.title_en || c.title_vi : c.title_vi || c.title_en;
-                    const displayPath = language === 'en' ? c.canonical_path_en || c.canonical_path_vi : c.canonical_path_vi;
+                    const displayTitle = pickBilingualRecordField(language, c.title_vi, c.title_en);
+                    const displayPath = pickBilingualRecordField(language, c.canonical_path_vi, c.canonical_path_en);
                     return (
                       <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                         <td className="p-2 truncate">

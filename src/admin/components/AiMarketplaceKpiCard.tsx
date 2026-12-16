@@ -25,7 +25,7 @@ interface AiMarketplaceKpiCardProps {
 }
 
 export const AiMarketplaceKpiCard: React.FC<AiMarketplaceKpiCardProps> = ({ getHeaders }) => {
-  const { t } = useLanguage();
+  const { t, formatCurrency, formatNumber } = useLanguage();
   const [kpis, setKpis] = useState<AiMarketplaceKpis | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -72,10 +72,10 @@ export const AiMarketplaceKpiCard: React.FC<AiMarketplaceKpiCardProps> = ({ getH
               <span className="truncate">{t('aiKpis.mcpSellers')}</span>
             </div>
             <p className="mt-1 text-lg font-black">
-              {kpis.mcp_eligible_sellers} / {kpis.active_sellers}
+              {formatNumber(kpis.mcp_eligible_sellers)} / {formatNumber(kpis.active_sellers)}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              {t('aiKpis.pendingHitl')}: {kpis.pending_hitl_approvals}
+              {t('aiKpis.pendingHitl')}: {formatNumber(kpis.pending_hitl_approvals)}
             </p>
           </div>
 
@@ -84,9 +84,9 @@ export const AiMarketplaceKpiCard: React.FC<AiMarketplaceKpiCardProps> = ({ getH
               <Activity className="w-3.5 h-3.5 text-emerald-500" />
               <span className="truncate">{t('aiKpis.gmv30d')}</span>
             </div>
-            <p className="mt-1 text-lg font-black">{kpis.gmv_30d_vnd.toLocaleString()}đ</p>
+            <p className="mt-1 text-lg font-black">{formatCurrency(kpis.gmv_30d_vnd)}</p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              {t('aiKpis.ordersToday')}: {kpis.orders_today} ({kpis.orders_30d} / 30d)
+              {t('aiKpis.ordersToday')}: {formatNumber(kpis.orders_today)} ({formatNumber(kpis.orders_30d)} / {t('admShellExt.days30Short')})
             </p>
           </div>
 
@@ -95,9 +95,9 @@ export const AiMarketplaceKpiCard: React.FC<AiMarketplaceKpiCardProps> = ({ getH
               <FileArchive className="w-3.5 h-3.5 text-sky-500" />
               <span className="truncate">{t('aiKpis.r2Assets')}</span>
             </div>
-            <p className="mt-1 text-lg font-black">{kpis.r2_active_releases}</p>
+            <p className="mt-1 text-lg font-black">{formatNumber(kpis.r2_active_releases)}</p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              {t('aiKpis.activeGrants')}: {kpis.r2_active_grants}
+              {t('aiKpis.activeGrants')}: {formatNumber(kpis.r2_active_grants)}
             </p>
           </div>
 
@@ -107,10 +107,10 @@ export const AiMarketplaceKpiCard: React.FC<AiMarketplaceKpiCardProps> = ({ getH
               <span className="truncate">{t('aiKpis.disputeSla')}</span>
             </div>
             <p className="mt-1 text-lg font-black">
-              {kpis.open_disputes} ({kpis.sla_breached_disputes} SLA)
+              {formatNumber(kpis.open_disputes)} ({formatNumber(kpis.sla_breached_disputes)} SLA)
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              {t('aiKpis.openBounties')}: {kpis.open_bounties}
+              {t('aiKpis.openBounties')}: {formatNumber(kpis.open_bounties)}
             </p>
           </div>
         </div>

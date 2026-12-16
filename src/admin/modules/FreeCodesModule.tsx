@@ -22,6 +22,7 @@ import { adminDataService } from '../services/adminDataService';
 import { FreeCodeRecord, GameAdminRecord } from '../types/adminTypes';
 import { smartVietnameseMatch } from '../../utils/textUtils';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 
 interface FreeCodesModuleProps {
   initialGameSlug?: string;
@@ -32,8 +33,8 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
   initialGameSlug,
   onShowToast,
 }) => {
-  const { language } = useLanguage();
-  const isEn = language === 'en';
+  const { language, t, formatNumber } = useLanguage();
+  const localeTag = getStorefrontLocaleTag(language);
   const [codes, setCodes] = useState<FreeCodeRecord[]>([]);
   const [games, setGames] = useState<GameAdminRecord[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -41,7 +42,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [lastUpdatedTime, setLastUpdatedTime] = useState<string>('Vừa xong');
+  const [lastUpdatedTime, setLastUpdatedTime] = useState<string>('');
 
   // Fast game lookup map for Vietnamese game names, categories, publishers
   const gamesMap = React.useMemo(() => {
@@ -112,7 +113,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
       return timeB - timeA;
     });
     setCodes(sorted);
-    setLastUpdatedTime(new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+    setLastUpdatedTime(new Date().toLocaleTimeString(localeTag, { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
     setIsLoading(false);
   };
 
@@ -120,7 +121,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
     navigator.clipboard.writeText(code);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 1500);
-    onShowToast('Đã sao chép', `Mã ${code} đã được lưu vào clipboard.`, 'info');
+    onShowToast(t('admOpsBExt.fc_copiedTitle'), t('admOpsBExt.fc_copiedDesc', { code }), 'info');
   };
 
   const handleCreateNew = () => {
@@ -129,7 +130,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
       id: '',
       gameSlug: defaultGame,
       codeValue: '',
-      rewards: '100 Kim Cương, 50k Vàng, Rương Trang Bị SSR',
+      rewards: t('admOpsBExt.fc_defaultRewards'),
       status: 'ACTIVE',
       expiresAt: '',
       isVerified: true,
@@ -146,24 +147,24 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
   const handleSaveCode = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingCode || !editingCode.codeValue?.trim() || !editingCode.gameSlug) {
-      onShowToast('Lỗi', 'Vui lòng nhập mã code và chọn game.', 'error');
+      onShowToast(t('admOpsBExt.fc_errorTitle'), t('admOpsBExt.fc_errCodeGameRequired'), 'error');
       return;
     }
 
     try {
       if (editingCode.id && codes.some((c) => c.id === editingCode.id)) {
         adminDataService.updateFreeCode(editingCode.id, editingCode);
-        onShowToast('Thành công', 'Đã cập nhật mã giftcode.', 'success');
+        onShowToast(t('admOpsBExt.fc_successTitle'), t('admOpsBExt.fc_updatedMsg'), 'success');
       } else {
         adminDataService.createFreeCode(editingCode as any);
-        onShowToast('Thành công', 'Đã thêm mã giftcode mới vào kho.', 'success');
+        onShowToast(t('admOpsBExt.fc_successTitle'), t('admOpsBExt.fc_createdMsg'), 'success');
       }
 
       setIsFormOpen(false);
       setEditingCode(null);
       loadCodes();
     } catch (err: any) {
-      onShowToast('Thất bại', err?.message || 'Có lỗi xảy ra', 'error');
+      onShowToast(t('admOpsBExt.fc_failedTitle'), err?.message || t('admOpsBExt.fc_genericError'), 'error');
     }
   };
 
@@ -171,7 +172,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
     if (!deletingCode) return;
     const ok = adminDataService.deleteFreeCode(deletingCode.id);
     if (ok) {
-      onShowToast('Đã xóa', 'Mã code đã được gỡ bỏ.', 'success');
+      onShowToast(t('admOpsBExt.fc_deletedTitle'), t('admOpsBExt.fc_deletedMsg'), 'success');
       setIsDeleteOpen(false);
       setDeletingCode(null);
       loadCodes();
@@ -181,7 +182,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
   const handleBulkDeleteConfirm = () => {
     if (selectedIds.length === 0) return;
     const count = adminDataService.deleteFreeCodesBulk(selectedIds);
-    onShowToast('Đã xóa thành công', `Đã xóa vĩnh viễn ${count} mã giftcode đã chọn.`, 'success');
+    onShowToast(t('admOpsBExt.fc_bulkDeleteTitle'), t('admOpsBExt.fc_bulkDeleteMsg', { count }), 'success');
     setSelectedIds([]);
     setIsBulkDeleteOpen(false);
     loadCodes();
@@ -190,7 +191,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
   const handleBulkImport = (e: React.FormEvent) => {
     e.preventDefault();
     if (!bulkGameSlug || !bulkRawText.trim()) {
-      onShowToast('Lỗi', 'Vui lòng chọn game và nhập danh sách mã code.', 'error');
+      onShowToast(t('admOpsBExt.fc_errorTitle'), t('admOpsBExt.fc_errBulkRequired'), 'error');
       return;
     }
 
@@ -204,7 +205,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
     for (const line of lines) {
       const parts = line.split(/[|,\t-]+/).map((p) => p.trim());
       const code = parts[0];
-      const rewards = parts[1] || 'Quà tặng tân thủ';
+      const rewards = parts[1] || t('admOpsBExt.fc_defaultNewbieGift');
       const expiresAt = parts[2] ? parts[2].trim() : '';
       if (code) {
         itemsToImport.push({ code, rewards, expiresAt });
@@ -213,8 +214,8 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
 
     const result = adminDataService.bulkImportCodes(bulkGameSlug, itemsToImport);
     onShowToast(
-      'Nhập hàng loạt thành công',
-      `Đã nạp ${result.imported} mã mới, bỏ qua ${result.duplicates} mã trùng lặp.`,
+      t('admOpsBExt.fc_bulkImportTitle'),
+      t('admOpsBExt.fc_bulkImportMsg', { imported: result.imported, duplicates: result.duplicates }),
       'success'
     );
 
@@ -228,7 +229,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
     selectedIds.forEach((id) => {
       if (adminDataService.updateFreeCode(id, { status })) count++;
     });
-    onShowToast('Thành công', `Đã cập nhật ${count} mã sang ${status}.`, 'success');
+    onShowToast(t('admOpsBExt.fc_successTitle'), t('admOpsBExt.fc_bulkStatusMsg', { count, status }), 'success');
     setSelectedIds([]);
     loadCodes();
   };
@@ -250,14 +251,14 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    onShowToast('Xuất file thành công', 'Danh sách code đã được tải về.', 'success');
+    onShowToast(t('admOpsBExt.fc_exportSuccessTitle'), t('admOpsBExt.fc_exportSuccessMsg'), 'success');
   };
 
   // Table Columns
   const columns: Column<FreeCodeRecord>[] = [
     {
       key: 'codeValue',
-      header: 'Mã Giftcode',
+      header: t('admOpsBExt.fc_colCode'),
       sortable: true,
       render: (item) => {
         const displayCode = item.codeValue || (item as any).code || '';
@@ -271,7 +272,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
             </span>
             <button
               onClick={() => handleCopyCode(displayCode, item.id)}
-              title="Sao chép mã"
+              title={t('admOpsBExt.fc_copyCodeTitle')}
               className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 shrink-0"
             >
               {copiedId === item.id ? (
@@ -286,7 +287,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
     },
     {
       key: 'gameSlug',
-      header: 'Game',
+      header: t('admOpsBExt.fc_colGame'),
       sortable: true,
       render: (item) => {
         const game = gamesMap.get(item.gameSlug?.toLowerCase());
@@ -311,7 +312,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
     },
     {
       key: 'rewards',
-      header: 'Phần Thưởng',
+      header: t('admOpsBExt.fc_colRewards'),
       render: (item) => (
         <span
           className="text-xs text-slate-600 dark:text-slate-400 max-w-[130px] lg:max-w-[170px] xl:max-w-[210px] truncate block"
@@ -323,13 +324,13 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
     },
     {
       key: 'status',
-      header: 'Trạng Thái',
+      header: t('admOpsBExt.fc_colStatus'),
       sortable: true,
       render: (item) => <StatusBadge status={item.status} size="sm" />,
     },
     {
       key: 'expiresAt',
-      header: 'Hạn Dùng',
+      header: t('admOpsBExt.fc_colExpires'),
       render: (item) => (
         <div className="text-xs whitespace-nowrap">
           {item.expiresAt ? (
@@ -338,25 +339,25 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
             </p>
           ) : (
             <p className="text-[11px] text-slate-400 italic">
-              Chưa rõ hạn dùng
+              {t('admOpsBExt.fc_unknownExpiry')}
             </p>
           )}
           <p className="text-[10px] text-slate-400">
-            {item.copyCount || 0} lượt copy
+            {t('admOpsBExt.fc_copyCount', { count: formatNumber(item.copyCount || 0) })}
           </p>
         </div>
       ),
     },
     {
       key: 'updatedAt',
-      header: 'Cập Nhật',
+      header: t('admOpsBExt.fc_colUpdated'),
       sortable: true,
       render: (item) => {
         const timeStr = item.updatedAt || item.createdAt;
         if (!timeStr) {
           return (
             <span className="text-[11px] text-slate-400 dark:text-slate-500 font-mono">
-              Gốc
+              {t('admOpsBExt.fc_originTime')}
             </span>
           );
         }
@@ -368,11 +369,11 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
           return (
             <div className="flex flex-col text-xs leading-tight whitespace-nowrap">
               <span className="font-semibold text-slate-700 dark:text-slate-200">
-                {d.toLocaleDateString('vi-VN')}
+                {d.toLocaleDateString(localeTag)}
               </span>
               <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono flex items-center gap-1 mt-0.5">
                 <Clock className="w-2.5 h-2.5 text-indigo-400 shrink-0 inline" />
-                {d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                {d.toLocaleTimeString(localeTag, { hour: '2-digit', minute: '2-digit' })}
               </span>
             </div>
           );
@@ -383,7 +384,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
     },
     {
       key: 'actions',
-      header: 'Thao Tác',
+      header: t('admOpsBExt.fc_colActions'),
       align: 'right',
       sticky: 'right',
       render: (item) => (
@@ -392,14 +393,14 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
             href={`https://universal-mall-shop.pages.dev/game/${item.gameSlug}`}
             target="_blank"
             rel="noreferrer"
-            title="Mở xem trên Web Khách (codegame.shop)"
+            title={t('admOpsBExt.fc_viewStorefrontTitle')}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400"
           >
             <Globe className="h-3.5 w-3.5" />
           </a>
           <button
             onClick={() => handleEdit(item)}
-            title="Sửa code"
+            title={t('admOpsBExt.fc_editCodeTitle')}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
           >
             <Edit2 className="h-3.5 w-3.5" />
@@ -409,7 +410,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
               setDeletingCode(item);
               setIsDeleteOpen(true);
             }}
-            title="Xóa code"
+            title={t('admOpsBExt.fc_deleteCodeTitle')}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -445,31 +446,31 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
       >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>
-            {isEn ? 'Detailed table rows:' : 'Bảng mã chi tiết:'}{' '}
+            {t('admOpsBExt.fc_scopeRowsLabel')}{' '}
             <strong className="font-mono text-slate-900 dark:text-white">
-              {codes.length.toLocaleString(isEn ? 'en-US' : 'vi-VN')}
+              {formatNumber(codes.length)}
             </strong>
             {isFilteredTable && totalDetailedRowsUnfiltered !== codes.length && (
               <span className="text-slate-500 dark:text-slate-400">
                 {' '}
-                / {totalDetailedRowsUnfiltered.toLocaleString(isEn ? 'en-US' : 'vi-VN')}
+                / {formatNumber(totalDetailedRowsUnfiltered)}
               </span>
             )}{' '}
             <span className="text-slate-500 dark:text-slate-400">
-              {isEn ? '(editable rows from codes_database + custom)' : '(dòng mã tách riêng từ codes_database + tùy chỉnh)'}
+              {t('admOpsBExt.fc_scopeRowsHint')}
             </span>
           </span>
           {totalCatalogCodesAcrossGames > 0 && (
             <span className="text-slate-500 dark:text-slate-400">
-              • {isEn ? 'Dashboard total across ' : 'Tổng toàn hệ thống trên Dashboard ('}
+              • {t('admOpsBExt.fc_scopeDashPrefix')}
               <strong className="font-mono text-indigo-600 dark:text-indigo-400">
-                {games.length.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'games' : 'game'}
+                {t('admOpsBExt.fc_scopeGamesCount', { count: formatNumber(games.length) })}
               </strong>
-              {isEn ? ':' : '):'}{' '}
+              {t('admOpsBExt.fc_scopeDashClose')}{' '}
               <strong className="font-mono text-slate-900 dark:text-white">
-                {totalCatalogCodesAcrossGames.toLocaleString(isEn ? 'en-US' : 'vi-VN')}
+                {formatNumber(totalCatalogCodesAcrossGames)}
               </strong>{' '}
-              {isEn ? '(embedded per-game counters)' : '(cộng dồn bộ đếm trên metadata game)'}
+              {t('admOpsBExt.fc_scopeDashHint')}
             </span>
           )}
         </div>
@@ -480,7 +481,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
         columns={columns}
         keyExtractor={(item) => item.id}
         isLoading={isLoading}
-        searchPlaceholder="Tìm theo tên game tiếng Việt, game slug, mã code, phần thưởng..."
+        searchPlaceholder={t('admOpsBExt.fc_searchPlaceholder')}
         searchKeys={['codeValue', 'gameSlug', 'rewards', 'notes']}
         customSearchFn={(item, term) => {
           const game = gamesMap.get(item.gameSlug?.toLowerCase());
@@ -505,28 +506,28 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
         filters={[
           {
             key: 'gameSlug',
-            label: 'Game',
+            label: t('admOpsBExt.fc_colGame'),
             customRender: (
               <div className="w-52 sm:w-64">
                 <SearchableGameSelect
                   games={games}
                   selectedGameSlug={gameFilter === 'ALL' ? '' : gameFilter}
                   onSelectGame={(g) => setGameFilter(g ? (g.slug || g.id) : 'ALL')}
-                  placeholder="🎮 Lọc theo tựa game..."
+                  placeholder={t('admOpsBExt.fc_filterGamePlaceholder')}
                   allowClear={true}
-                  clearLabel="🎮 Xem tất cả các game"
+                  clearLabel={t('admOpsBExt.fc_filterGameAll')}
                 />
               </div>
             ),
           },
           {
             key: 'status',
-            label: 'Trạng thái',
+            label: t('admOpsBExt.fc_filterStatusLabel'),
             selectedValue: statusFilter,
             options: [
-              { label: 'Tất cả trạng thái', value: 'ALL' },
-              { label: 'Đang dùng (ACTIVE)', value: 'ACTIVE' },
-              { label: 'Hết hạn (EXPIRED)', value: 'EXPIRED' },
+              { label: t('admOpsBExt.fc_statusAll'), value: 'ALL' },
+              { label: t('admOpsBExt.fc_statusActive'), value: 'ACTIVE' },
+              { label: t('admOpsBExt.fc_statusExpired'), value: 'EXPIRED' },
             ],
             onChange: setStatusFilter,
           },
@@ -535,7 +536,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
           <div className="flex items-center gap-2">
             <div className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
               <Clock className="w-3.5 h-3.5 text-indigo-500" />
-              <span>Cập nhật: <strong className="text-slate-700 dark:text-slate-200 font-mono">{lastUpdatedTime}</strong></span>
+              <span>{t('admOpsBExt.fc_updatedLabel')} <strong className="text-slate-700 dark:text-slate-200 font-mono">{lastUpdatedTime || t('admOpsBExt.fc_justNow')}</strong></span>
             </div>
             <button
               onClick={() => {
@@ -545,30 +546,30 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
               className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-300 cursor-pointer"
             >
               <Upload className="h-4 w-4" />
-              <span>Nhập Hàng Loạt</span>
+              <span>{t('admOpsBExt.fc_bulkImportBtn')}</span>
             </button>
             <button
               onClick={handleCreateNew}
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 cursor-pointer"
             >
               <Plus className="h-4 w-4" />
-              <span>Thêm Code Mới</span>
+              <span>{t('admOpsBExt.fc_addNewBtn')}</span>
             </button>
           </div>
         }
         batchActions={[
           {
-            label: 'Đổi sang ACTIVE',
+            label: t('admOpsBExt.fc_batchActive'),
             icon: <CheckCircle2 className="h-3.5 w-3.5" />,
             onClick: () => handleBulkStatus('ACTIVE'),
           },
           {
-            label: 'Đổi sang EXPIRED',
+            label: t('admOpsBExt.fc_batchExpired'),
             icon: <XCircle className="h-3.5 w-3.5" />,
             onClick: () => handleBulkStatus('EXPIRED'),
           },
           {
-            label: 'Xóa các code đã chọn',
+            label: t('admOpsBExt.fc_batchDelete'),
             icon: <Trash2 className="h-3.5 w-3.5" />,
             variant: 'danger',
             onClick: () => setIsBulkDeleteOpen(true),
@@ -583,8 +584,8 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
           setIsFormOpen(false);
           setEditingCode(null);
         }}
-        title={editingCode?.id ? 'Chỉnh Sửa Mã Code' : 'Thêm Mã Code Miễn Phí'}
-        subtitle="Mã code sẽ xuất hiện tức thì trong danh sách code của game cho toàn bộ người dùng."
+        title={editingCode?.id ? t('admOpsBExt.fc_modalEditTitle') : t('admOpsBExt.fc_modalAddTitle')}
+        subtitle={t('admOpsBExt.fc_modalSubtitle')}
       >
         <form onSubmit={handleSaveCode} className="space-y-4">
           <div>
@@ -596,16 +597,16 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
                   prev ? { ...prev, gameSlug: g ? (g.slug || g.id) : '' } : null
                 )
               }
-              label="Chọn Game"
+              label={t('admOpsBExt.fc_selectGameLabel')}
               required
-              placeholder="Gõ tên game tiếng Việt có dấu/không dấu (VD: Tiên Giới, Hắc Ngộ Không...)..."
+              placeholder={t('admOpsBExt.fc_selectGamePlaceholder')}
             />
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Mã Code <span className="text-rose-500">*</span>
+                {t('admOpsBExt.fc_fieldCode')} <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
@@ -614,14 +615,14 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
                 onChange={(e) =>
                   setEditingCode((prev) => (prev ? { ...prev, codeValue: e.target.value.toUpperCase() } : null))
                 }
-                placeholder="VD: VIP888"
+                placeholder={t('admOpsBExt.fc_fieldCodePlaceholder')}
                 className="mt-1 w-full font-mono font-bold rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Trạng Thái
+                {t('admOpsBExt.fc_fieldStatus')}
               </label>
               <select
                 value={editingCode?.status || 'ACTIVE'}
@@ -632,8 +633,8 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
                 }
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               >
-                <option value="ACTIVE">Hoạt động (ACTIVE)</option>
-                <option value="EXPIRED">Hết hạn (EXPIRED)</option>
+                <option value="ACTIVE">{t('admOpsBExt.fc_optActive')}</option>
+                <option value="EXPIRED">{t('admOpsBExt.fc_optExpired')}</option>
               </select>
             </div>
           </div>
@@ -642,7 +643,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Ngày Hết Hạn
+                  {t('admOpsBExt.fc_fieldExpires')}
                 </label>
                 <div className="flex items-center gap-1">
                   <button
@@ -654,7 +655,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
                         : 'bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 hover:text-slate-900 dark:hover:text-slate-200'
                     }`}
                   >
-                    Chưa rõ hạn
+                    {t('admOpsBExt.fc_btnUnknownExpiry')}
                   </button>
                   <button
                     type="button"
@@ -665,7 +666,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
                         : 'bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 hover:text-slate-900 dark:hover:text-slate-200'
                     }`}
                   >
-                    Vĩnh viễn
+                    {t('admOpsBExt.fc_btnPermanent')}
                   </button>
                 </div>
               </div>
@@ -675,17 +676,17 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
                 onChange={(e) =>
                   setEditingCode((prev) => (prev ? { ...prev, expiresAt: e.target.value } : null))
                 }
-                placeholder="Để trống = Chưa rõ hạn (hoặc nhập YYYY-MM-DD)"
+                placeholder={t('admOpsBExt.fc_fieldExpiresPlaceholder')}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
               {!editingCode?.expiresAt && (
-                <p className="text-[11px] text-slate-400 italic mt-1">Đang chọn: Chưa rõ hạn dùng (lưu NULL)</p>
+                <p className="text-[11px] text-slate-400 italic mt-1">{t('admOpsBExt.fc_nullExpiryNote')}</p>
               )}
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Đã Xác Minh Tính Khả Dụng
+                {t('admOpsBExt.fc_fieldVerified')}
               </label>
               <select
                 value={editingCode?.isVerified ? 'yes' : 'no'}
@@ -696,15 +697,15 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
                 }
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               >
-                <option value="yes">Đã kiểm tra (100% hoạt động)</option>
-                <option value="no">Chưa kiểm tra</option>
+                <option value="yes">{t('admOpsBExt.fc_optVerifiedYes')}</option>
+                <option value="no">{t('admOpsBExt.fc_optVerifiedNo')}</option>
               </select>
             </div>
           </div>
 
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Phần Thưởng Nhận Được
+              {t('admOpsBExt.fc_fieldRewards')}
             </label>
             <textarea
               rows={2}
@@ -712,7 +713,7 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
               onChange={(e) =>
                 setEditingCode((prev) => (prev ? { ...prev, rewards: e.target.value } : null))
               }
-              placeholder="VD: 500 Kim Cương, 10 Vé Quay Cao Cấp..."
+              placeholder={t('admOpsBExt.fc_fieldRewardsPlaceholder')}
               className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
@@ -726,14 +727,14 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
               }}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
             >
-              Hủy
+              {t('admOpsBExt.fc_btnCancel')}
             </button>
             <button
               type="submit"
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700"
             >
               <Save className="h-4 w-4" />
-              <span>{editingCode?.id ? 'Lưu Thay Đổi' : 'Thêm Code'}</span>
+              <span>{editingCode?.id ? t('admOpsBExt.fc_btnSaveChanges') : t('admOpsBExt.fc_btnAddCode')}</span>
             </button>
           </div>
         </form>
@@ -746,8 +747,8 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
           setIsBulkOpen(false);
           setBulkRawText('');
         }}
-        title="Nhập Giftcode Hàng Loạt (Bulk Importer)"
-        subtitle="Hệ thống tự động loại bỏ mã code trùng lặp và liên kết trực tiếp vào Game đã chọn."
+        title={t('admOpsBExt.fc_bulkTitle')}
+        subtitle={t('admOpsBExt.fc_bulkSubtitle')}
         maxWidth="xl"
       >
         <form onSubmit={handleBulkImport} className="space-y-4">
@@ -756,19 +757,19 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
               games={games}
               selectedGameSlug={bulkGameSlug}
               onSelectGame={(g) => setBulkGameSlug(g ? (g.slug || g.id) : '')}
-              label="Chọn Game Cần Nạp Code"
+              label={t('admOpsBExt.fc_bulkGameLabel')}
               required
-              placeholder="Gõ tên game tiếng Việt có dấu/không dấu (VD: Tiên Giới, Hắc Ngộ Không...)..."
+              placeholder={t('admOpsBExt.fc_selectGamePlaceholder')}
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Danh Sách Mã Code (Mỗi dòng một mã)
+                {t('admOpsBExt.fc_bulkListLabel')}
               </label>
               <span className="text-[11px] text-slate-400">
-                Định dạng: <code>CODE | Phần thưởng | Hạn dùng</code>
+                {t('admOpsBExt.fc_bulkFormatPrefix')} <code>{t('admOpsBExt.fc_bulkFormatSpec')}</code>
               </span>
             </div>
             <textarea
@@ -776,15 +777,15 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
               required
               value={bulkRawText}
               onChange={(e) => setBulkRawText(e.target.value)}
-              placeholder={`VIP999 | 500 Kim Cương | 2026-11-20\nTANTHU888 | 100k Vàng | Vĩnh viễn\nCODEGAME2026 (bỏ trống hạn = Chưa rõ hạn)`}
+              placeholder={t('admOpsBExt.fc_bulkPlaceholder')}
               className="mt-1 w-full font-mono text-xs rounded-xl border border-slate-200 bg-white p-3 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
 
           <div className="rounded-xl bg-indigo-50 p-3 text-xs text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-200">
-            <p className="font-semibold">Bộ lọc trùng thông minh:</p>
+            <p className="font-semibold">{t('admOpsBExt.fc_bulkDedupTitle')}</p>
             <p className="text-[11px] opacity-80 mt-0.5">
-              Những mã đã có sẵn trong game này sẽ tự động được bỏ qua mà không bị nạp trùng.
+              {t('admOpsBExt.fc_bulkDedupDesc')}
             </p>
           </div>
 
@@ -797,14 +798,14 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
               }}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
             >
-              Hủy
+              {t('admOpsBExt.fc_btnCancel')}
             </button>
             <button
               type="submit"
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700"
             >
               <Upload className="h-4 w-4" />
-              <span>Tiến Hành Nạp Hàng Loạt</span>
+              <span>{t('admOpsBExt.fc_bulkSubmitBtn')}</span>
             </button>
           </div>
         </form>
@@ -818,17 +819,17 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
           setDeletingCode(null);
         }}
         onConfirm={handleDeleteConfirm}
-        title="Xác nhận xóa mã giftcode"
+        title={t('admOpsBExt.fc_delTitle')}
         message={
           <span>
-            Bạn có chắc chắn muốn xóa mã code{' '}
+            {t('admOpsBExt.fc_delMsgBefore')}{' '}
             <strong className="font-mono text-rose-600 dark:text-rose-400">
               {deletingCode?.codeValue}
             </strong>{' '}
-            thuộc game {deletingCode?.gameSlug}?
+            {t('admOpsBExt.fc_delMsgOfGame', { gameSlug: deletingCode?.gameSlug || '' })}
           </span>
         }
-        confirmText="Xóa mã"
+        confirmText={t('admOpsBExt.fc_delConfirm')}
         variant="danger"
       />
 
@@ -837,13 +838,13 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
         isOpen={isBulkDeleteOpen}
         onClose={() => setIsBulkDeleteOpen(false)}
         onConfirm={handleBulkDeleteConfirm}
-        title="Xác nhận xóa nhiều mã giftcode"
+        title={t('admOpsBExt.fc_bulkDelTitle')}
         message={
           <span>
-            Bạn có chắc chắn muốn xóa vĩnh viễn <strong className="font-bold text-rose-600 dark:text-rose-400">{selectedIds.length}</strong> mã code đã chọn khỏi hệ thống?
+            {t('admOpsBExt.fc_bulkDelMsgBefore')} <strong className="font-bold text-rose-600 dark:text-rose-400">{selectedIds.length}</strong> {t('admOpsBExt.fc_bulkDelMsgAfter')}
           </span>
         }
-        confirmText={`Xóa ${selectedIds.length} mã`}
+        confirmText={t('admOpsBExt.fc_bulkDelConfirm', { count: selectedIds.length })}
         variant="danger"
       />
     </div>

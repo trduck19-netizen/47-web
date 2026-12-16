@@ -18,6 +18,7 @@ import {
 
 import { smartVietnameseMatch } from '../../../utils/textUtils';
 import { useLanguage } from '../../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../../i18n/storefrontMultilangText';
 
 export interface Column<T> {
   key: string;
@@ -74,7 +75,7 @@ export function DataTable<T extends Record<string, any>>({
   columns,
   keyExtractor,
   isLoading = false,
-  searchPlaceholder = 'Tìm kiếm dữ liệu...',
+  searchPlaceholder,
   searchKeys = [],
   customSearchFn,
   filters = [],
@@ -90,16 +91,16 @@ export function DataTable<T extends Record<string, any>>({
   defaultPageSize = 25,
   onRefresh,
   onExportCsv,
-  emptyMessage = 'Không tìm thấy bản ghi nào phù hợp.',
+  emptyMessage,
   selectable = false,
   selectedIds = [],
   onSelectionChange,
   onRowClick,
 }: DataTableProps<T>) {
   const { language, t } = useLanguage();
-  const isEn = language === 'en';
-  const effectivePlaceholder = searchPlaceholder !== 'Tìm kiếm dữ liệu...' ? searchPlaceholder : (t?.glossary?.searchPlaceholder || (isEn ? 'Search data...' : 'Tìm kiếm dữ liệu...'));
-  const effectiveEmpty = emptyMessage !== 'Không tìm thấy bản ghi nào phù hợp.' ? emptyMessage : (isEn ? 'No matching records found.' : 'Không tìm thấy bản ghi nào phù hợp.');
+  const localeTag = getStorefrontLocaleTag(language);
+  const effectivePlaceholder = searchPlaceholder || t('admin.dataTable.searchPlaceholder');
+  const effectiveEmpty = emptyMessage || t('admin.dataTable.emptyMessage');
 
   const [searchTerm, setSearchTerm] = useState('');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
@@ -143,13 +144,13 @@ export function DataTable<T extends Record<string, any>>({
         const strA = String(valA).toLowerCase();
         const strB = String(valB).toLowerCase();
         return sortDirection === 'asc'
-          ? strA.localeCompare(strB, 'vi')
-          : strB.localeCompare(strA, 'vi');
+          ? strA.localeCompare(strB, localeTag)
+          : strB.localeCompare(strA, localeTag);
       });
     }
 
     return list;
-  }, [data, searchTerm, searchKeys, sortKey, sortDirection]);
+  }, [data, searchTerm, searchKeys, sortKey, sortDirection, localeTag]);
 
   // Pagination calculation
   const totalPages = Math.max(1, Math.ceil(filteredData.length / pageSize));
@@ -225,7 +226,7 @@ export function DataTable<T extends Record<string, any>>({
               {searchTerm && (
                 <button
                   type="button"
-                  aria-label={isEn ? 'Clear search' : 'Xóa tìm kiếm'}
+                  aria-label={t('admShellExt.clearSearch')}
                   onClick={() => {
                     setSearchTerm('');
                     setCurrentPage(1);
@@ -278,7 +279,7 @@ export function DataTable<T extends Record<string, any>>({
                 }`}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{isEn ? 'Advanced Filters' : 'Bộ lọc nâng cao'}</span>
+                <span>{t('admShellExt.advancedFilters')}</span>
                 {advancedFilterCount > 0 && (
                   <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-violet-600 px-1 text-[10px] font-bold text-white tabular-nums">
                     {advancedFilterCount}
@@ -291,8 +292,8 @@ export function DataTable<T extends Record<string, any>>({
               <button
                 type="button"
                 onClick={onRefresh}
-                aria-label={t?.glossary?.refresh || (isEn ? 'Refresh' : 'Làm mới')}
-                title={t?.glossary?.refresh || (isEn ? 'Refresh' : 'Làm mới')}
+                aria-label={t('admin.dataTable.refresh')}
+                title={t('admin.dataTable.refresh')}
                 className="rounded-xl border border-slate-200 bg-white p-1.5 sm:p-2 text-slate-600 hover:bg-slate-50 hover:text-violet-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-violet-400 active:scale-95 cursor-pointer"
               >
                 <RefreshCw className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${isLoading ? 'animate-spin text-violet-500' : ''}`} aria-hidden="true" />
@@ -310,7 +311,7 @@ export function DataTable<T extends Record<string, any>>({
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
             >
               <Download className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-              <span>{t?.glossary?.exportCsv || (isEn ? 'Export CSV' : 'Xuất CSV')}</span>
+              <span>{t('admin.dataTable.exportCsv')}</span>
             </button>
           )}
           {actions}
@@ -341,7 +342,7 @@ export function DataTable<T extends Record<string, any>>({
               className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1 text-xs font-semibold text-white hover:bg-rose-700 shrink-0 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isEn ? 'Retry' : 'Thử lại'}</span>
+              <span>{t('admShellExt.retry')}</span>
             </button>
           )}
         </div>
@@ -374,7 +375,7 @@ export function DataTable<T extends Record<string, any>>({
               onClick={() => onSelectionChange?.([])}
               className="text-xs text-slate-500 hover:underline dark:text-slate-400 ml-2"
             >
-              {isEn ? 'Deselect all' : 'Bỏ chọn'}
+              {t('admin.dataTable.deselectAll')}
             </button>
           </div>
         </div>
@@ -384,8 +385,8 @@ export function DataTable<T extends Record<string, any>>({
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         {/* Mobile Swipe Hint */}
         <div className="sm:hidden flex items-center justify-between px-3 py-1.5 bg-slate-50 text-[11px] text-slate-500 border-b border-slate-100 dark:bg-slate-800/40 dark:text-slate-400 dark:border-slate-800 font-medium">
-          <span>{isEn ? '👈 Swipe to see more columns 👉' : '👈 Vuốt ngang xem thêm cột 👉'}</span>
-          <span>{filteredData.length} {isEn ? 'results' : 'kết quả'}</span>
+          <span>{t('admin.dataTable.swipeHint')}</span>
+          <span>{t('admShellExt.resultsCount', { count: filteredData.length })}</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full table-fixed text-left text-xs sm:text-sm text-slate-600 dark:text-slate-300">
@@ -474,9 +475,7 @@ export function DataTable<T extends Record<string, any>>({
                       <Search className="h-7 w-7 text-slate-300 dark:text-slate-600" aria-hidden="true" />
                       <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
                         {searchTerm.trim() || hasActiveFilters
-                          ? isEn
-                            ? 'No records match the current search or filters.'
-                            : 'Không có bản ghi nào khớp với từ khóa hoặc bộ lọc hiện tại.'
+                          ? t('admShellExt.noFilterMatch')
                           : effectiveEmpty}
                       </p>
                       {(searchTerm.trim() || hasActiveFilters) && (
@@ -490,7 +489,7 @@ export function DataTable<T extends Record<string, any>>({
                           className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
                         >
                           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{isEn ? 'Clear filters' : 'Xóa bộ lọc'}</span>
+                          <span>{t('admShellExt.clearFilters')}</span>
                         </button>
                       )}
                     </div>
@@ -563,9 +562,9 @@ export function DataTable<T extends Record<string, any>>({
         {/* Pagination Bar */}
         <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400 sm:flex-row">
           <div className="flex items-center gap-2">
-            <span>{isEn ? 'Showing' : 'Hiển thị'}</span>
+            <span>{t('admin.dataTable.showing')}</span>
             <select
-              aria-label={isEn ? 'Rows per page' : 'Số dòng mỗi trang'}
+              aria-label={t('admShellExt.rowsPerPage')}
               value={pageSize}
               onChange={(e) => {
                 setPageSize(Number(e.target.value));
@@ -580,7 +579,7 @@ export function DataTable<T extends Record<string, any>>({
               ))}
             </select>
             <span>
-              {isEn ? `of ` : `trên tổng số `}<strong className="tabular-nums">{filteredData.length}</strong> {isEn ? `results` : `kết quả`}
+              {t('admShellExt.ofTotalPrefix')} <strong className="tabular-nums">{filteredData.length}</strong> {t('admShellExt.resultsSuffix')}
             </span>
           </div>
 
@@ -590,8 +589,8 @@ export function DataTable<T extends Record<string, any>>({
               onClick={() => setCurrentPage(1)}
               disabled={validCurrentPage <= 1}
               className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 disabled:opacity-30 dark:hover:bg-slate-800 cursor-pointer disabled:cursor-not-allowed"
-              aria-label={isEn ? 'First page' : 'Trang đầu'}
-              title={isEn ? 'First page' : 'Trang đầu'}
+              aria-label={t('admin.dataTable.firstPage')}
+              title={t('admin.dataTable.firstPage')}
             >
               <ChevronsLeft className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -600,8 +599,8 @@ export function DataTable<T extends Record<string, any>>({
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={validCurrentPage <= 1}
               className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 disabled:opacity-30 dark:hover:bg-slate-800 cursor-pointer disabled:cursor-not-allowed"
-              aria-label={isEn ? 'Previous page' : 'Trang trước'}
-              title={isEn ? 'Previous page' : 'Trang trước'}
+              aria-label={t('admin.dataTable.prevPage')}
+              title={t('admin.dataTable.prevPage')}
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -615,8 +614,8 @@ export function DataTable<T extends Record<string, any>>({
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={validCurrentPage >= totalPages}
               className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 disabled:opacity-30 dark:hover:bg-slate-800 cursor-pointer disabled:cursor-not-allowed"
-              aria-label={isEn ? 'Next page' : 'Trang sau'}
-              title={isEn ? 'Next page' : 'Trang sau'}
+              aria-label={t('admin.dataTable.nextPage')}
+              title={t('admin.dataTable.nextPage')}
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -625,8 +624,8 @@ export function DataTable<T extends Record<string, any>>({
               onClick={() => setCurrentPage(totalPages)}
               disabled={validCurrentPage >= totalPages}
               className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 disabled:opacity-30 dark:hover:bg-slate-800 cursor-pointer disabled:cursor-not-allowed"
-              aria-label={isEn ? 'Last page' : 'Trang cuối'}
-              title={isEn ? 'Last page' : 'Trang cuối'}
+              aria-label={t('admin.dataTable.lastPage')}
+              title={t('admin.dataTable.lastPage')}
             >
               <ChevronsRight className="h-4 w-4" aria-hidden="true" />
             </button>

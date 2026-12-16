@@ -74,109 +74,14 @@ interface AdminAppProps {
   onBackToClient?: () => void;
 }
 
-const tabTitlesVi: Record<AdminModuleTab, string> = {
-  dashboard: 'Bảng Điều Khiển Tổng Quan',
-  'brand-identity': 'Đổi Tên Sàn & Thương Hiệu',
-  games: 'Quản Lý Danh Mục Game',
-  news: 'Quản Lý Tin Tức & Bài Viết',
-  'free-codes': 'Quản Lý Code Miễn Phí',
-  giftcodes: 'Kiểm Duyệt Giftcode',
-  crawler: 'Crawler & Auto Sync',
-  marketing: 'Cấu Hình Marketing & FOMO',
-  'floating-notification': 'Cài Đặt Thông Báo Nổi',
-  'homepage-sections': 'Tùy Chỉnh Hiển Thị Trang Chủ',
-  growth: 'Tăng Trưởng & Viral',
-  'email-notifications': 'Thông Báo Email & Khách',
-  telegram: 'Tích Hợp Telegram',
-  members: 'Quản Lý Thành Viên & Phân Quyền',
-  wallet: 'Sổ Cái & Quản Lý Ví',
-  'private-codes': 'Cấp Phát Code VIP & Giveaway',
-  'code-inventory': 'Kho Code Bán & Gói Cửa Hàng',
-  utilities: 'Kho Tiện Ích & Gói Dịch Vụ',
-  missions: 'Quản Lý Nhiệm Vụ & Duyệt Bài',
-  'event-scheduler': 'Lịch Sự Kiện Đếm Ngược',
-  orders: 'Quản Lý Đơn Hàng & Vận Chuyển',
-  marketplace: 'Sàn TMĐT & Gian Hàng Người Bán',
-  'scam-risk': 'Cảnh Báo Lừa Đảo & Chấm Điểm Rủi Ro',
-  'peer-market': 'Mua Bán Trực Tiếp 0 ₫ (Pilot)',
-  'sponsored-slots': 'Slot Tài Trợ & Đấu Giá Vị Trí',
-  'digital-features': 'Tính Năng Hàng Số (Công Tắc)',
-  'intershop-affiliate': 'Liên Kết Gian Hàng Nội Bộ',
-  'deal-hunter': 'Săn Giá Rẻ Shopee & TikTok Shop',
-  'seller-sepay': 'Cổng Thanh Toán Gian Hàng',
-  'seller-telegram-bots': 'Quản Trị Bot Telegram Gian Hàng',
-  messages: 'Trung Tâm Nhắn Tin & CSKH',
-  'platform-leads': 'Khách Thuê / Mua Sàn',
-  translations: 'Quản Lý Bản Dịch (i18n)',
-  vouchers: 'Quản Lý Mã Giảm Giá (Sàn & Shop)',
-  'first-purchase': 'Ưu Đãi Mua Lần Đầu',
-  sepay: 'Cổng Thanh Toán Tự Động SePay',
-  content: 'Quản Trị Nội Dung & CMS',
-  'api-keys': 'Quản Lý Khóa API & Phân Quyền',
-  'automation-center': 'Trung Tâm Tự Động Hóa & Tích Hợp API',
-  'ai-control-center': 'Trung Tâm AI & Kho Tri Thức RAG',
-  'supplier-connectors': 'Nguồn Hàng API Ngoài & Webhook NCC',
-  'security-logs': 'Nhật Ký Bảo Mật & Audit Log',
-  profile: 'Tài Khoản & Bảo Mật Admin',
-};
-
-const tabTitlesEn: Record<AdminModuleTab, string> = {
-  dashboard: 'Dashboard Overview',
-  'brand-identity': 'Brand & Platform Name',
-  games: 'Game Directory Management',
-  news: 'News & Articles Management',
-  'free-codes': 'Free Codes Management',
-  giftcodes: 'Giftcode Moderation',
-  crawler: 'Crawler & Auto Sync',
-  marketing: 'Marketing & FOMO Engine',
-  'floating-notification': 'Floating Notification Widget',
-  'homepage-sections': 'Homepage Layout & Sections',
-  growth: 'Growth & Referral Center',
-  'email-notifications': 'Email & Customer Notifications',
-  telegram: 'Telegram Bot Integration',
-  members: 'Members & Roles Management',
-  wallet: 'Wallet Ledger & Transactions',
-  'private-codes': 'VIP Codes & Giveaways',
-  'code-inventory': 'Code Inventory & Store Bundles',
-  utilities: 'Utilities & External Services',
-  missions: 'Missions & Task Moderation',
-  'event-scheduler': 'Event Countdown Scheduler',
-  orders: 'Orders & Fulfillment',
-  marketplace: 'E-Commerce Marketplace',
-  'scam-risk': 'Scam Risk Radar & Scoring',
-  'peer-market': 'Direct Peer Market 0 ₫ (Pilot)',
-  'sponsored-slots': 'Sponsored Slots & Daily Auction',
-  'digital-features': 'Digital Features Control Center',
-  'intershop-affiliate': 'Inter-Shop Affiliate',
-  'deal-hunter': 'Shopee & TikTok Deal Hunter',
-  'seller-sepay': 'Store Payment Gateways',
-  'seller-telegram-bots': 'Seller Telegram Bots Governance',
-  messages: 'Live Messaging & Customer Support',
-  'platform-leads': 'Platform SaaS Leads',
-  translations: 'Translations & i18n Management',
-  vouchers: 'Platform & Shop Vouchers',
-  'first-purchase': 'First Purchase Offers',
-  sepay: 'SePay Automated Gateway',
-  content: 'Website Content CMS',
-  'api-keys': 'API Keys & Scopes',
-  'automation-center': 'Automation Center & Integrations',
-  'ai-control-center': 'AI Center & RAG Knowledge',
-  'supplier-connectors': 'External API Suppliers & Webhooks',
-  'security-logs': 'Security Audit Logs',
-  profile: 'Admin Account & Security',
-};
-
 const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
   const { language, t } = useLanguage();
   const { brand } = useBrand();
   useEffect(() => {
-    void ensureDomainLocalePacks(['admin-core', 'admin-ops'], language);
+    void ensureDomainLocalePacks(['admin-core', 'admin-growth', 'admin-ops', 'admin-ops-b'], language);
   }, [language]);
-  const isEn = language === 'en';
   const tRef = useRef(t);
   tRef.current = t;
-  const isEnRef = useRef(isEn);
-  isEnRef.current = isEn;
 
   // Navigation State
   const [currentTab, setCurrentTab] = useState<AdminModuleTab>(() => {
@@ -253,16 +158,13 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
 
   // Dynamic Browser Tab Title based on active language, current tab, Brand SSOT & unread chat badge
   useEffect(() => {
-    const isEn = language === 'en';
-    const tabName = isEn ? (tabTitlesEn[currentTab] || 'Dashboard') : (tabTitlesVi[currentTab] || 'Bảng Điều Khiển');
-    const baseTitle = isEn
-      ? `${tabName} - Admin Console | ${brand.adminPortalName}`
-      : `${tabName} - Trang Quản Trị Admin | ${brand.adminPortalName}`;
+    const tabName = t('admShellExt.tab_' + currentTab.replace(/-/g, '_'));
+    const baseTitle = `${tabName} - ${t('admShellExt.adminConsoleSuffix')} | ${brand.adminPortalName}`;
     document.title =
       adminUnreadMessages > 0 && chatSettings.tabBadgeEnabled
         ? `(${adminUnreadMessages}) ${baseTitle}`
         : baseTitle;
-  }, [language, currentTab, brand.adminPortalName, adminUnreadMessages, chatSettings.tabBadgeEnabled]);
+  }, [language, currentTab, t, brand.adminPortalName, adminUnreadMessages, chatSettings.tabBadgeEnabled]);
   const [isVerifying, setIsVerifying] = useState<boolean>(() => {
     const hasToken = Boolean(localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token'));
     // Flag only narrows (respects logout); it never grants access without server verification.
@@ -342,11 +244,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
         // Token is rejected or session expired on server - fail fast
         clearAdminFlags();
         setIsAuthenticated(false);
-        setSessionExpiredNotice(
-          isEn
-            ? 'Session has expired, please log in again.'
-            : 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.'
-        );
+        setSessionExpiredNotice(tRef.current('admShellExt.sessionExpired'));
         return false;
       }
 
@@ -388,11 +286,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
     // Fail-closed: Never allow admin session without verified server response
     clearAdminFlags();
     setIsAuthenticated(false);
-    setSessionExpiredNotice(
-      isEn
-        ? 'Session has expired or server connection failed, please log in again.'
-        : 'Phiên đăng nhập đã hết hạn hoặc không kết nối được máy chủ, vui lòng đăng nhập lại.'
-    );
+    setSessionExpiredNotice(tRef.current('admShellExt.sessionExpiredOrOffline'));
     return false;
   };
 
@@ -467,8 +361,8 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
           showToast(
             tRef.current('toast.adminNewMemberTitle'),
             tRef.current('toast.adminNewMemberDesc', {
-              name: m?.displayName || m?.username || (isEnRef.current ? 'Customer' : 'Khách hàng'),
-              email: m?.email || (isEnRef.current ? 'New' : 'Mới'),
+              name: m?.displayName || m?.username || tRef.current('admShellExt.customerFallback'),
+              email: m?.email || tRef.current('admShellExt.newLabel'),
             }),
             'success'
           );
@@ -485,8 +379,8 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
       showToast(
         tRef.current('toast.adminNewMemberTitle'),
         tRef.current('toast.adminNewMemberDesc', {
-          name: m?.displayName || m?.username || (isEnRef.current ? 'Customer' : 'Khách hàng'),
-          email: m?.email || (isEnRef.current ? 'New' : 'Mới'),
+          name: m?.displayName || m?.username || tRef.current('admShellExt.customerFallback'),
+          email: m?.email || tRef.current('admShellExt.newLabel'),
         }),
         'success'
       );
@@ -687,8 +581,8 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
     clearAdminFlags();
     setIsAuthenticated(false);
     showToast(
-      t?.common?.logoutSuccessTitle || 'Signed Out',
-      t?.common?.logoutSuccessMsg || 'Admin session has ended.',
+      t('common.logoutSuccessTitle'),
+      t('common.logoutSuccessMsg'),
       'info'
     );
   };
@@ -697,10 +591,9 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
     setCurrentUser(user);
     setIsAuthenticated(true);
     localStorage.setItem('pine_admin_authenticated', 'true');
-    const welcomeTemplate = t?.common?.authSuccessMsg || 'Welcome {name} to Admin Console.';
     showToast(
-      t?.common?.authSuccessTitle || 'Authentication Successful',
-      welcomeTemplate.replace('{name}', user.displayName),
+      t('common.authSuccessTitle'),
+      t('common.authSuccessMsg', { name: user.displayName }),
       'success'
     );
 
@@ -714,7 +607,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
       <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-300 px-4">
         <div className="flex flex-col items-center gap-3 text-center max-w-sm">
           <div className="h-8 w-8 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin" />
-          <p className="text-sm font-medium">{isEn ? (t?.common?.verifyingAdmin || 'Verifying admin session…') : (t?.common?.verifyingAdmin || 'Đang xác thực phiên quản trị…')}</p>
+          <p className="text-sm font-medium">{t('common.verifyingAdmin')}</p>
           <button
             type="button"
             onClick={() => {
@@ -724,7 +617,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
             }}
             className="mt-3 px-3.5 py-1.5 text-xs text-slate-400 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-lg transition-colors cursor-pointer"
           >
-            {isEn ? (t?.common?.reloginAdmin || 'Relogin with Admin Account') : (t?.common?.reloginAdmin || 'Đăng nhập lại bằng tài khoản quản trị')}
+            {t('common.reloginAdmin')}
           </button>
         </div>
       </div>

@@ -16,6 +16,8 @@ import {
   Clock,
   History,
 } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 
 const getAuthToken = (): string => {
   if (typeof window === 'undefined') return '';
@@ -76,6 +78,8 @@ interface PaginatedEventsData {
 }
 
 export const VirtualLayerAnalytics: React.FC = () => {
+  const { t, language, formatNumber } = useLanguage();
+  const localeTag = getStorefrontLocaleTag(language);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -111,7 +115,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
       });
 
       if (!res.ok) {
-        throw new Error(`Máy chủ phản hồi mã ${res.status}: ${res.statusText}`);
+        throw new Error(t('admGrowthExt.vlaServerError', { status: res.status, statusText: res.statusText }));
       }
 
       const data = await res.json();
@@ -122,14 +126,14 @@ export const VirtualLayerAnalytics: React.FC = () => {
         if (data.d1_quota) setD1Quota(data.d1_quota);
         if (data.paginated_events) setPaginatedEvents(data.paginated_events);
       } else {
-        throw new Error(data.error || 'Không thể tải dữ liệu kiểm toán ảo');
+        throw new Error(data.error || t('admGrowthExt.vlaLoadError'));
       }
     } catch (err: any) {
-      setError(err?.message || 'Lỗi kết nối khi tải số liệu ảo');
+      setError(err?.message || t('admGrowthExt.vlaConnectError'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     fetchData(eventPage);
@@ -157,13 +161,13 @@ export const VirtualLayerAnalytics: React.FC = () => {
           <div className="space-y-1">
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
               <Sparkles className="w-3.5 h-3.5" />
-              Kiến Trúc FOMO Hai Lớp (Two-Layer SSOT)
+              {t('admGrowthExt.vlaBadge')}
             </div>
             <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-              Bảng Phân Tách Thống Kê Thật & Số Liệu Ảo
+              {t('admGrowthExt.vlaTitle')}
             </h2>
             <p className="text-sm text-slate-400 max-w-2xl">
-              Dữ liệu gốc (đơn thật, kho thật) được bảo toàn 100%. Lớp số ảo được ghi nhận trong sổ cái riêng, tự động bù kho theo mức cài đặt khi chạm đáy kho gốc, và phục vụ trực tiếp từ Edge Cache để tiết kiệm lượt đọc/ghi D1.
+              {t('admGrowthExt.vlaSubtitle')}
             </p>
           </div>
 
@@ -173,7 +177,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-sm transition shadow-lg shadow-indigo-600/20 disabled:opacity-50 self-start sm:self-auto"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Làm Mới Số Liệu
+            {t('admGrowthExt.vlaRefreshBtn')}
           </button>
         </div>
       </div>
@@ -199,7 +203,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold uppercase text-slate-400">Giám Sát Quota Cloudflare D1 (5M Lượt Đọc/Ngày)</span>
+                <span className="text-xs font-semibold uppercase text-slate-400">{t('admGrowthExt.vlaD1QuotaTitle')}</span>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                   d1Quota.circuitBreakerActive
                     ? 'bg-red-500/20 text-red-400 border border-red-500/30'
@@ -207,11 +211,11 @@ export const VirtualLayerAnalytics: React.FC = () => {
                     ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
                     : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                 }`}>
-                  {d1Quota.circuitBreakerActive ? 'Cầu Dao Kích Hoạt' : d1Quota.alertLevel === 'WARN_70' ? 'Cảnh Báo 70%' : 'An Toàn 100%'}
+                  {d1Quota.circuitBreakerActive ? t('admGrowthExt.vlaStatusCircuitBreaker') : d1Quota.alertLevel === 'WARN_70' ? t('admGrowthExt.vlaStatusWarn70') : t('admGrowthExt.vlaStatusSafe')}
                 </span>
               </div>
               <div className="text-sm font-bold text-white mt-0.5">
-                Ước tính đã đọc hôm nay: <span className="text-indigo-400">{d1Quota.estimatedReads.toLocaleString('vi-VN')}</span> / {d1Quota.readLimit.toLocaleString('vi-VN')} dòng ({d1Quota.percentUsed}%)
+                {t('admGrowthExt.vlaEstReadsPrefix')} <span className="text-indigo-400">{formatNumber(d1Quota.estimatedReads)}</span> {t('admGrowthExt.vlaEstReadsSuffix', { limit: formatNumber(d1Quota.readLimit), percent: d1Quota.percentUsed })}
               </div>
             </div>
           </div>
@@ -240,7 +244,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
           <input
             type="text"
-            placeholder="Tìm kiếm sản phẩm, tiện ích hoặc quà tặng..."
+            placeholder={t('admGrowthExt.vlaSearchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-4 py-2 bg-slate-900 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
@@ -254,7 +258,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
               activeTypeFilter === 'all' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
             }`}
           >
-            Tất Cả
+            {t('admGrowthExt.vlaFilterAll')}
           </button>
           <button
             onClick={() => setActiveTypeFilter('store')}
@@ -262,7 +266,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
               activeTypeFilter === 'store' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
             }`}
           >
-            Cửa Hàng (Store)
+            {t('admGrowthExt.vlaFilterStore')}
           </button>
           <button
             onClick={() => setActiveTypeFilter('utility')}
@@ -270,7 +274,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
               activeTypeFilter === 'utility' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
             }`}
           >
-            Tiện Ích (Tool)
+            {t('admGrowthExt.vlaFilterUtility')}
           </button>
           <button
             onClick={() => setActiveTypeFilter('giveaway')}
@@ -278,7 +282,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
               activeTypeFilter === 'giveaway' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
             }`}
           >
-            Giveaways
+            {t('admGrowthExt.vlaFilterGiveaway')}
           </button>
         </div>
       </div>
@@ -288,10 +292,10 @@ export const VirtualLayerAnalytics: React.FC = () => {
         <div className="px-5 py-4 border-b border-slate-800 bg-slate-950/50 flex items-center justify-between">
           <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-indigo-400" />
-            Đối Soát Ba Cột: Dữ Liệu Thật vs Thống Kê Ảo vs Số Khách Thấy
+            {t('admGrowthExt.vlaTableTitle')}
           </h3>
           <span className="text-xs text-slate-400">
-            Hiển thị {filteredProducts.length + filteredGiveaways.length} mục
+            {t('admGrowthExt.vlaShowingItems', { count: filteredProducts.length + filteredGiveaways.length })}
           </span>
         </div>
 
@@ -299,17 +303,17 @@ export const VirtualLayerAnalytics: React.FC = () => {
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-950/80 text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-800">
               <tr>
-                <th className="px-4 py-3 min-w-[220px]">Sản Phẩm / Chiến Dịch</th>
+                <th className="px-4 py-3 min-w-[220px]">{t('admGrowthExt.vlaColProduct')}</th>
                 <th className="px-4 py-3 bg-blue-950/20 text-blue-300 border-l border-blue-900/20">
-                  1. Dữ Liệu Gốc (Thật)
+                  {t('admGrowthExt.vlaColReal')}
                 </th>
                 <th className="px-4 py-3 bg-purple-950/20 text-purple-300 border-l border-purple-900/20">
-                  2. Lớp Số Ảo (FOMO)
+                  {t('admGrowthExt.vlaColVirtual')}
                 </th>
                 <th className="px-4 py-3 bg-emerald-950/20 text-emerald-300 border-l border-emerald-900/20">
-                  3. Số Khách Thấy (Hiển Thị)
+                  {t('admGrowthExt.vlaColDisplay')}
                 </th>
-                <th className="px-4 py-3 text-right">Trạng Thái Kho</th>
+                <th className="px-4 py-3 text-right">{t('admGrowthExt.vlaColStockStatus')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60 font-mono text-xs">
@@ -337,10 +341,10 @@ export const VirtualLayerAnalytics: React.FC = () => {
                     <td className="px-4 py-3.5 bg-blue-950/10 border-l border-blue-900/20">
                       <div className="space-y-0.5">
                         <div className="text-slate-300">
-                          Bán thật: <span className="text-blue-400 font-bold">{p.real_sold.toLocaleString('vi-VN')}</span>
+                          {t('admGrowthExt.vlaRealSoldLabel')} <span className="text-blue-400 font-bold">{formatNumber(p.real_sold)}</span>
                         </div>
                         <div className="text-slate-400">
-                          Tồn thật: <span className={`font-bold ${p.real_stock > 0 ? 'text-blue-300' : 'text-red-400'}`}>{p.real_stock.toLocaleString('vi-VN')}</span>
+                          {t('admGrowthExt.vlaRealStockLabel')} <span className={`font-bold ${p.real_stock > 0 ? 'text-blue-300' : 'text-red-400'}`}>{formatNumber(p.real_stock)}</span>
                         </div>
                       </div>
                     </td>
@@ -349,13 +353,13 @@ export const VirtualLayerAnalytics: React.FC = () => {
                     <td className="px-4 py-3.5 bg-purple-950/10 border-l border-purple-900/20">
                       <div className="space-y-0.5">
                         <div className="text-slate-300">
-                          Bán ảo: <span className="text-purple-400 font-bold">+{p.virtual_sold.toLocaleString('vi-VN')}</span>
+                          {t('admGrowthExt.vlaVirtualSoldLabel')} <span className="text-purple-400 font-bold">+{formatNumber(p.virtual_sold)}</span>
                         </div>
                         <div className="text-slate-400">
-                          Bộ đệm ảo: <span className="text-purple-300 font-bold">+{p.virtual_buffer.toLocaleString('vi-VN')}</span>
+                          {t('admGrowthExt.vlaVirtualBufferLabel')} <span className="text-purple-300 font-bold">+{formatNumber(p.virtual_buffer)}</span>
                           {p.virtual_restock_count > 0 && (
                             <span className="text-[10px] text-purple-400 ml-1.5 font-sans">
-                              (bù {p.virtual_restock_count} lần)
+                              {t('admGrowthExt.vlaRestockedTimes', { count: p.virtual_restock_count })}
                             </span>
                           )}
                         </div>
@@ -366,11 +370,11 @@ export const VirtualLayerAnalytics: React.FC = () => {
                     <td className="px-4 py-3.5 bg-emerald-950/10 border-l border-emerald-900/20">
                       <div className="space-y-0.5">
                         <div className="text-slate-300">
-                          Đã bán: <span className="text-emerald-400 font-bold text-sm">{p.display_sold.toLocaleString('vi-VN')}</span>
+                          {t('admGrowthExt.vlaDisplaySoldLabel')} <span className="text-emerald-400 font-bold text-sm">{formatNumber(p.display_sold)}</span>
                         </div>
                         <div className="text-slate-400">
-                          Còn lại: <span className={`font-bold text-sm ${p.display_stock > 0 ? 'text-emerald-300' : 'text-red-400'}`}>
-                            {p.display_stock > 0 ? p.display_stock.toLocaleString('vi-VN') : 'HẾT HÀNG'}
+                          {t('admGrowthExt.vlaDisplayStockLabel')} <span className={`font-bold text-sm ${p.display_stock > 0 ? 'text-emerald-300' : 'text-red-400'}`}>
+                            {p.display_stock > 0 ? formatNumber(p.display_stock) : t('admGrowthExt.vlaOutOfStock')}
                           </span>
                         </div>
                       </div>
@@ -380,16 +384,16 @@ export const VirtualLayerAnalytics: React.FC = () => {
                     <td className="px-4 py-3.5 text-right font-sans">
                       {isOutOfStock ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-500/10 text-red-400 border border-red-500/20">
-                          Kho gốc = 0
+                          {t('admGrowthExt.vlaBadgeRealZero')}
                         </span>
                       ) : isAtFloor ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                          Chạm đáy kho gốc
+                          {t('admGrowthExt.vlaBadgeAtFloor')}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                           <CheckCircle2 className="w-3 h-3" />
-                          Đệm an toàn
+                          {t('admGrowthExt.vlaBadgeSafeBuffer')}
                         </span>
                       )}
                     </td>
@@ -413,10 +417,10 @@ export const VirtualLayerAnalytics: React.FC = () => {
                   <td className="px-4 py-3.5 bg-blue-950/10 border-l border-blue-900/20">
                     <div className="space-y-0.5">
                       <div className="text-slate-300">
-                        Nhận thật: <span className="text-blue-400 font-bold">{g.real_claimed.toLocaleString('vi-VN')}</span>
+                        {t('admGrowthExt.vlaRealClaimedLabel')} <span className="text-blue-400 font-bold">{formatNumber(g.real_claimed)}</span>
                       </div>
                       <div className="text-slate-400">
-                        Mã thật: <span className={`font-bold ${g.real_remaining > 0 ? 'text-blue-300' : 'text-red-400'}`}>{g.real_remaining.toLocaleString('vi-VN')}</span>
+                        {t('admGrowthExt.vlaRealCodesLabel')} <span className={`font-bold ${g.real_remaining > 0 ? 'text-blue-300' : 'text-red-400'}`}>{formatNumber(g.real_remaining)}</span>
                       </div>
                     </div>
                   </td>
@@ -425,10 +429,10 @@ export const VirtualLayerAnalytics: React.FC = () => {
                   <td className="px-4 py-3.5 bg-purple-950/10 border-l border-purple-900/20">
                     <div className="space-y-0.5">
                       <div className="text-slate-300">
-                        Nhận ảo: <span className="text-purple-400 font-bold">+{g.virtual_claimed.toLocaleString('vi-VN')}</span>
+                        {t('admGrowthExt.vlaVirtualClaimedLabel')} <span className="text-purple-400 font-bold">+{formatNumber(g.virtual_claimed)}</span>
                       </div>
                       <div className="text-slate-400">
-                        Bộ đệm ảo: <span className="text-purple-300 font-bold">+{g.virtual_buffer.toLocaleString('vi-VN')}</span>
+                        {t('admGrowthExt.vlaVirtualBufferLabel')} <span className="text-purple-300 font-bold">+{formatNumber(g.virtual_buffer)}</span>
                       </div>
                     </div>
                   </td>
@@ -437,11 +441,11 @@ export const VirtualLayerAnalytics: React.FC = () => {
                   <td className="px-4 py-3.5 bg-emerald-950/10 border-l border-emerald-900/20">
                     <div className="space-y-0.5">
                       <div className="text-slate-300">
-                        Đã săn: <span className="text-emerald-400 font-bold text-sm">{g.display_claimed.toLocaleString('vi-VN')}</span>
+                        {t('admGrowthExt.vlaDisplayClaimedLabel')} <span className="text-emerald-400 font-bold text-sm">{formatNumber(g.display_claimed)}</span>
                       </div>
                       <div className="text-slate-400">
-                        Còn lại: <span className={`font-bold text-sm ${g.display_remaining > 0 ? 'text-emerald-300' : 'text-red-400'}`}>
-                          {g.display_remaining > 0 ? g.display_remaining.toLocaleString('vi-VN') : 'HẾT MÃ'}
+                        {t('admGrowthExt.vlaDisplayStockLabel')} <span className={`font-bold text-sm ${g.display_remaining > 0 ? 'text-emerald-300' : 'text-red-400'}`}>
+                          {g.display_remaining > 0 ? formatNumber(g.display_remaining) : t('admGrowthExt.vlaOutOfCodes')}
                         </span>
                       </div>
                     </div>
@@ -450,7 +454,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
                   {/* Trạng thái kho */}
                   <td className="px-4 py-3.5 text-right font-sans">
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-pink-500/10 text-pink-400 border border-pink-500/20">
-                      Giveaway VIP
+                      {t('admGrowthExt.vlaBadgeGiveawayVip')}
                     </span>
                   </td>
                 </tr>
@@ -466,11 +470,11 @@ export const VirtualLayerAnalytics: React.FC = () => {
           <div className="flex items-center gap-2">
             <History className="w-4 h-4 text-purple-400" />
             <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-              Nhật Ký Dòng Sổ Ảo (Bảng wcg_virtual_events - Flush Định Kỳ Mỗi 5 Phút)
+              {t('admGrowthExt.vlaEventsTitle')}
             </h3>
           </div>
           <div className="text-xs text-slate-400">
-            Tổng cộng <span className="text-white font-bold">{paginatedEvents.total}</span> sự kiện ảo đã ghi nhận
+            {t('admGrowthExt.vlaEventsTotalPrefix')} <span className="text-white font-bold">{formatNumber(paginatedEvents.total)}</span> {t('admGrowthExt.vlaEventsTotalSuffix')}
           </div>
         </div>
 
@@ -478,18 +482,18 @@ export const VirtualLayerAnalytics: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-950/80 font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-800">
               <tr>
-                <th className="px-4 py-3">Thời Gian</th>
-                <th className="px-4 py-3">Loại Sự Kiện</th>
-                <th className="px-4 py-3">Mặt Hàng / Nội Dung</th>
-                <th className="px-4 py-3">Số Lượng</th>
-                <th className="px-4 py-3 text-right">Phân Loại Đối Soát</th>
+                <th className="px-4 py-3">{t('admGrowthExt.vlaEvColTime')}</th>
+                <th className="px-4 py-3">{t('admGrowthExt.vlaEvColType')}</th>
+                <th className="px-4 py-3">{t('admGrowthExt.vlaEvColItem')}</th>
+                <th className="px-4 py-3">{t('admGrowthExt.vlaEvColQty')}</th>
+                <th className="px-4 py-3 text-right">{t('admGrowthExt.vlaEvColAudit')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60 font-mono">
               {paginatedEvents.events.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-8 text-center text-slate-500 font-sans">
-                    Chưa có sự kiện ảo nào được ghi nhận trong chu kỳ flush hiện tại.
+                    {t('admGrowthExt.vlaEventsEmpty')}
                   </td>
                 </tr>
               ) : (
@@ -500,7 +504,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
                   return (
                     <tr key={ev.id} className="hover:bg-slate-800/30 transition">
                       <td className="px-4 py-3 text-slate-400">
-                        {ev.created_at ? new Date(ev.created_at).toLocaleTimeString('vi-VN') : '—'}
+                        {ev.created_at ? new Date(ev.created_at).toLocaleTimeString(localeTag) : '—'}
                       </td>
                       <td className="px-4 py-3 font-sans">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -518,7 +522,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
                         </span>
                       </td>
                       <td className="px-4 py-3 font-sans text-white">
-                        <div className="font-medium">{ev.item_name || details.productTitle || details.giveawayTitle || 'Hệ thống'}</div>
+                        <div className="font-medium">{ev.item_name || details.productTitle || details.giveawayTitle || t('admGrowthExt.vlaSystemFallback')}</div>
                         {details.userName && (
                           <div className="text-[11px] text-slate-400 font-mono">{details.userName}</div>
                         )}
@@ -528,7 +532,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
                       </td>
                       <td className="px-4 py-3 text-right font-sans">
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-                          is_simulated: true (Ảo)
+                          {t('admGrowthExt.vlaSimulatedBadge')}
                         </span>
                       </td>
                     </tr>
@@ -543,7 +547,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
         {paginatedEvents.totalPages > 1 && (
           <div className="px-5 py-3 border-t border-slate-800 bg-slate-950/40 flex items-center justify-between text-xs">
             <span className="text-slate-400">
-              Trang {paginatedEvents.page} / {paginatedEvents.totalPages}
+              {t('admGrowthExt.vlaPageOf', { page: paginatedEvents.page, totalPages: paginatedEvents.totalPages })}
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -551,14 +555,14 @@ export const VirtualLayerAnalytics: React.FC = () => {
                 disabled={paginatedEvents.page <= 1 || loading}
                 className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 disabled:opacity-40 transition font-medium"
               >
-                Trang Trước
+                {t('admGrowthExt.vlaPrevPage')}
               </button>
               <button
                 onClick={() => setEventPage((p) => Math.min(paginatedEvents.totalPages, p + 1))}
                 disabled={paginatedEvents.page >= paginatedEvents.totalPages || loading}
                 className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 disabled:opacity-40 transition font-medium"
               >
-                Trang Tiếp
+                {t('admGrowthExt.vlaNextPage')}
               </button>
             </div>
           </div>

@@ -30,6 +30,7 @@ import {
 } from '../../services/shippingService';
 import { ShippingTrackingModal } from '../../components/shipping/ShippingTrackingModal';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { OrdersRequestGuard } from './ordersFetchGuard';
 import { formatOrdersSyncStatus } from '../utils/ordersSyncFormat';
 
@@ -37,27 +38,26 @@ interface OrdersModuleProps {
   onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
 }
 
-const CARRIER_PRESETS: Array<{ value: string; labelVi: string; labelEn: string }> = [
-  { value: 'Giao Hàng Tiết Kiệm (GHTK)', labelVi: 'Giao Hàng Tiết Kiệm (GHTK)', labelEn: 'GHTK Express' },
-  { value: 'Giao Hàng Nhanh (GHN)', labelVi: 'Giao Hàng Nhanh (GHN)', labelEn: 'GHN Express' },
-  { value: 'Viettel Post', labelVi: 'Viettel Post', labelEn: 'Viettel Post' },
-  { value: 'Shopee Xpress (SPX)', labelVi: 'Shopee Xpress (SPX)', labelEn: 'SPX Express' },
-  { value: 'J&T Express', labelVi: 'J&T Express', labelEn: 'J&T Express' },
-  { value: 'VNPost / Bưu Điện VN', labelVi: 'VNPost / Bưu Điện VN', labelEn: 'VNPost' },
-  { value: 'Hỏa Tốc Grab / Ahamove', labelVi: 'Hỏa Tốc Grab / Ahamove', labelEn: 'Express Grab / Ahamove' },
-  { value: 'Tự Giao Hàng', labelVi: 'Tự Giao Hàng', labelEn: 'Self Delivery' },
+const CARRIER_PRESETS: Array<{ value: string; labelKey: string }> = [
+  { value: 'GHTK', labelKey: 'admCommExt.ordCarrierGhtk' },
+  { value: 'GHN', labelKey: 'admCommExt.ordCarrierGhn' },
+  { value: 'Viettel Post', labelKey: 'admCommExt.ordCarrierVtp' },
+  { value: 'SPX', labelKey: 'admCommExt.ordCarrierSpx' },
+  { value: 'J&T Express', labelKey: 'admCommExt.ordCarrierJt' },
+  { value: 'VNPost', labelKey: 'admCommExt.ordCarrierVnpost' },
+  { value: 'Grab / Ahamove', labelKey: 'admCommExt.ordCarrierGrab' },
+  { value: 'SELF_DELIVERY', labelKey: 'admCommExt.ordCarrierSelf' },
 ];
 
 export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
   const { language, formatCurrency, formatDateTime, t } = useLanguage();
-  const isEn = language === 'en';
   const [orders, setOrders] = useState<AdminOrderRecord[]>([]);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [methodFilter, setMethodFilter] = useState('ALL');
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'PHYSICAL' | 'DIGITAL'>('ALL');
   const [viewingOrder, setViewingOrder] = useState<AdminOrderRecord | null>(null);
   const [shippingOrder, setShippingOrder] = useState<AdminOrderRecord | null>(null);
-  const [carrierInput, setCarrierInput] = useState('Giao Hàng Tiết Kiệm (GHTK)');
+  const [carrierInput, setCarrierInput] = useState('GHTK');
   const [trackingCodeInput, setTrackingCodeInput] = useState('');
   const [shippingStatusInput, setShippingStatusInput] = useState('SHIPPING');
   const [shippingNoteInput, setShippingNoteInput] = useState('');
@@ -319,8 +319,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
       if (serverPageMode) {
         await fetchServerOrdersPage(serverPage, serverSearchQuery);
         onShowToast(
-          isEn ? 'Server page refreshed' : 'Đã làm mới dữ liệu',
-          isEn ? 'Paginated orders reloaded from Cloudflare D1.' : 'Danh sách đơn hàng phân trang đã được đồng bộ từ Cloudflare D1.',
+          t('admCommExt.ordPageRefreshedTitle'),
+          t('admCommExt.ordPageRefreshedDesc'),
           'success'
         );
         return;
@@ -330,23 +330,21 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
       const st = adminDataService.getOrdersSyncStatus().meta;
       if (st.state === 'PARTIAL_ERROR' || st.state === 'TOTAL_ERROR') {
         onShowToast(
-          isEn ? 'Order sync incomplete' : 'Đồng bộ đơn hàng gặp lỗi',
-          isEn
-            ? `Retained last verified snapshot (${st.errors.join('; ') || st.state}).`
-            : `Đang giữ nguyên bản chụp gần nhất (${st.errors.join('; ') || st.state}).`,
+          t('admCommExt.ordSyncIncompleteTitle'),
+          t('admCommExt.ordSyncIncompleteDesc', { detail: st.errors.join('; ') || st.state }),
           'error'
         );
       } else {
         onShowToast(
-          isEn ? 'Orders refreshed' : 'Đã làm mới dữ liệu',
-          isEn ? 'Orders synchronized cleanly from Cloudflare D1.' : 'Danh sách đơn hàng đã được đồng bộ mới nhất từ Cloudflare D1.',
+          t('admCommExt.ordRefreshedTitle'),
+          t('admCommExt.ordRefreshedDesc'),
           'success'
         );
       }
     } catch {
       onShowToast(
-        isEn ? 'Sync failed' : 'Lỗi đồng bộ',
-        isEn ? 'Could not reach server; retained cached orders.' : 'Không thể kết nối máy chủ; giữ nguyên dữ liệu gần nhất.',
+        t('admCommExt.ordSyncFailedTitle'),
+        t('admCommExt.ordSyncFailedDesc'),
         'error'
       );
     } finally {
@@ -363,8 +361,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     setCopiedKey(code);
     setTimeout(() => setCopiedKey(null), 1500);
     onShowToast(
-      isEn ? 'Copied' : 'Đã sao chép',
-      isEn ? `Code ${code} copied to clipboard.` : `Mã ${code} đã được sao chép.`,
+      t('admCommExt.commonCopied'),
+      t('admCommExt.ordCopiedCodeDesc', { code }),
       'info'
     );
   };
@@ -396,18 +394,12 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
       setRefundSubmitState(pending.unverified ? 'unverified' : 'idle');
       setRefundErrorMsg(
         pending.unverified
-          ? isEn
-            ? 'Previous refund request is still awaiting D1 reconciliation. Please click Re-check from D1 before retrying.'
-            : 'Lệnh hoàn tiền trước chưa nhận xác nhận từ D1. Vui lòng bấm Đối soát lại từ D1 trước khi gửi lại.'
+          ? t('admCommExt.ordRefundPendingUnverified')
           : null
       );
       return;
     }
-    setRefundReason(
-      isEn
-        ? 'Verified buyer refund / Invalid or undeliverable item'
-        : 'Mã thẻ không nạp được / Hoàn tiền theo xác minh quản trị'
-    );
+    setRefundReason(t('admCommExt.ordRefundDefaultReason'));
     setRefundOpId(generateAdminOpId('refop'));
     setRefundSubmitState('idle');
     setRefundErrorMsg(null);
@@ -424,7 +416,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     if (!refundingOrder || refundInFlightRef.current) return;
     const cleanReason = refundReason.trim();
     if (cleanReason.length < 3) {
-      const msg = isEn ? 'Please enter a valid refund reason.' : 'Vui lòng nhập lý do hoàn tiền hợp lệ.';
+      const msg = t('admCommExt.ordRefundReasonInvalid');
       setRefundSubmitState('error');
       setRefundErrorMsg(msg);
       return;
@@ -455,10 +447,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
         setRefundSubmitState('idle');
         setRefundErrorMsg(null);
         onShowToast(
-          isEn ? 'Refund Completed on D1' : 'Hoàn tiền thành công',
-          isEn
-            ? `Credited ${formatVnd(refundedNum)} to buyer wallet (${targetBuyer}).`
-            : `Đã hoàn ${formatVnd(refundedNum)} vào ví cho ${targetBuyer}.`,
+          t('admCommExt.ordRefundDoneTitle'),
+          t('admCommExt.ordRefundDoneDesc', { amount: formatVnd(refundedNum), buyer: targetBuyer }),
           'success'
         );
         await reloadAuthoritativeOrders();
@@ -466,21 +456,17 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
       }
 
       if (res.unverified) {
-        const msg = isEn
-          ? 'Server/network returned an unconfirmed status. Order status was NOT changed locally — please click Re-check from D1 before retrying.'
-          : 'Kết nối hoặc máy chủ chưa trả xác nhận hoàn tất. Trạng thái đơn CHƯA đổi tạm thời — vui lòng bấm Đối soát lại từ D1 trước khi thử lại.';
+        const msg = t('admCommExt.ordRefundUnverifiedErr');
         setRefundSubmitState('unverified');
         setRefundErrorMsg(msg);
         return;
       }
 
       pendingRefundOpByOrderRef.current.delete(refundingOrder.id);
-      const errMsg =
-        res.error ||
-        (isEn ? 'Server rejected refund; order remains unchanged.' : 'Máy chủ từ chối hoàn tiền; đơn hàng được giữ nguyên.');
+      const errMsg = res.error || t('admCommExt.ordRefundRejectedErr');
       setRefundSubmitState('error');
       setRefundErrorMsg(errMsg);
-      onShowToast(isEn ? 'Refund Failed' : 'Hoàn tiền thất bại', errMsg, 'error');
+      onShowToast(t('admCommExt.ordRefundFailTitle'), errMsg, 'error');
     } finally {
       refundInFlightRef.current = false;
     }
@@ -500,10 +486,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
         setRefundSubmitState('idle');
         setRefundErrorMsg(null);
         onShowToast(
-          isEn ? 'Refund Verified on D1' : 'Đối soát hoàn tiền thành công',
-          isEn
-            ? `Verified on D1: ${formatVnd(refundedNum)} credited once to ${targetBuyer}.`
-            : `Đã xác nhận trên D1: hoàn ${formatVnd(refundedNum)} đúng 1 lần vào ví ${targetBuyer}.`,
+          t('admCommExt.ordRefundVerifiedTitle'),
+          t('admCommExt.ordRefundVerifiedDesc', { amount: formatVnd(refundedNum), buyer: targetBuyer }),
           'success'
         );
         await reloadAuthoritativeOrders();
@@ -512,18 +496,11 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
       if (check.ok && !check.committed) {
         pendingRefundOpByOrderRef.current.delete(refundingOrder.id);
         setRefundSubmitState('error');
-        setRefundErrorMsg(
-          isEn
-            ? 'Verified on D1: previous request did NOT commit. You may safely click Refund Now to retry.'
-            : 'Đã đối soát D1: yêu cầu trước CHƯA ghi nhận. Bạn có thể bấm Hoàn tiền ngay để thực hiện lại an toàn.'
-        );
+        setRefundErrorMsg(t('admCommExt.ordRefundNotCommittedErr'));
         return;
       }
       setRefundSubmitState('unverified');
-      setRefundErrorMsg(
-        check.error ||
-          (isEn ? 'Still unable to reach D1. Please try Re-check again.' : 'Chưa thể kết nối D1 để đối soát. Vui lòng thử lại.')
-      );
+      setRefundErrorMsg(check.error || t('admCommExt.ordRefundRecheckErr'));
     } finally {
       refundInFlightRef.current = false;
     }
@@ -542,15 +519,13 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
       setShippingSubmitState(pending.unverified ? 'unverified' : 'idle');
       setShippingErrorMsg(
         pending.unverified
-          ? isEn
-            ? 'Previous tracking save is awaiting D1 confirmation. Your draft is preserved — click Re-check from D1.'
-            : 'Lệnh lưu vận đơn trước chưa được D1 xác nhận. Dữ liệu nhập vẫn được giữ — vui lòng bấm Đối soát lại từ D1.'
+          ? t('admCommExt.ordShipPendingUnverified')
           : null
       );
       setShippingConflictOrder(null);
       return;
     }
-    setCarrierInput(order.carrier || 'Giao Hàng Tiết Kiệm (GHTK)');
+    setCarrierInput(order.carrier || 'GHTK');
     setTrackingCodeInput(order.trackingCode || '');
     setShippingStatusInput(order.status === 'PROCESSING' ? 'SHIPPING' : (order.status || 'SHIPPING'));
     setShippingNoteInput(order.shippingNote || '');
@@ -572,12 +547,10 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
   const handleSaveShipping = async () => {
     if (!shippingOrder || shippingInFlightRef.current) return;
     if (!trackingCodeInput.trim() && (shippingStatusInput === 'SHIPPING' || shippingStatusInput === 'DELIVERED')) {
-      const warnMsg = isEn
-        ? 'Tracking code is required when setting status to Shipping or Delivered.'
-        : 'Vui lòng nhập Mã Vận Đơn từ hãng vận chuyển khi chuyển trạng thái Đang Giao Hàng hoặc Đã Giao.';
+      const warnMsg = t('admCommExt.ordShipMissingCodeErr');
       setShippingSubmitState('error');
       setShippingErrorMsg(warnMsg);
-      onShowToast(isEn ? 'Missing Tracking Code' : 'Thiếu mã vận đơn', warnMsg, 'warning' as any);
+      onShowToast(t('admCommExt.ordShipMissingCodeTitle'), warnMsg, 'warning' as any);
       return;
     }
 
@@ -608,16 +581,14 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
 
       if (res.ok) {
         pendingShippingOpByOrderRef.current.delete(shippingOrder.id);
-        const codeLabel = trackingCodeInput.trim() || (isEn ? 'No waybill' : 'Chưa có mã');
+        const codeLabel = trackingCodeInput.trim() || t('admCommExt.ordShipNoWaybill');
         setShippingOrder(null);
         setShippingSubmitState('idle');
         setShippingErrorMsg(null);
         setShippingConflictOrder(null);
         onShowToast(
-          isEn ? 'Tracking Updated on D1' : 'Cập nhật vận đơn thành công',
-          isEn
-            ? `Order #${shippingOrder.orderCode} updated: ${carrierInput} • ${codeLabel}`
-            : `Đơn hàng #${shippingOrder.orderCode} đã được cập nhật: ${carrierInput} • ${codeLabel}`,
+          t('admCommExt.ordShipUpdatedTitle'),
+          t('admCommExt.ordShipUpdatedDesc', { code: shippingOrder.orderCode, carrier: carrierInput, waybill: codeLabel }),
           'success'
         );
         await reloadAuthoritativeOrders();
@@ -628,34 +599,21 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
         pendingShippingOpByOrderRef.current.delete(shippingOrder.id);
         setShippingSubmitState('conflict');
         setShippingConflictOrder(res.currentOrder || null);
-        setShippingErrorMsg(
-          res.error ||
-            (isEn
-              ? 'Carrier webhook already advanced this shipment to a newer status. Load latest state before editing.'
-              : 'Webhook hãng vận chuyển đã cập nhật đơn sang trạng thái mới hơn. Vui lòng tải trạng thái mới nhất.')
-        );
+        setShippingErrorMsg(res.error || t('admCommExt.ordShipConflictErr'));
         return;
       }
 
       if (res.unverified) {
         setShippingSubmitState('unverified');
-        setShippingErrorMsg(
-          isEn
-            ? 'Server/network did not confirm tracking save. Draft is preserved — click Re-check from D1.'
-            : 'Máy chủ hoặc kết nối chưa xác nhận lưu vận đơn. Dữ liệu nhập vẫn được giữ nguyên — vui lòng bấm Đối soát lại từ D1.'
-        );
+        setShippingErrorMsg(t('admCommExt.ordShipUnverifiedErr'));
         return;
       }
 
       pendingShippingOpByOrderRef.current.delete(shippingOrder.id);
-      const errMsg =
-        res.error ||
-        (isEn
-          ? 'Could not save tracking update on server; order status was NOT modified.'
-          : 'Không thể lưu vận đơn lên máy chủ; trạng thái đơn được giữ nguyên.');
+      const errMsg = res.error || t('admCommExt.ordShipSaveErr');
       setShippingSubmitState('error');
       setShippingErrorMsg(errMsg);
-      onShowToast(isEn ? 'Update Failed' : 'Lỗi cập nhật vận đơn', errMsg, 'error');
+      onShowToast(t('admCommExt.ordShipUpdateFailTitle'), errMsg, 'error');
     } finally {
       shippingInFlightRef.current = false;
     }
@@ -690,10 +648,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
           setShippingErrorMsg(null);
           setShippingConflictOrder(null);
           onShowToast(
-            isEn ? 'Verified on D1 — Draft Preserved' : 'Đã đối soát D1 — Giữ nguyên dữ liệu nhập',
-            isEn
-              ? 'Previous tracking save did not commit on D1. Your entered tracking draft is preserved — click Save Tracking Update to retry safely.'
-              : 'Lệnh lưu vận đơn trước chưa ghi vào D1. Dữ liệu bạn nhập vẫn được giữ nguyên — có thể bấm Lưu lại an toàn.',
+            t('admCommExt.ordShipVerifiedDraftTitle'),
+            t('admCommExt.ordShipVerifiedDraftDesc'),
             'info'
           );
           return;
@@ -709,24 +665,14 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
         setShippingConflictOrder(null);
         await reloadAuthoritativeOrders();
         onShowToast(
-          committedByOp
-            ? isEn
-              ? 'Tracking Update Verified on D1'
-              : 'Đã xác nhận vận đơn trên D1'
-            : isEn
-              ? 'Reloaded Latest D1 State'
-              : 'Đã đồng bộ trạng thái D1',
-          isEn
-            ? `Order #${shippingOrder.orderCode} is currently ${rec.order.status}.`
-            : `Đơn #${shippingOrder.orderCode} hiện có trạng thái ${rec.order.status}.`,
+          committedByOp ? t('admCommExt.ordShipVerifiedD1Title') : t('admCommExt.ordShipReloadedD1Title'),
+          t('admCommExt.ordShipCurrentStatusDesc', { code: shippingOrder.orderCode, status: rec.order.status }),
           committedByOp ? 'success' : 'info'
         );
         return;
       }
       setShippingSubmitState('unverified');
-      setShippingErrorMsg(
-        rec.error || (isEn ? 'Could not reload shipping state from D1.' : 'Chưa thể đọc lại trạng thái vận đơn từ D1.')
-      );
+      setShippingErrorMsg(rec.error || t('admCommExt.ordShipReloadErr'));
     } finally {
       shippingInFlightRef.current = false;
     }
@@ -750,8 +696,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     link.click();
     document.body.removeChild(link);
     onShowToast(
-      isEn ? 'Export Successful' : 'Xuất file thành công',
-      isEn ? 'Order list CSV has been downloaded.' : 'Danh sách đơn hàng đã tải về.',
+      t('admCommExt.ordExportOkTitle'),
+      t('admCommExt.ordExportOkDesc'),
       'success'
     );
   };
@@ -772,7 +718,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
   const columns: Column<AdminOrderRecord>[] = [
     {
       key: 'orderCode',
-      header: isEn ? 'Order Code & Type' : 'Mã Đơn & Loại',
+      header: t('admCommExt.ordColCodeType'),
       width: '18%',
       sortable: true,
       render: (item) => {
@@ -783,11 +729,11 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               <span className="font-bold text-indigo-600 dark:text-indigo-400 break-words whitespace-normal leading-snug">{item.orderCode}</span>
               {isPhys ? (
                 <span className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.2 text-[9px] font-bold bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-                  <Truck className="w-2.5 h-2.5" /> {isEn ? 'Physical' : 'Vật Lý'}
+                  <Truck className="w-2.5 h-2.5" /> {t('admCommExt.commonPhysical')}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.2 text-[9px] font-bold bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
-                  <Package className="w-2.5 h-2.5" /> {isEn ? 'Digital' : 'Kỹ Thuật Số'}
+                  <Package className="w-2.5 h-2.5" /> {t('admCommExt.commonDigital')}
                 </span>
               )}
             </div>
@@ -800,11 +746,11 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     },
     {
       key: 'buyerName',
-      header: isEn ? 'Customer & Destination' : 'Khách Hàng & Nơi Nhận',
+      header: t('admCommExt.ordColCustomer'),
       width: '24%',
       render: (item) => {
         const isPhys = item.orderType === 'PHYSICAL' || (item as any).order_type === 'physical' || Boolean(item.shippingAddress);
-        const displayName = item.shippingName || item.buyerName || item.buyerEmail || (isEn ? 'Customer' : 'Khách hàng');
+        const displayName = item.shippingName || item.buyerName || item.buyerEmail || t('admCommExt.commonCustomer');
         const displayPhone = item.shippingPhone || item.buyerPhone;
         return (
           <div className="text-xs space-y-0.5">
@@ -825,7 +771,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     },
     {
       key: 'productTitle',
-      header: isEn ? 'Product & Variant' : 'Sản Phẩm & Biến Thể',
+      header: t('admCommExt.ordColProduct'),
       width: '25%',
       render: (item) => {
         const isPhys = item.orderType === 'PHYSICAL' || (item as any).order_type === 'physical' || Boolean(item.shippingAddress);
@@ -836,7 +782,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
             </p>
             {item.variantName && (
               <p className="text-[10px] text-indigo-600 dark:text-indigo-400 font-medium break-words whitespace-normal leading-snug" title={item.variantName}>
-                {isEn ? 'Variant' : 'Phân loại'}: {item.variantName}
+                {t('admCommExt.ordVariantPrefix')}: {item.variantName}
               </p>
             )}
             {isPhys ? (
@@ -852,7 +798,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                       setIsTrackingModalOpen(true);
                     }}
                     className="text-[10px] text-emerald-700 dark:text-emerald-400 font-mono font-bold hover:underline flex items-center gap-1 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20"
-                    title={isEn ? 'Click to track courier shipment in real-time' : 'Bấm để xem hành trình bưu chính thời gian thực'}
+                    title={t('admCommExt.ordTrackShipmentTitle')}
                   >
                     <Truck className="w-3 h-3 shrink-0" />
                     <span className="font-bold">{item.carrier || 'GHTK'}:</span>
@@ -861,12 +807,12 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 </div>
               ) : (
                 <p className="text-[10px] text-amber-500 italic">
-                  {isEn ? 'No tracking code issued' : 'Chưa xuất mã vận đơn'}
+                  {t('admCommExt.ordNoTrackingCode')}
                 </p>
               )
             ) : (
               <p className="text-[10px] text-slate-400 font-mono">
-                {item.deliveredCodes?.length || 1} {isEn ? 'auto delivery codes' : 'mã giao tự động'}
+                {t('admCommExt.ordAutoDeliveryCodes', { count: item.deliveredCodes?.length || 1 })}
               </p>
             )}
           </div>
@@ -875,7 +821,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     },
     {
       key: 'amount',
-      header: isEn ? 'Total Amount' : 'Tổng Tiền',
+      header: t('admCommExt.ordColAmount'),
       width: '14%',
       sortable: true,
       align: 'right',
@@ -896,9 +842,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 ? '⚡ VietQR'
                 : rawMethod === 'core'
                   ? 'Core'
-                  : isEn
-                    ? 'Member Wallet'
-                    : 'Ví Thành Viên';
+                  : t('admCommExt.ordMethodMemberWallet');
         return (
           <div className="text-right space-y-0.5 tabular-nums">
             <span className="font-mono text-xs font-bold text-slate-900 dark:text-white block tabular-nums">
@@ -917,7 +861,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     },
     {
       key: 'status',
-      header: isEn ? 'Status & Actions' : 'Trạng Thái & Thao Tác',
+      header: t('admCommExt.ordColStatusActions'),
       width: '19%',
       align: 'right',
       render: (item) => {
@@ -932,7 +876,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
         return (
           <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
             {isPendingQr ? (
-              <StatusBadge status="PENDING" label={isEn ? 'Pending' : 'Chờ TT'} size="sm" />
+              <StatusBadge status="PENDING" label={t('admCommExt.ordBadgePending')} size="sm" />
             ) : isFailed ? (
               <StatusBadge status="FAILED" size="sm" />
             ) : isUnknown ? (
@@ -942,7 +886,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
             ) : isExpiredQr ? (
               <StatusBadge status="CANCELLED" size="sm" />
             ) : isManualProcessing ? (
-              <StatusBadge status="PROCESSING" label={isEn ? 'Manual Delivery' : 'Chờ giao tay'} size="sm" />
+              <StatusBadge status="PROCESSING" label={t('admCommExt.ordBadgeManualDelivery')} size="sm" />
             ) : (
               <StatusBadge status={item.status} size="sm" />
             )}
@@ -950,8 +894,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
             <button
               type="button"
               onClick={() => void handleOpenViewOrder(item)}
-              aria-label={isEn ? `View details for order ${item.orderCode}` : `Xem chi tiết đơn ${item.orderCode}`}
-              title={isEn ? 'View order details' : 'Xem chi tiết đơn'}
+              aria-label={t('admCommExt.ordAriaViewOrder', { code: item.orderCode })}
+              title={t('admCommExt.ordViewOrderTitle')}
               className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-violet-600 dark:hover:bg-slate-800 dark:hover:text-violet-400 cursor-pointer shrink-0"
             >
               <Eye className="h-4 w-4" aria-hidden="true" />
@@ -961,8 +905,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               <button
                 type="button"
                 onClick={() => handleOpenShippingModal(item)}
-                aria-label={isEn ? `Update shipping for order ${item.orderCode}` : `Cập nhật vận đơn cho đơn ${item.orderCode}`}
-                title={isEn ? 'Update shipping & delivery' : 'Cập nhật vận đơn & giao hàng'}
+                aria-label={t('admCommExt.ordAriaUpdateShip', { code: item.orderCode })}
+                title={t('admCommExt.ordUpdateShipTitle')}
                 className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400 cursor-pointer shrink-0"
               >
                 <Truck className="h-4 w-4" aria-hidden="true" />
@@ -985,8 +929,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               <button
                 type="button"
                 onClick={() => handleOpenRefundModal(item)}
-                aria-label={isEn ? `Refund order ${item.orderCode}` : `Hoàn tiền đơn ${item.orderCode}`}
-                title={isEn ? 'Refund order' : 'Hoàn tiền đơn hàng'}
+                aria-label={t('admCommExt.ordAriaRefundOrder', { code: item.orderCode })}
+                title={t('admCommExt.ordRefundOrderTitle')}
                 className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 cursor-pointer shrink-0"
               >
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
@@ -1052,7 +996,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               <span aria-hidden="true">·</span>
               <strong className="font-mono tabular-nums text-slate-700 dark:text-slate-200">
                 {lastOrdersSyncedAt
-                  ? new Date(lastOrdersSyncedAt).toLocaleTimeString(isEn ? 'en-US' : 'vi-VN')
+                  ? new Date(lastOrdersSyncedAt).toLocaleTimeString(getStorefrontLocaleTag(language))
                   : '—'}
               </strong>
             </span>
@@ -1061,7 +1005,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
         {serverPageMode && (
           <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/10 border border-violet-500/30 px-2 py-0.5 text-[11px] font-semibold text-violet-700 dark:text-violet-300">
             <Database className="h-3 w-3" aria-hidden="true" />
-            <span>{isEn ? 'Full D1 Archive Mode' : 'Chế độ Kho D1 đầy đủ'}</span>
+            <span>{t('admCommExt.ordArchiveBadge')}</span>
           </span>
         )}
       </div>
@@ -1070,36 +1014,32 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
       <div className="grid grid-cols-2 items-stretch gap-2.5 sm:grid-cols-3">
         <StatCard
           compact
-          title={isEn ? 'Total Sales Revenue' : 'Tổng Doanh Thu Bán Hàng'}
+          title={t('admCommExt.ordKpiRevTitle')}
           value={!hasInitialLoaded && isLoading ? '...' : formatVnd(totalRevenue)}
           icon={DollarSign}
           color="emerald"
           subtext={
             serverPageMode
-              ? isEn
-                ? `Completed & delivered · ${serverTotal} matching`
-                : `Hoàn thành & đã giao · ${serverTotal} đơn`
-              : isEn
-                ? 'Completed & delivered'
-                : 'Đơn hoàn thành & đã giao'
+              ? t('admCommExt.ordKpiRevSubArchive', { total: serverTotal })
+              : t('admCommExt.ordKpiRevSubLocal')
           }
         />
         <StatCard
           compact
-          title={isEn ? 'Physical Orders' : 'Đơn Hàng Vật Lý'}
+          title={t('admCommExt.ordKpiPhysicalTitle')}
           value={!hasInitialLoaded && isLoading ? '...' : physicalOrdersCount}
           icon={Truck}
           color="violet"
-          subtext={isEn ? 'Nationwide courier' : 'Giao vận toàn quốc'}
+          subtext={t('admCommExt.ordKpiPhysicalSub')}
         />
         <div className="col-span-2 sm:col-span-1">
           <StatCard
             compact
-            title={isEn ? 'In-Transit Orders' : 'Đơn Đang Vận Chuyển'}
+            title={t('admCommExt.ordKpiTransitTitle')}
             value={!hasInitialLoaded && isLoading ? '...' : shippingOrdersCount}
             icon={ShoppingCart}
             color="amber"
-            subtext={isEn ? 'Out for delivery' : 'Đang trên đường giao'}
+            subtext={t('admCommExt.ordKpiTransitSub')}
           />
         </div>
       </div>
@@ -1118,14 +1058,14 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               type="text"
               value={serverSearchQuery}
               onChange={(e) => setServerSearchQuery(e.target.value)}
-              placeholder={isEn ? 'Search full D1 archive (order code, email, product)...' : 'Tìm toàn bộ kho D1 (mã đơn, email, sản phẩm)...'}
+              placeholder={t('admCommExt.ordArchiveSearchPlaceholder')}
               className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-violet-500"
             />
             <button
               type="submit"
               className="rounded-lg bg-violet-600 px-3 py-1 text-xs font-bold text-white hover:bg-violet-700 cursor-pointer"
             >
-              {isEn ? 'Search D1' : 'Tìm D1'}
+              {t('admCommExt.ordSearchD1Btn')}
             </button>
           </form>
           <div className="flex items-center gap-2 shrink-0">
@@ -1134,21 +1074,21 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               disabled={serverPage <= 1 || isLoading}
               onClick={() => void fetchServerOrdersPage(Math.max(1, serverPage - 1), serverSearchQuery)}
               className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1 disabled:opacity-40 cursor-pointer"
-              aria-label={isEn ? 'Previous archive page' : 'Trang kho trước'}
-              title={isEn ? 'Previous page' : 'Trang trước'}
+              aria-label={t('admCommExt.ordPrevPageAria')}
+              title={t('admCommExt.ordPrevPageTitle')}
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
             <span className="font-mono font-semibold tabular-nums text-slate-700 dark:text-slate-300">
-              {isEn ? `Page ${serverPage}/${serverTotalPages}` : `Trang ${serverPage}/${serverTotalPages}`}
+              {t('admCommExt.ordPageIndicator', { page: serverPage, totalPages: serverTotalPages })}
             </span>
             <button
               type="button"
               disabled={serverPage >= serverTotalPages || isLoading}
               onClick={() => void fetchServerOrdersPage(Math.min(serverTotalPages, serverPage + 1), serverSearchQuery)}
               className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1 disabled:opacity-40 cursor-pointer"
-              aria-label={isEn ? 'Next archive page' : 'Trang kho sau'}
-              title={isEn ? 'Next page' : 'Trang sau'}
+              aria-label={t('admCommExt.ordNextPageAria')}
+              title={t('admCommExt.ordNextPageTitle')}
             >
               <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -1162,7 +1102,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
         columns={columns}
         keyExtractor={(item) => item.id}
         isLoading={isLoading}
-        searchPlaceholder={isEn ? 'Search order code, customer, phone, product...' : 'Tìm mã đơn, khách hàng, SĐT, sản phẩm...'}
+        searchPlaceholder={t('admCommExt.ordSearchPlaceholder')}
         searchKeys={['orderCode', 'parentOrderCode', 'buyerName', 'buyerEmail', 'shippingName', 'shippingPhone', 'shippingAddress', 'productTitle', 'trackingCode']}
         onRefresh={handleManualRefresh}
         onExportCsv={handleExportCsv}
@@ -1179,7 +1119,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <label htmlFor="orders-payment-method-filter" className="font-semibold text-slate-600 dark:text-slate-300">
-                {isEn ? 'Payment Method:' : 'Phương thức thanh toán:'}
+                {t('admCommExt.ordFilterPaymentLabel')}
               </label>
               <select
                 id="orders-payment-method-filter"
@@ -1187,14 +1127,14 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 onChange={(e) => setMethodFilter(e.target.value)}
                 className="rounded-xl border border-slate-200 bg-white py-1.5 px-2.5 text-xs font-medium text-slate-700 focus:border-violet-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
               >
-                <option value="ALL">{isEn ? 'All Methods' : 'Tất cả phương thức'}</option>
-                <option value="GROUP_WALLET">{isEn ? 'Wallet / Core Group' : 'Nhóm Ví / Core'}</option>
-                <option value="GROUP_VIETQR">{isEn ? 'QR / Bank Transfer Group' : 'Nhóm VietQR / Chuyển khoản'}</option>
+                <option value="ALL">{t('admCommExt.ordFilterAllMethods')}</option>
+                <option value="GROUP_WALLET">{t('admCommExt.ordFilterWalletGroup')}</option>
+                <option value="GROUP_VIETQR">{t('admCommExt.ordFilterQrGroup')}</option>
                 <option value="vietqr">VietQR (vietqr)</option>
                 <option value="qr_sepay">QR SePay (qr_sepay)</option>
                 <option value="momo_direct">MoMo Direct (momo_direct)</option>
                 <option value="core">Core (core)</option>
-                <option value="wallet">Wallet (wallet)</option>
+                <option value="wallet">{t('admCommExt.ordFilterMethodWallet')}</option>
               </select>
             </div>
             <div className="flex items-center gap-2">
@@ -1211,8 +1151,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 <Database className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
                   {serverPageMode
-                    ? isEn ? 'Server Archive Mode (ON)' : 'Phân Trang Máy Chủ (ĐANG BẬT)'
-                    : isEn ? 'Query Full D1 Archive' : 'Tra Cứu Kho D1 Đầy Đủ'}
+                    ? t('admCommExt.ordArchiveModeOn')
+                    : t('admCommExt.ordArchiveModeOff')}
                 </span>
               </button>
               {hasAnyActiveFilter && (
@@ -1225,7 +1165,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                   }}
                   className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                 >
-                  {isEn ? 'Reset filters' : 'Đặt lại bộ lọc'}
+                  {t('admCommExt.ordResetFiltersBtn')}
                 </button>
               )}
             </div>
@@ -1236,41 +1176,41 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
             type="button"
             onClick={() => void handleOpenCarrierConfig()}
             className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-white border border-slate-700 transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
-            title={isEn ? 'Configure GHTK, GHN, Viettel Post API Tokens' : 'Cấu hình Token API GHTK, GHN, Viettel Post'}
+            title={t('admCommExt.ordCourierApiTitle')}
           >
             <Settings className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-            <span>{isEn ? 'Courier API' : 'API Vận Chuyển'}</span>
+            <span>{t('admCommExt.ordCourierApiBtn')}</span>
           </button>
         }
         filters={[
           {
             key: 'type',
-            label: isEn ? 'Product Type' : 'Phân loại hàng',
+            label: t('admCommExt.ordFilterTypeLabel'),
             selectedValue: typeFilter,
             options: [
-              { label: isEn ? 'All Types' : 'Tất cả loại hàng', value: 'ALL' },
-              { label: isEn ? 'Physical Goods' : 'Hàng Vật Lý', value: 'PHYSICAL' },
-              { label: isEn ? 'Digital Goods' : 'Hàng Kỹ Thuật Số', value: 'DIGITAL' },
+              { label: t('admCommExt.ordFilterAllTypes'), value: 'ALL' },
+              { label: t('admCommExt.ordFilterPhysical'), value: 'PHYSICAL' },
+              { label: t('admCommExt.ordFilterDigital'), value: 'DIGITAL' },
             ],
             onChange: (val) => setTypeFilter(val as any),
           },
           {
             key: 'status',
-            label: isEn ? 'Status' : 'Trạng thái',
+            label: t('admCommExt.commonStatus'),
             selectedValue: statusFilter,
             options: [
-              { label: isEn ? 'All Status' : 'Tất cả trạng thái', value: 'ALL' },
-              { label: isEn ? 'Completed' : 'Hoàn thành', value: 'COMPLETED' },
-              { label: isEn ? 'Delivered' : 'Đã giao', value: 'DELIVERED' },
-              { label: isEn ? 'Shipping' : 'Đang giao hàng', value: 'SHIPPING' },
-              { label: isEn ? 'Processing' : 'Đang xử lý', value: 'PROCESSING' },
-              { label: isEn ? 'Disputed' : 'Tranh chấp / Hoàn hàng', value: 'DISPUTED' },
-              { label: isEn ? 'Returned' : 'Hoàn trả bưu kiện', value: 'RETURNED' },
-              { label: isEn ? 'Pending Payment' : 'Chờ thanh toán', value: 'PENDING' },
-              { label: isEn ? 'Cancelled / Expired' : 'Đã hủy / Hết hạn', value: 'CANCELLED' },
-              { label: isEn ? 'Refunded' : 'Đã hoàn tiền', value: 'REFUNDED' },
-              { label: isEn ? 'Failed' : 'Thất bại', value: 'FAILED' },
-              { label: isEn ? 'Unknown' : 'Chưa xác định', value: 'UNKNOWN' },
+              { label: t('admCommExt.commonAllStatus'), value: 'ALL' },
+              { label: t('admCommExt.ordStatusCompleted'), value: 'COMPLETED' },
+              { label: t('admCommExt.ordStatusDelivered'), value: 'DELIVERED' },
+              { label: t('admCommExt.ordStatusShipping'), value: 'SHIPPING' },
+              { label: t('admCommExt.ordStatusProcessing'), value: 'PROCESSING' },
+              { label: t('admCommExt.ordStatusDisputed'), value: 'DISPUTED' },
+              { label: t('admCommExt.ordStatusReturned'), value: 'RETURNED' },
+              { label: t('admCommExt.ordStatusPending'), value: 'PENDING' },
+              { label: t('admCommExt.ordStatusCancelled'), value: 'CANCELLED' },
+              { label: t('admCommExt.ordStatusRefunded'), value: 'REFUNDED' },
+              { label: t('admCommExt.ordStatusFailed'), value: 'FAILED' },
+              { label: t('admCommExt.ordStatusUnknown'), value: 'UNKNOWN' },
             ],
             onChange: setStatusFilter,
           },
@@ -1282,8 +1222,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
         isOpen={Boolean(shippingOrder)}
         onClose={handleCloseShippingModal}
         disableDismiss={shippingSubmitState === 'submitting'}
-        title={isEn ? `Update Shipping Tracking #${shippingOrder?.orderCode}` : `Cập Nhật Vận Đơn #${shippingOrder?.orderCode}`}
-        subtitle={isEn ? 'Set shipping carrier, tracking number and update order status on D1.' : 'Thiết lập đơn vị vận chuyển, mã vận đơn và cập nhật trạng thái đơn hàng trên D1.'}
+        title={t('admCommExt.ordShipModalTitle', { code: shippingOrder?.orderCode || '' })}
+        subtitle={t('admCommExt.ordShipModalSub')}
         maxWidth="md"
       >
         {shippingOrder && (
@@ -1291,10 +1231,10 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs space-y-1">
               <p className="font-bold text-slate-800 dark:text-slate-200">
                 {shippingOrder.shippingName || shippingOrder.buyerName} •{' '}
-                {shippingOrder.shippingPhone || shippingOrder.buyerPhone || (isEn ? 'No phone' : 'Không có SĐT')}
+                {shippingOrder.shippingPhone || shippingOrder.buyerPhone || t('admCommExt.ordNoPhone')}
               </p>
               <p className="text-slate-500 dark:text-slate-400">
-                📍 {shippingOrder.shippingAddress || (isEn ? 'No shipping address provided' : 'Chưa cung cấp địa chỉ')}
+                📍 {shippingOrder.shippingAddress || t('admCommExt.ordNoAddress')}
               </p>
             </div>
 
@@ -1320,14 +1260,14 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>
                       {shippingSubmitState === 'conflict'
-                        ? isEn ? 'Load Latest State from D1' : 'Tải Trạng Thái Mới Nhất Từ D1'
-                        : isEn ? 'Re-check from D1' : 'Đối Soát Lại Từ D1'}
+                        ? t('admCommExt.ordLoadLatestD1Btn')
+                        : t('admCommExt.ordRecheckD1Btn')}
                     </span>
                   </button>
                 )}
                 {shippingConflictOrder?.status && (
                   <p className="text-[11px] font-mono">
-                    {isEn ? 'Current D1 status:' : 'Trạng thái hiện tại trên D1:'}{' '}
+                    {t('admCommExt.ordCurrentD1StatusLabel')}{' '}
                     <strong>{shippingConflictOrder.status}</strong>{' '}
                     {shippingConflictOrder.trackingCode ? `(${shippingConflictOrder.trackingCode})` : ''}
                   </p>
@@ -1337,7 +1277,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                {isEn ? 'Shipping Carrier' : 'Đơn Vị Vận Chuyển'} <span className="text-rose-500">*</span>
+                {t('admCommExt.ordFieldCarrierLabel')} <span className="text-rose-500">*</span>
               </label>
               <select
                 value={carrierInput}
@@ -1345,36 +1285,39 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 disabled={shippingSubmitState === 'submitting' || shippingSubmitState === 'unverified'}
                 className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500 disabled:opacity-60"
               >
+                {carrierInput && !CARRIER_PRESETS.some((c) => c.value === carrierInput) && (
+                  <option value={carrierInput}>{carrierInput}</option>
+                )}
                 {CARRIER_PRESETS.map((c) => (
-                  <option key={c.value} value={c.value}>{isEn ? c.labelEn : c.labelVi}</option>
+                  <option key={c.value} value={c.value}>{t(c.labelKey)}</option>
                 ))}
               </select>
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                {isEn ? 'Tracking Code (Waybill Number)' : 'Mã Vận Đơn (Tracking Code)'} <span className="text-rose-500">*</span>
+                {t('admCommExt.ordFieldTrackingLabel')} <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
                 value={trackingCodeInput}
                 onChange={(e) => setTrackingCodeInput(e.target.value)}
                 disabled={shippingSubmitState === 'submitting' || shippingSubmitState === 'unverified'}
-                placeholder={isEn ? 'e.g. GHTK-89234120, GHN-293810, VP123456VN...' : 'Ví dụ: GHTK-89234120, GHN-293810, VP123456VN...'}
+                placeholder={t('admCommExt.ordFieldTrackingPlaceholder')}
                 className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500 disabled:opacity-60"
               />
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                {isEn ? 'Fulfillment Status' : 'Trạng Thái Đơn Hàng'}
+                {t('admCommExt.ordFieldShipStatusLabel')}
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { value: 'PROCESSING', label: isEn ? 'Preparing Order' : 'Đang Chuẩn Bị Hàng' },
-                  { value: 'SHIPPING', label: isEn ? '🚚 In Transit (Shipping)' : '🚚 Đang Giao Hàng' },
-                  { value: 'DELIVERED', label: isEn ? '✅ Delivered' : '✅ Đã Giao Thành Công' },
-                  { value: 'CANCELLED', label: isEn ? '❌ Cancelled' : '❌ Đã Hủy Đơn' },
+                  { value: 'PROCESSING', label: t('admCommExt.ordShipStProcessing') },
+                  { value: 'SHIPPING', label: t('admCommExt.ordShipStShipping') },
+                  { value: 'DELIVERED', label: t('admCommExt.ordShipStDelivered') },
+                  { value: 'CANCELLED', label: t('admCommExt.ordShipStCancelled') },
                 ].map((st) => (
                   <button
                     key={st.value}
@@ -1395,14 +1338,14 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                {isEn ? 'Shipping Notes (Optional)' : 'Ghi Chú Vận Đơn (Tùy chọn)'}
+                {t('admCommExt.ordFieldShipNoteLabel')}
               </label>
               <input
                 type="text"
                 value={shippingNoteInput}
                 disabled={shippingSubmitState === 'submitting' || shippingSubmitState === 'unverified'}
                 onChange={(e) => setShippingNoteInput(e.target.value)}
-                placeholder={isEn ? 'e.g. Fragile parcel, deliver after 6pm...' : 'Ví dụ: Khách hẹn giao sau 18h, kiện hàng dễ vỡ...'}
+                placeholder={t('admCommExt.ordFieldShipNotePlaceholder')}
                 className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500 disabled:opacity-60"
               />
             </div>
@@ -1414,7 +1357,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 onClick={handleCloseShippingModal}
                 className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer disabled:opacity-50"
               >
-                {t?.glossary?.cancel || (isEn ? 'Cancel' : 'Hủy')}
+                {t('admCommExt.commonCancel')}
               </button>
               <button
                 type="button"
@@ -1425,8 +1368,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 <Truck className="w-3.5 h-3.5" />
                 <span>
                   {shippingSubmitState === 'submitting'
-                    ? isEn ? 'Saving to D1...' : 'Đang lưu D1...'
-                    : isEn ? 'Save Tracking Update' : 'Lưu Cập Nhật Vận Đơn'}
+                    ? t('admCommExt.memSavingD1')
+                    : t('admCommExt.ordSaveTrackingBtn')}
                 </span>
               </button>
             </div>
@@ -1438,20 +1381,20 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
       <FormModal
         isOpen={Boolean(viewingOrder)}
         onClose={() => setViewingOrder(null)}
-        title={isEn ? `Order Details #${viewingOrder?.orderCode}` : `Chi Tiết Đơn Hàng #${viewingOrder?.orderCode}`}
-        subtitle={isEn ? 'Buyer info, delivery address and serial keys/credentials.' : 'Thông tin khách hàng, địa chỉ giao vận và mã sản phẩm.'}
+        title={t('admCommExt.ordDetailModalTitle', { code: viewingOrder?.orderCode || '' })}
+        subtitle={t('admCommExt.ordDetailModalSub')}
         maxWidth="lg"
       >
         {viewingOrder && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4 rounded-xl bg-slate-50 p-4 text-xs dark:bg-slate-800/60">
               <div>
-                <p className="text-slate-400">{isEn ? 'Customer & Delivery Info' : 'Khách Hàng & Nơi Nhận'}</p>
+                <p className="text-slate-400">{t('admCommExt.ordColCustomer')}</p>
                 <p className="font-bold text-slate-900 dark:text-white mt-0.5">
                   {viewingOrder.shippingName || viewingOrder.buyerName}
                 </p>
                 <p className="text-slate-500">{viewingOrder.buyerEmail}</p>
-                <p className="text-slate-500 font-mono">{viewingOrder.shippingPhone || viewingOrder.buyerPhone || (isEn ? 'No phone' : 'Không có SĐT')}</p>
+                <p className="text-slate-500 font-mono">{viewingOrder.shippingPhone || viewingOrder.buyerPhone || t('admCommExt.ordNoPhone')}</p>
                 {viewingOrder.shippingAddress && (
                   <p className="text-slate-600 dark:text-slate-300 mt-1 font-medium">
                     📍 {viewingOrder.shippingAddress}
@@ -1459,13 +1402,13 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 )}
                 {viewingOrder.shippingNote && (
                   <p className="text-amber-500 text-[11px] mt-0.5 italic">
-                    {isEn ? 'Note' : 'Ghi chú'}: {viewingOrder.shippingNote}
+                    {t('admCommExt.ordDetailNotePrefix')}: {viewingOrder.shippingNote}
                   </p>
                 )}
               </div>
 
               <div>
-                <p className="text-slate-400">{isEn ? 'Payment & Order Status' : 'Thanh Toán & Trạng Thái'}</p>
+                <p className="text-slate-400">{t('admCommExt.ordDetailPayStatus')}</p>
                 <p className="font-mono font-bold text-slate-900 dark:text-white mt-0.5">
                   {formatVnd(viewingOrder.amount)}
                 </p>
@@ -1475,7 +1418,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 </div>
                 {viewingOrder.trackingCode && (
                   <div className="mt-2 p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-mono text-[11px]">
-                    <span className="font-bold">🚚 {viewingOrder.carrier || (isEn ? 'Carrier' : 'Vận chuyển')}:</span> {viewingOrder.trackingCode}
+                    <span className="font-bold">🚚 {viewingOrder.carrier || t('admCommExt.ordDetailCarrierLabel')}:</span> {viewingOrder.trackingCode}
                   </div>
                 )}
               </div>
@@ -1485,11 +1428,11 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
             {viewingOrder.orderType !== 'PHYSICAL' && (!viewingOrder.shippingAddress || (viewingOrder.deliveredCodes && viewingOrder.deliveredCodes.length > 0)) && (
               <div>
                 <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
-                  {isEn ? `Delivered Credentials / Serial Keys (${viewingOrder.deliveredCodes?.length || 0})` : `Mã Sản Phẩm Đã Bàn Giao (${viewingOrder.deliveredCodes?.length || 0})`}
+                  {t('admCommExt.ordDetailCodesHeading', { count: viewingOrder.deliveredCodes?.length || 0 })}
                 </h4>
                 <div className="space-y-2">
                   {loadingDetailCodes ? (
-                    <p className="text-xs text-slate-400 italic">{isEn ? 'Loading delivered credentials from D1...' : 'Đang tải mã bàn giao từ D1...'}</p>
+                    <p className="text-xs text-slate-400 italic">{t('admCommExt.ordDetailCodesLoading')}</p>
                   ) : viewingOrder.deliveredCodes && viewingOrder.deliveredCodes.length > 0 ? (
                     viewingOrder.deliveredCodes.map((code, idx) => (
                       <div
@@ -1506,12 +1449,12 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                           ) : (
                             <Copy className="h-4 w-4" />
                           )}
-                          <span className="text-[11px]">{isEn ? 'Copy' : 'Sao chép'}</span>
+                          <span className="text-[11px]">{t('admCommExt.commonCopy')}</span>
                         </button>
                       </div>
                     ))
                   ) : (
-                    <p className="text-xs text-slate-400 italic">{isEn ? 'No delivered credentials.' : 'Không có mã bàn giao.'}</p>
+                    <p className="text-xs text-slate-400 italic">{t('admCommExt.ordDetailNoCodes')}</p>
                   )}
                 </div>
               </div>
@@ -1529,7 +1472,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                   className="rounded-xl bg-indigo-50 px-4 py-2 text-xs font-bold text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:text-indigo-300 flex items-center gap-1"
                 >
                   <Truck className="w-3.5 h-3.5" />
-                  <span>{isEn ? 'Update Shipping' : 'Cập Nhật Vận Đơn'}</span>
+                  <span>{t('admCommExt.ordDetailUpdateShipBtn')}</span>
                 </button>
               )}
               {!['PENDING_PAYMENT', 'EXPIRED', 'FAILED', 'CANCELLED'].includes(
@@ -1555,7 +1498,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                   }}
                   className="rounded-xl bg-rose-50 px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300 cursor-pointer"
                 >
-                  {isEn ? 'Refund to Buyer' : 'Hoàn Tiền Cho Khách'}
+                  {t('admCommExt.ordDetailRefundBtn')}
                 </button>
               )}
               <button
@@ -1563,7 +1506,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 onClick={() => setViewingOrder(null)}
                 className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
               >
-                {t?.glossary?.close || (isEn ? 'Close' : 'Đóng')}
+                {t('admCommExt.commonClose')}
               </button>
             </div>
           </div>
@@ -1575,31 +1518,25 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
         isOpen={Boolean(refundingOrder)}
         onClose={handleCloseRefundModal}
         disableDismiss={refundSubmitState === 'submitting'}
-        title={isEn ? 'Confirm Order Refund' : 'Xác Nhận Hoàn Tiền Đơn Hàng'}
-        subtitle={
-          isEn
-            ? `Atomic Cloudflare D1 wallet refund for order #${refundingOrder?.orderCode || ''}`
-            : `Hoàn tiền nguyên tử trên Cloudflare D1 cho đơn #${refundingOrder?.orderCode || ''}`
-        }
+        title={t('admCommExt.ordRefundModalTitle')}
+        subtitle={t('admCommExt.ordRefundModalSub', { code: refundingOrder?.orderCode || '' })}
         maxWidth="md"
       >
         {refundingOrder && (
           <div className="space-y-4 text-xs">
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1.5">
               <p className="text-slate-700 dark:text-slate-200 leading-relaxed">
-                {isEn ? 'Refund ' : 'Hoàn lại '}
+                {t('admCommExt.ordRefundConfirmPrefix')}
                 <strong className="text-rose-600 dark:text-rose-400 font-mono text-sm">
                   {formatVnd(refundingOrder.amount || 0)}
                 </strong>{' '}
-                {isEn
-                  ? `to buyer wallet of ${refundingOrder.buyerEmail || refundingOrder.buyerName}. Order status will change to REFUNDED only after D1 commits.`
-                  : `vào ví của khách hàng ${refundingOrder.buyerEmail || refundingOrder.buyerName}. Đơn hàng chỉ chuyển sang REFUNDED sau khi D1 xác nhận thành công.`}
+                {t('admCommExt.ordRefundConfirmSuffix', { buyer: refundingOrder.buyerEmail || refundingOrder.buyerName })}
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                {isEn ? 'Source:' : 'Nguồn đơn:'}{' '}
+                {t('admCommExt.ordRefundSourceLabel')}{' '}
                 <strong>{(refundingOrder as any).orderSource || (String(refundingOrder.id).startsWith('sord_') ? 'MARKETPLACE' : 'PLATFORM')}</strong>
                 {' • '}
-                {isEn ? 'Payment:' : 'Kênh thanh toán:'} <strong>{refundingOrder.paymentMethod}</strong>
+                {t('admCommExt.ordRefundPayLabel')} <strong>{refundingOrder.paymentMethod}</strong>
               </p>
             </div>
 
@@ -1623,7 +1560,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                     className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-amber-700 cursor-pointer"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
-                    <span>{isEn ? 'Re-check from D1' : 'Đối Soát Lại Từ D1'}</span>
+                    <span>{t('admCommExt.ordRecheckD1Btn')}</span>
                   </button>
                 )}
               </div>
@@ -1631,7 +1568,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                {isEn ? 'Refund Reason (Audit Log)' : 'Lý Do Hoàn Tiền (Lưu Nhật Ký Kiểm Toán)'}{' '}
+                {t('admCommExt.ordRefundReasonLabel')}{' '}
                 <span className="text-rose-500">*</span>
               </label>
               <input
@@ -1639,7 +1576,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 value={refundReason}
                 disabled={refundSubmitState === 'submitting' || refundSubmitState === 'unverified'}
                 onChange={(e) => setRefundReason(e.target.value)}
-                placeholder={isEn ? 'Enter reason for refund...' : 'Nhập lý do hoàn tiền...'}
+                placeholder={t('admCommExt.ordRefundReasonPlaceholder')}
                 className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-rose-500 disabled:opacity-60"
               />
             </div>
@@ -1651,7 +1588,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 onClick={handleCloseRefundModal}
                 className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer disabled:opacity-50"
               >
-                {t?.glossary?.cancel || (isEn ? 'Cancel' : 'Hủy')}
+                {t('admCommExt.commonCancel')}
               </button>
               <button
                 type="button"
@@ -1662,8 +1599,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 <RefreshCw className={`w-3.5 h-3.5 ${refundSubmitState === 'submitting' ? 'animate-spin' : ''}`} />
                 <span>
                   {refundSubmitState === 'submitting'
-                    ? isEn ? 'Processing on D1...' : 'Đang xử lý trên D1...'
-                    : isEn ? 'Refund Now' : 'Hoàn tiền ngay'}
+                    ? t('admCommExt.ordProcessingD1')
+                    : t('admCommExt.ordRefundNowBtn')}
                 </span>
               </button>
             </div>
@@ -1675,8 +1612,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
       <FormModal
         isOpen={isCarrierConfigOpen}
         onClose={() => setIsCarrierConfigOpen(false)}
-        title={isEn ? 'Automated Shipping Carrier API (GHTK · GHN · VTP)' : 'Cấu Hình API Vận Chuyển (GHTK · GHN · Viettel Post)'}
-        subtitle={isEn ? 'Auto sync, rate calculation, and waybill generation on checkout.' : 'Tự động kết nối, tính cước và sinh mã vận đơn khi khách đặt hàng'}
+        title={t('admCommExt.ordCarrierModalTitle')}
+        subtitle={t('admCommExt.ordCarrierModalSub')}
         maxWidth="lg"
       >
         <form
@@ -1688,16 +1625,14 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               setCarrierConfig(res.config);
               setIsCarrierConfigOpen(false);
               onShowToast(
-                isEn ? 'Carrier Settings Encrypted & Saved' : 'Đã Mã Hóa & Lưu Cấu Hình Vận Chuyển',
-                isEn
-                  ? 'GHTK / GHN / Viettel Post credentials synced to Cloudflare D1 and ready for live shipments.'
-                  : 'Thông tin API 3 đơn vị vận chuyển đã mã hóa AES-256-GCM vào Cloudflare D1 và sẵn sàng vận hành ngay.',
+                t('admCommExt.ordCarrierSavedTitle'),
+                t('admCommExt.ordCarrierSavedDesc'),
                 'success'
               );
             } catch (err: any) {
               onShowToast(
-                isEn ? 'Failed to Save Carrier Config' : 'Lưu cấu hình vận chuyển thất bại',
-                err?.message || (isEn ? 'Could not sync to server.' : 'Không thể đồng bộ lên Cloudflare D1.'),
+                t('admCommExt.ordCarrierSaveFailTitle'),
+                err?.message || t('admCommExt.spSyncErrDesc'),
                 'error'
               );
             } finally {
@@ -1709,14 +1644,14 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
           {isLoadingCarrierConfig && (
             <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-600 dark:text-indigo-300 flex items-center gap-2">
               <RefreshCw className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-              <span>{isEn ? 'Loading encrypted carrier config from Cloudflare D1...' : 'Đang tải cấu hình mã hóa từ Cloudflare D1...'}</span>
+              <span>{t('admCommExt.ordCarrierLoadingD1')}</span>
             </div>
           )}
 
           <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="font-bold text-slate-900 dark:text-white block">{isEn ? 'Operational Mode (API Mode)' : 'Môi Trường Vận Hành (API Mode)'}</span>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">{isEn ? 'Choose postal gateway environment (tokens stored AES-256-GCM in D1)' : 'Chọn chế độ kết nối bưu chính (token mã hóa AES-256-GCM trên D1)'}</span>
+              <span className="font-bold text-slate-900 dark:text-white block">{t('admCommExt.ordCarrierModeTitle')}</span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">{t('admCommExt.ordCarrierModeSub')}</span>
             </div>
             <div className="flex items-center gap-1 bg-slate-200/70 dark:bg-slate-900 p-1 rounded-lg border border-slate-300 dark:border-slate-700">
               <button
@@ -1746,24 +1681,24 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
 
           {/* Hãng mặc định */}
           <div>
-            <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">{isEn ? 'Default Carrier' : 'Đơn Vị Vận Chuyển Mặc Định'}</label>
+            <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('admCommExt.ordCarrierDefaultLabel')}</label>
             <select
               value={carrierConfig.defaultCarrier}
               onChange={(e) => setCarrierConfig({ ...carrierConfig, defaultCarrier: e.target.value as CarrierCode })}
               className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-violet-500"
             >
-              <option value="GHTK">Giao Hàng Tiết Kiệm (GHTK Express)</option>
-              <option value="GHN">Giao Hàng Nhanh (GHN Express)</option>
-              <option value="VTP">Viettel Post (Bưu Chính Viettel)</option>
+              <option value="GHTK">{t('admCommExt.ordCarrierGhtkFull')}</option>
+              <option value="GHN">{t('admCommExt.ordCarrierGhnFull')}</option>
+              <option value="VTP">{t('admCommExt.ordCarrierVtpFull')}</option>
             </select>
           </div>
 
           {/* GHTK Config */}
           <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-emerald-500/25 space-y-2">
             <div className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center justify-between text-xs">
-              <span>Giao Hàng Tiết Kiệm (GHTK)</span>
+              <span>{t('admCommExt.ordCarrierGhtk')}</span>
               <span className={`text-[10px] px-2 py-0.5 rounded-full ${carrierConfig.ghtkConfigured ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}`}>
-                {carrierConfig.ghtkConfigured ? (carrierConfig.ghtkSource === 'env' ? 'Cloudflare Env' : 'D1 Ready') : (isEn ? 'Not Set' : 'Chưa cấu hình')}
+                {carrierConfig.ghtkConfigured ? (carrierConfig.ghtkSource === 'env' ? 'Cloudflare Env' : 'D1 Ready') : t('admCommExt.ordCarrierNotSet')}
               </span>
             </div>
             <div>
@@ -1773,7 +1708,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 autoComplete="off"
                 value={carrierConfig.ghtkToken || ''}
                 onChange={(e) => setCarrierConfig({ ...carrierConfig, ghtkToken: e.target.value })}
-                placeholder={isEn ? 'Enter API Token provided by GHTK...' : 'Nhập mã API Token cấp bởi GHTK...'}
+                placeholder={t('admCommExt.ordCarrierGhtkPlaceholder')}
                 className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white outline-none focus:border-emerald-500"
               />
             </div>
@@ -1782,9 +1717,9 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
           {/* GHN Config */}
           <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-orange-500/25 space-y-2">
             <div className="font-bold text-orange-600 dark:text-orange-400 flex items-center justify-between text-xs">
-              <span>Giao Hàng Nhanh (GHN Express)</span>
+              <span>{t('admCommExt.ordCarrierGhnFull')}</span>
               <span className={`text-[10px] px-2 py-0.5 rounded-full ${carrierConfig.ghnConfigured ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}`}>
-                {carrierConfig.ghnConfigured ? (carrierConfig.ghnSource === 'env' ? 'Cloudflare Env' : 'D1 Ready') : (isEn ? 'Not Set' : 'Chưa cấu hình')}
+                {carrierConfig.ghnConfigured ? (carrierConfig.ghnSource === 'env' ? 'Cloudflare Env' : 'D1 Ready') : t('admCommExt.ordCarrierNotSet')}
               </span>
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -1805,7 +1740,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                   type="text"
                   value={carrierConfig.ghnShopId || ''}
                   onChange={(e) => setCarrierConfig({ ...carrierConfig, ghnShopId: e.target.value })}
-                  placeholder={isEn ? 'Shop ID...' : 'Mã cửa hàng (Shop ID)...'}
+                  placeholder={t('admCommExt.ordCarrierShopIdPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white outline-none focus:border-orange-500"
                 />
               </div>
@@ -1815,30 +1750,30 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
           {/* Viettel Post Config */}
           <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-rose-500/25 space-y-2">
             <div className="font-bold text-rose-600 dark:text-rose-400 flex items-center justify-between text-xs">
-              <span>Viettel Post (Bưu Chính Viettel)</span>
+              <span>{t('admCommExt.ordCarrierVtpFull')}</span>
               <span className={`text-[10px] px-2 py-0.5 rounded-full ${carrierConfig.vtpConfigured ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}`}>
-                {carrierConfig.vtpConfigured ? (carrierConfig.vtpSource === 'env' ? 'Cloudflare Env' : 'D1 Ready') : (isEn ? 'Not Set' : 'Chưa cấu hình')}
+                {carrierConfig.vtpConfigured ? (carrierConfig.vtpSource === 'env' ? 'Cloudflare Env' : 'D1 Ready') : t('admCommExt.ordCarrierNotSet')}
               </span>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{isEn ? 'VTP Partner Token' : 'API Token Viettel Post'}</label>
+                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{t('admCommExt.ordCarrierVtpTokenLabel')}</label>
                 <input
                   type="password"
                   autoComplete="off"
                   value={carrierConfig.vtpToken || ''}
                   onChange={(e) => setCarrierConfig({ ...carrierConfig, vtpToken: e.target.value })}
-                  placeholder={isEn ? 'Enter Viettel Post Token...' : 'Nhập Partner Token Viettel Post...'}
+                  placeholder={t('admCommExt.ordCarrierVtpTokenPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white outline-none focus:border-rose-500"
                 />
               </div>
               <div>
-                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{isEn ? 'VTP Account (Optional)' : 'Tài Khoản VTP (Tùy chọn)'}</label>
+                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{t('admCommExt.ordCarrierVtpAcctLabel')}</label>
                 <input
                   type="text"
                   value={carrierConfig.vtpUsername || ''}
                   onChange={(e) => setCarrierConfig({ ...carrierConfig, vtpUsername: e.target.value })}
-                  placeholder={isEn ? 'Viettel Post username...' : 'Tên đăng nhập Viettel Post...'}
+                  placeholder={t('admCommExt.ordCarrierVtpAcctPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-rose-500"
                 />
               </div>
@@ -1849,11 +1784,11 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
           <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-violet-500/25 space-y-2.5">
             <div className="font-bold text-violet-600 dark:text-violet-300 flex items-center gap-1.5 text-xs">
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-              <span>{isEn ? 'Sender Warehouse & Webhook Security' : 'Kho Lấy Hàng & Bảo Mật Webhook Hành Trình'}</span>
+              <span>{t('admCommExt.ordWarehouseHeading')}</span>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{isEn ? 'Warehouse Contact Name' : 'Tên Kho / Người Gửi'}</label>
+                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{t('admCommExt.ordWarehouseNameLabel')}</label>
                 <input
                   type="text"
                   value={carrierConfig.senderName || ''}
@@ -1863,7 +1798,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 />
               </div>
               <div>
-                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{isEn ? 'Warehouse Phone' : 'SĐT Kho Lấy Hàng'}</label>
+                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{t('admCommExt.ordWarehousePhoneLabel')}</label>
                 <input
                   type="text"
                   value={carrierConfig.senderPhone || ''}
@@ -1873,46 +1808,46 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 />
               </div>
               <div>
-                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{isEn ? 'Pick Province' : 'Tỉnh / Thành Kho'}</label>
+                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{t('admCommExt.ordWarehouseProvLabel')}</label>
                 <input
                   type="text"
                   value={carrierConfig.senderProvince || ''}
                   onChange={(e) => setCarrierConfig({ ...carrierConfig, senderProvince: e.target.value })}
-                  placeholder={isEn ? 'Hanoi' : 'Hà Nội'}
+                  placeholder={t('admCommExt.ordWarehouseProvPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-violet-500"
                 />
               </div>
               <div>
-                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{isEn ? 'Pick District' : 'Quận / Huyện Kho'}</label>
+                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{t('admCommExt.ordWarehouseDistLabel')}</label>
                 <input
                   type="text"
                   value={carrierConfig.senderDistrict || ''}
                   onChange={(e) => setCarrierConfig({ ...carrierConfig, senderDistrict: e.target.value })}
-                  placeholder={isEn ? 'Cau Giay' : 'Cầu Giấy'}
+                  placeholder={t('admCommExt.ordWarehouseDistPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-violet-500"
                 />
               </div>
             </div>
             <div>
-              <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{isEn ? 'Pickup Street Address' : 'Địa Chỉ Chi Tiết Kho Lấy Hàng'}</label>
+              <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{t('admCommExt.ordWarehouseAddrLabel')}</label>
               <input
                 type="text"
                 value={carrierConfig.senderAddress || ''}
                 onChange={(e) => setCarrierConfig({ ...carrierConfig, senderAddress: e.target.value })}
-                placeholder={isEn ? 'Street address for courier pickup...' : 'Số nhà, đường để bưu tá đến lấy hàng...'}
+                placeholder={t('admCommExt.ordWarehouseAddrPlaceholder')}
                 className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-violet-500"
               />
             </div>
             <div>
               <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">
-                {isEn ? 'Shipping Webhook Secret (Header: X-Shipping-Secret)' : 'Mã Bí Mật Webhook Vận Chuyển (Header: X-Shipping-Secret)'}
+                {t('admCommExt.ordWebhookSecretLabel')}
               </label>
               <input
                 type="password"
                 autoComplete="off"
                 value={carrierConfig.webhookSecret || ''}
                 onChange={(e) => setCarrierConfig({ ...carrierConfig, webhookSecret: e.target.value })}
-                placeholder={isEn ? 'Shared secret for /api/webhooks/shipping/{carrier}...' : 'Chuỗi bí mật bảo vệ /api/webhooks/shipping/{carrier}...'}
+                placeholder={t('admCommExt.ordWebhookSecretPlaceholder')}
                 className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white outline-none focus:border-violet-500"
               />
               <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-mono break-words whitespace-normal leading-snug">
@@ -1927,7 +1862,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               onClick={() => setIsCarrierConfigOpen(false)}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs transition-colors cursor-pointer"
             >
-              {t?.glossary?.close || (isEn ? 'Close' : 'Đóng')}
+              {t('admCommExt.commonClose')}
             </button>
             <button
               type="submit"
@@ -1935,8 +1870,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               className="px-6 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
             >
               {isSavingCarrierConfig
-                ? (isEn ? 'Saving...' : 'Đang lưu...')
-                : (isEn ? 'Save Carrier Settings' : 'Lưu Cấu Hình Vận Chuyển')}
+                ? t('admCommExt.commonSaving')
+                : t('admCommExt.ordSaveCarrierBtn')}
             </button>
           </div>
         </form>

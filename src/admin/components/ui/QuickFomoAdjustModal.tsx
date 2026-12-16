@@ -15,6 +15,7 @@ import { FormModal } from './FormModal';
 import { marketingService } from '../../../services/marketingService';
 import { adminDataService } from '../../services/adminDataService';
 import { ProductPriority } from '../../../types/marketing';
+import { useLanguage } from '../../../context/LanguageContext';
 
 export interface QuickFomoAdjustModalProps {
   isOpen: boolean;
@@ -41,9 +42,10 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
   onSuccess,
   onShowToast,
 }) => {
+  const { t } = useLanguage();
   const isGiveaway = itemType === 'giveaway';
-  const labelSoldOrClaimed = isGiveaway ? 'Đã giật' : 'Đã bán';
-  const labelStock = isGiveaway ? 'Mã còn lại' : 'Tồn kho';
+  const labelSoldOrClaimed = isGiveaway ? t('admShellExt.fomoClaimed') : t('admShellExt.fomoSold');
+  const labelStock = isGiveaway ? t('admShellExt.fomoRemainingCodes') : t('admShellExt.fomoStock');
 
   // Live web current stats
   const [currentWebStock, setCurrentWebStock] = useState(0);
@@ -171,17 +173,33 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
       await adminDataService.pushFullStateToKV(true);
 
       onShowToast(
-        'Đã cập nhật số ảo & hiển thị thành công!',
+        t('admShellExt.fomoUpdateSuccessTitle'),
         isVirtualActive
-          ? `Đã bật số ảo ngoài Web: ${labelSoldOrClaimed}: ${sanitizedTargetSold} | ${labelStock}: ${realStock <= 0 ? 0 : realStock + sanitizedBonusStock} (${showSoldOrClaimed ? 'Hiện' : 'Ẩn'} ${labelSoldOrClaimed}, ${showStockCount ? 'Hiện' : 'Ẩn'} ${labelStock}).`
-          : `Đã đưa về số thật 100%: ${labelSoldOrClaimed}: ${realSoldOrClaimed} | ${labelStock}: ${realStock}.`,
+          ? t('admShellExt.fomoUpdateVirtualDesc', {
+              soldLabel: labelSoldOrClaimed,
+              soldCount: sanitizedTargetSold,
+              stockLabel: labelStock,
+              stockCount: realStock <= 0 ? 0 : realStock + sanitizedBonusStock,
+              soldVis: showSoldOrClaimed ? t('admShellExt.fomoShow') : t('admShellExt.fomoHide'),
+              stockVis: showStockCount ? t('admShellExt.fomoShow') : t('admShellExt.fomoHide'),
+            })
+          : t('admShellExt.fomoUpdateRealDesc', {
+              soldLabel: labelSoldOrClaimed,
+              soldCount: realSoldOrClaimed,
+              stockLabel: labelStock,
+              stockCount: realStock,
+            }),
         'success'
       );
 
       if (onSuccess) onSuccess();
       onClose();
     } catch (err: any) {
-      onShowToast('Lỗi cập nhật số ảo', err?.message || 'Không thể lưu cấu hình số ảo.', 'error');
+      onShowToast(
+        t('admShellExt.fomoUpdateErrorTitle'),
+        err?.message || t('admShellExt.fomoUpdateErrorDesc'),
+        'error'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -218,8 +236,8 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
     <FormModal
       isOpen={isOpen}
       onClose={onClose}
-      title="⚡ Điều Chỉnh Số Ảo Hiển Thị Ngoài Web"
-      subtitle={`${isGiveaway ? 'Sự Kiện Giveaway' : 'Sản Phẩm'} • ${itemTitle}${gameName ? ` (${gameName})` : ''}`}
+      title={t('admShellExt.fomoModalTitle')}
+      subtitle={`${isGiveaway ? t('admShellExt.fomoTypeGiveaway') : t('admShellExt.fomoTypeProduct')} • ${itemTitle}${gameName ? ` (${gameName})` : ''}`}
       maxWidth="lg"
     >
       <div className="space-y-3.5 py-1">
@@ -229,19 +247,21 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
           <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80">
             <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1.5">
               <Boxes className="w-3.5 h-3.5 text-emerald-500" />
-              <span>DỮ LIỆU THẬT (DATABASE)</span>
+              <span>{t('admShellExt.fomoRealDataHeading')}</span>
             </div>
             <div className="space-y-1 font-mono text-[11px]">
               <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">Kho thật còn:</span>
+                <span className="text-slate-500 dark:text-slate-400">{t('admShellExt.fomoRealStockLeft')}</span>
                 <strong className={`font-bold ${realStock > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
-                  {realStock} mã
+                  {t('admShellExt.fomoCodesCount', { count: realStock })}
                 </strong>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">Thực tế {labelSoldOrClaimed.toLowerCase()}:</span>
+                <span className="text-slate-500 dark:text-slate-400">
+                  {t('admShellExt.fomoActualSoldLabel', { label: labelSoldOrClaimed.toLowerCase() })}
+                </span>
                 <strong className="text-slate-800 dark:text-slate-200 font-bold">
-                  {realSoldOrClaimed} lượt
+                  {t('admShellExt.fomoTimesCount', { count: realSoldOrClaimed })}
                 </strong>
               </div>
             </div>
@@ -251,42 +271,44 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
           <div className="p-2.5 rounded-xl bg-purple-500/10 dark:bg-purple-950/30 border border-purple-500/30">
             <div className="flex items-center gap-1.5 text-[11px] font-bold text-purple-700 dark:text-purple-300 mb-1.5">
               <Eye className="w-3.5 h-3.5 text-purple-500" />
-              <span>ĐANG HIỂN THỊ NGOÀI WEB</span>
+              <span>{t('admShellExt.fomoLiveWebHeading')}</span>
             </div>
             <div className="space-y-1 font-mono text-[11px]">
               <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">Web hiện còn:</span>
+                <span className="text-slate-500 dark:text-slate-400">{t('admShellExt.fomoWebStockLeft')}</span>
                 <strong className="text-purple-600 dark:text-purple-400 font-bold">
-                  {currentWebStock} mã
+                  {t('admShellExt.fomoCodesCount', { count: currentWebStock })}
                 </strong>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">Web hiện {labelSoldOrClaimed.toLowerCase()}:</span>
+                <span className="text-slate-500 dark:text-slate-400">
+                  {t('admShellExt.fomoWebSoldLabel', { label: labelSoldOrClaimed.toLowerCase() })}
+                </span>
                 <strong className="text-amber-500 font-bold">
-                  {currentWebSold} lượt
+                  {t('admShellExt.fomoTimesCount', { count: currentWebSold })}
                 </strong>
               </div>
             </div>
           </div>
         </div>
 
-        {/* TÙY CHỌN ẨN / HIỆN ĐỘC LẬP TỪNG MỤC NGOÀI WEB KHÁCH */}
+        {/* Storefront visibility toggles */}
         <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5">
           <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
             <Eye className="w-4 h-4 text-indigo-500" />
-            <span>TÙY CHỌN HIỂN THỊ NGOÀI WEB KHÁCH</span>
+            <span>{t('admShellExt.fomoVisibilityHeading')}</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {/* Toggle 1: Ẩn/Hiện Mục Đã Giật / Đã Bán */}
+            {/* Toggle 1: Sold / Claimed visibility */}
             <div className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shadow-2xs">
               <div>
                 <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1">
                   <Sparkles className="w-3 h-3 text-amber-500" />
-                  <span>Mục {labelSoldOrClaimed}:</span>
+                  <span>{t('admShellExt.fomoSectionLabel', { label: labelSoldOrClaimed })}</span>
                 </span>
                 <p className="text-[10px] text-slate-500">
-                  {showSoldOrClaimed ? 'Khách thấy số đã giật/bán' : 'Ẩn khỏi web khách'}
+                  {showSoldOrClaimed ? t('admShellExt.fomoSoldVisibleDesc') : t('admShellExt.fomoHiddenDesc')}
                 </p>
               </div>
               <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shrink-0">
@@ -300,7 +322,7 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
                   }`}
                 >
                   <Eye className="w-3 h-3" />
-                  <span>Hiện</span>
+                  <span>{t('admShellExt.fomoShow')}</span>
                 </button>
                 <button
                   type="button"
@@ -312,20 +334,20 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
                   }`}
                 >
                   <EyeOff className="w-3 h-3" />
-                  <span>Ẩn</span>
+                  <span>{t('admShellExt.fomoHide')}</span>
                 </button>
               </div>
             </div>
 
-            {/* Toggle 2: Ẩn/Hiện Mục Hàng Còn / Mã Còn Lại */}
+            {/* Toggle 2: Stock count visibility */}
             <div className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shadow-2xs">
               <div>
                 <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1">
                   <Boxes className="w-3 h-3 text-emerald-500" />
-                  <span>Mục {labelStock}:</span>
+                  <span>{t('admShellExt.fomoSectionLabel', { label: labelStock })}</span>
                 </span>
                 <p className="text-[10px] text-slate-500">
-                  {showStockCount ? 'Khách thấy số lượng còn' : 'Ẩn khỏi web khách'}
+                  {showStockCount ? t('admShellExt.fomoStockVisibleDesc') : t('admShellExt.fomoHiddenDesc')}
                 </p>
               </div>
               <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shrink-0">
@@ -339,7 +361,7 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
                   }`}
                 >
                   <Eye className="w-3 h-3" />
-                  <span>Hiện</span>
+                  <span>{t('admShellExt.fomoShow')}</span>
                 </button>
                 <button
                   type="button"
@@ -351,13 +373,13 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
                   }`}
                 >
                   <EyeOff className="w-3 h-3" />
-                  <span>Ẩn</span>
+                  <span>{t('admShellExt.fomoHide')}</span>
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Toggle 3: Bật / Tắt Số Ảo FOMO */}
+          {/* Toggle 3: FOMO Virtual Layer */}
           <div className={`p-2.5 rounded-xl border transition-all ${
             isVirtualActive
               ? 'bg-purple-500/10 dark:bg-purple-950/40 border-purple-500/30'
@@ -367,12 +389,16 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
               <div>
                 <span className="text-[11px] font-bold text-slate-900 dark:text-white flex items-center gap-1">
                   {isVirtualActive ? <Sparkles className="w-3.5 h-3.5 text-purple-500" /> : <AlertCircle className="w-3.5 h-3.5 text-rose-500" />}
-                  <span>TẦNG SỐ ẢO FOMO (TĂNG TRƯỞNG & ĐỘN KHO)</span>
+                  <span>{t('admShellExt.fomoVirtualLayerHeading')}</span>
                 </span>
                 <p className="text-[10.5px] text-slate-600 dark:text-slate-400 mt-0.5">
                   {isVirtualActive
-                    ? 'Đang BẬT số ảo. Cho phép điều chỉnh mốc mong muốn bên dưới.'
-                    : `Đang ẨN số ảo (về thật 100%): Kho ${realStock} mã, ${realSoldOrClaimed} ${labelSoldOrClaimed.toLowerCase()}.`}
+                    ? t('admShellExt.fomoVirtualActiveDesc')
+                    : t('admShellExt.fomoVirtualOffDesc', {
+                        stock: realStock,
+                        sold: realSoldOrClaimed,
+                        soldLabel: labelSoldOrClaimed.toLowerCase(),
+                      })}
                 </p>
               </div>
               <div className="inline-flex items-center p-0.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xs shrink-0">
@@ -386,7 +412,7 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
                   }`}
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Bật Số Ảo</span>
+                  <span>{t('admShellExt.fomoEnableVirtualBtn')}</span>
                 </button>
                 <button
                   type="button"
@@ -398,25 +424,25 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
                   }`}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Về Thật 100%</span>
+                  <span>{t('admShellExt.fomoResetRealBtn')}</span>
                 </button>
               </div>
             </div>
           </div>
         </div>
 
-        {/* 1-CLICK QUICK PRESET BUTTONS (CHỈ HIỂN THỊ KHI BẬT SỐ ẢO) */}
+        {/* 1-CLICK QUICK PRESET BUTTONS */}
         {isVirtualActive && (
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Mẫu nhanh:</span>
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{t('admShellExt.fomoQuickPresets')}</span>
             <button
               type="button"
               onClick={handleResetToReal}
               className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all border border-slate-300 dark:border-slate-700 active:scale-95"
-              title="Đưa toàn bộ số liệu về đúng 100% kho thật"
+              title={t('admShellExt.fomoResetRealTitle')}
             >
               <RotateCcw className="w-3 h-3 text-rose-500" />
-              <span>Về Thật 100%</span>
+              <span>{t('admShellExt.fomoResetRealBtn')}</span>
             </button>
             <button
               type="button"
@@ -424,7 +450,7 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
               className="px-2 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all border border-amber-500/30 active:scale-95"
             >
               <Zap className="w-3 h-3 text-amber-500" />
-              <span>FOMO Nhẹ (+25)</span>
+              <span>{t('admShellExt.fomoPresetLight')}</span>
             </button>
             <button
               type="button"
@@ -432,7 +458,7 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
               className="px-2 py-1 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 text-purple-700 dark:text-purple-400 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all border border-purple-500/30 active:scale-95"
             >
               <Flame className="w-3 h-3 text-purple-500" />
-              <span>FOMO Đậm (+60)</span>
+              <span>{t('admShellExt.fomoPresetStrong')}</span>
             </button>
           </div>
         )}
@@ -445,10 +471,11 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                <span>Số {labelSoldOrClaimed} hiển thị ngoài Web:</span>
+                <span>{t('admShellExt.fomoTargetSoldLabel', { label: labelSoldOrClaimed })}</span>
               </label>
               <span className="text-[10px] font-mono text-slate-500">
-                Thật: {realSoldOrClaimed} {soldDiff !== 0 && `(Ảo: ${soldDiff > 0 ? `+${soldDiff}` : soldDiff})`}
+                {t('admShellExt.fomoRealShort', { count: realSoldOrClaimed })}{' '}
+                {soldDiff !== 0 && `(${t('admShellExt.fomoVirtualDiff', { diff: soldDiff > 0 ? `+${soldDiff}` : String(soldDiff) })})`}
               </span>
             </div>
             <input
@@ -458,16 +485,16 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
               value={targetSoldOrClaimed}
               onChange={(e) => setTargetSoldOrClaimed(Math.max(0, parseInt(e.target.value, 10) || 0))}
               className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-foreground font-mono text-xs focus:border-purple-500 focus:outline-none"
-              placeholder={`Nhập số ${labelSoldOrClaimed.toLowerCase()} mong muốn`}
+              placeholder={t('admShellExt.fomoTargetSoldPlaceholder', { label: labelSoldOrClaimed.toLowerCase() })}
             />
             <div className="flex flex-wrap items-center gap-1 pt-0.5 text-[10px]">
-              <span className="text-slate-400">Gợi ý mốc:</span>
+              <span className="text-slate-400">{t('admShellExt.fomoSuggestMilestones')}</span>
               <button
                 type="button"
                 onClick={() => setTargetSoldOrClaimed(realSoldOrClaimed)}
                 className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono cursor-pointer"
               >
-                {realSoldOrClaimed} (Bằng thật)
+                {t('admShellExt.fomoEqualReal', { count: realSoldOrClaimed })}
               </button>
               <button
                 type="button"
@@ -498,10 +525,11 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                 <Boxes className="w-3.5 h-3.5 text-teal-500" />
-                <span>Cộng thêm tồn kho (+ Bonus ảo):</span>
+                <span>{t('admShellExt.fomoBonusStockLabel')}</span>
               </label>
               <span className="text-[10px] font-mono text-slate-500">
-                Web hiện: {estimatedDisplayStock} mã {stockDiff > 0 && `(+${stockDiff} ảo)`}
+                {t('admShellExt.fomoWebStockPreview', { count: estimatedDisplayStock })}{' '}
+                {stockDiff > 0 && `(${t('admShellExt.fomoVirtualBonusTag', { diff: stockDiff })})`}
               </span>
             </div>
             <input
@@ -511,22 +539,22 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
               value={bonusStock}
               onChange={(e) => setBonusStock(Math.max(0, parseInt(e.target.value, 10) || 0))}
               className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-foreground font-mono text-xs focus:border-purple-500 focus:outline-none"
-              placeholder="0 (đúng kho thật) hoặc số lượng muốn cộng thêm"
+              placeholder={t('admShellExt.fomoBonusStockPlaceholder')}
             />
             {realStock <= 0 ? (
               <p className="text-[10px] text-amber-500 flex items-center gap-1 mt-0.5">
                 <AlertCircle className="w-3 h-3 shrink-0" />
-                <span>Kho thật đang = 0: Ngoài Web luôn hiển thị HẾT HÀNG (0).</span>
+                <span>{t('admShellExt.fomoZeroStockWarning')}</span>
               </p>
             ) : (
               <div className="flex flex-wrap items-center gap-1 pt-0.5 text-[10px]">
-                <span className="text-slate-400">Chọn nhanh:</span>
+                <span className="text-slate-400">{t('admShellExt.fomoQuickSelect')}</span>
                 <button
                   type="button"
                   onClick={() => setBonusStock(0)}
                   className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono cursor-pointer font-bold"
                 >
-                  +0 (Bằng kho thật)
+                  {t('admShellExt.fomoZeroEqualReal')}
                 </button>
                 <button
                   type="button"
@@ -557,17 +585,17 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
           <div className="space-y-1">
             <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" />
-              <span>Chế độ tăng trưởng ảo theo giờ:</span>
+              <span>{t('admShellExt.fomoGrowthModeLabel')}</span>
             </label>
             <select
               value={priority}
               onChange={(e) => setPriority(e.target.value as ProductPriority)}
               className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-foreground text-xs font-bold focus:border-purple-500 focus:outline-none cursor-pointer"
             >
-              <option value="normal">⚡ Bình thường (Tự tăng nhẹ theo giờ)</option>
-              <option value="high">🔥 Ưu tiên cao (Sôi động, nổ thông báo toast nhiều)</option>
-              <option value="low">💤 Thấp (Tăng rất chậm)</option>
-              <option value="off">⛔ Tắt tự tăng (Cố định chính xác số lượng đã nhập)</option>
+              <option value="normal">{t('admShellExt.fomoOptNormal')}</option>
+              <option value="high">{t('admShellExt.fomoOptHigh')}</option>
+              <option value="low">{t('admShellExt.fomoOptLow')}</option>
+              <option value="off">{t('admShellExt.fomoOptOff')}</option>
             </select>
           </div>
         </div>
@@ -577,10 +605,14 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
               <ShieldCheck className="w-6 h-6" />
             </div>
             <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">
-              Đang ẨN toàn bộ số ảo — Hiển thị chuẩn 100% kho thật ngoài Web
+              {t('admShellExt.fomoHiddenBannerTitle')}
             </h4>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-              Web khách sẽ chỉ hiển thị chính xác số mã còn trong kho ({realStock} mã) và số lượt thực tế ({realSoldOrClaimed} {labelSoldOrClaimed.toLowerCase()}), không tự tăng thêm.
+              {t('admShellExt.fomoHiddenBannerDesc', {
+                stock: realStock,
+                sold: realSoldOrClaimed,
+                soldLabel: labelSoldOrClaimed.toLowerCase(),
+              })}
             </p>
           </div>
         )}
@@ -593,7 +625,7 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
             disabled={isSubmitting}
             className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold transition-all cursor-pointer"
           >
-            Hủy Bỏ
+            {t('admin.modals.cancel')}
           </button>
           <button
             type="button"
@@ -602,11 +634,11 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
             className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md hover:shadow-lg transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             {isSubmitting ? (
-              <span>Đang đồng bộ...</span>
+              <span>{t('admShellExt.fomoSyncingBtn')}</span>
             ) : (
               <>
                 <Check className="w-3.5 h-3.5" />
-                <span>Áp Dụng & Đồng Bộ Tức Thì</span>
+                <span>{t('admShellExt.fomoApplyBtn')}</span>
               </>
             )}
           </button>

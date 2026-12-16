@@ -58,7 +58,7 @@ export const AdminModuleSkeleton: React.FC = () => {
         {/* Loading notice text at bottom */}
         <div className="flex items-center justify-center space-x-2 py-3 text-xs text-slate-400 dark:text-slate-500">
           <Loader2 className="w-4 h-4 animate-spin text-blue-500" />
-          <span>{t('admin.loadingModule', 'Đang tải phân hệ quản trị...')}</span>
+          <span>{t('admin.loadingModule')}</span>
         </div>
       </div>
     </div>

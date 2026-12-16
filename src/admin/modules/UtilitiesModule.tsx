@@ -40,13 +40,15 @@ import { adminDataService } from '../services/adminDataService';
 import { marketingService } from '../../services/marketingService';
 import { InventoryItem } from '../types/adminTypes';
 import { UtilityProduct, UtilityCategory } from '../../types/game';
-import { formatCore, formatCurrencyVND, smartVietnameseMatch } from '../../utils/textUtils';
+import { formatCore, smartVietnameseMatch } from '../../utils/textUtils';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface UtilitiesModuleProps {
   onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
 }
 
 export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast }) => {
+  const { t, formatCurrency } = useLanguage();
   const [utilities, setUtilities] = useState<UtilityProduct[]>([]);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -91,11 +93,11 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
   // --- CREATE / EDIT PRODUCT MODAL STATE ---
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<UtilityProduct | null>(null);
-  const [productForm, setProductForm] = useState({
+  const [productForm, setProductForm] = useState(() => ({
     title: '',
     category: 'account',
-    category_label: 'Tài khoản Premium',
-    badge: 'HOT BÁN CHẠY',
+    category_label: t('admOpsBExt.ut_defaultCatLabel'),
+    badge: t('admOpsBExt.ut_defaultBadge'),
     original_price: 100000,
     discount_percent: 0,
     current_price: 100000,
@@ -104,16 +106,16 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
     virtual_sold_count: 0,
     description: '',
     instructions: '',
-    guide_links: [{ id: 'guide_1', text: 'Xem hướng dẫn chi tiết tại đây', url: '' }] as Array<{ id: string; text: string; url: string }>,
+    guide_links: [{ id: 'guide_1', text: t('admOpsBExt.ut_defaultGuideText'), url: '' }] as Array<{ id: string; text: string; url: string }>,
     guide_url: '',
-    guide_text: 'Xem hướng dẫn chi tiết tại đây',
+    guide_text: t('admOpsBExt.ut_defaultGuideText'),
     show_guide_link: true,
     show_warranty: false,
-    warranty_text: 'Bảo hành 1 đổi 1 suốt chu kỳ',
+    warranty_text: t('admOpsBExt.ut_defaultWarrantyText'),
     cover_image_url: 'https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?w=800&auto=format&fit=crop&q=80',
     product_images: ['https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?w=800&auto=format&fit=crop&q=80'] as string[],
     is_active: true,
-  });
+  }));
 
   // --- BATCH IMPORT MODAL STATE (NHẬP KHO) ---
   const [isBatchOpen, setIsBatchOpen] = useState(false);
@@ -165,7 +167,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
     navigator.clipboard.writeText(val);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 1500);
-    onShowToast('Đã sao chép mã / tài khoản', val, 'info');
+    onShowToast(t('admOpsBExt.ut_copiedTitle'), val, 'info');
   };
 
   const handleRandomizeVirtualSoldUnder10 = () => {
@@ -196,36 +198,36 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
     });
     setUtilities(adminDataService.getUtilities());
     onShowToast?.(
-      'Bổ sung số ảo thành công',
-      `Đã cập nhật số ảo đã bán ngẫu nhiên (32–212) cho ${updatedCount} mục có số lượng dưới 10!`,
+      t('admOpsBExt.ut_randVirtualSuccessTitle'),
+      t('admOpsBExt.ut_randVirtualSuccessDesc', { count: updatedCount }),
       'success'
     );
   };
 
   // --- PRODUCT FORM HANDLERS ---
   const handleOpenCreateProduct = () => {
-    const defaultCat = categoriesList[0] || { id: 'account', label: 'Tài khoản Premium' };
+    const defaultCat = categoriesList[0] || { id: 'account', label: t('admOpsBExt.ut_defaultCatLabel') };
     const defaultCover = 'https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?w=800&auto=format&fit=crop&q=80';
     setEditingProduct(null);
     setProductForm({
       title: '',
       category: defaultCat.id,
       category_label: defaultCat.label,
-      badge: 'HOT BÁN CHẠY',
+      badge: t('admOpsBExt.ut_defaultBadge'),
       original_price: 100000,
       discount_percent: 0,
       current_price: 100000,
       stock_quantity: 0,
       show_sold_count: true,
       virtual_sold_count: 0,
-      description: 'Thông tin tài khoản / key bản quyền chính hãng, bảo hành 1 đổi 1.',
-      instructions: 'Đăng nhập thông tin được cấp tự động sau khi hoàn tất mua hàng.',
-      guide_links: [{ id: 'guide_1', text: 'Xem hướng dẫn chi tiết tại đây', url: '' }],
+      description: t('admOpsBExt.ut_defaultDesc'),
+      instructions: t('admOpsBExt.ut_defaultInstructions'),
+      guide_links: [{ id: 'guide_1', text: t('admOpsBExt.ut_defaultGuideText'), url: '' }],
       guide_url: '',
-      guide_text: 'Xem hướng dẫn chi tiết tại đây',
+      guide_text: t('admOpsBExt.ut_defaultGuideText'),
       show_guide_link: true,
       show_warranty: false,
-      warranty_text: 'Bảo hành 1 đổi 1 suốt chu kỳ',
+      warranty_text: t('admOpsBExt.ut_defaultWarrantyText'),
       cover_image_url: defaultCover,
       product_images: [defaultCover],
       is_active: true,
@@ -240,17 +242,17 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
     if (Array.isArray(prod.guide_links) && prod.guide_links.length > 0) {
       initialGuideLinks = prod.guide_links.map((item, idx) => ({
         id: item.id || `guide_${idx + 1}`,
-        text: item.text || 'Xem hướng dẫn chi tiết tại đây',
+        text: item.text || t('admOpsBExt.ut_defaultGuideText'),
         url: item.url || '',
       }));
     } else if (prod.guide_url) {
       initialGuideLinks = [{
         id: 'guide_1',
-        text: prod.guide_text || 'Xem hướng dẫn chi tiết tại đây',
+        text: prod.guide_text || t('admOpsBExt.ut_defaultGuideText'),
         url: prod.guide_url || '',
       }];
     } else {
-      initialGuideLinks = [{ id: 'guide_1', text: 'Xem hướng dẫn chi tiết tại đây', url: '' }];
+      initialGuideLinks = [{ id: 'guide_1', text: t('admOpsBExt.ut_defaultGuideText'), url: '' }];
     }
 
     const existingImages = (Array.isArray(prod.product_images) && prod.product_images.length > 0)
@@ -260,7 +262,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
     setProductForm({
       title: prod.title,
       category: prod.category || 'account',
-      category_label: prod.category_label || 'Tài khoản Premium',
+      category_label: prod.category_label || t('admOpsBExt.ut_defaultCatLabel'),
       badge: prod.badge || '',
       original_price: prod.original_price,
       discount_percent: prod.discount_percent,
@@ -272,10 +274,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
       instructions: prod.instructions || '',
       guide_links: initialGuideLinks,
       guide_url: prod.guide_url || initialGuideLinks[0]?.url || '',
-      guide_text: prod.guide_text || initialGuideLinks[0]?.text || 'Xem hướng dẫn chi tiết tại đây',
+      guide_text: prod.guide_text || initialGuideLinks[0]?.text || t('admOpsBExt.ut_defaultGuideText'),
       show_guide_link: prod.show_guide_link !== false,
       show_warranty: prod.show_warranty === true,
-      warranty_text: prod.warranty_text || 'Bảo hành 1 đổi 1 suốt chu kỳ',
+      warranty_text: prod.warranty_text || t('admOpsBExt.ut_defaultWarrantyText'),
       cover_image_url: prod.cover_image_url || prod.icon_url || existingImages[0] || '',
       product_images: existingImages,
       is_active: prod.is_active !== false,
@@ -288,7 +290,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
       ...prev,
       guide_links: [
         ...prev.guide_links,
-        { id: `guide_${Date.now()}`, text: 'Xem hướng dẫn chi tiết tại đây', url: '' },
+        { id: `guide_${Date.now()}`, text: t('admOpsBExt.ut_defaultGuideText'), url: '' },
       ],
     }));
   };
@@ -309,7 +311,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
 
   const handleFormCategoryChange = (catId: string) => {
     const found = categoriesList.find((c) => c.id === catId);
-    const label = found ? found.label : (catId === 'other' ? 'Tiện Ích Khác' : catId);
+    const label = found ? found.label : (catId === 'other' ? t('admOpsBExt.ut_catOther') : catId);
 
     setProductForm((prev) => ({
       ...prev,
@@ -321,7 +323,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
   const handleCreateCategory = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCatName.trim()) {
-      onShowToast('Lỗi', 'Vui lòng nhập tên danh mục tiện ích.', 'error');
+      onShowToast(t('admOpsBExt.ut_errTitle'), t('admOpsBExt.ut_errCatNameRequired'), 'error');
       return;
     }
     const cleanName = newCatName.trim();
@@ -341,12 +343,12 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
     setCategoriesList(updated);
     setNewCatName('');
     setNewCatIcon('✨');
-    onShowToast('Thành công', `Đã tạo danh mục "${cleanName}".`, 'success');
+    onShowToast(t('admOpsBExt.ut_successTitle'), t('admOpsBExt.ut_catCreatedDesc', { name: cleanName }), 'success');
   };
 
   const handleDeleteCategory = (cat: UtilityCategory) => {
     if (cat.isSystem) {
-      onShowToast('Cảnh báo', 'Không thể xóa danh mục mặc định của hệ thống.', 'error');
+      onShowToast(t('admOpsBExt.ut_warnTitle'), t('admOpsBExt.ut_errDeleteSystemCat'), 'error');
       return;
     }
     const updated = adminDataService.deleteUtilityCategory(cat.id);
@@ -355,13 +357,13 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
       setCategoryFilter('ALL');
     }
     setDeletingCat(null);
-    onShowToast('Đã xóa danh mục', `Đã xóa danh mục "${cat.label}".`, 'info');
+    onShowToast(t('admOpsBExt.ut_catDeletedTitle'), t('admOpsBExt.ut_catDeletedDesc', { name: cat.label }), 'info');
   };
 
   const handleProductSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!productForm.title.trim()) {
-      onShowToast('Lỗi', 'Vui lòng nhập tên gói tiện ích / dịch vụ.', 'error');
+      onShowToast(t('admOpsBExt.ut_errTitle'), t('admOpsBExt.ut_errPkgTitleRequired'), 'error');
       return;
     }
 
@@ -387,7 +389,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
       .filter((item) => item.text || item.url);
 
     const primaryUrl = cleanGuideLinks.find((l) => l.url)?.url || (productForm.guide_url || '').trim();
-    const primaryText = cleanGuideLinks.find((l) => l.text)?.text || 'Xem hướng dẫn chi tiết tại đây';
+    const primaryText = cleanGuideLinks.find((l) => l.text)?.text || t('admOpsBExt.ut_defaultGuideText');
 
     const finalImages = (productForm.product_images || []).filter((img) => typeof img === 'string' && img.trim().length > 0);
     const coverImg = (finalImages[0] || productForm.cover_image_url || '').trim();
@@ -412,7 +414,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
       guide_text: primaryText,
       show_guide_link: productForm.show_guide_link,
       show_warranty: Boolean(productForm.show_warranty),
-      warranty_text: (productForm.warranty_text || '').trim() || 'Bảo hành 1 đổi 1 suốt chu kỳ',
+      warranty_text: (productForm.warranty_text || '').trim() || t('admOpsBExt.ut_defaultWarrantyText'),
       icon_url: coverImg || undefined,
       cover_image_url: coverImg || undefined,
       product_images: finalImages.length > 0 ? finalImages : (coverImg ? [coverImg] : undefined),
@@ -420,10 +422,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
     });
 
     onShowToast(
-      'Thành công',
+      t('admOpsBExt.ut_successTitle'),
       editingProduct
-        ? `Đã cập nhật gói ${productForm.title}.`
-        : `Đã tạo gói tiện ích ${productForm.title} mới.`,
+        ? t('admOpsBExt.ut_pkgUpdatedDesc', { title: productForm.title })
+        : t('admOpsBExt.ut_pkgCreatedDesc', { title: productForm.title }),
       'success'
     );
     setIsProductModalOpen(false);
@@ -460,10 +462,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
     adminDataService.pushFullStateToKV();
 
     onShowToast(
-      'Nhập kho thành công!',
+      t('admOpsBExt.ut_importSuccessTitle'),
       duplicateCount > 0
-        ? `Đã nạp thành công ${itemsToImport.length} mã vào kho (bao gồm ${duplicateCount} mã trùng lặp). Tổng kho hiện có: ${totalAvail} mã.`
-        : `Đã nạp thêm ${itemsToImport.length} mã vào gói "${selectedProductForBatch.title}". Tổng kho hiện có: ${totalAvail} mã.`,
+        ? t('admOpsBExt.ut_importSuccessDupDesc', { count: itemsToImport.length, dupCount: duplicateCount, total: totalAvail })
+        : t('admOpsBExt.ut_importSuccessDesc', { count: itemsToImport.length, title: selectedProductForBatch.title, total: totalAvail }),
       'success'
     );
     setIsBatchOpen(false);
@@ -485,7 +487,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
       .filter(Boolean);
 
     if (lines.length === 0) {
-      onShowToast('Lỗi', 'Vui lòng nhập ít nhất một dòng mã / tài khoản.', 'error');
+      onShowToast(t('admOpsBExt.ut_errTitle'), t('admOpsBExt.ut_errBatchEmpty'), 'error');
       return;
     }
 
@@ -520,14 +522,14 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
             code,
             serial,
             reason: 'ALREADY_IN_INVENTORY',
-            reasonText: 'Đã có trong kho',
+            reasonText: t('admOpsBExt.ut_dupInInventory'),
           });
         } else if (seenInBatchSet.has(lowerCode)) {
           detectedDuplicates.push({
             code,
             serial,
             reason: 'DUPLICATE_IN_INPUT',
-            reasonText: 'Trùng trong danh sách dán',
+            reasonText: t('admOpsBExt.ut_dupInInput'),
           });
         } else {
           seenInBatchSet.add(lowerCode);
@@ -537,7 +539,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
     }
 
     if (allItems.length === 0) {
-      onShowToast('Lỗi', 'Không tìm thấy mã hợp lệ nào để nhập.', 'error');
+      onShowToast(t('admOpsBExt.ut_errTitle'), t('admOpsBExt.ut_errNoValidCode'), 'error');
       return;
     }
 
@@ -573,7 +575,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
   const handleDeleteProductConfirm = () => {
     if (!deletingProduct) return;
     adminDataService.deleteUtility(deletingProduct.id);
-    onShowToast('Đã xóa', `Đã xóa gói "${deletingProduct.title}".`, 'info');
+    onShowToast(t('admOpsBExt.ut_deletedTitle'), t('admOpsBExt.ut_pkgDeletedDesc', { title: deletingProduct.title }), 'info');
     setDeletingProduct(null);
     loadData();
   };
@@ -599,7 +601,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
       adminDataService.saveUtilityItem(targetProd);
     }
 
-    onShowToast('Đã xóa mã', 'Mã code / tài khoản đã được xóa khỏi kho.', 'info');
+    onShowToast(t('admOpsBExt.ut_codeDeletedTitle'), t('admOpsBExt.ut_codeDeletedDesc'), 'info');
     setDeletingInventoryItem(null);
     loadData();
   };
@@ -617,7 +619,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
     detailProduct.stock_quantity = remainingCount;
     adminDataService.saveUtilityItem(detailProduct);
 
-    onShowToast('Đã xóa thành công', `Đã xóa ${count} mã khỏi kho của gói "${detailProduct.title}".`, 'success');
+    onShowToast(t('admOpsBExt.ut_bulkDeletedTitle'), t('admOpsBExt.ut_bulkDeletedDesc', { count, title: detailProduct.title }), 'success');
     setSelectedDetailIds([]);
     setIsBulkDeleteDetailOpen(false);
     loadData();
@@ -628,10 +630,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
     const res = adminDataService.toggleProductStock(prod.id, 'utility');
     if (res.success) {
       onShowToast(
-        res.isNowInStock ? 'Đã mở bán lại' : 'Đã chọn hết hàng',
+        res.isNowInStock ? t('admOpsBExt.ut_reopenedTitle') : t('admOpsBExt.ut_markedOosTitle'),
         res.isNowInStock
-          ? `Gói "${prod.title}" đã chuyển sang trạng thái còn hàng (${res.count} mã).`
-          : `Gói "${prod.title}" đã được đánh dấu hết hàng.`,
+          ? t('admOpsBExt.ut_reopenedDesc', { title: prod.title, count: res.count })
+          : t('admOpsBExt.ut_markedOosDesc', { title: prod.title }),
         res.isNowInStock ? 'success' : 'info'
       );
       loadData();
@@ -665,7 +667,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
   ).filter((i) => i.status === 'SOLD').length;
 
   const categories = [
-    { id: 'ALL', label: 'Tất cả tiện ích', icon: Layers, emoji: '📦' },
+    { id: 'ALL', label: t('admOpsBExt.ut_catAll'), icon: Layers, emoji: '📦' },
     ...categoriesList.map((c) => {
       let IconComp: any = Tag;
       if (c.id === 'account') IconComp = Tv;
@@ -713,7 +715,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
           }`}
         >
           <Wrench className="w-3.5 h-3.5" />
-          <span>Danh Mục Tiện Ích & Dịch Vụ</span>
+          <span>{t('admOpsBExt.ut_tabUtilities')}</span>
           <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-black/20 text-white font-mono">
             {utilities.length}
           </span>
@@ -728,12 +730,12 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
           }`}
         >
           <Dices className="w-3.5 h-3.5 text-amber-400" />
-          <span>🎡 Thiết Lập Vòng Quay May Mắn</span>
+          <span>🎡 {t('admOpsBExt.ut_tabWheel')}</span>
         </button>
       </div>
 
       {subTab === 'wheel' ? (
-        <LuckyWheelAdminManager onShowToast={onShowToast} contextTitle="Tiện Ích & Dịch Vụ" />
+        <LuckyWheelAdminManager onShowToast={onShowToast} contextTitle={t('admOpsBExt.ut_contextTitle')} />
       ) : (
         <>
           {/* Top Header Card (Matching CodeInventoryModule) */}
@@ -741,13 +743,13 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-100 pb-5 dark:border-slate-800">
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <span>Danh Mục Tiện Ích & Gói Dịch Vụ Bán</span>
+              <span>{t('admOpsBExt.ut_headerTitle')}</span>
               <span className="text-xs bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full dark:bg-indigo-950/50 dark:text-indigo-400 font-mono">
-                {utilities.length} Gói
+                {t('admOpsBExt.ut_pkgCountBadge', { count: utilities.length })}
               </span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Quản lý các sản phẩm tiện ích, tài khoản Premium, key bản quyền, VPS, tồn kho mã thực tế và giá tiền tự động đồng bộ lên Web Khách.
+              {t('admOpsBExt.ut_headerDesc')}
             </p>
           </div>
 
@@ -759,7 +761,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm tiện ích (Netflix, Spotify, Key Win, Tool, VPS...)"
+                placeholder={t('admOpsBExt.ut_searchPlaceholder')}
                 className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-8 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
               {searchQuery && (
@@ -767,7 +769,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                   type="button"
                   onClick={() => setSearchQuery('')}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5"
-                  title="Xóa tìm kiếm"
+                  title={t('admOpsBExt.ut_clearSearch')}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -780,15 +782,15 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
               onChange={(e) => setSortFilter(e.target.value as any)}
               className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
             >
-              <option value="NEWEST">⚡ Mới thêm nhất</option>
-              <option value="PRICE_ASC">Giá tăng dần</option>
-              <option value="PRICE_DESC">Giá giảm dần</option>
-              <option value="STOCK">Tồn kho nhiều nhất</option>
+              <option value="NEWEST">⚡ {t('admOpsBExt.ut_sortNewest')}</option>
+              <option value="PRICE_ASC">{t('admOpsBExt.ut_sortPriceAsc')}</option>
+              <option value="PRICE_DESC">{t('admOpsBExt.ut_sortPriceDesc')}</option>
+              <option value="STOCK">{t('admOpsBExt.ut_sortStock')}</option>
             </select>
 
             {/* BỘ LỌC HIỂN THỊ CỘT TRỰC QUAN (ĐÃ BÁN, HÀNG CÒN, SỐ ẢO) */}
             <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs">
-              <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 px-1 uppercase tracking-wider">Hiển thị:</span>
+              <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 px-1 uppercase tracking-wider">{t('admOpsBExt.ut_displayLabel')}</span>
               {/* Nút 1: Đã bán */}
               <button
                 type="button"
@@ -803,8 +805,8 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                     await adminDataService.pushFullStateToKV(true);
                   } catch (e) {}
                   onShowToast(
-                    'Cấu hình hiển thị Tiện Ích',
-                    next ? 'Đã bật hiển thị "Đã bán" trên Web Khách & Admin' : 'Đã ẩn hiển thị "Đã bán" trên Web Khách & Admin',
+                    t('admOpsBExt.ut_displayConfigTitle'),
+                    next ? t('admOpsBExt.ut_soldShownDesc') : t('admOpsBExt.ut_soldHiddenDesc'),
                     'success'
                   );
                 }}
@@ -813,10 +815,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                     ? 'bg-amber-500 text-white shadow-xs'
                     : 'text-slate-500 hover:text-slate-900 dark:hover:text-white line-through opacity-70'
                 }`}
-                title={showAdminSold ? 'Đang hiện "Đã bán" trên Web Khách & Admin (Nhấn để ẩn)' : 'Đang ẩn "Đã bán" trên Web Khách & Admin (Nhấn để hiện)'}
+                title={showAdminSold ? t('admOpsBExt.ut_soldToggleHideTip') : t('admOpsBExt.ut_soldToggleShowTip')}
               >
                 {showAdminSold ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                <span>Đã bán</span>
+                <span>{t('admOpsBExt.ut_soldBtn')}</span>
               </button>
 
               {/* Nút 2: Hàng còn */}
@@ -832,10 +834,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                     ? 'bg-emerald-600 text-white shadow-xs'
                     : 'text-slate-500 hover:text-slate-900 dark:hover:text-white line-through opacity-70'
                 }`}
-                title={showAdminStock ? 'Đang hiện Hàng Còn (Nhấn để ẩn)' : 'Đang ẩn Hàng Còn (Nhấn để hiện)'}
+                title={showAdminStock ? t('admOpsBExt.ut_stockToggleHideTip') : t('admOpsBExt.ut_stockToggleShowTip')}
               >
                 {showAdminStock ? <Boxes className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                <span>Hàng còn</span>
+                <span>{t('admOpsBExt.ut_stockBtn')}</span>
               </button>
 
               {/* Nút 3: Số ảo Web (Chỉ hiện trong chế độ Dev nội bộ — ẩn ở Production theo D5) */}
@@ -852,10 +854,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                       ? 'bg-purple-600 text-white shadow-xs'
                       : 'text-slate-500 hover:text-slate-900 dark:hover:text-white line-through opacity-70'
                   }`}
-                  title={showVirtualStats ? 'Đang hiện Số Ảo Web (Nhấn để ẩn)' : 'Đang ẩn Số Ảo Web (Nhấn để hiện)'}
+                  title={showVirtualStats ? t('admOpsBExt.ut_virtualToggleHideTip') : t('admOpsBExt.ut_virtualToggleShowTip')}
                 >
                   {showVirtualStats ? <Sparkles className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                  <span>Số ảo Web</span>
+                  <span>{t('admOpsBExt.ut_virtualBtn')}</span>
                 </button>
               )}
             </div>
@@ -873,10 +875,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
-                title="Gom nhóm các gói cùng chủ đề thành sản phẩm đại diện"
+                title={t('admOpsBExt.ut_viewGroupedTip')}
               >
                 <Layers className="h-3.5 w-3.5" />
-                <span>Nhóm đại diện</span>
+                <span>{t('admOpsBExt.ut_viewGrouped')}</span>
               </button>
               <button
                 type="button"
@@ -889,10 +891,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
-                title="Xem danh sách tất cả các gói lẻ"
+                title={t('admOpsBExt.ut_viewFlatTip')}
               >
                 <Tag className="h-3.5 w-3.5" />
-                <span>Tất cả gói lẻ</span>
+                <span>{t('admOpsBExt.ut_viewFlat')}</span>
               </button>
             </div>
 
@@ -902,10 +904,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                 type="button"
                 onClick={handleRandomizeVirtualSoldUnder10}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100 dark:border-purple-800 dark:bg-purple-950/50 dark:hover:bg-purple-900/50 px-3.5 py-2 text-xs font-bold text-purple-700 dark:text-purple-300 shadow-sm cursor-pointer transition-colors active:scale-95"
-                title="Bổ sung số lượng bán ảo ngẫu nhiên từ 32 đến 212 cho các mặt hàng có số lượng đã bán dưới 10"
+                title={t('admOpsBExt.ut_randVirtualBtnTip')}
               >
                 <Sparkles className="h-4 w-4" />
-                <span>Bổ Sung Số Ảo (32–212)</span>
+                <span>{t('admOpsBExt.ut_randVirtualBtn')}</span>
               </button>
             )}
 
@@ -913,10 +915,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
             <button
               onClick={() => setIsCategoryModalOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/50 px-3.5 py-2 text-xs font-bold text-indigo-700 dark:text-indigo-300 shadow-sm cursor-pointer transition-colors"
-              title="Quản lý và tạo danh mục mới"
+              title={t('admOpsBExt.ut_createCatBtnTip')}
             >
               <FolderPlus className="h-4 w-4" />
-              <span>+ Tạo Danh Mục</span>
+              <span>{t('admOpsBExt.ut_createCatBtn')}</span>
             </button>
 
             {/* Create Product Button */}
@@ -925,7 +927,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
               className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-4 py-2 text-xs font-bold text-white shadow hover:opacity-95 cursor-pointer"
             >
               <Plus className="h-4 w-4" />
-              <span>+ Tạo Gói Mới</span>
+              <span>{t('admOpsBExt.ut_createPkgBtn')}</span>
             </button>
           </div>
         </div>
@@ -954,30 +956,30 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
           <button
             onClick={() => setIsCategoryModalOpen(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/80 transition-all cursor-pointer shadow-sm ml-1"
-            title="Thêm danh mục mới"
+            title={t('admOpsBExt.ut_addCatTip')}
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>+ Thêm Danh Mục</span>
+            <span>{t('admOpsBExt.ut_addCatBtn')}</span>
           </button>
         </div>
 
         {/* Mini KPI Bar */}
         <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
           <div className="bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
-            <span className="text-slate-400 block text-[11px]">Tổng Gói Bán:</span>
+            <span className="text-slate-400 block text-[11px]">{t('admOpsBExt.ut_kpiTotalPkgs')}</span>
             <strong className="text-slate-800 dark:text-slate-200 font-mono text-sm">{utilities.length}</strong>
           </div>
           <div className="bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
-            <span className="text-slate-400 block text-[11px]">Mã Sẵn Bán (Available):</span>
-            <strong className="text-emerald-600 dark:text-emerald-400 font-mono text-sm">{totalAvailableStock} mã</strong>
+            <span className="text-slate-400 block text-[11px]">{t('admOpsBExt.ut_kpiAvailable')}</span>
+            <strong className="text-emerald-600 dark:text-emerald-400 font-mono text-sm">{t('admOpsBExt.ut_codesCount', { count: totalAvailableStock })}</strong>
           </div>
           <div className="bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
-            <span className="text-slate-400 block text-[11px]">Mã Đã Bán (Sold):</span>
-            <strong className="text-indigo-600 dark:text-indigo-400 font-mono text-sm">{totalSoldStock} mã</strong>
+            <span className="text-slate-400 block text-[11px]">{t('admOpsBExt.ut_kpiSold')}</span>
+            <strong className="text-indigo-600 dark:text-indigo-400 font-mono text-sm">{t('admOpsBExt.ut_codesCount', { count: totalSoldStock })}</strong>
           </div>
           <div className="bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
-            <span className="text-slate-400 block text-[11px]">Quy Đổi Tiền Tệ:</span>
-            <strong className="text-purple-600 dark:text-purple-400 font-bold text-xs">1 VNĐ = 1 Core</strong>
+            <span className="text-slate-400 block text-[11px]">{t('admOpsBExt.ut_kpiRate')}</span>
+            <strong className="text-purple-600 dark:text-purple-400 font-bold text-xs">{t('admOpsBExt.ut_kpiRateVal')}</strong>
           </div>
         </div>
       </div>
@@ -1016,7 +1018,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                        {getCategoryIcon(parentUtil.category)} {parentUtil.category_label || 'TIỆN ÍCH'}
+                        {getCategoryIcon(parentUtil.category)} {parentUtil.category_label || t('admOpsBExt.ut_catFallbackUpper')}
                       </span>
                       {parentUtil.badge && (
                         <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
@@ -1024,7 +1026,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                         </span>
                       )}
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800 font-mono">
-                        {pkgs.length} gói tùy chọn
+                        {t('admOpsBExt.ut_subPkgOptionCount', { count: pkgs.length })}
                       </span>
                     </div>
 
@@ -1035,7 +1037,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                           : 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200 dark:border-rose-800'
                       }`}
                     >
-                      {groupAvailableStock > 0 ? 'ĐANG BÁN' : 'HẾT HÀNG'}
+                      {groupAvailableStock > 0 ? t('admOpsBExt.ut_statusOnSale') : t('admOpsBExt.ut_statusOutOfStock')}
                     </span>
                   </div>
 
@@ -1059,7 +1061,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                         {parentUtil.title}
                       </h4>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 mt-0.5 leading-snug">
-                        {parentUtil.description || 'Dòng sản phẩm tiện ích đám mây chính hãng.'}
+                        {parentUtil.description || t('admOpsBExt.ut_groupedDefaultDesc')}
                       </p>
                     </div>
                   </div>
@@ -1068,28 +1070,28 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                   <div className="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                     <div>
                       <div className="flex items-baseline gap-1.5">
-                        <span className="text-[11px] text-slate-400 font-medium">Từ</span>
+                        <span className="text-[11px] text-slate-400 font-medium">{t('admOpsBExt.ut_priceFrom')}</span>
                         <span className="font-mono text-base font-black text-amber-500 dark:text-amber-400">
-                          {formatCurrencyVND(minPrice)}
+                          {formatCurrency(minPrice)}
                         </span>
                       </div>
                       <span className="text-[10px] font-bold text-indigo-500 font-mono">
-                        Quy đổi: {formatCore(minPrice)}
+                        {t('admOpsBExt.ut_convertLabel', { core: formatCore(minPrice) })}
                       </span>
                     </div>
 
                     <div className="text-right space-y-0.5 font-mono text-[11px]">
                       {showAdminStock && (
                         <div>
-                          <span className="text-slate-400 font-sans text-[10px]">Tổng kho: </span>
+                          <span className="text-slate-400 font-sans text-[10px]">{t('admOpsBExt.ut_totalStockLabel')}</span>
                           <strong className={`text-xs ${groupAvailableStock > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400 font-bold'}`}>
-                            {groupAvailableStock > 0 ? `${groupAvailableStock} mã` : 'Hết hàng'}
+                            {groupAvailableStock > 0 ? t('admOpsBExt.ut_codesCount', { count: groupAvailableStock }) : t('admOpsBExt.ut_outOfStockShort')}
                           </strong>
                         </div>
                       )}
                       {showAdminSold && (
                         <div>
-                          <span className="text-slate-400 font-sans text-[10px]">Tổng bán: </span>
+                          <span className="text-slate-400 font-sans text-[10px]">{t('admOpsBExt.ut_totalSoldLabel')}</span>
                           <strong className="text-slate-700 dark:text-slate-300 text-xs">{groupSoldStock}</strong>
                         </div>
                       )}
@@ -1101,7 +1103,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                     <div className="flex items-center justify-between text-xs font-bold text-slate-600 dark:text-slate-300">
                       <span className="flex items-center gap-1.5">
                         <Layers className="w-3.5 h-3.5 text-indigo-500" />
-                        <span>Danh Sách Các Gói Con ({pkgs.length}):</span>
+                        <span>{t('admOpsBExt.ut_subPkgListTitle', { count: pkgs.length })}</span>
                       </span>
                     </div>
 
@@ -1138,13 +1140,13 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                                       : 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400'
                                   }`}
                                 >
-                                  {subStock > 0 ? `Kho: ${subStock}` : 'Hết mã'}
+                                  {subStock > 0 ? t('admOpsBExt.ut_subStockCount', { count: subStock }) : t('admOpsBExt.ut_outOfCodes')}
                                 </span>
                               </div>
 
                               <div className="flex items-center gap-2 mt-0.5 font-mono text-[11px]">
                                 <span className="font-bold text-amber-600 dark:text-amber-400">
-                                  {formatCurrencyVND(pkg.price)}
+                                  {formatCurrency(pkg.price)}
                                 </span>
                                 <span className="text-slate-400">({formatCore(pkg.price)})</span>
                               </div>
@@ -1156,10 +1158,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                                 type="button"
                                 onClick={() => handleOpenBatchImport(originalProd)}
                                 className="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/50 dark:text-indigo-300 text-[10px] font-bold transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
-                                title="Nhập thêm mã vào gói này"
+                                title={t('admOpsBExt.ut_btnImportSubTip')}
                               >
                                 <Upload className="w-2.5 h-2.5" />
-                                <span>+ Nhập kho</span>
+                                <span>{t('admOpsBExt.ut_btnImportSub')}</span>
                               </button>
 
                               <button
@@ -1167,10 +1169,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                                 onClick={() => handleOpenDetail(originalProd)}
                                 className="px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 dark:bg-teal-950/50 dark:hover:bg-teal-900/50 dark:text-teal-300 text-[10px] font-bold transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
                                 data-testid="btn-util-inventory-detail"
-                                title="Xem danh sách mã trong kho"
+                                title={t('admOpsBExt.ut_btnStockDetailTip')}
                               >
                                 <Boxes className="w-2.5 h-2.5" />
-                                <span>Kho mã</span>
+                                <span>{t('admOpsBExt.ut_btnStockDetail')}</span>
                               </button>
 
                               {isDevMode && (
@@ -1179,11 +1181,11 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                                   onClick={() => setFomoAdjustProduct(originalProd)}
                                   className="px-1.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-[10px] font-bold transition-colors cursor-pointer flex items-center gap-0.5 border border-amber-500/20"
                                   data-testid="btn-quick-fomo-util"
-                                  aria-label="Chỉnh số ảo và FOMO tiện ích"
-                                  title="Chỉnh số ảo & FOMO gói này"
+                                  aria-label={t('admOpsBExt.ut_fomoAriaLabel')}
+                                  title={t('admOpsBExt.ut_fomoSubTip')}
                                 >
                                   <Sparkles className="w-2.5 h-2.5 text-amber-500" />
-                                  <span>Số ảo</span>
+                                  <span>{t('admOpsBExt.ut_btnVirtualShort')}</span>
                                 </button>
                               )}
 
@@ -1195,7 +1197,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                                     ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400'
                                     : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
                                 }`}
-                                title={subStock > 0 ? 'Đánh dấu hết hàng' : 'Mở bán lại'}
+                                title={subStock > 0 ? t('admOpsBExt.ut_markOosTip') : t('admOpsBExt.ut_reopenSaleTip')}
                               >
                                 {subStock > 0 ? <Ban className="w-2.5 h-2.5" /> : <CheckCircle2 className="w-2.5 h-2.5" />}
                               </button>
@@ -1204,17 +1206,17 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                                 type="button"
                                 onClick={() => handleOpenEditProduct(originalProd)}
                                 className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-slate-200 text-[10px] font-bold transition-colors cursor-pointer flex items-center gap-1"
-                                title="Chỉnh sửa thông tin gói"
+                                title={t('admOpsBExt.ut_editPkgTip')}
                               >
                                 <Edit2 className="w-2.5 h-2.5" />
-                                <span>Sửa</span>
+                                <span>{t('admOpsBExt.ut_btnEdit')}</span>
                               </button>
 
                               <button
                                 type="button"
                                 onClick={() => setDeletingProduct(originalProd)}
                                 className="px-1.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/50 dark:hover:bg-rose-900/50 dark:text-rose-400 text-[10px] font-bold transition-colors cursor-pointer"
-                                title="Xóa gói này"
+                                title={t('admOpsBExt.ut_deletePkgSubTip')}
                               >
                                 <Trash2 className="w-2.5 h-2.5" />
                               </button>
@@ -1247,7 +1249,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
-                      {getCategoryIcon(prod.category)} {prod.category_label || (prod.category ? prod.category.toUpperCase() : 'TIỆN ÍCH')}
+                      {getCategoryIcon(prod.category)} {prod.category_label || (prod.category ? prod.category.toUpperCase() : t('admOpsBExt.ut_catFallbackUpper'))}
                     </span>
                     {prod.badge && (
                       <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
@@ -1260,9 +1262,9 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                         : (prod.guide_url?.trim() ? 1 : 0);
                       if (count === 0) return null;
                       return (
-                        <span className="inline-flex items-center gap-1 text-[9px] font-semibold px-1.5 py-0.2 rounded-full bg-teal-50 text-teal-600 dark:bg-teal-950/40 dark:text-teal-400 border border-teal-200 dark:border-teal-800" title={`Số link hướng dẫn: ${count}`}>
+                        <span className="inline-flex items-center gap-1 text-[9px] font-semibold px-1.5 py-0.2 rounded-full bg-teal-50 text-teal-600 dark:bg-teal-950/40 dark:text-teal-400 border border-teal-200 dark:border-teal-800" title={t('admOpsBExt.ut_guideLinkCountTip', { count })}>
                           <Link2 className="w-2.5 h-2.5" />
-                          {count > 1 ? `${count} HD` : 'Có HD'}
+                          {count > 1 ? t('admOpsBExt.ut_guideCountShort', { count }) : t('admOpsBExt.ut_hasGuideShort')}
                         </span>
                       );
                     })()}
@@ -1274,7 +1276,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                         : 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200 dark:border-rose-800'
                     }`}
                   >
-                    {prod.is_active !== false && displayStock > 0 ? 'ĐANG BÁN' : 'HẾT HÀNG'}
+                    {prod.is_active !== false && displayStock > 0 ? t('admOpsBExt.ut_statusOnSale') : t('admOpsBExt.ut_statusOutOfStock')}
                   </span>
                 </div>
 
@@ -1298,7 +1300,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                       {prod.title}
                     </h4>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5 leading-snug">
-                      {prod.description || 'Sản phẩm tiện ích và dịch vụ số ngoài lề chính hãng.'}
+                      {prod.description || t('admOpsBExt.ut_flatDefaultDesc')}
                     </p>
                   </div>
                 </div>
@@ -1308,12 +1310,12 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                   <div>
                     <div className="flex items-baseline gap-1.5">
                       <span className="font-mono text-sm font-black text-amber-500 dark:text-amber-400">
-                        {formatCurrencyVND(prod.current_price)}
+                        {formatCurrency(prod.current_price)}
                       </span>
                       {prod.original_price > prod.current_price && (
                         <>
                           <span className="font-mono text-[10px] text-slate-400 line-through">
-                            {formatCurrencyVND(prod.original_price)}
+                            {formatCurrency(prod.original_price)}
                           </span>
                           <span className="text-[9px] font-bold text-rose-500">
                             -{prod.discount_percent}%
@@ -1322,7 +1324,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                       )}
                     </div>
                     <span className="text-[9px] font-bold text-indigo-500 font-mono">
-                      Quy đổi: {formatCore(prod.current_price)}
+                      {t('admOpsBExt.ut_convertLabel', { core: formatCore(prod.current_price) })}
                     </span>
                   </div>
 
@@ -1331,21 +1333,21 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                     <div className="text-[11px] font-mono">
                       {showAdminStock && (
                         <>
-                          <span className="text-slate-400 font-sans text-[10px]">Kho: </span>
+                          <span className="text-slate-400 font-sans text-[10px]">{t('admOpsBExt.ut_stockPrefix')}</span>
                           <strong className={`text-xs ${displayStock > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400 font-bold'}`}>
-                            {displayStock > 0 ? `${displayStock} mã` : 'Hết hàng'}
+                            {displayStock > 0 ? t('admOpsBExt.ut_codesCount', { count: displayStock }) : t('admOpsBExt.ut_outOfStockShort')}
                           </strong>
                         </>
                       )}
                       {showAdminStock && showAdminSold && <span className="text-slate-400 font-sans text-[10px] ml-1">| </span>}
                       {showAdminSold && (
                         <>
-                          <span className="text-slate-400 font-sans text-[10px]">Bán: </span>
+                          <span className="text-slate-400 font-sans text-[10px]">{t('admOpsBExt.ut_soldPrefix')}</span>
                           <strong className="text-slate-700 dark:text-slate-300 text-xs">{prod.sold_count || 0}</strong>
                         </>
                       )}
                       {!showAdminStock && !showAdminSold && (
-                        <span className="text-[10px] text-slate-400 italic">Đã ẩn kho & bán</span>
+                        <span className="text-[10px] text-slate-400 italic">{t('admOpsBExt.ut_hiddenStockSold')}</span>
                       )}
                     </div>
 
@@ -1364,18 +1366,18 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                           </span>
                           {showAdminStock && (
                             <span className={`font-bold ${webStock > 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-rose-500'}`}>
-                              Còn {webStock}
+                              {t('admOpsBExt.ut_webRemainCount', { count: webStock })}
                             </span>
                           )}
                           {showAdminStock && showAdminSold && <span className="text-slate-300 dark:text-slate-600">|</span>}
                           {showAdminSold && (
                             <span className="text-amber-600 dark:text-amber-400 font-bold">
-                              Bán {webSold}
+                              {t('admOpsBExt.ut_webSoldCount', { count: webSold })}
                             </span>
                           )}
                           {(isStockFomoDiff || isSoldFomoDiff) && (
-                            <span className="inline-flex items-center px-1 rounded text-[8px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20" title="Đang có số ảo FOMO">
-                              Ảo
+                            <span className="inline-flex items-center px-1 rounded text-[8px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20" title={t('admOpsBExt.ut_fomoActiveTip')}>
+                              {t('admOpsBExt.ut_virtualBadge')}
                             </span>
                           )}
                         </div>
@@ -1393,7 +1395,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-[11px] font-bold transition-colors cursor-pointer"
                   >
                     <Upload className="h-3 w-3 text-indigo-600 dark:text-indigo-400" />
-                    <span>Nhập kho</span>
+                    <span>{t('admOpsBExt.ut_btnImportFlat')}</span>
                   </button>
 
                   <button
@@ -1402,7 +1404,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-[11px] font-bold transition-colors cursor-pointer"
                   >
                     <Boxes className="h-3 w-3 text-teal-600 dark:text-teal-400" />
-                    <span>Chi tiết</span>
+                    <span>{t('admOpsBExt.ut_btnDetailFlat')}</span>
                   </button>
 
                   {/* NÚT CHỈNH SỐ ẢO (DEV-ONLY in Production) */}
@@ -1410,13 +1412,13 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                     <button
                       type="button"
                       data-testid="btn-quick-fomo-util-flat"
-                      aria-label="Chỉnh số ảo và FOMO tiện ích"
+                      aria-label={t('admOpsBExt.ut_fomoAriaLabel')}
                       onClick={() => setFomoAdjustProduct(prod)}
                       className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-[11px] font-bold transition-colors cursor-pointer border border-amber-500/25 shadow-xs"
-                      title="Điều chỉnh số ảo & FOMO hiển thị ngoài web cho tiện ích này"
+                      title={t('admOpsBExt.ut_fomoFlatTip')}
                     >
                       <Sparkles className="h-3 w-3 text-amber-500" />
-                      <span>Số ảo</span>
+                      <span>{t('admOpsBExt.ut_btnVirtualShort')}</span>
                     </button>
                   )}
 
@@ -1429,17 +1431,17 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                         ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50'
                         : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/50'
                     }`}
-                    title={displayStock > 0 ? 'Bấm để đánh dấu hết hàng' : 'Bấm để mở bán lại'}
+                    title={displayStock > 0 ? t('admOpsBExt.ut_clickMarkOosTip') : t('admOpsBExt.ut_clickReopenTip')}
                   >
                     {displayStock > 0 ? (
                       <>
                         <Ban className="h-3 w-3 text-rose-600 dark:text-rose-400" />
-                        <span>Hết hàng</span>
+                        <span>{t('admOpsBExt.ut_outOfStockShort')}</span>
                       </>
                     ) : (
                       <>
                         <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                        <span>Còn hàng</span>
+                        <span>{t('admOpsBExt.ut_inStockShort')}</span>
                       </>
                     )}
                   </button>
@@ -1449,18 +1451,18 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                   <button
                     onClick={() => handleOpenEditProduct(prod)}
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/50 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 text-[11px] font-bold transition-all cursor-pointer shadow-2xs"
-                    title="Chỉnh sửa gói tiện ích"
+                    title={t('admOpsBExt.ut_editUtilPkgTip')}
                   >
                     <Edit2 className="h-3 w-3" />
-                    <span>Sửa</span>
+                    <span>{t('admOpsBExt.ut_btnEdit')}</span>
                   </button>
                   <button
                     onClick={() => setDeletingProduct(prod)}
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/50 dark:hover:bg-rose-900/50 dark:text-rose-400 border border-rose-200 dark:border-rose-800 text-[11px] font-bold transition-all cursor-pointer shadow-2xs"
-                    title="Xóa gói tiện ích"
+                    title={t('admOpsBExt.ut_deleteUtilPkgTip')}
                   >
                     <Trash2 className="h-3 w-3" />
-                    <span>Xóa</span>
+                    <span>{t('admOpsBExt.ut_btnDelete')}</span>
                   </button>
                 </div>
               </div>
@@ -1476,8 +1478,8 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
       <FormModal
         isOpen={isProductModalOpen}
         onClose={() => setIsProductModalOpen(false)}
-        title={editingProduct ? 'Chỉnh Sửa Gói Tiện Ích Bán' : 'Tạo Gói Tiện Ích Bán Mới'}
-        subtitle="Thiết lập tên gói, danh mục, giá niêm yết và tải ảnh từ máy tính (tự động nén siêu nhẹ)."
+        title={editingProduct ? t('admOpsBExt.ut_modalEditTitle') : t('admOpsBExt.ut_modalCreateTitle')}
+        subtitle={t('admOpsBExt.ut_modalProductSub')}
         maxWidth="lg"
       >
         <form onSubmit={handleProductSubmit} className="space-y-4">
@@ -1485,7 +1487,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Danh Mục Tiện Ích <span className="text-rose-500">*</span>
+                  {t('admOpsBExt.ut_lblCategory')} <span className="text-rose-500">*</span>
                 </label>
                 <button
                   type="button"
@@ -1493,7 +1495,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                   className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 flex items-center gap-1 cursor-pointer"
                 >
                   <Plus className="h-3 w-3" />
-                  Tạo danh mục mới
+                  {t('admOpsBExt.ut_btnCreateCatInline')}
                 </button>
               </div>
               <select
@@ -1514,14 +1516,14 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Tên Gói Sản Phẩm <span className="text-rose-500">*</span>
+                {t('admOpsBExt.ut_lblPkgTitle')} <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
                 required
                 value={productForm.title}
                 onChange={(e) => setProductForm((p) => ({ ...p, title: e.target.value }))}
-                placeholder="VD: Tài Khoản Netflix Premium 4K 1 Tháng"
+                placeholder={t('admOpsBExt.ut_phPkgTitle')}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
@@ -1530,7 +1532,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Giá Gốc (VND / Core) <span className="text-rose-500">*</span>
+                {t('admOpsBExt.ut_lblOriginalPrice')} <span className="text-rose-500">*</span>
               </label>
               <input
                 type="number"
@@ -1546,14 +1548,14 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                     current_price: disc > 0 ? Math.round(val * (1 - disc / 100)) : val,
                   }));
                 }}
-                placeholder="Nhập giá bất kỳ (VD: 80000, 150000...)"
+                placeholder={t('admOpsBExt.ut_phOriginalPrice')}
                 className="mt-1 w-full font-mono font-bold rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Chiết Khấu (%)
+                {t('admOpsBExt.ut_lblDiscount')}
               </label>
               <input
                 type="number"
@@ -1576,9 +1578,9 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
           </div>
 
           <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-2.5 text-xs flex items-center justify-between border border-slate-200/60 dark:border-slate-700/60">
-            <span className="text-slate-500 dark:text-slate-400 text-[11px]">Giá bán thực tế sau chiết khấu:</span>
+            <span className="text-slate-500 dark:text-slate-400 text-[11px]">{t('admOpsBExt.ut_lblActualPrice')}</span>
             <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
-              {formatCurrencyVND(
+              {formatCurrency(
                 productForm.discount_percent > 0
                   ? Math.round((productForm.original_price || 0) * (1 - (productForm.discount_percent || 0) / 100))
                   : (productForm.original_price || 0)
@@ -1589,61 +1591,61 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Huy Hiệu Nổi Bật (Tùy chọn)
+                {t('admOpsBExt.ut_lblBadge')}
               </label>
               <input
                 type="text"
                 value={productForm.badge}
                 onChange={(e) => setProductForm((p) => ({ ...p, badge: e.target.value }))}
-                placeholder="VD: HOT BÁN CHẠY, BẢN QUYỀN 100%"
+                placeholder={t('admOpsBExt.ut_phBadge')}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Trạng Thái Mở Bán
+                {t('admOpsBExt.ut_lblSaleStatus')}
               </label>
               <select
                 value={productForm.is_active ? 'ACTIVE' : 'INACTIVE'}
                 onChange={(e) => setProductForm((p) => ({ ...p, is_active: e.target.value === 'ACTIVE' }))}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white cursor-pointer"
               >
-                <option value="ACTIVE">🟢 Đang Mở Bán Trên Web</option>
-                <option value="INACTIVE">🔴 Tạm Ẩn Khỏi Web</option>
+                <option value="ACTIVE">🟢 {t('admOpsBExt.ut_optActive')}</option>
+                <option value="INACTIVE">🔴 {t('admOpsBExt.ut_optInactive')}</option>
               </select>
             </div>
           </div>
 
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Mô Tả Gói & Quyền Lợi Sử Dụng
+              {t('admOpsBExt.ut_lblDescription')}
             </label>
             <textarea
               rows={2}
               value={productForm.description}
               onChange={(e) => setProductForm((p) => ({ ...p, description: e.target.value }))}
-              placeholder="VD: Tài khoản Netflix 4K UHD profile riêng biệt, có mã PIN bảo mật..."
+              placeholder={t('admOpsBExt.ut_phDescription')}
               className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
 
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Hướng Dẫn Kích Hoạt / Nhận Hàng Sau Khi Mua
+              {t('admOpsBExt.ut_lblInstructions')}
             </label>
             <textarea
               rows={2}
               value={productForm.instructions}
               onChange={(e) => setProductForm((p) => ({ ...p, instructions: e.target.value }))}
-              placeholder="VD: Đăng nhập email/pass được cấp tự động. Chọn đúng Profile số được chỉ định..."
+              placeholder={t('admOpsBExt.ut_phInstructions')}
               className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
 
           {/* Compressed Image Gallery Upload Component */}
           <ProductGalleryUpload
-            label="Album Ảnh Gói Tiện Ích / Dịch Vụ (Nhiều Ảnh)"
+            label={t('admOpsBExt.ut_lblGallery')}
             images={productForm.product_images || []}
             onChange={(imgs) => {
               setProductForm((p) => ({
@@ -1652,7 +1654,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                 cover_image_url: imgs[0] || '',
               }));
             }}
-            helperText="Tải lên nhiều ảnh từ máy tính hoặc dán link URL. Ảnh đầu tiên (⭐) sẽ tự động làm ảnh bìa chính trên trang chủ và danh sách."
+            helperText={t('admOpsBExt.ut_galleryHelper')}
           />
 
           {/* Sold Count & Virtual Display Configuration */}
@@ -1660,10 +1662,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
-                  Hiển thị số lượng đã bán (Trang khách)
+                  {t('admOpsBExt.ut_lblShowSold')}
                 </span>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Bật/tắt huy hiệu "Đã bán: X" trên sản phẩm và modal chi tiết tiện ích.
+                  {t('admOpsBExt.ut_descShowSold')}
                 </span>
               </div>
               <label className="relative inline-flex items-center cursor-pointer">
@@ -1680,9 +1682,13 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
             {isDevMode && productForm.show_sold_count && (
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                  <span>Số Lượng Đã Bán Ảo Bổ Sung</span>
+                  <span>{t('admOpsBExt.ut_lblVirtualSold')}</span>
                   <span className="text-[11px] text-indigo-600 dark:text-indigo-400 font-normal">
-                    Khách thấy: <strong className="font-bold">{(editingProduct?.sold_count || 0) + (Number(productForm.virtual_sold_count) || 0)}</strong> (Thật: {editingProduct?.sold_count || 0} + Ảo: {Number(productForm.virtual_sold_count) || 0})
+                    {t('admOpsBExt.ut_virtualSoldPreview', {
+                      total: (editingProduct?.sold_count || 0) + (Number(productForm.virtual_sold_count) || 0),
+                      real: editingProduct?.sold_count || 0,
+                      virtual: Number(productForm.virtual_sold_count) || 0,
+                    })}
                   </span>
                 </label>
                 <input
@@ -1704,10 +1710,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                 <Link2 className="w-4 h-4 text-teal-500" />
                 <div>
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
-                    Đường Link Hướng Dẫn Cho Khách Hàng
+                    {t('admOpsBExt.ut_lblGuideLinks')}
                   </span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Bật/tắt và tùy chỉnh các dòng chữ hướng dẫn kèm liên kết trên trang khách.
+                    {t('admOpsBExt.ut_descGuideLinks')}
                   </span>
                 </div>
               </div>
@@ -1726,7 +1732,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
               <div className="space-y-3 pt-1">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Danh Sách Dòng Hướng Dẫn ({productForm.guide_links.length})
+                    {t('admOpsBExt.ut_guideLinksCount', { count: productForm.guide_links.length })}
                   </span>
                   <button
                     type="button"
@@ -1734,7 +1740,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 text-teal-600 hover:bg-teal-100 dark:bg-teal-950/50 dark:text-teal-400 dark:hover:bg-teal-900/50 text-[11px] font-bold cursor-pointer transition-colors"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Thêm dòng hướng dẫn</span>
+                    <span>{t('admOpsBExt.ut_btnAddGuideLink')}</span>
                   </button>
                 </div>
 
@@ -1746,14 +1752,14 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] font-bold text-teal-600 dark:text-teal-400 flex items-center gap-1.5">
-                          <span>Dòng hướng dẫn #{idx + 1}</span>
+                          <span>{t('admOpsBExt.ut_guideLinkItem', { index: idx + 1 })}</span>
                         </span>
                         {productForm.guide_links.length > 1 && (
                           <button
                             type="button"
                             onClick={() => handleRemoveGuideLink(idx)}
                             className="p-1 rounded-md text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer transition-colors"
-                            title="Xóa dòng hướng dẫn này"
+                            title={t('admOpsBExt.ut_removeGuideLinkTip')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1763,26 +1769,26 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
                           <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-                            Nội Dung Dòng Chữ Hiển Thị
+                            {t('admOpsBExt.ut_lblGuideText')}
                           </label>
                           <input
                             type="text"
                             value={linkItem.text}
                             onChange={(e) => handleUpdateGuideLink(idx, 'text', e.target.value)}
-                            placeholder="VD: Xem hướng dẫn chi tiết tại đây"
+                            placeholder={t('admOpsBExt.ut_phGuideText')}
                             className="w-full rounded-lg border border-slate-200 bg-slate-50 dark:bg-slate-800 p-2 text-xs text-slate-900 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:text-white"
                           />
                         </div>
 
                         <div>
                           <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-                            Địa Chỉ Đường Link (URL)
+                            {t('admOpsBExt.ut_lblGuideUrl')}
                           </label>
                           <input
                             type="text"
                             value={linkItem.url}
                             onChange={(e) => handleUpdateGuideLink(idx, 'url', e.target.value)}
-                            placeholder="VD: https://huongdan.com/kich-hoat-tai-khoan"
+                            placeholder={t('admOpsBExt.ut_phGuideUrl')}
                             className="w-full rounded-lg border border-slate-200 bg-slate-50 dark:bg-slate-800 p-2 text-xs text-slate-900 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:text-white"
                           />
                         </div>
@@ -1793,10 +1799,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
 
                 <div className="p-2.5 rounded-lg bg-teal-50/60 dark:bg-teal-950/30 border border-teal-100 dark:border-teal-900/40 text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed space-y-1">
                   <p>
-                    💡 <strong>Tùy chỉnh linh hoạt:</strong> Bạn có thể đổi chữ thành bất kỳ câu nào bạn muốn (VD: <em>"Xem clip hướng dẫn sử dụng tại đây"</em>, <em>"Kênh hỗ trợ Telegram / Zalo"</em>...).
+                    💡 <strong>{t('admOpsBExt.ut_guideTip1Title')}</strong> {t('admOpsBExt.ut_guideTip1Body')}
                   </p>
                   <p>
-                    🔗 Nếu câu có chữ <span className="font-bold text-teal-600 dark:text-teal-400 underline">"tại đây"</span>, web sẽ tự động gạch chân và gắn link vào chữ đó. Bạn có thể bấm nút <strong>"+ Thêm dòng hướng dẫn"</strong> ở trên để thêm nhiều liên kết khác nhau.
+                    🔗 {t('admOpsBExt.ut_guideTip2Body')}
                   </p>
                 </div>
               </div>
@@ -1810,10 +1816,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                 <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
                 <div>
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
-                    Cam Kết Bảo Hành (Trang Khách)
+                    {t('admOpsBExt.ut_lblWarranty')}
                   </span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Bật/tắt huy hiệu cam kết bảo hành trong popup chi tiết tiện ích. (Mặc định: Ẩn)
+                    {t('admOpsBExt.ut_descWarranty')}
                   </span>
                 </div>
               </div>
@@ -1831,13 +1837,13 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
             {productForm.show_warranty && (
               <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60">
                 <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  Nội Dung Cam Kết Bảo Hành
+                  {t('admOpsBExt.ut_lblWarrantyText')}
                 </label>
                 <input
                   type="text"
                   value={productForm.warranty_text}
                   onChange={(e) => setProductForm((p) => ({ ...p, warranty_text: e.target.value }))}
-                  placeholder="VD: Bảo hành 1 đổi 1 suốt chu kỳ"
+                  placeholder={t('admOpsBExt.ut_phWarrantyText')}
                   className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
@@ -1850,14 +1856,14 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
               onClick={() => setIsProductModalOpen(false)}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
             >
-              Hủy
+              {t('admOpsBExt.ut_btnCancel')}
             </button>
             <button
               type="submit"
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 cursor-pointer"
             >
               <Check className="h-4 w-4" />
-              <span>{editingProduct ? 'Cập Nhật Gói' : 'Tạo Gói Mới'}</span>
+              <span>{editingProduct ? t('admOpsBExt.ut_btnUpdatePkg') : t('admOpsBExt.ut_btnCreatePkg')}</span>
             </button>
           </div>
         </form>
@@ -1867,29 +1873,29 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
       <FormModal
         isOpen={isBatchOpen}
         onClose={() => setIsBatchOpen(false)}
-        title={`Nhập Kho: ${selectedProductForBatch?.title}`}
-        subtitle="Dán danh sách mã code / tài khoản vào ô bên dưới (mỗi dòng 1 mã). Hệ thống sẽ tự động thêm vào kho."
+        title={t('admOpsBExt.ut_modalBatchTitle', { title: selectedProductForBatch?.title || '' })}
+        subtitle={t('admOpsBExt.ut_modalBatchSub')}
         maxWidth="lg"
       >
         <form onSubmit={handleBatchSubmit} className="space-y-4">
           <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3 text-xs flex items-center justify-between">
             <div>
-              <span className="text-slate-400 block text-[11px]">Sản phẩm nhập kho:</span>
+              <span className="text-slate-400 block text-[11px]">{t('admOpsBExt.ut_lblBatchProd')}</span>
               <strong className="text-slate-900 dark:text-white font-bold">{selectedProductForBatch?.title}</strong>
             </div>
             <div className="text-right font-mono">
-              <span className="text-slate-400 block text-[11px]">Giá bán mỗi mã:</span>
-              <strong className="text-emerald-600 font-bold">{formatCurrencyVND(batchPrice)}</strong>
+              <span className="text-slate-400 block text-[11px]">{t('admOpsBExt.ut_lblBatchPrice')}</span>
+              <strong className="text-emerald-600 font-bold">{formatCurrency(batchPrice)}</strong>
             </div>
           </div>
 
           <div>
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Danh Sách Mã / Tài Khoản (Mỗi dòng 1 mục, hoặc CODE | SERIAL/GHI CHÚ) <span className="text-rose-500">*</span>
+                {t('admOpsBExt.ut_lblBatchList')} <span className="text-rose-500">*</span>
               </label>
               <span className="text-[10px] font-mono text-indigo-600 font-bold">
-                {batchLines.split('\n').filter((l) => l.trim()).length} mã phát hiện
+                {t('admOpsBExt.ut_detectedCodes', { count: batchLines.split('\n').filter((l) => l.trim()).length })}
               </span>
             </div>
             <textarea
@@ -1897,7 +1903,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
               rows={8}
               value={batchLines}
               onChange={(e) => setBatchLines(e.target.value)}
-              placeholder="VD:&#10;user1@netflix.com:pass123 | PIN: 1234&#10;user2@netflix.com:pass456 | PIN: 5678&#10;W269N-WFGWX-YVC9B-4J6C9-T83GX | Key Win 11 Pro"
+              placeholder={t('admOpsBExt.ut_phBatchList')}
               className="mt-1 w-full font-mono text-xs rounded-xl border border-slate-200 bg-white p-3 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
@@ -1908,14 +1914,14 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
               onClick={() => setIsBatchOpen(false)}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
             >
-              Hủy
+              {t('admOpsBExt.ut_btnCancel')}
             </button>
             <button
               type="submit"
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 cursor-pointer"
             >
               <Upload className="h-4 w-4" />
-              <span>Nạp Tất Cả Vào Kho</span>
+              <span>{t('admOpsBExt.ut_btnImportAll')}</span>
             </button>
           </div>
         </form>
@@ -1928,8 +1934,8 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
           setIsDetailOpen(false);
           setSelectedDetailIds([]);
         }}
-        title={`Kho Chi Tiết: ${detailProduct?.title}`}
-        subtitle="Danh sách các mã code / tài khoản thực tế trong kho sẵn sàng giao cho khách hàng."
+        title={t('admOpsBExt.ut_modalDetailTitle', { title: detailProduct?.title || '' })}
+        subtitle={t('admOpsBExt.ut_modalDetailSub')}
         maxWidth="xl"
       >
         <div className="space-y-4">
@@ -1966,15 +1972,15 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                         }}
                         className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800"
                       />
-                      <span>Chọn tất cả ({productCodes.length} mã)</span>
+                      <span>{t('admOpsBExt.ut_selectAllCodes', { count: productCodes.length })}</span>
                     </label>
 
                     <div className="hidden sm:flex items-center gap-2 text-[11px] font-mono">
                       <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 font-bold border border-emerald-200 dark:border-emerald-800/50">
-                        Sẵn bán: {availCount}
+                        {t('admOpsBExt.ut_availBadge', { count: availCount })}
                       </span>
                       <span className="px-2 py-0.5 rounded-md bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300 font-bold">
-                        Đã xuất: {soldCount}
+                        {t('admOpsBExt.ut_soldBadge', { count: soldCount })}
                       </span>
                     </div>
                   </div>
@@ -1986,7 +1992,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-sm cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      <span>Xóa {selectedDetailIds.length} mã đã chọn</span>
+                      <span>{t('admOpsBExt.ut_btnBulkDelete', { count: selectedDetailIds.length })}</span>
                     </button>
                   )}
                 </div>
@@ -1995,7 +2001,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                 <div className="max-h-[55vh] overflow-y-auto space-y-2">
                   {productCodes.length === 0 ? (
                     <div className="p-8 text-center text-slate-400 text-xs">
-                      Chưa có mã code nào trong kho cho gói này. Bấm "Nhập kho" để thêm mã.
+                      {t('admOpsBExt.ut_emptyDetail')}
                     </div>
                   ) : (
                     productCodes.map((item) => {
@@ -2028,7 +2034,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                             </span>
                             {item.serial && (
                               <span className="text-[11px] font-mono text-slate-400 shrink-0">
-                                Ghi chú: {item.serial}
+                                {t('admOpsBExt.ut_serialNote', { serial: item.serial })}
                               </span>
                             )}
                           </div>
@@ -2041,14 +2047,14 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                                   : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
                               }`}
                             >
-                              {item.status === 'AVAILABLE' ? 'Sẵn Bán' : 'Đã Xuất'}
+                              {item.status === 'AVAILABLE' ? t('admOpsBExt.ut_statusAvail') : t('admOpsBExt.ut_statusSold')}
                             </span>
 
                             <button
                               type="button"
                               onClick={() => handleCopy(item.codeValue, item.id)}
                               className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-                              title="Sao chép"
+                              title={t('admOpsBExt.ut_btnCopyTip')}
                             >
                               {copiedId === item.id ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
                             </button>
@@ -2057,7 +2063,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                               type="button"
                               onClick={() => setDeletingInventoryItem(item)}
                               className="p-1 rounded text-slate-400 hover:text-rose-500 cursor-pointer"
-                              title="Xóa mã"
+                              title={t('admOpsBExt.ut_btnDeleteCodeTip')}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -2080,7 +2086,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
               }}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
             >
-              Đóng
+              {t('admOpsBExt.ut_btnClose')}
             </button>
           </div>
         </div>
@@ -2091,9 +2097,9 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
         isOpen={!!deletingProduct}
         onClose={() => setDeletingProduct(null)}
         onConfirm={handleDeleteProductConfirm}
-        title="Xác Nhận Xóa Gói Tiện Ích"
-        message={`Bạn có chắc muốn xóa gói "${deletingProduct?.title}" khỏi hệ thống? Thao tác này sẽ đồng thời xóa toàn bộ mã kho liên quan.`}
-        confirmText="Xóa Gói"
+        title={t('admOpsBExt.ut_confirmDelPkgTitle')}
+        message={t('admOpsBExt.ut_confirmDelPkgMsg', { title: deletingProduct?.title || '' })}
+        confirmText={t('admOpsBExt.ut_confirmDelPkgBtn')}
         variant="danger"
       />
 
@@ -2102,9 +2108,9 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
         isOpen={!!deletingInventoryItem}
         onClose={() => setDeletingInventoryItem(null)}
         onConfirm={handleDeleteInventoryConfirm}
-        title="Xác Nhận Xóa Mã Code"
-        message={`Bạn có chắc muốn xóa mã ${deletingInventoryItem?.codeValue}?`}
-        confirmText="Xóa Mã"
+        title={t('admOpsBExt.ut_confirmDelCodeTitle')}
+        message={t('admOpsBExt.ut_confirmDelCodeMsg', { code: deletingInventoryItem?.codeValue || '' })}
+        confirmText={t('admOpsBExt.ut_confirmDelCodeBtn')}
         variant="danger"
       />
 
@@ -2113,9 +2119,9 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
         isOpen={isBulkDeleteDetailOpen}
         onClose={() => setIsBulkDeleteDetailOpen(false)}
         onConfirm={handleBulkDeleteDetailConfirm}
-        title="Xác Nhận Xóa Nhiều Mã Code"
-        message={`Bạn có chắc muốn xóa vĩnh viễn ${selectedDetailIds.length} mã code đã chọn khỏi kho của gói "${detailProduct?.title}"?`}
-        confirmText={`Xóa ${selectedDetailIds.length} mã`}
+        title={t('admOpsBExt.ut_confirmBulkDelTitle')}
+        message={t('admOpsBExt.ut_confirmBulkDelMsg', { count: selectedDetailIds.length, title: detailProduct?.title || '' })}
+        confirmText={t('admOpsBExt.ut_confirmBulkDelBtn', { count: selectedDetailIds.length })}
         variant="danger"
       />
 
@@ -2135,8 +2141,8 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
       <FormModal
         isOpen={isCategoryModalOpen}
         onClose={() => setIsCategoryModalOpen(false)}
-        title="Quản Lý Danh Mục Tiện Ích"
-        subtitle="Tạo danh mục mới bất kỳ lúc nào để phân loại các sản phẩm, tài khoản, key hoặc dịch vụ."
+        title={t('admOpsBExt.ut_modalCatTitle')}
+        subtitle={t('admOpsBExt.ut_modalCatSub')}
         maxWidth="lg"
       >
         <div className="space-y-6">
@@ -2144,27 +2150,27 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
           <form onSubmit={handleCreateCategory} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 space-y-3">
             <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <FolderPlus className="h-4 w-4 text-indigo-500" />
-              Tạo Danh Mục Mới
+              {t('admOpsBExt.ut_catFormTitle')}
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
               <div className="sm:col-span-8">
                 <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-                  Tên Danh Mục <span className="text-rose-500">*</span>
+                  {t('admOpsBExt.ut_lblCatName')} <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={newCatName}
                   onChange={(e) => setNewCatName(e.target.value)}
-                  placeholder="VD: Tài Khoản Chat GPT, Dịch Vụ AI, Phần Mềm Thiết Kế..."
+                  placeholder={t('admOpsBExt.ut_phCatName')}
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
 
               <div className="sm:col-span-4">
                 <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-                  Icon / Biểu Tượng
+                  {t('admOpsBExt.ut_lblCatIcon')}
                 </label>
                 <div className="flex items-center gap-1.5">
                   <input
@@ -2198,7 +2204,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                 className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition shadow-sm cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Thêm Danh Mục
+                {t('admOpsBExt.ut_btnAddCatSubmit')}
               </button>
             </div>
           </form>
@@ -2207,10 +2213,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
           <div>
             <div className="flex items-center justify-between mb-2">
               <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                Danh Sách Danh Mục ({categoriesList.length})
+                {t('admOpsBExt.ut_catListTitle', { count: categoriesList.length })}
               </h4>
               <span className="text-[11px] text-slate-400">
-                Các danh mục hệ thống mặc định được bảo vệ không thể xóa.
+                {t('admOpsBExt.ut_catListProtectNote')}
               </span>
             </div>
 
@@ -2233,29 +2239,29 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                           </span>
                           {cat.isSystem ? (
                             <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-                              Hệ thống
+                              {t('admOpsBExt.ut_badgeSystem')}
                             </span>
                           ) : (
                             <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
-                              Tùy chỉnh
+                              {t('admOpsBExt.ut_badgeCustom')}
                             </span>
                           )}
                         </div>
                         <div className="text-[11px] text-slate-400 mt-0.5">
-                          Mã ID: <code className="font-mono text-slate-500">{cat.id}</code> • {count} sản phẩm
+                          {t('admOpsBExt.ut_catIdLabel')} <code className="font-mono text-slate-500">{cat.id}</code> • {t('admOpsBExt.ut_catProductCount', { count })}
                         </div>
                       </div>
                     </div>
 
                     <div>
                       {cat.isSystem ? (
-                        <span className="text-xs text-slate-400 italic px-2">Cố định</span>
+                        <span className="text-xs text-slate-400 italic px-2">{t('admOpsBExt.ut_catFixed')}</span>
                       ) : (
                         <button
                           type="button"
                           onClick={() => setDeletingCat(cat)}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
-                          title="Xóa danh mục"
+                          title={t('admOpsBExt.ut_deleteCatTip')}
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -2273,7 +2279,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
               onClick={() => setIsCategoryModalOpen(false)}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
             >
-              Đóng
+              {t('admOpsBExt.ut_btnClose')}
             </button>
           </div>
         </div>
@@ -2284,9 +2290,9 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
         isOpen={!!deletingCat}
         onClose={() => setDeletingCat(null)}
         onConfirm={() => deletingCat && handleDeleteCategory(deletingCat)}
-        title="Xác Nhận Xóa Danh Mục"
-        message={`Bạn có chắc muốn xóa danh mục "${deletingCat?.label}"? Các sản phẩm thuộc danh mục này vẫn được giữ nguyên trong cơ sở dữ liệu.`}
-        confirmText="Xóa Danh Mục"
+        title={t('admOpsBExt.ut_confirmDelCatTitle')}
+        message={t('admOpsBExt.ut_confirmDelCatMsg', { name: deletingCat?.label || '' })}
+        confirmText={t('admOpsBExt.ut_confirmDelCatBtn')}
         variant="danger"
       />
 
@@ -2298,7 +2304,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
           itemType="utility"
           itemId={fomoAdjustProduct.id}
           itemTitle={fomoAdjustProduct.title}
-          gameName="Tiện ích & Dịch vụ"
+          gameName={t('admOpsBExt.ut_contextTitle')}
           realStock={inventory.filter(
             (i) => (i.sku === fomoAdjustProduct.id || (fomoAdjustProduct.sku && i.sku === fomoAdjustProduct.sku) || (i.productName && i.productName.trim().toLowerCase() === fomoAdjustProduct.title.trim().toLowerCase())) && i.status === 'AVAILABLE'
           ).length}

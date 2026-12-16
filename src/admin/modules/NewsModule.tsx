@@ -62,12 +62,16 @@ import { isSpamOrAdArticle } from '../../utils/newsFilterUtils';
 import { AdminGameEventsSubModule } from './AdminGameEventsSubModule';
 import { gameEventService } from '../../services/gameEventService';
 import { useModalEscape } from '../../hooks/useModalEscape';
+import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 
 interface NewsModuleProps {
   onShowToast: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
 }
 
 export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
+  const { t, language, formatNumber } = useLanguage();
+  const localeTag = getStorefrontLocaleTag(language);
   const [mainSubTab, setMainSubTab] = useState<'news' | 'events' | 'pending'>(() => {
     if (typeof window !== 'undefined') {
       const hash = window.location.hash.toLowerCase();
@@ -163,7 +167,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
       if (p.test(rawCover)) {
         setCoverValidation({
           status: 'invalid',
-          message: 'Ảnh bìa nghi ngờ tự sinh từ tiêu đề bài viết (không phải icon game thật). Vui lòng chọn ảnh chuyên đề chuẩn hoặc logo game!',
+          message: t('admOpsAExt.nw_errCoverDerived'),
         });
         return;
       }
@@ -185,7 +189,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
       if (!active) return;
       setCoverValidation({
         status: 'invalid',
-        message: 'Ảnh bìa không tồn tại (404) hoặc không tải được — bài viết sẽ hiển thị khung lỗi trên web nếu xuất bản!',
+        message: t('admOpsAExt.nw_errCover404'),
       });
     };
     img.src = rawCover;
@@ -193,7 +197,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
     return () => {
       active = false;
     };
-  }, [editingArticle.cover_url]);
+  }, [editingArticle.cover_url, t]);
 
   // AI Generator Modal state
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
@@ -263,7 +267,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
     useGameLogoAsCover: true,
     status: 'ACTIVE',
   });
-  const [newSourceKeywordsInput, setNewSourceKeywordsInput] = useState('code, giftcode, tân thủ');
+  const [newSourceKeywordsInput, setNewSourceKeywordsInput] = useState(() => t('admOpsAExt.nw_defaultSourceKeywords'));
 
   // Spam Cleanup state
   const [isCleaningSpam, setIsCleaningSpam] = useState(false);
@@ -360,12 +364,12 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
       setArticles(newsService.getAllArticles());
       setIsSpamConfirmModalOpen(false);
       onShowToast(
-        'Đã dọn dẹp sạch sẽ! 🧹',
-        `Đã xóa vĩnh viễn ${result.deletedCount} bài viết rác/quảng cáo và lưu vào danh sách Tombstones ngăn chặn hồi sinh.`,
+        t('admOpsAExt.nw_toastSpamCleanTitle'),
+        t('admOpsAExt.nw_toastSpamCleanDesc', { count: result.deletedCount }),
         'success'
       );
     } catch (err: any) {
-      onShowToast('Lỗi dọn dẹp', err?.message || 'Không thể dọn dẹp bài viết rác', 'error');
+      onShowToast(t('admOpsAExt.nw_toastSpamCleanErrTitle'), err?.message || t('admOpsAExt.nw_errSpamClean'), 'error');
     } finally {
       setIsCleaningSpam(false);
     }
@@ -477,21 +481,21 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
 
   // Kích hoạt xuất bản ngay lập tức một bài viết đang trong lịch hẹn đăng
   const handlePublishScheduledNow = async (article: NewsArticle) => {
-    if (confirm(`Bạn có chắc muốn kích hoạt xuất bản ngay bài viết "${article.title}"?`)) {
+    if (confirm(t('admOpsAExt.nw_confirmPublishNow', { title: article.title }))) {
       await newsService.publishScheduledArticleNow(article.id);
       setArticles(newsService.getAllArticles());
-      onShowToast('Đã xuất bản ngay! ⚡', `Bài viết "${article.title}" đã được xuất bản công khai.`, 'success');
+      onShowToast(t('admOpsAExt.nw_toastPublishedNowTitle'), t('admOpsAExt.nw_toastPublishedNowDesc', { title: article.title }), 'success');
       newsService.syncArticlesToCloudflare();
     }
   };
 
-  // Tải & Nén ảnh bìa từ máy tính
+  // Upload & compress cover image from computer
   const handleCoverFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      onShowToast('Định dạng không hợp lệ', 'Vui lòng chọn file hình ảnh (PNG, JPG, WebP)!', 'error');
+      onShowToast(t('admOpsAExt.nw_errInvalidFormatTitle'), t('admOpsAExt.nw_errSelectImageCover'), 'error');
       return;
     }
 
@@ -510,25 +514,29 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
       }));
 
       onShowToast(
-        'Nén ảnh bìa thành công! ⚡',
-        `Dung lượng: ${formatBytes(res.originalSize)} ➔ ${formatBytes(res.compressedSize)} (Giảm ${res.savedPercent}%, WebP siêu nhẹ)`,
+        t('admOpsAExt.nw_toastCoverCompressedTitle'),
+        t('admOpsAExt.nw_toastCoverCompressedDesc', {
+          orig: formatBytes(res.originalSize),
+          comp: formatBytes(res.compressedSize),
+          saved: res.savedPercent,
+        }),
         'success'
       );
     } catch (err: any) {
-      onShowToast('Lỗi nén ảnh', err?.message || 'Không thể nén file ảnh', 'error');
+      onShowToast(t('admOpsAExt.nw_errCompressTitle'), err?.message || t('admOpsAExt.nw_errCompressDesc'), 'error');
     } finally {
       setIsCompressingCover(false);
       if (coverFileInputRef.current) coverFileInputRef.current.value = '';
     }
   };
 
-  // Tải & Nén ảnh phụ/thư viện từ máy tính
+  // Upload & compress gallery image from computer
   const handleGalleryFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      onShowToast('Định dạng không hợp lệ', 'Vui lòng chọn file hình ảnh!', 'error');
+      onShowToast(t('admOpsAExt.nw_errInvalidFormatTitle'), t('admOpsAExt.nw_errSelectImageFile'), 'error');
       return;
     }
 
@@ -548,22 +556,26 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
       }));
 
       onShowToast(
-        'Đã nén & thêm ảnh vào bài! ⚡',
-        `Dung lượng: ${formatBytes(res.originalSize)} ➔ ${formatBytes(res.compressedSize)} (Giảm ${res.savedPercent}%, WebP)`,
+        t('admOpsAExt.nw_toastGalleryCompressedTitle'),
+        t('admOpsAExt.nw_toastGalleryCompressedDesc', {
+          orig: formatBytes(res.originalSize),
+          comp: formatBytes(res.compressedSize),
+          saved: res.savedPercent,
+        }),
         'success'
       );
     } catch (err: any) {
-      onShowToast('Lỗi nén ảnh', err?.message || 'Không thể nén file ảnh', 'error');
+      onShowToast(t('admOpsAExt.nw_errCompressTitle'), err?.message || t('admOpsAExt.nw_errCompressDesc'), 'error');
     } finally {
       setIsCompressingGallery(false);
       if (galleryFileInputRef.current) galleryFileInputRef.current.value = '';
     }
   };
 
-  // Đặt ảnh trong thư viện làm ảnh bìa
+  // Set gallery image as cover
   const handleSetGalleryAsCover = (url: string) => {
     setEditingArticle((prev) => ({ ...prev, cover_url: url }));
-    onShowToast('Đã đổi ảnh bìa', 'Đã đặt hình ảnh này làm ảnh bìa chính của bài viết!', 'info');
+    onShowToast(t('admOpsAExt.nw_toastCoverChangedTitle'), t('admOpsAExt.nw_toastCoverChangedDesc'), 'info');
   };
 
   // Add gallery image
@@ -573,7 +585,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
     const optimized = optimizeImageUrl(trimmed, 1000);
     const currentList = editingArticle.gallery_urls || [];
     if (currentList.includes(optimized)) {
-      onShowToast('Ảnh đã tồn tại', 'Hình ảnh này đã có trong bộ sưu tập!', 'info');
+      onShowToast(t('admOpsAExt.nw_toastImgExistsTitle'), t('admOpsAExt.nw_toastImgExistsDesc'), 'info');
       return;
     }
     setEditingArticle({
@@ -581,7 +593,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
       gallery_urls: [...currentList, optimized],
     });
     setGalleryInputValue('');
-    onShowToast('Đã thêm ảnh', 'Đã tối ưu hóa và thêm ảnh vào bộ sưu tập.', 'success');
+    onShowToast(t('admOpsAExt.nw_toastImgAddedTitle'), t('admOpsAExt.nw_toastImgAddedDesc'), 'success');
   };
 
   // Remove gallery image
@@ -595,9 +607,9 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
 
   // Insert image markdown into content
   const handleInsertGalleryImageIntoText = (url: string, caption?: string) => {
-    const markdown = `\n\n![${caption || 'Ảnh minh họa'}](${url})\n\n`;
+    const markdown = `\n\n![${caption || t('admOpsAExt.nw_defaultImageAlt')}](${url})\n\n`;
     insertTextAtCursor(markdown);
-    onShowToast('Đã chèn ảnh', 'Đã chèn ảnh vào vị trí con trỏ trong bài viết!', 'success');
+    onShowToast(t('admOpsAExt.nw_toastImgInsertedTitle'), t('admOpsAExt.nw_toastImgInsertedDesc'), 'success');
   };
 
   // Toolbar markdown action
@@ -609,17 +621,17 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
 
     switch (type) {
       case 'bold': {
-        const text = selected || prompt('Nhập nội dung cần in đậm:')?.trim() || '';
+        const text = selected || prompt(t('admOpsAExt.nw_promptBold'))?.trim() || '';
         if (text) insertTextAtCursor(`**${text}**`);
         break;
       }
       case 'h2': {
-        const text = selected || prompt('Nhập tiêu đề mục lớn (H2):')?.trim() || '';
+        const text = selected || prompt(t('admOpsAExt.nw_promptH2'))?.trim() || '';
         if (text) insertTextAtCursor(`\n\n## ${text}\n\n`);
         break;
       }
       case 'h3': {
-        const text = selected || prompt('Nhập tiêu đề mục nhỏ (H3):')?.trim() || '';
+        const text = selected || prompt(t('admOpsAExt.nw_promptH3'))?.trim() || '';
         if (text) insertTextAtCursor(`\n\n### ${text}\n\n`);
         break;
       }
@@ -632,20 +644,20 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
             .join('\n');
           insertTextAtCursor(`\n\n${listText}\n\n`);
         } else {
-          const item = prompt('Nhập nội dung gạch đầu dòng:')?.trim() || '';
+          const item = prompt(t('admOpsAExt.nw_promptListItem'))?.trim() || '';
           if (item) insertTextAtCursor(`\n- ${item}\n`);
         }
         break;
       }
       case 'quote': {
-        const text = selected || prompt('Nhập nội dung hộp lưu ý / mẹo:')?.trim() || '';
-        if (text) insertTextAtCursor(`\n\n> 💡 **Lưu ý:** ${text}\n\n`);
+        const text = selected || prompt(t('admOpsAExt.nw_promptQuote'))?.trim() || '';
+        if (text) insertTextAtCursor(`\n\n> 💡 **${t('admOpsAExt.nw_markdownNoteLabel')}** ${text}\n\n`);
         break;
       }
       case 'image': {
-        const url = prompt('Nhập URL hình ảnh muốn chèn:');
+        const url = prompt(t('admOpsAExt.nw_promptImageUrl'));
         if (url?.trim()) {
-          const cap = prompt('Nhập chú thích ảnh (tùy chọn):') || 'Ảnh minh họa';
+          const cap = prompt(t('admOpsAExt.nw_promptImageCaption')) || t('admOpsAExt.nw_defaultImageAlt');
           insertTextAtCursor(`\n\n![${cap.trim()}](${url.trim()})\n\n`);
         }
         break;
@@ -656,16 +668,16 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
   // Handle Save article
   const handleSaveArticle = async () => {
     if (!editingArticle.title?.trim()) {
-      onShowToast('Thiếu tiêu đề', 'Vui lòng nhập tiêu đề cho bài viết!', 'error');
+      onShowToast(t('admOpsAExt.nw_errMissingTitleTitle'), t('admOpsAExt.nw_errMissingTitleDesc'), 'error');
       return;
     }
     if (!editingArticle.content?.trim()) {
-      onShowToast('Thiếu nội dung', 'Vui lòng nhập nội dung chi tiết cho bài viết!', 'error');
+      onShowToast(t('admOpsAExt.nw_errMissingContentTitle'), t('admOpsAExt.nw_errMissingContentDesc'), 'error');
       return;
     }
 
     if (coverValidation.status === 'invalid') {
-      onShowToast('Ảnh bìa không hợp lệ', coverValidation.message || 'Vui lòng chọn ảnh bìa hợp lệ trước khi lưu!', 'error');
+      onShowToast(t('admOpsAExt.nw_errInvalidCoverTitle'), coverValidation.message || t('admOpsAExt.nw_errInvalidCoverDesc'), 'error');
       return;
     }
 
@@ -681,20 +693,20 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
 
     const parsedTags = tagInputValue
       .split(',')
-      .map((t) => t.trim())
-      .filter((t) => t.length > 0);
+      .map((tag) => tag.trim())
+      .filter((tag) => tag.length > 0);
 
     const status = editingArticle.status || 'PUBLISHED';
     let scheduledPublishAt = editingArticle.scheduled_publish_at;
 
     if (status === 'SCHEDULED') {
       if (!scheduledPublishAt) {
-        onShowToast('Thiếu thời gian hẹn', 'Vui lòng chọn ngày và giờ hẹn đăng tự động!', 'error');
+        onShowToast(t('admOpsAExt.nw_errMissingScheduleTitle'), t('admOpsAExt.nw_errMissingScheduleDesc'), 'error');
         return;
       }
       const schedTime = new Date(scheduledPublishAt).getTime();
       if (isNaN(schedTime)) {
-        onShowToast('Thời gian không hợp lệ', 'Vui lòng chọn lại thời gian hẹn đăng hợp lệ!', 'error');
+        onShowToast(t('admOpsAExt.nw_errInvalidScheduleTitle'), t('admOpsAExt.nw_errInvalidScheduleDesc'), 'error');
         return;
       }
     } else {
@@ -734,10 +746,10 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
     setArticles(newsService.getAllArticles());
     setIsEditorOpen(false);
     onShowToast(
-      status === 'SCHEDULED' ? 'Đã lên lịch hẹn đăng! ⏰' : 'Thành công',
+      status === 'SCHEDULED' ? t('admOpsAExt.nw_toastScheduledTitle') : t('admOpsAExt.common_success'),
       status === 'SCHEDULED'
-        ? `Bài viết sẽ tự động xuất bản vào ${new Date(scheduledPublishAt!).toLocaleString('vi-VN')}`
-        : 'Đã lưu bài viết tin tức thành công!',
+        ? t('admOpsAExt.nw_toastScheduledDesc', { time: new Date(scheduledPublishAt!).toLocaleString(localeTag) })
+        : t('admOpsAExt.nw_toastSavedArticleDesc'),
       'success'
     );
 
@@ -747,10 +759,10 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
 
   // Handle Delete article
   const handleDeleteArticle = async (articleId: string, title: string) => {
-    if (confirm(`Bạn có chắc muốn xóa vĩnh viễn bài viết "${title}"?`)) {
+    if (confirm(t('admOpsAExt.nw_confirmDeleteArticle', { title }))) {
       await newsService.deleteArticle(articleId);
       setArticles(newsService.getAllArticles());
-      onShowToast('Đã xóa vĩnh viễn', `Đã xóa bài viết "${title}"`, 'info');
+      onShowToast(t('admOpsAExt.nw_toastDeletedPermTitle'), t('admOpsAExt.nw_toastDeletedArticleDesc', { title }), 'info');
     }
   };
 
@@ -760,7 +772,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
     newsService.saveArticle(updated);
     setArticles(newsService.getAllArticles());
     onShowToast(
-      updated.is_featured ? 'Đã ghim Tiêu Điểm' : 'Đã bỏ ghim Tiêu Điểm',
+      updated.is_featured ? t('admOpsAExt.nw_toastPinnedFeatured') : t('admOpsAExt.nw_toastUnpinnedFeatured'),
       article.title,
       'success'
     );
@@ -771,46 +783,43 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
     const updated: NewsArticle = { ...article, is_hot: !article.is_hot };
     newsService.saveArticle(updated);
     setArticles(newsService.getAllArticles());
-    onShowToast(updated.is_hot ? 'Đã bật HOT' : 'Đã tắt HOT', article.title, 'success');
+    onShowToast(updated.is_hot ? t('admOpsAExt.nw_toastEnabledHot') : t('admOpsAExt.nw_toastDisabledHot'), article.title, 'success');
   };
 
-  // Sync to Cloudflare D1 (2 chiều: kéo dữ liệu mới nhất từ máy chủ trước, sau đó đồng bộ an toàn)
+  // Sync to Cloudflare D1
   const handleManualSync = async () => {
     setIsSyncing(true);
     try {
-      // 1. Kéo dữ liệu mới nhất trực tiếp từ SSOT /api/news trên Cloudflare D1
       await newsService.syncFromServer();
       const list = newsService.getAllArticles();
       setArticles(list);
 
-      // 2. Đẩy danh mục bài viết đồng bộ lên /api/sync và D1 để Web Khách cập nhật tức thì
       const ok = await newsService.syncArticlesToCloudflare();
       const finalList = newsService.getAllArticles();
       setArticles(finalList);
 
       if (ok) {
-        onShowToast('Đã đồng bộ D1', `Đã đồng bộ đầy đủ ${finalList.length} bài viết tin tức với Cloudflare D1 & Web Khách!`, 'success');
+        onShowToast(t('admOpsAExt.nw_toastSyncD1Title'), t('admOpsAExt.nw_toastSyncD1Desc', { count: finalList.length }), 'success');
       } else {
-        onShowToast('Đã làm mới dữ liệu', `Đã kéo ${finalList.length} bài viết tin tức mới nhất từ máy chủ D1!`, 'info');
+        onShowToast(t('admOpsAExt.nw_toastRefreshedDataTitle'), t('admOpsAExt.nw_toastPulledD1Desc', { count: finalList.length }), 'info');
       }
     } catch (e: any) {
-      onShowToast('Lỗi đồng bộ', e?.message, 'error');
+      onShowToast(t('admOpsAExt.ug_toastSyncErrorTitle'), e?.message, 'error');
     } finally {
       setIsSyncing(false);
     }
   };
 
-  // AI Generator: Run draft generation (Chế độ 1: Theo game)
+  // AI Generator: Run draft generation
   const handleRunAiGenerator = () => {
     if (!aiSelectedGame) {
-      onShowToast('Vui lòng chọn game', 'Hãy chọn tựa game bạn muốn AI viết bài!', 'error');
+      onShowToast(t('admOpsAExt.nw_errSelectGameTitle'), t('admOpsAExt.nw_errSelectGameDesc'), 'error');
       return;
     }
 
     setIsGeneratingAi(true);
 
     try {
-      // Find codes for this game safely from catalog
       let gameCodes: string[] = [];
       try {
         const found = dataService.getCodesForGame(aiSelectedGame as any);
@@ -855,7 +864,6 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-+|-+$/g, '');
 
-      // Populate into editor
       setEditingArticle({ ...draft, slug });
       setCodeInputValue('');
       setTagInputValue(draft.tags?.join(', ') || '');
@@ -863,22 +871,22 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
       setIsEditorOpen(true);
 
       onShowToast(
-        'AI tạo bài thành công! ✨',
-        `Đã tạo bài viết chuẩn SEO cho "${aiSelectedGame.name}". Bạn có thể xem lại và lưu ngay.`,
+        t('admOpsAExt.nw_toastAiCreatedTitle'),
+        t('admOpsAExt.nw_toastAiCreatedDesc', { name: aiSelectedGame.name }),
         'success'
       );
     } catch (err: any) {
-      onShowToast('Lỗi AI Generator', err?.message || 'Có lỗi xảy ra', 'error');
+      onShowToast(t('admOpsAExt.nw_toastAiErrTitle'), err?.message || t('admOpsAExt.common_genericError'), 'error');
     } finally {
       setIsGeneratingAi(false);
     }
   };
 
-  // AI Generator: Bóc tách bài viết từ link URL
+  // AI Generator: Extract article from URL
   const handleCrawlUrl = async () => {
     const url = crawlUrlInput.trim();
     if (!url || !url.startsWith('http')) {
-      onShowToast('Link không hợp lệ', 'Vui lòng nhập đường link bài viết đầy đủ (bắt đầu bằng https://)', 'error');
+      onShowToast(t('admOpsAExt.nw_errInvalidUrlTitle'), t('admOpsAExt.nw_errInvalidUrlDesc'), 'error');
       return;
     }
 
@@ -893,8 +901,8 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
       const data = await res.json();
       if (!data.success) {
         onShowToast(
-          data.isSocial ? 'Mẹo Facebook / Mạng xã hội' : 'Thông báo',
-          data.error || 'Không thể cào link do trang web bảo mật. Bạn có thể dán trực tiếp nội dung bài báo vào ô dưới.',
+          data.isSocial ? t('admOpsAExt.nw_toastSocialTipTitle') : t('admOpsAExt.common_notice'),
+          data.error || t('admOpsAExt.nw_errCrawlBlockedDesc'),
           data.isSocial ? 'info' : 'error'
         );
         return;
@@ -905,7 +913,6 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
         setCrawlRawContent(data.content);
       }
 
-      // Tự động tìm game phù hợp nhất từ tiêu đề bài viết
       if (data.title) {
         const normTitle = normalizeVietnamese(data.title);
         const candidates = games
@@ -930,25 +937,25 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
       const spamCheck = isSpamOrAdArticle(data.title || '', data.content || '', url);
       if (spamCheck.isSpam) {
         onShowToast(
-          'Cảnh báo bài rác / phụ kiện ⚠️',
-          `Bài viết này có thể là quảng cáo hoặc phụ kiện (${spamCheck.reason}).`,
+          t('admOpsAExt.nw_toastSpamWarnTitle'),
+          t('admOpsAExt.nw_toastSpamWarnDesc', { reason: spamCheck.reason }),
           'error'
         );
       } else {
         onShowToast(
-          'Bóc tách thành công! ⚡',
-          `Đã đọc nội dung bài viết | Tìm thấy ${data.codes?.length || 0} mã code | ${data.images?.length || 0} ảnh`,
+          t('admOpsAExt.nw_toastCrawlSuccessTitle'),
+          t('admOpsAExt.nw_toastCrawlSuccessDesc', { codes: data.codes?.length || 0, images: data.images?.length || 0 }),
           'success'
         );
       }
     } catch (err: any) {
-      onShowToast('Lỗi kết nối', 'Không thể kết nối máy chủ bóc tách. Bạn hãy dán trực tiếp nội dung bài báo vào ô.', 'error');
+      onShowToast(t('admOpsAExt.common_connError'), t('admOpsAExt.nw_errCrawlServerDesc'), 'error');
     } finally {
       setIsCrawlingUrl(false);
     }
   };
 
-  // AI Generator: Dán nội dung trực tiếp từ bộ nhớ tạm Clipboard (cho Facebook/Mạng xã hội)
+  // AI Generator: Paste from Clipboard
   const handlePasteFromClipboard = async () => {
     try {
       const text = await navigator.clipboard.readText();
@@ -959,7 +966,6 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
           .trim();
         setCrawlRawContent(clean);
 
-        // Auto-detect game if matches
         const norm = normalizeVietnamese(clean);
         const candidates = games
           .map((g) => {
@@ -975,20 +981,20 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
           setAiSelectedGame(candidates[0].game);
         }
 
-        onShowToast('Đã dán thành công 📋', `Đã nhận ${clean.length} ký tự từ bộ nhớ tạm!`, 'success');
+        onShowToast(t('admOpsAExt.nw_toastPastedTitle'), t('admOpsAExt.nw_toastPastedCharsDesc', { count: clean.length }), 'success');
       } else {
-        onShowToast('Bộ nhớ tạm trống', 'Vui lòng sao chép bài viết trên Facebook trước khi dán.', 'info');
+        onShowToast(t('admOpsAExt.nw_toastClipboardEmptyTitle'), t('admOpsAExt.nw_toastClipboardEmptyFbDesc'), 'info');
       }
     } catch {
-      onShowToast('Thông báo', 'Trình duyệt chặn truy cập Clipboard, vui lòng nhấn Ctrl+V trực tiếp vào ô.', 'info');
+      onShowToast(t('admOpsAExt.common_notice'), t('admOpsAExt.nw_toastClipboardBlockedDesc'), 'info');
     }
   };
 
-  // AI Generator: Viết lại bài viết từ nội dung / link bài báo
+  // AI Generator: Rewrite from link/raw content
   const handleRunAiRewrite = () => {
     const rawText = crawlRawContent.trim();
     if (!rawText) {
-      onShowToast('Thiếu nội dung', 'Vui lòng nhập link bài viết và bấm "Quét Link", hoặc dán nội dung bài báo vào ô.', 'error');
+      onShowToast(t('admOpsAExt.nw_errMissingContentTitle'), t('admOpsAExt.nw_errRewriteEmptyDesc'), 'error');
       return;
     }
 
@@ -1021,7 +1027,6 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-+|-+$/g, '');
 
-      // Populate into editor
       setEditingArticle({ ...rewritten, slug });
       setCodeInputValue('');
       setTagInputValue(rewritten.tags?.join(', ') || '');
@@ -1029,12 +1034,12 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
       setIsEditorOpen(true);
 
       onShowToast(
-        'AI Viết lại thành công! ✨',
-        `Đã tạo bài viết độc quyền chuẩn SEO và bóc tách ${rewritten.codes?.length || 0} mã code.`,
+        t('admOpsAExt.nw_toastRewriteSuccessTitle'),
+        t('admOpsAExt.nw_toastRewriteSuccessDesc', { count: rewritten.codes?.length || 0 }),
         'success'
       );
     } catch (err: any) {
-      onShowToast('Lỗi viết lại', err?.message || 'Có lỗi xảy ra khi viết lại bài', 'error');
+      onShowToast(t('admOpsAExt.nw_toastRewriteErrTitle'), err?.message || t('admOpsAExt.nw_errRewriteGeneric'), 'error');
     } finally {
       setIsGeneratingAi(false);
     }
@@ -1071,39 +1076,36 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
       if (text && text.trim()) {
         const clean = text.trim();
         setBulkUrlsInput((prev) => (prev.trim() ? `${prev.trim()}\n${clean}` : clean));
-        onShowToast('Đã dán từ Clipboard 📋', 'Đã thêm các đường link vào danh sách quét!', 'success');
+        onShowToast(t('admOpsAExt.nw_toastPastedClipTitle'), t('admOpsAExt.nw_toastPastedUrlsDesc'), 'success');
       } else {
-        onShowToast('Bộ nhớ tạm trống', 'Vui lòng sao chép các đường link trước khi dán.', 'info');
+        onShowToast(t('admOpsAExt.nw_toastClipboardEmptyTitle'), t('admOpsAExt.nw_toastClipboardEmptyUrlsDesc'), 'info');
       }
     } catch {
-      onShowToast('Thông báo', 'Vui lòng nhấn phím Ctrl+V để dán trực tiếp vào khung.', 'info');
+      onShowToast(t('admOpsAExt.common_notice'), t('admOpsAExt.nw_toastPressCtrlV'), 'info');
     }
   };
 
-  // Chèn link mẫu để test nhanh
   const handleInsertSampleUrls = () => {
     const samples = [
       'https://cellphones.com.vn/sforum/code-blox-fruit',
       'https://vietnamnet.vn/vn/cong-nghe/tin-game',
     ].join('\n');
     setBulkUrlsInput(samples);
-    onShowToast('Đã thêm link mẫu 🎯', 'Bấm nút "🚀 Bắt Đầu Quét & Tạo Hàng Loạt" để thử nghiệm ngay!', 'info');
+    onShowToast(t('admOpsAExt.nw_toastSampleUrlsTitle'), t('admOpsAExt.nw_toastSampleUrlsDesc'), 'info');
   };
 
-  // Bắt đầu quét hàng loạt và tạo bài viết
   const handleStartBulkGeneration = async () => {
     const rawLines = bulkUrlsInput
       .split('\n')
       .map((l) => l.trim())
       .filter((l) => l.length > 0 && /^https?:\/\//i.test(l));
 
-    // Lọc trùng lặp URL
     const uniqueUrls = Array.from(new Set(rawLines));
 
     if (uniqueUrls.length === 0) {
       onShowToast(
-        'Chưa có link hợp lệ',
-        'Vui lòng nhập ít nhất 1 đường link bài viết (bắt đầu bằng http:// hoặc https://)',
+        t('admOpsAExt.nw_errNoValidUrlTitle'),
+        t('admOpsAExt.nw_errNoValidUrlDesc'),
         'error'
       );
       return;
@@ -1132,8 +1134,8 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
     for (let i = 0; i < initialItems.length; i++) {
       if (bulkAbortRef.current) {
         onShowToast(
-          'Đã tạm dừng',
-          `Tiến trình quét đã dừng lại. Đã tạo thành công ${success}/${uniqueUrls.length} bài viết.`,
+          t('admOpsAExt.nw_toastBulkPausedTitle'),
+          t('admOpsAExt.nw_toastBulkPausedDesc', { success, total: uniqueUrls.length }),
           'info'
         );
         break;
@@ -1141,7 +1143,6 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
 
       const item = initialItems[i];
 
-      // Đang cào dữ liệu
       setBulkResults((prev) =>
         prev.map((it, idx) => (idx === i ? { ...it, status: 'crawling' } : it))
       );
@@ -1165,8 +1166,8 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                     ...it,
                     status: 'error',
                     errorMsg: data.isSocial
-                      ? 'Bị chặn (Yêu cầu đăng nhập Facebook)'
-                      : data.error || 'Lỗi tải trang web (404/Bảo mật)',
+                      ? t('admOpsAExt.nw_errFbLoginBlocked')
+                      : data.error || t('admOpsAExt.nw_errPageLoad404'),
                   }
                 : it
             )
@@ -1175,7 +1176,6 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
           continue;
         }
 
-        // Kiểm tra bộ lọc bài rác / phụ kiện / quảng cáo
         const spamCheck = isSpamOrAdArticle(data.title || '', data.content || '', item.url);
         if (spamCheck.isSpam) {
           error++;
@@ -1186,7 +1186,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                     ...it,
                     status: 'error',
                     title: data.title,
-                    errorMsg: `Đã loại bỏ tự động (Quảng cáo/Phụ kiện: ${spamCheck.reason})`,
+                    errorMsg: t('admOpsAExt.nw_errAutoSkippedSpam', { reason: spamCheck.reason }),
                   }
                 : it
             )
@@ -1195,12 +1195,10 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
           continue;
         }
 
-        // Tự động nhận diện Game
         const matchedGame = bulkAutoDetectGame
           ? findMatchingGameForBulk(item.url, data.title, data.content)
           : null;
 
-        // Nếu không khớp game trong danh mục và không có mã giftcode thật -> bỏ qua
         if (!matchedGame && (!data.codes || data.codes.length === 0)) {
           error++;
           setBulkResults((prev) =>
@@ -1210,7 +1208,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                     ...it,
                     status: 'error',
                     title: data.title,
-                    errorMsg: 'Bỏ qua do không khớp game trong danh mục và không có mã code',
+                    errorMsg: t('admOpsAExt.nw_errNoGameAndCodes'),
                   }
                 : it
             )
@@ -1219,7 +1217,6 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
           continue;
         }
 
-        // Đang viết lại bài bằng AI
         setBulkResults((prev) =>
           prev.map((it, idx) =>
             idx === i
@@ -1233,7 +1230,6 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
           )
         );
 
-        // Viết lại nội dung độc quyền chuẩn SEO
         const rewritten = newsService.rewriteArticleWithAi({
           rawTitle: data.title,
           rawContent: data.content,
@@ -1266,7 +1262,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
         const newArticle: NewsArticle = {
           id: `news_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
           slug: rewritten.slug || `tin-tuc-${Date.now().toString(36)}`,
-          title: rewritten.title || data.title || 'Tin Tức Game Mới Nhất',
+          title: rewritten.title || data.title || t('admOpsAExt.nw_defaultLatestNewsTitle'),
           excerpt: rewritten.excerpt || '',
           content: rewritten.content || '',
           cover_url: finalCover,
@@ -1288,11 +1284,9 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
           updated_at: new Date().toISOString(),
         };
 
-        // Lưu bài viết (tạm hoãn sync cloud để gộp sync 1 lần cuối)
         await newsService.saveArticle(newArticle, { skipSync: true });
         success++;
 
-        // Cập nhật trạng thái thành công
         setBulkResults((prev) =>
           prev.map((it, idx) =>
             idx === i
@@ -1312,7 +1306,6 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
         );
         setBulkProgress((prev) => ({ ...prev, successCount: success }));
 
-        // Nghỉ nhẹ 350ms giữa các request để đảm bảo an toàn mạng
         await new Promise((r) => setTimeout(r, 350));
       } catch (err: any) {
         error++;
@@ -1322,7 +1315,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
               ? {
                   ...it,
                   status: 'error',
-                  errorMsg: err?.message || 'Lỗi mạng hoặc kết nối timeout',
+                  errorMsg: err?.message || t('admOpsAExt.nw_errNetworkTimeout'),
                 }
               : it
           )
@@ -1333,26 +1326,23 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
 
     setIsBulkRunning(false);
 
-    // Đồng bộ lên Cloudflare D1 và tải lại danh sách bài viết
     if (success > 0) {
       await newsService.syncArticlesToCloudflare();
       setArticles(newsService.getAllArticles());
       onShowToast(
-        'Hoàn tất tạo hàng loạt! 🎉',
-        `Đã tạo thành công ${success}/${uniqueUrls.length} bài viết chuẩn SEO và đồng bộ lên D1!`,
+        t('admOpsAExt.nw_toastBulkDoneTitle'),
+        t('admOpsAExt.nw_toastBulkDoneDesc', { success, total: uniqueUrls.length }),
         'success'
       );
     }
   };
 
-  // Dừng tiến trình quét hàng loạt
   const handleStopBulk = () => {
     bulkAbortRef.current = true;
     setIsBulkRunning(false);
-    onShowToast('Đang dừng...', 'Tiến trình sẽ dừng lại sau khi xử lý xong link hiện tại.', 'info');
+    onShowToast(t('admOpsAExt.nw_toastStoppingTitle'), t('admOpsAExt.nw_toastStoppingDesc'), 'info');
   };
 
-  // Mở bài viết vừa tạo để xem/sửa
   const handleOpenCreatedArticle = (articleId?: string) => {
     if (!articleId) return;
     const all = newsService.getAllArticles();
@@ -1363,7 +1353,6 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
     }
   };
 
-  // 1. Quản lý nguồn: Đổi trạng thái Bật / Tắt
   const handleToggleSourceStatus = async (sourceId: string) => {
     const updated = autoSources.map((s) =>
       s.id === sourceId
@@ -1372,27 +1361,25 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
     );
     setAutoSources(updated);
     await newsService.saveAutoSources(updated);
-    onShowToast('Đã đổi trạng thái', 'Đã cập nhật trạng thái nguồn tin cào.', 'info');
+    onShowToast(t('admOpsAExt.pc_toastStatusChangedTitle'), t('admOpsAExt.nw_toastSourceStatusUpdated'), 'info');
   };
 
-  // 2. Quản lý nguồn: Xóa nguồn
   const handleDeleteSource = async (sourceId: string, name: string) => {
-    if (confirm(`Bạn có chắc muốn xóa nguồn tin "${name}"?`)) {
+    if (confirm(t('admOpsAExt.nw_confirmDeleteSource', { name }))) {
       const updated = autoSources.filter((s) => s.id !== sourceId);
       setAutoSources(updated);
       await newsService.saveAutoSources(updated);
-      onShowToast('Đã xóa nguồn', `Đã loại bỏ nguồn "${name}".`, 'info');
+      onShowToast(t('admOpsAExt.nw_toastSourceDeletedTitle'), t('admOpsAExt.nw_toastSourceDeletedDesc', { name }), 'info');
     }
   };
 
-  // 3. Quản lý nguồn: Lưu nguồn mới
   const handleSaveNewSource = async () => {
     if (!newSourceForm.name?.trim()) {
-      onShowToast('Thiếu thông tin', 'Vui lòng nhập tên nguồn tin tức.', 'error');
+      onShowToast(t('admOpsAExt.common_missingInfo'), t('admOpsAExt.nw_errEnterSourceName'), 'error');
       return;
     }
     if (!newSourceForm.url?.trim() || !newSourceForm.url.startsWith('http')) {
-      onShowToast('URL không hợp lệ', 'Vui lòng nhập đường link URL đầy đủ (bắt đầu bằng http:// hoặc https://).', 'error');
+      onShowToast(t('admOpsAExt.nw_errInvalidSourceUrlTitle'), t('admOpsAExt.nw_errInvalidSourceUrlDesc'), 'error');
       return;
     }
 
@@ -1427,37 +1414,34 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
       useGameLogoAsCover: true,
       status: 'ACTIVE',
     });
-    setNewSourceKeywordsInput('code, giftcode, tân thủ');
-    onShowToast('Đã thêm nguồn mới 🎉', `Nguồn "${sourceToAdd.name}" đã được kích hoạt thành công!`, 'success');
+    setNewSourceKeywordsInput(t('admOpsAExt.nw_defaultSourceKeywords'));
+    onShowToast(t('admOpsAExt.nw_toastSourceAddedTitle'), t('admOpsAExt.nw_toastSourceAddedDesc', { name: sourceToAdd.name }), 'success');
   };
 
-  // 3b. Quản lý nguồn: Khôi phục toàn bộ 10 nguồn tin uy tín mặc định
   const handleResetToDefaultSources = async () => {
-    if (confirm('Bạn có muốn đồng bộ và cập nhật lại danh sách 10 nguồn tin tức game chất lượng cao mặc định không?')) {
+    if (confirm(t('admOpsAExt.nw_confirmResetDefaultSources'))) {
       const resetList = await newsService.resetToDefaultAutoSources();
       setAutoSources(resetList);
-      onShowToast('Đã nạp nguồn mặc định! 🚀', `Đã đồng bộ đầy đủ ${resetList.length} nguồn tin tức uy tín hàng đầu.`, 'success');
+      onShowToast(t('admOpsAExt.nw_toastDefaultSourcesLoadedTitle'), t('admOpsAExt.nw_toastDefaultSourcesLoadedDesc', { count: resetList.length }), 'success');
     }
   };
 
-  // 4. Lập lịch: Cập nhật cấu hình
   const handleSaveScheduleConfig = async (changes: Partial<NewsScheduleConfig>) => {
     const next = { ...scheduleConfig, ...changes };
     setScheduleConfig(next);
     await newsService.saveScheduleConfig(next);
-    onShowToast('Đã lưu cấu hình', 'Đã cập nhật quy tắc lập lịch và tự động hóa.', 'success');
+    onShowToast(t('admOpsAExt.nw_toastConfigSavedTitle'), t('admOpsAExt.nw_toastConfigSavedDesc'), 'success');
   };
 
-  // 5. Kích hoạt quét toàn bộ nguồn ngay trên trình duyệt
   const handleTriggerAllSourcesNow = async () => {
     const active = autoSources.filter((s) => s.status === 'ACTIVE');
     if (active.length === 0) {
-      onShowToast('Không có nguồn bật', 'Vui lòng bật ít nhất 1 nguồn ở trạng thái "Đang hoạt động" để quét.', 'error');
+      onShowToast(t('admOpsAExt.nw_errNoActiveSourcesTitle'), t('admOpsAExt.nw_errNoActiveSourcesDesc'), 'error');
       return;
     }
 
     setIsTriggeringAutoCrawl(true);
-    onShowToast('Đang quét toàn bộ nguồn ⚡', `Hệ thống đang tiến hành quét ${active.length} nguồn cố định...`, 'info');
+    onShowToast(t('admOpsAExt.nw_toastScanningAllSourcesTitle'), t('admOpsAExt.nw_toastScanningAllSourcesDesc', { count: active.length }), 'info');
 
     let totalCreated = 0;
     const nowIso = new Date().toISOString();
@@ -1511,7 +1495,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
               const newArt: NewsArticle = {
                 id: `news_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
                 slug: rewritten.slug || `tin-tuc-${Date.now().toString(36)}`,
-                title: rewritten.title || data.title || 'Tin Tức Game Mới Nhất',
+                title: rewritten.title || data.title || t('admOpsAExt.nw_defaultLatestNewsTitle'),
                 excerpt: rewritten.excerpt || '',
                 content: rewritten.content || '',
                 cover_url: finalCover,
@@ -1546,7 +1530,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                 gameName: newArt.game_name,
                 codesCount: newArt.codes?.length || 0,
                 status: 'SUCCESS',
-                message: `Đã tự động tạo bài viết "${newArt.title}" (${newArt.codes?.length || 0} mã code)`,
+                message: t('admOpsAExt.nw_logAutoCreated', { title: newArt.title, count: newArt.codes?.length || 0 }),
               });
             } else {
               newsService.addCrawlLog({
@@ -1556,7 +1540,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                 sourceUrl: source.url,
                 codesCount: 0,
                 status: 'SKIPPED_EXISTING',
-                message: 'Bài viết đã tồn tại trên website, tự động bỏ qua để tránh trùng lặp.',
+                message: t('admOpsAExt.nw_logSkippedExisting'),
               });
             }
 
@@ -1581,12 +1565,12 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
       if (totalCreated > 0) {
         await newsService.syncArticlesToCloudflare();
         setArticles(newsService.getAllArticles());
-        onShowToast('Hoàn tất quét nguồn! 🎉', `Đã tự động tạo và xuất bản thành công ${totalCreated} bài viết mới!`, 'success');
+        onShowToast(t('admOpsAExt.nw_toastAutoCrawlDoneTitle'), t('admOpsAExt.nw_toastAutoCrawlDoneDesc', { count: totalCreated }), 'success');
       } else {
-        onShowToast('Đã quét xong', 'Tất cả các bài viết từ các nguồn đều đã được cập nhật trước đó.', 'info');
+        onShowToast(t('admOpsAExt.nw_toastCrawlDoneTitle'), t('admOpsAExt.nw_toastCrawlAllUpToDateDesc'), 'info');
       }
     } catch (err: any) {
-      onShowToast('Lỗi quét nguồn', err?.message || 'Có lỗi xảy ra', 'error');
+      onShowToast(t('admOpsAExt.nw_toastCrawlErrTitle'), err?.message || t('admOpsAExt.common_genericError'), 'error');
     } finally {
       setIsTriggeringAutoCrawl(false);
     }
@@ -1619,29 +1603,27 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary-light text-xs font-bold">
             <Newspaper className="w-3.5 h-3.5" />
-            <span>NỘI DUNG & TIN TỨC GAME</span>
+            <span>{t('admOpsAExt.nw_headerBadge')}</span>
           </div>
           <h1 className="text-2xl font-black text-foreground tracking-tight">
-            Quản Lý Tin Tức & Cập Nhật Giftcode
+            {t('admOpsAExt.nw_headerTitle')}
           </h1>
           <p className="text-xs text-muted-foreground">
-            Biên tập bài viết, chia sẻ giftcode tự động, gắn kèm mã quà tặng và công cụ AI viết bài chuẩn SEO.
+            {t('admOpsAExt.nw_headerDesc')}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Automation & Scheduler button */}
           <button
             type="button"
             onClick={() => setIsAutomationModalOpen(true)}
             className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white font-black text-xs shadow-lg hover:shadow-emerald-500/25 transition-all active:scale-95 cursor-pointer"
-            title="Quản lý nguồn cố định, hẹn giờ tự động và báo cáo Telegram"
+            title={t('admOpsAExt.nw_btnAutomationTitle')}
           >
             <Bot className="w-4 h-4 text-emerald-200 animate-pulse" />
-            <span>⚙️ Tự Động Hóa 24/7</span>
+            <span>{t('admOpsAExt.nw_btnAutomation')}</span>
           </button>
 
-          {/* Bulk Link Scanner button */}
           <button
             type="button"
             onClick={() => {
@@ -1651,10 +1633,9 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
             className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-600 text-white font-black text-xs shadow-lg hover:shadow-purple-500/25 transition-all active:scale-95 cursor-pointer"
           >
             <Layers className="w-4 h-4 text-pink-200" />
-            <span>📚 Quét Hàng Loạt Link</span>
+            <span>{t('admOpsAExt.nw_btnBulkLinks')}</span>
           </button>
 
-          {/* AI Generator button */}
           <button
             type="button"
             onClick={() => {
@@ -1664,39 +1645,36 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
             className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-500 text-white font-black text-xs shadow-lg hover:shadow-amber-500/25 transition-all active:scale-95 cursor-pointer"
           >
             <Sparkles className="w-4 h-4 text-amber-200 animate-pulse" />
-            <span>✨ AI Viết Bài</span>
+            <span>{t('admOpsAExt.nw_btnAiWrite')}</span>
           </button>
 
-          {/* Create Manual button */}
           <button
             type="button"
             onClick={handleOpenCreate}
             className="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-primary text-white font-bold text-xs hover:bg-primary-dark transition-all active:scale-95 cursor-pointer shadow-md"
           >
             <Plus className="w-4 h-4" />
-            <span>Tạo Bài Viết</span>
+            <span>{t('admOpsAExt.nw_btnCreateArticle')}</span>
           </button>
 
-          {/* Sync D1 button */}
           <button
             type="button"
             disabled={isSyncing}
             onClick={handleManualSync}
             className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-muted hover:bg-muted/80 text-foreground font-semibold text-xs border border-border/80 transition-all active:scale-95 cursor-pointer"
-            title="Đồng bộ toàn bộ bài viết lên Cloudflare D1"
+            title={t('admOpsAExt.nw_btnSyncD1Title')}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin text-primary' : ''}`} />
-            <span>{isSyncing ? 'Đang đồng bộ...' : 'Đồng bộ D1'}</span>
+            <span>{isSyncing ? t('admOpsAExt.common_syncing') : t('admOpsAExt.nw_btnSyncD1')}</span>
           </button>
 
-          {/* Spam Cleanup button */}
           <button
             type="button"
             onClick={() => {
               if (detectedSpamArticles.length === 0) {
                 onShowToast(
-                  'Kho tin tức sạch sẽ ✨',
-                  'Không phát hiện bất kỳ bài viết quảng cáo hoặc phụ kiện rác nào trong hệ thống!',
+                  t('admOpsAExt.nw_toastCleanNewsTitle'),
+                  t('admOpsAExt.nw_toastCleanNewsDesc'),
                   'success'
                 );
                 return;
@@ -1708,10 +1686,10 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                 ? 'bg-rose-500/15 border-rose-500/35 text-rose-300 hover:bg-rose-500/25'
                 : 'bg-muted hover:bg-muted/80 text-muted-foreground border-border/80'
             }`}
-            title="Quét và xóa vĩnh viễn các bài viết phụ kiện, quảng cáo không liên quan game"
+            title={t('admOpsAExt.nw_btnCleanSpamTitle')}
           >
             <Trash2 className={`w-3.5 h-3.5 ${detectedSpamArticles.length > 0 ? 'text-rose-400' : 'text-muted-foreground'}`} />
-            <span>Dọn Bài Rác</span>
+            <span>{t('admOpsAExt.nw_btnCleanSpam')}</span>
             {detectedSpamArticles.length > 0 && (
               <span className="px-1.5 py-0.2 rounded-full bg-rose-600 text-white font-mono text-[10px] font-black">
                 {detectedSpamArticles.length}
@@ -1721,7 +1699,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
         </div>
       </div>
 
-      {/* Sub-Tab Navigation: Tin tức vs Sự kiện Game vs Hàng chờ duyệt */}
+      {/* Sub-Tab Navigation */}
       <div className="flex items-center gap-2 p-1.5 bg-card/60 border border-border/80 rounded-2xl backdrop-blur-md overflow-x-auto">
         <button
           type="button"
@@ -1733,7 +1711,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
           }`}
         >
           <Newspaper className="w-4 h-4" />
-          <span>📰 Tin Tức Chuẩn SEO ({articles.length})</span>
+          <span>{t('admOpsAExt.nw_subtabSeoNews', { count: articles.length })}</span>
         </button>
 
         <button
@@ -1746,7 +1724,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
           }`}
         >
           <Zap className="w-4 h-4 text-amber-300" />
-          <span>⚡ Sự Kiện Game ({gameEventsCount.published})</span>
+          <span>{t('admOpsAExt.nw_subtabGameEvents', { count: gameEventsCount.published })}</span>
         </button>
 
         <button
@@ -1759,7 +1737,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
           }`}
         >
           <Clock className="w-4 h-4 text-purple-300" />
-          <span>⏳ Hàng Chờ Duyệt Sự Kiện ({gameEventsCount.pending})</span>
+          <span>{t('admOpsAExt.nw_subtabPendingEvents', { count: gameEventsCount.pending })}</span>
           {gameEventsCount.pending > 0 && (
             <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
           )}
@@ -1779,42 +1757,42 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="p-4 rounded-2xl bg-card border border-border/80 space-y-1">
           <div className="text-xs text-muted-foreground font-medium flex items-center justify-between">
-            <span>Tổng bài viết</span>
+            <span>{t('admOpsAExt.nw_statTotalTitle')}</span>
             <FileText className="w-4 h-4 text-primary" />
           </div>
           <div className="text-2xl font-black text-foreground font-mono">{stats.total}</div>
           <div className="text-[11px] text-emerald-400 font-semibold">
-            {stats.publishedCount} đã xuất bản
+            {t('admOpsAExt.nw_statPublishedSub', { count: stats.publishedCount })}
           </div>
         </div>
 
         <div className="p-4 rounded-2xl bg-card border border-border/80 space-y-1">
           <div className="text-xs text-muted-foreground font-medium flex items-center justify-between">
-            <span>Lượt xem độc giả</span>
+            <span>{t('admOpsAExt.nw_statViewsTitle')}</span>
             <Eye className="w-4 h-4 text-sky-400" />
           </div>
           <div className="text-2xl font-black text-sky-400 font-mono">
-            {stats.totalViews.toLocaleString('vi-VN')}
+            {formatNumber(stats.totalViews)}
           </div>
-          <div className="text-[11px] text-muted-foreground">Tương tác thực tế</div>
+          <div className="text-[11px] text-muted-foreground">{t('admOpsAExt.nw_statViewsSub')}</div>
         </div>
 
         <div className="p-4 rounded-2xl bg-card border border-border/80 space-y-1">
           <div className="text-xs text-muted-foreground font-medium flex items-center justify-between">
-            <span>Mã Giftcode kèm theo</span>
+            <span>{t('admOpsAExt.nw_statCodesTitle')}</span>
             <Gift className="w-4 h-4 text-amber-400" />
           </div>
           <div className="text-2xl font-black text-amber-400 font-mono">{stats.totalCodes}</div>
-          <div className="text-[11px] text-muted-foreground">Sẵn sàng 1-click copy</div>
+          <div className="text-[11px] text-muted-foreground">{t('admOpsAExt.nw_statCodesSub')}</div>
         </div>
 
         <div className="p-4 rounded-2xl bg-card border border-border/80 space-y-1">
           <div className="text-xs text-muted-foreground font-medium flex items-center justify-between">
-            <span>Bài viết tiêu điểm</span>
+            <span>{t('admOpsAExt.nw_statFeaturedTitle')}</span>
             <Flame className="w-4 h-4 text-rose-400" />
           </div>
           <div className="text-2xl font-black text-rose-400 font-mono">{stats.featuredCount}</div>
-          <div className="text-[11px] text-muted-foreground">Ghim banner nổi bật</div>
+          <div className="text-[11px] text-muted-foreground">{t('admOpsAExt.nw_statFeaturedSub')}</div>
         </div>
       </div>
 
@@ -1826,7 +1804,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm theo tiêu đề, game, tags..."
+            placeholder={t('admOpsAExt.nw_searchPlaceholder')}
             className="w-full pl-9 pr-3 py-2 rounded-xl bg-muted/60 border border-border/60 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary"
           />
           {searchQuery && (
@@ -1850,7 +1828,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                 : 'bg-muted text-muted-foreground hover:text-foreground'
             }`}
           >
-            Tất cả ({articles.length})
+            {t('admOpsAExt.pc_filterAllCount', { count: articles.length })}
           </button>
           <button
             type="button"
@@ -1861,7 +1839,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                 : 'bg-muted text-muted-foreground hover:text-foreground'
             }`}
           >
-            Đã xuất bản ({stats.publishedCount})
+            {t('admOpsAExt.nw_filterPublishedCount', { count: stats.publishedCount })}
           </button>
           <button
             type="button"
@@ -1873,7 +1851,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
-            <span>Lịch hẹn đăng ({stats.scheduledCount})</span>
+            <span>{t('admOpsAExt.nw_filterScheduledCount', { count: stats.scheduledCount })}</span>
           </button>
           <button
             type="button"
@@ -1884,7 +1862,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                 : 'bg-muted text-muted-foreground hover:text-foreground'
             }`}
           >
-            Bản nháp ({stats.draftCount})
+            {t('admOpsAExt.nw_filterDraftCount', { count: stats.draftCount })}
           </button>
         </div>
       </div>
@@ -1895,15 +1873,15 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
           <table className="w-full table-fixed text-left text-xs">
             <thead className="bg-muted/70 border-b border-border/80 text-muted-foreground font-semibold">
               <tr>
-                <th className="py-2 px-2.5 w-[30%]">Bài Viết</th>
-                <th className="py-2 px-2 w-[16%] whitespace-nowrap">Game Liên Kết</th>
+                <th className="py-2 px-2.5 w-[30%]">{t('admOpsAExt.nw_thArticle')}</th>
+                <th className="py-2 px-2 w-[16%] whitespace-nowrap">{t('admOpsAExt.nw_thLinkedGame')}</th>
                 <th className="py-2 px-1.5 text-center w-[8%] whitespace-nowrap">Giftcode</th>
-                <th className="py-2 px-1.5 text-center w-[9%] whitespace-nowrap">Lượt Xem</th>
-                <th className="py-2 px-1.5 text-center w-[8%] whitespace-nowrap">Ghim / HOT</th>
-                <th className="py-2 px-1.5 text-center w-[10%] whitespace-nowrap">Trạng Thái</th>
-                <th className="py-2 px-1.5 text-center w-[9%] whitespace-nowrap">Ngày Đăng</th>
+                <th className="py-2 px-1.5 text-center w-[9%] whitespace-nowrap">{t('admOpsAExt.nw_thViews')}</th>
+                <th className="py-2 px-1.5 text-center w-[8%] whitespace-nowrap">{t('admOpsAExt.nw_thPinHot')}</th>
+                <th className="py-2 px-1.5 text-center w-[10%] whitespace-nowrap">{t('admOpsAExt.common_status')}</th>
+                <th className="py-2 px-1.5 text-center w-[9%] whitespace-nowrap">{t('admOpsAExt.nw_thPublishDate')}</th>
                 <th className="sticky right-0 z-20 bg-muted/95 backdrop-blur-md py-2 px-2.5 text-right font-semibold shadow-[-6px_0_12px_rgba(0,0,0,0.18)] border-l border-border/80 whitespace-nowrap w-[10%]">
-                  Thao Tác
+                  {t('admOpsAExt.common_actions')}
                 </th>
               </tr>
             </thead>
@@ -1911,13 +1889,13 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
               {filteredArticles.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-12 text-center text-muted-foreground">
-                    Không có bài viết nào phù hợp với bộ lọc.
+                    {t('admOpsAExt.nw_emptyTable')}
                   </td>
                 </tr>
               ) : (
                 filteredArticles.map((art) => (
                   <tr key={art.id} className="group hover:bg-muted/30 transition-colors">
-                    {/* Bài Viết */}
+                    {/* Article */}
                     <td className="py-2 px-3 min-w-[200px] max-w-[260px]">
                       <div className="flex items-center gap-2.5">
                         <div className="relative shrink-0">
@@ -1937,12 +1915,11 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                               }
                             }}
                           />
-                          {/* Logo phụ nhỏ ở góc ảnh */}
                           <img
                             src="/og-image.jpg"
                             alt="Pine Universal Mall"
                             className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full ring-1 ring-background shadow-xs object-cover pointer-events-none"
-                            title="Nguồn xuất bản: Pine Universal Mall"
+                            title={t('admOpsAExt.nw_pubSourceTitle')}
                           />
                         </div>
                         <div className="space-y-0.5 min-w-0 flex-1 overflow-hidden">
@@ -1957,14 +1934,14 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                             {isSpamOrAdArticle(art.title, `${art.excerpt || ''} ${art.content || ''}`, art.slug).isSpam && (
                               <span
                                 className="shrink-0 px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold border border-rose-500/35"
-                                title="Bài viết chứa từ khóa phụ kiện / quảng cáo không liên quan game"
+                                title={t('admOpsAExt.nw_spamBadgeTitle')}
                               >
-                                ⚠️ Rác
+                                {t('admOpsAExt.nw_spamBadge')}
                               </span>
                             )}
                           </div>
                           <div className="flex items-center gap-2 text-[10px] text-muted-foreground truncate">
-                            <span className="text-primary-light font-semibold">Nguồn: Pine Universal Mall</span>
+                            <span className="text-primary-light font-semibold">{t('admOpsAExt.nw_sourceMallLabel')}</span>
                             <span>•</span>
                             <span className="font-mono">/news/{art.slug}</span>
                           </div>
@@ -1972,7 +1949,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       </div>
                     </td>
 
-                    {/* Game Liên Kết */}
+                    {/* Linked Game */}
                     <td className="py-2 px-2.5 max-w-[140px]">
                       {art.game_name ? (
                         <span
@@ -1986,18 +1963,18 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       )}
                     </td>
 
-                    {/* Giftcode Kèm */}
+                    {/* Attached Giftcodes */}
                     <td className="py-2 px-2 text-center whitespace-nowrap">
                       {art.codes && art.codes.length > 0 ? (
                         <span className="inline-block px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 font-mono font-bold text-[11px]">
-                          {art.codes.length} mã
+                          {t('admOpsAExt.pc_codesCount', { count: art.codes.length })}
                         </span>
                       ) : (
                         <span className="text-muted-foreground">0</span>
                       )}
                     </td>
 
-                    {/* Lượt Xem */}
+                    {/* Views */}
                     <td className="py-2 px-2 font-mono text-muted-foreground text-center whitespace-nowrap">
                       <div className="flex flex-col items-center gap-0.5">
                         <span className="flex items-center gap-1 font-bold text-foreground text-xs">
@@ -2013,7 +1990,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       </div>
                     </td>
 
-                    {/* Tiêu Điểm / HOT */}
+                    {/* Pin / HOT */}
                     <td className="py-2 px-2 text-center whitespace-nowrap">
                       <div className="inline-flex items-center gap-1 justify-center">
                         <button
@@ -2024,9 +2001,9 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                               ? 'bg-amber-500 text-black shadow-xs font-black'
                               : 'bg-muted text-muted-foreground hover:text-foreground'
                           }`}
-                          title={art.is_featured ? 'Bỏ ghim tiêu điểm' : 'Ghim tiêu điểm'}
+                          title={art.is_featured ? t('admOpsAExt.nw_btnUnpinFeaturedTitle') : t('admOpsAExt.nw_btnPinFeaturedTitle')}
                         >
-                          Ghim
+                          {t('admOpsAExt.nw_btnPinShort')}
                         </button>
                         <button
                           type="button"
@@ -2036,48 +2013,48 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                               ? 'bg-rose-500 text-white shadow-xs font-black'
                               : 'bg-muted text-muted-foreground hover:text-foreground'
                           }`}
-                          title={art.is_hot ? 'Bỏ nhãn HOT' : 'Bật nhãn HOT'}
+                          title={art.is_hot ? t('admOpsAExt.nw_btnDisableHotTitle') : t('admOpsAExt.nw_btnEnableHotTitle')}
                         >
                           HOT
                         </button>
                       </div>
                     </td>
 
-                    {/* Trạng Thái */}
+                    {/* Status */}
                     <td className="py-2 px-2 text-center whitespace-nowrap">
                       {art.status === 'PUBLISHED' ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 font-bold text-[11px]">
                           <CheckCircle2 className="w-3 h-3" />
-                          Xuất bản
+                          {t('admOpsAExt.nw_statusPublished')}
                         </span>
                       ) : art.status === 'SCHEDULED' ? (
                         <span
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-500/15 text-purple-300 font-bold text-[11px] border border-purple-500/30"
-                          title={art.scheduled_publish_at ? `Hẹn lúc: ${new Date(art.scheduled_publish_at).toLocaleString('vi-VN')}` : 'Đang hẹn giờ'}
+                          title={art.scheduled_publish_at ? t('admOpsAExt.nw_scheduledAtTitle', { time: new Date(art.scheduled_publish_at).toLocaleString(localeTag) }) : t('admOpsAExt.nw_scheduledFallbackTitle')}
                         >
                           <Clock className="w-3 h-3 text-purple-400" />
-                          Hẹn đăng
+                          {t('admOpsAExt.nw_statusScheduled')}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 font-bold text-[11px]">
                           <FileText className="w-3 h-3" />
-                          Bản nháp
+                          {t('admOpsAExt.nw_statusDraft')}
                         </span>
                       )}
                     </td>
 
-                    {/* Ngày Đăng */}
+                    {/* Publish Date */}
                     <td className="py-2 px-2 text-muted-foreground whitespace-nowrap text-center text-[11px]">
                       {art.status === 'SCHEDULED' && art.scheduled_publish_at ? (
-                        <span className="text-purple-300 font-mono" title={`Thời gian hẹn đăng: ${new Date(art.scheduled_publish_at).toLocaleString('vi-VN')}`}>
-                          {new Date(art.scheduled_publish_at).toLocaleDateString('vi-VN')} {new Date(art.scheduled_publish_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                        <span className="text-purple-300 font-mono" title={t('admOpsAExt.nw_scheduledTimeTitle', { time: new Date(art.scheduled_publish_at).toLocaleString(localeTag) })}>
+                          {new Date(art.scheduled_publish_at).toLocaleDateString(localeTag)} {new Date(art.scheduled_publish_at).toLocaleTimeString(localeTag, { hour: '2-digit', minute: '2-digit' })}
                         </span>
                       ) : (
-                        new Date(art.published_at).toLocaleDateString('vi-VN')
+                        new Date(art.published_at).toLocaleDateString(localeTag)
                       )}
                     </td>
 
-                    {/* Thao Tác - Cố Định Luôn Trên Màn Hình */}
+                    {/* Actions */}
                     <td className="sticky right-0 z-10 bg-card group-hover:bg-card/95 backdrop-blur-md py-2 px-3 text-right whitespace-nowrap shadow-[-6px_0_12px_rgba(0,0,0,0.18)] border-l border-border/80">
                       <div className="inline-flex items-center gap-1.5 justify-end">
                         {art.status === 'SCHEDULED' && (
@@ -2085,29 +2062,29 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                             type="button"
                             onClick={() => handlePublishScheduledNow(art)}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 font-bold text-xs cursor-pointer transition-all border border-purple-500/40 active:scale-95 shadow-xs"
-                            title="Kích hoạt xuất bản ngay lập tức bài viết này"
+                            title={t('admOpsAExt.nw_btnPublishNowTitle')}
                           >
                             <Zap className="w-3.5 h-3.5 text-purple-300" />
-                            <span className="hidden sm:inline">Đăng ngay</span>
+                            <span className="hidden sm:inline">{t('admOpsAExt.nw_btnPublishNow')}</span>
                           </button>
                         )}
                         <button
                           type="button"
                           onClick={() => handleOpenEdit(art)}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-400 hover:text-indigo-300 font-bold text-xs cursor-pointer transition-all border border-indigo-500/30 active:scale-95"
-                          title="Chỉnh sửa bài viết"
+                          title={t('admOpsAExt.nw_btnEditArticleTitle')}
                         >
                           <Edit className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Sửa</span>
+                          <span className="hidden sm:inline">{t('admOpsAExt.common_edit')}</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteArticle(art.id, art.title)}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 hover:text-rose-300 font-bold text-xs cursor-pointer transition-all border border-rose-500/30 active:scale-95"
-                          title="Xóa bài viết"
+                          title={t('admOpsAExt.nw_btnDeleteArticleTitle')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Xóa</span>
+                          <span className="hidden sm:inline">{t('admOpsAExt.common_delete')}</span>
                         </button>
                       </div>
                     </td>
@@ -2134,10 +2111,10 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   </div>
                   <div>
                     <h3 className="text-lg font-black text-white">
-                      ✨ AI Tự Động Sáng Tạo Nội Dung
+                      {t('admOpsAExt.nw_aiModalTitle')}
                     </h3>
                     <p className="text-xs text-slate-400">
-                      Tự động quét hàng loạt link, viết bài chuẩn SEO hoặc bóc tách mã quà tặng độc quyền (Miễn phí 100%).
+                      {t('admOpsAExt.nw_aiModalSubtitle')}
                     </p>
                   </div>
                 </div>
@@ -2162,7 +2139,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   }`}
                 >
                   <Layers className="w-4 h-4 text-pink-200" />
-                  <span>📚 Quét Hàng Loạt Link</span>
+                  <span>{t('admOpsAExt.nw_aiTabBulk')}</span>
                 </button>
                 <button
                   type="button"
@@ -2174,7 +2151,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   }`}
                 >
                   <Globe className="w-4 h-4" />
-                  <span>🔗 Viết Lại 1 Link</span>
+                  <span>{t('admOpsAExt.nw_aiTabRewrite')}</span>
                 </button>
                 <button
                   type="button"
@@ -2189,7 +2166,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   }`}
                 >
                   <Sparkles className="w-4 h-4" />
-                  <span>⚡ Theo Game Có Sẵn</span>
+                  <span>{t('admOpsAExt.nw_aiTabTemplate')}</span>
                 </button>
               </div>
 
@@ -2203,13 +2180,13 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                     </div>
                     <div className="space-y-1 text-xs">
                       <div className="font-bold text-white flex items-center gap-2">
-                        <span>Quét & Tự Động Tạo Hàng Loạt Bài Viết Chuẩn SEO</span>
+                        <span>{t('admOpsAExt.nw_bulkBannerTitle')}</span>
                         <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[10px] font-mono font-bold">
-                          1 Link / 1 Dòng
+                          {t('admOpsAExt.nw_bulkBannerBadge')}
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-300 leading-relaxed">
-                        Dán danh sách các link bài báo (GameK, Sforum, Download.vn, Fanpage...). Hệ thống sẽ tự động cào bài viết, khớp tựa game trong kho 486+ game, bóc tách toàn bộ mã Giftcode, định dạng chuẩn SEO và lưu bài viết vào hệ thống.
+                        {t('admOpsAExt.nw_bulkBannerDesc')}
                       </p>
                     </div>
                   </div>
@@ -2219,7 +2196,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <label className="text-xs font-bold text-slate-200 flex items-center gap-2">
                         <FileText className="w-4 h-4 text-purple-400" />
-                        <span>Danh sách liên kết bài viết (Mỗi link 1 dòng)</span>
+                        <span>{t('admOpsAExt.nw_bulkUrlListLabel')}</span>
                         {(() => {
                           const count = bulkUrlsInput
                             .split('\n')
@@ -2227,7 +2204,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                             .filter((l) => /^https?:\/\//i.test(l)).length;
                           return (
                             <span className="px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 text-[11px] font-mono font-bold">
-                              {count > 0 ? `Đã nhập: ${count} link hợp lệ` : 'Chưa có link'}
+                              {count > 0 ? t('admOpsAExt.nw_bulkValidCount', { count }) : t('admOpsAExt.nw_bulkNoUrls')}
                             </span>
                           );
                         })()}
@@ -2237,30 +2214,30 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                           type="button"
                           onClick={handlePasteBulkUrlsFromClipboard}
                           className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-600/20 text-purple-300 border border-purple-500/30 hover:bg-purple-600/30 text-[11px] font-bold transition-all cursor-pointer"
-                          title="Dán link từ bộ nhớ tạm Clipboard"
+                          title={t('admOpsAExt.nw_bulkPasteTitle')}
                         >
                           <ClipboardPaste className="w-3.5 h-3.5" />
-                          <span>Dán Clipboard</span>
+                          <span>{t('admOpsAExt.nw_bulkPasteBtn')}</span>
                         </button>
                         <button
                           type="button"
                           onClick={handleInsertSampleUrls}
                           className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-600/30 text-[11px] font-bold transition-all cursor-pointer"
-                          title="Chèn các link mẫu để test thử nghiệm ngay"
+                          title={t('admOpsAExt.nw_bulkSampleTitle')}
                         >
                           <Sparkles className="w-3.5 h-3.5" />
-                          <span>Link Mẫu</span>
+                          <span>{t('admOpsAExt.nw_bulkSampleBtn')}</span>
                         </button>
                         {bulkUrlsInput && (
                           <button
                             type="button"
                             onClick={() => {
-                              if (confirm('Bạn có muốn xóa toàn bộ danh sách link đang nhập?')) {
+                              if (confirm(t('admOpsAExt.nw_bulkConfirmClear'))) {
                                 setBulkUrlsInput('');
                               }
                             }}
                             className="p-1 rounded-lg text-slate-400 hover:text-rose-400 transition-all cursor-pointer"
-                            title="Xóa trắng danh sách"
+                            title={t('admOpsAExt.nw_bulkClearTitle')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -2291,9 +2268,9 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       <div>
                         <div className="font-bold flex items-center gap-1">
                           <Gamepad2 className="w-3.5 h-3.5 text-purple-400" />
-                          <span>Tự khớp Tựa Game</span>
+                          <span>{t('admOpsAExt.nw_bulkAutoMatchGame')}</span>
                         </div>
-                        <div className="text-[10px] text-slate-400">Khớp với 486+ game có sẵn</div>
+                        <div className="text-[10px] text-slate-400">{t('admOpsAExt.nw_bulkAutoMatchDesc')}</div>
                       </div>
                     </label>
 
@@ -2308,22 +2285,22 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       <div>
                         <div className="font-bold flex items-center gap-1">
                           <Image className="w-3.5 h-3.5 text-emerald-400" />
-                          <span>Dùng Logo làm Cover</span>
+                          <span>{t('admOpsAExt.nw_bulkUseLogo')}</span>
                         </div>
-                        <div className="text-[10px] text-slate-400">Ưu tiên logo chuẩn của game</div>
+                        <div className="text-[10px] text-slate-400">{t('admOpsAExt.nw_bulkUseLogoDesc')}</div>
                       </div>
                     </label>
 
                     <div className="flex flex-col justify-center">
-                      <label className="text-[10px] font-bold text-slate-400 mb-0.5">Trạng thái bài viết</label>
+                      <label className="text-[10px] font-bold text-slate-400 mb-0.5">{t('admOpsAExt.nw_bulkPostStatusLabel')}</label>
                       <select
                         value={bulkPostStatus}
                         disabled={isBulkRunning}
                         onChange={(e) => setBulkPostStatus(e.target.value as any)}
                         className="px-2.5 py-1 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-bold outline-none focus:border-purple-500 cursor-pointer disabled:opacity-60"
                       >
-                        <option value="PUBLISHED">🚀 Xuất bản ngay (Công khai)</option>
-                        <option value="DRAFT">📝 Lưu bản nháp (Draft)</option>
+                        <option value="PUBLISHED">{t('admOpsAExt.nw_bulkOptPublished')}</option>
+                        <option value="DRAFT">{t('admOpsAExt.nw_bulkOptDraft')}</option>
                       </select>
                     </div>
                   </div>
@@ -2334,10 +2311,10 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       {isBulkRunning ? (
                         <span className="text-purple-300 font-bold flex items-center gap-1.5 animate-pulse">
                           <RefreshCw className="w-3.5 h-3.5 animate-spin text-purple-400" />
-                          <span>Đang xử lý link {bulkProgress.current} / {bulkProgress.total}...</span>
+                          <span>{t('admOpsAExt.nw_bulkProcessingLink', { current: bulkProgress.current, total: bulkProgress.total })}</span>
                         </span>
                       ) : (
-                        <span>✨ Tự động bóc tách giftcode & tối ưu bài viết chuẩn SEO</span>
+                        <span>{t('admOpsAExt.nw_bulkIdleHint')}</span>
                       )}
                     </div>
 
@@ -2349,7 +2326,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                           className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-lg transition-all cursor-pointer active:scale-95"
                         >
                           <StopCircle className="w-4 h-4" />
-                          <span>Dừng lại</span>
+                          <span>{t('admOpsAExt.nw_bulkStopBtn')}</span>
                         </button>
                       ) : (
                         <button
@@ -2365,14 +2342,12 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                         >
                           <Play className="w-4 h-4 fill-white" />
                           <span>
-                            🚀 Bắt Đầu Quét & Tạo Hàng Loạt (
-                            {
-                              bulkUrlsInput
+                            {t('admOpsAExt.nw_bulkStartBtn', {
+                              count: bulkUrlsInput
                                 .split('\n')
                                 .map((l) => l.trim())
-                                .filter((l) => /^https?:\/\//i.test(l)).length
-                            }{' '}
-                            link)
+                                .filter((l) => /^https?:\/\//i.test(l)).length,
+                            })}
                           </span>
                         </button>
                       )}
@@ -2386,7 +2361,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-bold text-slate-200">
-                            Tiến trình xử lý ({bulkProgress.current}/{bulkProgress.total})
+                            {t('admOpsAExt.nw_bulkProgressHeader', { current: bulkProgress.current, total: bulkProgress.total })}
                           </span>
                           <span className="font-mono text-purple-300 font-bold">
                             {Math.round((bulkProgress.current / Math.max(1, bulkProgress.total)) * 100)}%
@@ -2402,14 +2377,14 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                         </div>
                         <div className="flex flex-wrap items-center gap-2 text-[11px] pt-1">
                           <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">
-                            Tổng: <b>{bulkProgress.total}</b>
+                            {t('admOpsAExt.nw_bulkSummaryTotal', { count: bulkProgress.total })}
                           </span>
                           <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">
-                            ✅ Thành công: <b>{bulkProgress.successCount}</b>
+                            {t('admOpsAExt.nw_bulkSummarySuccess', { count: bulkProgress.successCount })}
                           </span>
                           {bulkProgress.errorCount > 0 && (
                             <span className="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300">
-                              ❌ Thất bại: <b>{bulkProgress.errorCount}</b>
+                              {t('admOpsAExt.nw_bulkSummaryError', { count: bulkProgress.errorCount })}
                             </span>
                           )}
                         </div>
@@ -2457,7 +2432,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                                   )}
                                   {item.codesCount !== undefined && item.codesCount > 0 && (
                                     <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold font-mono">
-                                      🎁 {item.codesCount} mã code
+                                      {t('admOpsAExt.nw_bulkCodesBadge', { count: item.codesCount })}
                                     </span>
                                   )}
                                   <span className="font-mono text-slate-400 truncate max-w-[240px]">
@@ -2471,34 +2446,34 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                             <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
                               {item.status === 'pending' && (
                                 <span className="px-2 py-1 rounded-lg bg-slate-800 text-slate-400 text-[11px]">
-                                  ⏳ Chờ...
+                                  {t('admOpsAExt.nw_bulkStatusPending')}
                                 </span>
                               )}
                               {item.status === 'crawling' && (
                                 <span className="px-2 py-1 rounded-lg bg-sky-500/20 text-sky-300 text-[11px] font-bold flex items-center gap-1 animate-pulse">
                                   <RefreshCw className="w-3 h-3 animate-spin" />
-                                  <span>Đang cào link...</span>
+                                  <span>{t('admOpsAExt.nw_bulkStatusCrawling')}</span>
                                 </span>
                               )}
                               {item.status === 'rewriting' && (
                                 <span className="px-2 py-1 rounded-lg bg-purple-500/20 text-purple-300 text-[11px] font-bold flex items-center gap-1 animate-pulse">
                                   <Sparkles className="w-3 h-3 animate-spin text-purple-300" />
-                                  <span>AI viết bài...</span>
+                                  <span>{t('admOpsAExt.nw_bulkStatusRewriting')}</span>
                                 </span>
                               )}
                               {item.status === 'success' && (
                                 <div className="flex items-center gap-1.5">
                                   <span className="px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-[11px] font-bold flex items-center gap-1">
                                     <Check className="w-3 h-3 text-emerald-400" />
-                                    <span>Xong</span>
+                                    <span>{t('admOpsAExt.nw_bulkStatusDone')}</span>
                                   </span>
                                   <button
                                     type="button"
                                     onClick={() => handleOpenCreatedArticle(item.createdArticleId)}
                                     className="px-2 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-200 border border-indigo-500/30 text-[11px] font-bold transition-all cursor-pointer"
-                                    title="Mở bài viết để xem hoặc biên tập ngay"
+                                    title={t('admOpsAExt.nw_bulkEditArticleTitle')}
                                   >
-                                    ✏️ Sửa bài
+                                    {t('admOpsAExt.nw_bulkEditArticleBtn')}
                                   </button>
                                 </div>
                               )}
@@ -2507,7 +2482,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                                   className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[11px] font-bold truncate max-w-[160px]"
                                   title={item.errorMsg}
                                 >
-                                  ❌ {item.errorMsg || 'Thất bại'}
+                                  ❌ {item.errorMsg || t('admOpsAExt.nw_bulkStatusErrorFallback')}
                                 </span>
                               )}
                             </div>
@@ -2527,16 +2502,16 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                     <label className="text-xs font-bold text-slate-200 flex items-center justify-between">
                       <span className="flex items-center gap-1.5">
                         <Globe className="w-4 h-4 text-indigo-400" />
-                        <span>1. Link bài viết nguồn (Báo chí, GameK, Sforum, Fanpage...)</span>
+                        <span>{t('admOpsAExt.nw_rewriteStep1Label')}</span>
                       </span>
-                      <span className="text-[11px] text-indigo-400">Tự động cào & quét code</span>
+                      <span className="text-[11px] text-indigo-400">{t('admOpsAExt.nw_rewriteStep1Badge')}</span>
                     </label>
                     <div className="flex gap-2">
                       <input
                         type="url"
                         value={crawlUrlInput}
                         onChange={(e) => setCrawlUrlInput(e.target.value)}
-                        placeholder="Dán link bài viết (Thegioididong, Sforum, Kenh14...)..."
+                        placeholder={t('admOpsAExt.nw_rewriteUrlPlaceholder')}
                         className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs text-white outline-none focus:border-indigo-500 font-mono"
                       />
                       <button
@@ -2546,7 +2521,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                         className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap"
                       >
                         <RefreshCw className={`w-3.5 h-3.5 ${isCrawlingUrl ? 'animate-spin' : ''}`} />
-                        <span>{isCrawlingUrl ? 'Đang quét...' : '⚡ Quét Link'}</span>
+                        <span>{isCrawlingUrl ? t('admOpsAExt.nw_btnScanning') : t('admOpsAExt.nw_rewriteScanBtn')}</span>
                       </button>
                     </div>
 
@@ -2555,9 +2530,9 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-200 mt-2">
                         <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                         <div className="space-y-1">
-                          <p className="font-bold text-amber-300">💡 Lưu ý bài viết từ Facebook / Mạng xã hội:</p>
+                          <p className="font-bold text-amber-300">{t('admOpsAExt.nw_rewriteSocialNoteTitle')}</p>
                           <p className="text-[11px] text-slate-300 leading-relaxed">
-                            Facebook yêu cầu đăng nhập tài khoản nên máy chủ bị chặn quét link trực tiếp. Để viết bài nhanh nhất: Bạn chỉ cần <b>Copy (sao chép) bài viết trên Facebook</b> rồi bấm nút <b>"📋 Dán Từ Clipboard"</b> ở mục số 2 bên dưới ➔ AI sẽ viết lại bài và lọc mã code ngay lập tức!
+                            {t('admOpsAExt.nw_rewriteSocialNoteDesc')}
                           </p>
                         </div>
                       </div>
@@ -2568,14 +2543,14 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   {crawledData && (
                     <div className="p-3 rounded-2xl bg-indigo-950/40 border border-indigo-700/50 space-y-1.5 text-xs">
                       <div className="font-bold text-indigo-300 truncate">
-                        📰 {crawledData.title || 'Đã đọc nội dung thành công'}
+                        📰 {crawledData.title || t('admOpsAExt.nw_rewriteReadSuccessFallback')}
                       </div>
                       <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
                         <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-bold font-mono">
-                          🎁 {crawledData.codes?.length || 0} mã code tìm thấy
+                          {t('admOpsAExt.nw_rewriteCodesFound', { count: crawledData.codes?.length || 0 })}
                         </span>
                         <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-bold">
-                          🖼️ {crawledData.images?.length || 0} ảnh trích xuất
+                          {t('admOpsAExt.nw_rewriteImagesFound', { count: crawledData.images?.length || 0 })}
                         </span>
                       </div>
                     </div>
@@ -2586,34 +2561,34 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                         <FileText className="w-4 h-4 text-indigo-400" />
-                        <span>2. Nội dung bài viết gốc (Dán bài Facebook/Web vào)</span>
+                        <span>{t('admOpsAExt.nw_rewriteStep2Label')}</span>
                       </label>
                       <button
                         type="button"
                         onClick={handlePasteFromClipboard}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-200 border border-indigo-500/40 text-[11px] font-bold transition-all cursor-pointer shadow-sm active:scale-95"
-                        title="Dán nhanh văn bản đã sao chép từ Facebook hoặc trang web"
+                        title={t('admOpsAExt.nw_rewritePasteTitle')}
                       >
                         <ClipboardPaste className="w-3.5 h-3.5 text-indigo-300" />
-                        <span>📋 Dán Từ Clipboard</span>
+                        <span>{t('admOpsAExt.nw_rewritePasteBtn')}</span>
                       </button>
                     </div>
                     <textarea
                       rows={5}
                       value={crawlRawContent}
                       onChange={(e) => setCrawlRawContent(e.target.value)}
-                      placeholder="Dán nội dung bài báo, bài viết Facebook hoặc thông báo game vào đây..."
+                      placeholder={t('admOpsAExt.nw_rewriteRawPlaceholder')}
                       className="w-full p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-white font-mono leading-relaxed outline-none focus:border-indigo-500 resize-y"
                     />
                     {crawlRawContent.length > 0 && (
                       <div className="flex justify-between items-center text-[10px] text-slate-400 px-1">
-                        <span>Độ dài: {crawlRawContent.length} ký tự</span>
+                        <span>{t('admOpsAExt.nw_rewriteCharLength', { count: crawlRawContent.length })}</span>
                         <button
                           type="button"
                           onClick={() => setCrawlRawContent('')}
                           className="text-rose-400 hover:underline cursor-pointer"
                         >
-                          Xóa nội dung
+                          {t('admOpsAExt.nw_rewriteClearContent')}
                         </button>
                       </div>
                     )}
@@ -2623,13 +2598,13 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                       <Gamepad2 className="w-4 h-4 text-indigo-400" />
-                      <span>3. Tựa Game liên kết (Gắn nhãn và huy hiệu game)</span>
+                      <span>{t('admOpsAExt.nw_rewriteStep3Label')}</span>
                     </label>
                     <SearchableGameSelect
                       games={games}
                       selectedGameSlug={aiSelectedGame?.slug || ''}
                       onSelectGame={(g) => setAiSelectedGame(g)}
-                      placeholder="Tìm tên game tiếng Việt / tiếng Anh..."
+                      placeholder={t('admOpsAExt.nw_searchGamePlaceholder')}
                       allowClear
                     />
                   </div>
@@ -2641,7 +2616,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       onClick={() => setIsAiModalOpen(false)}
                       className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white"
                     >
-                      Hủy bỏ
+                      {t('admOpsAExt.common_cancel')}
                     </button>
                     <button
                       type="button"
@@ -2650,7 +2625,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white font-black text-xs shadow-lg hover:shadow-indigo-500/25 transition-all disabled:opacity-50 cursor-pointer active:scale-95"
                     >
                       <Sparkles className="w-4 h-4" />
-                      <span>{isGeneratingAi ? 'Đang viết lại...' : '✨ AI Viết Lại Bài Viết Ngay'}</span>
+                      <span>{isGeneratingAi ? t('admOpsAExt.nw_rewriteRunningBtn') : t('admOpsAExt.nw_rewriteRunBtn')}</span>
                     </button>
                   </div>
                 </div>
@@ -2663,13 +2638,13 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   <div className="space-y-2">
                     <label className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                       <Gamepad2 className="w-4 h-4 text-amber-400" />
-                      <span>1. Chọn Tựa Game Trong Danh Sách</span>
+                      <span>{t('admOpsAExt.nw_tplStep1Label')}</span>
                     </label>
                     <SearchableGameSelect
                       games={games}
                       selectedGameSlug={aiSelectedGame?.slug || ''}
                       onSelectGame={(g) => setAiSelectedGame(g)}
-                      placeholder="Tìm tên game tiếng Việt / tiếng Anh..."
+                      placeholder={t('admOpsAExt.nw_searchGamePlaceholder')}
                     />
                   </div>
 
@@ -2677,43 +2652,43 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   <div className="space-y-2">
                     <label className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                       <FileText className="w-4 h-4 text-amber-400" />
-                      <span>2. Chọn Chủ Đề Bài Viết</span>
+                      <span>{t('admOpsAExt.nw_tplStep2Label')}</span>
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {[
                         {
                           id: 'codes',
-                          label: '🎁 Giftcode mới nhất & Cách nhập',
-                          desc: 'Nhúng mã quà tặng hoạt động 100% kèm hướng dẫn',
+                          label: t('admOpsAExt.nw_tplTopicCodesLabel'),
+                          desc: t('admOpsAExt.nw_tplTopicCodesDesc'),
                         },
                         {
                           id: 'update',
-                          label: '🚀 Cập nhật phiên bản & Máy chủ',
-                          desc: 'Thông báo update, bảo trì và sự kiện ra mắt',
+                          label: t('admOpsAExt.nw_tplTopicUpdateLabel'),
+                          desc: t('admOpsAExt.nw_tplTopicUpdateDesc'),
                         },
                         {
                           id: 'guide',
-                          label: '⚔️ Hướng dẫn tân thủ & Đội hình',
-                          desc: 'Cẩm nang cày cấp, build tướng và bí kíp',
+                          label: t('admOpsAExt.nw_tplTopicGuideLabel'),
+                          desc: t('admOpsAExt.nw_tplTopicGuideDesc'),
                         },
                         {
                           id: 'event',
-                          label: '🏆 Sự kiện đua TOP & Ưu đãi',
-                          desc: 'Phúc lợi sự kiện, mốc quà tặng hấp dẫn',
+                          label: t('admOpsAExt.nw_tplTopicEventLabel'),
+                          desc: t('admOpsAExt.nw_tplTopicEventDesc'),
                         },
-                      ].map((t) => (
+                      ].map((topic) => (
                         <button
-                          key={t.id}
+                          key={topic.id}
                           type="button"
-                          onClick={() => setAiTopicType(t.id as any)}
+                          onClick={() => setAiTopicType(topic.id as any)}
                           className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
-                            aiTopicType === t.id
+                            aiTopicType === topic.id
                               ? 'border-amber-500 bg-amber-500/15 shadow-sm'
                               : 'border-slate-800 bg-slate-800/40 hover:bg-slate-800'
                           }`}
                         >
-                          <div className="text-xs font-bold text-white">{t.label}</div>
-                          <div className="text-[10px] text-slate-400 mt-0.5">{t.desc}</div>
+                          <div className="text-xs font-bold text-white">{topic.label}</div>
+                          <div className="text-[10px] text-slate-400 mt-0.5">{topic.desc}</div>
                         </button>
                       ))}
                     </div>
@@ -2726,7 +2701,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       onClick={() => setIsAiModalOpen(false)}
                       className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white"
                     >
-                      Hủy bỏ
+                      {t('admOpsAExt.common_cancel')}
                     </button>
                     <button
                       type="button"
@@ -2735,7 +2710,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 text-white font-bold text-xs shadow-lg hover:shadow-amber-500/25 transition-all disabled:opacity-50 cursor-pointer"
                     >
                       <Sparkles className="w-4 h-4" />
-                      <span>{isGeneratingAi ? 'Đang tạo bài...' : 'Tạo Bài Viết Ngay'}</span>
+                      <span>{isGeneratingAi ? t('admOpsAExt.nw_tplGeneratingBtn') : t('admOpsAExt.nw_tplGenerateBtn')}</span>
                     </button>
                   </div>
                 </div>
@@ -2774,10 +2749,10 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   </div>
                   <div>
                     <h3 className="text-base sm:text-lg font-black text-white">
-                      {editingArticle.id ? 'Biên Tập Bài Viết' : 'Tạo Bài Viết Mới'}
+                      {editingArticle.id ? t('admOpsAExt.nw_editorModalEditTitle') : t('admOpsAExt.nw_editorModalCreateTitle')}
                     </h3>
                     <p className="text-[11px] text-slate-400 hidden sm:block">
-                      Tự động nén WebP siêu nhẹ, cài đặt số lượt xem & hệ số tăng trưởng, soạn thảo markdown.
+                      {t('admOpsAExt.nw_editorModalSubtitle')}
                     </p>
                   </div>
                 </div>
@@ -2785,7 +2760,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   type="button"
                   onClick={() => setIsEditorOpen(false)}
                   className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-all cursor-pointer"
-                  title="Đóng (Hủy bỏ)"
+                  title={t('admOpsAExt.nw_editorCloseTitle')}
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -2797,7 +2772,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                 <div className="lg:col-span-5 h-full overflow-y-auto p-4 sm:p-5 space-y-4 border-b lg:border-b-0 lg:border-r border-slate-800 custom-scrollbar">
                   {/* Tiêu đề */}
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-200">Tiêu đề bài viết *</label>
+                    <label className="text-xs font-bold text-slate-200">{t('admOpsAExt.nw_editorTitleLabel')}</label>
                     <input
                       type="text"
                       value={editingArticle.title || ''}
@@ -2816,14 +2791,14 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                           slug: editingArticle.slug && editingArticle.id ? editingArticle.slug : autoSlug,
                         });
                       }}
-                      placeholder="Nhập tiêu đề bài viết chuẩn SEO..."
+                      placeholder={t('admOpsAExt.nw_editorTitlePlaceholder')}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-white outline-none focus:border-indigo-500 font-medium"
                     />
                   </div>
 
                   {/* Game liên kết */}
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-200">Tựa Game liên kết</label>
+                    <label className="text-xs font-bold text-slate-200">{t('admOpsAExt.nw_editorLinkedGameLabel')}</label>
                     <SearchableGameSelect
                       games={games}
                       selectedGameSlug={editingArticle.game_slug || ''}
@@ -2841,21 +2816,21 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                             : editingArticle.slug,
                         });
                       }}
-                      placeholder="Chọn game để gắn nhãn & đồng bộ..."
+                      placeholder={t('admOpsAExt.nw_editorLinkedGamePlaceholder')}
                       allowClear
                     />
                   </div>
 
                   {/* URL Slug */}
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-200">URL Slug</label>
+                    <label className="text-xs font-bold text-slate-200">{t('admOpsAExt.nw_editorSlugLabel')}</label>
                     <input
                       type="text"
                       value={editingArticle.slug || ''}
                       onChange={(e) =>
                         setEditingArticle({ ...editingArticle, slug: e.target.value })
                       }
-                      placeholder="duong-dan-bai-viet-chuan-seo"
+                      placeholder="seo-article-url-slug"
                       className="w-full px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-white font-mono outline-none focus:border-indigo-500"
                     />
                   </div>
@@ -2865,7 +2840,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                         <Image className="w-4 h-4 text-indigo-400" />
-                        <span>Ảnh bìa chính (Cover Banner)</span>
+                        <span>{t('admOpsAExt.nw_editorCoverLabel')}</span>
                       </label>
                       <div className="flex items-center gap-2">
                         {editingArticle.game_slug && (
@@ -2875,13 +2850,13 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                               const foundGame = games.find((g) => g.slug === editingArticle.game_slug || g.id === editingArticle.game_slug);
                               const gameLogo = foundGame?.cover_image_url || foundGame?.icon_url || `/game_icons/${editingArticle.game_slug}.webp`;
                               setEditingArticle({ ...editingArticle, cover_url: gameLogo });
-                              onShowToast('Đã đổi ảnh bìa', 'Đã đặt logo của tựa game làm ảnh bìa chính!', 'success');
+                              onShowToast(t('admOpsAExt.nw_toastCoverChangedTitle'), t('admOpsAExt.nw_toastCoverChangedMsg'), 'success');
                             }}
                             className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-600/30 text-[11px] font-bold cursor-pointer transition-all"
-                            title="Đặt logo của tựa game liên kết làm ảnh bìa chính"
+                            title={t('admOpsAExt.nw_editorUseLogoTitle')}
                           >
                             <Gamepad2 className="w-3 h-3" />
-                            <span>🎮 Dùng Logo Game</span>
+                            <span>{t('admOpsAExt.nw_editorUseLogoBtn')}</span>
                           </button>
                         )}
                         <button
@@ -2889,10 +2864,10 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                           disabled={isCompressingCover}
                           onClick={() => coverFileInputRef.current?.click()}
                           className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-600/30 text-[11px] font-bold cursor-pointer disabled:opacity-50 transition-all"
-                          title="Chọn ảnh từ máy tính (Tự động nén WebP siêu nhẹ)"
+                          title={t('admOpsAExt.nw_editorUploadCoverTitle')}
                         >
                           <Upload className="w-3 h-3" />
-                          <span>{isCompressingCover ? 'Đang nén...' : '📁 Tải ảnh từ máy'}</span>
+                          <span>{isCompressingCover ? t('admOpsAExt.nw_compressingBtn') : t('admOpsAExt.nw_editorUploadCoverBtn')}</span>
                         </button>
                       </div>
                     </div>
@@ -2907,7 +2882,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                             cover_url: optimizeImageUrl(e.target.value, 1200),
                           })
                         }
-                        placeholder={editingArticle.game_slug ? `Mặc định: /game_icons/${editingArticle.game_slug}.webp (Logo game)` : 'https://... hoặc tải ảnh từ máy tính'}
+                        placeholder={editingArticle.game_slug ? t('admOpsAExt.nw_editorCoverPlaceholderGame', { slug: editingArticle.game_slug }) : t('admOpsAExt.nw_editorCoverPlaceholderDefault')}
                         className={`flex-1 px-3 py-2 rounded-xl bg-slate-900 border text-xs text-white outline-none font-mono ${
                           coverValidation.status === 'invalid'
                             ? 'border-rose-500 focus:border-rose-400'
@@ -2938,7 +2913,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
 
                     {/* Hộp chọn ảnh bìa chuyên đề có sẵn (Preset selector) */}
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1 border-t border-slate-700/50">
-                      <span className="text-[11px] text-slate-400 font-medium shrink-0">Chọn nhanh ảnh chuyên đề:</span>
+                      <span className="text-[11px] text-slate-400 font-medium shrink-0">{t('admOpsAExt.nw_editorPresetCoverLabel')}</span>
                       <select
                         onChange={(e) => {
                           if (e.target.value) {
@@ -2948,17 +2923,17 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                         value={editingArticle.cover_url?.startsWith('/news_covers/') ? editingArticle.cover_url : ''}
                         className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 text-xs outline-none focus:border-indigo-500 cursor-pointer"
                       >
-                        <option value="">-- Chọn ảnh chuyên đề có sẵn (/news_covers/) --</option>
-                        <option value="/news_covers/thi-truong-game-viet-nam.webp">📰 Thị trường Game Việt Nam (Mặc định chuẩn)</option>
-                        <option value="/news_covers/cktg-2026-esports.webp">🏆 Esports & CKTG 2026</option>
-                        <option value="/news_covers/apple-arcade-games.webp">🍎 Apple Arcade & Mobile Games</option>
-                        <option value="/news_covers/game-offline-hay.webp">🕹️ Game Offline & Độc Lập</option>
-                        <option value="/news_covers/qua-tang-giftcode-vip.webp">🎁 Sự Kiện & Giftcode VIP</option>
-                        <option value="/news_covers/xac-thuc-tai-khoan-game.webp">🛡️ Hướng Dẫn & Bảo Mật Tài Khoản</option>
-                        <option value="/news_covers/nhan-luc-nganh-game.webp">💼 Công Nghệ & Ngành Game</option>
-                        <option value="/news_covers/blv-esports-viet-nam.webp">🎙️ Cộng Đồng & Bình Luận Viên</option>
-                        <option value="/news_covers/board-game-van-hoa-viet.webp">🎲 Board Game Văn Hóa Việt</option>
-                        <option value="/news_covers/xbox-games-collection.webp">🎮 Xbox Games Collection</option>
+                        <option value="">{t('admOpsAExt.nw_presetCoverDefaultOpt')}</option>
+                        <option value="/news_covers/thi-truong-game-viet-nam.webp">{t('admOpsAExt.nw_presetCoverMarket')}</option>
+                        <option value="/news_covers/cktg-2026-esports.webp">{t('admOpsAExt.nw_presetCoverEsports')}</option>
+                        <option value="/news_covers/apple-arcade-games.webp">{t('admOpsAExt.nw_presetCoverMobile')}</option>
+                        <option value="/news_covers/game-offline-hay.webp">{t('admOpsAExt.nw_presetCoverOffline')}</option>
+                        <option value="/news_covers/qua-tang-giftcode-vip.webp">{t('admOpsAExt.nw_presetCoverGiftcode')}</option>
+                        <option value="/news_covers/xac-thuc-tai-khoan-game.webp">{t('admOpsAExt.nw_presetCoverSecurity')}</option>
+                        <option value="/news_covers/nhan-luc-nganh-game.webp">{t('admOpsAExt.nw_presetCoverIndustry')}</option>
+                        <option value="/news_covers/blv-esports-viet-nam.webp">{t('admOpsAExt.nw_presetCoverCommunity')}</option>
+                        <option value="/news_covers/board-game-van-hoa-viet.webp">{t('admOpsAExt.nw_presetCoverBoardgame')}</option>
+                        <option value="/news_covers/xbox-games-collection.webp">{t('admOpsAExt.nw_presetCoverXbox')}</option>
                       </select>
                     </div>
                   </div>
@@ -2968,17 +2943,17 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                         <ImageIcon className="w-4 h-4 text-emerald-400" />
-                        <span>Thư Viện Ảnh Bổ Sung ({editingArticle.gallery_urls?.length || 0})</span>
+                        <span>{t('admOpsAExt.nw_galleryTitle', { count: editingArticle.gallery_urls?.length || 0 })}</span>
                       </label>
                       <button
                         type="button"
                         disabled={isCompressingGallery}
                         onClick={() => galleryFileInputRef.current?.click()}
                         className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30 text-[11px] font-bold cursor-pointer disabled:opacity-50 transition-all"
-                        title="Tải ảnh từ máy (Tự động nén WebP giảm 90% dung lượng)"
+                        title={t('admOpsAExt.nw_galleryUploadTitle')}
                       >
                         <Upload className="w-3 h-3" />
-                        <span>{isCompressingGallery ? 'Đang nén...' : '📁 Tải ảnh & Nén'}</span>
+                        <span>{isCompressingGallery ? t('admOpsAExt.nw_compressingBtn') : t('admOpsAExt.nw_galleryUploadBtn')}</span>
                       </button>
                     </div>
 
@@ -2994,7 +2969,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                             handleAddGalleryImage();
                           }
                         }}
-                        placeholder="Dán link ảnh (https://...)..."
+                        placeholder={t('admOpsAExt.nw_galleryUrlPlaceholder')}
                         className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white outline-none focus:border-emerald-500"
                       />
                       <button
@@ -3002,7 +2977,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                         onClick={handleAddGalleryImage}
                         className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-all cursor-pointer whitespace-nowrap"
                       >
-                        + Thêm Link
+                        {t('admOpsAExt.nw_galleryAddLinkBtn')}
                       </button>
                     </div>
 
@@ -3030,26 +3005,26 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  handleInsertGalleryImageIntoText(imgUrl, `Ảnh minh họa ${idx + 1}`)
+                                  handleInsertGalleryImageIntoText(imgUrl, t('admOpsAExt.nw_galleryIllustrationAlt', { index: idx + 1 }))
                                 }
                                 className="flex-1 px-1.5 py-1 rounded-md bg-indigo-500/20 hover:bg-indigo-600 text-indigo-300 hover:text-white font-bold text-[10px] transition-all cursor-pointer truncate"
-                                title="Chèn ảnh này vào vị trí con trỏ trong bài viết"
+                                title={t('admOpsAExt.nw_galleryInsertTitle')}
                               >
-                                📥 Chèn vào bài
+                                {t('admOpsAExt.nw_galleryInsertBtn')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleSetGalleryAsCover(imgUrl)}
                                 className="px-1.5 py-1 rounded-md bg-amber-500/20 hover:bg-amber-600 text-amber-300 hover:text-white font-bold text-[10px] transition-all cursor-pointer"
-                                title="Đặt ảnh này làm ảnh bìa chính"
+                                title={t('admOpsAExt.nw_gallerySetCoverTitle')}
                               >
-                                Làm bìa
+                                {t('admOpsAExt.nw_gallerySetCoverBtn')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleRemoveGalleryImage(imgUrl)}
                                 className="p-1 rounded-md text-slate-400 hover:text-rose-400 hover:bg-rose-500/20 transition-all cursor-pointer"
-                                title="Xóa ảnh khỏi thư viện"
+                                title={t('admOpsAExt.nw_galleryRemoveTitle')}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -3059,7 +3034,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       </div>
                     ) : (
                       <p className="text-[11px] text-slate-400 italic">
-                        Chưa có ảnh phụ nào. Bấm <b>📁 Tải ảnh & Nén</b> từ máy tính hoặc dán link ảnh để độc giả chiêm ngưỡng.
+                        {t('admOpsAExt.nw_galleryEmptyHint')}
                       </p>
                     )}
                   </div>
@@ -3069,10 +3044,10 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
                         <TrendingUp className="w-4 h-4 text-indigo-400" />
-                        <span>Cài Đặt Lượt Xem & Tăng Trưởng</span>
+                        <span>{t('admOpsAExt.nw_viewsSettingsTitle')}</span>
                       </label>
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-mono font-bold">
-                        ~{newsService.getDisplayViews(editingArticle)} views hiện tại
+                        {t('admOpsAExt.nw_viewsCurrentBadge', { count: formatNumber(newsService.getDisplayViews(editingArticle)) })}
                       </span>
                     </div>
 
@@ -3080,7 +3055,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       <div className="space-y-1">
                         <label className="text-[11px] font-semibold text-slate-300 flex items-center gap-1">
                           <Eye className="w-3 h-3 text-slate-400" />
-                          <span>Lượt xem ban đầu (Cơ sở)</span>
+                          <span>{t('admOpsAExt.nw_viewsBaseLabel')}</span>
                         </label>
                         <input
                           type="number"
@@ -3097,7 +3072,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                               virtual_views: Math.max(0, Number(e.target.value) || 0),
                             })
                           }
-                          placeholder="Ví dụ: 150"
+                          placeholder={t('admOpsAExt.nw_viewsBasePlaceholder')}
                           className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono font-bold text-white outline-none focus:border-indigo-400"
                         />
                       </div>
@@ -3105,7 +3080,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       <div className="space-y-1">
                         <label className="text-[11px] font-semibold text-slate-300 flex items-center gap-1">
                           <TrendingUp className="w-3 h-3 text-slate-400" />
-                          <span>Hệ số tăng trưởng / giờ</span>
+                          <span>{t('admOpsAExt.nw_viewsGrowthRateLabel')}</span>
                         </label>
                         <select
                           value={
@@ -3121,30 +3096,30 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                           }
                           className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-white outline-none focus:border-indigo-400"
                         >
-                          <option value={0}>0x (Tắt tự tăng)</option>
-                          <option value={0.5}>0.5x (Chậm ~3 lượt/giờ)</option>
-                          <option value={1.0}>1.0x (Chuẩn ~6 lượt/giờ)</option>
-                          <option value={1.5}>1.5x (Khá nhanh ~9 lượt/giờ)</option>
-                          <option value={2.0}>2.0x (Nhanh ~12 lượt/giờ)</option>
-                          <option value={3.0}>3.0x (Rất nhanh ~18 lượt/giờ)</option>
+                          <option value={0}>{t('admOpsAExt.nw_viewsGrowth0')}</option>
+                          <option value={0.5}>{t('admOpsAExt.nw_viewsGrowth05')}</option>
+                          <option value={1.0}>{t('admOpsAExt.nw_viewsGrowth10')}</option>
+                          <option value={1.5}>{t('admOpsAExt.nw_viewsGrowth15')}</option>
+                          <option value={2.0}>{t('admOpsAExt.nw_viewsGrowth20')}</option>
+                          <option value={3.0}>{t('admOpsAExt.nw_viewsGrowth30')}</option>
                         </select>
                       </div>
                     </div>
                     <p className="text-[10px] text-slate-400">
-                      💡 Lượt xem tự động tăng theo thời gian trôi qua, hoàn toàn tự nhiên và không gây lag web.
+                      {t('admOpsAExt.nw_viewsGrowthHint')}
                     </p>
                   </div>
 
                   {/* Tóm tắt ngắn (Excerpt) */}
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-200">Tóm tắt ngắn (Excerpt)</label>
+                    <label className="text-xs font-bold text-slate-200">{t('admOpsAExt.nw_editorExcerptLabel')}</label>
                     <textarea
                       rows={2}
                       value={editingArticle.excerpt || ''}
                       onChange={(e) =>
                         setEditingArticle({ ...editingArticle, excerpt: e.target.value })
                       }
-                      placeholder="Mô tả ngắn hiển thị trên thẻ bài viết và meta SEO..."
+                      placeholder={t('admOpsAExt.nw_editorExcerptPlaceholder')}
                       className="w-full px-3.5 py-2 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-white outline-none focus:border-indigo-500 resize-none"
                     />
                   </div>
@@ -3154,9 +3129,9 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                     <label className="text-xs font-bold text-amber-300 flex items-center justify-between">
                       <span className="flex items-center gap-1.5">
                         <Gift className="w-4 h-4 text-amber-400" />
-                        <span>Giftcode đính kèm</span>
+                        <span>{t('admOpsAExt.nw_editorCodesLabel')}</span>
                       </span>
-                      <span className="text-[10px] text-slate-400">Copy 1 chạm</span>
+                      <span className="text-[10px] text-slate-400">{t('admOpsAExt.nw_editorCodesOneTap')}</span>
                     </label>
 
                     <div className="flex gap-2">
@@ -3171,7 +3146,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                             handleAddCodeToArticle();
                           }
                         }}
-                        placeholder="Nhập mã code (Ví dụ: DELTA2026)..."
+                        placeholder={t('admOpsAExt.nw_editorCodesPlaceholder')}
                         className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono uppercase text-white outline-none focus:border-amber-400"
                       />
                       <button
@@ -3179,7 +3154,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                         onClick={handleAddCodeToArticle}
                         className="px-3 py-2 rounded-xl bg-amber-500 text-black font-bold text-xs hover:bg-amber-400 transition-all cursor-pointer whitespace-nowrap"
                       >
-                        Thêm Code
+                        {t('admOpsAExt.nw_editorAddCodeBtn')}
                       </button>
                     </div>
 
@@ -3207,17 +3182,17 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   {/* Tags & Thời gian đọc */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-200">Tags (phẩy)</label>
+                      <label className="text-xs font-bold text-slate-200">{t('admOpsAExt.nw_editorTagsLabel')}</label>
                       <input
                         type="text"
                         value={tagInputValue}
                         onChange={(e) => setTagInputValue(e.target.value)}
-                        placeholder="Giftcode, HuongDan..."
+                        placeholder={t('admOpsAExt.nw_editorTagsPlaceholder')}
                         className="w-full px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-white outline-none focus:border-indigo-500"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-200">Thời gian đọc (phút)</label>
+                      <label className="text-xs font-bold text-slate-200">{t('admOpsAExt.nw_editorReadTimeLabel')}</label>
                       <input
                         type="number"
                         min={1}
@@ -3248,7 +3223,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                         }
                         className="rounded text-indigo-500 focus:ring-indigo-500"
                       />
-                      <span>Ghim Tiêu Điểm</span>
+                      <span>{t('admOpsAExt.nw_editorPinFeatured')}</span>
                     </label>
 
                     <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-200">
@@ -3260,7 +3235,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                         }
                         className="rounded text-rose-500 focus:ring-rose-500"
                       />
-                      <span>HOT</span>
+                      <span>{t('admOpsAExt.nw_editorHotLabel')}</span>
                     </label>
 
                     <div className="ml-auto flex items-center gap-2">
@@ -3285,9 +3260,9 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                             : 'bg-slate-900 border-slate-700 text-white'
                         }`}
                       >
-                        <option value="PUBLISHED">🟢 Xuất bản ngay</option>
-                        <option value="SCHEDULED">🟣 Lịch hẹn đăng</option>
-                        <option value="DRAFT">⚪ Bản nháp</option>
+                        <option value="PUBLISHED">{t('admOpsAExt.nw_editorStatusPublishedOpt')}</option>
+                        <option value="SCHEDULED">{t('admOpsAExt.nw_editorStatusScheduledOpt')}</option>
+                        <option value="DRAFT">{t('admOpsAExt.nw_editorStatusDraftOpt')}</option>
                       </select>
                     </div>
                   </div>
@@ -3298,11 +3273,11 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       <div className="flex items-center justify-between text-xs font-bold text-purple-300">
                         <span className="flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5 text-purple-400" />
-                          Hẹn giờ xuất bản tự động (GMT+7):
+                          {t('admOpsAExt.nw_editorScheduleLabel')}
                         </span>
                         {editingArticle.scheduled_publish_at && (
                           <span className="text-[10px] font-mono text-purple-200 font-semibold bg-purple-900/60 px-2 py-0.5 rounded">
-                            {new Date(editingArticle.scheduled_publish_at).toLocaleString('vi-VN')}
+                            {new Date(editingArticle.scheduled_publish_at).toLocaleString(localeTag)}
                           </span>
                         )}
                       </div>
@@ -3320,41 +3295,41 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                         className="w-full px-3 py-1.5 rounded-lg bg-slate-900 border border-purple-500/50 text-xs font-mono text-white outline-none focus:border-purple-400"
                       />
                       <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                        <span className="text-[10px] text-slate-400 font-medium">Hẹn nhanh:</span>
+                        <span className="text-[10px] text-slate-400 font-medium">{t('admOpsAExt.nw_editorQuickScheduleLabel')}</span>
                         <button
                           type="button"
                           onClick={() => setScheduledPresetHours(1)}
                           className="px-2 py-0.5 rounded-md bg-purple-900/60 hover:bg-purple-800 text-purple-200 text-[10px] font-bold border border-purple-500/30 transition-all cursor-pointer"
                         >
-                          +1 Giờ
+                          {t('admOpsAExt.nw_editorPresetPlus1h')}
                         </button>
                         <button
                           type="button"
                           onClick={() => setScheduledPresetHours(3)}
                           className="px-2 py-0.5 rounded-md bg-purple-900/60 hover:bg-purple-800 text-purple-200 text-[10px] font-bold border border-purple-500/30 transition-all cursor-pointer"
                         >
-                          +3 Giờ
+                          {t('admOpsAExt.nw_editorPresetPlus3h')}
                         </button>
                         <button
                           type="button"
                           onClick={() => setScheduledPresetHours(6)}
                           className="px-2 py-0.5 rounded-md bg-purple-900/60 hover:bg-purple-800 text-purple-200 text-[10px] font-bold border border-purple-500/30 transition-all cursor-pointer"
                         >
-                          +6 Giờ
+                          {t('admOpsAExt.nw_editorPresetPlus6h')}
                         </button>
                         <button
                           type="button"
                           onClick={() => setScheduledPresetMorning()}
                           className="px-2 py-0.5 rounded-md bg-purple-900/60 hover:bg-purple-800 text-purple-200 text-[10px] font-bold border border-purple-500/30 transition-all cursor-pointer"
                         >
-                          Sáng mai 09:00
+                          {t('admOpsAExt.nw_editorPresetTomorrowMorning')}
                         </button>
                         <button
                           type="button"
                           onClick={() => setScheduledPresetEvening()}
                           className="px-2 py-0.5 rounded-md bg-purple-900/60 hover:bg-purple-800 text-purple-200 text-[10px] font-bold border border-purple-500/30 transition-all cursor-pointer"
                         >
-                          Tối mai 20:00
+                          {t('admOpsAExt.nw_editorPresetTomorrowEvening')}
                         </button>
                       </div>
                     </div>
@@ -3367,10 +3342,10 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800 shrink-0">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-black text-white uppercase tracking-wider">
-                        Nội Dung Bài Viết
+                        {t('admOpsAExt.nw_editorContentTitle')}
                       </span>
                       <span className="text-[11px] text-slate-400 font-mono">
-                        ({editingArticle.content?.length || 0} ký tự)
+                        {t('admOpsAExt.nw_editorCharCount', { count: editingArticle.content?.length || 0 })}
                       </span>
                     </div>
 
@@ -3385,7 +3360,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                             : 'text-slate-400 hover:text-white'
                         }`}
                       >
-                        ✏️ Soạn Thảo
+                        {t('admOpsAExt.nw_editorTabWrite')}
                       </button>
                       <button
                         type="button"
@@ -3396,7 +3371,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                             : 'text-slate-400 hover:text-white'
                         }`}
                       >
-                        👁️ Xem Trước
+                        {t('admOpsAExt.nw_editorTabPreview')}
                       </button>
                     </div>
                   </div>
@@ -3408,16 +3383,16 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                         type="button"
                         onClick={() => handleToolbarAction('bold')}
                         className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1 cursor-pointer"
-                        title="In đậm chữ (**text**)"
+                        title={t('admOpsAExt.nw_tbBoldTitle')}
                       >
                         <Bold className="w-3.5 h-3.5" />
-                        <span>Đậm</span>
+                        <span>{t('admOpsAExt.nw_tbBold')}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => handleToolbarAction('h2')}
                         className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1 cursor-pointer"
-                        title="Tiêu đề mục lớn (## Title)"
+                        title={t('admOpsAExt.nw_tbH2Title')}
                       >
                         <Heading2 className="w-3.5 h-3.5" />
                         <span>H2</span>
@@ -3426,7 +3401,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                         type="button"
                         onClick={() => handleToolbarAction('h3')}
                         className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1 cursor-pointer"
-                        title="Tiêu đề mục nhỏ (### Subtitle)"
+                        title={t('admOpsAExt.nw_tbH3Title')}
                       >
                         <Heading3 className="w-3.5 h-3.5" />
                         <span>H3</span>
@@ -3435,28 +3410,28 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                         type="button"
                         onClick={() => handleToolbarAction('list')}
                         className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1 cursor-pointer"
-                        title="Danh sách gạch đầu dòng (- Item)"
+                        title={t('admOpsAExt.nw_tbListTitle')}
                       >
                         <List className="w-3.5 h-3.5" />
-                        <span>Danh sách</span>
+                        <span>{t('admOpsAExt.nw_tbList')}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => handleToolbarAction('quote')}
                         className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1 cursor-pointer"
-                        title="Hộp lưu ý/mẹo (> 💡 Tip)"
+                        title={t('admOpsAExt.nw_tbQuoteTitle')}
                       >
                         <Quote className="w-3.5 h-3.5" />
-                        <span>Lưu ý</span>
+                        <span>{t('admOpsAExt.nw_tbQuote')}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => handleToolbarAction('image')}
                         className="px-2.5 py-1 rounded-lg bg-indigo-500/20 border border-indigo-500/40 hover:bg-indigo-500/30 text-indigo-300 text-xs font-bold flex items-center gap-1 cursor-pointer ml-auto"
-                        title="Chèn ảnh theo link (![Alt](URL))"
+                        title={t('admOpsAExt.nw_tbImageTitle')}
                       >
                         <Image className="w-3.5 h-3.5" />
-                        <span>🖼️ Chèn link ảnh</span>
+                        <span>{t('admOpsAExt.nw_tbImage')}</span>
                       </button>
                     </div>
                   )}
@@ -3471,12 +3446,12 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                           onChange={(e) =>
                             setEditingArticle({ ...editingArticle, content: e.target.value })
                           }
-                          placeholder="## 1. Giới thiệu tổng quan...&#10;&#10;Dán nội dung hoặc chọn ảnh từ cột trái bấm '📥 Chèn vào bài' để đặt ảnh giữa bài viết..."
+                          placeholder={t('admOpsAExt.nw_editorContentPlaceholder')}
                           className="flex-1 min-h-[300px] w-full p-4 rounded-2xl bg-slate-900 border border-slate-700 text-xs text-slate-100 font-mono leading-relaxed outline-none focus:border-indigo-500 resize-none overflow-y-auto"
                         />
                         <div className="pt-2 text-[11px] text-slate-400 flex items-center justify-between">
                           <span>
-                            💡 Để chèn ảnh giữa các đoạn: Bấm <b>📥 Chèn vào bài</b> ở cột trái hoặc dùng nút <b>🖼️ Chèn link ảnh</b>.
+                            {t('admOpsAExt.nw_editorInsertImgHint')}
                           </span>
                         </div>
                       </div>
@@ -3493,7 +3468,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                           </div>
                         )}
                         <h2 className="text-base sm:text-lg font-black text-white">
-                          {editingArticle.title || 'Chưa có tiêu đề'}
+                          {editingArticle.title || t('admOpsAExt.nw_previewUntitled')}
                         </h2>
                         {editingArticle.excerpt && (
                           <p className="text-xs text-slate-400 italic border-l-2 border-indigo-500 pl-3 py-1 bg-slate-800/40 rounded-r-lg">
@@ -3501,7 +3476,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                           </p>
                         )}
                         <div className="space-y-3 pt-2">
-                          {(editingArticle.content || 'Chưa có nội dung...').split('\n\n').map((block, idx) => {
+                          {(editingArticle.content || t('admOpsAExt.nw_previewNoContent')).split('\n\n').map((block, idx) => {
                             const trimmed = block.trim();
                             if (!trimmed) return null;
                             if (trimmed.startsWith('## ')) {
@@ -3573,15 +3548,15 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       type="button"
                       onClick={() => {
                         if (editingArticle.id) {
-                          handleDeleteArticle(editingArticle.id, editingArticle.title || 'bài viết');
+                          handleDeleteArticle(editingArticle.id, editingArticle.title || t('admOpsAExt.nw_articleNounFallback'));
                           setIsEditorOpen(false);
                         }
                       }}
                       className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 hover:text-rose-300 border border-rose-500/30 font-bold text-xs transition-all active:scale-95 cursor-pointer shadow-xs"
-                      title="Xóa vĩnh viễn bài viết này"
+                      title={t('admOpsAExt.nw_btnDeleteArticleTitle')}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      <span>Xóa Bài Viết</span>
+                      <span>{t('admOpsAExt.nw_editorDeleteBtn')}</span>
                     </button>
                   )}
                   <div className="text-[11px] text-slate-400 hidden sm:flex items-center gap-2">
@@ -3597,10 +3572,14 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       }
                     >
                       {editingArticle.status === 'PUBLISHED'
-                        ? 'Xuất bản công khai'
+                        ? t('admOpsAExt.nw_editorFooterStatusPublished')
                         : editingArticle.status === 'SCHEDULED'
-                        ? `Lịch hẹn đăng (${editingArticle.scheduled_publish_at ? new Date(editingArticle.scheduled_publish_at).toLocaleString('vi-VN') : 'chưa chọn giờ'})`
-                        : 'Lưu bản nháp'}
+                        ? t('admOpsAExt.nw_editorFooterStatusScheduled', {
+                            time: editingArticle.scheduled_publish_at
+                              ? new Date(editingArticle.scheduled_publish_at).toLocaleString(localeTag)
+                              : t('admOpsAExt.nw_editorScheduleUnset'),
+                          })
+                        : t('admOpsAExt.nw_editorFooterStatusDraft')}
                     </span>
                   </div>
                 </div>
@@ -3611,16 +3590,16 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                     onClick={() => setIsEditorOpen(false)}
                     className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition-all cursor-pointer"
                   >
-                    Hủy bỏ
+                    {t('admOpsAExt.common_cancel')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setIsPreviewOpen(true)}
                     className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-300 font-bold text-xs transition-all cursor-pointer shadow-sm active:scale-95"
-                    title="Xem trước bài viết đầy đủ như trên website khách"
+                    title={t('admOpsAExt.nw_editorFullPreviewTitle')}
                   >
                     <Eye className="w-4 h-4 text-sky-400" />
-                    <span>Xem Trước Đầy Đủ</span>
+                    <span>{t('admOpsAExt.nw_editorFullPreviewBtn')}</span>
                   </button>
                   <button
                     type="button"
@@ -3633,7 +3612,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                     }`}
                   >
                     <Save className="w-4 h-4" />
-                    <span>Lưu & Xuất Bản</span>
+                    <span>{t('admOpsAExt.nw_editorSavePublishBtn')}</span>
                   </button>
                 </div>
               </div>
@@ -3650,14 +3629,14 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
               <div className="mb-4 flex items-center justify-between p-3 rounded-2xl bg-slate-900 border border-slate-800 text-white shadow-xl">
                 <div className="flex items-center gap-2 text-xs font-bold text-amber-400">
                   <Eye className="w-4 h-4" />
-                  <span>CHẾ ĐỘ XEM TRƯỚC BÀI VIẾT TIN TỨC (Dữ Liệu Thật Đang Chỉnh Sửa)</span>
+                  <span>{t('admOpsAExt.nw_fullPreviewBanner')}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsPreviewOpen(false)}
                   className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white transition-all cursor-pointer"
                 >
-                  ✕ Đóng xem trước
+                  {t('admOpsAExt.nw_fullPreviewCloseBtn')}
                 </button>
               </div>
               <NewsDetailModal
@@ -3666,8 +3645,8 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                     ...editingArticle,
                     id: editingArticle.id || 'preview_id',
                     slug: editingArticle.slug || 'preview-slug',
-                    title: editingArticle.title || 'Tiêu đề xem trước',
-                    content: editingArticle.content || 'Nội dung xem trước...',
+                    title: editingArticle.title || t('admOpsAExt.nw_fullPreviewTitleFallback'),
+                    content: editingArticle.content || t('admOpsAExt.nw_fullPreviewContentFallback'),
                     cover_url:
                       editingArticle.cover_url ||
                       (editingArticle.game_slug ? `/game_icons/${editingArticle.game_slug}.webp` : '/news_covers/thi-truong-game-viet-nam.webp'),
@@ -3699,14 +3678,14 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   <div>
                     <div className="flex items-center gap-2">
                       <h2 className="text-lg font-black text-white tracking-tight">
-                        Trung Tâm Tự Động Hóa Tin Tức 24/7
+                        {t('admOpsAExt.nw_autoModalTitle')}
                       </h2>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                         Autopilot
                       </span>
                     </div>
                     <p className="text-xs text-slate-400">
-                      Tự động quét nguồn định kỳ, viết bài chuẩn SEO và xuất bản 24/7 qua GitHub Actions & Cloudflare D1
+                      {t('admOpsAExt.nw_autoModalSubtitle')}
                     </p>
                   </div>
                 </div>
@@ -3717,10 +3696,10 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                     disabled={isTriggeringAutoCrawl}
                     onClick={handleTriggerAllSourcesNow}
                     className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-md transition-all active:scale-95 cursor-pointer disabled:opacity-50"
-                    title="Cào và tạo bài viết ngay lập tức trên trình duyệt"
+                    title={t('admOpsAExt.nw_autoScanAllTitle')}
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isTriggeringAutoCrawl ? 'animate-spin' : ''}`} />
-                    <span>{isTriggeringAutoCrawl ? 'Đang quét...' : '⚡ Quét Tất Cả Nguồn Ngay'}</span>
+                    <span>{isTriggeringAutoCrawl ? t('admOpsAExt.nw_btnScanning') : t('admOpsAExt.nw_autoScanAllBtn')}</span>
                   </button>
                   <button
                     type="button"
@@ -3744,7 +3723,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   }`}
                 >
                   <Radio className="w-4 h-4" />
-                  <span>📡 Nguồn Tin Cố Định ({autoSources.length})</span>
+                  <span>{t('admOpsAExt.nw_autoTabSources', { count: autoSources.length })}</span>
                 </button>
 
                 <button
@@ -3757,7 +3736,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   }`}
                 >
                   <Sliders className="w-4 h-4" />
-                  <span>⏰ Lập Lịch & Quy Tắc Đăng</span>
+                  <span>{t('admOpsAExt.nw_autoTabSchedule')}</span>
                 </button>
 
                 <button
@@ -3770,7 +3749,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   }`}
                 >
                   <History className="w-4 h-4" />
-                  <span>📜 Nhật Ký Hoạt Động ({crawlLogs.length})</span>
+                  <span>{t('admOpsAExt.nw_autoTabLogs', { count: crawlLogs.length })}</span>
                 </button>
               </div>
 
@@ -3780,17 +3759,17 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   {/* Action Bar */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-slate-800/50 border border-slate-700/60">
                     <div className="text-xs text-slate-300">
-                      Hệ thống tự động theo dõi các nguồn bên dưới, quét bài mới, đối soát chống trùng lặp và tự động tạo bài viết chuẩn SEO.
+                      {t('admOpsAExt.nw_autoSourcesBanner')}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
                         onClick={handleResetToDefaultSources}
                         className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-700/80 hover:bg-slate-700 text-slate-200 hover:text-white font-bold text-xs transition-all active:scale-95 cursor-pointer border border-slate-600/60 shadow-sm"
-                        title="Khôi phục và nạp lại toàn bộ 10 nguồn tin tức uy tín mặc định"
+                        title={t('admOpsAExt.nw_autoResetSourcesTitle')}
                       >
                         <RefreshCw className="w-3.5 h-3.5 text-indigo-400" />
-                        <span>Nạp Lại 10 Nguồn Chuẩn</span>
+                        <span>{t('admOpsAExt.nw_autoResetSourcesBtn')}</span>
                       </button>
                       <button
                         type="button"
@@ -3798,7 +3777,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                         className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition-all active:scale-95 cursor-pointer shrink-0 shadow-sm"
                       >
                         <Plus className="w-4 h-4" />
-                        <span>{isAddingSource ? 'Đóng Form' : '+ Thêm Nguồn Mới'}</span>
+                        <span>{isAddingSource ? t('admOpsAExt.nw_autoCloseFormBtn') : t('admOpsAExt.nw_autoAddSourceBtn')}</span>
                       </button>
                     </div>
                   </div>
@@ -3809,7 +3788,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       <div className="flex items-center justify-between">
                         <h4 className="text-sm font-black text-indigo-300 flex items-center gap-2">
                           <Plus className="w-4 h-4" />
-                          <span>Thêm Nguồn Theo Dõi Mới</span>
+                          <span>{t('admOpsAExt.nw_autoNewSourceTitle')}</span>
                         </h4>
                         <button
                           type="button"
@@ -3822,10 +3801,10 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div className="space-y-1">
-                          <label className="text-[11px] font-bold text-slate-300">Tên Nguồn / Chuyên Mục</label>
+                          <label className="text-[11px] font-bold text-slate-300">{t('admOpsAExt.nw_autoSrcNameLabel')}</label>
                           <input
                             type="text"
-                            placeholder="Ví dụ: GameK - Mục Giftcode"
+                            placeholder={t('admOpsAExt.nw_autoSrcNamePlaceholder')}
                             value={newSourceForm.name || ''}
                             onChange={(e) => setNewSourceForm({ ...newSourceForm, name: e.target.value })}
                             className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
@@ -3833,23 +3812,23 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                         </div>
 
                         <div className="space-y-1">
-                          <label className="text-[11px] font-bold text-slate-300">Loại Kênh</label>
+                          <label className="text-[11px] font-bold text-slate-300">{t('admOpsAExt.nw_autoSrcTypeLabel')}</label>
                           <select
                             value={newSourceForm.type || 'website'}
                             onChange={(e) => setNewSourceForm({ ...newSourceForm, type: e.target.value as any })}
                             className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
                           >
-                            <option value="website">🌐 Website Tin Tức Game</option>
-                            <option value="social">📱 Mạng Xã Hội / Fanpage Facebook</option>
-                            <option value="giftcode_hub">🎁 Cổng Tổng Hợp Giftcode</option>
+                            <option value="website">{t('admOpsAExt.nw_autoSrcTypeWebsite')}</option>
+                            <option value="social">{t('admOpsAExt.nw_autoSrcTypeSocial')}</option>
+                            <option value="giftcode_hub">{t('admOpsAExt.nw_autoSrcTypeGiftcodeHub')}</option>
                           </select>
                         </div>
 
                         <div className="sm:col-span-2 space-y-1">
-                          <label className="text-[11px] font-bold text-slate-300">Đường Link URL Cố Định</label>
+                          <label className="text-[11px] font-bold text-slate-300">{t('admOpsAExt.nw_autoSrcUrlLabel')}</label>
                           <input
                             type="url"
-                            placeholder="https://gamek.vn/giftcode.chn hoặc https://cellphones.com.vn/sforum/..."
+                            placeholder={t('admOpsAExt.nw_autoSrcUrlPlaceholder')}
                             value={newSourceForm.url || ''}
                             onChange={(e) => setNewSourceForm({ ...newSourceForm, url: e.target.value })}
                             className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
@@ -3857,25 +3836,25 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                         </div>
 
                         <div className="space-y-1">
-                          <label className="text-[11px] font-bold text-slate-300">Tần Suất Quét</label>
+                          <label className="text-[11px] font-bold text-slate-300">{t('admOpsAExt.nw_autoSrcFreqLabel')}</label>
                           <select
                             value={newSourceForm.crawlFrequencyMinutes || 60}
                             onChange={(e) => setNewSourceForm({ ...newSourceForm, crawlFrequencyMinutes: Number(e.target.value) })}
                             className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
                           >
-                            <option value={30}>Mỗi 30 phút</option>
-                            <option value={60}>Mỗi 1 giờ (Khuyên dùng)</option>
-                            <option value={120}>Mỗi 2 giờ</option>
-                            <option value={360}>Mỗi 6 giờ</option>
-                            <option value={720}>Mỗi 12 giờ</option>
+                            <option value={30}>{t('admOpsAExt.nw_freq30m')}</option>
+                            <option value={60}>{t('admOpsAExt.nw_freq1hRec')}</option>
+                            <option value={120}>{t('admOpsAExt.nw_freq2h')}</option>
+                            <option value={360}>{t('admOpsAExt.nw_freq6h')}</option>
+                            <option value={720}>{t('admOpsAExt.nw_freq12h')}</option>
                           </select>
                         </div>
 
                         <div className="space-y-1">
-                          <label className="text-[11px] font-bold text-slate-300">Từ Khóa Lọc (ngăn cách bởi dấu phẩy)</label>
+                          <label className="text-[11px] font-bold text-slate-300">{t('admOpsAExt.nw_autoSrcKeywordsLabel')}</label>
                           <input
                             type="text"
-                            placeholder="code, giftcode, tân thủ, nhận quà"
+                            placeholder={t('admOpsAExt.nw_autoSrcKeywordsPlaceholder')}
                             value={newSourceKeywordsInput}
                             onChange={(e) => setNewSourceKeywordsInput(e.target.value)}
                             className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
@@ -3892,7 +3871,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                             onChange={(e) => setNewSourceForm({ ...newSourceForm, autoDetectGame: e.target.checked })}
                             className="w-4 h-4 rounded border-slate-700 text-indigo-600 focus:ring-0 cursor-pointer"
                           />
-                          <span>Tự động nhận diện 486+ Game trong kho</span>
+                          <span>{t('admOpsAExt.nw_autoSrcAutoDetectOpt')}</span>
                         </label>
 
                         <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
@@ -3902,7 +3881,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                             onChange={(e) => setNewSourceForm({ ...newSourceForm, useGameLogoAsCover: e.target.checked })}
                             className="w-4 h-4 rounded border-slate-700 text-indigo-600 focus:ring-0 cursor-pointer"
                           />
-                          <span>Dùng Logo Game chính xác làm ảnh đại diện</span>
+                          <span>{t('admOpsAExt.nw_autoSrcUseLogoOpt')}</span>
                         </label>
                       </div>
 
@@ -3912,7 +3891,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                           onClick={() => setIsAddingSource(false)}
                           className="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-700/50"
                         >
-                          Hủy
+                          {t('admOpsAExt.common_cancel')}
                         </button>
                         <button
                           type="button"
@@ -3920,7 +3899,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                           className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md active:scale-95 cursor-pointer"
                         >
                           <Check className="w-4 h-4" />
-                          <span>Lưu & Kích Hoạt Nguồn</span>
+                          <span>{t('admOpsAExt.nw_autoSrcSaveActivateBtn')}</span>
                         </button>
                       </div>
                     </div>
@@ -3930,7 +3909,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   <div className="space-y-3">
                     {autoSources.length === 0 ? (
                       <div className="p-8 text-center bg-slate-800/30 rounded-2xl border border-slate-800 text-slate-400 text-xs">
-                        Chưa có nguồn tin nào được cấu hình. Hãy bấm nút "+ Thêm Nguồn Mới" để bắt đầu.
+                        {t('admOpsAExt.nw_autoSourcesEmpty')}
                       </div>
                     ) : (
                       autoSources.map((src) => {
@@ -3958,10 +3937,10 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                                     }`}
                                   >
                                     {src.type === 'social'
-                                      ? '📱 Mạng Xã Hội'
+                                      ? t('admOpsAExt.nw_autoSrcBadgeSocial')
                                       : src.type === 'giftcode_hub'
-                                      ? '🎁 Cổng Giftcode'
-                                      : '🌐 Website'}
+                                      ? t('admOpsAExt.nw_autoSrcBadgeGiftcode')
+                                      : t('admOpsAExt.nw_autoSrcBadgeWebsite')}
                                   </span>
 
                                   <span
@@ -3972,7 +3951,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                                     }`}
                                   >
                                     <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-400 animate-ping' : 'bg-slate-500'}`} />
-                                    {isActive ? 'Đang Chạy' : 'Tạm Dừng'}
+                                    {isActive ? t('admOpsAExt.nw_autoSrcStatusRunning') : t('admOpsAExt.nw_autoSrcStatusPaused')}
                                   </span>
                                 </div>
 
@@ -3987,16 +3966,16 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                                 </a>
 
                                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-400">
-                                  <span>Chu kỳ: <strong className="text-slate-200">{src.crawlFrequencyMinutes} phút</strong></span>
+                                  <span>{t('admOpsAExt.nw_autoSrcMetaCycle')}: <strong className="text-slate-200">{t('admOpsAExt.nw_minutesUnit', { count: src.crawlFrequencyMinutes })}</strong></span>
                                   <span>•</span>
-                                  <span>Đã tạo: <strong className="text-emerald-400">{src.articlesFoundCount || 0} bài</strong></span>
+                                  <span>{t('admOpsAExt.nw_autoSrcMetaCreated')}: <strong className="text-emerald-400">{t('admOpsAExt.nw_articlesCountUnit', { count: src.articlesFoundCount || 0 })}</strong></span>
                                   <span>•</span>
-                                  <span>Quét gần nhất: <strong className="text-slate-300">{src.lastCrawledAt ? new Date(src.lastCrawledAt).toLocaleString('vi-VN') : 'Chưa quét'}</strong></span>
+                                  <span>{t('admOpsAExt.nw_autoSrcMetaLastCrawl')}: <strong className="text-slate-300">{src.lastCrawledAt ? new Date(src.lastCrawledAt).toLocaleString(localeTag) : t('admOpsAExt.nw_autoSrcNeverCrawled')}</strong></span>
                                 </div>
 
                                 {src.filterKeywords && src.filterKeywords.length > 0 && (
                                   <div className="flex flex-wrap items-center gap-1 pt-1">
-                                    <span className="text-[10px] text-slate-400">Từ khóa lọc:</span>
+                                    <span className="text-[10px] text-slate-400">{t('admOpsAExt.nw_autoSrcFilterKeywordsPrefix')}</span>
                                     {src.filterKeywords.map((kw, idx) => (
                                       <span key={idx} className="px-1.5 py-0.2 rounded bg-slate-700/60 text-[10px] text-slate-300 font-mono">
                                         {kw}
@@ -4017,13 +3996,13 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                                       : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300'
                                   }`}
                                 >
-                                  {isActive ? '⏸ Tạm Dừng' : '▶ Kích Hoạt'}
+                                  {isActive ? t('admOpsAExt.nw_autoSrcPauseBtn') : t('admOpsAExt.nw_autoSrcActivateBtn')}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteSource(src.id, src.name)}
                                   className="p-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 transition-all cursor-pointer"
-                                  title="Xóa nguồn này"
+                                  title={t('admOpsAExt.nw_autoSrcDeleteTitle')}
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>
@@ -4044,16 +4023,16 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-950/60 to-teal-950/40 border border-emerald-500/30 space-y-2">
                     <div className="flex items-center gap-2 text-emerald-300 font-black text-sm">
                       <Zap className="w-4 h-4 text-emerald-400" />
-                      <span>Hệ Thống Tự Động Chạy Ngầm 24/7 Qua GitHub Actions</span>
+                      <span>{t('admOpsAExt.nw_autoGhaBannerTitle')}</span>
                     </div>
                     <p className="text-xs text-slate-300 leading-relaxed">
-                      Toàn bộ quy trình quét nguồn định kỳ, viết bài chuẩn SEO và lưu trữ vào Cloudflare D1 được vận hành tự động qua file workflow{' '}
-                      <code className="text-emerald-300 font-mono px-1 bg-black/40 rounded">.github/workflows/auto-news-publisher.yml</code>.
-                      Hệ thống tự động chạy 2 tiếng/lần trên máy chủ đám mây GitHub mà <strong>không tốn chi phí</strong> và <strong>không cần bạn mở máy tính</strong>!
+                      {t('admOpsAExt.nw_autoGhaDescBefore')}{' '}
+                      <code className="text-emerald-300 font-mono px-1 bg-black/40 rounded">.github/workflows/auto-news-publisher.yml</code>.{' '}
+                      {t('admOpsAExt.nw_autoGhaDescAfter')}
                     </p>
                     <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-emerald-400 font-mono">
-                      <span>• Tần suất cron: 30 */2 * * * (2 tiếng/lần)</span>
-                      <span>• Endpoint lưu trữ: Cloudflare D1 /api/sync</span>
+                      <span>{t('admOpsAExt.nw_autoGhaCronMeta')}</span>
+                      <span>{t('admOpsAExt.nw_autoGhaEndpointMeta')}</span>
                     </div>
                   </div>
 
@@ -4061,15 +4040,15 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   <div className="p-5 rounded-2xl bg-slate-800/70 border border-slate-700/80 space-y-4">
                     <h4 className="text-sm font-black text-white flex items-center gap-2">
                       <Sliders className="w-4 h-4 text-emerald-400" />
-                      <span>Quy Tắc Biên Tập & Xuất Bản Tự Động</span>
+                      <span>{t('admOpsAExt.nw_autoRulesTitle')}</span>
                     </h4>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       {/* Bật/Tắt toàn hệ thống */}
                       <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
                         <div>
-                          <div className="text-xs font-bold text-white">Chế độ tự động hóa</div>
-                          <div className="text-[11px] text-slate-400">Bật/tắt việc tạo bài viết tự động</div>
+                          <div className="text-xs font-bold text-white">{t('admOpsAExt.nw_autoToggleLabel')}</div>
+                          <div className="text-[11px] text-slate-400">{t('admOpsAExt.nw_autoToggleDesc')}</div>
                         </div>
                         <input
                           type="checkbox"
@@ -4081,44 +4060,44 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
 
                       {/* Trạng thái xuất bản mặc định */}
                       <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-1">
-                        <label className="text-xs font-bold text-white">Trạng thái bài viết mới tạo</label>
+                        <label className="text-xs font-bold text-white">{t('admOpsAExt.nw_autoDefaultStatusLabel')}</label>
                         <select
                           value={scheduleConfig.defaultPublishStatus || 'PUBLISHED'}
                           onChange={(e) => handleSaveScheduleConfig({ defaultPublishStatus: e.target.value as any })}
                           className="w-full px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500"
                         >
-                          <option value="PUBLISHED">🚀 Xuất bản công khai ngay lập tức</option>
-                          <option value="DRAFT">📝 Lưu vào Bản nháp (chờ duyệt tay)</option>
+                          <option value="PUBLISHED">{t('admOpsAExt.nw_autoStatusPublishedOpt')}</option>
+                          <option value="DRAFT">{t('admOpsAExt.nw_autoStatusDraftOpt')}</option>
                         </select>
                       </div>
 
                       {/* Giới hạn bài mỗi lần quét */}
                       <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-1">
-                        <label className="text-xs font-bold text-white">Giới hạn bài mới / nguồn / lần chạy</label>
+                        <label className="text-xs font-bold text-white">{t('admOpsAExt.nw_autoMaxPerRunLabel')}</label>
                         <select
                           value={scheduleConfig.maxArticlesPerRun || 2}
                           onChange={(e) => handleSaveScheduleConfig({ maxArticlesPerRun: Number(e.target.value) })}
                           className="w-full px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500"
                         >
-                          <option value={1}>Tối đa 1 bài mới</option>
-                          <option value={2}>Tối đa 2 bài mới (Khuyên dùng)</option>
-                          <option value={3}>Tối đa 3 bài mới</option>
-                          <option value={5}>Tối đa 5 bài mới</option>
+                          <option value={1}>{t('admOpsAExt.nw_autoMax1')}</option>
+                          <option value={2}>{t('admOpsAExt.nw_autoMax2Rec')}</option>
+                          <option value={3}>{t('admOpsAExt.nw_autoMax3')}</option>
+                          <option value={5}>{t('admOpsAExt.nw_autoMax5')}</option>
                         </select>
                       </div>
 
                       {/* Khoảng cách quét */}
                       <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-1">
-                        <label className="text-xs font-bold text-white">Tần suất quét định kỳ</label>
+                        <label className="text-xs font-bold text-white">{t('admOpsAExt.nw_autoIntervalLabel')}</label>
                         <select
                           value={scheduleConfig.intervalMinutes || 120}
                           onChange={(e) => handleSaveScheduleConfig({ intervalMinutes: Number(e.target.value) })}
                           className="w-full px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500"
                         >
-                          <option value={30}>Mỗi 30 phút</option>
-                          <option value={60}>Mỗi 1 giờ</option>
-                          <option value={120}>Mỗi 2 giờ (Theo lịch GitHub Actions)</option>
-                          <option value={360}>Mỗi 6 giờ</option>
+                          <option value={30}>{t('admOpsAExt.nw_freq30m')}</option>
+                          <option value={60}>{t('admOpsAExt.nw_freq1h')}</option>
+                          <option value={120}>{t('admOpsAExt.nw_freq2hGha')}</option>
+                          <option value={360}>{t('admOpsAExt.nw_freq6h')}</option>
                         </select>
                       </div>
                     </div>
@@ -4132,7 +4111,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                           onChange={(e) => handleSaveScheduleConfig({ autoAttachCodes: e.target.checked })}
                           className="w-4 h-4 rounded border-slate-700 text-emerald-600 focus:ring-0 cursor-pointer"
                         />
-                        <span>Tự động bóc tách & gắn mã Giftcode vào bài</span>
+                        <span>{t('admOpsAExt.nw_autoAttachCodesOpt')}</span>
                       </label>
 
                       <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
@@ -4142,7 +4121,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                           onChange={(e) => handleSaveScheduleConfig({ useGameLogoAsCover: e.target.checked })}
                           className="w-4 h-4 rounded border-slate-700 text-emerald-600 focus:ring-0 cursor-pointer"
                         />
-                        <span>Tự động gán logo game làm ảnh bìa chính</span>
+                        <span>{t('admOpsAExt.nw_autoUseLogoCoverOpt')}</span>
                       </label>
                     </div>
                   </div>
@@ -4152,7 +4131,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                     <div className="flex items-center justify-between">
                       <h4 className="text-sm font-black text-white flex items-center gap-2">
                         <Send className="w-4 h-4 text-sky-400" />
-                        <span>Thông Báo Tức Thì Qua Telegram Bot</span>
+                        <span>{t('admOpsAExt.nw_autoTgTitle')}</span>
                       </h4>
                       <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
                         <input
@@ -4161,16 +4140,16 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                           onChange={(e) => handleSaveScheduleConfig({ notifyTelegram: e.target.checked })}
                           className="w-4 h-4 rounded border-slate-700 text-sky-500 focus:ring-0 cursor-pointer"
                         />
-                        <span className="font-bold">Bật gửi tin nhắn</span>
+                        <span className="font-bold">{t('admOpsAExt.nw_autoTgEnableLabel')}</span>
                       </label>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div className="space-y-1">
-                        <label className="text-[11px] font-bold text-slate-300">Telegram Bot Token</label>
+                        <label className="text-[11px] font-bold text-slate-300">{t('admOpsAExt.nw_autoTgTokenLabel')}</label>
                         <input
                           type="password"
-                          placeholder="123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ..."
+                          placeholder="CHANGE_ME_TELEGRAM_BOT_TOKEN"
                           value={scheduleConfig.telegramBotToken || ''}
                           onChange={(e) => handleSaveScheduleConfig({ telegramBotToken: e.target.value })}
                           className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 font-mono"
@@ -4178,10 +4157,10 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[11px] font-bold text-slate-300">Telegram Chat ID / Kênh</label>
+                        <label className="text-[11px] font-bold text-slate-300">{t('admOpsAExt.nw_autoTgChatIdLabel')}</label>
                         <input
                           type="text"
-                          placeholder="-100123456789 hoặc @tenkenh"
+                          placeholder={t('admOpsAExt.nw_autoTgChatIdPlaceholder')}
                           value={scheduleConfig.telegramChatId || ''}
                           onChange={(e) => handleSaveScheduleConfig({ telegramChatId: e.target.value })}
                           className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 font-mono"
@@ -4196,13 +4175,13 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
               {automationActiveTab === 'logs' && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between text-xs text-slate-400 pb-1">
-                    <span>Lịch sử các phiên quét bài viết tự động gần đây:</span>
-                    <span className="font-mono">{crawlLogs.length} sự kiện</span>
+                    <span>{t('admOpsAExt.nw_autoLogsHeading')}</span>
+                    <span className="font-mono">{t('admOpsAExt.nw_autoLogsCount', { count: crawlLogs.length })}</span>
                   </div>
 
                   {crawlLogs.length === 0 ? (
                     <div className="p-8 text-center bg-slate-800/30 rounded-2xl border border-slate-800 text-slate-400 text-xs">
-                      Chưa có nhật ký hoạt động nào. Hãy bấm "⚡ Quét Tất Cả Nguồn Ngay" để khởi tạo phiên quét đầu tiên.
+                      {t('admOpsAExt.nw_autoLogsEmpty')}
                     </div>
                   ) : (
                     <div className="space-y-2 max-h-[50vh] overflow-y-auto custom-scrollbar pr-1">
@@ -4228,7 +4207,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                                   {isSuccess && <CheckCircle2 className="w-3 h-3 text-emerald-400" />}
                                   {isSkipped && <Info className="w-3 h-3 text-amber-400" />}
                                   {!isSuccess && !isSkipped && <AlertCircle className="w-3 h-3 text-rose-400" />}
-                                  <span>{isSuccess ? 'ĐÃ ĐĂNG BÀI' : isSkipped ? 'ĐÃ TỒN TẠI' : 'LỖI'}</span>
+                                  <span>{isSuccess ? t('admOpsAExt.nw_autoLogStatusPosted') : isSkipped ? t('admOpsAExt.nw_autoLogStatusExists') : t('admOpsAExt.nw_autoLogStatusError')}</span>
                                 </span>
                                 <span className="font-bold text-white">{log.sourceName}</span>
                                 {log.gameName && (
@@ -4238,7 +4217,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                                 )}
                               </div>
                               <span className="text-[10px] font-mono text-slate-400">
-                                {new Date(log.timestamp).toLocaleTimeString('vi-VN')} {new Date(log.timestamp).toLocaleDateString('vi-VN')}
+                                {new Date(log.timestamp).toLocaleTimeString(localeTag)} {new Date(log.timestamp).toLocaleDateString(localeTag)}
                               </span>
                             </div>
 
@@ -4261,14 +4240,14 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
               <div className="pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>GitHub Actions & Cloudflare D1 Sync: Sẵn Sàng</span>
+                  <span>{t('admOpsAExt.nw_autoFooterReady')}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsAutomationModalOpen(false)}
                   className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-bold text-xs transition-all cursor-pointer"
                 >
-                  Đóng
+                  {t('admOpsAExt.common_close')}
                 </button>
               </div>
             </div>
@@ -4290,13 +4269,13 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   </div>
                   <div>
                     <h2 className="text-base font-black text-white flex items-center gap-2">
-                      <span>Quét & Dọn Dẹp Bài Viết Rác</span>
+                      <span>{t('admOpsAExt.nw_spamModalTitle')}</span>
                       <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white font-mono text-xs">
-                        {detectedSpamArticles.length} bài
+                        {t('admOpsAExt.nw_articlesCountUnit', { count: detectedSpamArticles.length })}
                       </span>
                     </h2>
                     <p className="text-xs text-slate-400">
-                      Tự động phát hiện bài quảng cáo, phụ kiện công nghệ hoặc không liên quan đến game.
+                      {t('admOpsAExt.nw_spamModalSubtitle')}
                     </p>
                   </div>
                 </div>
@@ -4314,16 +4293,16 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                 <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 shrink-0 text-rose-400 mt-0.5" />
                   <div>
-                    <div className="font-bold text-rose-200">Lưu ý quan trọng về cơ chế Tombstone:</div>
+                    <div className="font-bold text-rose-200">{t('admOpsAExt.nw_spamTombstoneNoteTitle')}</div>
                     <div className="mt-1 text-slate-300">
-                      Khi bấm xác nhận xóa, các bài viết này sẽ bị xóa khỏi cơ sở dữ liệu và mã nhận diện (ID &amp; Slug) sẽ được lưu vào danh sách <b>Tombstones</b> trên máy chủ Cloudflare D1. Việc này đảm bảo các bài viết rác này sẽ <b>không bao giờ bị cào lại hoặc tự động hồi sinh</b> trong tương lai!
+                      {t('admOpsAExt.nw_spamTombstoneNoteDesc')}
                     </div>
                   </div>
                 </div>
 
                 <div className="space-y-2">
                   <div className="text-xs font-bold text-slate-300 flex items-center justify-between">
-                    <span>Danh sách {detectedSpamArticles.length} bài viết sẽ được dọn dẹp:</span>
+                    <span>{t('admOpsAExt.nw_spamListHeading', { count: detectedSpamArticles.length })}</span>
                   </div>
 
                   <div className="max-h-[300px] overflow-y-auto space-y-2 pr-1">
@@ -4338,7 +4317,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                           </div>
                           <div className="flex items-center gap-2 flex-wrap text-[11px]">
                             <span className="text-rose-400 font-semibold">
-                              ⚠️ Lý do: {reason}
+                              {t('admOpsAExt.nw_spamReasonPrefix', { reason })}
                             </span>
                             <span className="text-slate-500 font-mono">
                               /news/{article.slug}
@@ -4352,7 +4331,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                           }}
                           className="px-2.5 py-1 rounded-xl bg-slate-700 hover:bg-rose-600 text-slate-300 hover:text-white text-[11px] font-bold transition-all shrink-0 cursor-pointer"
                         >
-                          Xóa lẻ
+                          {t('admOpsAExt.nw_spamDeleteOneBtn')}
                         </button>
                       </div>
                     ))}
@@ -4368,7 +4347,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   onClick={() => setIsSpamConfirmModalOpen(false)}
                   className="px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-bold text-xs transition-all cursor-pointer"
                 >
-                  Hủy Bỏ
+                  {t('admOpsAExt.common_cancel')}
                 </button>
                 <button
                   type="button"
@@ -4379,8 +4358,8 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                   <Trash2 className="w-4 h-4" />
                   <span>
                     {isCleaningSpam
-                      ? 'Đang xóa & đồng bộ D1...'
-                      : `Xác Nhận Xóa Sạch (${detectedSpamArticles.length} bài)`}
+                      ? t('admOpsAExt.nw_spamCleaningBtn')
+                      : t('admOpsAExt.nw_spamConfirmBtn', { count: detectedSpamArticles.length })}
                   </span>
                 </button>
               </div>

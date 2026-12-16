@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { StatCard } from '../components/ui/StatCard';
 import { formatFullDateTime } from '../../utils/textUtils';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface FirstPurchaseConfig {
   enabled: boolean;
@@ -71,6 +72,7 @@ interface FirstPurchaseModuleProps {
 }
 
 export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShowToast }) => {
+  const { t, language, formatNumber } = useLanguage();
   const [config, setConfig] = useState<FirstPurchaseConfig>({
     enabled: true,
     offer_price: 2000,
@@ -99,7 +101,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
   useModalEscape(isResetModalOpen, () => setIsResetModalOpen(false));
   const [resetTargetEmail, setResetTargetEmail] = useState('');
   const [resetTargetProductId, setResetTargetProductId] = useState('');
-  const [resetReason, setResetReason] = useState('Hỗ trợ khách hàng / giải quyết khiếu nại');
+  const [resetReason, setResetReason] = useState(() => t('admGrowthExt.fpDefaultResetReason'));
   const [isResetting, setIsResetting] = useState(false);
 
   // Stringified excluded products for textarea input
@@ -152,15 +154,15 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
           success = true;
           break;
         } else {
-          lastError = data?.message || data?.error || (res.status !== 200 ? `Mã lỗi HTTP ${res.status}` : '');
+          lastError = data?.message || data?.error || (res.status !== 200 ? t('admGrowthExt.fpHttpErr', { status: res.status }) : '');
         }
       } catch (e: any) {
-        lastError = e?.message || 'Không thể kết nối đến máy chủ.';
+        lastError = e?.message || t('admGrowthExt.fpConnectErr');
       }
     }
 
     if (!success && lastError) {
-      onShowToast('Lỗi tải dữ liệu', lastError || 'Không thể nạp thông tin ưu đãi.', 'error');
+      onShowToast(t('admGrowthExt.fpLoadErrTitle'), lastError || t('admGrowthExt.fpLoadErrFallback'), 'error');
     }
     setIsLoading(false);
   };
@@ -213,22 +215,22 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
               excluded_products: data.excluded_product_ids || parsedExcluded,
             };
             setConfig(savedConfig);
-            onShowToast('Thành công', 'Đã lưu cấu hình chiến dịch ưu đãi mua lần đầu.', 'success');
+            onShowToast(t('admGrowthExt.fpSaveSuccessTitle'), t('admGrowthExt.fpSaveSuccessDesc'), 'success');
             saved = true;
             break;
           } else {
-            lastErrMsg = data?.message || data?.error || (res.status !== 200 ? `Mã lỗi HTTP ${res.status}` : '');
+            lastErrMsg = data?.message || data?.error || (res.status !== 200 ? t('admGrowthExt.fpHttpErr', { status: res.status }) : '');
           }
         } catch (e: any) {
-          lastErrMsg = e?.message || 'Không thể gửi yêu cầu lưu.';
+          lastErrMsg = e?.message || t('admGrowthExt.fpSendSaveErr');
         }
       }
 
       if (!saved) {
-        onShowToast('Thất bại', lastErrMsg || 'Không thể lưu cấu hình.', 'error');
+        onShowToast(t('admGrowthExt.fpFailTitle'), lastErrMsg || t('admGrowthExt.fpSaveFailDesc'), 'error');
       }
     } catch (e: any) {
-      onShowToast('Lỗi', e?.message || 'Lỗi khi lưu cấu hình.', 'error');
+      onShowToast(t('admGrowthExt.fpErrTitle'), e?.message || t('admGrowthExt.fpSaveErrDesc'), 'error');
     } finally {
       setIsSaving(false);
     }
@@ -237,14 +239,14 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
   const handleOpenResetModalForOrder = (order: UsedOrderRecord) => {
     setResetTargetEmail(order.buyer_email || order.member_id);
     setResetTargetProductId(order.product_id);
-    setResetReason(`Hỗ trợ đơn hàng ${order.order_id} (${order.product_title})`);
+    setResetReason(t('admGrowthExt.fpOrderSupportReason', { orderId: order.order_id, productTitle: order.product_title }));
     setIsResetModalOpen(true);
   };
 
   const handleSubmitResetOffer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resetTargetEmail.trim() || !resetTargetProductId.trim()) {
-      onShowToast('Thiếu thông tin', 'Vui lòng nhập email tài khoản và mã gói.', 'error');
+      onShowToast(t('admGrowthExt.fpMissingInfoTitle'), t('admGrowthExt.fpMissingInfoDesc'), 'error');
       return;
     }
 
@@ -254,7 +256,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
         action: 'reset_offer',
         memberEmail: resetTargetEmail.trim(),
         productId: resetTargetProductId.trim(),
-        reason: resetReason.trim() || 'Quản trị viên đặt lại ưu đãi',
+        reason: resetReason.trim() || t('admGrowthExt.fpAdminResetReason'),
       };
 
       const res = await fetch('/api/admin/first-purchase', {
@@ -265,16 +267,16 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
 
       const data = await res.json();
       if (data.success) {
-        onShowToast('Thành công', data.message || 'Đã đặt lại ưu đãi mua lần đầu cho tài khoản.', 'success');
+        onShowToast(t('admGrowthExt.fpSaveSuccessTitle'), data.message || t('admGrowthExt.fpResetSuccessDesc'), 'success');
         setIsResetModalOpen(false);
         setResetTargetEmail('');
         setResetTargetProductId('');
         loadData();
       } else {
-        onShowToast('Thất bại', data.message || 'Không thể đặt lại ưu đãi.', 'error');
+        onShowToast(t('admGrowthExt.fpFailTitle'), data.message || t('admGrowthExt.fpResetFailDesc'), 'error');
       }
     } catch (e: any) {
-      onShowToast('Lỗi', e?.message || 'Lỗi khi đặt lại ưu đãi.', 'error');
+      onShowToast(t('admGrowthExt.fpErrTitle'), e?.message || t('admGrowthExt.fpResetErrDesc'), 'error');
     } finally {
       setIsResetting(false);
     }
@@ -302,10 +304,10 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
             </span>
             <div>
               <h1 className="text-xl font-display font-bold text-foreground">
-                Chiến Dịch Ưu Đãi Mua Lần Đầu (First Purchase Offer)
+                {t('admGrowthExt.fpTitle')}
               </h1>
               <p className="text-xs text-muted-foreground">
-                Cấu hình mua 1 gói giá ưu đãi lần đầu theo cặp (tài khoản, gói). Loại trừ BỘ CODE và quản lý đặt lại quyền ưu đãi.
+                {t('admGrowthExt.fpSubtitle')}
               </p>
             </div>
           </div>
@@ -319,7 +321,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
             className="px-3.5 py-2 rounded-xl bg-muted/60 hover:bg-muted border border-border text-xs font-semibold text-foreground flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Làm mới</span>
+            <span>{t('admGrowthExt.fpRefreshBtn')}</span>
           </button>
 
           <button
@@ -329,7 +331,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
             className="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-600 hover:to-orange-600 text-white text-xs font-bold shadow-lg shadow-rose-500/20 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
           >
             <Save className={`w-3.5 h-3.5 ${isSaving ? 'animate-spin' : ''}`} />
-            <span>{isSaving ? 'Đang lưu...' : 'Lưu Cấu Hình'}</span>
+            <span>{isSaving ? t('admGrowthExt.fpSavingBtn') : t('admGrowthExt.fpSaveBtn')}</span>
           </button>
         </div>
       </div>
@@ -337,30 +339,30 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
       {/* Thống kê Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
-          title="Lượt Dùng Ưu Đãi"
-          value={metrics.total_used_count.toLocaleString('vi-VN')}
-          subValue="Đơn thành công áp dụng lần đầu"
+          title={t('admGrowthExt.fpKpiUsedTitle')}
+          value={formatNumber(metrics.total_used_count)}
+          subValue={t('admGrowthExt.fpKpiUsedSub')}
           icon={Tag}
           color="rose"
         />
         <StatCard
-          title="Tổng Core Đã Giảm"
-          value={metrics.total_discount_core.toLocaleString('vi-VN') + ' Core'}
-          subValue="Tiết kiệm thực tế cho khách"
+          title={t('admGrowthExt.fpKpiDiscountTitle')}
+          value={`${formatNumber(metrics.total_discount_core)} Core`}
+          subValue={t('admGrowthExt.fpKpiDiscountSub')}
           icon={DollarSign}
           color="emerald"
         />
         <StatCard
-          title="Lượt Dùng Hôm Nay"
-          value={metrics.today_used_count.toLocaleString('vi-VN')}
-          subValue="Phát sinh từ 00:00 hôm nay"
+          title={t('admGrowthExt.fpKpiTodayTitle')}
+          value={formatNumber(metrics.today_used_count)}
+          subValue={t('admGrowthExt.fpKpiTodaySub')}
           icon={Clock}
           color="blue"
         />
         <StatCard
-          title="Tỉ Lệ Khách Mới"
+          title={t('admGrowthExt.fpKpiNewRatioTitle')}
           value={`${metrics.new_members_ratio_percent}%`}
-          subValue="Tài khoản mới tạo trong 7 ngày"
+          subValue={t('admGrowthExt.fpKpiNewRatioSub')}
           icon={Users}
           color="amber"
         />
@@ -373,11 +375,11 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
           <div className="flex items-center justify-between pb-3 border-b border-border">
             <div className="flex items-center gap-2">
               <Sliders className="w-4 h-4 text-rose-400" />
-              <h2 className="text-sm font-bold text-foreground">Cài Đặt Cấu Hình Chiến Dịch</h2>
+              <h2 className="text-sm font-bold text-foreground">{t('admGrowthExt.fpSettingsHeading')}</h2>
             </div>
             {config.updated_at && (
               <span className="text-[11px] text-muted-foreground font-mono">
-                Cập nhật: {formatFullDateTime(config.updated_at)}
+                {t('admGrowthExt.fpUpdatedAt', { time: formatFullDateTime(config.updated_at, language) })}
               </span>
             )}
           </div>
@@ -386,19 +388,19 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
           <div className="p-4 rounded-xl bg-muted/40 border border-border/80 flex items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-foreground">Trạng Thái Chiến Dịch:</span>
+                <span className="text-xs font-bold text-foreground">{t('admGrowthExt.fpStatusLabel')}</span>
                 {config.enabled ? (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
-                    <CheckCircle2 className="w-3 h-3" /> ĐANG BẬT
+                    <CheckCircle2 className="w-3 h-3" /> {t('admGrowthExt.fpStatusOn')}
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 border border-rose-500/30 text-rose-400">
-                    <XCircle className="w-3 h-3" /> ĐANG TẮT (Mặc định)
+                    <XCircle className="w-3 h-3" /> {t('admGrowthExt.fpStatusOff')}
                   </span>
                 )}
               </div>
               <p className="text-[11px] text-muted-foreground mt-1">
-                Khi tắt: Hệ thống lập tức dừng áp dụng giá ưu đãi, toàn bộ đơn hàng tính theo giá bán hiện tại của gói.
+                {t('admGrowthExt.fpStatusDesc')}
               </p>
             </div>
 
@@ -418,7 +420,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
                 <Tag className="w-3.5 h-3.5 text-secondary" />
-                <span>Giá Ưu Đãi Lần Đầu (Core):</span>
+                <span>{t('admGrowthExt.fpOfferPriceLabel')}</span>
               </label>
               <input
                 type="number"
@@ -429,7 +431,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
                 placeholder="2000"
               />
               <p className="text-[10px] text-muted-foreground">
-                Giá khách thực trả = min(giá bán hiện tại của gói, giá ưu đãi này). Mặc định 2.000 Core.
+                {t('admGrowthExt.fpOfferPriceHint')}
               </p>
             </div>
 
@@ -437,7 +439,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
                 <DollarSign className="w-3.5 h-3.5 text-amber-400" />
-                <span>Trần Giá Gốc Tối Đa (Core):</span>
+                <span>{t('admGrowthExt.fpMaxOrigPriceLabel')}</span>
               </label>
               <input
                 type="number"
@@ -448,10 +450,10 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
                   setConfig({ ...config, max_original_price: val ? parseInt(val) || null : null });
                 }}
                 className="w-full px-3 py-2 rounded-xl bg-background border border-border text-foreground text-xs font-mono focus:outline-none focus:border-rose-500"
-                placeholder="Để trống = Không giới hạn trần"
+                placeholder={t('admGrowthExt.fpMaxOrigPricePlaceholder')}
               />
               <p className="text-[10px] text-muted-foreground">
-                Nếu đặt: Các gói có giá bán &gt; trần này sẽ không được hưởng ưu đãi. Để trống nếu áp dụng cho mọi giá.
+                {t('admGrowthExt.fpMaxOrigPriceHint')}
               </p>
             </div>
           </div>
@@ -461,10 +463,10 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
             <div>
               <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                 <Mail className="w-3.5 h-3.5 text-blue-400" />
-                <span>Yêu Cầu Xác Minh Email:</span>
+                <span>{t('admGrowthExt.fpRequireEmailLabel')}</span>
               </span>
               <p className="text-[11px] text-muted-foreground mt-0.5">
-                Bật: Chỉ tài khoản có email đã xác minh hoặc tài khoản Admin mới được áp dụng giá ưu đãi.
+                {t('admGrowthExt.fpRequireEmailDesc')}
               </p>
             </div>
 
@@ -484,10 +486,10 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-rose-400" />
-                <span>Danh Sách Gói Loại Trừ (Không Áp Dụng Ưu Đãi):</span>
+                <span>{t('admGrowthExt.fpExcludedLabel')}</span>
               </label>
               <span className="text-[11px] text-muted-foreground font-mono">
-                1 dòng = 1 ID gói hoặc từ khóa tiêu đề
+                {t('admGrowthExt.fpExcludedFormatHint')}
               </span>
             </div>
             <textarea
@@ -495,10 +497,10 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
               value={excludedText}
               onChange={(e) => setExcludedText(e.target.value)}
               className="w-full p-3 rounded-xl bg-background border border-border text-foreground text-xs font-mono leading-relaxed focus:outline-none focus:border-rose-500"
-              placeholder={"sp_1793943215070_fxm\nBỘ CODE"}
+              placeholder={t('admGrowthExt.fpExcludedPlaceholder')}
             />
             <p className="text-[10px] text-muted-foreground">
-              Mặc định chứa <strong>BỘ CODE</strong> (sp_1793943215070_fxm) — gói này luôn giữ nguyên giá 72.000 Core.
+              {t('admGrowthExt.fpExcludedNotePrefix')} <strong>B&#7896; CODE</strong> {t('admGrowthExt.fpExcludedNoteSuffix')}
             </p>
           </div>
         </div>
@@ -509,23 +511,23 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
           <div className="rounded-2xl border border-border bg-card p-4 space-y-3 shadow-sm">
             <div className="flex items-center gap-2 pb-2 border-b border-border">
               <RotateCcw className="w-4 h-4 text-secondary" />
-              <h2 className="text-xs font-bold text-foreground">Đặt Lại Ưu Đãi Cho Thành Viên</h2>
+              <h2 className="text-xs font-bold text-foreground">{t('admGrowthExt.fpResetCardTitle')}</h2>
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Cho phép 1 tài khoản được mua lại gói với giá ưu đãi thêm 1 lần nữa (ghi log kiểm toán đầy đủ).
+              {t('admGrowthExt.fpResetCardDesc')}
             </p>
             <button
               type="button"
               onClick={() => {
                 setResetTargetEmail('');
                 setResetTargetProductId('');
-                setResetReason('Hỗ trợ khách hàng');
+                setResetReason(t('admGrowthExt.fpQuickResetReason'));
                 setIsResetModalOpen(true);
               }}
               className="w-full py-2.5 px-3 rounded-xl bg-muted/60 hover:bg-secondary/20 hover:text-secondary border border-border hover:border-secondary/30 text-xs font-bold text-foreground flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Mở Form Đặt Lại Ưu Đãi</span>
+              <span>{t('admGrowthExt.fpOpenResetModalBtn')}</span>
             </button>
           </div>
 
@@ -533,15 +535,15 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
           <div className="rounded-2xl border border-border bg-card p-4 space-y-3 shadow-sm">
             <div className="flex items-center gap-2 pb-2 border-b border-border">
               <ShieldAlert className="w-4 h-4 text-amber-400" />
-              <h2 className="text-xs font-bold text-foreground">Cảnh Báo Nghi Vấn Lạm Dụng IP</h2>
+              <h2 className="text-xs font-bold text-foreground">{t('admGrowthExt.fpIpAlertTitle')}</h2>
             </div>
             <p className="text-[10px] text-muted-foreground">
-              Phát hiện các IP có từ 2 tài khoản khác nhau cùng dùng ưu đãi (chỉ cảnh báo theo dõi, không khóa tài khoản).
+              {t('admGrowthExt.fpIpAlertDesc')}
             </p>
 
             {ipAlerts.length === 0 ? (
               <div className="p-3 rounded-xl bg-muted/20 text-center text-xs text-muted-foreground">
-                Chưa phát hiện dấu hiệu lạm dụng IP.
+                {t('admGrowthExt.fpIpAlertEmpty')}
               </div>
             ) : (
               <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
@@ -550,7 +552,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
                     <div className="flex items-center justify-between font-mono">
                       <span className="font-bold text-amber-300">{alert.ip_address}</span>
                       <span className="text-[10px] text-amber-400 font-bold">
-                        {alert.account_count} tài khoản • {alert.order_count} đơn
+                        {t('admGrowthExt.fpIpAlertMeta', { accounts: alert.account_count, orders: alert.order_count })}
                       </span>
                     </div>
                     {alert.sample_emails && (
@@ -572,7 +574,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
           <div className="flex items-center gap-2">
             <History className="w-4 h-4 text-emerald-400" />
             <h2 className="text-sm font-bold text-foreground">
-              Lịch Sử Lượt Mua Đã Hưởng Ưu Đãi ({filteredOrders.length})
+              {t('admGrowthExt.fpHistoryTitle', { count: filteredOrders.length })}
             </h2>
           </div>
 
@@ -582,7 +584,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm theo mã đơn, email, gói..."
+              placeholder={t('admGrowthExt.fpSearchPlaceholder')}
               className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-background border border-border text-foreground text-xs focus:outline-none focus:border-rose-500"
             />
           </div>
@@ -590,21 +592,21 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
 
         {filteredOrders.length === 0 ? (
           <div className="py-12 text-center text-xs text-muted-foreground">
-            Chưa có đơn hàng nào áp dụng ưu đãi mua lần đầu.
+            {t('admGrowthExt.fpHistoryEmpty')}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-border text-muted-foreground font-semibold">
-                  <th className="py-2.5 px-3">Mã Đơn</th>
-                  <th className="py-2.5 px-3">Thời Gian</th>
-                  <th className="py-2.5 px-3">Tài Khoản</th>
-                  <th className="py-2.5 px-3">Gói Sản Phẩm</th>
-                  <th className="py-2.5 px-3 text-right">Giá Gốc</th>
-                  <th className="py-2.5 px-3 text-right">Đã Giảm</th>
-                  <th className="py-2.5 px-3 text-right">Thực Trả</th>
-                  <th className="py-2.5 px-3 text-center">Thao Tác</th>
+                  <th className="py-2.5 px-3">{t('admGrowthExt.fpColOrderId')}</th>
+                  <th className="py-2.5 px-3">{t('admGrowthExt.fpColTime')}</th>
+                  <th className="py-2.5 px-3">{t('admGrowthExt.fpColAccount')}</th>
+                  <th className="py-2.5 px-3">{t('admGrowthExt.fpColPackage')}</th>
+                  <th className="py-2.5 px-3 text-right">{t('admGrowthExt.fpColOrigPrice')}</th>
+                  <th className="py-2.5 px-3 text-right">{t('admGrowthExt.fpColDiscount')}</th>
+                  <th className="py-2.5 px-3 text-right">{t('admGrowthExt.fpColPaid')}</th>
+                  <th className="py-2.5 px-3 text-center">{t('admGrowthExt.fpColActions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -614,7 +616,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
                       {ord.order_id}
                     </td>
                     <td className="py-2.5 px-3 text-muted-foreground whitespace-nowrap">
-                      {formatFullDateTime(ord.created_at)}
+                      {formatFullDateTime(ord.created_at, language)}
                     </td>
                     <td className="py-2.5 px-3">
                       <div className="font-medium text-foreground">{ord.buyer_email || '—'}</div>
@@ -625,20 +627,20 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
                       <div className="text-[10px] text-muted-foreground font-mono">{ord.product_id}</div>
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono text-muted-foreground line-through">
-                      {(ord.original_price || ord.unit_price).toLocaleString('vi-VN')} Core
+                      {formatNumber(ord.original_price || ord.unit_price)} Core
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono font-bold text-rose-400">
-                      -{(ord.discount_amount || 0).toLocaleString('vi-VN')} Core
+                      -{formatNumber(ord.discount_amount || 0)} Core
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono font-extrabold text-emerald-400">
-                      {(ord.price_paid || ord.unit_price).toLocaleString('vi-VN')} Core
+                      {formatNumber(ord.price_paid || ord.unit_price)} Core
                     </td>
                     <td className="py-2.5 px-3 text-center">
                       <button
                         type="button"
                         onClick={() => handleOpenResetModalForOrder(ord)}
                         className="p-1.5 rounded-lg bg-muted/60 hover:bg-secondary/20 hover:text-secondary text-muted-foreground border border-border/80 transition-all cursor-pointer active:scale-90"
-                        title="Đặt lại ưu đãi cho tài khoản này với gói này"
+                        title={t('admGrowthExt.fpResetOrderBtnTitle')}
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                       </button>
@@ -657,7 +659,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
           <div className="flex items-center gap-2 pb-3 border-b border-border">
             <ShieldCheck className="w-4 h-4 text-blue-400" />
             <h2 className="text-sm font-bold text-foreground">
-              Nhật Ký Đặt Lại Quyền Ưu Đãi ({resetLogs.length})
+              {t('admGrowthExt.fpAuditTitle', { count: resetLogs.length })}
             </h2>
           </div>
 
@@ -665,18 +667,18 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-border text-muted-foreground font-semibold">
-                  <th className="py-2 px-3">Thời Gian</th>
-                  <th className="py-2 px-3">Người Thực Hiện</th>
-                  <th className="py-2 px-3">Tài Khoản Được Đặt Lại</th>
-                  <th className="py-2 px-3">Gói Sản Phẩm</th>
-                  <th className="py-2 px-3">Lý Do Đặt Lại</th>
+                  <th className="py-2 px-3">{t('admGrowthExt.fpColTime')}</th>
+                  <th className="py-2 px-3">{t('admGrowthExt.fpAuditColAdmin')}</th>
+                  <th className="py-2 px-3">{t('admGrowthExt.fpAuditColMember')}</th>
+                  <th className="py-2 px-3">{t('admGrowthExt.fpColPackage')}</th>
+                  <th className="py-2 px-3">{t('admGrowthExt.fpAuditColReason')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
                 {resetLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-muted/30 transition-colors">
                     <td className="py-2 px-3 text-muted-foreground font-mono whitespace-nowrap">
-                      {formatFullDateTime(log.reset_at)}
+                      {formatFullDateTime(log.reset_at, language)}
                     </td>
                     <td className="py-2 px-3 font-semibold text-foreground">
                       {log.admin_username}
@@ -705,7 +707,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
             <div className="flex items-center justify-between pb-3 border-b border-border">
               <div className="flex items-center gap-2">
                 <RotateCcw className="w-4 h-4 text-rose-400" />
-                <h3 className="text-sm font-bold text-foreground">Đặt Lại Quyền Ưu Đãi Lần Đầu</h3>
+                <h3 className="text-sm font-bold text-foreground">{t('admGrowthExt.fpModalTitle')}</h3>
               </div>
               <button
                 type="button"
@@ -718,37 +720,37 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
 
             <form onSubmit={handleSubmitResetOffer} className="space-y-3">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">Email hoặc ID Tài Khoản:</label>
+                <label className="text-xs font-semibold text-foreground">{t('admGrowthExt.fpModalEmailLabel')}</label>
                 <input
                   type="text"
                   required
                   value={resetTargetEmail}
                   onChange={(e) => setResetTargetEmail(e.target.value)}
-                  placeholder="ví dụ: muse@synq.com"
+                  placeholder={t('admGrowthExt.fpModalEmailPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl bg-background border border-border text-foreground text-xs font-mono focus:outline-none focus:border-rose-500"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">Mã Gói Sản Phẩm (ID gói):</label>
+                <label className="text-xs font-semibold text-foreground">{t('admGrowthExt.fpModalProductLabel')}</label>
                 <input
                   type="text"
                   required
                   value={resetTargetProductId}
                   onChange={(e) => setResetTargetProductId(e.target.value)}
-                  placeholder="ví dụ: sp_1793938653914_0qj"
+                  placeholder={t('admGrowthExt.fpModalProductPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl bg-background border border-border text-foreground text-xs font-mono focus:outline-none focus:border-rose-500"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">Lý Do Đặt Lại (Bắt buộc để lưu audit):</label>
+                <label className="text-xs font-semibold text-foreground">{t('admGrowthExt.fpModalReasonLabel')}</label>
                 <textarea
                   rows={2}
                   required
                   value={resetReason}
                   onChange={(e) => setResetReason(e.target.value)}
-                  placeholder="Ghi rõ lý do hỗ trợ khách hàng..."
+                  placeholder={t('admGrowthExt.fpModalReasonPlaceholder')}
                   className="w-full p-2.5 rounded-xl bg-background border border-border text-foreground text-xs focus:outline-none focus:border-rose-500"
                 />
               </div>
@@ -760,14 +762,14 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
                   disabled={isResetting}
                   className="px-3.5 py-2 rounded-xl bg-muted hover:bg-muted/80 text-foreground text-xs font-semibold cursor-pointer"
                 >
-                  Hủy
+                  {t('admGrowthExt.fpCancelBtn')}
                 </button>
                 <button
                   type="submit"
                   disabled={isResetting}
                   className="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold shadow-lg shadow-rose-500/20 cursor-pointer disabled:opacity-50"
                 >
-                  {isResetting ? 'Đang thực hiện...' : 'Xác Nhận Đặt Lại'}
+                  {isResetting ? t('admGrowthExt.fpSubmittingBtn') : t('admGrowthExt.fpConfirmResetBtn')}
                 </button>
               </div>
             </form>

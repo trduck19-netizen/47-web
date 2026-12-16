@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Plus, Search, Edit2, Trash2, Tag, Truck, Zap, Star,
   RefreshCw, AlertCircle, CheckCircle2, X, Package, Image as ImageIcon,
@@ -39,8 +39,9 @@ interface ProductItem {
 }
 
 export const ProductsModule: React.FC = () => {
-  const { language } = useLanguage();
-  const isEn = language === 'en';
+  const { formatCurrency, t } = useLanguage();
+  const tRef = useRef(t);
+  tRef.current = t;
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [filterIndustry, setFilterIndustry] = useState<string>('all');
@@ -117,14 +118,14 @@ export const ProductsModule: React.FC = () => {
         if (json && json.success) {
           setProducts(json.data || []);
         } else {
-          setErrorMsg(json.message || 'Không thể tải danh sách sản phẩm.');
+          setErrorMsg(json.message || tRef.current('admCommExt.prodErrLoadList'));
         }
       } else {
         const errJson = await res.json().catch(() => null);
-        setErrorMsg(errJson?.message || `Lỗi máy chủ (${res.status}).`);
+        setErrorMsg(errJson?.message || tRef.current('admCommExt.prodErrServerStatus', { status: res.status }));
       }
     } catch (e: any) {
-      setErrorMsg(e?.message || 'Lỗi kết nối tới Cloudflare D1.');
+      setErrorMsg(e?.message || tRef.current('admCommExt.prodErrD1Connect'));
     } finally {
       setIsLoading(false);
     }
@@ -175,7 +176,7 @@ export const ProductsModule: React.FC = () => {
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formTitle.trim()) {
-      alert('Vui lòng nhập tên sản phẩm.');
+      alert(t('admCommExt.prodErrTitleRequired'));
       return;
     }
 
@@ -214,22 +215,22 @@ export const ProductsModule: React.FC = () => {
       const json: any = await res.json().catch(() => null);
 
       if (res.ok && json && json.success) {
-        setSuccessMsg(editingProduct ? 'Cập nhật sản phẩm thành công!' : 'Tạo mới sản phẩm vào kho D1 thành công!');
+        setSuccessMsg(editingProduct ? t('admCommExt.prodMsgUpdated') : t('admCommExt.prodMsgCreated'));
         setIsModalOpen(false);
         fetchProducts();
         setTimeout(() => setSuccessMsg(''), 4000);
       } else {
-        alert(json?.message || 'Thao tác không thành công.');
+        alert(json?.message || t('admCommExt.prodErrActionFailed'));
       }
     } catch (err: any) {
-      alert(err?.message || 'Lỗi khi lưu sản phẩm.');
+      alert(err?.message || t('admCommExt.prodErrSaveFailed'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleDeleteProduct = async (p: ProductItem) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa sản phẩm "${p.title}" khỏi CSDL D1?`)) {
+    if (!confirm(t('admCommExt.prodConfirmDelete', { title: p.title }))) {
       return;
     }
 
@@ -240,14 +241,14 @@ export const ProductsModule: React.FC = () => {
       });
       const json: any = await res.json().catch(() => null);
       if (res.ok && json && json.success) {
-        setSuccessMsg(`Đã xóa sản phẩm "${p.title}".`);
+        setSuccessMsg(t('admCommExt.prodMsgDeleted', { title: p.title }));
         fetchProducts();
         setTimeout(() => setSuccessMsg(''), 4000);
       } else {
-        alert(json?.message || 'Không thể xóa sản phẩm.');
+        alert(json?.message || t('admCommExt.prodErrDeleteFailed'));
       }
     } catch (err: any) {
-      alert(err?.message || 'Lỗi khi xóa sản phẩm.');
+      alert(err?.message || t('admCommExt.prodErrDeleteGeneric'));
     }
   };
 
@@ -262,16 +263,14 @@ export const ProductsModule: React.FC = () => {
         <div>
           <div className="flex items-center space-x-2">
             <h2 className="text-xl font-black text-gray-900 tracking-tight">
-              {isEn ? 'Multi-Industry Products Management' : 'Quản Lý Sản Phẩm Đa Ngành'}
+              {t('admCommExt.prodHeaderTitle')}
             </h2>
             <span className="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 font-bold text-[10px]">
-              D1 Database Live
+              {t('admCommExt.prodD1Badge')}
             </span>
           </div>
           <p className="text-gray-500 text-xs mt-0.5">
-            {isEn
-              ? 'Manage physical inventory (GHTK/GHN/VTP postal shipping) & digital products (0s auto delivery)'
-              : 'Quản trị kho hàng vật lý (Giao hàng bưu chính GHTK/GHN/VTP) & Hàng số (Giao mã tự động 0s)'}
+            {t('admCommExt.prodHeaderDesc')}
           </p>
         </div>
 
@@ -280,7 +279,7 @@ export const ProductsModule: React.FC = () => {
             onClick={fetchProducts}
             disabled={isLoading}
             className="p-2 border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-xl transition flex items-center space-x-1"
-            title={isEn ? 'Reload from D1' : 'Tải lại từ D1'}
+            title={t('admCommExt.prodReloadD1Title')}
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-orange-600' : ''}`} />
           </button>
@@ -289,7 +288,7 @@ export const ProductsModule: React.FC = () => {
             className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl shadow-sm transition flex items-center space-x-1.5 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>{isEn ? 'Add New Product' : 'Thêm Sản Phẩm Mới'}</span>
+            <span>{t('admCommExt.prodAddNewBtn')}</span>
           </button>
         </div>
       </div>
@@ -313,12 +312,12 @@ export const ProductsModule: React.FC = () => {
       <div className="bg-white p-3 rounded-xl border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 md:pb-0">
           {[
-            { id: 'all', label: isEn ? 'All Industries' : 'Tất Cả Ngành' },
-            { id: 'fashion', label: isEn ? '👕 Fashion' : '👕 Thời Trang' },
-            { id: 'beauty', label: isEn ? '💄 Beauty' : '💄 Mỹ Phẩm' },
-            { id: 'tech', label: isEn ? '📱 Tech' : '📱 Công Nghệ' },
-            { id: 'services', label: isEn ? '🎓 Services' : '🎓 Dịch Vụ' },
-            { id: 'gaming', label: isEn ? '🎮 Gaming' : '🎮 Game' },
+            { id: 'all', label: t('admCommExt.prodIndAll') },
+            { id: 'fashion', label: t('admCommExt.prodIndFashion') },
+            { id: 'beauty', label: t('admCommExt.prodIndBeauty') },
+            { id: 'tech', label: t('admCommExt.prodIndTech') },
+            { id: 'services', label: t('admCommExt.prodIndServices') },
+            { id: 'gaming', label: t('admCommExt.prodIndGaming') },
           ].map((ind) => (
             <button
               key={ind.id}
@@ -340,9 +339,9 @@ export const ProductsModule: React.FC = () => {
             onChange={(e) => setFilterType(e.target.value)}
             className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white text-gray-700 focus:outline-none focus:ring-1 focus:ring-orange-500"
           >
-            <option value="all">{isEn ? 'All Item Types' : 'Tất Cả Loại Hàng'}</option>
-            <option value="physical">{isEn ? '🚚 Physical (Shipping)' : '🚚 Hàng Vật Lý (Ship)'}</option>
-            <option value="digital">{isEn ? '⚡ Digital (0s Code)' : '⚡ Hàng Số (Mã 0s)'}</option>
+            <option value="all">{t('admCommExt.prodTypeAll')}</option>
+            <option value="physical">{t('admCommExt.prodTypePhysicalOpt')}</option>
+            <option value="digital">{t('admCommExt.prodTypeDigitalOpt')}</option>
           </select>
 
           <div className="relative">
@@ -351,7 +350,7 @@ export const ProductsModule: React.FC = () => {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={isEn ? 'Search product name, brand...' : 'Tìm tên sản phẩm, thương hiệu...'}
+              placeholder={t('admCommExt.prodSearchPlaceholder')}
               className="pl-8 pr-3 py-1.5 border border-gray-200 rounded-lg text-xs w-56 focus:outline-none focus:ring-2 focus:ring-orange-500"
             />
           </div>
@@ -363,12 +362,12 @@ export const ProductsModule: React.FC = () => {
         <table className="table-fixed w-full text-left">
           <thead className="bg-gray-50 border-b border-gray-100 text-gray-500 font-bold">
             <tr>
-              <th className="py-3 px-3 w-[36%]">{isEn ? 'Product & Brand' : 'Sản phẩm & Thương hiệu'}</th>
-              <th className="py-3 px-2 w-[14%]">{isEn ? 'Industry & Category' : 'Ngành & Danh mục'}</th>
-              <th className="py-3 px-2 w-[12%]">{isEn ? 'Item Type' : 'Loại hàng'}</th>
-              <th className="py-3 px-2 w-[14%]">{isEn ? 'Selling Price' : 'Giá bán'}</th>
-              <th className="py-3 px-2 w-[10%]">{isEn ? 'Stock / Sold' : 'Tồn kho / Bán'}</th>
-              <th className="py-3 px-3 w-[14%] text-right">{isEn ? 'Actions' : 'Thao tác'}</th>
+              <th className="py-3 px-3 w-[36%]">{t('admCommExt.prodColProduct')}</th>
+              <th className="py-3 px-2 w-[14%]">{t('admCommExt.prodColIndustry')}</th>
+              <th className="py-3 px-2 w-[12%]">{t('admCommExt.prodColType')}</th>
+              <th className="py-3 px-2 w-[14%]">{t('admCommExt.prodColPrice')}</th>
+              <th className="py-3 px-2 w-[10%]">{t('admCommExt.prodColStockSold')}</th>
+              <th className="py-3 px-3 w-[14%] text-right">{t('admCommExt.commonActions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -380,19 +379,17 @@ export const ProductsModule: React.FC = () => {
                       <Package className="w-6 h-6" />
                     </div>
                     <h3 className="font-bold text-gray-800 text-sm">
-                      {isEn ? 'D1 inventory currently has no products' : 'Kho hàng D1 hiện chưa có sản phẩm nào'}
+                      {t('admCommExt.prodEmptyTitle')}
                     </h3>
                     <p className="text-gray-500 text-xs leading-relaxed">
-                      {isEn
-                        ? 'All demo products have been cleared. You can click "Add New Product" to stock your live D1 catalog.'
-                        : 'Toàn bộ sản phẩm mẫu demo đã được dọn sạch. Bạn có thể nhấn "Thêm Sản Phẩm Mới" hoặc nạp danh sách sản phẩm thật đợt đầu vào CSDL D1.'}
+                      {t('admCommExt.prodEmptyDesc')}
                     </p>
                     <button
                       onClick={openCreateModal}
                       className="inline-flex items-center space-x-1.5 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl shadow-sm transition"
                     >
                       <Plus className="w-4 h-4" />
-                      <span>{isEn ? 'Add First Product' : 'Thêm Sản Phẩm Đầu Tiên'}</span>
+                      <span>{t('admCommExt.prodAddFirstBtn')}</span>
                     </button>
                   </div>
                 </td>
@@ -423,7 +420,7 @@ export const ProductsModule: React.FC = () => {
                             {p.title}
                           </p>
                           <p className="text-[10px] text-gray-400 truncate">
-                            {p.brand_name || (isEn ? 'Official Brand' : 'Chính Hãng')} • ID: {p.id}
+                            {p.brand_name || t('admCommExt.prodOfficialBrand')} • ID: {p.id}
                           </p>
                         </div>
                       </div>
@@ -442,23 +439,23 @@ export const ProductsModule: React.FC = () => {
                       {p.product_type === 'physical' ? (
                         <span className="inline-flex items-center space-x-1 bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-semibold text-[10px]">
                           <Truck className="w-3 h-3" />
-                          <span>{isEn ? 'Physical (Ship)' : 'Vật lý (Ship)'}</span>
+                          <span>{t('admCommExt.prodBadgePhysical')}</span>
                         </span>
                       ) : (
                         <span className="inline-flex items-center space-x-1 bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-semibold text-[10px]">
                           <Zap className="w-3 h-3" />
-                          <span>{isEn ? 'Digital 0s' : 'Mã số 0s'}</span>
+                          <span>{t('admCommExt.prodBadgeDigital')}</span>
                         </span>
                       )}
                     </td>
 
                     <td className="py-2.5 px-2">
                       <p className="font-bold text-orange-600">
-                        {Number(p.current_price).toLocaleString('vi-VN')}đ
+                        {formatCurrency(Number(p.current_price))}
                       </p>
                       {p.original_price > p.current_price && (
                         <p className="text-[10px] text-gray-400 line-through">
-                          {Number(p.original_price).toLocaleString('vi-VN')}đ
+                          {formatCurrency(Number(p.original_price))}
                         </p>
                       )}
                     </td>
@@ -466,11 +463,11 @@ export const ProductsModule: React.FC = () => {
                     <td className="py-2.5 px-2">
                       <p className={`font-semibold ${p.stock_quantity > 0 ? 'text-gray-800' : 'text-rose-600'}`}>
                         {p.stock_quantity > 0
-                          ? (isEn ? `Stock: ${p.stock_quantity}` : `Kho: ${p.stock_quantity}`)
-                          : (isEn ? 'Out of stock' : 'Hết hàng')}
+                          ? t('admCommExt.prodStockCount', { count: p.stock_quantity })
+                          : t('admCommExt.prodOutOfStock')}
                       </p>
                       <p className="text-[10px] text-gray-400">
-                        {isEn ? `Sold: ${p.sold_count || 0}` : `Đã bán: ${p.sold_count || 0}`}
+                        {t('admCommExt.prodSoldCount', { count: p.sold_count || 0 })}
                       </p>
                     </td>
 
@@ -479,14 +476,14 @@ export const ProductsModule: React.FC = () => {
                         <button
                           onClick={() => openEditModal(p)}
                           className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer"
-                          title={isEn ? 'Edit product' : 'Sửa sản phẩm'}
+                          title={t('admCommExt.prodEditTitle')}
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={() => handleDeleteProduct(p)}
                           className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
-                          title={isEn ? 'Delete product' : 'Xóa sản phẩm'}
+                          title={t('admCommExt.prodDeleteTitle')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -512,11 +509,11 @@ export const ProductsModule: React.FC = () => {
                 <div>
                   <h3 className="font-black text-gray-900 text-sm">
                     {editingProduct
-                      ? (isEn ? 'Edit Product' : 'Chỉnh Sửa Sản Phẩm')
-                      : (isEn ? 'Add New Product' : 'Thêm Sản Phẩm Mới')}
+                      ? t('admCommExt.prodModalEditTitle')
+                      : t('admCommExt.prodAddNewBtn')}
                   </h3>
                   <p className="text-[10px] text-gray-400">
-                    {isEn ? 'Save data directly into Cloudflare D1 database' : 'Lưu dữ liệu trực tiếp vào CSDL Cloudflare D1'}
+                    {t('admCommExt.prodModalSubtitle')}
                   </p>
                 </div>
               </div>
@@ -531,14 +528,14 @@ export const ProductsModule: React.FC = () => {
             <form onSubmit={handleSaveProduct} className="p-4 space-y-4">
               <div>
                 <label className="block font-bold text-gray-700 mb-1">
-                  {isEn ? 'Product Name *' : 'Tên sản phẩm *'}
+                  {t('admCommExt.prodFieldNameLabel')}
                 </label>
                 <input
                   type="text"
                   required
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
-                  placeholder={isEn ? 'e.g. Unisex Cotton Hoodie 380gsm...' : 'Ví dụ: Áo Hoodie Unisex Cotton 380gsm...'}
+                  placeholder={t('admCommExt.prodFieldNamePlaceholder')}
                   className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
               </div>
@@ -546,7 +543,7 @@ export const ProductsModule: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">
-                    {isEn ? 'Industry *' : 'Ngành hàng *'}
+                    {t('admCommExt.prodFieldIndustryLabel')}
                   </label>
                   <select
                     value={formIndustry}
@@ -556,24 +553,24 @@ export const ProductsModule: React.FC = () => {
                     }}
                     className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                   >
-                    <option value="fashion">{isEn ? '👕 Fashion & Apparel' : '👕 Thời Trang & Phụ Kiện'}</option>
-                    <option value="beauty">{isEn ? '💄 Beauty & Cosmetics' : '💄 Mỹ Phẩm & Sắc Đẹp'}</option>
-                    <option value="tech">{isEn ? '📱 Tech & Electronics' : '📱 Thiết Bị Số & Công Nghệ'}</option>
-                    <option value="services">{isEn ? '🎓 Courses & Digital Services' : '🎓 Khóa Học & Dịch Vụ Số'}</option>
-                    <option value="gaming">{isEn ? '🎮 Gaming & Utilities' : '🎮 Game & Tiện Ích'}</option>
+                    <option value="fashion">{t('admCommExt.prodIndFashionFull')}</option>
+                    <option value="beauty">{t('admCommExt.prodIndBeautyFull')}</option>
+                    <option value="tech">{t('admCommExt.prodIndTechFull')}</option>
+                    <option value="services">{t('admCommExt.prodIndServicesFull')}</option>
+                    <option value="gaming">{t('admCommExt.prodIndGamingFull')}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">
-                    {isEn ? 'Sub-Category' : 'Danh mục con'}
+                    {t('admCommExt.prodFieldSubCatLabel')}
                   </label>
                   <select
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value)}
                     className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                   >
-                    <option value="">{isEn ? '-- Select category --' : '-- Chọn danh mục --'}</option>
+                    <option value="">{t('admCommExt.prodSelectCatOpt')}</option>
                     {filteredCategories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.icon || '•'} {c.name}
@@ -584,15 +581,15 @@ export const ProductsModule: React.FC = () => {
 
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">
-                    {isEn ? 'Product Type *' : 'Loại sản phẩm *'}
+                    {t('admCommExt.prodFieldTypeLabel')}
                   </label>
                   <select
                     value={formType}
                     onChange={(e) => setFormType(e.target.value as any)}
                     className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                   >
-                    <option value="physical">{isEn ? '🚚 Physical Goods (Postal Courier)' : '🚚 Hàng Vật Lý (Vận Chuyển Bưu Chính)'}</option>
-                    <option value="digital">{isEn ? '⚡ Digital Goods (0s Instant Code)' : '⚡ Hàng Số (Giao Mã Tự Động 0s)'}</option>
+                    <option value="physical">{t('admCommExt.prodTypePhysicalFull')}</option>
+                    <option value="digital">{t('admCommExt.prodTypeDigitalFull')}</option>
                   </select>
                 </div>
               </div>
@@ -600,7 +597,7 @@ export const ProductsModule: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">
-                    {isEn ? 'Selling Price (VND) *' : 'Giá bán hiện tại (đ) *'}
+                    {t('admCommExt.prodFieldSellingPrice')}
                   </label>
                   <input
                     type="number"
@@ -615,7 +612,7 @@ export const ProductsModule: React.FC = () => {
 
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">
-                    {isEn ? 'List / Original Price (VND)' : 'Giá gốc gạch ngang (đ)'}
+                    {t('admCommExt.prodFieldOriginalPrice')}
                   </label>
                   <input
                     type="number"
@@ -629,7 +626,7 @@ export const ProductsModule: React.FC = () => {
 
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">
-                    {isEn ? 'Stock Quantity *' : 'Số lượng tồn kho *'}
+                    {t('admCommExt.prodFieldStockQty')}
                   </label>
                   <input
                     type="number"
@@ -645,20 +642,20 @@ export const ProductsModule: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">
-                    {isEn ? 'Brand / Origin' : 'Thương hiệu / Xuất xứ'}
+                    {t('admCommExt.prodFieldBrandLabel')}
                   </label>
                   <input
                     type="text"
                     value={formBrand}
                     onChange={(e) => setFormBrand(e.target.value)}
-                    placeholder={isEn ? 'e.g. Shopee Mall, Baseus, Official...' : 'Ví dụ: Shopee Mall, Baseus, Official...'}
+                    placeholder={t('admCommExt.prodFieldBrandPlaceholder')}
                     className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-orange-500"
                   />
                 </div>
 
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">
-                    {isEn ? 'Thumbnail Image URL' : 'URL Ảnh đại diện'}
+                    {t('admCommExt.prodFieldThumbLabel')}
                   </label>
                   <input
                     type="url"
@@ -672,13 +669,13 @@ export const ProductsModule: React.FC = () => {
 
               <div>
                 <label className="block font-bold text-gray-700 mb-1">
-                  {isEn ? 'Product Description' : 'Mô tả sản phẩm'}
+                  {t('admCommExt.prodFieldDescLabel')}
                 </label>
                 <textarea
                   rows={3}
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
-                  placeholder={isEn ? 'Specs, materials, refund policy...' : 'Thông số kỹ thuật, chất liệu, chính sách đổi trả...'}
+                  placeholder={t('admCommExt.prodFieldDescPlaceholder')}
                   className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
               </div>
@@ -689,7 +686,7 @@ export const ProductsModule: React.FC = () => {
                   onClick={() => setIsModalOpen(false)}
                   className="px-4 py-2 border border-gray-200 hover:bg-gray-50 text-gray-700 font-bold rounded-xl transition"
                 >
-                  {isEn ? 'Cancel' : 'Hủy bỏ'}
+                  {t('admCommExt.commonCancel')}
                 </button>
                 <button
                   type="submit"
@@ -699,10 +696,10 @@ export const ProductsModule: React.FC = () => {
                   <Check className="w-4 h-4" />
                   <span>
                     {isSubmitting
-                      ? (isEn ? 'Saving D1...' : 'Đang lưu D1...')
+                      ? t('admCommExt.prodSavingD1')
                       : editingProduct
-                      ? (isEn ? 'Update D1' : 'Cập Nhật D1')
-                      : (isEn ? 'Create Product D1' : 'Tạo Sản Phẩm D1')}
+                      ? t('admCommExt.prodUpdateD1Btn')
+                      : t('admCommExt.prodCreateD1Btn')}
                   </span>
                 </button>
               </div>
