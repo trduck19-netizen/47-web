@@ -325,7 +325,14 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       await activateDormantSellerClockIfNeeded(env.DB, seller.id, 'SEPAY_CONFIGURED').catch(() => {});
     }
 
-    await invalidateCatalogEdgeCache(context as any, request, env as any).catch(() => {});
+    const reqOrigin = new URL(request.url).origin;
+    await invalidateCatalogEdgeCache(
+      context as any,
+      request,
+      env as any,
+      [`${reqOrigin}/api/sync-lite`, `${reqOrigin}/api/stores/${seller.slug}`],
+      { forceImmediate: true }
+    ).catch(() => {});
 
     const riskSync = await syncSellerPaymentIdentifiersAndAssess({
       db: env.DB,

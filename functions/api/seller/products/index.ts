@@ -31,6 +31,10 @@ import {
   sanitizeProductSpecs,
   sanitizeProductVariants,
 } from '../../../../src/config/sellerIndustries';
+import {
+  getDigitalCategoryBySlug,
+  resolveCanonicalProductCategory,
+} from '../../../../src/config/digitalCategories';
 
 interface Env {
   DB: D1Database;
@@ -55,6 +59,7 @@ function enrichSellerProductRow(p: any) {
   const finalImages = images.length > 0 ? images.slice(0, 10) : p.cover_url ? [p.cover_url] : [];
   return {
     ...p,
+    canonical_category: resolveCanonicalProductCategory(p.industry_id, p.product_type),
     cover_url: finalImages[0] || p.cover_url,
     images: finalImages,
     specs: parseSafeJsonArray(p.specs_json),
@@ -241,14 +246,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       rawDeliveryMode === 'EXTERNAL_LINK';
 
     const rawProductType = String(body.product_type || '').toLowerCase().trim();
-    const industryOpt = getSellerIndustryById(body.industry_id);
+    const rawIndustryInput = body.industry_id ?? body.category;
+    const digitalCatMeta = getDigitalCategoryBySlug(rawIndustryInput);
+    const industryOpt = getSellerIndustryById(
+      digitalCatMeta ? digitalCatMeta.legacySellerIndustryId : rawIndustryInput
+    );
     const productType: 'physical' | 'digital' = isExternalLink
       ? 'digital'
       : rawProductType === 'physical' || rawFulfillment === 'SHIPPING'
         ? 'physical'
         : rawProductType === 'digital'
           ? 'digital'
-          : industryOpt.defaultProductType;
+          : digitalCatMeta
+            ? 'digital'
+            : industryOpt.defaultProductType;
 
     const fulfillmentMode: 'SHIPPING' | 'AUTO_VAULT' | 'WEBHOOK' | 'REMOTE_MCP' | 'R2_FILE' | 'MANUAL_SERVICE' | 'EXTERNAL_LINK' = isExternalLink
       ? 'EXTERNAL_LINK'
@@ -387,10 +398,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    const industryId = String(body.industry_id || (legacyGame ? 'entertainment' : industryOpt.id)).trim().toLowerCase();
+    const rawIndustrySlug = String(
+      rawIndustryInput || (legacyGame ? 'tickets-vip' : industryOpt.id)
+    )
+      .trim()
+      .toLowerCase();
+    const industryId =
+      productType === 'physical'
+        ? rawIndustrySlug || industryOpt.id
+        : resolveCanonicalProductCategory(rawIndustrySlug, productType);
+    const resolvedDigitalMeta = getDigitalCategoryBySlug(industryId);
     const categoryName =
       String(body.category_name || '').trim().slice(0, 80) ||
-      (legacyGame ? legacyGame.name : industryOpt.labelVi);
+      (legacyGame
+        ? legacyGame.name
+        : productType === 'digital' && resolvedDigitalMeta
+          ? resolvedDigitalMeta.defaultLabelEn
+          : industryOpt.labelVi);
     const shopCategory = String(body.shop_category || '').trim().slice(0, 60) || null;
     const skuClean = String(body.sku || '').trim().slice(0, 64) || null;
     if (deliveryModeClean === 'REMOTE_MCP' || fulfillmentMode === 'REMOTE_MCP') {
@@ -733,6 +757,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           game_slug: officialGameSlug,
           name: prodName,
           industry_id: industryId,
+          canonical_category: industryId,
           category_name: categoryName,
           shop_category: shopCategory,
           sku: skuClean,

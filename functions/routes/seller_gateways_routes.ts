@@ -24,6 +24,8 @@ import * as sellerAlipayTestConnApi from '../api/seller/alipay/test-connection';
 import * as sellerAlipayTxApi from '../api/seller/alipay/transactions';
 import * as adminSellerAlipayApi from '../api/admin/seller-alipay/index';
 import * as adminFxRatesApi from '../api/admin/fx-rates';
+import * as sellerPaymentCountryApi from '../api/seller/payment-country';
+import * as adminSellerPaymentCountryLockApi from '../api/admin/sellers/[id]/payment-country-lock';
 import * as sellerTelegramBotIndexApi from '../api/seller/telegram-bot/index';
 import * as sellerTelegramBotActionsApi from '../api/seller/telegram-bot/actions';
 import * as adminSellerTelegramBotsApi from '../api/admin/seller-telegram-bots/index';
@@ -96,6 +98,22 @@ export async function handleSellerGatewaysRoutes(routeCtx: WorkerRouteContext): 
     if (method === 'OPTIONS') return await adminFxRatesApi.onRequestOptions(ctxAny);
     if (method === 'GET') return await adminFxRatesApi.onRequestGet(ctxAny);
     if (method === 'PUT') return await adminFxRatesApi.onRequestPut(ctxAny);
+    return methodNotAllowedText();
+  }
+
+  // Migration 0109: Seller Payment Country Preference & Admin Lock (+0 lines added to functions/_worker.ts)
+  if (pathname === '/api/seller/payment-country') {
+    if (method === 'OPTIONS') return await sellerPaymentCountryApi.onRequestOptions(ctxAny);
+    if (method === 'GET') return await sellerPaymentCountryApi.onRequestGet(ctxAny);
+    if (method === 'PUT') return await sellerPaymentCountryApi.onRequestPut(ctxAny);
+    return methodNotAllowedText();
+  }
+
+  const matchAdminSellerPaymentCountryLock = pathname.match(/^\/api\/admin\/sellers\/([^/]+)\/payment-country-lock$/);
+  if (matchAdminSellerPaymentCountryLock) {
+    context.params = { ...(context.params || {}), id: matchAdminSellerPaymentCountryLock[1] };
+    if (method === 'OPTIONS') return await adminSellerPaymentCountryLockApi.onRequestOptions(ctxAny);
+    if (method === 'POST') return await adminSellerPaymentCountryLockApi.onRequestPost(ctxAny);
     return methodNotAllowedText();
   }
 

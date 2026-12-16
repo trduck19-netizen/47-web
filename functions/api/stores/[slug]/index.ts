@@ -16,6 +16,7 @@ import {
   ensureSellerCryptoSchema,
   evaluateSellerCryptoEligibility,
   getCryptoMinOrderUsd,
+  normalizeCryptoProvider,
   parseAcceptedCurrencies,
   SellerCryptoConfigRow,
 } from '../../../services/seller_crypto_service';
@@ -30,6 +31,10 @@ import { getFxRates } from '../../../services/fx_rate_service';
 import { getTrustTierInfo, SELLER_INITIAL_REPUTATION } from '../../../services/trust_service';
 import { getPublicShopRiskSummaries } from '../../../services/scam_risk_service';
 import { getVoucherPolicy } from '../../../services/voucher_helper';
+import {
+  resolveSellerPaymentCountry,
+  type SellerPaymentCountryPrefs,
+} from '../../../services/payment_country_service';
 import { isHolidayPresetId } from '../../../../src/components/seller/storefrontThemes';
 
 interface Env {
@@ -200,6 +205,39 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const supMomoMap = new Map<string, SellerMomoConfigRow | null>([[seller.id, momoCfg || null]]);
     const supCryptoMap = new Map<string, SellerCryptoConfigRow | null>([[seller.id, cryptoCfg || null]]);
     const supAlipayMap = new Map<string, SellerAlipayConfigRow | null>([[seller.id, alipayCfg || null]]);
+    const supUqrCurrenciesMap = new Map<string, string[]>();
+    const supPaymentPrefsMap = new Map<string, SellerPaymentCountryPrefs | null>();
+
+    const allPayeeLookupIds = Array.from(new Set<string>([seller.id, ...supplierIds]));
+    await Promise.all(
+      allPayeeLookupIds.map(async (targetId) => {
+        const [uqrCurRes, prefRow] = await Promise.all([
+          env.DB.prepare(
+            `SELECT settlement_currency FROM seller_qr_gateways
+             WHERE seller_id = ? AND is_enabled = 1 AND COALESCE(admin_locked, 0) = 0`
+          )
+            .bind(targetId)
+            .all<{ settlement_currency?: string }>()
+            .catch(() => ({ results: [] })),
+          env.DB.prepare(
+            `SELECT payment_country_mode, payment_country_primary, payment_country_admin_lock
+             FROM sellers WHERE id = ? AND deleted_at IS NULL LIMIT 1`
+          )
+            .bind(targetId)
+            .first<SellerPaymentCountryPrefs>()
+            .catch(() => null),
+        ]);
+        const currencies = Array.from(
+          new Set<string>(
+            ((uqrCurRes as any)?.results || [])
+              .map((r: any) => String(r?.settlement_currency || '').trim().toUpperCase())
+              .filter(Boolean)
+          )
+        );
+        supUqrCurrenciesMap.set(targetId, currencies);
+        supPaymentPrefsMap.set(targetId, prefRow || null);
+      })
+    );
 
     if (supplierIds.length > 0) {
       await Promise.all(
@@ -332,6 +370,20 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           }).eligible
         : false;
 
+      const pUqrCurrencies = allowEval ? (supUqrCurrenciesMap.get(payeeSellerId) || []) : [];
+      const pIsX402 = Boolean(pCryptoCfg) && normalizeCryptoProvider(pCryptoCfg?.provider) === 'X402_DIRECT';
+      const pPaymentRes = resolveSellerPaymentCountry(
+        {
+          qrOk,
+          momoOk,
+          cryptoOk: cryptoOk && !pIsX402,
+          x402Ok: cryptoOk && pIsX402,
+          alipayOk,
+          uqrCurrencies: pUqrCurrencies,
+        },
+        supPaymentPrefsMap.get(payeeSellerId) || null
+      );
+
       affiliateListingGateways[String(row.reseller_product_id)] = {
         product_id: String(row.reseller_product_id),
         payee_seller_id: payeeSellerId,
@@ -341,12 +393,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         seller_momo_available: momoOk,
         seller_crypto_available: cryptoOk,
         seller_alipay_available: alipayOk,
+        payment_display_country: pPaymentRes.payment_display_country,
+        payment_countries: pPaymentRes.payment_countries,
+        payment_country_mode: pPaymentRes.payment_country_mode,
+        payment_country_verified: pPaymentRes.payment_country_verified,
+        payment_active_gateways: pPaymentRes.payment_active_gateways,
         available_gateways: {
           core: walletEnabled,
           sepay: qrOk,
           momo: momoOk,
           crypto: cryptoOk,
           alipay: alipayOk,
+          universal_qr: pUqrCurrencies.length > 0,
         },
         crypto_accepted_currencies: pCryptoCfg ? parseAcceptedCurrencies(pCryptoCfg.accepted_currencies) : [],
         alipay_settlement_currency: pAlipayCfg
@@ -473,6 +531,24 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const effectiveAlipayCurrency = requestedAff ? requestedAff.alipay_settlement_currency : alipayCurrency;
     const effectiveCryptoMinUsd = requestedAff ? requestedAff.crypto_min_usd : cryptoMinUsd;
     const effectiveCryptoMinVnd = requestedAff ? requestedAff.crypto_min_vnd : cryptoMinVnd;
+    const effectiveCryptoCfg = supCryptoMap.get(effectivePayeeSellerId) || cryptoCfg || null;
+    const effectiveIsX402 =
+      Boolean(effectiveCryptoCfg) &&
+      normalizeCryptoProvider(effectiveCryptoCfg?.provider) === 'X402_DIRECT';
+    const effectiveUqrCurrencies = universalQrGateways
+      .map((g) => String(g.settlement_currency || '').trim().toUpperCase())
+      .filter(Boolean);
+    const storePaymentResolution = resolveSellerPaymentCountry(
+      {
+        qrOk: effectiveSepayAvailable,
+        momoOk: effectiveMomoAvailable,
+        cryptoOk: effectiveCryptoAvailable && !effectiveIsX402,
+        x402Ok: effectiveCryptoAvailable && effectiveIsX402,
+        alipayOk: effectiveAlipayAvailable,
+        uqrCurrencies: effectiveUqrCurrencies,
+      },
+      supPaymentPrefsMap.get(effectivePayeeSellerId) || null
+    );
 
     return new Response(
       JSON.stringify({
@@ -534,6 +610,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           alipay_min_vnd: alipayMinVnd,
           fx_rates: fxRates,
           universal_qr_gateways: universalQrGateways,
+          payment_display_country: storePaymentResolution.payment_display_country,
+          payment_countries: storePaymentResolution.payment_countries,
+          payment_country_mode: storePaymentResolution.payment_country_mode,
+          payment_country_verified: storePaymentResolution.payment_country_verified,
+          payment_active_gateways: storePaymentResolution.payment_active_gateways,
           available_gateways: {
             core: walletEnabled,
             sepay: effectiveSepayAvailable,

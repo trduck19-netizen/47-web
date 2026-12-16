@@ -2210,7 +2210,7 @@ CREATE TABLE sellers (
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         deleted_at TEXT
       , available_balance_core REAL NOT NULL DEFAULT 0, withdrawn_balance_core REAL NOT NULL DEFAULT 0, banner_preset TEXT DEFAULT 'aurora_indigo', pinned_notice TEXT DEFAULT NULL, shop_categories_json TEXT DEFAULT NULL, reputation_updated_at TEXT NOT NULL DEFAULT '', holiday_opt_in INTEGER NOT NULL DEFAULT 0, holiday_fx_enabled INTEGER NOT NULL DEFAULT 1, holiday_preset TEXT NOT NULL DEFAULT '', fraud_banned INTEGER NOT NULL DEFAULT 0, suspended_from_status TEXT DEFAULT NULL
-  CHECK (suspended_from_status IS NULL OR suspended_from_status IN ('ACTIVE', 'TRIAL')), approval_mode TEXT DEFAULT NULL, auto_approved_at TEXT DEFAULT NULL, auto_approved_risk_score INTEGER DEFAULT NULL, is_auto_provisioned INTEGER NOT NULL DEFAULT 0, trial_clock_started_at TEXT DEFAULT NULL, expires_at TEXT DEFAULT NULL, max_products_override INTEGER DEFAULT NULL, max_images_per_product_override INTEGER DEFAULT NULL, promo_abuse_strikes INTEGER NOT NULL DEFAULT 0, promo_extension_banned INTEGER NOT NULL DEFAULT 0, mcp_eligible INTEGER NOT NULL DEFAULT 0, mcp_quarantined_until TEXT, seller_kyc_tier TEXT NOT NULL DEFAULT 'BASIC', saas_plan_tier TEXT NOT NULL DEFAULT 'FREE', saas_plan_expires_at TEXT DEFAULT NULL, r2_quota_bytes INTEGER NOT NULL DEFAULT 209715200, r2_used_bytes INTEGER NOT NULL DEFAULT 0);
+  CHECK (suspended_from_status IS NULL OR suspended_from_status IN ('ACTIVE', 'TRIAL')), approval_mode TEXT DEFAULT NULL, auto_approved_at TEXT DEFAULT NULL, auto_approved_risk_score INTEGER DEFAULT NULL, is_auto_provisioned INTEGER NOT NULL DEFAULT 0, trial_clock_started_at TEXT DEFAULT NULL, expires_at TEXT DEFAULT NULL, max_products_override INTEGER DEFAULT NULL, max_images_per_product_override INTEGER DEFAULT NULL, promo_abuse_strikes INTEGER NOT NULL DEFAULT 0, promo_extension_banned INTEGER NOT NULL DEFAULT 0, mcp_eligible INTEGER NOT NULL DEFAULT 0, mcp_quarantined_until TEXT, seller_kyc_tier TEXT NOT NULL DEFAULT 'BASIC', saas_plan_tier TEXT NOT NULL DEFAULT 'FREE', saas_plan_expires_at TEXT DEFAULT NULL, r2_quota_bytes INTEGER NOT NULL DEFAULT 209715200, r2_used_bytes INTEGER NOT NULL DEFAULT 0, payment_country_mode TEXT NOT NULL DEFAULT 'AUTO', payment_country_primary TEXT DEFAULT NULL, payment_country_admin_lock INTEGER NOT NULL DEFAULT 0, payment_country_lock_reason TEXT DEFAULT NULL);
 CREATE TABLE sepay_transactions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         transaction_id INTEGER NOT NULL UNIQUE,
@@ -3217,6 +3217,7 @@ CREATE INDEX idx_qr_intents_external_id ON seller_qr_payment_intents(seller_id, 
 CREATE INDEX idx_qr_intents_expiry ON seller_qr_payment_intents(status, expires_at);
 CREATE UNIQUE INDEX idx_qr_intents_pending_exact_amt ON seller_qr_payment_intents(seller_id, settlement_currency, payable_minor_amount) WHERE status = 'PENDING' AND match_mode = 'EXACT_AMOUNT_ONLY';
 CREATE INDEX idx_qr_webhook_events_seller ON seller_qr_webhook_events(seller_id, created_at);
+CREATE INDEX idx_sellers_payment_country_mode ON sellers(payment_country_mode);
 CREATE INDEX idx_uai_dev_ip_dev ON user_ai_api_devices(key_id, ip_address, device_id);
 CREATE INDEX idx_uai_dev_key ON user_ai_api_devices(key_id);
 CREATE INDEX idx_uak_active ON user_ai_api_keys(is_active);

@@ -4,6 +4,11 @@ import { bumpCatalogEpoch } from './cache_service';
 import { SELLER_INITIAL_REPUTATION } from './trust_service';
 import { revertExpiredBountyOrders } from './buyer_bounty_service';
 import { computeDirectAffiliateSplit } from './seller_affiliate_service';
+import {
+  resolveSellerPaymentCountry,
+  type SellerPaymentCountryPrefs,
+} from './payment_country_service';
+import { resolveCanonicalProductCategory } from '../../src/config/digitalCategories';
 import { releasePlatformVoucherAtomic, releaseSellerVoucherRedemptionsByOrder } from './voucher_helper';
 import {
   evaluateAdminHolidayGate,
@@ -8105,12 +8110,23 @@ export async function loadAllStoreProductsD1(
     const cryptoConfigsPromise = db.prepare(`
         SELECT scc.seller_id, scc.is_active, scc.admin_locked, scc.provider,
                scc.api_key_encrypted, scc.ipn_secret_encrypted, scc.public_key_encrypted,
+               scc.x402_wallet_address, scc.x402_network,
                COALESCE(m.balance, 0) AS owner_core_balance
         FROM seller_crypto_config scc
         LEFT JOIN sellers s ON s.id = scc.seller_id
         LEFT JOIN members m ON m.id = s.owner_member_id
         WHERE scc.is_active = 1
-      `).all().catch(() => null);
+      `).all().catch(() =>
+        db.prepare(`
+          SELECT scc.seller_id, scc.is_active, scc.admin_locked, scc.provider,
+                 scc.api_key_encrypted, scc.ipn_secret_encrypted, scc.public_key_encrypted,
+                 COALESCE(m.balance, 0) AS owner_core_balance
+          FROM seller_crypto_config scc
+          LEFT JOIN sellers s ON s.id = scc.seller_id
+          LEFT JOIN members m ON m.id = s.owner_member_id
+          WHERE scc.is_active = 1
+        `).all().catch(() => null)
+      );
 
     const alipayConfigsPromise = db.prepare(`
         SELECT sac.seller_id, sac.is_active, sac.admin_locked, sac.provider_mode,
@@ -8120,6 +8136,18 @@ export async function loadAllStoreProductsD1(
         LEFT JOIN sellers s ON s.id = sac.seller_id
         LEFT JOIN members m ON m.id = s.owner_member_id
         WHERE sac.is_active = 1
+      `).all().catch(() => null);
+
+    const sellerQrGatewaysPromise = db.prepare(`
+        SELECT seller_id, settlement_currency
+        FROM seller_qr_gateways
+        WHERE is_enabled = 1 AND COALESCE(admin_locked, 0) = 0
+      `).all().catch(() => null);
+
+    const sellerPaymentPrefsPromise = db.prepare(`
+        SELECT id, payment_country_mode, payment_country_primary, payment_country_admin_lock
+        FROM sellers
+        WHERE deleted_at IS NULL
       `).all().catch(() => null);
 
     const mConfigSettingPromise = db
@@ -8140,7 +8168,7 @@ export async function loadAllStoreProductsD1(
         WHERE status = 'APPROVED'
       `).all().catch(() => null);
 
-    let [metaSetting, legacyRes, sellerRes, sepayConfigsRes, momoConfigsRes, cryptoConfigsRes, alipayConfigsRes, mConfigRow, origAffRes, affPartnershipsRes] = await Promise.all([
+    let [metaSetting, legacyRes, sellerRes, sepayConfigsRes, momoConfigsRes, cryptoConfigsRes, alipayConfigsRes, mConfigRow, origAffRes, affPartnershipsRes, sellerQrGatewaysRes, sellerPaymentPrefsRes] = await Promise.all([
       metaPromise,
       legacyPromise,
       sellerPromise,
@@ -8151,6 +8179,8 @@ export async function loadAllStoreProductsD1(
       mConfigSettingPromise,
       origAffProductsPromise,
       affPartnershipsPromise,
+      sellerQrGatewaysPromise,
+      sellerPaymentPrefsPromise,
     ]);
     if (affPartnershipsRes === null) {
       affPartnershipsRes = await db.prepare(`
@@ -8260,6 +8290,28 @@ export async function loadAllStoreProductsD1(
     for (const row of ((alipayConfigsRes as any)?.results || [])) {
       if (row?.seller_id) alipayMap.set(String(row.seller_id), row);
     }
+    const uqrCurrenciesMap = new Map<string, string[]>();
+    for (const row of ((sellerQrGatewaysRes as any)?.results || [])) {
+      const sid = String(row?.seller_id || '').trim();
+      const cur = String(row?.settlement_currency || '').trim().toUpperCase();
+      if (!sid || !cur) continue;
+      const list = uqrCurrenciesMap.get(sid);
+      if (list) {
+        if (!list.includes(cur)) list.push(cur);
+      } else {
+        uqrCurrenciesMap.set(sid, [cur]);
+      }
+    }
+    const sellerPaymentPrefsMap = new Map<string, SellerPaymentCountryPrefs>();
+    for (const row of ((sellerPaymentPrefsRes as any)?.results || [])) {
+      if (row?.id) {
+        sellerPaymentPrefsMap.set(String(row.id), {
+          payment_country_mode: row.payment_country_mode,
+          payment_country_primary: row.payment_country_primary,
+          payment_country_admin_lock: row.payment_country_admin_lock,
+        });
+      }
+    }
     const origAffMap = new Map<string, any>();
     for (const row of ((origAffRes as any)?.results || [])) {
       if (row?.id) origAffMap.set(String(row.id), row);
@@ -8303,15 +8355,27 @@ export async function loadAllStoreProductsD1(
         mCfg.secret_key_encrypted
       );
       const cProvider = String(cCfg?.provider || 'NOWPAYMENTS').trim().toUpperCase();
-      const cryptoOk = Boolean(
+      const isX402Provider = cProvider === 'X402_DIRECT';
+      const x402Ok = Boolean(
         directCryptoGlobalEnabled &&
         cCfg &&
         Number(cCfg.is_active) === 1 &&
         Number(cCfg.admin_locked) !== 1 &&
+        isX402Provider &&
+        /^0x[a-fA-F0-9]{40}$/.test(String(cCfg.x402_wallet_address || '').trim()) &&
+        Boolean(String(cCfg.x402_network || '').trim())
+      );
+      const stdCryptoOk = Boolean(
+        directCryptoGlobalEnabled &&
+        cCfg &&
+        Number(cCfg.is_active) === 1 &&
+        Number(cCfg.admin_locked) !== 1 &&
+        !isX402Provider &&
         cCfg.api_key_encrypted &&
         (cProvider !== 'NOWPAYMENTS' || Boolean(cCfg.ipn_secret_encrypted)) &&
         (cProvider !== 'BINANCE_PAY' || (Boolean(cCfg.ipn_secret_encrypted) && Boolean(cCfg.public_key_encrypted)))
       );
+      const cryptoOk = stdCryptoOk || x402Ok;
       const aMode = String(aCfg?.provider_mode || 'STRIPE_ALIPAY').trim().toUpperCase();
       const alipayOk = Boolean(
         directAlipayGlobalEnabled &&
@@ -8322,7 +8386,8 @@ export async function loadAllStoreProductsD1(
           ? Boolean(aCfg.private_key_encrypted && aCfg.webhook_secret_encrypted)
           : Boolean(String(aCfg.app_id || '').trim() && aCfg.private_key_encrypted && aCfg.public_key_encrypted))
       );
-      return { cfg, mCfg, cCfg, aCfg, qrOk, momoOk, cryptoOk, alipayOk };
+      const uqrCurrencies = uqrCurrenciesMap.get(targetSellerId) || [];
+      return { cfg, mCfg, cCfg, aCfg, qrOk, momoOk, cryptoOk, x402Ok, alipayOk, uqrCurrencies };
     };
 
     const metaMap = new Map<string, any>();
@@ -8337,6 +8402,7 @@ export async function loadAllStoreProductsD1(
       return {
         ...meta,
         ...r,
+        canonical_category: resolveCanonicalProductCategory(r.category || r.package_type, 'digital'),
         virtual_sold_count: meta.virtual_sold_count !== undefined ? Math.max(0, Number(meta.virtual_sold_count) || 0) : Math.max(0, Number(r.virtual_sold_count) || 0),
         fomo_anchor_time: meta.fomo_anchor_time || r.fomo_anchor_time || null,
         show_stock_count: r.show_stock_count !== undefined ? Boolean(r.show_stock_count) : (meta.show_stock_count !== undefined ? Boolean(meta.show_stock_count) : true),
@@ -8345,10 +8411,13 @@ export async function loadAllStoreProductsD1(
     });
     const sellerProductsList: any[] = ((sellerRes && (sellerRes as any).results) || []).map((sp: any) => {
       const ownFlags = evaluateGatewayFlagsForSeller(String(sp.seller_id || ''));
+      let payeeSellerId = String(sp.seller_id || '');
       let sellerQrAvailable = ownFlags.qrOk;
       let sellerMomoAvailable = ownFlags.momoOk;
       let sellerCryptoAvailable = ownFlags.cryptoOk;
+      let sellerX402Available = ownFlags.x402Ok;
       let sellerAlipayAvailable = ownFlags.alipayOk;
+      let sellerUqrCurrencies = ownFlags.uqrCurrencies;
 
       if (Number(sp.is_affiliate || 0) === 1 && sp.origin_product_id) {
         const orig = origAffMap.get(String(sp.origin_product_id));
@@ -8372,8 +8441,11 @@ export async function loadAllStoreProductsD1(
             sellerQrAvailable = false;
             sellerMomoAvailable = false;
             sellerCryptoAvailable = false;
+            sellerX402Available = false;
             sellerAlipayAvailable = false;
+            sellerUqrCurrencies = [];
           } else if (settlementMode === 'RESELLER_DIRECT') {
+            payeeSellerId = String(sp.seller_id || '');
             const creditLimit = Number(partnership?.reseller_credit_limit_vnd || 0);
             const openDebt = Number(partnership?.open_reseller_debt_vnd || 0);
             const hasCreditHeadroom = Boolean(partnership) && (creditLimit - openDebt) >= supplierPayoutVnd;
@@ -8381,20 +8453,27 @@ export async function loadAllStoreProductsD1(
               sellerQrAvailable = false;
               sellerMomoAvailable = false;
               sellerCryptoAvailable = false;
+              sellerX402Available = false;
               sellerAlipayAvailable = false;
+              sellerUqrCurrencies = [];
             }
           } else {
-            const payeeFlags = evaluateGatewayFlagsForSeller(String(sp.origin_seller_id || sp.seller_id || ''));
+            payeeSellerId = String(sp.origin_seller_id || sp.seller_id || '');
+            const payeeFlags = evaluateGatewayFlagsForSeller(payeeSellerId);
             sellerQrAvailable = payeeFlags.qrOk;
             sellerMomoAvailable = payeeFlags.momoOk;
             sellerCryptoAvailable = payeeFlags.cryptoOk;
+            sellerX402Available = payeeFlags.x402Ok;
             sellerAlipayAvailable = payeeFlags.alipayOk;
+            sellerUqrCurrencies = payeeFlags.uqrCurrencies;
           }
         } else if (!walletEnabled && !affiliateDirectEnabled) {
           sellerQrAvailable = false;
           sellerMomoAvailable = false;
           sellerCryptoAvailable = false;
+          sellerX402Available = false;
           sellerAlipayAvailable = false;
+          sellerUqrCurrencies = [];
         } else if (sellerQrAvailable || sellerMomoAvailable || sellerCryptoAvailable || sellerAlipayAvailable) {
           const qrOwnerBal = Number(ownFlags.cfg?.owner_core_balance || 0);
           const momoOwnerBal = Number(ownFlags.mCfg?.owner_core_balance || 0);
@@ -8408,6 +8487,7 @@ export async function loadAllStoreProductsD1(
           }
           if (sellerCryptoAvailable && cryptoOwnerBal < wholesaleNeeded) {
             sellerCryptoAvailable = false;
+            sellerX402Available = false;
           }
           if (sellerAlipayAvailable && alipayOwnerBal < wholesaleNeeded) {
             sellerAlipayAvailable = false;
@@ -8458,6 +8538,20 @@ export async function loadAllStoreProductsD1(
       const resolvedSellerStatus = String(sp.seller_status || '').trim().toUpperCase();
       const isOfficialStore = String(sp.seller_id || '').trim() === 'seller_universal_mall' && resolvedSellerStatus === 'ACTIVE';
       const isSellerVerified = !isOfficialStore && resolvedSellerStatus === 'ACTIVE';
+      const payeePrefs = sellerPaymentPrefsMap.get(payeeSellerId) || null;
+      const paymentResolution = resolveSellerPaymentCountry(
+        {
+          qrOk: sellerQrAvailable,
+          momoOk: sellerMomoAvailable,
+          cryptoOk: sellerCryptoAvailable && !sellerX402Available,
+          x402Ok: sellerX402Available,
+          alipayOk: sellerAlipayAvailable,
+          uqrCurrencies: sellerUqrCurrencies,
+        },
+        payeePrefs,
+        { fulfillmentMode: sp.fulfillment_mode }
+      );
+      const canonicalCategory = resolveCanonicalProductCategory(sp.industry_id || cleanSp.category, sp.product_type);
 
       return {
         ...cleanSp,
@@ -8465,6 +8559,7 @@ export async function loadAllStoreProductsD1(
         seller_verified: isSellerVerified,
         is_official: isOfficialStore,
         industry: sp.industry_id || cleanSp.category,
+        canonical_category: canonicalCategory,
         images: parsedImages,
         product_images: parsedImages,
         specifications: parsedSpecs,
@@ -8474,6 +8569,11 @@ export async function loadAllStoreProductsD1(
         seller_momo_available: sellerMomoAvailable,
         seller_crypto_available: sellerCryptoAvailable,
         seller_alipay_available: sellerAlipayAvailable,
+        payment_display_country: paymentResolution.payment_display_country,
+        payment_countries: paymentResolution.payment_countries,
+        payment_country_mode: paymentResolution.payment_country_mode,
+        payment_country_verified: paymentResolution.payment_country_verified,
+        payment_active_gateways: paymentResolution.payment_active_gateways,
         seller_banner_preset: sellerHolidayBannerPreset,
         seller_holiday_fx_enabled: _s_holiday_fx_enabled === undefined ? true : Number(_s_holiday_fx_enabled) !== 0,
         billing_mode: sp.billing_mode || 'ONE_TIME',

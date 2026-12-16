@@ -35,6 +35,10 @@ import {
   sanitizeProductSpecs,
   sanitizeProductVariants,
 } from '../../../../src/config/sellerIndustries';
+import {
+  getDigitalCategoryBySlug,
+  resolveCanonicalProductCategory,
+} from '../../../../src/config/digitalCategories';
 
 interface Env {
   DB: D1Database;
@@ -365,13 +369,32 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       parsedStockQty = numStock;
     }
 
+    const rawNextIndustryInput =
+      body.industry_id !== undefined
+        ? body.industry_id
+        : body.category !== undefined
+          ? body.category
+          : product.industry_id || 'other-digital';
+    const rawNextIndustryClean = String(rawNextIndustryInput).trim().toLowerCase();
     const nextIndustryId =
-      body.industry_id !== undefined ? String(body.industry_id).trim().toLowerCase() : product.industry_id || 'other';
-    const indOpt = getSellerIndustryById(nextIndustryId);
+      resolvedProductType === 'physical'
+        ? rawNextIndustryClean || product.industry_id || 'other'
+        : resolveCanonicalProductCategory(rawNextIndustryClean, resolvedProductType);
+    const nextDigitalMeta = getDigitalCategoryBySlug(nextIndustryId);
+    const indOpt = getSellerIndustryById(
+      nextDigitalMeta ? nextDigitalMeta.legacySellerIndustryId : nextIndustryId
+    );
     const nextCategoryName =
       body.category_name !== undefined
-        ? String(body.category_name).trim().slice(0, 80) || indOpt.labelVi
-        : product.category_name || product.game_name || indOpt.labelVi;
+        ? String(body.category_name).trim().slice(0, 80) ||
+          (resolvedProductType === 'digital' && nextDigitalMeta
+            ? nextDigitalMeta.defaultLabelEn
+            : indOpt.labelVi)
+        : product.category_name ||
+          product.game_name ||
+          (resolvedProductType === 'digital' && nextDigitalMeta
+            ? nextDigitalMeta.defaultLabelEn
+            : indOpt.labelVi);
     const nextShopCategory =
       body.shop_category !== undefined ? String(body.shop_category).trim().slice(0, 60) || null : product.shop_category;
     const nextSku = body.sku !== undefined ? String(body.sku).trim().slice(0, 64) || null : product.sku;
@@ -805,6 +828,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
             ? `Cập nhật đã bị hệ thống AI Rule Engine từ chối: ${editRuleOutcome.reasonVi || editScamMatch?.reasonVi || 'Vi phạm chính sách kiểm duyệt.'}`
             : 'Đã lưu cập nhật sản phẩm thành công!',
         status: newStatus,
+        industry_id: nextIndustryId,
+        canonical_category: nextIndustryId,
         reject_reason: nextRejectReason,
         fulfillment_mode: resolvedFulfillmentMode,
         delivery_type: nextDeliveryType || (resolvedFulfillmentMode === 'EXTERNAL_LINK' ? 'EXTERNAL' : product.delivery_type),

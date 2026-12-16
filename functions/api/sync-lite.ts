@@ -14,6 +14,7 @@ import { filterAndNormalizeNewsArticles } from '../services/news_visibility_serv
 import { projectGiveawayList } from '../services/giveaway_projection_service';
 import { readPlatformWalletEnabledStrict } from '../services/marketplace_service';
 import { isLegacyGamePortalEnabled } from '../services/legacy_gate_service';
+import { resolveCanonicalProductCategory } from '../../src/config/digitalCategories';
 
 declare const __BUILD_ID__: string | undefined;
 
@@ -417,6 +418,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           is_active: 1,
           package_type: (p.package_type && p.package_type !== 'pack') ? p.package_type : (meta.package_type || p.package_type || 'pack'),
           category: (p.category && p.category !== 'pack') ? p.category : (meta.category || p.category || meta.package_type || 'pack'),
+          canonical_category:
+            p.canonical_category ||
+            resolveCanonicalProductCategory(
+              p.industry || p.industry_id || p.category || meta.category || p.package_type,
+              p.product_type || meta.product_type || 'digital'
+            ),
           category_label: p.category_label || meta.category_label || '',
           cover_image_url: p.cover_image_url || meta.cover_image_url || meta.game_icon_url || '',
           game_icon_url: p.game_icon_url || meta.game_icon_url || meta.cover_image_url || '',
@@ -472,6 +479,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 seller_momo_available: Boolean(p.seller_momo_available),
                 seller_crypto_available: Boolean(p.seller_crypto_available),
                 seller_alipay_available: Boolean(p.seller_alipay_available),
+                payment_display_country: p.payment_display_country ?? null,
+                payment_countries: Array.isArray(p.payment_countries) ? p.payment_countries : [],
+                payment_country_mode: p.payment_country_mode ?? null,
+                payment_country_verified: Boolean(p.payment_country_verified),
+                payment_active_gateways: Array.isArray(p.payment_active_gateways) ? p.payment_active_gateways : [],
                 billing_mode: p.billing_mode || 'ONE_TIME',
                 ...(p.billing_mode && p.billing_mode !== 'ONE_TIME'
                   ? {

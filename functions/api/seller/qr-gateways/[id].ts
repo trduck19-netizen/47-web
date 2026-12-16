@@ -13,6 +13,7 @@ import {
   serializeSellerQrGatewayPublic,
   settleUniversalQrIntentAtomic,
 } from '../../../services/seller_universal_qr_service';
+import { invalidateCatalogEdgeCache } from '../../../services/cache_service';
 import { insertSecurityAuditLog, verifyStoreApiAccess } from '../../../services/store_api_service';
 
 interface Env {
@@ -141,6 +142,14 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       .run();
 
     invalidateSellerUniversalQrCache(sellerId);
+    const reqOrigin = new URL(request.url).origin;
+    await invalidateCatalogEdgeCache(
+      context as any,
+      request,
+      env as any,
+      [`${reqOrigin}/api/sync-lite`, `${reqOrigin}/api/stores/${check.seller.slug}`],
+      { forceImmediate: true }
+    ).catch(() => {});
     await insertSecurityAuditLog(env.DB, {
       actorName: check.seller.slug || sellerId,
       action: 'SELLER_QR_GATEWAY_UPDATED',
@@ -199,6 +208,14 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     await env.DB.prepare('DELETE FROM seller_qr_gateways WHERE id = ? AND seller_id = ?').bind(gwId, sellerId).run();
     invalidateSellerUniversalQrCache(sellerId);
+    const delOrigin = new URL(request.url).origin;
+    await invalidateCatalogEdgeCache(
+      context as any,
+      request,
+      env as any,
+      [`${delOrigin}/api/sync-lite`, `${delOrigin}/api/stores/${check.seller.slug}`],
+      { forceImmediate: true }
+    ).catch(() => {});
     await insertSecurityAuditLog(env.DB, {
       actorName: check.seller.slug || sellerId,
       action: 'SELLER_QR_GATEWAY_DELETED',

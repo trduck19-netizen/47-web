@@ -6,7 +6,46 @@
  * explicit `pine_lang_pref` cookie or `CF-IPCountry` without cache poisoning.
  */
 
+import { mapEurozoneCountry } from './payment_country_service';
+
 export type ActiveStorefrontLang = 'en' | 'zh' | 'th' | 'vi' | 'lo' | 'ru';
+
+export interface SafeGeoCountry {
+  country: string | null;
+  paymentCountry: string | null;
+}
+
+const STRICT_ISO2_RE = /^[A-Z]{2}$/;
+
+/**
+ * Safely extract ISO-3166-1 alpha-2 country code from Cloudflare request metadata/headers.
+ * Strict /^[A-Z]{2}$/; strips 'XX', 'T1' (Tor), and malformed values -> null.
+ * Maps Eurozone countries to 'EU' for `paymentCountry`.
+ */
+export function resolveSafeGeoCountry(request: Request): SafeGeoCountry {
+  const cfMeta = (request as Request & { cf?: { country?: unknown } }).cf;
+  const raw =
+    request.headers.get('CF-IPCountry') ||
+    (cfMeta && typeof cfMeta.country === 'string' ? cfMeta.country : '');
+  const iso = String(raw || '').trim().toUpperCase();
+  if (!STRICT_ISO2_RE.test(iso) || iso === 'XX' || iso === 'T1') {
+    return { country: null, paymentCountry: null };
+  }
+  return {
+    country: iso,
+    paymentCountry: mapEurozoneCountry(iso),
+  };
+}
+
+export function buildWcgGeoInlineScript(geo: SafeGeoCountry): string {
+  const safeCountry = geo.country && STRICT_ISO2_RE.test(geo.country) && geo.country !== 'XX' && geo.country !== 'T1'
+    ? geo.country
+    : null;
+  const safePaymentCountry = geo.paymentCountry && STRICT_ISO2_RE.test(geo.paymentCountry)
+    ? geo.paymentCountry
+    : null;
+  return `window.__WCG_GEO__=${JSON.stringify({ country: safeCountry, paymentCountry: safePaymentCountry })};`;
+}
 
 export const LANG_PREF_COOKIE_NAME = 'pine_lang_pref';
 

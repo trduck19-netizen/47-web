@@ -115,7 +115,7 @@ import {
   buildPlatformSaasEdgeAuthErrorResponse,
 } from './services/d1_billing_guard_service';
 import { enforceEdgeRateLimit } from './services/edge_rate_limit_service';
-import { resolveEdgeGeoLanguageRedirect } from './services/geo_language_service';
+import { buildWcgGeoInlineScript, resolveEdgeGeoLanguageRedirect, resolveSafeGeoCountry } from './services/geo_language_service';
 import { buildLegacyPortalGoneResponse, handleLegacyUiCutover, isLegacyGamePortalEnabled } from './services/legacy_gate_service';
 import { handleAgentProtocolRoutes } from './routes/agent_protocol_routes';
 import { handleCh5Ch7Routes } from './routes/ch5_ch7_routes';
@@ -2907,7 +2907,8 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         const cfCache = (typeof caches !== 'undefined' && !isFresh) ? (caches as any).default : null;
         const buildTag = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : 'live';
         const shellEpoch = env.DB ? await getCatalogEpoch(env.DB) : '0';
-        const cacheKey = new Request(`${url.origin}/__edge_cache_v/${buildTag}/${shellEpoch}${pathname}`, { method: 'GET' });
+        const safeGeo = resolveSafeGeoCountry(request);
+        const cacheKey = new Request(`${url.origin}/__edge_cache_v/${buildTag}/${shellEpoch}${pathname}?__geo=${safeGeo.country || 'NONE'}`, { method: 'GET' });
         const isHead = request.method === 'HEAD';
         if (cfCache) {
           try {
@@ -2921,10 +2922,9 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
                 res.headers.set('cf-cache-status', 'HIT');
                 res.headers.set('X-Edge-Cache', 'HIT');
                 res.headers.set('Server-Timing', `edge;dur=${edgeDur}, cache;desc="HIT"`);
-                if (!/^\/(vi|en|zh|lo|th|ru)(?=\/|$)/i.test(pathname)) {
-                  res.headers.set('Vary', 'CF-IPCountry, Cookie');
-                  res.headers.set('CDN-Cache-Control', 'no-store');
-                }
+                res.headers.set('Cache-Control', 'private, no-cache');
+                res.headers.set('CDN-Cache-Control', 'no-store');
+                res.headers.set('Vary', 'CF-IPCountry, Cookie');
                 return res;
               }
             }
@@ -2936,8 +2936,9 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           const edgeDur = (performance.now() - reqStart).toFixed(1);
           const bodyText = await seoRes.text();
           const baseHeaders = new Headers(seoRes.headers);
-          baseHeaders.set('Cache-Control', 'public, max-age=0, must-revalidate');
+          baseHeaders.set('Cache-Control', 'private, no-cache');
           baseHeaders.set('CDN-Cache-Control', 'no-store');
+          baseHeaders.set('Vary', 'CF-IPCountry, Cookie');
           baseHeaders.set('X-Catalog-Epoch', shellEpoch);
           baseHeaders.set('X-Build-Id', buildTag);
           baseHeaders.delete('Pragma');
@@ -3356,7 +3357,8 @@ async function renderSeoHtml(
     }
   }
 
-  const inlineBrandScript = `<script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand)};window.__WCG_FEATURES__=${JSON.stringify({ platformWalletEnabled: Boolean(platformWalletEnabled) })};</script>`;
+  const safeGeo = resolveSafeGeoCountry(request);
+  const inlineBrandScript = `<script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand)};window.__WCG_FEATURES__=${JSON.stringify({ platformWalletEnabled: Boolean(platformWalletEnabled) })};${buildWcgGeoInlineScript(safeGeo)}</script>`;
   if (html.includes('</head>')) {
     html = html.replace('</head>', `    ${inlineBrandScript}\n  </head>`);
   }
@@ -3483,14 +3485,12 @@ async function renderSeoHtml(
     'Content-Type': 'text/html; charset=utf-8',
     // BCP-47 Content-Language khớp JSON-LD inLanguage (vi-VN, en-US, zh-CN, lo-LA, th-TH, ru-RU)
     'Content-Language': targetBcp47,
-    'Cache-Control': 'public, max-age=0, must-revalidate',
+    'Cache-Control': 'private, no-cache',
     'CDN-Cache-Control': 'no-store',
+    'Vary': 'CF-IPCountry, Cookie',
     'X-Catalog-Epoch': brandEpoch,
     'X-Content-Type-Options': 'nosniff',
   };
-  if (!langPrefixMatch) {
-    ssrHeaders['Vary'] = 'CF-IPCountry, Cookie';
-  }
 
   return new Response(html, {
     status: 200,
