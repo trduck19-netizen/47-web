@@ -4,7 +4,7 @@
 
 🛡️ 0. Scanning UI code for hardcoded Vietnamese strings (i18n Guard)...
 🛡️  [I18N GUARD SCANNER] Khởi chạy máy kiểm tự động đa ngôn ngữ toàn sàn (IN_SCOPE + src/**/*.{tsx,jsx} ratchet)...
-   Timestamp: 2026-12-16T10:19:09.458Z
+   Timestamp: 2026-12-16T10:41:36.502Z
    [LOCALE_KEY_PARITY] vi=6729 en=6729 matched=6729/6729 missingInEn=0 missingInVi=0
    [PHẠM VI ĐA NGÔN NGỮ CHUẨN] IN_SCOPE_UI_FILES: 187/187 tệp (vi phạm=0)
    [RATCHET TOÀN SÀN src/**/*.{tsx,jsx}] Đã quét 209 tệp | Tệp còn nợ: 0 | Tổng vi phạm: 0 / Trần baseline: 0 | Hồi quy: 0
@@ -257,9 +257,9 @@ dist/assets/UniversalMallView-Ccq6fPmQ.js              571.55 kB │ gzip: 119.8
 dist/assets/games-catalog-fallback-DcEoXQue.js         790.41 kB │ gzip: 123.00 kB
 dist/assets/seed-news-fallback-CyezkEkv.js             884.33 kB │ gzip: 185.96 kB
 dist/assets/CrawlerModule-mQ3HCIDo.js                  968.80 kB │ gzip: 171.77 kB
-✓ built in 11.49s
+✓ built in 11.83s
 ⚡ 2. Compiling Cloudflare Pages Edge Worker bundle...
-   🏷️ Injected Build ID: 31c5faf0 (2026-12-16T10:19:06.719Z)
+   🏷️ Injected Build ID: 8c2b88de (2026-12-16T10:41:33.725Z)
 📄 3. Ensuring _routes.json in dist/ ...
    _routes.json copied to dist/_routes.json
 🛡️ 4. Running Post-build Chunk & Worker Budget Check (Lean Guard)...
@@ -280,11 +280,11 @@ dist/assets/CrawlerModule-mQ3HCIDo.js                  968.80 kB │ gzip: 171.7
       - lo: lo-ByK78Bo8.js | 636178 B | 621.27 KiB | sha256=a1be901f486744f3a90748bec5101386b5e168be2549b1da2a8da7f29436069d
       - th: th-CaTs5ft3.js | 664055 B | 648.49 KiB | sha256=64e63c1388477acce74e29f63a1cdb106c9f2d3a550bf9686633045a547fc071
       - ru: ru-BYsWPjTN.js | 548165 B | 535.32 KiB | sha256=0901cf8c1b94bf7ce6959428f7b49346aff1137788b198d98c2cd7d2849ac1a0
-   ⚡ Edge Worker Bundle (dist/_worker.js): 7.18 MiB (7532847 B | delta=+14.63 KB)
-   ✅ [Check 7 PASS] Edge Worker Bundle (7.18 MiB) đạt chuẩn tinh gọn tối ưu (cảnh báo > 8.20 MiB, trần 10.00 MB).
+   ⚡ Edge Worker Bundle (dist/_worker.js): 7.19 MiB (7536172 B | delta=+3.25 KB)
+   ✅ [Check 7 PASS] Edge Worker Bundle (7.19 MiB) đạt chuẩn tinh gọn tối ưu (cảnh báo > 8.20 MiB, trần 10.00 MB).
    📦 Tổng dung lượng thư mục phân phối dist/: 78.25 MB
    ✅ [Check 8 PASS] Thư mục dist/ (78.25 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
-CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-CP5oLUWm.js","adminAppBytes":241987,"adminAppKiB":236.32,"adminAppMarginBytes":372413,"adminAppMarginKiB":363.68,"adminAppSha256":"342d80ddf04b774fcbca68ca8b3fe755a829b321de43a2d1d1ba58a6b9a488f4","workerBytes":7532847,"workerMiB":7.18,"workerSha256":"f93d6317627eed6feed1541d7cf49b0e80a8518b75b4d78cefbf048fda0e0311","distFileCount":2652,"distBytes":82049291,"distMiB":78.25,"trackedChunks":{"index":{"name":"index-Cbx--N5h.js","bytes":189155,"kib":184.72,"sha256":"5d84ef32b73eea73e89f1a536ff59c6f30a0c0ef12830c61072e80aad698310f"},"AdminApp":{"name":"AdminApp-CP5oLUWm.js","bytes":241987,"kib":236.32,"sha256":"342d80ddf04b774fcbca68ca8b3fe755a829b321de43a2d1d1ba58a6b9a488f4"},"locale-vi":{"name":"locale-vi-vlTSL5gr.js","bytes":385073,"kib":376.05,"sha256":"8ba37a94af5a27c85373218219da79549cce08bcc7cfef17d94ad9cbfb980cc5"},"locale-en":{"name":"locale-en-CiZZ5BW8.js","bytes":322615,"kib":315.05,"sha256":"4becd9eedc8ee4cf566153812b1d9d41bba0a3dbb2dd2006006ef47a22c9739b"},"zh":{"name":"zh-Dxuhb_MI.js","bytes":318963,"kib":311.49,"sha256":"a74faf3acdfcfedb70457c589699af6dc53d621566da553cb2de06cec48a42d9"},"lo":{"name":"lo-ByK78Bo8.js","bytes":636178,"kib":621.27,"sha256":"a1be901f486744f3a90748bec5101386b5e168be2549b1da2a8da7f29436069d"},"th":{"name":"th-CaTs5ft3.js","bytes":664055,"kib":648.49,"sha256":"64e63c1388477acce74e29f63a1cdb106c9f2d3a550bf9686633045a547fc071"},"ru":{"name":"ru-BYsWPjTN.js","bytes":548165,"kib":535.32,"sha256":"0901cf8c1b94bf7ce6959428f7b49346aff1137788b198d98c2cd7d2849ac1a0"}}}
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-CP5oLUWm.js","adminAppBytes":241987,"adminAppKiB":236.32,"adminAppMarginBytes":372413,"adminAppMarginKiB":363.68,"adminAppSha256":"342d80ddf04b774fcbca68ca8b3fe755a829b321de43a2d1d1ba58a6b9a488f4","workerBytes":7536172,"workerMiB":7.19,"workerSha256":"5347cebbbcba5f3101e0ff7b9fa14f2879363821ece05c0172b1934e3beea208","distFileCount":2652,"distBytes":82052616,"distMiB":78.25,"trackedChunks":{"index":{"name":"index-Cbx--N5h.js","bytes":189155,"kib":184.72,"sha256":"5d84ef32b73eea73e89f1a536ff59c6f30a0c0ef12830c61072e80aad698310f"},"AdminApp":{"name":"AdminApp-CP5oLUWm.js","bytes":241987,"kib":236.32,"sha256":"342d80ddf04b774fcbca68ca8b3fe755a829b321de43a2d1d1ba58a6b9a488f4"},"locale-vi":{"name":"locale-vi-vlTSL5gr.js","bytes":385073,"kib":376.05,"sha256":"8ba37a94af5a27c85373218219da79549cce08bcc7cfef17d94ad9cbfb980cc5"},"locale-en":{"name":"locale-en-CiZZ5BW8.js","bytes":322615,"kib":315.05,"sha256":"4becd9eedc8ee4cf566153812b1d9d41bba0a3dbb2dd2006006ef47a22c9739b"},"zh":{"name":"zh-Dxuhb_MI.js","bytes":318963,"kib":311.49,"sha256":"a74faf3acdfcfedb70457c589699af6dc53d621566da553cb2de06cec48a42d9"},"lo":{"name":"lo-ByK78Bo8.js","bytes":636178,"kib":621.27,"sha256":"a1be901f486744f3a90748bec5101386b5e168be2549b1da2a8da7f29436069d"},"th":{"name":"th-CaTs5ft3.js","bytes":664055,"kib":648.49,"sha256":"64e63c1388477acce74e29f63a1cdb106c9f2d3a550bf9686633045a547fc071"},"ru":{"name":"ru-BYsWPjTN.js","bytes":548165,"kib":535.32,"sha256":"0901cf8c1b94bf7ce6959428f7b49346aff1137788b198d98c2cd7d2849ac1a0"}}}
 
 --------------------------------------------------------------------------------
 📊 BÁO CÁO KẾT QUẢ KIỂM TRA LEAN GUARD:
@@ -301,7 +301,7 @@ CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppC
 
   dist\_worker.js  7.2mb
 
-Done in 1769ms
+Done in 1746ms
 
 ---
-VERIFIED_SHA=31c5faf0 DIRTY_FILES=0 PUBLIC_ENV_KEYS=VITE_TURNSTILE_SITE_KEY BUILD_TIME=2026-12-16T10:19:06.719Z BUILD_EXIT=0
+VERIFIED_SHA=8c2b88de DIRTY_FILES=0 PUBLIC_ENV_KEYS=VITE_TURNSTILE_SITE_KEY BUILD_TIME=2026-12-16T10:41:33.725Z BUILD_EXIT=0

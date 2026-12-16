@@ -536,13 +536,13 @@ SUMMARY: 32/32 checks passed.
 
 ▶ [17/109] test:auth-admin-reset (node --import tsx --test scripts/tests/test_admin_reset_password.ts)
 ▶ admin password reset and storefront login with shared configuration
-  ✔ requires admin authorization, a non-empty string password and configured pepper (21.0236ms)
-  ✔ reports no successful write for an absent member (0.4667ms)
-  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (16.1532ms)
-  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (17.231ms)
-  ✔ only authorized operators see no-store deployment fingerprints (8.5912ms)
-  ✔ new member bootstrap still accepts its configured initial credentials (34.8978ms)
-✔ admin password reset and storefront login with shared configuration (120.8653ms)
+  ✔ requires admin authorization, a non-empty string password and configured pepper (21.0704ms)
+  ✔ reports no successful write for an absent member (0.8796ms)
+  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (16.2471ms)
+  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (16.5414ms)
+  ✔ only authorized operators see no-store deployment fingerprints (8.0069ms)
+  ✔ new member bootstrap still accepts its configured initial credentials (28.6216ms)
+✔ admin password reset and storefront login with shared configuration (112.505ms)
 ℹ tests 7
 ℹ suites 0
 ℹ pass 7
@@ -550,7 +550,7 @@ SUMMARY: 32/32 checks passed.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 662.3932
+ℹ duration_ms 657.2775
 
 ▶ [18/109] test:scam-risk (node --import tsx scripts/tests/test_scam_risk_dot1.ts)
 ✅ [PASS 1] 1. Migration 0070 schema + PEPPER_SALT fail-closed + non-blocking skip
@@ -1917,8 +1917,9 @@ ALL CHẶNG 2 UCP + LLMS + MARKDOWN + MCP + TRUST GATE + SANDBOX TESTS PASSED
 ✅ Check 7 PASS: 15-minute hold expiry returns seller_codes to IN_STOCK & wipes token
 ✅ Check 8 PASS: RBAC, Auth-first, 409 Bot Hijack, Pro Gate, 6-lang locale & repo invariants
 ✅ Check 9 PASS: Lazy UI wiring, Rule 8 scope, #/discord-bot alias, 6-lang packs & 0 Dingbats
+✅ Check 10 PASS: P0-HOTFIX (/my-order unpaid guard, 15m DM fallback hold split, boundSellerId isolation, actions.ts admin_locked + decrypt catch)
 
-🎉 SUITE #106 (DUAL-MODE DISCORD SALES BOT) ALL 9/9 CHECKS PASSED!
+🎉 SUITE #106 (DUAL-MODE DISCORD SALES BOT) ALL 10/10 CHECKS PASSED!
 
 ▶ [105/109] test:p0-api-key-device-limit (node --import tsx scripts/tests/test_p0_api_key_device_limit_and_mcp.ts)
 PASS [1] 1. Migration 0107 schema exists in prod snapshot (seller_api_keys.max_devices + seller_api_key_devices + 2 indexes)
@@ -1958,7 +1959,7 @@ PASS [9] (i) LEGACY_CATEGORY_ALIAS_MAP maps all legacy categories to 10 canonica
 ALL 9 TESTS PASSED — Suite #109 (10 Digital Categories + Payment Country Flags)
 
 ▶ [108/109] test:e2e-wrangler-messages (node scripts/tests/e2e_wrangler_messages.mjs)
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-16T10:23:27.075Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-16T10:45:55.856Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -1983,7 +1984,7 @@ PASS | admin_replies_to_buyer_support
 Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 
 ▶ [109/109] test:e2e-wrangler-trust (node scripts/tests/e2e_wrangler_trust_visual.mjs)
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-16T10:23:52.062Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-16T10:46:20.886Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -2004,7 +2005,7 @@ PASS | holiday_theme_activates_after_seller_opt_in
 PASS | admin_global_off_hides_holiday_preserving_seller_brand_and_opt_in
 PASS | admin_scheduled_window_re_enables_seller_holiday_automatically
 SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
-SMART_TEST_SUMMARY mode=all suites=109/109 totalPlan=109 failed=0 elapsedMs=252592 SMART_TEST_EXIT=0
+SMART_TEST_SUMMARY mode=all suites=109/109 totalPlan=109 failed=0 elapsedMs=252542 SMART_TEST_EXIT=0
 [SellerProducts risk screening unavailable] MISSING_CONFIGURATION
 [SellerProducts risk screening unavailable] LOOKUP_FAILED
 [Heal order error] table orders has no column named product_id
@@ -2171,7 +2172,7 @@ SMART_TEST_SUMMARY mode=all suites=109/109 totalPlan=109 failed=0 elapsedMs=2525
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:638:19)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:605:3)
-[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797416455648
+[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797417803803
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8088:10)
@@ -2342,7 +2343,7 @@ SMART_TEST_SUMMARY mode=all suites=109/109 totalPlan=109 failed=0 elapsedMs=2525
   errcode: 1,
   errstr: 'SQL logic error'
 }
-[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797416465737_992612c9d585e4b7 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
+[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797417813837_1fb8b092d638fe28 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_03 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
 [DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwr_m4_03 WATCH_NOTIFY_BATCH_AND_VERIFY_READ_FAILED SQLITE_BUSY: raw_internal_stack_should_not_leak_write
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_01 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
@@ -2422,5 +2423,5 @@ Error initializing AdminDataService: ReferenceError: localStorage is not defined
 [ai-key alert email skipped/failed] Chưa cấu hình API Key gửi email (RESEND_API_KEY / BREVO_API_KEY / SENDGRID_API_KEY).
 
 ---
-VERIFIED_SHA=31c5faf0 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-16T10:20:13.091Z FINISHED_AT=2026-12-16T10:24:25.841Z
+VERIFIED_SHA=8c2b88de DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-16T10:42:41.240Z FINISHED_AT=2026-12-16T10:46:53.971Z
 FULL_SUITE_EXIT=0
