@@ -1793,5 +1793,33 @@
     "actionOkTitle": "Действие выполнено",
     "actionErrTitle": "Ошибка действия",
     "connectionError": "Ошибка сети. Повторите попытку."
+  },
+  "adminUniversalQr": {
+    "tabLabel": "Universal QR и FX (21 валюта)",
+    "title": "Управление шлюзами Universal QR и курсами FX (21 валюта)",
+    "subtitle": "Мониторинг международных QR-шлюзов магазинов, экстренная блокировка (с мгновенным сбросом RAM-кэша) и настройка BigInt-курсов FX.",
+    "refreshBtn": "Обновить",
+    "fxSectionTitle": "Справочник курсов FX (VND за 1 единицу)",
+    "fxSpreadLabel": "Спред FX (%)",
+    "saveFxBtn": "Сохранить курсы FX",
+    "savingFxBtn": "Сохранение...",
+    "fxSavedMsg": "Курсы 21 валюты сохранены, RAM-кэш очищен!",
+    "gatewaysTableTitle": "QR-шлюзы магазинов ({count})",
+    "emptyGateways": "Пока ни один магазин не настроил Universal QR.",
+    "colShop": "Магазин",
+    "colProvider": "Провайдер / Пресет",
+    "colCurrency": "Валюта и режим",
+    "colStatus": "Статус",
+    "colActions": "Действия",
+    "statusActive": "Активен",
+    "statusOff": "Выключен магазином",
+    "statusLocked": "Заблокирован админом",
+    "lockBtn": "Заблокировать",
+    "unlockBtn": "Разблокировать",
+    "lockModalTitle": "Экстренная блокировка Universal QR",
+    "lockReasonPlaceholder": "Укажите причину блокировки (действует мгновенно, сбрасывает RAM-кэш)...",
+    "cancelBtn": "Отмена",
+    "confirmLockBtn": "Подтвердить блокировку",
+    "actionOk": "Статус блокировки Universal QR обновлён."
   }
 }

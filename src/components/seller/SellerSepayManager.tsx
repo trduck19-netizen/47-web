@@ -29,6 +29,9 @@ const SellerCryptoPanel = React.lazy(() =>
 const SellerAlipayPanel = React.lazy(() =>
   import('./SellerAlipayPanel').then((m) => ({ default: m.SellerAlipayPanel }))
 );
+const SellerUniversalQrPanel = React.lazy(() =>
+  import('./SellerUniversalQrPanel').then((m) => ({ default: m.SellerUniversalQrPanel }))
+);
 
 interface SellerSepayManagerProps {
   getHeaders: () => Record<string, string>;
@@ -62,16 +65,16 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
   const getHeadersRef = useRef(getHeaders);
   getHeadersRef.current = getHeaders;
 
-  const [activeGateway, setActiveGateway] = useState<'sepay' | 'momo' | 'crypto' | 'alipay'>(() => {
+  const [activeGateway, setActiveGateway] = useState<'sepay' | 'momo' | 'crypto' | 'alipay' | 'universal_qr'>(() => {
     try {
       const saved = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('wcg_seller_gw_tab') : '';
-      if (saved === 'momo' || saved === 'crypto' || saved === 'alipay') return saved;
+      if (saved === 'momo' || saved === 'crypto' || saved === 'alipay' || saved === 'universal_qr') return saved;
       return 'sepay';
     } catch {
       return 'sepay';
     }
   });
-  const selectGatewayTab = (gw: 'sepay' | 'momo' | 'crypto' | 'alipay') => {
+  const selectGatewayTab = (gw: 'sepay' | 'momo' | 'crypto' | 'alipay' | 'universal_qr') => {
     setActiveGateway(gw);
     try {
       sessionStorage.setItem('wcg_seller_gw_tab', gw);
@@ -400,13 +403,15 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
     ['UNDERPAID', 'EXPIRED_PAYMENT', 'DUPLICATE_PAYMENT', 'UNMATCHED', 'PENDING_MANUAL_CODE'].includes(status);
 
   const gatewayTabsBar = (
-    <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-card border border-border">
+    <div role="tablist" className="flex items-center gap-2 overflow-x-auto p-1.5 rounded-2xl bg-slate-100 dark:bg-card border border-border">
       <button
         type="button"
+        role="tab"
+        aria-selected={activeGateway === 'sepay'}
         onClick={() => selectGatewayTab('sepay')}
-        className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+        className={`flex-none px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
           activeGateway === 'sepay'
-            ? 'bg-emerald-600 text-white shadow-sm'
+            ? 'bg-emerald-600 text-white shadow-sm border-b-2 border-white'
             : 'bg-white/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700'
         }`}
       >
@@ -415,10 +420,12 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
       </button>
       <button
         type="button"
+        role="tab"
+        aria-selected={activeGateway === 'momo'}
         onClick={() => selectGatewayTab('momo')}
-        className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+        className={`flex-none px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
           activeGateway === 'momo'
-            ? 'bg-fuchsia-600 text-white shadow-sm'
+            ? 'bg-fuchsia-600 text-white shadow-sm border-b-2 border-white'
             : 'bg-white/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700'
         }`}
       >
@@ -427,10 +434,12 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
       </button>
       <button
         type="button"
+        role="tab"
+        aria-selected={activeGateway === 'crypto'}
         onClick={() => selectGatewayTab('crypto')}
-        className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+        className={`flex-none px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
           activeGateway === 'crypto'
-            ? 'bg-amber-600 text-white shadow-sm'
+            ? 'bg-amber-600 text-white shadow-sm border-b-2 border-white'
             : 'bg-white/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700'
         }`}
       >
@@ -439,15 +448,31 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
       </button>
       <button
         type="button"
+        role="tab"
+        aria-selected={activeGateway === 'alipay'}
         onClick={() => selectGatewayTab('alipay')}
-        className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+        className={`flex-none px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
           activeGateway === 'alipay'
-            ? 'bg-sky-600 text-white shadow-sm'
+            ? 'bg-sky-600 text-white shadow-sm border-b-2 border-white'
             : 'bg-white/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700'
         }`}
       >
         <Globe className="w-3.5 h-3.5" />
         <span>{t('sellerAlipay.tabLabel')}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeGateway === 'universal_qr'}
+        onClick={() => selectGatewayTab('universal_qr')}
+        className={`flex-none px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+          activeGateway === 'universal_qr'
+            ? 'bg-indigo-600 text-white shadow-sm border-b-2 border-white'
+            : 'bg-white/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700'
+        }`}
+      >
+        <QrCode className="w-3.5 h-3.5" />
+        <span>{t('sellerUniversalQr.tabLabel')}</span>
       </button>
     </div>
   );
@@ -490,6 +515,23 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
           }
         >
           <SellerAlipayPanel getHeaders={getHeaders} onRefreshSeller={onRefreshSeller} />
+        </Suspense>
+      </div>
+    );
+  }
+
+  if (activeGateway === 'universal_qr') {
+    return (
+      <div className="space-y-5">
+        {gatewayTabsBar}
+        <Suspense
+          fallback={
+            <div className="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+              {t('sellerUniversalQr.loading')}
+            </div>
+          }
+        >
+          <SellerUniversalQrPanel getHeaders={getHeaders} onRefreshSeller={onRefreshSeller} />
         </Suspense>
       </div>
     );

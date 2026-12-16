@@ -41,6 +41,7 @@ import { dispatchOpenChatIntent } from '../hooks/useAdaptiveMessaging';
 import { addressService, type UserAddress } from '../services/addressService';
 import confetti from 'canvas-confetti';
 import QRCode from 'qrcode';
+import { UniversalQrPaymentBox, type UniversalQrSessionData } from './checkout/UniversalQrPaymentBox';
 import { CyberLoader } from './CyberLoader';
 import type { StoreProduct, OrderRecord, UserProfile } from '../types/game';
 import { dataService } from '../services/dataService';
@@ -147,9 +148,13 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
 
   const [sepayConfig] = useState(() => dataService.getSePayConfig());
   const minQrAmount = Number(sepayConfig?.minQrAmount || 2000);
-  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'vietqr' | 'momo' | 'crypto' | 'alipay'>(() =>
+  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'vietqr' | 'momo' | 'crypto' | 'alipay' | 'universal_qr'>(() =>
     platformWalletEnabled ? 'wallet' : 'vietqr'
   );
+  const [storeUniversalQrGateways, setStoreUniversalQrGateways] = useState<any[]>([]);
+  const [selectedUniversalQrGatewayId, setSelectedUniversalQrGatewayId] = useState<string>('');
+  const [universalQrSession, setUniversalQrSession] = useState<UniversalQrSessionData | null>(null);
+  const [creatingUniversalQr, setCreatingUniversalQr] = useState<boolean>(false);
   const [momoFallbackEnabled, setMomoFallbackEnabled] = useState<boolean>(false);
   const [cryptoFallbackEnabled, setCryptoFallbackEnabled] = useState<boolean>(false);
   const [alipayFallbackEnabled, setAlipayFallbackEnabled] = useState<boolean>(false);
@@ -930,6 +935,14 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
         if (Boolean(d.store.alipay_available || d.store.available_gateways?.alipay)) {
           setAlipayFallbackEnabled(true);
         }
+        if (Array.isArray(d.store.universal_qr_gateways) && d.store.universal_qr_gateways.length > 0) {
+          setStoreUniversalQrGateways(d.store.universal_qr_gateways);
+          setSelectedUniversalQrGatewayId((prev) =>
+            d.store.universal_qr_gateways.some((g: any) => g.id === prev)
+              ? prev
+              : String(d.store.universal_qr_gateways[0].id || '')
+          );
+        }
         if (d.store.fx_rates) {
           setStoreFxRates({
             vnd_per_usd: Number(d.store.fx_rates.vnd_per_usd || 25500),
@@ -1226,6 +1239,86 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
         }
       } catch {}
     }, 2500);
+  };
+
+  const handleCreateUniversalQrOrder = async () => {
+    if (!user) {
+      if (onOpenAuth) onOpenAuth();
+      onShowToast(t('checkoutModal.toastLoginRequiredTitle'), t('checkoutModal.toastLoginRequiredDesc'), 'info');
+      return;
+    }
+    if (maxStock <= 0) {
+      onShowToast(t('checkoutModal.toastOutOfStockTitle'), t('checkoutModal.toastOutOfStockDesc'), 'error');
+      return;
+    }
+    if (selectedPlatformVoucher?.code) {
+      setDirectGatewayErrorMsg(t('sellerAlipay.platformVoucherBlocked'));
+      return;
+    }
+    if (isRiskChecking || isRiskBlocked || isRiskHighUnacked) return;
+    setCreatingUniversalQr(true);
+    setDirectGatewayErrorMsg('');
+    try {
+      const token = user.session_token || localStorage.getItem('pine_auth_token') || '';
+      const activeKey = idempotencyKey || generateSecureIdempotencyKey();
+      if (!idempotencyKey) setIdempotencyKey(activeKey);
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        'Idempotency-Key': activeKey,
+      };
+      const orderRes = await fetch('/api/seller-orders/multi', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          items: [
+            {
+              product_id: effectiveTargetId,
+              quantity: safeQty,
+              variant_id: selectedPackage?.id,
+              variant_name: selectedPackage?.name,
+            },
+          ],
+          voucher_code: selectedShopVoucher?.code || undefined,
+          payment_preference: 'UNIVERSAL_QR',
+          sponsored_attributions: getActiveSponsoredAttributions(),
+          acknowledge_high_risk: riskAckChecked,
+          risk_acknowledged_seller_ids: riskAckChecked && sellerIdForLookup ? [sellerIdForLookup] : [],
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const orderData: any = await orderRes.json().catch(() => ({}));
+      if (!orderRes.ok || !orderData.success || !orderData?.parent_order?.id) {
+        setDirectGatewayErrorMsg(orderData.error || t('universalQrCheckout.connectionError'));
+        return;
+      }
+      const primaryGroup = Array.isArray(orderData?.shop_groups) ? orderData.shop_groups[0] : null;
+      const targetSellerId = String(primaryGroup?.payee_seller_id || primaryGroup?.seller_id || sellerIdForLookup || '').trim();
+      const initRes = await fetch(
+        `/api/seller-orders/multi/${encodeURIComponent(orderData.parent_order.id)}/gateway-init`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            gateway: 'UNIVERSAL_QR',
+            seller_id: targetSellerId,
+            gateway_id: selectedUniversalQrGatewayId || undefined,
+          }),
+          signal: AbortSignal.timeout(15000),
+        }
+      );
+      const initData: any = await initRes.json().catch(() => ({}));
+      if (!initRes.ok || !initData.success || !initData.intent_id) {
+        setDirectGatewayErrorMsg(initData.error || t('universalQrCheckout.connectionError'));
+        return;
+      }
+      setUniversalQrSession(initData as UniversalQrSessionData);
+      setQrStatus('waiting');
+    } catch {
+      setDirectGatewayErrorMsg(t('universalQrCheckout.connectionError'));
+    } finally {
+      setCreatingUniversalQr(false);
+    }
   };
 
   const handleCreateDirectGatewayOrder = async (gateway: 'CRYPTO' | 'ALIPAY') => {
@@ -3301,6 +3394,25 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                         <span className="truncate">{t('sellerAlipay.checkoutLabel')} ({estAlipayCnyText})</span>
                       </button>
                     )}
+                    {storeUniversalQrGateways.length > 0 && (
+                      <button
+                        type="button"
+                        aria-pressed={paymentMethod === 'universal_qr'}
+                        onClick={() => {
+                          setDirectGatewaySession(null);
+                          setDirectGatewayErrorMsg('');
+                          setPaymentMethod('universal_qr');
+                        }}
+                        className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 font-bold text-xs transition-all cursor-pointer ${
+                          paymentMethod === 'universal_qr'
+                            ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm font-black'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        <QrCode className={`w-4 h-4 shrink-0 ${paymentMethod === 'universal_qr' ? 'text-white' : 'text-indigo-600 dark:text-indigo-400'}`} />
+                        <span className="truncate">{t('universalQrCheckout.methodLabel')}</span>
+                      </button>
+                    )}
                   </div>
                   {sellerMomoEligible && isMomoBelowMin && (
                     <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium px-1">
@@ -3778,6 +3890,56 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                       <span>{isPhysical ? t('shopeePhysical.nationwideShip') : t('checkoutModal.instantDelivery')}</span>
                     </div>
                   </div>
+                </div>
+              ) : paymentMethod === 'universal_qr' ? (
+                <div className="space-y-3.5">
+                  {storeUniversalQrGateways.length > 1 && !universalQrSession && (
+                    <div className="p-3 rounded-xl bg-card border border-border space-y-1.5 text-xs">
+                      <label className="block font-bold text-foreground">
+                        {t('universalQrCheckout.chooseGatewayLabel')}
+                      </label>
+                      <select
+                        value={selectedUniversalQrGatewayId}
+                        onChange={(e) => setSelectedUniversalQrGatewayId(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-border bg-background text-xs font-semibold"
+                      >
+                        {storeUniversalQrGateways.map((g: any) => (
+                          <option key={g.id} value={g.id}>
+                            {g.display_label} ({g.settlement_currency})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  {directGatewayErrorMsg && (
+                    <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-[11px] text-rose-700 dark:text-rose-300 font-semibold">
+                      {directGatewayErrorMsg}
+                    </div>
+                  )}
+                  {universalQrSession ? (
+                    <UniversalQrPaymentBox
+                      session={universalQrSession}
+                      getHeaders={() => ({
+                        Authorization: `Bearer ${user?.session_token || localStorage.getItem('pine_auth_token') || ''}`,
+                      })}
+                      onPaid={() => {
+                        setQrStatus('paid');
+                        onShowToast(t('common.success'), t('universalQrCheckout.proofPaidSuccess'), 'success');
+                      }}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleCreateUniversalQrOrder}
+                      disabled={creatingUniversalQr || maxStock <= 0 || isRiskGateClosed}
+                      className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-black text-sm shadow-lg flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                    >
+                      <QrCode className="w-4 h-4" />
+                      <span>
+                        {creatingUniversalQr ? t('universalQrCheckout.creatingBtn') : t('universalQrCheckout.payBtn')}
+                      </span>
+                    </button>
+                  )}
                 </div>
               ) : (paymentMethod === 'crypto' || paymentMethod === 'alipay') ? (
                 <div className="space-y-3.5">

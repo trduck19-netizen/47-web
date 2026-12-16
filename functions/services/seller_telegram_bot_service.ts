@@ -2567,15 +2567,21 @@ export async function processSellerTelegramUpdate(params: {
     const rows: any[][] = [];
 
     if (prod.channel_mode === 'BOT_CHAT_DIRECT') {
-      const [mConfig, sepayCfg, momoCfg] = await Promise.all([
+      const [mConfig, sepayCfg, momoCfg, uqrCountRow] = await Promise.all([
         getMarketplaceConfig(db),
         db.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1').bind(seller.id).first<SellerSepayConfigRow>(),
         db.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1').bind(seller.id).first<SellerMomoConfigRow>(),
+        db
+          .prepare('SELECT COUNT(*) AS cnt FROM seller_qr_gateways WHERE seller_id = ? AND is_enabled = 1 AND admin_locked = 0')
+          .bind(seller.id)
+          .first<{ cnt: number }>()
+          .catch(() => ({ cnt: 0 })),
       ]);
       const sepayOk = evaluateSellerQrEligibility({ sepayConfig: sepayCfg, marketplaceConfig: mConfig }).eligible;
       const momoOk =
         prod.price_core >= 1000 &&
         evaluateSellerMomoEligibility({ momoConfig: momoCfg, marketplaceConfig: mConfig }).eligible;
+      const uqrOk = Number(uqrCountRow?.cnt || 0) > 0;
 
       if (prod.real_stock > 0 && !prod.is_affiliate) {
         if (sepayOk) {
@@ -2591,6 +2597,14 @@ export async function processSellerTelegramUpdate(params: {
             {
               text: lang === 'en' ? `💜 Buy via MoMo (${formatVnd(prod.price_core)})` : `💜 Mua ngay bằng MoMo (${formatVnd(prod.price_core)})`,
               callback_data: `b:momo:${prod.id}`,
+            },
+          ]);
+        }
+        if (uqrOk) {
+          rows.push([
+            {
+              text: lang === 'en' ? `🌐 Pay via Universal QR (${formatVnd(prod.price_core)})` : `🌐 Thanh toán Universal QR Quốc Tế (${formatVnd(prod.price_core)})`,
+              web_app: { url: miniAppProdUrl },
             },
           ]);
         }

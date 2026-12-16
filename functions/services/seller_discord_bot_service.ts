@@ -899,13 +899,19 @@ export async function getSellerActiveDiscordGateways(
   momoCfg: SellerMomoConfigRow | null;
   cryptoCfg: SellerCryptoConfigRow | null;
   alipayCfg: SellerAlipayConfigRow | null;
+  hasUniversalQr: boolean;
 }> {
-  const [marketplaceConfig, sepayCfg, momoCfg, cryptoCfg, alipayCfg] = await Promise.all([
+  const [marketplaceConfig, sepayCfg, momoCfg, cryptoCfg, alipayCfg, uqrCountRow] = await Promise.all([
     getMarketplaceConfig(db),
     db.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1').bind(sellerId).first<SellerSepayConfigRow>().catch(() => null),
     db.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1').bind(sellerId).first<SellerMomoConfigRow>().catch(() => null),
     db.prepare('SELECT * FROM seller_crypto_config WHERE seller_id = ? LIMIT 1').bind(sellerId).first<SellerCryptoConfigRow>().catch(() => null),
     db.prepare('SELECT * FROM seller_alipay_config WHERE seller_id = ? LIMIT 1').bind(sellerId).first<SellerAlipayConfigRow>().catch(() => null),
+    db
+      .prepare('SELECT COUNT(*) AS cnt FROM seller_qr_gateways WHERE seller_id = ? AND is_enabled = 1 AND admin_locked = 0')
+      .bind(sellerId)
+      .first<{ cnt: number }>()
+      .catch(() => ({ cnt: 0 })),
   ]);
 
   const gateways: DiscordGatewayChoice[] = [];
@@ -925,7 +931,7 @@ export async function getSellerActiveDiscordGateways(
   if (evaluateSellerAlipayEligibility({ alipayConfig: alipayCfg, marketplaceConfig }).eligible) {
     gateways.push('ALIPAY');
   }
-  return { gateways, sepayCfg, momoCfg, cryptoCfg, alipayCfg };
+  return { gateways, sepayCfg, momoCfg, cryptoCfg, alipayCfg, hasUniversalQr: Number(uqrCountRow?.cnt || 0) > 0 };
 }
 
 function countVariantsJson(raw: unknown): number {

@@ -52,6 +52,7 @@ import type { UserProfile } from '../../types/game';
 import { useLanguage } from '../../context/LanguageContext';
 import { PHYSICAL_DEFAULT_IMAGE_URL, sanitizeImageUrl } from '../../utils/safeImageUrl';
 import QRCode from 'qrcode';
+import { UniversalQrPaymentBox, type UniversalQrSessionData } from '../checkout/UniversalQrPaymentBox';
 import { ShopRiskBanner, ShopRiskRetry } from '../ShopRiskBanner';
 import { prefetchShopRisk, useShopRiskCheck } from '../../hooks/useShopRiskCheck';
 import { getActiveSponsoredAttributions } from '../../services/sponsoredService';
@@ -278,6 +279,9 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   >({});
   const [initingGatewayBySeller, setInitingGatewayBySeller] = useState<Record<string, 'CRYPTO' | 'ALIPAY' | null>>({});
   const [selectedCryptoCoinBySeller, setSelectedCryptoCoinBySeller] = useState<Record<string, string>>({});
+  const [universalQrSessions, setUniversalQrSessions] = useState<Record<string, UniversalQrSessionData>>({});
+  const [selectedUniversalQrBySeller, setSelectedUniversalQrBySeller] = useState<Record<string, string>>({});
+  const [initingUniversalQrBySeller, setInitingUniversalQrBySeller] = useState<Record<string, boolean>>({});
   const [storeGatewayMeta, setStoreGatewayMeta] = useState<
     Record<
       string,
@@ -286,6 +290,8 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
         momo: boolean;
         crypto: boolean;
         alipay: boolean;
+        universal_qr?: boolean;
+        universal_qr_gateways?: any[];
         fx_rates?: { vnd_per_usd: number; vnd_per_cny: number; fx_spread_pct: number };
         crypto_min_usd?: number;
         crypto_min_vnd?: number;
@@ -460,6 +466,8 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
             momo: Boolean(d.store.momo_available || d.store.available_gateways?.momo),
             crypto: Boolean(d.store.crypto_available || d.store.available_gateways?.crypto),
             alipay: Boolean(d.store.alipay_available || d.store.available_gateways?.alipay),
+            universal_qr: Boolean(d.store.available_gateways?.universal_qr || (Array.isArray(d.store.universal_qr_gateways) && d.store.universal_qr_gateways.length > 0)),
+            universal_qr_gateways: Array.isArray(d.store.universal_qr_gateways) ? d.store.universal_qr_gateways : [],
             fx_rates: d.store.fx_rates || undefined,
             crypto_min_usd: Number(d.store.crypto_min_usd || 2),
             crypto_min_vnd: Number(d.store.crypto_min_vnd || 0),
@@ -1543,6 +1551,33 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       setCorePayError(t('sellerMomo.connectionError'));
     } finally {
       setInitingMomoSellerId(null);
+    }
+  };
+
+  const handleInitUniversalQrForShop = async (sellerId: string, gatewayId?: string) => {
+    if (!activeParentOrder?.id) return;
+    setInitingUniversalQrBySeller((prev) => ({ ...prev, [sellerId]: true }));
+    setCorePayError('');
+    try {
+      const res = await fetch(`/api/seller-orders/multi/${encodeURIComponent(activeParentOrder.id)}/gateway-init`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          gateway: 'UNIVERSAL_QR',
+          seller_id: sellerId,
+          gateway_id: gatewayId || selectedUniversalQrBySeller[sellerId] || undefined,
+        }),
+      });
+      const data: any = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.intent_id) {
+        setCorePayError(data.error || t('universalQrCheckout.connectionError'));
+        return;
+      }
+      setUniversalQrSessions((prev) => ({ ...prev, [sellerId]: data as UniversalQrSessionData }));
+    } catch {
+      setCorePayError(t('universalQrCheckout.connectionError'));
+    } finally {
+      setInitingUniversalQrBySeller((prev) => ({ ...prev, [sellerId]: false }));
     }
   };
 
@@ -2657,6 +2692,69 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                               )}
                                             </div>
                                           )}
+
+                                          {(() => {
+                                            const uqrList: any[] =
+                                              (Array.isArray(grp.universal_qr_gateways) && grp.universal_qr_gateways.length > 0
+                                                ? grp.universal_qr_gateways
+                                                : gwMeta?.universal_qr_gateways) || [];
+                                            if (uqrList.length === 0 || activeParentOrder?.platform_voucher_code) return null;
+                                            const uqrSess = universalQrSessions[payeeSellerId];
+                                            const activeGwId = selectedUniversalQrBySeller[payeeSellerId] || String(uqrList[0]?.id || '');
+                                            return (
+                                              <div className="p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 space-y-2">
+                                                <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-indigo-800 dark:text-indigo-300">
+                                                  <span className="inline-flex items-center gap-1.5">
+                                                    <QrCode className="w-3.5 h-3.5" />
+                                                    <span>{t('universalQrCheckout.methodLabel')}</span>
+                                                  </span>
+                                                </div>
+                                                {uqrSess ? (
+                                                  <UniversalQrPaymentBox
+                                                    session={uqrSess}
+                                                    getHeaders={getHeaders}
+                                                    onPaid={() => {
+                                                      setCorePayError('');
+                                                    }}
+                                                  />
+                                                ) : (
+                                                  <div className="space-y-1.5">
+                                                    {uqrList.length > 1 && (
+                                                      <select
+                                                        value={activeGwId}
+                                                        onChange={(e) =>
+                                                          setSelectedUniversalQrBySeller((prev) => ({
+                                                            ...prev,
+                                                            [payeeSellerId]: e.target.value,
+                                                          }))
+                                                        }
+                                                        className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-background text-[11px] font-semibold"
+                                                      >
+                                                        {uqrList.map((g: any) => (
+                                                          <option key={g.id} value={g.id}>
+                                                            {g.display_label} ({g.settlement_currency})
+                                                          </option>
+                                                        ))}
+                                                      </select>
+                                                    )}
+                                                    <button
+                                                      type="button"
+                                                      disabled={Boolean(initingUniversalQrBySeller[payeeSellerId])}
+                                                      onClick={() => handleInitUniversalQrForShop(payeeSellerId, activeGwId)}
+                                                      className="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                                                    >
+                                                      <QrCode className="w-3.5 h-3.5" />
+                                                      <span>
+                                                        {initingUniversalQrBySeller[payeeSellerId]
+                                                          ? t('universalQrCheckout.creatingBtn')
+                                                          : t('universalQrCheckout.payBtn')}
+                                                      </span>
+                                                    </button>
+                                                  </div>
+                                                )}
+                                              </div>
+                                            );
+                                          })()}
                                         </div>
                                       );
                                     })()

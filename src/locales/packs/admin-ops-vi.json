@@ -1793,5 +1793,33 @@
     "actionOkTitle": "Thao tác thành công",
     "actionErrTitle": "Thao tác thất bại",
     "connectionError": "Lỗi kết nối mạng. Vui lòng thử lại."
+  },
+  "adminUniversalQr": {
+    "tabLabel": "Universal QR & FX 21 Tiền Tệ",
+    "title": "Quản Trị Cổng Universal QR & Bảng Tỷ Giá FX (21 Tiền Tệ)",
+    "subtitle": "Giám sát cổng QR đa quốc gia của các gian hàng, khóa nóng khẩn cấp (xóa RAM cache tức thì) và cập nhật tỷ giá quy đổi BigInt + biên độ FX.",
+    "refreshBtn": "Làm mới",
+    "fxSectionTitle": "Bảng Tỷ Giá Tham Chiếu FX (VND / 1 đơn vị ngoại tệ)",
+    "fxSpreadLabel": "Biên độ FX Spread (%)",
+    "saveFxBtn": "Lưu bảng tỷ giá FX",
+    "savingFxBtn": "Đang lưu...",
+    "fxSavedMsg": "Đã lưu bảng tỷ giá 21 tiền tệ và xóa RAM cache!",
+    "gatewaysTableTitle": "Cổng Universal QR Của Gian Hàng ({count})",
+    "emptyGateways": "Chưa có gian hàng nào đăng ký cổng Universal QR.",
+    "colShop": "Gian hàng",
+    "colProvider": "Cổng / Preset",
+    "colCurrency": "Tiền tệ & Chế độ",
+    "colStatus": "Trạng thái",
+    "colActions": "Thao tác",
+    "statusActive": "Đang hoạt động",
+    "statusOff": "Shop đang tắt",
+    "statusLocked": "Admin đã khóa",
+    "lockBtn": "Khóa nóng",
+    "unlockBtn": "Mở khóa",
+    "lockModalTitle": "Khóa nóng cổng Universal QR",
+    "lockReasonPlaceholder": "Nhập lý do khóa (áp dụng tức thì và xóa RAM cache)...",
+    "cancelBtn": "Hủy bỏ",
+    "confirmLockBtn": "Xác nhận khóa",
+    "actionOk": "Đã cập nhật trạng thái cổng Universal QR."
   }
 }

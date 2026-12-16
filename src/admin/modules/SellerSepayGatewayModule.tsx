@@ -29,6 +29,9 @@ const AdminCryptoGatewayPanel = React.lazy(() =>
 const AdminAlipayGatewayPanel = React.lazy(() =>
   import('./AdminAlipayGatewayPanel').then((m) => ({ default: m.AdminAlipayGatewayPanel }))
 );
+const AdminUniversalQrPanel = React.lazy(() =>
+  import('./AdminUniversalQrPanel').then((m) => ({ default: m.AdminUniversalQrPanel }))
+);
 
 interface SellerSepayGatewayModuleProps {
   onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
@@ -46,7 +49,7 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
   useModalEscape(Boolean(lockModalRow), () => {
     if (!lockingId) setLockModalRow(null);
   });
-  const [activeGateway, setActiveGateway] = useState<'sepay' | 'momo' | 'crypto' | 'alipay'>('sepay');
+  const [activeGateway, setActiveGateway] = useState<'sepay' | 'momo' | 'crypto' | 'alipay' | 'universal_qr'>('sepay');
   const [activeSubTab, setActiveSubTab] = useState<'gateways' | 'transactions' | 'billing_subs' | 'billing_alerts'>('gateways');
   const [txFilter, setTxFilter] = useState<'all' | 'exceptions' | 'success'>('all');
 
@@ -168,7 +171,7 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
   };
 
   const adminGatewaySwitcher = (
-    <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+    <div role="tablist" className="flex items-center gap-2 overflow-x-auto p-1.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
       <button
         type="button"
         onClick={() => setActiveGateway('sepay')}
@@ -207,15 +210,31 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
       </button>
       <button
         type="button"
+        role="tab"
+        aria-selected={activeGateway === 'alipay'}
         onClick={() => setActiveGateway('alipay')}
-        className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+        className={`flex-none px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
           activeGateway === 'alipay'
-            ? 'bg-sky-600 text-white shadow-sm'
+            ? 'bg-sky-600 text-white shadow-sm border-b-2 border-white'
             : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
         }`}
       >
         <Globe className="w-3.5 h-3.5" />
         <span>{t('adminSellerAlipay.tabLabel')}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeGateway === 'universal_qr'}
+        onClick={() => setActiveGateway('universal_qr')}
+        className={`flex-none px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+          activeGateway === 'universal_qr'
+            ? 'bg-indigo-600 text-white shadow-sm border-b-2 border-white'
+            : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
+        }`}
+      >
+        <QrCode className="w-3.5 h-3.5" />
+        <span>{t('adminUniversalQr.tabLabel')}</span>
       </button>
     </div>
   );
@@ -266,6 +285,30 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
           }
         >
           <AdminAlipayGatewayPanel getAdminHeaders={getAdminHeaders} onShowToast={onShowToast} />
+        </Suspense>
+      </div>
+    );
+  }
+
+  if (activeGateway === 'universal_qr') {
+    return (
+      <div className="space-y-5">
+        {adminGatewaySwitcher}
+        <Suspense
+          fallback={
+            <div className="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+              {t('common.loading')}
+            </div>
+          }
+        >
+          <AdminUniversalQrPanel
+            getAdminHeaders={getAdminHeaders}
+            onShowToast={
+              onShowToast
+                ? (type, title, msg) => onShowToast(title, msg, type)
+                : undefined
+            }
+          />
         </Suspense>
       </div>
     );

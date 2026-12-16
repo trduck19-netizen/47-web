@@ -1793,5 +1793,33 @@
     "actionOkTitle": "ดำเนินการสำเร็จ",
     "actionErrTitle": "ดำเนินการไม่สำเร็จ",
     "connectionError": "เกิดข้อผิดพลาดเครือข่าย โปรดลองใหม่"
+  },
+  "adminUniversalQr": {
+    "tabLabel": "Universal QR & อัตรา FX 21 สกุลเงิน",
+    "title": "จัดการช่องทาง Universal QR และอัตราแลกเปลี่ยน 21 สกุลเงิน",
+    "subtitle": "ตรวจสอบช่องทาง QR สากลของร้านค้า ล็อกฉุกเฉินพร้อมล้าง RAM cache ทันที และจัดการอัตรา FX BigInt",
+    "refreshBtn": "รีเฟรช",
+    "fxSectionTitle": "ตารางอัตราแลกเปลี่ยน FX อ้างอิง (VND ต่อ 1 หน่วย)",
+    "fxSpreadLabel": "ส่วนต่าง FX Spread (%)",
+    "saveFxBtn": "บันทึกอัตรา FX",
+    "savingFxBtn": "กำลังบันทึก...",
+    "fxSavedMsg": "บันทึกอัตราแลกเปลี่ยน 21 สกุลเงินและล้างแคชแล้ว!",
+    "gatewaysTableTitle": "ช่องทาง Universal QR ของร้านค้า ({count})",
+    "emptyGateways": "ยังไม่มีร้านค้าตั้งค่าช่องทาง Universal QR",
+    "colShop": "ร้านค้า",
+    "colProvider": "ผู้ให้บริการ / พรีเซ็ต",
+    "colCurrency": "สกุลเงินและโหมด",
+    "colStatus": "สถานะ",
+    "colActions": "การจัดการ",
+    "statusActive": "กำลังทำงาน",
+    "statusOff": "ร้านปิดอยู่",
+    "statusLocked": "แอดมินล็อก",
+    "lockBtn": "ล็อกด่วน",
+    "unlockBtn": "ปลดล็อก",
+    "lockModalTitle": "ล็อกฉุกเฉินช่องทาง Universal QR",
+    "lockReasonPlaceholder": "ระบุเหตุผลการล็อก (มีผลทันทีและล้าง RAM cache)...",
+    "cancelBtn": "ยกเลิก",
+    "confirmLockBtn": "ยืนยันการล็อก",
+    "actionOk": "อัปเดตสถานะล็อกช่องทาง Universal QR แล้ว"
   }
 }

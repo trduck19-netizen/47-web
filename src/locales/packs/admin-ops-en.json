@@ -1793,5 +1793,33 @@
     "actionOkTitle": "Action completed",
     "actionErrTitle": "Action failed",
     "connectionError": "Network error. Please retry."
+  },
+  "adminUniversalQr": {
+    "tabLabel": "Universal QR & 21-Currency FX",
+    "title": "Universal QR Gateways & 21-Currency FX Rates Administration",
+    "subtitle": "Monitor merchant international QR gateways, toggle emergency admin locks (instant RAM cache eviction), and manage 21-currency BigInt FX rates & spread.",
+    "refreshBtn": "Refresh",
+    "fxSectionTitle": "Reference FX Rates Table (VND per 1 unit)",
+    "fxSpreadLabel": "FX Spread (%)",
+    "saveFxBtn": "Save FX Rates",
+    "savingFxBtn": "Saving...",
+    "fxSavedMsg": "21-currency FX table saved and RAM cache cleared!",
+    "gatewaysTableTitle": "Merchant Universal QR Gateways ({count})",
+    "emptyGateways": "No shops have configured a Universal QR gateway yet.",
+    "colShop": "Shop",
+    "colProvider": "Provider / Preset",
+    "colCurrency": "Currency & Mode",
+    "colStatus": "Status",
+    "colActions": "Actions",
+    "statusActive": "Active",
+    "statusOff": "Seller Off",
+    "statusLocked": "Admin Locked",
+    "lockBtn": "Hot Lock",
+    "unlockBtn": "Unlock",
+    "lockModalTitle": "Emergency Lock Universal QR Gateway",
+    "lockReasonPlaceholder": "Enter lock reason (takes effect immediately and evicts RAM cache)...",
+    "cancelBtn": "Cancel",
+    "confirmLockBtn": "Confirm Lock",
+    "actionOk": "Universal QR gateway lock state updated."
   }
 }

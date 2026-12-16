@@ -1793,5 +1793,33 @@
     "actionOkTitle": "ດຳເນີນການສຳເລັດ",
     "actionErrTitle": "ດຳເນີນການບໍ່ສຳເລັດ",
     "connectionError": "ເກີດຂໍ້ຜິດພາດເຄືອຂ່າຍ ກະລຸນາລອງໃໝ່."
+  },
+  "adminUniversalQr": {
+    "tabLabel": "Universal QR & ອັດຕາ FX 21 ສະກຸນເງິນ",
+    "title": "ຄຸ້ມຄອງຊ່ອງທາງ Universal QR ແລະ ອັດຕາແລກປ່ຽນ 21 ສະກຸນເງິນ",
+    "subtitle": "ກວດສອບຊ່ອງທາງ QR ສາກົນຂອງຮ້ານຄ້າ, ລັອກສຸກເສີນພ້ອມລ້າງ RAM cache ທັນທີ ແລະ ປັບອັດຕາ FX BigInt.",
+    "refreshBtn": "ໂຫຼດໃໝ່",
+    "fxSectionTitle": "ຕາຕະລາງອັດຕາແລກປ່ຽນ FX (VND ຕໍ່ 1 ໜ່ວຍ)",
+    "fxSpreadLabel": "ສ່ວນຕ່າງ FX Spread (%)",
+    "saveFxBtn": "ບັນທຶກອັດຕາ FX",
+    "savingFxBtn": "ກຳລັງບັນທຶກ...",
+    "fxSavedMsg": "ບັນທຶກອັດຕາແລກປ່ຽນ 21 ສະກຸນເງິນ ແລະ ລ້າງແຄຊ໌ແລ້ວ!",
+    "gatewaysTableTitle": "ຊ່ອງທາງ Universal QR ຂອງຮ້ານຄ້າ ({count})",
+    "emptyGateways": "ຍັງບໍ່ມີຮ້ານຄ້າຕັ້ງຄ່າຊ່ອງທາງ Universal QR.",
+    "colShop": "ຮ້ານຄ້າ",
+    "colProvider": "ຜູ້ໃຫ້ບໍລິການ / ພຣີເຊັດ",
+    "colCurrency": "ສະກຸນເງິນ ແລະ ໂໝດ",
+    "colStatus": "ສະຖານະ",
+    "colActions": "ຄຳສັ່ງ",
+    "statusActive": "ກຳລັງເຮັດວຽກ",
+    "statusOff": "ຮ້ານປິດຢູ່",
+    "statusLocked": "ແອັດມິນລັອກ",
+    "lockBtn": "ລັອກດ່ວນ",
+    "unlockBtn": "ປົດລັອກ",
+    "lockModalTitle": "ລັອກສຸກເສີນຊ່ອງທາງ Universal QR",
+    "lockReasonPlaceholder": "ປ້ອນເຫດຜົນການລັອກ (ມີຜົນທັນທີ ແລະ ລ້າງ RAM cache)...",
+    "cancelBtn": "ຍົກເລີກ",
+    "confirmLockBtn": "ຢືນຢັນລັອກ",
+    "actionOk": "ອັບເດດສະຖານະຊ່ອງທາງ Universal QR ແລ້ວ."
   }
 }

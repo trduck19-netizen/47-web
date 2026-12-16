@@ -1793,5 +1793,33 @@
     "actionOkTitle": "操作成功",
     "actionErrTitle": "操作失败",
     "connectionError": "网络错误，请重试。"
+  },
+  "adminUniversalQr": {
+    "tabLabel": "通用二维码与 21 币种汇率",
+    "title": "通用二维码渠道与 21 币种 FX 汇率管理",
+    "subtitle": "监管各店铺国际二维码收款渠道、紧急锁定（即时清除内存缓存），并维护 21 币种 BigInt 汇率与点差。",
+    "refreshBtn": "刷新",
+    "fxSectionTitle": "参考 FX 汇率表（每 1 单位外币兑 VND）",
+    "fxSpreadLabel": "汇率点差 (%)",
+    "saveFxBtn": "保存 FX 汇率",
+    "savingFxBtn": "保存中...",
+    "fxSavedMsg": "已保存 21 币种汇率表并刷新内存缓存！",
+    "gatewaysTableTitle": "店铺通用二维码渠道（{count}）",
+    "emptyGateways": "尚无店铺配置通用二维码渠道。",
+    "colShop": "店铺",
+    "colProvider": "渠道 / 预设",
+    "colCurrency": "币种与模式",
+    "colStatus": "状态",
+    "colActions": "操作",
+    "statusActive": "运行中",
+    "statusOff": "卖家已关",
+    "statusLocked": "管理员已锁",
+    "lockBtn": "紧急锁定",
+    "unlockBtn": "解锁",
+    "lockModalTitle": "紧急锁定通用二维码渠道",
+    "lockReasonPlaceholder": "输入锁定原因（立即生效并清除内存缓存）...",
+    "cancelBtn": "取消",
+    "confirmLockBtn": "确认锁定",
+    "actionOk": "已更新通用二维码渠道锁定状态。"
   }
 }

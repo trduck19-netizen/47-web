@@ -1674,18 +1674,43 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         grp.qr_payload = null;
         grp.qr_content = null;
       }
+      let uqrGateways: any[] = [];
+      if (!forceCoreChannel) {
+        try {
+          const uqrRows = await env.DB.prepare(`
+            SELECT id, provider_code, preset_code, engine_type, display_label, settlement_currency, match_mode, priority_order
+            FROM seller_qr_gateways
+            WHERE seller_id = ? AND is_enabled = 1 AND admin_locked = 0
+            ORDER BY priority_order ASC, created_at ASC
+          `)
+            .bind(String(grp.payee_seller_id || grp.seller_id))
+            .all<any>();
+          uqrGateways = (uqrRows?.results || []).map((g: any) => ({
+            id: g.id,
+            provider_code: g.provider_code,
+            preset_code: g.preset_code || '',
+            engine_type: g.engine_type,
+            display_label: g.display_label,
+            settlement_currency: String(g.settlement_currency || 'VND').toUpperCase(),
+            match_mode: g.match_mode,
+          }));
+        } catch {}
+      }
+      grp.universal_qr_gateways = uqrGateways;
+      grp.universal_qr_allowed = !forceCoreChannel && uqrGateways.length > 0;
       grp.available_gateways = {
         core: walletEnabled,
         sepay: Boolean(grp.qr_allowed),
         momo: Boolean(grp.momo_allowed),
         crypto: Boolean(grp.crypto_allowed),
         alipay: Boolean(grp.alipay_allowed),
+        universal_qr: Boolean(grp.universal_qr_allowed),
       };
     }
 
     if (!walletEnabled) {
       const missingDirectGroup = Array.from(shopGroupsMap.values()).find(
-        (g) => !g.qr_allowed && !g.momo_allowed && !g.crypto_allowed && !g.alipay_allowed
+        (g) => !g.qr_allowed && !g.momo_allowed && !g.crypto_allowed && !g.alipay_allowed && !g.universal_qr_allowed
       );
       if (missingDirectGroup) {
         return new Response(
