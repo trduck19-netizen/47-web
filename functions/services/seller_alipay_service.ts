@@ -688,6 +688,8 @@ export async function createAlipayPaymentSession(params: {
       formBody.set('client_reference_id', orderId);
       formBody.set('metadata[order_ref]', orderId);
       formBody.set('metadata[seller_id]', cfg.seller_id);
+      formBody.set('payment_intent_data[metadata][order_ref]', orderId);
+      formBody.set('payment_intent_data[metadata][seller_id]', cfg.seller_id);
       formBody.set('success_url', redirectUrl);
       formBody.set('cancel_url', redirectUrl);
 

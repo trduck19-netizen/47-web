@@ -28,11 +28,23 @@ interface SaasStatusResponse {
   vouchers: SaasVoucherItem[];
 }
 
+interface SaasPaymentInstructions {
+  configured: boolean;
+  bank_name: string | null;
+  account_number: string | null;
+  account_holder: string | null;
+  amount_vnd: number;
+  payment_memo: string;
+  vietqr_payload: string | null;
+  qr_url: string | null;
+}
+
 interface PendingInvoice {
   id: string;
   invoice_code: string;
   amount_vnd: number;
   expires_at: string;
+  payment_instructions?: SaasPaymentInstructions | null;
 }
 
 interface SellerSaasProCardProps {
@@ -87,11 +99,19 @@ export const SellerSaasProCard: React.FC<SellerSaasProCardProps> = ({ getHeaders
         headers: { ...getHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       });
-      const json = (await res.json()) as { success?: boolean; invoice?: PendingInvoice; error?: string };
+      const json = (await res.json()) as {
+        success?: boolean;
+        invoice?: PendingInvoice;
+        payment_instructions?: SaasPaymentInstructions;
+        error?: string;
+      };
       if (!res.ok || !json.success || !json.invoice) {
         setErrorMsg(json.error || t('sellerSaas.upgradeError'));
       } else {
-        setInvoice(json.invoice);
+        setInvoice({
+          ...json.invoice,
+          payment_instructions: json.payment_instructions || null,
+        });
       }
     } catch {
       setErrorMsg(t('sellerSaas.upgradeError'));
@@ -219,22 +239,83 @@ export const SellerSaasProCard: React.FC<SellerSaasProCardProps> = ({ getHeaders
           )}
 
           {invoice && (
-            <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-2 text-xs">
+            <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-2.5 text-xs">
               <div className="font-bold text-emerald-900 dark:text-emerald-200">{t('sellerSaas.invoiceReadyTitle')}</div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-700 dark:text-slate-300">{t('sellerSaas.memoLabel')}:</span>
-                <button
-                  type="button"
-                  onClick={() => handleCopy(invoice.invoice_code)}
-                  className="font-mono font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <span>{invoice.invoice_code}</span>
-                  {copiedCode === invoice.invoice_code ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                </button>
-              </div>
-              <div className="text-[11px] text-slate-600 dark:text-slate-400">
-                {t('sellerSaas.amountLabel')}: {formatCurrency(invoice.amount_vnd)}
-              </div>
+              {invoice.payment_instructions?.configured ? (
+                <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-start">
+                  <div className="space-y-1.5">
+                    {invoice.payment_instructions.bank_name && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-700 dark:text-slate-300">{t('sellerSaasExt.bankLabel')}:</span>
+                        <span className="font-bold text-slate-900 dark:text-white">{invoice.payment_instructions.bank_name}</span>
+                      </div>
+                    )}
+                    {invoice.payment_instructions.account_number && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-700 dark:text-slate-300">{t('sellerSaasExt.accountNumberLabel')}:</span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(invoice.payment_instructions!.account_number!)}
+                          className="font-mono font-bold px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-slate-900 dark:text-white inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <span>{invoice.payment_instructions.account_number}</span>
+                          {copiedCode === invoice.payment_instructions.account_number ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                        </button>
+                      </div>
+                    )}
+                    {invoice.payment_instructions.account_holder && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-700 dark:text-slate-300">{t('sellerSaasExt.accountHolderLabel')}:</span>
+                        <span className="font-semibold text-slate-900 dark:text-white">{invoice.payment_instructions.account_holder}</span>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-700 dark:text-slate-300">{t('sellerSaas.memoLabel')}:</span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(invoice.invoice_code)}
+                        className="font-mono font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <span>{invoice.invoice_code}</span>
+                        {copiedCode === invoice.invoice_code ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                      </button>
+                    </div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                      {t('sellerSaas.amountLabel')}: {formatCurrency(invoice.amount_vnd)}
+                    </div>
+                  </div>
+                  {invoice.payment_instructions.qr_url && (
+                    <div className="flex flex-col items-center gap-1 bg-white p-2 rounded-xl border border-emerald-200 dark:border-emerald-700 shrink-0">
+                      <img
+                        src={invoice.payment_instructions.qr_url}
+                        alt={invoice.invoice_code}
+                        className="w-32 h-32 object-contain"
+                      />
+                      <span className="text-[10px] text-slate-600">{t('sellerSaasExt.qrScanHint')}</span>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-700 dark:text-slate-300">{t('sellerSaas.memoLabel')}:</span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(invoice.invoice_code)}
+                      className="font-mono font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>{invoice.invoice_code}</span>
+                      {copiedCode === invoice.invoice_code ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    </button>
+                  </div>
+                  <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                    {t('sellerSaas.amountLabel')}: {formatCurrency(invoice.amount_vnd)}
+                  </div>
+                  <div className="text-[11px] text-amber-700 dark:text-amber-300">
+                    {t('sellerSaasExt.bankNotConfigured')}
+                  </div>
+                </>
+              )}
             </div>
           )}
 

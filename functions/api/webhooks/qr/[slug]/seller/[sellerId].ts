@@ -43,6 +43,11 @@ export const onRequestOptions: PagesFunction = async () =>
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const slug = String(context.params?.slug || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
   const sellerId = String(context.params?.sellerId || '').trim();
+  const url = new URL(context.request.url);
+  // VMQ self-hosted callbacks arrive as signed GET query callbacks (?payId=...&reallyPrice=...&sign=...)
+  if (slug === 'vmq' && url.searchParams.get('sign') && url.searchParams.get('payId')) {
+    return onRequestPost(context);
+  }
   return new Response(
     JSON.stringify({ ok: true, status: 'ready', slug, seller_id: sellerId }),
     { status: 200, headers: CORS_HEADERS }
@@ -69,15 +74,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   }
 
   try {
-    const contentLen = Number(request.headers.get('content-length') || 0);
-    if (contentLen > MAX_WEBHOOK_BYTES) {
-      return new Response(JSON.stringify({ ok: false, error: 'Payload too large (max 64 KB)' }), { status: 413, headers: CORS_HEADERS });
+    const isGetMethod = request.method.toUpperCase() === 'GET';
+    let rawBody = '';
+    if (!isGetMethod) {
+      const contentLen = Number(request.headers.get('content-length') || 0);
+      if (contentLen > MAX_WEBHOOK_BYTES) {
+        return new Response(JSON.stringify({ ok: false, error: 'Payload too large (max 64 KB)' }), { status: 413, headers: CORS_HEADERS });
+      }
+      const rawBytes = new Uint8Array(await request.arrayBuffer());
+      if (rawBytes.byteLength > MAX_WEBHOOK_BYTES) {
+        return new Response(JSON.stringify({ ok: false, error: 'Payload too large (max 64 KB)' }), { status: 413, headers: CORS_HEADERS });
+      }
+      rawBody = new TextDecoder().decode(rawBytes);
     }
-    const rawBytes = new Uint8Array(await request.arrayBuffer());
-    if (rawBytes.byteLength > MAX_WEBHOOK_BYTES) {
-      return new Response(JSON.stringify({ ok: false, error: 'Payload too large (max 64 KB)' }), { status: 413, headers: CORS_HEADERS });
-    }
-    const rawBody = new TextDecoder().decode(rawBytes);
 
     // 2. RAM 60s positive/negative gateway lookup cache
     const gateway = await lookupUniversalQrGatewayBySlugCached(env.DB, sellerId, slug);

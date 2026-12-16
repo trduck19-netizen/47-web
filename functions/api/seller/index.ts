@@ -54,7 +54,7 @@ interface Env {
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Seller-Id',
   'Content-Type': 'application/json; charset=utf-8',
 };
 
@@ -236,11 +236,57 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const effectiveQuotas = resolveSellerEffectiveQuotas(seller, totalProductsCount, mConfig);
     const lifecycle = buildSellerLifecycleSummary(seller, mConfig);
 
+    // List all accessible stores (owned + subaccounts) so staff with a DORMANT personal shell can switch via X-Seller-Id
+    const availableStores: Array<{ id: string; name: string; slug: string; status: string; role: string }> = [];
+    if (storeAuth.memberId) {
+      const [ownedRows, subRows] = await Promise.all([
+        env.DB.prepare('SELECT id, name, slug, status FROM sellers WHERE owner_member_id = ? AND deleted_at IS NULL LIMIT 5')
+          .bind(storeAuth.memberId)
+          .all<any>()
+          .catch(() => ({ results: [] })),
+        env.DB.prepare(`
+            SELECT s.id, s.name, s.slug, s.status, sa.role
+            FROM seller_subaccounts sa
+            JOIN sellers s ON sa.seller_id = s.id
+            WHERE sa.member_id = ? AND s.deleted_at IS NULL
+            ORDER BY sa.created_at ASC
+            LIMIT 20
+          `)
+          .bind(storeAuth.memberId)
+          .all<any>()
+          .catch(() => ({ results: [] })),
+      ]);
+      const seenIds = new Set<string>();
+      for (const r of subRows?.results || []) {
+        if (!r?.id || seenIds.has(String(r.id))) continue;
+        seenIds.add(String(r.id));
+        availableStores.push({
+          id: String(r.id),
+          name: String(r.name || ''),
+          slug: String(r.slug || ''),
+          status: String(r.status || ''),
+          role: String(r.role || 'VIEW_ORDERS'),
+        });
+      }
+      for (const r of ownedRows?.results || []) {
+        if (!r?.id || seenIds.has(String(r.id))) continue;
+        seenIds.add(String(r.id));
+        availableStores.push({
+          id: String(r.id),
+          name: String(r.name || ''),
+          slug: String(r.slug || ''),
+          status: String(r.status || ''),
+          role: 'OWNER',
+        });
+      }
+    }
+
     return new Response(
       JSON.stringify({
         success: true,
         has_seller: true,
         seller: enrichedSeller,
+        available_stores: availableStores,
         effective_quotas: effectiveQuotas,
         lifecycle,
         is_subaccount: subRole !== 'OWNER',

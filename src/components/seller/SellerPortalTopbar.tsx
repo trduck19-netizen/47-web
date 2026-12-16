@@ -34,6 +34,8 @@ export interface SellerSepayTopbarSummary {
 
 interface SellerPortalTopbarProps {
   seller: any;
+  availableStores?: Array<{ id: string; name: string; slug: string; status: string; role: string }>;
+  onSwitchStore?: (sellerId: string) => void;
   currentUser: any;
   subRole: SellerSubRole;
   sepaySummary: SellerSepayTopbarSummary | null;
@@ -56,6 +58,8 @@ interface SellerPortalTopbarProps {
 
 export const SellerPortalTopbar: React.FC<SellerPortalTopbarProps> = ({
   seller,
+  availableStores = [],
+  onSwitchStore,
   currentUser,
   subRole,
   sepaySummary,
@@ -166,9 +170,24 @@ export const SellerPortalTopbar: React.FC<SellerPortalTopbarProps> = ({
         </button>
 
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-sm font-bold text-slate-900 dark:text-white truncate max-w-[140px] sm:max-w-[220px]" title={seller?.name || ''}>
-            {seller?.name || t('sellerPortal.brandTitle')}
-          </span>
+          {availableStores.length > 1 && onSwitchStore ? (
+            <select
+              aria-label={t('sellerPortal.brandTitle')}
+              value={String(seller?.id || '')}
+              onChange={(e) => onSwitchStore(e.target.value)}
+              className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 max-w-[160px] sm:max-w-[230px] truncate cursor-pointer"
+            >
+              {availableStores.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.name} ({st.role})
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="text-sm font-bold text-slate-900 dark:text-white truncate max-w-[140px] sm:max-w-[220px]" title={seller?.name || ''}>
+              {seller?.name || t('sellerPortal.brandTitle')}
+            </span>
+          )}
           {seller?.status && (
             <span className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${statusTone}`}>
               {seller.status}

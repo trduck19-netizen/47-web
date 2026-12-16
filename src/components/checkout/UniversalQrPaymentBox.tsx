@@ -31,6 +31,15 @@ export interface UniversalQrSessionData {
   qr_payload?: string | null;
   qr_image_url?: string | null;
   checkout_url?: string | null;
+  public_account?: {
+    bank_name?: string;
+    account_number?: string;
+    account_name?: string;
+    account_holder?: string;
+    receiving_bank_code?: string;
+    bank_code?: string;
+    iban?: string;
+  } | null;
   expires_at: string;
 }
 
@@ -228,6 +237,55 @@ export const UniversalQrPaymentBox: React.FC<UniversalQrPaymentBoxProps> = ({
           {t('universalQrCheckout.exactSuffixNotice', { suffix: `${suffixFormatted} ${session.settlement_currency}` })}
         </div>
       )}
+
+      {session.public_account &&
+        (session.public_account.bank_name || session.public_account.account_number || session.public_account.iban) && (
+          <div
+            data-testid="universal-qr-bank-transfer-details"
+            className="space-y-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-slate-900 dark:text-slate-100"
+          >
+            <div className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300">
+              {t('universalQrCheckout.bankTransferTitle')}
+            </div>
+            {session.public_account.bank_name && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500 dark:text-slate-400">{t('universalQrCheckout.bankNameLabel')}</span>
+                <span className="font-bold">{session.public_account.bank_name}</span>
+              </div>
+            )}
+            {(session.public_account.account_number || session.public_account.iban) && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500 dark:text-slate-400">{t('universalQrCheckout.accountNumberLabel')}</span>
+                <div className="flex items-center gap-1.5">
+                  <code className="font-mono font-bold select-all">
+                    {session.public_account.account_number || session.public_account.iban}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopy(
+                        String(session.public_account?.account_number || session.public_account?.iban || ''),
+                        'account'
+                      )
+                    }
+                    className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 text-[10px] font-bold inline-flex items-center gap-1 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    {copiedKey === 'account' ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedKey === 'account' ? t('universalQrCheckout.copiedBtn') : t('universalQrCheckout.copyAccountBtn')}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+            {(session.public_account.account_name || session.public_account.account_holder) && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500 dark:text-slate-400">{t('universalQrCheckout.accountHolderLabel')}</span>
+                <span className="font-semibold">
+                  {session.public_account.account_name || session.public_account.account_holder}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
 
       <div className="space-y-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-slate-900 dark:text-slate-100">
         <div className="flex items-center justify-between gap-2">

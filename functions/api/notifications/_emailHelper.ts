@@ -2,7 +2,7 @@
 import { sendViaProviderConfig } from '../../services/email_service';
 
 export interface EmailProviderConfig {
-  provider: 'resend' | 'brevo';
+  provider: 'resend' | 'brevo' | 'sendgrid';
   apiKey: string;
   senderEmail: string;
   senderName: string;
@@ -69,6 +69,18 @@ export async function dispatchEmail(config: EmailProviderConfig, payload: SendEm
 
   if (config.provider === 'brevo') {
     return sendViaBrevo(config, payload);
+  }
+  if (config.provider === 'sendgrid') {
+    const res = await sendViaProviderConfig(
+      {
+        provider: 'sendgrid',
+        apiKey: config.apiKey,
+        senderEmail: config.senderEmail,
+        senderName: config.senderName,
+      },
+      payload
+    );
+    return { success: res.success, id: res.messageId, code: res.code, error: res.error };
   }
   return sendViaResend(config, payload);
 }

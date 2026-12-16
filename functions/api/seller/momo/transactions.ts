@@ -242,7 +242,10 @@ export const handleRefundSellerMomoTx = async (
 
     const body = (await request.json().catch(() => ({}))) as any;
     const note = String(body.note || '').trim().slice(0, 300) || 'Chủ shop hoàn tiền giao dịch MoMo trùng lặp / ngoại lệ';
-    const refundOrderId = String(txRow.order_id || txRow.parent_order_id || txRow.gateway_trans_id || txRow.id);
+    const refundRandBytes = new Uint8Array(3);
+    crypto.getRandomValues(refundRandBytes);
+    const refundRandHex = Array.from(refundRandBytes, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+    const refundOrderId = `MMRF-${Date.now()}-${refundRandHex}`;
 
     const refundGuard = await enforceUserApiPaymentGuard(env.DB, storeAuth, {
       action: 'seller_withdraw',

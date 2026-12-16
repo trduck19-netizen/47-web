@@ -192,7 +192,7 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
   const [modelsInfo, setModelsInfo] = useState<AiModelsInfo>({
     liteModel: 'gemini-3.5-flash-lite',
     strongModel: 'gemini-3.6-flash',
-    fallbackModel: 'gemini-2.5-flash-lite',
+    fallbackModel: 'gemini-3.1-flash-lite',
   });
   const [cfgLoading, setCfgLoading] = useState<boolean>(false);
   const [cfgSaving, setCfgSaving] = useState<boolean>(false);

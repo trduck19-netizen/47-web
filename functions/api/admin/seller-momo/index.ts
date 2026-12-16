@@ -355,7 +355,10 @@ export async function handleAdminSellerMomoRequest(
           .catch(() => {});
       };
 
-      const refundOrderId = String(txRow.order_id || txRow.parent_order_id || txRow.gateway_trans_id || txRow.id);
+      const refundRandBytes = new Uint8Array(3);
+      crypto.getRandomValues(refundRandBytes);
+      const refundRandHex = Array.from(refundRandBytes, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+      const refundOrderId = `MMRF-${Date.now()}-${refundRandHex}`;
       let refundRes: Awaited<ReturnType<typeof refundMomoTransaction>>;
       try {
         refundRes = await refundMomoTransaction({

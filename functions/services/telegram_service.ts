@@ -667,6 +667,12 @@ export async function saveTelegramConfigToDb(env: any, config: Partial<TelegramC
           : existing.notify_key,
     };
 
+    if (!updated.webhook_secret && updated.bot_token) {
+      const randBytes = new Uint8Array(16);
+      crypto.getRandomValues(randBytes);
+      updated.webhook_secret = Array.from(randBytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
     await env.DB.prepare(`
       INSERT INTO system_settings (key, value, updated_at) 
       VALUES ('wcg_telegram_config_v1', ?, datetime('now'))
@@ -797,12 +803,31 @@ export async function callTelegramBotApi(
 export interface TelegramEnv {
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
+  TELEGRAM_ADMIN_CHAT_ID?: string;
+  TELEGRAM_GROUP_ID?: string;
   DB?: D1Database;
 }
 
-async function getTelegramCredentials(env: TelegramEnv): Promise<{ botToken: string; chatId: string }> {
+export async function getTelegramCredentials(env: TelegramEnv): Promise<{ botToken: string; chatId: string }> {
   let botToken = (env.TELEGRAM_BOT_TOKEN || '').trim();
-  let chatId = (env.TELEGRAM_CHAT_ID || '').trim();
+  let chatId = (env.TELEGRAM_ADMIN_CHAT_ID || env.TELEGRAM_CHAT_ID || env.TELEGRAM_GROUP_ID || '').trim();
+
+  if ((!botToken || !chatId) && env.DB) {
+    try {
+      const unifiedRow: any = await env.DB.prepare(
+        "SELECT value FROM system_settings WHERE key = 'wcg_telegram_config_v1' LIMIT 1"
+      ).first();
+      if (unifiedRow?.value) {
+        const ucfg = typeof unifiedRow.value === 'string' ? JSON.parse(unifiedRow.value) : unifiedRow.value;
+        if (!botToken && ucfg?.bot_token) botToken = String(ucfg.bot_token).trim();
+        if (!chatId && (ucfg?.admin_chat_id || ucfg?.group_id)) {
+          chatId = String(ucfg.admin_chat_id || ucfg.group_id).trim();
+        }
+      }
+    } catch (e: any) {
+      console.warn('[TelegramService] Cannot load wcg_telegram_config_v1 from D1:', e?.message);
+    }
+  }
 
   if ((!botToken || !chatId) && env.DB) {
     try {

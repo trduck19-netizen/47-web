@@ -265,7 +265,7 @@ async function run() {
       const ucpJson: any = await ucpRes.json();
       assert.equal(
         ucpJson.ucp.services['dev.ucp.shopping'].mcp.per_shop_mcp_template,
-        'https://universal-mall-shop.pages.dev/api/mcp/shop/{slug}'
+        'https://universal-mall-shop.pages.dev/api/mcp/stores/{slug}'
       );
       assert.ok(
         ucpJson.ucp.payment.handlers.some((h: any) => h.id === 'x402_direct'),
@@ -283,7 +283,7 @@ async function run() {
       } as any);
       assert.ok(llmsRes && llmsRes.status === 200);
       const llmsText = await llmsRes.text();
-      assert.ok(llmsText.includes('/api/mcp/shop/{slug}'), '/llms.txt must document Per-Shop MCP');
+      assert.ok(llmsText.includes('/api/mcp/stores/{slug}'), '/llms.txt must document Per-Shop MCP');
       assert.ok(llmsText.includes('/api/bounties'), '/llms.txt must document Bounty Board');
       assert.ok(llmsText.includes('/api/trials/products/{productId}'), '/llms.txt must document One-Tap Trial');
       assert.ok(llmsText.includes('/api/bundles'), '/llms.txt must document Digital Bundles');

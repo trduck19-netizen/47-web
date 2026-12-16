@@ -263,6 +263,7 @@ export const AdminLoginGuard: React.FC<AdminLoginGuardProps> = ({
 
             {isTurnstileEnabled && (
               <TurnstileWidget
+                scope="admin"
                 theme="dark"
                 onTokenChange={setTurnstileToken}
                 onEnabledChange={setIsTurnstileEnabled}

@@ -1,5 +1,6 @@
 import { ensureSchemaUpgrades, logAdminAudit } from '../../../services/d1_service';
 import { verifyAdminAuth } from '../../../services/mission_service';
+import { resolveEmailProviderConfig } from '../../../services/email_service';
 import {
   ensureNotificationTablesD1,
   dispatchEmail,
@@ -90,18 +91,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 1. Lấy cấu hình email provider từ D1 hoặc KV
-    let emailConfig: EmailProviderConfig = { ...DEFAULT_EMAIL_CONFIG };
-    const settingRow = await env.DB.prepare('SELECT value FROM system_settings WHERE key = ?')
-      .bind(EMAIL_CONFIG_KEY)
-      .first<any>();
-
-    if (settingRow && settingRow.value) {
-      try {
-        emailConfig = { ...emailConfig, ...JSON.parse(settingRow.value) };
-      } catch {}
-    } else if (env.GAME_DATA_KV) {
-      const rawKv = await env.GAME_DATA_KV.get(EMAIL_CONFIG_KEY);
+    // 1. Lấy cấu hình email provider SSOT (ưu tiên Cloudflare Secrets -> D1 wcg_email_provider_config_v1 -> fallback read-only legacy)
+    const resolvedEmail = await resolveEmailProviderConfig(env.DB, env as any);
+    let emailConfig: EmailProviderConfig = {
+      ...DEFAULT_EMAIL_CONFIG,
+      provider: resolvedEmail.provider,
+      apiKey: resolvedEmail.apiKey,
+      senderEmail: resolvedEmail.fromEmail,
+      senderName: resolvedEmail.fromName || DEFAULT_EMAIL_CONFIG.senderName,
+      isEnabled: resolvedEmail.isEnabled,
+    };
+    if (!emailConfig.apiKey && env.GAME_DATA_KV) {
+      const rawKv =
+        (await env.GAME_DATA_KV.get('wcg_email_provider_config_v1')) ||
+        (await env.GAME_DATA_KV.get(EMAIL_CONFIG_KEY));
       if (rawKv) {
         try {
           emailConfig = { ...emailConfig, ...JSON.parse(rawKv) };

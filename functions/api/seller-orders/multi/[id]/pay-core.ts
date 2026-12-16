@@ -19,6 +19,10 @@ import { enforceSellerNotExpired } from '../../../../services/seller_lifecycle_s
 import { enforceUserApiPaymentGuard, parseUserAiWalletPermissions } from '../../../../services/user_ai_api_service';
 import { checkAnyProductStockDepleted } from '../../../../services/cache_service';
 import { completeBountyForPaidOrders } from '../../../../services/buyer_bounty_service';
+import {
+  getLatestActiveReleaseForProduct,
+  prepareIssueDigitalFileGrantStatement,
+} from '../../../../services/r2_digital_delivery_service';
 
 interface Env {
   DB: D1Database;
@@ -852,16 +856,80 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             let plainCode = '';
             let keyMissing = false;
             let isManualService = false;
+            let isR2File = false;
+            let r2OriginProductId = '';
 
             if (!reservedCode && co.product_id) {
-              const prodModeRow = await env.DB.prepare('SELECT fulfillment_mode FROM seller_products WHERE id = ? LIMIT 1')
+              const prodModeRow = await env.DB.prepare(`
+                SELECT sp.fulfillment_mode, sp.origin_product_id,
+                       sp_orig.fulfillment_mode AS orig_fulfillment_mode,
+                       dc.delivery_mode AS digital_delivery_mode
+                FROM seller_products sp
+                LEFT JOIN seller_products sp_orig ON sp_orig.id = sp.origin_product_id
+                LEFT JOIN seller_product_digital_configs dc ON dc.product_id = COALESCE(sp.origin_product_id, sp.id)
+                WHERE sp.id = ? LIMIT 1
+              `)
                 .bind(co.product_id)
-                .first<{ fulfillment_mode?: string }>()
-                .catch(() => null);
-              isManualService = String(prodModeRow?.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
+                .first<{
+                  fulfillment_mode?: string;
+                  origin_product_id?: string;
+                  orig_fulfillment_mode?: string;
+                  digital_delivery_mode?: string;
+                }>()
+                .catch(async () =>
+                  await env.DB.prepare('SELECT fulfillment_mode, origin_product_id FROM seller_products WHERE id = ? LIMIT 1')
+                    .bind(co.product_id)
+                    .first<{ fulfillment_mode?: string; origin_product_id?: string }>()
+                    .catch(() => null)
+                );
+              const effMode = String((prodModeRow as any)?.orig_fulfillment_mode || prodModeRow?.fulfillment_mode || '').toUpperCase();
+              const digMode = String((prodModeRow as any)?.digital_delivery_mode || '').toUpperCase();
+              isManualService = effMode === 'MANUAL_SERVICE';
+              isR2File = effMode === 'R2_FILE' || digMode === 'R2_FILE';
+              r2OriginProductId = String(prodModeRow?.origin_product_id || '').trim();
             }
 
-            if (isManualService) {
+            if (isR2File) {
+              const targetR2ProductId = r2OriginProductId || String(co.product_id || '');
+              const latestRelease = targetR2ProductId
+                ? await getLatestActiveReleaseForProduct(env.DB, targetR2ProductId)
+                : null;
+              if (latestRelease) {
+                const grantPrepared = prepareIssueDigitalFileGrantStatement({
+                  db: env.DB,
+                  orderId: String(co.id),
+                  productId: targetR2ProductId,
+                  sellerId: String(latestRelease.seller_id || co.seller_id || ''),
+                  buyerMemberId: String(co.buyer_member_id || ''),
+                  releaseId: latestRelease.id,
+                  nowIso,
+                });
+                const deliveredMarker = `R2_GRANT:${grantPrepared.grantId}`;
+                batchStatements.push(
+                  env.DB.prepare(`
+                    UPDATE seller_orders
+                    SET status = 'PAID',
+                        delivered_code = ?,
+                        payment_method = 'CORE',
+                        payment_channel = 'CORE',
+                        affiliate_wholesale_reserved_core = 0,
+                        pending_manual_code = 0,
+                        hold_until = ?,
+                        updated_at = ?${affUpdateSql}
+                    WHERE id = ? AND status = 'PENDING_PAYMENT'
+                  `).bind(deliveredMarker, digitalHoldUntil, nowIso, ...affBindVal, co.id),
+                  grantPrepared.statement
+                );
+              } else {
+                batchStatements.push(
+                  env.DB.prepare(`
+                    UPDATE seller_orders
+                    SET status = 'PAID', payment_method = 'CORE', payment_channel = 'CORE', affiliate_wholesale_reserved_core = 0, pending_manual_code = 1, hold_until = ?, updated_at = ?${affUpdateSql}
+                    WHERE id = ? AND status = 'PENDING_PAYMENT'
+                  `).bind(digitalHoldUntil, nowIso, ...affBindVal, co.id)
+                );
+              }
+            } else if (isManualService) {
               batchStatements.push(
                 env.DB.prepare(`
                   UPDATE seller_orders

@@ -75,6 +75,7 @@ export const SellerUniversalQrPanel: React.FC<SellerUniversalQrPanelProps> = ({
   const [matchMode, setMatchMode] = useState<string>('MANUAL_CONFIRM');
   const [bankName, setBankName] = useState<string>('');
   const [accountNumber, setAccountNumber] = useState<string>('');
+  const [proxyValue, setProxyValue] = useState<string>('');
   const [accountName, setAccountName] = useState<string>('');
   const [bankCode, setBankCode] = useState<string>('');
   const [webhookSecret, setWebhookSecret] = useState<string>('');
@@ -129,18 +130,21 @@ export const SellerUniversalQrPanel: React.FC<SellerUniversalQrPanelProps> = ({
     else setMatchMode('MANUAL_CONFIRM');
   };
 
-  const buildPublicAccountPayload = () => ({
-    bank_name: bankName.trim(),
-    account_number: accountNumber.trim(),
-    proxy_value: accountNumber.trim(),
-    bakong_account_id: accountNumber.trim(),
-    pix_key: accountNumber.trim(),
-    upi_vpa: accountNumber.trim(),
-    iban: accountNumber.trim(),
-    account_name: accountName.trim(),
-    receiving_bank_code: bankCode.trim(),
-    bic: bankCode.trim(),
-  });
+  const buildPublicAccountPayload = () => {
+    const isSlipOcr = selectedProvider.engine === 'SLIP_OCR';
+    return {
+      bank_name: bankName.trim(),
+      account_number: accountNumber.trim(),
+      proxy_value: isSlipOcr ? proxyValue.trim() : accountNumber.trim(),
+      bakong_account_id: accountNumber.trim(),
+      pix_key: accountNumber.trim(),
+      upi_vpa: accountNumber.trim(),
+      iban: accountNumber.trim(),
+      account_name: accountName.trim(),
+      receiving_bank_code: bankCode.trim(),
+      bic: bankCode.trim(),
+    };
+  };
 
   const handlePreviewQr = async () => {
     setFeedback(null);
@@ -376,7 +380,12 @@ export const SellerUniversalQrPanel: React.FC<SellerUniversalQrPanelProps> = ({
               onChange={(e) => setCurrency(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-border bg-background text-xs font-mono font-bold"
             >
-              {CURRENCY_OPTIONS.map((c) => (
+              {(providerCode === 'LOCAL_KHQR'
+                ? ['KHR', 'USD']
+                : providerCode === 'LOCAL_SWISSQR'
+                  ? ['CHF', 'EUR']
+                  : CURRENCY_OPTIONS
+              ).map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
@@ -399,8 +408,31 @@ export const SellerUniversalQrPanel: React.FC<SellerUniversalQrPanelProps> = ({
             </select>
           </div>
 
+          {selectedProvider.engine === 'SLIP_OCR' && (
+            <div>
+              <label htmlFor={`${baseId}-proxy`} className="block font-semibold mb-1">
+                {t('sellerUniversalQr.proxyValueLabel')}
+              </label>
+              <input
+                id={`${baseId}-proxy`}
+                name="proxy_value"
+                type="text"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={proxyValue}
+                onChange={(e) => setProxyValue(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-border bg-background text-xs font-mono"
+              />
+            </div>
+          )}
+
           <div>
-            <label htmlFor={`${baseId}-acc`} className="block font-semibold mb-1">{t('sellerUniversalQr.accountNumberLabel')}</label>
+            <label htmlFor={`${baseId}-acc`} className="block font-semibold mb-1">
+              {selectedProvider.engine === 'SLIP_OCR'
+                ? t('sellerUniversalQr.bankAccountOnlyLabel')
+                : t('sellerUniversalQr.accountNumberLabel')}
+            </label>
             <input
               id={`${baseId}-acc`}
               name="account_number"

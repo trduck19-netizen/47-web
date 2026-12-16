@@ -675,7 +675,9 @@
     "saveSuccess": "已保存通用二维码渠道！",
     "deleteSuccess": "已删除通用二维码渠道。",
     "approveSuccess": "已确认收款并自动交付订单！",
-    "rejectSuccess": "已拒绝该二维码支付会话。"
+    "rejectSuccess": "已拒绝该二维码支付会话。",
+    "proxyValueLabel": "PromptPay 代理号（泰国手机号/身份证/电子钱包）",
+    "bankAccountOnlyLabel": "收款银行账号（可选，用于核对回执）"
   },
   "sellerPaymentCountry": {
     "title": "店铺收款国家/地区标识",
@@ -723,5 +725,12 @@
     "imgChooseAnother": "点击重新选择本地图片",
     "imgRemove": "移除图片",
     "imgUrlPlaceholder": "https://images.unsplash.com/... 或 /logo.webp"
+  },
+  "sellerSaasExt": {
+    "bankLabel": "收款银行",
+    "accountNumberLabel": "银行账号",
+    "accountHolderLabel": "账户持有人",
+    "qrScanHint": "扫描 VietQR 立即自动开通 Pro",
+    "bankNotConfigured": "平台尚未配置 Pro 套餐收款银行账户（SAAS_OPERATOR_BANK_* / 平台 SePay）。"
   }
 }

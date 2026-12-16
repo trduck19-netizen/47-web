@@ -675,7 +675,9 @@
     "saveSuccess": "ບັນທຶກຊ່ອງທາງ Universal QR ສຳເລັດ!",
     "deleteSuccess": "ລຶບຊ່ອງທາງ Universal QR ແລ້ວ.",
     "approveSuccess": "ຢືນຢັນຮັບເງິນ ແລະ ສົ່ງມອບຄຳສັ່ງຊື້ສຳເລັດ!",
-    "rejectSuccess": "ປະຕິເສດລາຍການຊຳລະເງິນ QR ແລ້ວ."
+    "rejectSuccess": "ປະຕິເສດລາຍການຊຳລະເງິນ QR ແລ້ວ.",
+    "proxyValueLabel": "PromptPay Proxy (ເບີໂທ / ບັດປະຈຳຕົວ / e-Wallet ໄທ)",
+    "bankAccountOnlyLabel": "ເລກບັນຊີທະນາຄານຜູ້ຮັບ (ທາງເລືອກສຳລັບກວດສະລິບ)"
   },
   "sellerPaymentCountry": {
     "title": "ທຸງປະເທດການຊຳລະເງິນຂອງຮ້ານຄ້າ",
@@ -723,5 +725,12 @@
     "imgChooseAnother": "ກົດເພື່ອເລືອກຮູບອື່ນຈາກເຄື່ອງ",
     "imgRemove": "ລຶບຮູບພາບ",
     "imgUrlPlaceholder": "https://images.unsplash.com/... ຫຼື /logo.webp"
+  },
+  "sellerSaasExt": {
+    "bankLabel": "ທະນາຄານຜູ້ຮັບ",
+    "accountNumberLabel": "ເລກບັນຊີ",
+    "accountHolderLabel": "ຊື່ເຈົ້າຂອງບັນຊີ",
+    "qrScanHint": "ສະແກນ VietQR ເພື່ອເປີດໃຊ້ງານ Pro ອັດຕະໂນມັດ",
+    "bankNotConfigured": "ຜູ້ດູແລລະບົບຍັງບໍ່ໄດ້ຕັ້ງຄ່າບັນຊີທະນາຄານຮັບຊຳລະແພັກເກັດ Pro."
   }
 }

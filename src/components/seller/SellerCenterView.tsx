@@ -309,9 +309,14 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
 
   const getHeaders = useCallback(() => {
     const token = getAuthToken();
+    let activeSellerId = '';
+    try {
+      activeSellerId = sessionStorage.getItem('pine_active_seller_id') || '';
+    } catch {}
     return {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
+      ...(activeSellerId ? { 'X-Seller-Id': activeSellerId } : {}),
     };
   }, [getAuthToken]);
 

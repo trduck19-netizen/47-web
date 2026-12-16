@@ -675,7 +675,9 @@
     "saveSuccess": "Шлюз Universal QR сохранён!",
     "deleteSuccess": "Шлюз Universal QR удалён.",
     "approveSuccess": "Оплата подтверждена, заказ доставлен!",
-    "rejectSuccess": "Платёжная сессия QR отклонена."
+    "rejectSuccess": "Платёжная сессия QR отклонена.",
+    "proxyValueLabel": "PromptPay Proxy (телефон / ID / e-Wallet Таиланда)",
+    "bankAccountOnlyLabel": "Номер банковского счета (необязательно для сверки чека)"
   },
   "sellerPaymentCountry": {
     "title": "Флаг страны оплаты магазина",
@@ -723,5 +725,12 @@
     "imgChooseAnother": "Нажмите для выбора другого фото",
     "imgRemove": "Удалить изображение",
     "imgUrlPlaceholder": "https://images.unsplash.com/... или /logo.webp"
+  },
+  "sellerSaasExt": {
+    "bankLabel": "Банк получателя",
+    "accountNumberLabel": "Номер счета",
+    "accountHolderLabel": "Владелец счета",
+    "qrScanHint": "Отсканируйте VietQR для мгновенной активации Pro",
+    "bankNotConfigured": "Банковские реквизиты оператора для оплаты Pro еще не настроены."
   }
 }

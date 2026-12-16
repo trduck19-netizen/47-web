@@ -19,12 +19,16 @@ import type { UserProfile } from '../types/game';
 import { useLanguage } from '../context/LanguageContext';
 import { getStorefrontLangPrefix } from '../i18n/storefrontMultilangText';
 
-const GOOGLE_CLIENT_ID = String(import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
+const ENV_GOOGLE_CLIENT_ID = String(import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
 const GOOGLE_CLIENT_ID_SUFFIX = '.apps.googleusercontent.com';
-const IS_GOOGLE_OAUTH_ENABLED =
-  GOOGLE_CLIENT_ID.endsWith(GOOGLE_CLIENT_ID_SUFFIX) &&
-  !/\s/.test(GOOGLE_CLIENT_ID) &&
-  GOOGLE_CLIENT_ID.slice(0, -GOOGLE_CLIENT_ID_SUFFIX.length).length >= 4;
+function isValidGoogleClientIdFrontend(id: string): boolean {
+  const clean = String(id || '').trim();
+  return (
+    clean.endsWith(GOOGLE_CLIENT_ID_SUFFIX) &&
+    !/\s/.test(clean) &&
+    clean.slice(0, -GOOGLE_CLIENT_ID_SUFFIX.length).length >= 4
+  );
+}
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -67,8 +71,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Turnstile configuration & states
-  const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
+  // Turnstile & Google OAuth runtime configuration states
+  const envTurnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
+  const [runtimeTurnstileSiteKey, setRuntimeTurnstileSiteKey] = useState<string>('');
+  const [runtimeGoogleClientId, setRuntimeGoogleClientId] = useState<string>('');
+  const turnstileSiteKey = runtimeTurnstileSiteKey || envTurnstileSiteKey;
+  const googleClientId = runtimeGoogleClientId || ENV_GOOGLE_CLIENT_ID;
+  const isGoogleOauthEnabled = isValidGoogleClientIdFrontend(googleClientId);
   const [isLoginTurnstileEnabled, setIsLoginTurnstileEnabled] = useState<boolean>(false);
   const [isRegisterTurnstileEnabled, setIsRegisterTurnstileEnabled] = useState<boolean>(false);
   const [loginTurnstileToken, setLoginTurnstileToken] = useState('');
@@ -84,6 +93,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       .then((res) => res.json())
       .then((data: any) => {
         if (!active || !data) return;
+        if (typeof data.siteKey === 'string' && data.siteKey.trim()) {
+          setRuntimeTurnstileSiteKey(data.siteKey.trim());
+        }
+        if (typeof data.googleClientId === 'string' && data.googleClientId.trim()) {
+          setRuntimeGoogleClientId(data.googleClientId.trim());
+        }
         if (typeof data.guestLoginEnabled === 'boolean') {
           setIsLoginTurnstileEnabled(data.guestLoginEnabled);
         }
@@ -144,9 +159,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   }, [isOpen, isLoginTurnstileEnabled, isRegisterTurnstileEnabled, turnstileSiteKey, language]);
 
-  // Load Google Identity Services SDK dynamically (only when VITE_GOOGLE_CLIENT_ID is configured)
+  // Load Google Identity Services SDK dynamically (when build-time or runtime Google Client ID is configured)
   useEffect(() => {
-    if (!isOpen || !IS_GOOGLE_OAUTH_ENABLED || typeof document === 'undefined') return;
+    if (!isOpen || !isGoogleOauthEnabled || typeof document === 'undefined') return;
     const scriptId = 'google-jssdk';
     if (!document.getElementById(scriptId)) {
       const script = document.createElement('script');
@@ -156,7 +171,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       script.defer = true;
       document.head.appendChild(script);
     }
-  }, [isOpen]);
+  }, [isOpen, isGoogleOauthEnabled]);
 
   const handleGoogleLogin = async (response: any) => {
     const credential = response?.credential;
@@ -183,7 +198,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleGoogleButtonClick = () => {
     if (typeof window === 'undefined') return;
-    if (!IS_GOOGLE_OAUTH_ENABLED) {
+    if (!isGoogleOauthEnabled) {
       onShowToast(
         t('authStrict.k5'),
         t('authStrict.k6'),
@@ -194,7 +209,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     if ((window as any).google?.accounts?.id) {
       (window as any).google.accounts.id.initialize({
-        client_id: GOOGLE_CLIENT_ID,
+        client_id: googleClientId,
         callback: handleGoogleLogin,
       });
       (window as any).google.accounts.id.prompt();
@@ -695,7 +710,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </button>
 
               {/* Google Sign-in Divider & Button (auto-hidden when VITE_GOOGLE_CLIENT_ID is unset) */}
-              {IS_GOOGLE_OAUTH_ENABLED && (
+              {isGoogleOauthEnabled && (
                 <>
                   <div className="relative my-3 flex items-center justify-center">
                     <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border/80"></div></div>
@@ -900,7 +915,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </button>
 
               {/* Google Sign-in Divider & Button (auto-hidden when VITE_GOOGLE_CLIENT_ID is unset) */}
-              {IS_GOOGLE_OAUTH_ENABLED && (
+              {isGoogleOauthEnabled && (
                 <>
                   <div className="relative my-3 flex items-center justify-center">
                     <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border/80"></div></div>

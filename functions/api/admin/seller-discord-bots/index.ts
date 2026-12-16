@@ -56,7 +56,8 @@ export async function handleAdminSellerDiscordBotsRequest(
   }
   const adminActor = auth.adminName || auth.adminId || 'Admin';
 
-  const origin = new URL(request.url).origin;
+  // Always generate Discord Interactions Endpoint URLs on canonical public Shop domain (never admin-* host)
+  const origin = String((env as any)?.PUBLIC_SHOP_ORIGIN || 'https://universal-mall-shop.pages.dev').replace(/\/+$/, '');
 
   // 1. GET /api/admin/seller-discord-bots
   if (method === 'GET' && segments.length === 0) {

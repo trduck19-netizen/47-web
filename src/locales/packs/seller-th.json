@@ -675,7 +675,9 @@
     "saveSuccess": "บันทึกช่องทาง Universal QR เรียบร้อย!",
     "deleteSuccess": "ลบช่องทาง Universal QR แล้ว",
     "approveSuccess": "ยืนยันรับเงินและส่งมอบคำสั่งซื้อสำเร็จ!",
-    "rejectSuccess": "ปฏิเสธรายการชำระเงิน QR แล้ว"
+    "rejectSuccess": "ปฏิเสธรายการชำระเงิน QR แล้ว",
+    "proxyValueLabel": "พร้อมเพย์ Proxy (เบอร์โทร / เลขบัตร / e-Wallet ไทย)",
+    "bankAccountOnlyLabel": "เลขบัญชีธนาคารผู้รับ (ไม่บังคับ ใช้เทียบสลิป)"
   },
   "sellerPaymentCountry": {
     "title": "ธงประเทศรองรับการชำระเงินของร้านค้า",
@@ -723,5 +725,12 @@
     "imgChooseAnother": "คลิกเพื่อเลือกรูปอื่นจากเครื่อง",
     "imgRemove": "ลบรูปภาพ",
     "imgUrlPlaceholder": "https://images.unsplash.com/... หรือ /logo.webp"
+  },
+  "sellerSaasExt": {
+    "bankLabel": "ธนาคารผู้รับเงิน",
+    "accountNumberLabel": "เลขที่บัญชี",
+    "accountHolderLabel": "ชื่อเจ้าของบัญชี",
+    "qrScanHint": "สแกน VietQR เพื่อเปิดใช้งาน Pro อัตโนมัติ",
+    "bankNotConfigured": "ผู้ดูแลระบบยังไม่ได้ตั้งค่าบัญชีธนาคารรับชำระแพ็กเกจ Pro"
   }
 }

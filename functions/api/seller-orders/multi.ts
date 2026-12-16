@@ -1,4 +1,5 @@
 import { verifyMemberAuth } from '../../services/mission_service';
+import { getLatestActiveReleaseForProduct } from '../../services/r2_digital_delivery_service';
 import { buildOrderContractSnapshot } from '../../services/contract_sla_service';
 import { buildUserAiDailySpendBatchStatements } from '../../services/agent_hitl_service';
 import { checkAnyProductStockDepleted } from '../../services/cache_service';
@@ -1035,8 +1036,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const isPhysical =
         String((isAffiliate ? origProd?.product_type : product.product_type) || product.product_type || '').toLowerCase() ===
         'physical';
-      const isManualService =
-        !isPhysical && String(product.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
+      const effFulfillMode = String(
+        (isAffiliate ? origProd?.fulfillment_mode : product.fulfillment_mode) || product.fulfillment_mode || ''
+      ).toUpperCase();
+      const isManualService = !isPhysical && effFulfillMode === 'MANUAL_SERVICE';
+      let isR2File = !isPhysical && effFulfillMode === 'R2_FILE';
+      if (!isPhysical && !isManualService && !isR2File) {
+        const dcRow = await env.DB.prepare(
+          'SELECT delivery_mode FROM seller_product_digital_configs WHERE product_id = ? LIMIT 1'
+        )
+          .bind(sourceProductId)
+          .first<{ delivery_mode?: string }>()
+          .catch(() => null);
+        if (String(dcRow?.delivery_mode || '').toUpperCase() === 'R2_FILE') {
+          isR2File = true;
+        }
+      }
       const usesStockQuantity = isPhysical || isManualService;
 
       let availableCode: any = null;
@@ -1052,6 +1067,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               code: 'OUT_OF_STOCK',
             }),
             { status: 400, headers: CORS_HEADERS }
+          );
+        }
+      } else if (isR2File) {
+        const latestRel = await getLatestActiveReleaseForProduct(env.DB, sourceProductId);
+        if (!latestRel) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: validatedBundle ? 'BUNDLE_INSUFFICIENT_STOCK' : 'OUT_OF_STOCK',
+              error: `Sản phẩm tệp số "${product.name}" chưa có phiên bản phát hành ACTIVE.`,
+            }),
+            { status: validatedBundle ? 409 : 400, headers: CORS_HEADERS }
           );
         }
       } else {

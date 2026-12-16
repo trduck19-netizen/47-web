@@ -675,7 +675,9 @@
     "saveSuccess": "Đã lưu cổng Universal QR thành công!",
     "deleteSuccess": "Đã xóa cổng Universal QR.",
     "approveSuccess": "Đã xác nhận thanh toán và bàn giao đơn hàng!",
-    "rejectSuccess": "Đã từ chối phiên thanh toán QR."
+    "rejectSuccess": "Đã từ chối phiên thanh toán QR.",
+    "proxyValueLabel": "PromptPay Proxy (SĐT / CCCD / e-Wallet Thái)",
+    "bankAccountOnlyLabel": "Số tài khoản ngân hàng nhận (tùy chọn đối chiếu slip)"
   },
   "sellerPaymentCountry": {
     "title": "Cờ quốc gia thanh toán của gian hàng",
@@ -723,5 +725,12 @@
     "imgChooseAnother": "Bấm vào để chọn ảnh khác từ máy",
     "imgRemove": "Xóa ảnh",
     "imgUrlPlaceholder": "https://images.unsplash.com/... hoặc /logo.webp"
+  },
+  "sellerSaasExt": {
+    "bankLabel": "Ngân hàng nhận",
+    "accountNumberLabel": "Số tài khoản",
+    "accountHolderLabel": "Chủ tài khoản",
+    "qrScanHint": "Quét VietQR để kích hoạt Pro tự động",
+    "bankNotConfigured": "Chủ sàn chưa cấu hình tài khoản ngân hàng nhận gói Pro (SAAS_OPERATOR_BANK_* / SePay sàn)."
   }
 }

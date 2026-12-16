@@ -173,6 +173,10 @@ export function resolveGeminiApiKey(env: Partial<AiAutomationEnv> | undefined): 
   return String(env?.GEMINI_API_KEY || env?.AI_API_KEY || '').trim();
 }
 
+export function isLikelyOpenAiKeyFormat(apiKey: string): boolean {
+  return /^sk-(?:proj-|live-|test-)?[A-Za-z0-9_\-]{12,}$/.test(String(apiKey || '').trim());
+}
+
 export function hasGeminiKeyConfigured(env: Partial<AiAutomationEnv> | undefined): boolean {
   return resolveGeminiApiKey(env).length > 0;
 }
@@ -772,6 +776,19 @@ export async function callGeminiStructuredJson<T = Record<string, any>>(params: 
       usage: { ...EMPTY_USAGE },
     };
   }
+  if (isLikelyOpenAiKeyFormat(apiKey)) {
+    return {
+      ok: false,
+      unconfigured: true,
+      model: 'invalid_key_format',
+      error: 'GEMINI_API_KEY_INVALID_FORMAT: Khóa bắt đầu bằng "sk-" là định dạng OpenAI; hệ thống AI của sàn yêu cầu khóa Google Gemini API (AIza...).',
+      latencyMs: 0,
+      httpStatus: 400,
+      traceId,
+      startedAtIso,
+      usage: { ...EMPTY_USAGE },
+    };
+  }
 
   const fetchImpl = params.fetchImpl || fetch;
   const modelsToTry = primaryModel === fallbackModel ? [primaryModel] : [primaryModel, fallbackModel];
@@ -1007,6 +1024,26 @@ export async function callGeminiWithToolsAndStructuredOutput<T = Record<string, 
       forceEscalate: false,
       escalationSummaries: [],
       guardrailFlags: [],
+      executedToolTranscript: [],
+    };
+  }
+  if (isLikelyOpenAiKeyFormat(apiKey)) {
+    return {
+      ok: false,
+      unconfigured: true,
+      model: 'invalid_key_format',
+      error: 'GEMINI_API_KEY_INVALID_FORMAT: Khóa bắt đầu bằng "sk-" là định dạng OpenAI; hệ thống AI của sàn yêu cầu khóa Google Gemini API (AIza...).',
+      latencyMs: 0,
+      httpStatus: 400,
+      traceId,
+      startedAtIso,
+      usage: totalUsage,
+      toolsUsed: [],
+      verifiedOrderCodes: [],
+      ragSources: [],
+      forceEscalate: false,
+      escalationSummaries: [],
+      guardrailFlags: ['INVALID_GEMINI_KEY_FORMAT'],
       executedToolTranscript: [],
     };
   }

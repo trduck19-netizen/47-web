@@ -495,11 +495,20 @@ export async function verifyCryptoWebhookSignature(params: {
 
   if (provider === 'OXAPAY') {
     const incomingHmac = String(headers.get('hmac') || '').trim().toLowerCase();
-    const encryptedSecret = cfg.ipn_secret_encrypted || cfg.api_key_encrypted;
-    if (!incomingHmac || !encryptedSecret) return false;
-    const secret = await decryptGatewaySecret(encryptedSecret, secretKeyMaster);
-    const expectedHmac = (await hmacSha512Hex(rawBodyText, secret)).toLowerCase();
-    return timingSafeEqualStr(incomingHmac, expectedHmac);
+    if (!incomingHmac) return false;
+    // OxaPay signs webhook HMAC-SHA512 with Merchant API Key (`api_key`); keep fallback to `ipn_secret` for compatibility
+    const candidates: string[] = [];
+    if (cfg.api_key_encrypted) candidates.push(cfg.api_key_encrypted);
+    if (cfg.ipn_secret_encrypted && cfg.ipn_secret_encrypted !== cfg.api_key_encrypted) {
+      candidates.push(cfg.ipn_secret_encrypted);
+    }
+    if (candidates.length === 0) return false;
+    for (const encKey of candidates) {
+      const secret = await decryptGatewaySecret(encKey, secretKeyMaster);
+      const expectedHmac = (await hmacSha512Hex(rawBodyText, secret)).toLowerCase();
+      if (timingSafeEqualStr(incomingHmac, expectedHmac)) return true;
+    }
+    return false;
   }
 
   // BINANCE_PAY
@@ -733,7 +742,8 @@ export async function createCryptoPaymentSession(params: {
         cancel_url: redirectUrl,
       };
       if (chosenCurrency) {
-        payload.pay_currency = chosenCurrency.toLowerCase();
+        const nowPayMap: Record<string, string> = { USDTBEP20: 'usdtbsc' };
+        payload.pay_currency = nowPayMap[chosenCurrency] || chosenCurrency.toLowerCase();
       }
       const res = await safeCryptoFetch(
         endpoint,
@@ -830,6 +840,14 @@ export async function createCryptoPaymentSession(params: {
       orderAmount: amountUsdMajor,
       currency: 'USDT',
       description: orderDescription.slice(0, 120),
+      goodsDetails: [
+        {
+          goodsType: '02',
+          goodsCategory: 'Z000',
+          referenceGoodsId: merchantTradeNo,
+          goodsName: orderDescription.slice(0, 256) || 'Digital Order',
+        },
+      ],
       returnUrl: redirectUrl,
       cancelUrl: redirectUrl,
       webhookUrl: ipnUrl,

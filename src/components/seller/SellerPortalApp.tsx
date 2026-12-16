@@ -122,6 +122,16 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     unresolvedDisputeCount: 0,
     sepaySummary: null,
   });
+  const [activeSellerId, setActiveSellerId] = useState<string>(() => {
+    try {
+      return sessionStorage.getItem('pine_active_seller_id') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [availableStores, setAvailableStores] = useState<
+    Array<{ id: string; name: string; slug: string; status: string; role: string }>
+  >([]);
   const [bootstrapError, setBootstrapError] = useState<string>('');
   const [bootstrapVersion, setBootstrapVersion] = useState<number>(0);
   const bootstrapAbortRef = useRef<AbortController | null>(null);
@@ -254,6 +264,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
       const reqHeaders: Record<string, string> = {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
+        ...(activeSellerId ? { 'X-Seller-Id': activeSellerId } : {}),
       };
       const isAffiliateTarget =
         activeTab === 'affiliate' ||
@@ -285,6 +296,9 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
           setPlatformWalletEnabledLocal(data.portal_config.platform_wallet_enabled);
         }
 
+        if (Array.isArray(data.available_stores)) {
+          setAvailableStores(data.available_stores);
+        }
         if (data.has_seller && data.seller) {
           const resolvedRole = normalizeSellerSubRole(data.sub_role || 'OWNER');
           setSellerSnapshot((prev) => ({
@@ -343,7 +357,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
         timedOut ? t('sellerPanelsExt.portalLoadTimeout') : t('sellerPanelsExt.portalLoadFailed')
       );
     }
-  }, [currentUserId, currentUser?.session_token, t]);
+  }, [currentUserId, currentUser?.session_token, activeSellerId, t]);
 
   useEffect(() => {
     fetchPortalBootstrap(false);
@@ -724,6 +738,15 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
       <div className={`flex-1 flex flex-col min-w-0 ${isMessagesShell ? 'min-h-0 overflow-hidden' : ''}`}>
         <SellerPortalTopbar
           seller={sellerSnapshot.seller}
+          availableStores={availableStores}
+          onSwitchStore={(nextId) => {
+            try {
+              if (nextId) sessionStorage.setItem('pine_active_seller_id', nextId);
+              else sessionStorage.removeItem('pine_active_seller_id');
+            } catch {}
+            setActiveSellerId(nextId);
+            setBootstrapVersion((v) => v + 1);
+          }}
           currentUser={currentUser}
           subRole={subRole}
           sepaySummary={sepaySummary}

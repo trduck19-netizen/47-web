@@ -81,7 +81,40 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       .bind(seller.id)
       .all<any>();
 
-    const safeProducts = (products.results || []).map((p) => {
+    const rawRows = products.results || [];
+    // Batch-resolve R2_FILE digital delivery modes and ACTIVE release counts (0 N+1, safe if tables absent in minimal fixtures)
+    const r2DeliveryModeByProd = new Map<string, string>();
+    const activeReleaseCountByProd = new Map<string, number>();
+    if (rawRows.length > 0) {
+      const targetProdIds = Array.from(
+        new Set(rawRows.map((p: any) => String(p.origin_product_id || p.id || '').trim()).filter(Boolean))
+      );
+      if (targetProdIds.length > 0) {
+        const ph = targetProdIds.map(() => '?').join(', ');
+        const [dcRes, relRes] = await Promise.all([
+          env.DB.prepare(
+            `SELECT product_id, delivery_mode FROM seller_product_digital_configs WHERE product_id IN (${ph})`
+          )
+            .bind(...targetProdIds)
+            .all<{ product_id: string; delivery_mode?: string }>()
+            .catch(() => ({ results: [] })),
+          env.DB.prepare(
+            `SELECT product_id, COUNT(*) AS cnt FROM seller_product_releases WHERE product_id IN (${ph}) AND status = 'ACTIVE' GROUP BY product_id`
+          )
+            .bind(...targetProdIds)
+            .all<{ product_id: string; cnt: number }>()
+            .catch(() => ({ results: [] })),
+        ]);
+        for (const row of dcRes?.results || []) {
+          if (row?.product_id) r2DeliveryModeByProd.set(String(row.product_id), String(row.delivery_mode || '').toUpperCase());
+        }
+        for (const row of relRes?.results || []) {
+          if (row?.product_id) activeReleaseCountByProd.set(String(row.product_id), Number(row.cnt || 0));
+        }
+      }
+    }
+
+    const safeProducts = rawRows.map((p) => {
       let images: string[] = [];
       let specs: any[] = [];
       let variants: any[] = [];
@@ -107,6 +140,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         }
       } catch {}
 
+      const sourceProdId = String(p.origin_product_id || p.id || '').trim();
+      const isR2FileProduct =
+        String(p.fulfillment_mode || '').toUpperCase() === 'R2_FILE' ||
+        r2DeliveryModeByProd.get(sourceProdId) === 'R2_FILE';
+      const activeR2ReleaseCount = activeReleaseCountByProd.get(sourceProdId) || 0;
       const isStockQtyMode =
         String(p.product_type || '').toLowerCase() === 'physical' ||
         String(p.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
@@ -158,7 +196,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         created_at: p.created_at,
         has_stock: isStockQtyMode
           ? Number(p.stock_quantity || 0) > 0
-          : (p.stock_count || 0) > 0,
+          : isR2FileProduct
+            ? activeR2ReleaseCount > 0
+            : (p.stock_count || 0) > 0,
         is_affiliate: p.is_affiliate === 1,
         supplier_name: (p.is_affiliate === 1 && p.show_supplier !== 0) ? p.supplier_name : null,
         show_supplier: p.show_supplier !== 0,

@@ -211,10 +211,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       ctx: context,
     });
 
+    const resolvedProvider = normalizeCryptoProvider(cfg.provider);
     return new Response(
       JSON.stringify({
+        ...(resolvedProvider === 'BINANCE_PAY'
+          ? { returnCode: 'SUCCESS', returnMessage: null }
+          : {}),
         success: true,
-        provider: normalizeCryptoProvider(cfg.provider),
+        provider: resolvedProvider,
         status: result.status,
         message: result.message,
         gateway_trans_id: result.gatewayTransId,

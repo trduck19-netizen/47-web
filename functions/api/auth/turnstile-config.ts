@@ -17,7 +17,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-export const onRequestGet: PagesFunction<TurnstileEnv> = async (context) => {
+export const onRequestGet: PagesFunction<TurnstileEnv & Record<string, any>> = async (context) => {
   const url = new URL(context.request.url);
   const scope = url.searchParams.get('scope');
   const clientEnabled = isTurnstileCheckEnabled(context.env);
@@ -29,6 +29,12 @@ export const onRequestGet: PagesFunction<TurnstileEnv> = async (context) => {
       : scope === 'guest_login'
         ? guestLoginEnabled
         : clientEnabled;
+  const siteKey = String(
+    (context.env as any)?.TURNSTILE_SITE_KEY || (context.env as any)?.VITE_TURNSTILE_SITE_KEY || ''
+  ).trim();
+  const googleClientId = String(
+    (context.env as any)?.GOOGLE_CLIENT_ID || (context.env as any)?.VITE_GOOGLE_CLIENT_ID || ''
+  ).trim();
   return new Response(
     JSON.stringify({
       success: true,
@@ -36,6 +42,8 @@ export const onRequestGet: PagesFunction<TurnstileEnv> = async (context) => {
       registerEnabled: clientEnabled,
       adminEnabled,
       guestLoginEnabled,
+      siteKey,
+      googleClientId,
     }),
     { status: 200, headers: CORS_HEADERS }
   );

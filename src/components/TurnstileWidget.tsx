@@ -12,6 +12,7 @@ const TURNSTILE_LOCALE_MAP: Record<string, string> = {
 };
 
 interface TurnstileWidgetProps {
+  scope?: 'register' | 'admin' | 'guest_login';
   onTokenChange: (token: string) => void;
   onEnabledChange?: (enabled: boolean) => void;
   onError?: (message: string) => void;
@@ -21,6 +22,7 @@ interface TurnstileWidgetProps {
 }
 
 export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
+  scope,
   onTokenChange,
   onEnabledChange,
   onError,
@@ -30,7 +32,9 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
 }) => {
   const { t, language } = useLanguage();
   const turnstileLang = TURNSTILE_LOCALE_MAP[normalizeStorefrontLang(language)] || 'auto';
-  const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
+  const envSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
+  const [runtimeSiteKey, setRuntimeSiteKey] = useState<string>('');
+  const siteKey = runtimeSiteKey || envSiteKey;
   const loadFailedMsgRef = useRef('');
   loadFailedMsgRef.current = t('sfCoreExt.turnstileLoadFailed');
 
@@ -52,11 +56,19 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 4000);
 
-    fetch('/api/auth/turnstile-config', { signal: controller.signal })
+    const configUrl = scope
+      ? `/api/auth/turnstile-config?scope=${encodeURIComponent(scope)}`
+      : '/api/auth/turnstile-config';
+    fetch(configUrl, { signal: controller.signal })
       .then((res) => res.json())
       .then((data: any) => {
         if (!active) return;
-        const enabled = data && typeof data.enabled === 'boolean' ? data.enabled : Boolean(siteKey);
+        const nextRuntimeKey = typeof data?.siteKey === 'string' ? data.siteKey.trim() : '';
+        if (nextRuntimeKey) {
+          setRuntimeSiteKey(nextRuntimeKey);
+        }
+        const effectiveKey = nextRuntimeKey || envSiteKey;
+        const enabled = data && typeof data.enabled === 'boolean' ? data.enabled : Boolean(effectiveKey);
         setServerEnabled(enabled);
         onEnabledChangeRef.current?.(enabled);
         if (!enabled) {
@@ -75,7 +87,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [siteKey]);
+  }, [envSiteKey, scope]);
 
   // Load Cloudflare Turnstile SDK only when enabled & siteKey present
   useEffect(() => {

@@ -14,7 +14,7 @@ import { normalizeVietnameseSearchText } from './ai_knowledge_service';
 
 export const DEFAULT_LITE_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 export const DEFAULT_STRONG_GEMINI_MODEL = 'gemini-3.6-flash';
-export const DEFAULT_FALLBACK_GEMINI_MODEL = 'gemini-2.5-flash-lite';
+export const DEFAULT_FALLBACK_GEMINI_MODEL = 'gemini-3.1-flash-lite';
 
 export type AiRoutingTier = 'RULE_ONLY' | 'LITE' | 'STRONG' | 'ESCALATED_TO_STRONG';
 export type GeminiThinkingLevel = 'minimal' | 'low' | 'medium' | 'high';

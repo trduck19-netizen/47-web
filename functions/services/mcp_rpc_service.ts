@@ -10,7 +10,7 @@ export const MCP_CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers':
-    'Content-Type, Authorization, X-User-AI-Key, X-Store-Key, X-Api-Key, X-Mall-Mode, X-Device-Id',
+    'Content-Type, Authorization, X-User-AI-Key, X-Store-Key, X-Api-Key, X-Mall-Mode, X-Device-Id, MCP-Protocol-Version',
   'Cache-Control': 'no-store',
 };
 
@@ -105,7 +105,15 @@ export async function dispatchMcpJsonRpc(
     });
   }
 
-  if (method === 'notifications/initialized' || method === 'ping') {
+  if (method === 'notifications/initialized') {
+    // MCP Streamable HTTP 2025-03-26: JSON-RPC notifications (no id) MUST return HTTP 202 Accepted with empty body
+    if (id === undefined) {
+      return new Response(null, { status: 202, headers: MCP_CORS_HEADERS });
+    }
+    return jsonRpcSuccess(id, {});
+  }
+
+  if (method === 'ping') {
     return jsonRpcSuccess(id, {});
   }
 

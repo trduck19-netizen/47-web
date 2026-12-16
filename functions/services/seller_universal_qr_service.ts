@@ -97,6 +97,7 @@ export interface ProviderSpec {
   default_match_mode: UniversalQrMatchMode;
   allowed_match_modes: UniversalQrMatchMode[];
   default_currency: SupportedFxCurrency;
+  allowed_currencies?: SupportedFxCurrency[];
   local_qr_standard?: LocalQrStandard;
   requires_secret?: boolean;
   webhook_capable?: boolean;
@@ -134,6 +135,7 @@ export const UNIVERSAL_QR_PROVIDERS: Record<string, ProviderSpec> = {
     default_match_mode: 'MANUAL_CONFIRM',
     allowed_match_modes: ['MANUAL_CONFIRM', 'MEMO_AND_AMOUNT'],
     default_currency: 'KHR',
+    allowed_currencies: ['KHR', 'USD'],
     local_qr_standard: 'LOCAL_KHQR',
   },
   LOCAL_PIX: {
@@ -166,6 +168,7 @@ export const UNIVERSAL_QR_PROVIDERS: Record<string, ProviderSpec> = {
     default_match_mode: 'MANUAL_CONFIRM',
     allowed_match_modes: ['MANUAL_CONFIRM', 'MEMO_AND_AMOUNT'],
     default_currency: 'CHF',
+    allowed_currencies: ['CHF', 'EUR'],
     local_qr_standard: 'LOCAL_SWISSQR',
   },
   // Engine 2: API Dynamic QR (Provider creates dynamic QR + sends signed webhook)
@@ -652,13 +655,14 @@ export async function prepareSellerQrGatewayWrite(params: {
   const isMultiCurrencyGateway =
     providerCode === 'HITPAY' || (providerCode === 'CUSTOM_WEBHOOK' && presetCode === 'CUSTOM');
   const fixedNativeCurrency = presetSpec?.default_currency || spec.default_currency;
+  const allowedCurrencies = spec.allowed_currencies || [fixedNativeCurrency];
   const currency = normalizeFxCurrency(
     params.settlement_currency || fixedNativeCurrency
   );
-  if (!isMultiCurrencyGateway && currency !== fixedNativeCurrency) {
+  if (!isMultiCurrencyGateway && !allowedCurrencies.includes(currency)) {
     throw new SellerGatewayConfigError(
       'GATEWAY_CURRENCY_MISMATCH',
-      `Cổng thanh toán nội địa ${presetCode || providerCode} chỉ hỗ trợ đồng tiền bản địa ${fixedNativeCurrency}, không thể cấu hình ${currency}.`,
+      `Cổng thanh toán nội địa ${presetCode || providerCode} chỉ hỗ trợ đồng tiền bản địa ${allowedCurrencies.join('/')}, không thể cấu hình ${currency}.`,
       400
     );
   }
@@ -780,6 +784,32 @@ export async function allocateUniqueSuffixMinor(
   );
 }
 
+const THAI_BANK_CANONICAL_MAP: Record<string, string> = {
+  '002': 'BBL', BBL: 'BBL', BANGKOK: 'BBL',
+  '004': 'KBANK', KBANK: 'KBANK', KASIKORN: 'KBANK',
+  '006': 'KTB', KTB: 'KTB', KRUNGTHAI: 'KTB',
+  '011': 'TTB', TTB: 'TTB', TMB: 'TTB',
+  '014': 'SCB', SCB: 'SCB', SIAMCOMMERCIAL: 'SCB',
+  '022': 'CIMB', CIMB: 'CIMB', CIMBT: 'CIMB',
+  '024': 'UOB', UOB: 'UOB', UOBT: 'UOB',
+  '025': 'BAY', BAY: 'BAY', KRUNGSRI: 'BAY',
+  '030': 'GSB', GSB: 'GSB',
+  '033': 'GHB', GHB: 'GHB',
+  '034': 'BAAC', BAAC: 'BAAC',
+  '067': 'TISCO', TISCO: 'TISCO',
+  '069': 'KKP', KKP: 'KKP',
+  '070': 'ICBC', ICBC: 'ICBC',
+  '073': 'LH', LH: 'LH', LHBANK: 'LH',
+};
+
+export function normalizeThaiBankCode(raw: unknown): string {
+  const clean = String(raw ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!clean) return '';
+  if (THAI_BANK_CANONICAL_MAP[clean]) return THAI_BANK_CANONICAL_MAP[clean];
+  const padded = /^\d{1,3}$/.test(clean) ? clean.padStart(3, '0') : clean;
+  return THAI_BANK_CANONICAL_MAP[padded] || clean;
+}
+
 /** Verify Thai Slip OCR receiver against seller's configured PromptPay proxy or bank account */
 export function verifyThaiSlipReceiver(
   slipData: Record<string, any>,
@@ -787,13 +817,13 @@ export function verifyThaiSlipReceiver(
 ): { status: 'VERIFIED' | 'MANUAL_REVIEW' | 'MISMATCH'; reason: string } {
   const configuredProxyDigits = String(publicAccount.proxy_value || publicAccount.proxyValue || '').replace(/\D+/g, '');
   const configuredBankDigits = String(publicAccount.account_number || publicAccount.accountNumber || '').replace(/\D+/g, '');
-  const configuredBankCode = String(publicAccount.receiving_bank_code || publicAccount.bank_code || '').trim().toUpperCase();
+  const configuredBankCode = normalizeThaiBankCode(publicAccount.receiving_bank_code || publicAccount.bank_code || '');
 
   const receiver = slipData?.receiver || slipData?.data?.receiver || {};
   const slipProxy = String(receiver?.account?.proxy?.account || receiver?.proxy?.value || '').replace(/\D+/g, '');
   const slipBankRaw = String(receiver?.account?.bank?.account || receiver?.account?.value || '');
   const slipBankDigits = slipBankRaw.replace(/\D+/g, '');
-  const slipBankId = String(receiver?.bank?.id || receiver?.bank?.short || slipData?.receivingBank || '').trim().toUpperCase();
+  const slipBankId = normalizeThaiBankCode(receiver?.bank?.id || receiver?.bank?.short || slipData?.receivingBank || '');
 
   // 1. Proxy match (PromptPay mobile / national ID — exact or trailing >= 4 digits)
   if (configuredProxyDigits && slipProxy) {
@@ -1227,6 +1257,65 @@ export function parseThaiSlipTimestampMs(rawData: Record<string, any> | null | u
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+async function sha256HexUpper(input: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+function canonicalSortJsonDeep(val: unknown): unknown {
+  if (Array.isArray(val)) return val.map(canonicalSortJsonDeep);
+  if (val && typeof val === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const k of Object.keys(val as Record<string, unknown>).sort()) {
+      out[k] = canonicalSortJsonDeep((val as Record<string, unknown>)[k]);
+    }
+    return out;
+  }
+  return val;
+}
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function base64UrlToBytes(b64u: string): Uint8Array {
+  const norm = String(b64u || '').trim().replace(/-/g, '+').replace(/_/g, '/');
+  const pad = norm.length % 4 === 0 ? '' : '='.repeat(4 - (norm.length % 4));
+  const bin = atob(norm + pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function verifyRsaSha256Signature(pemOrSpki: string, message: string, sigB64OrUrl: string): Promise<boolean> {
+  try {
+    const pemClean = String(pemOrSpki || '')
+      .replace(/-----BEGIN [A-Z ]+-----/g, '')
+      .replace(/-----END [A-Z ]+-----/g, '')
+      .replace(/\s+/g, '');
+    if (!pemClean || !sigB64OrUrl) return false;
+    const keyBytes = base64UrlToBytes(pemClean);
+    const key = await crypto.subtle.importKey(
+      'spki',
+      keyBytes as BufferSource,
+      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+      false,
+      ['verify']
+    );
+    const sigBytes = base64UrlToBytes(sigB64OrUrl);
+    return await crypto.subtle.verify(
+      'RSASSA-PKCS1-v1_5',
+      key,
+      sigBytes as BufferSource,
+      new TextEncoder().encode(message) as BufferSource
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Verify signature in constant time and parse normalized event(s) for any webhook-capable provider */
 export async function verifyAndParseUniversalQrWebhook(params: {
   request: Request;
@@ -1242,6 +1331,20 @@ export async function verifyAndParseUniversalQrWebhook(params: {
 
   const tryJson = (): any => {
     try { return JSON.parse(rawBody || '{}'); } catch { return null; }
+  };
+  const tryForm = (): Record<string, string> | null => {
+    const ct = (headers.get('content-type') || '').toLowerCase();
+    if (!ct.includes('application/x-www-form-urlencoded') && !rawBody.includes('=')) return null;
+    try {
+      const sp = new URLSearchParams(rawBody);
+      const out: Record<string, string> = {};
+      sp.forEach((v, k) => {
+        if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype') out[k] = v;
+      });
+      return Object.keys(out).length > 0 ? out : null;
+    } catch {
+      return null;
+    }
   };
 
   // 1. PAYOS (HMAC-SHA256 over sorted key=value of data object)
@@ -1286,17 +1389,29 @@ export async function verifyAndParseUniversalQrWebhook(params: {
     };
   }
 
-  // 2. OPENPIX (x-webhook-secret / authorization / x-openpix-signature HMAC-SHA256)
+  // 2. OPENPIX (x-openpix-authorization / x-webhook-secret / authorization / x-openpix-signature HMAC / x-webhook-signature RSA-SHA256)
   if (provider === 'OPENPIX') {
     const secret = creds.webhook_secret || creds.app_id || '';
-    if (!secret) return { verified: false, reason: 'OPENPIX_SECRET_MISSING', events: [] };
-    const providedAuth = String(headers.get('x-webhook-secret') || headers.get('authorization') || '').trim();
+    const pubKeyPem = creds.public_key || '';
+    if (!secret && !pubKeyPem) return { verified: false, reason: 'OPENPIX_SECRET_MISSING', events: [] };
+    const providedAuth = String(
+      headers.get('x-openpix-authorization') || headers.get('x-webhook-secret') || headers.get('authorization') || ''
+    ).trim();
     const providedHmac = String(headers.get('x-openpix-signature') || '').trim().toLowerCase();
+    const providedRsa = String(headers.get('x-webhook-signature') || '').trim();
     let ok = false;
-    if (providedHmac) {
+    if (providedRsa && pubKeyPem) {
+      ok = await verifyRsaSha256Signature(pubKeyPem, rawBody, providedRsa);
+    }
+    if (!ok && providedRsa && secret) {
+      const expected = (await hmacHex('SHA-256', secret, rawBody)).toLowerCase();
+      ok = timingSafeEqualStr(providedRsa.toLowerCase(), expected);
+    }
+    if (!ok && providedHmac && secret) {
       const expected = (await hmacHex('SHA-256', secret, rawBody)).toLowerCase();
       ok = timingSafeEqualStr(providedHmac, expected);
-    } else if (providedAuth) {
+    }
+    if (!ok && providedAuth && secret) {
       ok = timingSafeEqualStr(providedAuth, secret);
     }
     if (!ok) return { verified: false, reason: 'OPENPIX_AUTH_MISMATCH', events: [] };
@@ -1369,36 +1484,51 @@ export async function verifyAndParseUniversalQrWebhook(params: {
     if (!fields.amount) {
       return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: providerNativeCurrency, memoText: '', externalIntentId: null, isTestPing: true }] };
     }
+    const jsonV2 = ct.includes('application/x-www-form-urlencoded') ? null : tryJson();
+    const nestedReq = jsonV2 && typeof jsonV2.payment_request === 'object' ? jsonV2.payment_request : null;
     const evCurr = resolveWebhookEventCurrencyAndExponent({
-      rawCurrency: fields.currency,
+      rawCurrency: fields.currency || nestedReq?.currency,
       requireCurrency: true,
       fallbackNativeCurrency: 'SGD',
     });
     return {
       verified: true,
       events: [{
-        externalTxId: String(fields.payment_id || fields.payment_request_id || ''),
+        externalTxId: String(fields.payment_id || fields.id || fields.payment_request_id || nestedReq?.id || ''),
         receivedMinorAmount: parseAmountToMinor(fields.amount, evCurr.exponent, true),
         currency: evCurr.currency,
-        memoText: String(fields.reference_number || ''),
-        externalIntentId: String(fields.payment_request_id || fields.reference_number || ''),
+        memoText: String(fields.reference_number || nestedReq?.reference_number || ''),
+        externalIntentId: String(fields.payment_request_id || nestedReq?.id || fields.reference_number || fields.id || ''),
         isTestPing: false,
         ...(evCurr.missingCurrency ? { missingCurrency: true } : {}),
       }],
     };
   }
 
-  // 4. CASSO (secure-token header OR x-casso-signature HMAC-SHA256)
+  // 4. CASSO (secure-token header OR x-casso-signature V2 `t=...,v1=...` OR raw HMAC-SHA256)
   if (provider === 'CASSO') {
     const secret = creds.webhook_secret || creds.secure_token || '';
     if (!secret) return { verified: false, reason: 'CASSO_SECRET_MISSING', events: [] };
     const secureToken = String(headers.get('secure-token') || headers.get('x-casso-token') || '').trim();
-    const hmacSig = String(headers.get('x-casso-signature') || '').trim().toLowerCase();
-    let ok = false;
-    if (secureToken) ok = timingSafeEqualStr(secureToken, secret);
-    else if (hmacSig) ok = timingSafeEqualStr(hmacSig, (await hmacHex('SHA-256', secret, rawBody)).toLowerCase());
-    if (!ok) return { verified: false, reason: 'CASSO_AUTH_MISMATCH', events: [] };
+    const rawCassoSig = String(headers.get('x-casso-signature') || '').trim();
     const json = tryJson() || {};
+    let ok = false;
+    if (secureToken) {
+      ok = timingSafeEqualStr(secureToken, secret);
+    } else if (rawCassoSig) {
+      const v2Match = rawCassoSig.match(/t=(\d+)\s*,\s*v1=([a-fA-F0-9]+)/i);
+      if (v2Match) {
+        const tsPart = v2Match[1];
+        const v1Hex = v2Match[2].toLowerCase();
+        const sortedJsonStr = JSON.stringify(canonicalSortJsonDeep(json));
+        const expSorted = (await hmacHex('SHA-256', secret, `${tsPart}.${sortedJsonStr}`)).toLowerCase();
+        const expRaw = (await hmacHex('SHA-256', secret, `${tsPart}.${rawBody}`)).toLowerCase();
+        ok = timingSafeEqualStr(v1Hex, expSorted) || timingSafeEqualStr(v1Hex, expRaw);
+      } else {
+        ok = timingSafeEqualStr(rawCassoSig.toLowerCase(), (await hmacHex('SHA-256', secret, rawBody)).toLowerCase());
+      }
+    }
+    if (!ok) return { verified: false, reason: 'CASSO_AUTH_MISMATCH', events: [] };
     const list = Array.isArray(json.data) ? json.data : json.data ? [json.data] : [];
     if (list.length === 0) {
       return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: 'VND', memoText: '', externalIntentId: null, isTestPing: true }] };
@@ -1434,11 +1564,14 @@ export async function verifyAndParseUniversalQrWebhook(params: {
 
     const url = new URL(request.url);
     const json = tryJson();
+    const formFields = !json ? tryForm() : null;
+    const payloadObj: any = json || formFields;
 
     if (preset.auth_scheme === 'MD5_VMQ') {
-      // VMQ sends payId, param, type, price, reallyPrice, sign (query or JSON/form)
+      // VMQ sends payId, param, type, price, reallyPrice, sign (GET query, form-urlencoded, or JSON)
       const q = (k: string) => {
         if (json && Object.prototype.hasOwnProperty.call(json, k)) return String(json[k] ?? '');
+        if (formFields && Object.prototype.hasOwnProperty.call(formFields, k)) return String(formFields[k] ?? '');
         return url.searchParams.get(k) ?? '';
       };
       const payId = q('payId');
@@ -1478,33 +1611,93 @@ export async function verifyAndParseUniversalQrWebhook(params: {
     const sigHeaderName = String(pubAcc.signature_header || preset.signature_header || 'x-webhook-signature').toLowerCase();
     const providedSig = String(headers.get(sigHeaderName) || headers.get('x-webhook-signature') || '').trim();
 
-    if (preset.auth_scheme === 'HEADER_TOKEN') {
-      if (!providedSig || !timingSafeEqualStr(providedSig, secret)) {
-        return { verified: false, reason: 'HEADER_TOKEN_MISMATCH', events: [] };
+    let customVerified = false;
+    // ECPay VA form CheckMacValue SHA-256 support alongside HMAC-SHA256
+    if (preset.code === 'ECPAY_VA' && formFields && formFields.CheckMacValue) {
+      const hashKey = creds.hash_key || creds.api_key || secret;
+      const hashIv = creds.hash_iv || creds.client_id || secret;
+      const sortedPairs = Object.keys(formFields)
+        .filter((k) => k !== 'CheckMacValue')
+        .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
+        .map((k) => `${k}=${formFields[k]}`)
+        .join('&');
+      const encoded = encodeURIComponent(`HashKey=${hashKey}&${sortedPairs}&HashIV=${hashIv}`)
+        .toLowerCase()
+        .replace(/%20/g, '+')
+        .replace(/%2d/g, '-')
+        .replace(/%5f/g, '_')
+        .replace(/%2e/g, '.')
+        .replace(/%21/g, '!')
+        .replace(/%2a/g, '*')
+        .replace(/%28/g, '(')
+        .replace(/%29/g, ')');
+      const expMac = await sha256HexUpper(encoded);
+      if (timingSafeEqualStr(String(formFields.CheckMacValue).trim().toUpperCase(), expMac)) {
+        customVerified = true;
       }
-    } else {
-      const algo = preset.auth_scheme === 'HMAC_SHA512_HEX' ? 'SHA-512' : 'SHA-256';
-      const expected = (await hmacHex(algo, secret, rawBody)).toLowerCase();
-      const cleanProvided = providedSig.replace(/^sha256=|^sha512=/i, '').trim().toLowerCase();
-      if (!cleanProvided || !timingSafeEqualStr(cleanProvided, expected)) {
-        return { verified: false, reason: 'CUSTOM_HMAC_MISMATCH', events: [] };
+    }
+    // Tpay form md5sum support alongside x-jws-signature HMAC/RS256
+    if (!customVerified && preset.code === 'TPAY' && formFields && formFields.md5sum) {
+      const expMd5 = md5Hex(
+        `${formFields.id || ''}${formFields.tr_id || ''}${formFields.tr_amount || ''}${formFields.tr_crc || ''}${secret}`
+      ).toLowerCase();
+      if (timingSafeEqualStr(String(formFields.md5sum).trim().toLowerCase(), expMd5)) {
+        customVerified = true;
+      }
+    }
+    // Tochka SBP RS256 JWT (rawBody = header.payload.sig) or x-jws-signature RS256 detached
+    let tochkaJwtPayload: any = null;
+    if (!customVerified && preset.code === 'SBP_TOCHKA' && creds.public_key && rawBody.split('.').length === 3) {
+      const parts = rawBody.trim().split('.');
+      const rsaOk = await verifyRsaSha256Signature(creds.public_key, `${parts[0]}.${parts[1]}`, parts[2]);
+      if (rsaOk) {
+        try {
+          tochkaJwtPayload = JSON.parse(new TextDecoder().decode(base64UrlToBytes(parts[1])));
+          customVerified = true;
+        } catch {}
+      }
+    }
+    if (!customVerified && preset.code === 'TPAY' && creds.public_key && providedSig.includes('..')) {
+      const [hPart, sPart] = providedSig.split('..');
+      const bodyB64u = bytesToBase64Url(new TextEncoder().encode(rawBody));
+      if (await verifyRsaSha256Signature(creds.public_key, `${hPart}.${bodyB64u}`, sPart)) {
+        customVerified = true;
       }
     }
 
+    if (!customVerified) {
+      if (preset.auth_scheme === 'HEADER_TOKEN') {
+        if (!providedSig || !timingSafeEqualStr(providedSig, secret)) {
+          return { verified: false, reason: 'HEADER_TOKEN_MISMATCH', events: [] };
+        }
+      } else {
+        const algo = preset.auth_scheme === 'HMAC_SHA512_HEX' ? 'SHA-512' : 'SHA-256';
+        const expected = (await hmacHex(algo, secret, rawBody)).toLowerCase();
+        const cleanProvided = providedSig.replace(/^sha256=|^sha512=/i, '').trim().toLowerCase();
+        // CekMutasi sends raw shared API signature token in `api-signature`; accept exact secret or HMAC
+        const cekmutasiTokenOk =
+          preset.code === 'CEKMUTASI' && Boolean(providedSig) && timingSafeEqualStr(providedSig, secret);
+        if (!cekmutasiTokenOk && (!cleanProvided || !timingSafeEqualStr(cleanProvided, expected))) {
+          return { verified: false, reason: 'CUSTOM_HMAC_MISMATCH', events: [] };
+        }
+      }
+    }
+
+    const effectiveJson = tochkaJwtPayload || payloadObj;
     const txPath = String(pubAcc.tx_id_path || preset.tx_id_path);
     const amtPath = String(pubAcc.amount_path || preset.amount_path);
     const memoPath = String(pubAcc.memo_path || preset.memo_path);
     const configuredCurrencyPath = String(pubAcc.currency_path || preset.currency_path || '').trim();
     const requireCurrency = gateway.preset_code === 'CUSTOM' || Boolean(configuredCurrencyPath);
     const effectiveCurrencyPath = configuredCurrencyPath || 'currency';
-    const rootList = Array.isArray(json)
-      ? json
+    const rootList = Array.isArray(effectiveJson)
+      ? effectiveJson
       : preset.array_root_path
-        ? safeGetByPath(json, preset.array_root_path)
-        : json?.data && Array.isArray(json.data)
-          ? json.data
-          : json
-            ? [json]
+        ? safeGetByPath(effectiveJson, preset.array_root_path)
+        : effectiveJson?.data && Array.isArray(effectiveJson.data)
+          ? effectiveJson.data
+          : effectiveJson
+            ? [effectiveJson]
             : [];
     const items = Array.isArray(rootList) ? rootList : [];
     if (items.length === 0) {
@@ -1513,6 +1706,13 @@ export async function verifyAndParseUniversalQrWebhook(params: {
 
     const events: ParsedUniversalQrWebhookEvent[] = [];
     for (const item of items) {
+      // Credit-only filtering for Indonesian bank mutation feeds (Moota CR / CekMutasi credit)
+      if (preset.code === 'MOOTA' && item?.type && String(item.type).toUpperCase() !== 'CR') {
+        continue;
+      }
+      if (preset.code === 'CEKMUTASI' && item?.type && String(item.type).toLowerCase() !== 'credit') {
+        continue;
+      }
       const txId = String(safeGetByPath(item, txPath) ?? '').trim();
       const rawCurrency = safeGetByPath(item, effectiveCurrencyPath);
       const evCurr = resolveWebhookEventCurrencyAndExponent({

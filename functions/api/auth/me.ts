@@ -15,6 +15,7 @@ import {
   verifyPasswordPBKDF2,
   isBcryptHash,
   verifyBcryptPassword,
+  hasLocalPassword,
 } from '../../services/auth_service';
 
 interface Env {
@@ -482,8 +483,8 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
         );
       }
 
-      // If user had existing password hash, verify old password
-      if (member.password_hash) {
+      // If user had an active local password hash (ignore Google OAuth disabled sentinels), verify old password
+      if (hasLocalPassword(member.password_hash)) {
         if (!oldPassword) {
           return new Response(
             JSON.stringify({ success: false, message: 'Vui lòng nhập mật khẩu hiện tại để đổi mật khẩu mới.' }),

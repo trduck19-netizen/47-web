@@ -675,7 +675,9 @@
     "saveSuccess": "Universal QR gateway saved!",
     "deleteSuccess": "Universal QR gateway deleted.",
     "approveSuccess": "Payment confirmed and order delivered!",
-    "rejectSuccess": "QR payment intent rejected."
+    "rejectSuccess": "QR payment intent rejected.",
+    "proxyValueLabel": "PromptPay Proxy (Thai Mobile / National ID / e-Wallet)",
+    "bankAccountOnlyLabel": "Receiving Bank Account Number (optional slip match)"
   },
   "sellerPaymentCountry": {
     "title": "Shop Payment Country Flag",
@@ -723,5 +725,12 @@
     "imgChooseAnother": "Click to choose another image",
     "imgRemove": "Remove image",
     "imgUrlPlaceholder": "https://images.unsplash.com/... or /logo.webp"
+  },
+  "sellerSaasExt": {
+    "bankLabel": "Receiving Bank",
+    "accountNumberLabel": "Account Number",
+    "accountHolderLabel": "Account Holder",
+    "qrScanHint": "Scan VietQR for instant Pro activation",
+    "bankNotConfigured": "Platform operator bank account is not configured yet (SAAS_OPERATOR_BANK_* / Platform SePay)."
   }
 }

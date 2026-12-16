@@ -18,6 +18,7 @@
  */
 import { verifyStoreApiAccess } from './store_api_service';
 import { extractUserAiKeyFromRequest } from './user_ai_api_service';
+import { generateVietQrPayload, getBankBin } from './marketplace_service';
 
 export const FREE_R2_QUOTA_BYTES = 200 * 1024 * 1024; // 200 MiB (209,715,200)
 export const PRO_R2_QUOTA_BYTES = 10 * 1024 * 1024 * 1024; // 10 GiB (10,737,418,240)
@@ -328,6 +329,43 @@ export async function handleSellerSaasRoute(
       )
       .run();
 
+    // Resolve operator payout bank info from Cloudflare env or system_settings['wcg_admin_sepay_v4']
+    let bankName = String(env?.SAAS_OPERATOR_BANK_NAME || '').trim();
+    let accountNumber = String(env?.SAAS_OPERATOR_BANK_ACCOUNT || '').trim();
+    let accountHolder = String(env?.SAAS_OPERATOR_ACCOUNT_HOLDER || '').trim();
+    if (!bankName || !accountNumber) {
+      try {
+        const sepayRow = await db
+          .prepare("SELECT value FROM system_settings WHERE key = 'wcg_admin_sepay_v4' LIMIT 1")
+          .first<{ value?: string }>();
+        if (sepayRow?.value) {
+          const parsed = typeof sepayRow.value === 'string' ? JSON.parse(sepayRow.value) : sepayRow.value;
+          if (!bankName && parsed?.bankName) bankName = String(parsed.bankName).trim();
+          if (!accountNumber && parsed?.accountNumber) accountNumber = String(parsed.accountNumber).trim();
+          if (!accountHolder && (parsed?.accountName || parsed?.accountHolder)) {
+            accountHolder = String(parsed.accountName || parsed.accountHolder).trim();
+          }
+        }
+      } catch {}
+    }
+    let vietqrPayload: string | null = null;
+    let qrUrl: string | null = null;
+    if (bankName && accountNumber) {
+      try {
+        const bin = getBankBin(bankName);
+        vietqrPayload = generateVietQrPayload({
+          bankName,
+          accountNumber,
+          amount: PRO_MONTHLY_PRICE_VND,
+          content: invoiceCode,
+        });
+        qrUrl = `https://img.vietqr.io/image/${bin}-${encodeURIComponent(accountNumber)}-compact2.png?amount=${PRO_MONTHLY_PRICE_VND}&addInfo=${encodeURIComponent(invoiceCode)}${accountHolder ? `&accountName=${encodeURIComponent(accountHolder)}` : ''}`;
+      } catch {
+        vietqrPayload = null;
+        qrUrl = null;
+      }
+    }
+
     return jsonRes(
       {
         success: true,
@@ -343,6 +381,16 @@ export async function handleSellerSaasRoute(
           created_at: nowIso,
         },
         payment_memo: invoiceCode,
+        payment_instructions: {
+          configured: Boolean(bankName && accountNumber),
+          bank_name: bankName || null,
+          account_number: accountNumber || null,
+          account_holder: accountHolder || null,
+          amount_vnd: PRO_MONTHLY_PRICE_VND,
+          payment_memo: invoiceCode,
+          vietqr_payload: vietqrPayload,
+          qr_url: qrUrl,
+        },
       },
       201
     );

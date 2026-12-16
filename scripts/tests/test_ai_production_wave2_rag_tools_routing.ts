@@ -859,10 +859,10 @@ async function run() {
 
   // ── 7. Step 10: Multi-Model Complexity Router, Gemini 3.x Hygiene & 1-Shot Auto-Escalation ──
   check(
-    'Step 10: Default models upgraded off deprecated gemini-2.5-flash to 3.5-flash-lite / 3.6-flash / 2.5-flash-lite',
+    'Step 10: Default models upgraded off deprecated gemini-2.5-flash to 3.5-flash-lite / 3.6-flash / 3.1-flash-lite',
     DEFAULT_LITE_GEMINI_MODEL === 'gemini-3.5-flash-lite' &&
       DEFAULT_STRONG_GEMINI_MODEL === 'gemini-3.6-flash' &&
-      DEFAULT_FALLBACK_GEMINI_MODEL === 'gemini-2.5-flash-lite',
+      DEFAULT_FALLBACK_GEMINI_MODEL === 'gemini-3.1-flash-lite',
     true
   );
 
@@ -1024,7 +1024,7 @@ async function run() {
       getCfgBody?.config?.explicit_context_cache_enabled === false &&
       getCfgBody?.model === 'gemini-3.5-flash-lite' &&
       getCfgBody?.models?.strongModel === 'gemini-3.6-flash' &&
-      getCfgBody?.models?.fallbackModel === 'gemini-2.5-flash-lite',
+      getCfgBody?.models?.fallbackModel === 'gemini-3.1-flash-lite',
     true
   );
 

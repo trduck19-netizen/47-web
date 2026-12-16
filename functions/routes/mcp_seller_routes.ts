@@ -48,7 +48,7 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
         industry_id: { type: 'string' },
         description: { type: 'string' },
         warranty_hours: { type: 'integer', minimum: 1, maximum: 720 },
-        fulfillment_mode: { type: 'string', enum: ['AUTO_VAULT', 'MANUAL_SERVICE', 'EXTERNAL_LINK'] },
+        fulfillment_mode: { type: 'string', enum: ['AUTO_VAULT', 'MANUAL_SERVICE', 'EXTERNAL_LINK', 'R2_FILE', 'REMOTE_MCP'] },
         external_url: { type: 'string' },
       },
     },
@@ -65,7 +65,7 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
         price_core: { type: 'number', minimum: 1000 },
         is_paused: { type: 'boolean' },
         description: { type: 'string' },
-        fulfillment_mode: { type: 'string', enum: ['AUTO_VAULT', 'MANUAL_SERVICE', 'EXTERNAL_LINK'] },
+        fulfillment_mode: { type: 'string', enum: ['AUTO_VAULT', 'MANUAL_SERVICE', 'EXTERNAL_LINK', 'R2_FILE', 'REMOTE_MCP'] },
         external_url: { type: 'string' },
       },
     },
@@ -83,7 +83,7 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
         industry_id: { type: 'string' },
         description: { type: 'string' },
         warranty_hours: { type: 'integer', minimum: 1, maximum: 720 },
-        fulfillment_mode: { type: 'string', enum: ['AUTO_VAULT', 'MANUAL_SERVICE', 'EXTERNAL_LINK'] },
+        fulfillment_mode: { type: 'string', enum: ['AUTO_VAULT', 'MANUAL_SERVICE', 'EXTERNAL_LINK', 'R2_FILE', 'REMOTE_MCP'] },
         external_url: { type: 'string' },
         is_paused: { type: 'boolean' },
       },
@@ -544,7 +544,11 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
               ? 'MANUAL_SERVICE'
               : reqMode === 'SHIPPING'
                 ? 'SHIPPING'
-                : 'AUTO_VAULT';
+                : reqMode === 'R2_FILE'
+                  ? 'R2_FILE'
+                  : reqMode === 'REMOTE_MCP'
+                    ? 'REMOTE_MCP'
+                    : 'AUTO_VAULT';
 
         let nextExtUrl: string | null = existing.external_url || null;
         let nextExtPlatform: string | null = existing.external_platform || null;

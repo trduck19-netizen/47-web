@@ -10,6 +10,7 @@ import { bumpCatalogEpoch } from '../../services/cache_service';
 import { sweepExpiredSellers } from '../../services/seller_lifecycle_service';
 import { auditApprovedPromoSubmissions } from '../../services/seller_promo_extension_service';
 import { sweepExpiredUniversalQrIntents } from '../../services/seller_universal_qr_service';
+import { downgradeExpiredProSellers } from '../../services/seller_saas_service';
 
 async function getCronTableCols(db: D1Database, tableName: string): Promise<Set<string>> {
   try {
@@ -265,6 +266,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     universalQrSweep = { ok: false, expired_intents: 0, error: String(err?.message || 'Universal QR sweep failed') };
   }
 
+  // 11. Seller Pro SaaS Grace-Period Downgrade Sweep (Đợt P1 #4)
+  let saasProDowngrade: Record<string, any> = { ok: true, downgraded_count: 0 };
+  try {
+    const res = await downgradeExpiredProSellers(env.DB);
+    saasProDowngrade = {
+      ok: true,
+      downgraded_count: Number(res?.downgradedCount || 0),
+      cutoff_iso: res?.cutoffIso || null,
+    };
+  } catch (err: any) {
+    saasProDowngrade = { ok: false, downgraded_count: 0, error: String(err?.message || 'Seller Pro SaaS downgrade sweep failed') };
+  }
+
   const failedPhases: string[] = [];
   if (!billingPhase.ok) failedPhases.push('billing_sweep');
   if (!payCoreReaper.ok) failedPhases.push('pay_core_reaper');
@@ -276,6 +290,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   if (!sellerLifecycleSweep.ok) failedPhases.push('seller_lifecycle_sweep');
   if (!promoRetentionAudit.ok) failedPhases.push('promo_retention_audit');
   if (!universalQrSweep.ok) failedPhases.push('universal_qr_sweep');
+  if (!saasProDowngrade.ok) failedPhases.push('saas_pro_downgrade');
   const allOk = failedPhases.length === 0;
 
   return new Response(
@@ -294,6 +309,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       seller_lifecycle_sweep: sellerLifecycleSweep,
       promo_retention_audit: promoRetentionAudit,
       universal_qr_sweep: universalQrSweep,
+      saas_pro_downgrade: saasProDowngrade,
       timestamp: new Date().toISOString(),
     }),
     { status: allOk ? 200 : 500, headers: CORS_HEADERS }

@@ -170,18 +170,20 @@ export function buildSgQrPayNow(params: {
   memo?: string;
   expiryYyyyMmDd?: string;
 }): string {
-  const isUen = String(params.proxyType || '').toUpperCase() === 'UEN';
-  let proxyVal = String(params.proxyValue || '').trim();
-  if (!proxyVal) {
+  const proxyValRaw = String(params.proxyValue || '').trim();
+  if (!proxyValRaw) {
     throw new SellerGatewayConfigError('INVALID_SGQR_PROXY', 'SGQR PayNow yêu cầu số di động (+65...) hoặc UEN.', 400);
   }
+  const explicitProxyType = String(params.proxyType || '').toUpperCase().trim();
+  const isUen = explicitProxyType === 'UEN' || (!explicitProxyType && /[A-Za-z]/.test(proxyValRaw));
+  let proxyVal = proxyValRaw;
   if (!isUen) {
     const d = proxyVal.replace(/\D+/g, '');
     if (d.length === 8) proxyVal = `+65${d}`;
     else if (d.length === 10 && d.startsWith('65')) proxyVal = `+${d}`;
     else if (!proxyVal.startsWith('+')) proxyVal = `+${d}`;
   } else {
-    proxyVal = proxyVal.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+    proxyVal = proxyVal.toUpperCase().replace(/[^A-Z0-9\-.]/g, '').slice(0, 20);
   }
 
   const isDynamic = params.amountMinorSgd > 0;
@@ -225,6 +227,8 @@ export function buildKhQr(params: {
   currency: 'KHR' | 'USD';
   amountMinor: number;
   memo?: string;
+  createdAtMs?: number;
+  expiresAtMs?: number;
 }): string {
   const bakongId = String(params.bakongAccountId || '').trim();
   if (!bakongId || !bakongId.includes('@')) {
@@ -260,6 +264,17 @@ export function buildKhQr(params: {
   if (cleanMemo) {
     raw += tlv('62', tlv('01', cleanMemo));
   }
+  if (isDynamic) {
+    const createdMs = Math.floor(
+      typeof params.createdAtMs === 'number' && Number.isFinite(params.createdAtMs) ? params.createdAtMs : Date.now()
+    );
+    const expiresMs = Math.floor(
+      typeof params.expiresAtMs === 'number' && Number.isFinite(params.expiresAtMs) && params.expiresAtMs > createdMs
+        ? params.expiresAtMs
+        : createdMs + 15 * 60_000
+    );
+    raw += tlv('99', tlv('00', String(createdMs)) + tlv('01', String(expiresMs)));
+  }
   return appendEmvcoCrc(raw);
 }
 
@@ -286,14 +301,15 @@ export function buildPixBrCode(params: {
     .slice(0, 25);
   const finalTxId = rawTxId || '***';
 
-  const isDynamic = params.amountMinorBrl > 0;
+  // BCB Pix BR Code spec: static Pix key (Tag 26.01) MUST use Point of Initiation '11' even with preset Tag 54 amount
+  const hasAmount = params.amountMinorBrl > 0;
   let raw =
     tlv('00', '01') +
-    tlv('01', isDynamic ? '12' : '11') +
+    tlv('01', '11') +
     tlv('26', tag26Val) +
     tlv('52', '0000') +
     tlv('53', '986');
-  if (isDynamic) {
+  if (hasAmount) {
     raw += tlv('54', formatAmount(params.amountMinorBrl, 2));
   }
   raw +=
@@ -327,7 +343,7 @@ export function buildUpiUri(params: {
     q.set('tr', cleanRef);
     q.set('tn', cleanRef);
   }
-  return `upi://pay?${q.toString()}`;
+  return `upi://pay?${q.toString().replace(/%40/gi, '@')}`;
 }
 
 /** 7. LOCAL_SEPA — European Payments Council EPC069-12 (strictly 12 lines) */
@@ -380,6 +396,14 @@ export function buildSwissQrBill(params: {
   const iban = String(params.iban || '').toUpperCase().replace(/\s+/g, '');
   if (!/^(CH|LI)\d{2}[A-Z0-9]{17}$/.test(iban)) {
     throw new SellerGatewayConfigError('INVALID_SWISS_IBAN', 'Swiss QR-bill yêu cầu IBAN Thụy Sĩ/Liechtenstein 21 ký tự (CH/LI...).', 400);
+  }
+  const iid = Number(iban.slice(4, 9));
+  if (Number.isFinite(iid) && iid >= 30000 && iid <= 31999) {
+    throw new SellerGatewayConfigError(
+      'SWISS_QR_IBAN_REQUIRES_QRR',
+      'QR-IBAN Thụy Sĩ (IID 30000–31999) bắt buộc dùng mã tham chiếu QRR có cấu trúc; vui lòng nhập IBAN tiêu chuẩn khi dùng chế độ tham chiếu NON.',
+      400
+    );
   }
   const currency = String(params.currency || 'CHF').toUpperCase() === 'EUR' ? 'EUR' : 'CHF';
   const lines = [

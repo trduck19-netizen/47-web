@@ -920,8 +920,18 @@ export function isKillSwitchExemptWebhookRoute(
   url?: URL | null,
   env?: Partial<D1GuardEnv> | null
 ): boolean {
-  if (String(method || '').toUpperCase() !== 'POST') return false;
+  const upperMethod = String(method || '').toUpperCase();
   const normalizedPath = normalizeGuardPathname(lowerPath).toLowerCase();
+  if (upperMethod === 'GET') {
+    return Boolean(
+      url &&
+        RE_WEBHOOK_QR_SELLER.test(normalizedPath) &&
+        /^\/api\/webhooks\/qr\/vmq\/seller\//i.test(normalizedPath) &&
+        String(url.searchParams.get('sign') || '').trim().length > 0 &&
+        String(url.searchParams.get('payId') || '').trim().length > 0
+    );
+  }
+  if (upperMethod !== 'POST') return false;
   const matched = KILL_SWITCH_EXEMPT_WEBHOOK_POST_ROUTES.some((re) => re.test(normalizedPath));
   if (!matched) return false;
   if (!headers) return true;
@@ -981,6 +991,7 @@ export function isKillSwitchExemptWebhookRoute(
         'x-webhook-key',
         'x-payos-signature',
         'x-openpix-signature',
+        'x-openpix-authorization',
         'hitpay-signature',
         'secure-token',
         'x-casso-token',
@@ -990,16 +1001,23 @@ export function isKillSwitchExemptWebhookRoute(
         'x-ecpay-signature',
         'x-jws-signature',
         'x-tochka-signature',
+        'x-cekmutasi-signature',
+        'x-moota-signature',
       ]) ||
       hasNonEmptyAuthTokenHeader(headers, ['authorization'])
     ) {
+      return true;
+    }
+    // VMQ signed GET callback (?payId=...&sign=...)
+    if (url && /\/api\/webhooks\/qr\/vmq\/seller\//i.test(normalizedPath) && url.searchParams.get('sign') && url.searchParams.get('payId')) {
       return true;
     }
     const ct = String(headers.get('content-type') || '').trim().toLowerCase();
     const isStructuredBody =
       ct === 'application/json' ||
       ct.startsWith('application/json;') ||
-      ct.includes('application/x-www-form-urlencoded');
+      ct.includes('application/x-www-form-urlencoded') ||
+      ct.includes('text/plain');
     return isStructuredBody && hasDeclaredBoundedContentLength(headers);
   }
   if (RE_WEBHOOK_SHIPPING.test(normalizedPath)) {

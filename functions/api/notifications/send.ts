@@ -1,5 +1,6 @@
 import { verifyAdminAuth } from '../../services/mission_service';
 import { getBrandIdentity } from '../../services/brand_service';
+import { resolveEmailProviderConfig } from '../../services/email_service';
 import {
   DEFAULT_EMAIL_CONFIG,
   EmailProviderConfig,
@@ -83,15 +84,16 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
       }
     }
 
-    // 1. Lấy cấu hình email provider từ D1
-    const row: any = await env.DB.prepare(
-      'SELECT value FROM system_settings WHERE key = ? LIMIT 1'
-    ).bind('wcg_email_provider_config_v1').first().catch(() => null);
-
-    let config: EmailProviderConfig = DEFAULT_EMAIL_CONFIG;
-    if (row && row.value) {
-      try { config = { ...DEFAULT_EMAIL_CONFIG, ...JSON.parse(row.value) }; } catch {}
-    }
+    // 1. Lấy cấu hình email provider SSOT (Cloudflare Secrets + D1 wcg_email_provider_config_v1)
+    const resolvedEmail = await resolveEmailProviderConfig(env.DB, env as any);
+    const config: EmailProviderConfig = {
+      ...DEFAULT_EMAIL_CONFIG,
+      provider: resolvedEmail.provider,
+      apiKey: resolvedEmail.apiKey,
+      senderEmail: resolvedEmail.fromEmail,
+      senderName: resolvedEmail.fromName || DEFAULT_EMAIL_CONFIG.senderName,
+      isEnabled: resolvedEmail.isEnabled,
+    };
 
     if (!config.apiKey || !config.apiKey.trim()) {
       return new Response(

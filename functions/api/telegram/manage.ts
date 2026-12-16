@@ -18,7 +18,7 @@ import {
   recordTelegramAdminLog,
   sendTelegramApiMessage,
 } from '../../services/telegram_service';
-import { verifyAiKeyAuth } from '../../services/mission_service';
+import { verifyAdminAuth } from '../../services/mission_service';
 
 interface Env {
   DB: D1Database;
@@ -50,19 +50,24 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     });
   }
 
-  // 1. Xác thực bắt buộc bằng scope TELEGRAM_FULL (hoặc ADMIN_FULL / Master Key)
-  const authCheck = await verifyAiKeyAuth(request, env.DB, env, 'TELEGRAM_FULL');
+  // 1. Xác thực bắt buộc bằng phiên Admin JWT hoặc khóa API mang scope TELEGRAM_FULL / ADMIN_FULL
+  const authCheck = await verifyAdminAuth(request, env as any, 'TELEGRAM_FULL');
   if (!authCheck.authorized) {
     return new Response(
       JSON.stringify({
         success: false,
-        error: authCheck.error || 'Unauthorized: Yêu cầu khóa API mang scope TELEGRAM_FULL.',
+        error: authCheck.error || 'Unauthorized: Yêu cầu phiên Quản trị viên hoặc khóa API mang scope TELEGRAM_FULL.',
       }),
-      { status: 401, headers: CORS_HEADERS }
+      { status: authCheck.statusCode || 401, headers: CORS_HEADERS }
     );
   }
 
-  const callerIdentity = authCheck.keyRecord?.key_name || authCheck.keyRecord?.id || 'master_key';
+  const callerIdentity =
+    (authCheck as any).keyRecord?.key_name ||
+    (authCheck as any).keyRecord?.id ||
+    authCheck.adminName ||
+    authCheck.adminId ||
+    'admin';
 
   // 2. Bảo đảm schema D1 sẵn sàng (telegram_messages & telegram_admin_log)
   await ensureTelegramSchema(env.DB);

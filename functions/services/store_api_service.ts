@@ -884,29 +884,79 @@ export async function verifyStoreApiAccess(
   }
 
   const memberId = resolvedMember.id;
+  const requestedSellerId = String(
+    request.headers.get('X-Seller-Id') || request.headers.get('x-seller-id') || ''
+  ).trim();
 
   if (!seller) {
-    seller = await env.DB
-      .prepare('SELECT * FROM sellers WHERE owner_member_id = ? AND deleted_at IS NULL LIMIT 1')
-      .bind(memberId)
-      .first<SellerRecord>();
-  }
+    if (requestedSellerId) {
+      const ownedRequested = await env.DB
+        .prepare('SELECT * FROM sellers WHERE id = ? AND owner_member_id = ? AND deleted_at IS NULL LIMIT 1')
+        .bind(requestedSellerId, memberId)
+        .first<SellerRecord>();
+      if (ownedRequested) {
+        seller = ownedRequested;
+        subRole = 'OWNER';
+      } else {
+        const subRequested = await env.DB
+          .prepare(`
+            SELECT s.*, sa.role as sub_role
+            FROM seller_subaccounts sa
+            JOIN sellers s ON sa.seller_id = s.id
+            WHERE sa.member_id = ? AND sa.seller_id = ? AND s.deleted_at IS NULL
+            LIMIT 1
+          `)
+          .bind(memberId, requestedSellerId)
+          .first<any>();
+        if (subRequested) {
+          seller = subRequested;
+          subRole = subRequested.sub_role;
+        } else {
+          return {
+            authorized: false,
+            status: 403,
+            code: 'SELLER_SWITCH_FORBIDDEN',
+            error: 'Từ chối truy cập: Bạn không có quyền truy cập gian hàng được yêu cầu qua X-Seller-Id.',
+          };
+        }
+      }
+    } else {
+      const ownSeller = await env.DB
+        .prepare('SELECT * FROM sellers WHERE owner_member_id = ? AND deleted_at IS NULL LIMIT 1')
+        .bind(memberId)
+        .first<SellerRecord & { is_auto_provisioned?: number }>();
 
-  if (!seller) {
-    const sub = await env.DB
-      .prepare(`
-        SELECT s.*, sa.role as sub_role 
-        FROM seller_subaccounts sa
-        JOIN sellers s ON sa.seller_id = s.id
-        WHERE sa.member_id = ? AND s.deleted_at IS NULL
-        LIMIT 1
-      `)
-      .bind(memberId)
-      .first<any>();
+      const isDormantAutoShop =
+        Boolean(ownSeller) &&
+        String(ownSeller?.status || '').toUpperCase() === 'DORMANT' &&
+        (ownSeller?.is_auto_provisioned === undefined || Number(ownSeller.is_auto_provisioned) === 1);
 
-    if (sub) {
-      seller = sub;
-      subRole = sub.sub_role;
+      // Prefer assigned employer store in seller_subaccounts when member has no store OR only has an unused auto-provisioned DORMANT shell
+      if (!ownSeller || isDormantAutoShop) {
+        const sub = await env.DB
+          .prepare(`
+            SELECT s.*, sa.role as sub_role
+            FROM seller_subaccounts sa
+            JOIN sellers s ON sa.seller_id = s.id
+            WHERE sa.member_id = ? AND s.deleted_at IS NULL
+            ORDER BY CASE WHEN UPPER(s.status) = 'ACTIVE' THEN 0 WHEN UPPER(s.status) = 'TRIAL' THEN 1 ELSE 2 END, sa.created_at ASC
+            LIMIT 1
+          `)
+          .bind(memberId)
+          .first<any>()
+          .catch(() => null);
+
+        if (sub) {
+          seller = sub;
+          subRole = sub.sub_role;
+        } else if (ownSeller) {
+          seller = ownSeller;
+          subRole = 'OWNER';
+        }
+      } else {
+        seller = ownSeller;
+        subRole = 'OWNER';
+      }
     }
   }
 
