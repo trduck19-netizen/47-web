@@ -51,6 +51,17 @@ jobs:
       - name: Run Rule 10 security scan (zero secrets)
         run: npm run check:rule10
 
+      - name: Run i18n, locale parity, log hygiene, report integrity & pre-commit guardrails
+        run: |
+          npm run check:i18n
+          npm run check:locale-parity
+          npm run check:utf8-logs
+          npm run check:report-integrity
+          npm run check:guardrails
+
+      - name: Verify TypeScript Auto-Ratchet & Per-File Diff-Zero
+        run: npm run tsc:ratchet -- --verify-only
+
       - name: Resolve expected X-Build-Id
         id: build_meta
         run: |
@@ -61,7 +72,16 @@ jobs:
       - name: Run clean build (i18n, tsc homepage, Lean Guard, Vite, Edge Worker)
         env:
           COMMIT_HASH: ${{ steps.build_meta.outputs.build_id }}
-        run: npm run build -- --require-clean
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY || secrets.VITE_TURNSTILE_SITE_KEY }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID || secrets.VITE_GOOGLE_CLIENT_ID }}
+        run: |
+          if [ -z "${VITE_TURNSTILE_SITE_KEY:-}" ]; then
+            echo "::warning::VITE_TURNSTILE_SITE_KEY is not set in GitHub Actions Variables or Secrets."
+          fi
+          if [ -z "${VITE_GOOGLE_CLIENT_ID:-}" ]; then
+            echo "::warning::VITE_GOOGLE_CLIENT_ID is not set in GitHub Actions Variables or Secrets."
+          fi
+          npm run build -- --require-clean
 
       - name: Run full regression test suite
         run: npm test
@@ -171,7 +191,47 @@ jobs:
           name: pages-dist-${{ needs.test-and-build.outputs.build_id }}
           path: dist
 
+      - name: Capture previous production deployment IDs for Pages auto-rollback
+        id: prev_deployments
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const accountId = process.env.CLOUDFLARE_ACCOUNT_ID || "";
+            const token = process.env.CLOUDFLARE_API_TOKEN || "";
+            const outFile = process.env.GITHUB_OUTPUT;
+            async function fetchLatestProdId(project) {
+              try {
+                const res = await fetch(
+                  `https://api.cloudflare.com/client/v4/accounts/${accountId}/pages/projects/${project}/deployments?env=production&per_page=10`,
+                  { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) }
+                );
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok || !json?.success || !Array.isArray(json?.result)) {
+                  console.log(`::warning::Could not fetch previous deployment ID for ${project} (http=${res.status})`);
+                  return "";
+                }
+                const found = json.result.find((d) => d?.environment === "production" && d?.latest_stage?.status === "success");
+                return String(found?.id || "");
+              } catch (err) {
+                console.log(`::warning::Error fetching previous deployment ID for ${project}: ${err?.message || err}`);
+                return "";
+              }
+            }
+            (async () => {
+              const shopPrevId = await fetchLatestProdId("universal-mall-shop");
+              const adminPrevId = await fetchLatestProdId("admin-universal-mall");
+              console.log(`Recorded previous production deployments: shop=${shopPrevId || "<none>"} admin=${adminPrevId || "<none>"}`);
+              if (outFile) {
+                fs.appendFileSync(outFile, `shop_prev_id=${shopPrevId}\nadmin_prev_id=${adminPrevId}\n`, "utf8");
+              }
+            })();
+          '
+
       - name: Deploy universal-mall-shop (Client Storefront)
+        id: deploy_shop
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -183,6 +243,7 @@ jobs:
             --commit-dirty=false
 
       - name: Deploy admin-universal-mall (Admin Console)
+        id: deploy_admin
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -263,4 +324,58 @@ jobs:
           draft_check=$(curl -fsSL --max-time 15 --connect-timeout 5 "https://universal-mall-shop.pages.dev/api/news?status=DRAFT&nocache=1")
           node -e "const j=JSON.parse(process.argv[1]); const drafts=(j.articles||[]).filter(a=>a.status!=='PUBLISHED'); console.log('[News Read-Only Check] total=', j.total, 'non_published=', drafts.length); if(!j.success || drafts.length>0) process.exit(1);" "$draft_check"
 
-          echo "PASS: X-Build-Id=${EXPECTED_BUILD_ID}, HTML security headers, and read-only API checks verified on both domains."
+          # Official post-release verification gate (401 auth_me_unauth, 405 upload, sitemaps, 5x D1 /api/health, X-Build-Id parity)
+          node scripts/verify-pages-release.mjs "${EXPECTED_BUILD_ID}" --retries=6 --retry-delay-ms=5000
+
+          echo "PASS: X-Build-Id=${EXPECTED_BUILD_ID}, verify-pages-release, HTML security headers, and read-only API checks verified on both domains."
+
+      - name: Auto-Rollback Cloudflare Pages on post-deploy verification failure
+        if: failure() && (steps.deploy_shop.outcome == 'success' || steps.deploy_admin.outcome == 'success')
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SHOP_DEPLOYED: ${{ steps.deploy_shop.outcome }}
+          ADMIN_DEPLOYED: ${{ steps.deploy_admin.outcome }}
+          SHOP_PREV_ID: ${{ steps.prev_deployments.outputs.shop_prev_id }}
+          ADMIN_PREV_ID: ${{ steps.prev_deployments.outputs.admin_prev_id }}
+        run: |
+          node -e '
+            const accountId = process.env.CLOUDFLARE_ACCOUNT_ID || "";
+            const token = process.env.CLOUDFLARE_API_TOKEN || "";
+            const targets = [];
+            if (process.env.SHOP_DEPLOYED === "success" && process.env.SHOP_PREV_ID) {
+              targets.push({ project: "universal-mall-shop", deploymentId: process.env.SHOP_PREV_ID });
+            }
+            if (process.env.ADMIN_DEPLOYED === "success" && process.env.ADMIN_PREV_ID) {
+              targets.push({ project: "admin-universal-mall", deploymentId: process.env.ADMIN_PREV_ID });
+            }
+            if (targets.length === 0) {
+              console.log("::warning::Auto-Rollback skipped: no previous production deployment ID was captured.");
+              process.exit(0);
+            }
+            (async () => {
+              let hasFailure = false;
+              const rolledBack = [];
+              for (const t of targets) {
+                const res = await fetch(
+                  `https://api.cloudflare.com/client/v4/accounts/${accountId}/pages/projects/${t.project}/deployments/${t.deploymentId}/rollback`,
+                  {
+                    method: "POST",
+                    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+                    signal: AbortSignal.timeout(20000),
+                  }
+                );
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok || !json?.success) {
+                  hasFailure = true;
+                  console.error(`::error::Rollback failed for ${t.project} -> ${t.deploymentId} (http=${res.status})`);
+                } else {
+                  rolledBack.push(`${t.project}=${t.deploymentId}`);
+                }
+              }
+              if (rolledBack.length > 0) {
+                console.log(`::warning::Pages đã lùi về bản cũ (${rolledBack.join(", ")}); lưu ý D1 migrations và Cloudflare Workers (scam-risk-queue-consumer / d1-billing-guard-worker) vẫn giữ bản mới!`);
+              }
+              if (hasFailure) process.exit(1);
+            })();
+          '

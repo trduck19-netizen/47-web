@@ -14,6 +14,7 @@ import type {
   ProductCategoriesConfig,
   ProductCategoryItem,
   TenantLeadRecord,
+  ClaimedCodeRecord,
 } from '../types/game';
 import { setActiveBrandIdentity, getActiveBrandIdentity } from '../utils/brandRuntime';
 import { isSellerPortalPathname } from '../components/seller/sellerPortalTheme';

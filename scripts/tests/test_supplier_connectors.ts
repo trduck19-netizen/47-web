@@ -1013,8 +1013,14 @@ async function main() {
   // =========================================================================
   // PART 9: Bilingual Symmetry & Rule 9 Single-Screen Check (Mảnh 5)
   // =========================================================================
-  const viJson = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'src/locales/vi.json'), 'utf8'));
-  const enJson = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'src/locales/en.json'), 'utf8'));
+  const viJson = {
+    ...JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'src/locales/vi.json'), 'utf8')),
+    ...JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'src/locales/packs/admin-ops-vi.json'), 'utf8')),
+  };
+  const enJson = {
+    ...JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'src/locales/en.json'), 'utf8')),
+    ...JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'src/locales/packs/admin-ops-en.json'), 'utf8')),
+  };
   const viKeys = Object.keys(viJson.supplierConnectors || {}).sort();
   const enKeys = Object.keys(enJson.supplierConnectors || {}).sort();
   check('i18n_supplierConnectors_symmetry', JSON.stringify(viKeys) === JSON.stringify(enKeys) && viKeys.length >= 100, true);

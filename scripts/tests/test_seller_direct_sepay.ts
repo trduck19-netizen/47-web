@@ -617,8 +617,14 @@ async function main() {
   check('rule9_seller_sepay_table_fixed', (sellerUiSrc.match(/<table[^>]*table-fixed w-full/g) || []).length === 1, true);
   check('rule9_admin_sepay_tables_fixed', (adminUiSrc.match(/<table[^>]*table-fixed w-full/g) || []).length === 2, true);
 
-  const viJson = JSON.parse(fs.readFileSync(path.resolve(root, 'src/locales/vi.json'), 'utf8'));
-  const enJson = JSON.parse(fs.readFileSync(path.resolve(root, 'src/locales/en.json'), 'utf8'));
+  const viJson = {
+    ...JSON.parse(fs.readFileSync(path.resolve(root, 'src/locales/vi.json'), 'utf8')),
+    ...JSON.parse(fs.readFileSync(path.resolve(root, 'src/locales/packs/admin-ops-vi.json'), 'utf8')),
+  };
+  const enJson = {
+    ...JSON.parse(fs.readFileSync(path.resolve(root, 'src/locales/en.json'), 'utf8')),
+    ...JSON.parse(fs.readFileSync(path.resolve(root, 'src/locales/packs/admin-ops-en.json'), 'utf8')),
+  };
   check(
     'rule12_i18n_symmetry_sepay_sections',
     JSON.stringify(Object.keys(viJson.sellerSepay).sort()) === JSON.stringify(Object.keys(enJson.sellerSepay).sort()) &&

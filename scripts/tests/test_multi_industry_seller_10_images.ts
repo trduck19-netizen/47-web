@@ -649,8 +649,14 @@ async function main() {
     true
   );
 
-  const viDict = JSON.parse(fs.readFileSync(path.resolve(root, 'src/locales/vi.json'), 'utf8'));
-  const enDict = JSON.parse(fs.readFileSync(path.resolve(root, 'src/locales/en.json'), 'utf8'));
+  const viDict = {
+    ...JSON.parse(fs.readFileSync(path.resolve(root, 'src/locales/vi.json'), 'utf8')),
+    ...JSON.parse(fs.readFileSync(path.resolve(root, 'src/locales/packs/seller-vi.json'), 'utf8')),
+  };
+  const enDict = {
+    ...JSON.parse(fs.readFileSync(path.resolve(root, 'src/locales/en.json'), 'utf8')),
+    ...JSON.parse(fs.readFileSync(path.resolve(root, 'src/locales/packs/seller-en.json'), 'utf8')),
+  };
   const viAll = flattenLeaves(viDict);
   const enAll = flattenLeaves(enDict);
   check(

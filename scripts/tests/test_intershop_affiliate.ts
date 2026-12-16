@@ -3191,8 +3191,16 @@ async function main() {
   await test('20. Rule 12 Dictionary Symmetry for sellerAffiliate, intershopAffiliate, sellerCenter & apiKeys (vi.json == en.json)', async () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
-    const vi = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'src/locales/vi.json'), 'utf8'));
-    const en = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'src/locales/en.json'), 'utf8'));
+    const vi = {
+      ...JSON.parse(fs.readFileSync(path.join(process.cwd(), 'src/locales/vi.json'), 'utf8')),
+      ...JSON.parse(fs.readFileSync(path.join(process.cwd(), 'src/locales/packs/seller-vi.json'), 'utf8')),
+      ...JSON.parse(fs.readFileSync(path.join(process.cwd(), 'src/locales/packs/admin-ops-vi.json'), 'utf8')),
+    };
+    const en = {
+      ...JSON.parse(fs.readFileSync(path.join(process.cwd(), 'src/locales/en.json'), 'utf8')),
+      ...JSON.parse(fs.readFileSync(path.join(process.cwd(), 'src/locales/packs/seller-en.json'), 'utf8')),
+      ...JSON.parse(fs.readFileSync(path.join(process.cwd(), 'src/locales/packs/admin-ops-en.json'), 'utf8')),
+    };
 
     for (const section of ['sellerAffiliate', 'intershopAffiliate', 'sellerCenter', 'apiKeys']) {
       const viKeys = Object.keys(vi[section] || {}).sort();

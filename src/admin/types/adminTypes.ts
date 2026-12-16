@@ -63,7 +63,10 @@ export interface GameAdminRecord {
   category: string;
   rating: number;
   icon_url: string;
+  iconUrl?: string;
   banner_url?: string;
+  bannerUrl?: string;
+  cover_image_url?: string;
   description: string;
   short_description?: string;
   instructions: string;

@@ -172,10 +172,13 @@ async function main() {
     true
   );
 
-  const appSrc = fs.readFileSync(path.resolve(root, 'src/App.tsx'), 'utf8');
+  const appSrc = [
+    fs.readFileSync(path.resolve(root, 'src/App.tsx'), 'utf8'),
+    fs.readFileSync(path.resolve(root, 'src/hooks/useAppRouteAndProductActions.ts'), 'utf8'),
+  ].join('\n');
   const sellerCheckMatches = [...appSrc.matchAll(/isSellerPortalPathname\(/g)].map((m) => m.index || 0);
-  const adminHashMatches = [...appSrc.matchAll(/ADMIN_HASH_PREFIXES\.some\(/g)].map((m) => m.index || 0);
-  // Every ADMIN_HASH_PREFIXES.some(...) site (init state, parseHash, handlePopState) must have a preceding isSellerPortalPathname check within 500 chars
+  const adminHashMatches = [...appSrc.matchAll(/ADMIN_HASH_PREFIXES\.some\(|adminHashPrefixes\.some\(/g)].map((m) => m.index || 0);
+  // Every ADMIN_HASH_PREFIXES.some(...) site (init state, parseHash, handlePopState) must have a preceding isSellerPortalPathname check within 600 chars
   const allAdminSitesGuarded =
     adminHashMatches.length >= 3 &&
     adminHashMatches.every((aIdx) =>
@@ -481,10 +484,12 @@ async function main() {
     true
   );
 
+  const viSellerPack = JSON.parse(fs.readFileSync(path.resolve(root, 'src/locales/packs/seller-vi.json'), 'utf8'));
+  const enSellerPack = JSON.parse(fs.readFileSync(path.resolve(root, 'src/locales/packs/seller-en.json'), 'utf8'));
   const viPubLeaves = flattenLeaves(viDict.publicStore || {});
   const enPubLeaves = flattenLeaves(enDict.publicStore || {});
-  const viStudioLeaves = flattenLeaves(viDict.sellerStoreStudio || {});
-  const enStudioLeaves = flattenLeaves(enDict.sellerStoreStudio || {});
+  const viStudioLeaves = flattenLeaves(viSellerPack.sellerStoreStudio || viDict.sellerStoreStudio || {});
+  const enStudioLeaves = flattenLeaves(enSellerPack.sellerStoreStudio || enDict.sellerStoreStudio || {});
   check(
     'rule12_storefront_and_studio_dict_symmetry',
     viPubLeaves.length >= 60 &&

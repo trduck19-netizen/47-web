@@ -105,7 +105,8 @@ async function main() {
     assert.equal(/ເຮືອ(?!ນ)/.test(loRaw), false, 'lo.json must not contain standalone ເຮືອ (boat)');
     assert.equal(lo.shopeePhysical.shippingFrom, 'ຈັດສົ່ງຈາກ');
     assert.equal(lo.publicStore.specShipsFrom, 'ຈັດສົ່ງຈາກ');
-    assert.equal(lo.sellerProductEditor.fulfillBtn, 'ຈັດສົ່ງ / ດຳເນີນການ');
+    const loSellerPack = JSON.parse(readRepo('src/locales/packs/seller-lo.json'));
+    assert.equal((loSellerPack.sellerProductEditor || lo.sellerProductEditor).fulfillBtn, 'ຈັດສົ່ງ / ດຳເນີນການ');
     assert.equal(loRaw.includes('ລ່າສັດ'), false, 'lo.json must not contain ລ່າສັດ (hunt animals)');
     assert.equal(thRaw.includes('(เรือ)'), false, 'th.json must not contain (เรือ)');
     assert.equal(th.mall.categories.sectionSubtitle, '(5 หมวดหมู่หลัก)');

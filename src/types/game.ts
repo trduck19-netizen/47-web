@@ -156,6 +156,9 @@ export interface GiveawayCampaign {
     claimedAt: string;
     is_simulated?: boolean;
   }>;
+  status?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface GuideLinkItem {
@@ -288,6 +291,8 @@ export interface StoreProduct {
   payment_country_mode?: 'AUTO' | 'MANUAL' | 'GLOBAL' | null;
   payment_country_verified?: boolean;
   payment_active_gateways?: string[];
+  created_at?: string;
+  updated_at?: string;
 }
 
 // Store Category Model (Danh Mục Gói Code / Cửa Hàng)
@@ -438,6 +443,8 @@ export interface UtilityProduct {
   first_purchase_enabled?: boolean;
   first_purchase_price?: number | null;
   first_purchase_max_price?: number | null;
+  created_at?: string;
+  updated_at?: string;
 }
 
 // Utility Category Model (Danh Mục Tiện Ích)
@@ -476,11 +483,12 @@ export interface NewsArticle {
   slug: string;
   title: string;
   excerpt: string;
+  summary?: string;
   content: string; // Markdown or rich formatted text
   cover_url?: string;
   gallery_urls?: string[]; // Multiple images for article gallery / inline insertion
-  game_id?: string;
-  game_slug?: string;
+  game_id?: string | null;
+  game_slug?: string | null;
   game_name?: string;
   game_icon?: string;
   tags?: string[];
@@ -489,14 +497,17 @@ export interface NewsArticle {
   source_name?: string;
   source_url?: string;
   views?: number;
+  views_count?: number;
   virtual_views?: number; // Base views (Lượt xem ban đầu)
   views_growth_rate?: number; // Growth rate multiplier (1.0x, 1.5x, 2.0x...)
   read_time_minutes?: number;
+  reading_time_minutes?: number;
   is_featured?: boolean;
   is_hot?: boolean;
   status: 'PUBLISHED' | 'DRAFT' | 'SCHEDULED';
   published_at: string;
   scheduled_publish_at?: string;
+  created_at?: string;
   updated_at?: string;
 }
 
@@ -584,6 +595,11 @@ export interface UpcomingGame {
   isPinned?: boolean;
   approvedAt?: string;
   approvedBy?: string;
+  rolloverStatus?: string;
+  isLaunched?: boolean;
+  isRolledOver?: boolean;
+  hoursRemainingOnBanner?: number;
+  minutesRemainingOnBanner?: number;
   createdAt?: string;
   updatedAt?: string;
 }

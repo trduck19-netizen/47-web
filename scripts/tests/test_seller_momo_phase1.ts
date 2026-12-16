@@ -1141,8 +1141,14 @@ async function run() {
   const adminMomoUi = fs.readFileSync(path.resolve('src/admin/modules/AdminMomoGatewayPanel.tsx'), 'utf8');
   check('Rule 9: SellerMomoPanel & AdminMomoGatewayPanel use table-fixed w-full', sellerMomoUi.includes('table-fixed w-full') && adminMomoUi.includes('table-fixed w-full'), true);
 
-  const viJson = JSON.parse(fs.readFileSync(path.resolve('src/locales/vi.json'), 'utf8'));
-  const enJson = JSON.parse(fs.readFileSync(path.resolve('src/locales/en.json'), 'utf8'));
+  const viJson = {
+    ...JSON.parse(fs.readFileSync(path.resolve('src/locales/vi.json'), 'utf8')),
+    ...JSON.parse(fs.readFileSync(path.resolve('src/locales/packs/admin-ops-vi.json'), 'utf8')),
+  };
+  const enJson = {
+    ...JSON.parse(fs.readFileSync(path.resolve('src/locales/en.json'), 'utf8')),
+    ...JSON.parse(fs.readFileSync(path.resolve('src/locales/packs/admin-ops-en.json'), 'utf8')),
+  };
   const viMomoKeys = Object.keys(viJson.sellerMomo || {}).sort();
   const enMomoKeys = Object.keys(enJson.sellerMomo || {}).sort();
   const viAdminKeys = Object.keys(viJson.adminSellerMomo || {}).sort();

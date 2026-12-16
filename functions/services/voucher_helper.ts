@@ -505,6 +505,24 @@ export interface ReleasePlatformVoucherAtomicResult {
  * - Marks `voucher_released_at` (and optionally `status='COMPENSATED'` + `seller_parent_orders.status='PENDING_PAYMENT'`)
  *   in the same atomic batch, preserving any existing `compensated_at` wallet refund timestamp.
  */
+/**
+ * Fail-closed SQLite table existence check:
+ * returns false only when sqlite_master has no matching table or SQLite reports "no such table";
+ * re-throws transient D1/IO errors instead of swallowing them via `.catch(() => null)`.
+ */
+export async function hasSqliteTableStrict(db: D1Database, tableName: string): Promise<boolean> {
+  try {
+    const row = await db
+      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1")
+      .bind(tableName)
+      .first();
+    return Boolean(row);
+  } catch (err: any) {
+    if (/no such table/i.test(String(err?.message || ''))) return false;
+    throw err;
+  }
+}
+
 export async function releasePlatformVoucherAtomic(
   db: D1Database,
   params: ReleasePlatformVoucherAtomicParams
@@ -682,12 +700,7 @@ export async function releasePlatformVoucherAtomic(
     if (attemptId) {
       const voucherRelStamp = shouldStampVoucherReleased ? (params.alreadyReleasedAt || nowIso) : null;
       if (finalizeCompensated) {
-        const hasSellerOrdersTable = Boolean(
-          await db
-            .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'seller_orders' LIMIT 1")
-            .first()
-            .catch(() => null)
-        );
+        const hasSellerOrdersTable = await hasSqliteTableStrict(db, 'seller_orders');
         const parentRestoreSql = hasSellerOrdersTable
           ? `UPDATE seller_parent_orders
              SET status = CASE
