@@ -330,7 +330,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
               {showPlatformSolutions && (
                 <li>
                   <a
-                    href={`${langPrefix}/giai-phap-san`}
+                    href={`${langPrefix}${language === 'vi' ? '/giai-phap-san' : '/platform-solutions'}`}
                     onClick={handleSpaLink(onNavigatePlatformSolutions)}
                     className={linkClass}
                   >

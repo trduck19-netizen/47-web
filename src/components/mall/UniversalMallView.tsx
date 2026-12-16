@@ -3942,7 +3942,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
 
             {/* Bộ chuyển đổi ngôn ngữ VI / EN & Sáng / Tối */}
             <div className="hidden sm:block">
-              <LanguageSelector variant="compact" />
+              <LanguageSelector variant="compact" onDarkSurface />
             </div>
             <button
               type="button"

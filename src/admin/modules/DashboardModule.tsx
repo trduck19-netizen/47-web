@@ -610,26 +610,19 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
                       <div className="absolute inset-0 w-full h-full bg-gradient-to-br from-indigo-500 via-purple-600 to-pink-600 flex items-center justify-center text-white text-xs font-bold select-none">
                         {(game.name || 'G').replace(/[^\p{L}\p{N}\s]/gu, '').trim().slice(0, 2).toUpperCase() || 'GM'}
                       </div>
-                      <img
-                        src={game.icon_url || `/game_icons/${game.slug}.webp`}
-                        alt={game.name}
-                        referrerPolicy="no-referrer"
-                        className="absolute inset-0 w-full h-full object-cover transition-opacity duration-200"
-                        onError={(e) => {
-                          const target = e.target as HTMLImageElement;
-                          const slug = game.slug || game.id;
-                          if (!target.dataset.triedLocal) {
-                            target.dataset.triedLocal = '1';
-                            target.src = `/game_icons/${slug}.webp`;
-                          } else if (!target.dataset.triedProxy) {
-                            target.dataset.triedProxy = '1';
-                            const raw = game.icon_url && game.icon_url.startsWith('http') ? game.icon_url : '';
-                            target.src = `/api/game-icon?slug=${encodeURIComponent(slug)}${raw ? `&url=${encodeURIComponent(raw)}` : ''}`;
-                          } else {
+                      {game.icon_url && !game.icon_url.startsWith('/game_icons/') && (
+                        <img
+                          src={game.icon_url}
+                          alt={game.name}
+                          referrerPolicy="no-referrer"
+                          className="absolute inset-0 w-full h-full object-cover transition-opacity duration-200"
+                          onError={(e) => {
+                            const target = e.target as HTMLImageElement;
+                            target.onerror = null;
                             target.style.opacity = '0';
-                          }
-                        }}
-                      />
+                          }}
+                        />
+                      )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="truncate text-xs font-bold text-slate-900 dark:text-white">

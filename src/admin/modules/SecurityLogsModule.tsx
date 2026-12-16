@@ -93,12 +93,15 @@ export const SecurityLogsModule: React.FC<SecurityLogsModuleProps> = ({ onShowTo
       key: 'createdAt',
       header: t('securityLogsModule.colTime'),
       sortable: true,
-      width: '15%',
-      render: (item) => (
-        <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
-          {formatFullDateTime(item?.createdAt)}
-        </span>
-      ),
+      width: '16%',
+      render: (item) => {
+        const formatted = formatFullDateTime(item?.createdAt);
+        return (
+          <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate block max-w-full" title={formatted}>
+            {formatted}
+          </span>
+        );
+      },
     },
     {
       key: 'actorName',
@@ -106,11 +109,11 @@ export const SecurityLogsModule: React.FC<SecurityLogsModuleProps> = ({ onShowTo
       sortable: true,
       width: '18%',
       render: (item) => (
-        <div className="text-xs truncate">
+        <div className="text-xs min-w-0 overflow-hidden">
           <p className="font-bold text-slate-800 dark:text-slate-200 truncate" title={item.actorName}>
             {item.actorName}
           </p>
-          <p className="text-[11px] text-slate-400 truncate" title={item.actorEmail}>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate" title={item.actorEmail}>
             {item.actorEmail}
           </p>
         </div>
@@ -120,7 +123,7 @@ export const SecurityLogsModule: React.FC<SecurityLogsModuleProps> = ({ onShowTo
       key: 'action',
       header: t('securityLogsModule.colAction'),
       sortable: true,
-      width: '23%',
+      width: '21%',
       render: (item) => (
         <span
           className="font-mono text-[11px] font-bold text-indigo-600 dark:text-indigo-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded truncate block max-w-full"
@@ -133,13 +136,13 @@ export const SecurityLogsModule: React.FC<SecurityLogsModuleProps> = ({ onShowTo
     {
       key: 'targetId',
       header: t('securityLogsModule.colTarget'),
-      width: '16%',
+      width: '14%',
       render: (item) => (
         <span
           className="font-mono text-[11px] text-slate-600 dark:text-slate-400 truncate block max-w-full"
-          title={item.targetId || 'SYSTEM_GLOBAL'}
+          title={item.targetId || t('admOpsAExt.secSystemGlobal')}
         >
-          {item.targetId || 'SYSTEM_GLOBAL'}
+          {item.targetId || t('admOpsAExt.secSystemGlobal')}
         </span>
       ),
     },
@@ -156,7 +159,7 @@ export const SecurityLogsModule: React.FC<SecurityLogsModuleProps> = ({ onShowTo
       header: t('securityLogsModule.colIp'),
       width: '10%',
       render: (item) => (
-        <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate block" title={item.ipAddress || '—'}>
+        <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate block max-w-full" title={item.ipAddress || '—'}>
           {item.ipAddress || '—'}
         </span>
       ),
@@ -164,7 +167,7 @@ export const SecurityLogsModule: React.FC<SecurityLogsModuleProps> = ({ onShowTo
     {
       key: 'details',
       header: t('securityLogsModule.colDetails'),
-      width: '8%',
+      width: '11%',
       align: 'right',
       sticky: 'right',
       render: (item) => (

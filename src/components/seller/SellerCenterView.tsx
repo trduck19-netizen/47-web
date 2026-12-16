@@ -2856,11 +2856,11 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                               type="button"
                               onClick={() => handleDeleteProduct(p)}
                               disabled={deletingProductId === p.id}
-                              className="px-1.5 py-0.5 rounded-lg border border-destructive/30 text-destructive hover:bg-destructive/10 text-[10px] font-semibold flex items-center gap-0.5 whitespace-nowrap disabled:opacity-50 cursor-pointer"
+                              className="p-1 rounded-lg border border-rose-300 dark:border-rose-500/40 bg-rose-50/70 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-[10px] font-semibold flex items-center justify-center whitespace-nowrap disabled:opacity-50 cursor-pointer transition-colors"
                               title={t('sellerCenter.deleteProductBtn')}
                               aria-label={t('sellerCenter.deleteProductBtn')}
                             >
-                              <Trash2 className="w-2.5 h-2.5 shrink-0" />
+                              <Trash2 className="w-3 h-3 shrink-0" />
                             </button>
                           </div>
                         </td>

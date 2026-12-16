@@ -702,5 +702,22 @@
   "sellerDigitalCategories": {
     "digitalGroup": "10 Danh mục Sản phẩm số (Khuyên dùng)",
     "physicalGroup": "Ngành hàng Vật lý (Giao vận)"
+  },
+  "admShellExt": {
+    "imgUploadDefaultLabel": "Hình Ảnh / Banner (Tải từ máy hoặc dán Link)",
+    "imgUploadDefaultHelper": "Tự động nén ảnh siêu nhẹ (WebP/JPEG) khi tải lên từ máy tính.",
+    "imgUploadError": "Không thể xử lý hình ảnh này. Vui lòng thử ảnh khác.",
+    "imgUploadTabFile": "Tải Từ Máy",
+    "imgUploadTabUrl": "Nhập Link",
+    "imgCompressing": "Đang nén ảnh...",
+    "imgChooseFromDevice": "Bấm vào đây để chọn ảnh từ máy tính",
+    "imgSupportedFormats": "Hỗ trợ PNG, JPG, JPEG, WEBP — Tự động nén siêu nhẹ",
+    "imgClickToChange": "Nhấn vào đây để đổi ảnh khác",
+    "imgReady": "Ảnh Đã Tải Lên & Sẵn Sàng",
+    "imgCompressedStats": "{orig} → {comp} (Giảm {saved}%)",
+    "imgOptimizedBase64": "Ảnh Base64 đã tối ưu",
+    "imgChooseAnother": "Bấm vào để chọn ảnh khác từ máy",
+    "imgRemove": "Xóa ảnh",
+    "imgUrlPlaceholder": "https://images.unsplash.com/... hoặc /logo.webp"
   }
 }

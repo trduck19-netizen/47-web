@@ -20,6 +20,7 @@ import {
   Sparkles,
   ExternalLink,
   Download,
+  X,
 } from 'lucide-react';
 import { buildCyberpunkEmailHtml, EmailProviderConfig, DEFAULT_EMAIL_CONFIG } from '../../../functions/api/notifications/_emailHelper';
 import { dataService } from '../../services/dataService';
@@ -324,8 +325,8 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
             )}
             <span>{statusMsg.text}</span>
           </div>
-          <button onClick={() => setStatusMsg(null)} className="text-muted-foreground hover:text-foreground">
-            ✕
+          <button onClick={() => setStatusMsg(null)} className="text-muted-foreground hover:text-foreground" aria-label={t('common.close')}>
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       )}

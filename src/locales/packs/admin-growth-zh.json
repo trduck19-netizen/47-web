@@ -597,7 +597,18 @@
     "akScope_ADMIN_FULL_name": "最高超级管理完全权限 (Master Admin Full)",
     "akScope_ADMIN_FULL_desc": "拥有网站 100% 全部权限，可访问并控制所有后台管理模块。",
     "akScope_SELLER_DISCORD_BOT_MANAGE_name": "商家 Discord 机器人治理（双模式 Discord API）",
-    "akScope_SELLER_DISCORD_BOT_MANAGE_desc": "全面管理双模式 Discord 销售机器人（/api/admin/seller-discord-bots/*）：同步平台命令、全局策略开关（总开关/审核/Pro 门槛）、审批/拒绝/锁定商家 BYO 机器人及解绑服务器。"
+    "akScope_SELLER_DISCORD_BOT_MANAGE_desc": "全面管理双模式 Discord 销售机器人（/api/admin/seller-discord-bots/*）：同步平台命令、全局策略开关（总开关/审核/Pro 门槛）、审批/拒绝/锁定商家 BYO 机器人及解绑服务器。",
+    "dhHotLockBtn": "紧急锁定",
+    "dhDefaultRejectReason": "管理员已拒绝",
+    "dhCredApiKeyLabel": "API 密钥 / 访问令牌 (AES-256-GCM)",
+    "dhCredApiSecretLabel": "API 密钥 / 签名密钥",
+    "dhCredWebhookSecretLabel": "Webhook 回调密钥",
+    "supAuthBearer": "Bearer 令牌",
+    "supAuthApiKeyHeader": "API Key 请求头",
+    "supAuthBasic": "Basic 认证",
+    "supAuthNone": "无认证",
+    "supMarkupPercent": "按百分比 (%)",
+    "supMarkupFixed": "固定金额 (Core)"
   },
   "admGrowthExt": {
     "vlaServerError": "服务器返回状态码 {status}：{statusText}",
@@ -2036,6 +2047,10 @@
     "mktStepperNextBtn": "下一项：第 {index}/{total} 项（{title}）→",
     "mktStepperBackFirstTitle": "返回第 1 项：常规与频率",
     "mktStepperBackFirstBtn": "回到第 1 项",
-    "mktSaveAllBtn": "保存全部配置"
+    "mktSaveAllBtn": "保存全部配置",
+    "spStatusAllowed": "允许",
+    "spStatusBlocked": "已拦截",
+    "spColCode": "券码",
+    "spColDiscountMax": "% / 上限"
   }
 }

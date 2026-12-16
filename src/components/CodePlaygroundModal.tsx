@@ -138,9 +138,14 @@ export const CodePlaygroundModal: React.FC<CodePlaygroundModalProps> = ({
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 rounded-xl bg-muted overflow-hidden shrink-0 border border-border">
                   <img
-                    src={luckyResult.game.icon_url || `/game_icons/${luckyResult.game.slug}.webp`}
+                    src={(luckyResult.game.icon_url && !luckyResult.game.icon_url.startsWith('/game_icons/')) ? luckyResult.game.icon_url : '/package-placeholder.svg'}
                     alt={luckyResult.game.name}
                     className="w-full h-full object-cover"
+                    onError={(e) => {
+                      const target = e.target as HTMLImageElement;
+                      target.onerror = null;
+                      target.src = '/package-placeholder.svg';
+                    }}
                   />
                 </div>
                 <div className="min-w-0 flex-1">

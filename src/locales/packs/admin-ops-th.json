@@ -1726,7 +1726,9 @@
     "cr_trashTypeNews": "ข่าวสาร",
     "cr_trashTypePendingGame": "เกมรออนุมัติ",
     "cr_trashTypeUpcoming": "เกมที่จะเปิดตัว",
-    "cr_unknown": "ไม่ทราบ"
+    "cr_unknown": "ไม่ทราบ",
+    "nw_thCodes": "โค้ด",
+    "secSystemGlobal": "ทั้งระบบ"
   },
   "adminSellerDiscordBots": {
     "channelSwitcherLabel": "ช่องทางจัดการบอทผู้ขาย",

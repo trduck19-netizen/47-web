@@ -155,7 +155,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
             ? t('admGrowthExt.fnSpGwSubtitleGame', { game: found.game_name, stock })
             : t('admGrowthExt.fnSpGwSubtitleNoGame', { stock }),
           badgeText: t('admGrowthExt.fnSpDefaultBadge'),
-          imageUrl: found.banner_url || found.image_url || (found.game_slug ? `/game_icons/${found.game_slug}.webp` : '') || '',
+          imageUrl: found.banner_url || found.image_url || '',
           remainingCodes: stock,
           ctaText: t('admGrowthExt.fnSpGwCta'),
           ctaLink: `#giveaways?gw=${found.id}`,
@@ -187,7 +187,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
           badgeText: percent > 0
             ? t('admGrowthExt.fnSpStoreBadgeDiscount', { percent })
             : t('admGrowthExt.fnSpStoreBadgeFlash'),
-          imageUrl: found.cover_image_url || found.icon_url || (found.game_slug ? `/game_icons/${found.game_slug}.webp` : '') || '',
+          imageUrl: found.cover_image_url || found.icon_url || '',
           originalPrice: found.original_price,
           discountPrice: found.price,
           ctaText: t('admGrowthExt.fnSpDefaultCta'),

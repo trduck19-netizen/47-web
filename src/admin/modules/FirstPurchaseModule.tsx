@@ -18,6 +18,7 @@ import {
   Sliders,
   History,
   ShieldAlert,
+  X,
 } from 'lucide-react';
 import { StatCard } from '../components/ui/StatCard';
 import { formatFullDateTime } from '../../utils/textUtils';
@@ -713,8 +714,9 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
                 type="button"
                 onClick={() => setIsResetModalOpen(false)}
                 className="text-muted-foreground hover:text-foreground text-xs p-1"
+                aria-label={t('common.close')}
               >
-                ✕
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 

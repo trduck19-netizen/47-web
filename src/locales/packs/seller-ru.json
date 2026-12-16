@@ -702,5 +702,22 @@
   "sellerDigitalCategories": {
     "digitalGroup": "10 категорий цифровых товаров (Рекомендуется)",
     "physicalGroup": "Физические категории (Доставка)"
+  },
+  "admShellExt": {
+    "imgUploadDefaultLabel": "Изображение / Баннер (загрузка или URL)",
+    "imgUploadDefaultHelper": "Автосжатие изображений в лёгкий WebP/JPEG при загрузке.",
+    "imgUploadError": "Не удалось обработать изображение. Попробуйте другой файл.",
+    "imgUploadTabFile": "Загрузить",
+    "imgUploadTabUrl": "Вставить URL",
+    "imgCompressing": "Сжатие изображения...",
+    "imgChooseFromDevice": "Нажмите, чтобы выбрать изображение",
+    "imgSupportedFormats": "Поддержка PNG, JPG, JPEG, WEBP — мгновенное сжатие",
+    "imgClickToChange": "Нажмите, чтобы выбрать другое фото",
+    "imgReady": "Изображение готово",
+    "imgCompressedStats": "{orig} → {comp} (сжато на {saved}%)",
+    "imgOptimizedBase64": "Оптимизированное Base64-фото",
+    "imgChooseAnother": "Нажмите для выбора другого фото",
+    "imgRemove": "Удалить изображение",
+    "imgUrlPlaceholder": "https://images.unsplash.com/... или /logo.webp"
   }
 }

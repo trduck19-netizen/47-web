@@ -305,7 +305,7 @@ export function resolvePathForMallSubView(
     case 'events':
       return withLangPrefix('/su-kien', language);
     case 'platform-solutions':
-      return withLangPrefix('/giai-phap-san', language);
+      return withLangPrefix(language === 'vi' ? '/giai-phap-san' : '/platform-solutions', language);
     case 'deal-hunter':
       return withLangPrefix('/san-gia', language);
     case 'account':
@@ -564,7 +564,7 @@ export function syncDocumentTitleAndUrl(params: {
     }
   } else if (mallSubView === 'platform-solutions') {
     document.title = t('mall.pageTitles.platformSolutions');
-    const expectedSolutionsPath = withLangPrefix('/giai-phap-san', language);
+    const expectedSolutionsPath = withLangPrefix(language === 'vi' ? '/giai-phap-san' : '/platform-solutions', language);
     if (window.location.pathname !== expectedSolutionsPath || window.location.hash) {
       window.history.replaceState(null, '', expectedSolutionsPath);
     }
@@ -644,7 +644,11 @@ export function syncDocumentTitleAndUrl(params: {
     }
   } else if (mallSubView === 'account' || mallSubView === 'a-z' || mallSubView === 'upcoming') {
     document.title = t('mall.pageTitles.home');
-    const expectedSubPath = getPathForMallSubView(mallSubView);
+    const isAiApprovalsPath =
+      mallSubView === 'account' && /^\/(?:account|tai-khoan)\/ai-approvals(?:\/|$)/i.test(cleanCurPathLower);
+    const expectedSubPath = isAiApprovalsPath
+      ? withLangPrefix(cleanCurPath, language)
+      : getPathForMallSubView(mallSubView);
     if (window.location.pathname !== expectedSubPath) {
       window.history.replaceState(null, '', expectedSubPath);
     }

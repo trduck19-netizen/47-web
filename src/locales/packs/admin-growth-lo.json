@@ -597,7 +597,18 @@
     "akScope_ADMIN_FULL_name": "ສິດຜູ້ດູແລລະບົບສູງສຸດຄົບວົງຈອນ (Master Admin Full)",
     "akScope_ADMIN_FULL_desc": "ຖືຄອງສິດ 100% ທັງໝົດເທິງເວັບໄຊ ສາມາດຈັດການທຸກໂມດູລຜູ້ດູແລລະບົບໄດ້",
     "akScope_SELLER_DISCORD_BOT_MANAGE_name": "ການຄຸ້ມຄອງບອດ Discord ຮ້ານຄ້າ (Dual-Mode Discord API)",
-    "akScope_SELLER_DISCORD_BOT_MANAGE_desc": "ຄຸ້ມຄອງບອດຂາຍສິນຄ້າ Discord 2 ໂໝດ (/api/admin/seller-discord-bots/*): ຊິງຄ໌ຄຳສັ່ງບອດແພລດຟອມ, ນະໂຍບາຍທົ່ວລະບົບ/ອະນຸມັດ/Seller Pro, ອະນຸມັດ/ປະຕິເສດ/ລັອກ BYO Bot ແລະ ຍົກເລີກເຊີບເວີ."
+    "akScope_SELLER_DISCORD_BOT_MANAGE_desc": "ຄຸ້ມຄອງບອດຂາຍສິນຄ້າ Discord 2 ໂໝດ (/api/admin/seller-discord-bots/*): ຊິງຄ໌ຄຳສັ່ງບອດແພລດຟອມ, ນະໂຍບາຍທົ່ວລະບົບ/ອະນຸມັດ/Seller Pro, ອະນຸມັດ/ປະຕິເສດ/ລັອກ BYO Bot ແລະ ຍົກເລີກເຊີບເວີ.",
+    "dhHotLockBtn": "ລັອກດ່ວນ",
+    "dhDefaultRejectReason": "ແອດມິນປະຕິເສດ",
+    "dhCredApiKeyLabel": "ລະຫັດ API / ໂທເຄັນ (AES-256-GCM)",
+    "dhCredApiSecretLabel": "ລະຫັດລັບ API / ລາຍເຊັນ",
+    "dhCredWebhookSecretLabel": "ລະຫັດລັບ Webhook Postback",
+    "supAuthBearer": "ໂທເຄັນ Bearer",
+    "supAuthApiKeyHeader": "ຫົວຂໍ້ API Key",
+    "supAuthBasic": "ຢືນຢັນ Basic",
+    "supAuthNone": "ບໍ່ຢືນຢັນ",
+    "supMarkupPercent": "ຕາມເປີເຊັນ (%)",
+    "supMarkupFixed": "ຄົງທີ່ (Core)"
   },
   "admGrowthExt": {
     "vlaServerError": "ເຊີເວີຕອບກັບລະຫັດ {status}: {statusText}",
@@ -2036,6 +2047,10 @@
     "mktStepperNextBtn": "ໝວດຖັດໄປ: {index}/{total} ({title}) →",
     "mktStepperBackFirstTitle": "ກັບໄປໝວດ 1: ທົ່ວໄປ & ຄວາມຖີ່",
     "mktStepperBackFirstBtn": "ກັບໝວດ 1",
-    "mktSaveAllBtn": "ບັນທຶກການຕັ້ງຄ່າທັງໝົດ"
+    "mktSaveAllBtn": "ບັນທຶກການຕັ້ງຄ່າທັງໝົດ",
+    "spStatusAllowed": "ອະນຸຍາດ",
+    "spStatusBlocked": "ຖືກບລັອກ",
+    "spColCode": "ລະຫັດ",
+    "spColDiscountMax": "% / ສູງສຸດ"
   }
 }

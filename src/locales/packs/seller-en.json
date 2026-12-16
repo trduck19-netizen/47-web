@@ -702,5 +702,22 @@
   "sellerDigitalCategories": {
     "digitalGroup": "10 Digital Product Categories (Recommended)",
     "physicalGroup": "Physical Goods Categories (Shipping)"
+  },
+  "admShellExt": {
+    "imgUploadDefaultLabel": "Image / Banner (Upload or Paste URL)",
+    "imgUploadDefaultHelper": "Auto-compresses images to lightweight WebP/JPEG on upload.",
+    "imgUploadError": "Unable to process this image. Please try another file.",
+    "imgUploadTabFile": "Upload File",
+    "imgUploadTabUrl": "Paste URL",
+    "imgCompressing": "Compressing image...",
+    "imgChooseFromDevice": "Click here to choose an image from your device",
+    "imgSupportedFormats": "Supports PNG, JPG, JPEG, WEBP — Instant client-side compression",
+    "imgClickToChange": "Click to choose another image",
+    "imgReady": "Image Ready",
+    "imgCompressedStats": "{orig} → {comp} (Saved {saved}%)",
+    "imgOptimizedBase64": "Optimized Base64 image",
+    "imgChooseAnother": "Click to choose another image",
+    "imgRemove": "Remove image",
+    "imgUrlPlaceholder": "https://images.unsplash.com/... or /logo.webp"
   }
 }

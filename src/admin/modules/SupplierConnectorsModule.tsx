@@ -1275,10 +1275,10 @@ Body:
                   onChange={(e) => setSupplierForm({ ...supplierForm, auth_type: e.target.value })}
                   className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
                 >
-                  <option value="BEARER">BEARER</option>
-                  <option value="API_KEY_HEADER">API_KEY_HEADER</option>
-                  <option value="BASIC">BASIC</option>
-                  <option value="NONE">NONE</option>
+                  <option value="BEARER">{t('admApiExt.supAuthBearer')}</option>
+                  <option value="API_KEY_HEADER">{t('admApiExt.supAuthApiKeyHeader')}</option>
+                  <option value="BASIC">{t('admApiExt.supAuthBasic')}</option>
+                  <option value="NONE">{t('admApiExt.supAuthNone')}</option>
                 </select>
               </label>
               <label className="space-y-1">
@@ -1318,8 +1318,8 @@ Body:
                   onChange={(e) => setSupplierForm({ ...supplierForm, markup_type: e.target.value as any })}
                   className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
                 >
-                  <option value="PERCENT">PERCENT (%)</option>
-                  <option value="FIXED">FIXED (Core)</option>
+                  <option value="PERCENT">{t('admApiExt.supMarkupPercent')}</option>
+                  <option value="FIXED">{t('admApiExt.supMarkupFixed')}</option>
                 </select>
               </label>
               <label className="space-y-1">

@@ -1726,7 +1726,9 @@
     "cr_trashTypeNews": "News",
     "cr_trashTypePendingGame": "Pending Game",
     "cr_trashTypeUpcoming": "Upcoming Game",
-    "cr_unknown": "Unknown"
+    "cr_unknown": "Unknown",
+    "nw_thCodes": "Codes",
+    "secSystemGlobal": "System Global"
   },
   "adminSellerDiscordBots": {
     "channelSwitcherLabel": "Admin bot governance channel",

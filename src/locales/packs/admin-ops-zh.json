@@ -1726,7 +1726,9 @@
     "cr_trashTypeNews": "新闻",
     "cr_trashTypePendingGame": "待审游戏",
     "cr_trashTypeUpcoming": "即将上线",
-    "cr_unknown": "未知"
+    "cr_unknown": "未知",
+    "nw_thCodes": "兑换码",
+    "secSystemGlobal": "全局系统"
   },
   "adminSellerDiscordBots": {
     "channelSwitcherLabel": "机器人治理渠道",

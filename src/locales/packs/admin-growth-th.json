@@ -597,7 +597,18 @@
     "akScope_ADMIN_FULL_name": "สิทธิ์ผู้ดูแลระบบสูงสุดเต็มรูปแบบ (Master Admin Full)",
     "akScope_ADMIN_FULL_desc": "ถือครองสิทธิ์ 100% ทั้งหมดบนเว็บไซต์ สามารถจัดการทุกโมดูลผู้ดูแลระบบได้",
     "akScope_SELLER_DISCORD_BOT_MANAGE_name": "การจัดการบอท Discord ร้านค้า (Dual-Mode Discord API)",
-    "akScope_SELLER_DISCORD_BOT_MANAGE_desc": "ควบคุมบอทขายสินค้า Discord 2 โหมดทั้งหมด (/api/admin/seller-discord-bots/*): ซิงค์คำสั่งบอทแพลตฟอร์ม, สวิตช์นโยบายรวม/อนุมัติ/Seller Pro, อนุมัติ/ปฏิเสธ/ล็อก BYO Bot และยกเลิกเซิร์ฟเวอร์"
+    "akScope_SELLER_DISCORD_BOT_MANAGE_desc": "ควบคุมบอทขายสินค้า Discord 2 โหมดทั้งหมด (/api/admin/seller-discord-bots/*): ซิงค์คำสั่งบอทแพลตฟอร์ม, สวิตช์นโยบายรวม/อนุมัติ/Seller Pro, อนุมัติ/ปฏิเสธ/ล็อก BYO Bot และยกเลิกเซิร์ฟเวอร์",
+    "dhHotLockBtn": "ล็อกด่วน",
+    "dhDefaultRejectReason": "ผู้ดูแลระบบปฏิเสธ",
+    "dhCredApiKeyLabel": "คีย์ API / โทเค็นเข้าถึง (AES-256-GCM)",
+    "dhCredApiSecretLabel": "คีย์ลับ API / ลายเซ็น",
+    "dhCredWebhookSecretLabel": "รหัสลับ Webhook Postback",
+    "supAuthBearer": "โทเค็น Bearer",
+    "supAuthApiKeyHeader": "ส่วนหัว API Key",
+    "supAuthBasic": "ยืนยันตัวตน Basic",
+    "supAuthNone": "ไม่ใช้การยืนยัน",
+    "supMarkupPercent": "ตามเปอร์เซ็นต์ (%)",
+    "supMarkupFixed": "คงที่ (Core)"
   },
   "admGrowthExt": {
     "vlaServerError": "เซิร์ฟเวอร์ตอบกลับรหัส {status}: {statusText}",
@@ -2036,6 +2047,10 @@
     "mktStepperNextBtn": "หมวดถัดไป: {index}/{total} ({title}) →",
     "mktStepperBackFirstTitle": "กลับไปหมวด 1: ทั่วไป & ความถี่",
     "mktStepperBackFirstBtn": "กลับหมวด 1",
-    "mktSaveAllBtn": "บันทึกการตั้งค่าทั้งหมด"
+    "mktSaveAllBtn": "บันทึกการตั้งค่าทั้งหมด",
+    "spStatusAllowed": "อนุญาต",
+    "spStatusBlocked": "ถูกบล็อก",
+    "spColCode": "โค้ด",
+    "spColDiscountMax": "% / สูงสุด"
   }
 }

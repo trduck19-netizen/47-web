@@ -505,9 +505,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
   return (
     <aside
-      className={`fixed top-0 left-0 z-40 h-screen border-r border-slate-200 bg-white transition-all duration-300 dark:border-slate-800 dark:bg-slate-900 flex flex-col ${
-        collapsed ? 'w-20' : 'w-64'
-      }`}
+      className={`${
+        onCloseMobile ? 'relative w-full h-[100dvh]' : `fixed top-0 left-0 z-40 h-screen ${collapsed ? 'w-20' : 'w-64'}`
+      } border-r border-slate-200 bg-white transition-all duration-300 dark:border-slate-800 dark:bg-slate-900 flex flex-col`}
     >
       {/* Brand Header */}
       <div className="flex min-h-16 py-2 items-center justify-between border-b border-slate-100 px-4 dark:border-slate-800">
@@ -723,7 +723,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
               <ExternalLink className="h-4 w-4 text-indigo-500" />
               {!collapsed && <span>{t('adminSidebarStrict.k49')}</span>}
             </div>
-            {!collapsed && <span className="text-[10px] text-slate-400">↗</span>}
           </button>
         )}
 
@@ -735,9 +734,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           }`}
         >
           <img
-            src={currentUser?.avatar || 'https://api.dicebear.com/7.x/bottts/svg?seed=Admin'}
+            src={currentUser?.avatar || '/og-image.jpg'}
             alt="Avatar"
-            className="h-8 w-8 rounded-full ring-2 ring-indigo-500/30 object-cover"
+            className="h-8 w-8 rounded-full ring-2 ring-indigo-500/30 object-cover shrink-0"
+            onError={(e) => {
+              const el = e.currentTarget as HTMLImageElement;
+              el.onerror = null;
+              el.src = '/og-image.jpg';
+            }}
           />
           {!collapsed && (
             <div className="flex-1 min-w-0">

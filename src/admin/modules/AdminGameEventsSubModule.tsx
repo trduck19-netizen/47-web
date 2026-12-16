@@ -23,6 +23,7 @@ import {
   ShieldCheck,
   CheckCircle,
   XCircle,
+  ArrowRight,
 } from 'lucide-react';
 import type { GameAdminRecord } from '../types/adminTypes';
 import type { GameEventItem, GameEventTimeStatus, GameEventSourceType, GameEventStatus } from '../../types/gameEvent';
@@ -234,8 +235,8 @@ export const AdminGameEventsSubModule: React.FC<AdminGameEventsSubModuleProps> =
       return;
     }
 
-    // Ensure official icon
-    const gameIcon = ev.game_icon || `/game_icons/${ev.game_slug}.webp`;
+    // Ensure official icon (avoid legacy /game_icons/ 410)
+    const gameIcon = (ev.game_icon && !ev.game_icon.startsWith('/game_icons/')) ? ev.game_icon : '/package-placeholder.svg';
 
     const fullItem: GameEventItem = {
       id: ev.id || `ev_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
@@ -606,14 +607,13 @@ export const AdminGameEventsSubModule: React.FC<AdminGameEventsSubModuleProps> =
                   <td className="px-3 py-2 whitespace-nowrap align-middle">
                     <div className="flex items-center gap-2.5">
                       <img
-                        src={item.game_icon || `/game_icons/${item.game_slug}.webp`}
+                        src={(item.game_icon && !item.game_icon.startsWith('/game_icons/')) ? item.game_icon : '/package-placeholder.svg'}
                         alt={item.game_name}
                         className="w-9 h-9 rounded-xl object-cover ring-1 ring-border shadow-2xs shrink-0 bg-slate-900"
                         onError={(e) => {
                           const target = e.target as HTMLImageElement;
-                          if (!target.src.endsWith('.webp')) {
-                            target.src = `/game_icons/${item.game_slug}.webp`;
-                          }
+                          target.onerror = null;
+                          target.src = '/package-placeholder.svg';
                         }}
                       />
                       <div className="min-w-0">
@@ -664,8 +664,8 @@ export const AdminGameEventsSubModule: React.FC<AdminGameEventsSubModuleProps> =
                         {item.is_no_end_date ? (
                           <span className="text-amber-400">{t('admOpsBExt.ge_fromNoEnd', { start: formatDateTimeVN(item.start_time) })}</span>
                         ) : (
-                          <span>
-                            {formatDateTimeVN(item.start_time)} ➔ {formatDateTimeVN(item.end_time)}
+                          <span className="inline-flex items-center gap-1">
+                            {formatDateTimeVN(item.start_time)} <ArrowRight className="w-3 h-3 shrink-0" aria-hidden="true" /> {formatDateTimeVN(item.end_time)}
                           </span>
                         )}
                       </div>
@@ -802,7 +802,7 @@ export const AdminGameEventsSubModule: React.FC<AdminGameEventsSubModuleProps> =
                         ...editingEvent,
                         game_name: g.name,
                         game_slug: g.slug,
-                        game_icon: `/game_icons/${g.slug}.webp`,
+                        game_icon: (g.icon_url && !g.icon_url.startsWith('/game_icons/')) ? g.icon_url : '/package-placeholder.svg',
                       });
                     }
                   }}
@@ -811,9 +811,14 @@ export const AdminGameEventsSubModule: React.FC<AdminGameEventsSubModuleProps> =
                 {editingEvent.game_slug && (
                   <div className="flex items-center gap-2 pt-1 text-[11px] text-muted-foreground">
                     <img
-                      src={editingEvent.game_icon || `/game_icons/${editingEvent.game_slug}.webp`}
+                      src={(editingEvent.game_icon && !editingEvent.game_icon.startsWith('/game_icons/')) ? editingEvent.game_icon : '/package-placeholder.svg'}
                       alt=""
                       className="w-5 h-5 rounded-md object-cover ring-1 ring-border"
+                      onError={(e) => {
+                        const target = e.target as HTMLImageElement;
+                        target.onerror = null;
+                        target.src = '/package-placeholder.svg';
+                      }}
                     />
                     <span>{t('admOpsBExt.ge_selectedGameLabel')} <strong>{editingEvent.game_name}</strong> (Slug: {editingEvent.game_slug})</span>
                   </div>

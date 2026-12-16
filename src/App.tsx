@@ -123,7 +123,7 @@ const resolveRouteToMallSubView = (pathnameInput: string, hashInput: string): Ma
 
   if (
     hash.includes('giai-phap-san') || hash.includes('ban-web') || hash.includes('cho-thue-web') || hash.includes('platform-solutions') ||
-    path === '/giai-phap-san' || path.startsWith('/giai-phap-san/') ||
+    path === '/giai-phap-san' || path.startsWith('/giai-phap-san/') || path === '/platform-solutions' || path.startsWith('/platform-solutions/') ||
     path === '/ban-web' || path.startsWith('/ban-web/') ||
     path === '/cho-thue-web' || path.startsWith('/cho-thue-web/')
   ) return 'platform-solutions';
@@ -300,7 +300,7 @@ export const App: React.FC = () => {
   const [receivedCodesInitialTab, setReceivedCodesInitialTab] = useState<ReceivedCodesTab>('giveaways');
   const initAiApprovals = typeof window !== 'undefined' && ['/account/ai-approvals', '/tai-khoan/ai-approvals'].some((p) => stripLangPrefix(window.location.pathname).toLowerCase().startsWith(p));
   const [isProfileModalOpen, setIsProfileModalOpen] = useState<boolean>(initAiApprovals);
-  const [profileInitialTab] = useState<'profile' | 'security' | 'telegram' | 'missions' | 'ai_keys'>(initAiApprovals ? 'ai_keys' : 'profile');
+  const [profileInitialTab, setProfileInitialTab] = useState<'profile' | 'security' | 'telegram' | 'missions' | 'ai_keys'>(initAiApprovals ? 'ai_keys' : 'profile');
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
@@ -907,6 +907,10 @@ export const App: React.FC = () => {
 
       if (hash === '#cart' || hash === '#gio-hang' || cleanPathLower === '/gio-hang' || cleanPathLower === '/cart') {
         setIsCartOpen(true);
+      }
+      if (cleanPathLower.startsWith('/account/ai-approvals') || cleanPathLower.startsWith('/tai-khoan/ai-approvals')) {
+        setProfileInitialTab('ai_keys');
+        setIsProfileModalOpen(true);
       }
 
       setCurrentTab('mall');

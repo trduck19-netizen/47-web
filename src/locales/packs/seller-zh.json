@@ -702,5 +702,22 @@
   "sellerDigitalCategories": {
     "digitalGroup": "10 大数字商品分类（推荐）",
     "physicalGroup": "实物商品分类（物流配送）"
+  },
+  "admShellExt": {
+    "imgUploadDefaultLabel": "图片 / 横幅（本地上传或粘贴链接）",
+    "imgUploadDefaultHelper": "从本地上传时自动压缩为轻量级 WebP/JPEG。",
+    "imgUploadError": "无法处理该图片，请更换其他文件重试。",
+    "imgUploadTabFile": "本地上传",
+    "imgUploadTabUrl": "粘贴链接",
+    "imgCompressing": "正在压缩图片...",
+    "imgChooseFromDevice": "点击此处从设备选择图片",
+    "imgSupportedFormats": "支持 PNG、JPG、JPEG、WEBP — 本地即时压缩",
+    "imgClickToChange": "点击更换其他图片",
+    "imgReady": "图片已就绪",
+    "imgCompressedStats": "{orig} → {comp}（节省 {saved}%）",
+    "imgOptimizedBase64": "已优化的 Base64 图片",
+    "imgChooseAnother": "点击重新选择本地图片",
+    "imgRemove": "移除图片",
+    "imgUrlPlaceholder": "https://images.unsplash.com/... 或 /logo.webp"
   }
 }

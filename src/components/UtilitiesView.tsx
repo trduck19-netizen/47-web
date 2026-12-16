@@ -33,6 +33,7 @@ import {
   BookOpen,
   ExternalLink,
   Dices,
+  Smartphone,
 } from 'lucide-react';
 import { LuckyWheelSection } from './LuckyWheelSection';
 import confetti from 'canvas-confetti';
@@ -505,6 +506,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
       else if (cat.id === 'key') IconComponent = KeyRound;
       else if (cat.id === 'tool') IconComponent = Wrench;
       else if (cat.id === 'service') IconComponent = Server;
+      else if (cat.id === 'cloud-phone') IconComponent = Smartphone;
       return {
         id: cat.id,
         label: cat.label,
@@ -605,10 +607,10 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                       : 'bg-card hover:bg-card-hover border border-border text-slate-300 hover:text-white'
                   }`}
                 >
-                  {cat.rawIcon && !['all', 'account', 'key', 'tool', 'service'].includes(cat.id) ? (
+                  {cat.rawIcon && !['all', 'account', 'key', 'tool', 'service', 'cloud-phone'].includes(cat.id) && cat.rawIcon !== '✨' ? (
                     <span className="text-xs leading-none">{cat.rawIcon}</span>
                   ) : (
-                    <Icon className="w-3.5 h-3.5" />
+                    <Icon className="w-3.5 h-3.5" aria-hidden="true" />
                   )}
                   <span>{cat.label}</span>
                 </button>

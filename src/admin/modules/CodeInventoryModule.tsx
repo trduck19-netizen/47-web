@@ -134,8 +134,8 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     show_guide_link: true,
     show_warranty: false,
     warranty_text: t('admCommExt.invDefaultWarrantyText'),
-    cover_image_url: '/game_icons/3q-dao-dao-dao.webp',
-    product_images: ['/game_icons/3q-dao-dao-dao.webp'] as string[],
+    cover_image_url: '/package-placeholder.svg',
+    product_images: ['/package-placeholder.svg'] as string[],
     is_active: true,
     sale_mode: 'normal' as 'normal' | 'escalating',
     escalating_base_price: 2000,
@@ -243,7 +243,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     setEditingProduct(null);
     const defaultGame = games[0];
     const defaultCat = categoriesList[0] || { id: 'pack', label: t('admCommExt.invDefaultCatLabel') };
-    const initialCover = defaultGame?.icon_url || '/game_icons/3q-dao-dao-dao.webp';
+    const initialCover = (defaultGame?.icon_url && !defaultGame.icon_url.startsWith('/game_icons/')) ? defaultGame.icon_url : '/package-placeholder.svg';
     setProductForm({
       title: '',
       game_slug: defaultGame?.slug || '',
@@ -1225,7 +1225,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                   <div className="mt-3 flex items-start gap-3">
                     <div className="h-12 w-12 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shrink-0">
                       <img
-                        src={parentProd.cover_image_url || parentProd.game_icon_url || `/game_icons/${parentProd.game_slug}.webp`}
+                        src={(parentProd.cover_image_url && !parentProd.cover_image_url.startsWith('/game_icons/')) ? parentProd.cover_image_url : (parentProd.game_icon_url && !parentProd.game_icon_url.startsWith('/game_icons/')) ? parentProd.game_icon_url : '/package-placeholder.svg'}
                         alt={parentProd.game_name}
                         className="h-full w-full object-cover group-hover:scale-105 transition-transform"
                         onError={(e) => {
@@ -1445,7 +1445,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 <div className="mt-2.5 flex items-center gap-3">
                   <div className="h-11 w-11 rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shrink-0">
                     <img
-                      src={prod.cover_image_url || prod.game_icon_url || `/game_icons/${prod.game_slug}.webp`}
+                      src={(prod.cover_image_url && !prod.cover_image_url.startsWith('/game_icons/')) ? prod.cover_image_url : (prod.game_icon_url && !prod.game_icon_url.startsWith('/game_icons/')) ? prod.game_icon_url : '/package-placeholder.svg'}
                       alt={prod.title}
                       className="h-full w-full object-cover group-hover:scale-105 transition-transform"
                       onError={(e) => {

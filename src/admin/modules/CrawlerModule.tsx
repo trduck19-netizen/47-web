@@ -3626,7 +3626,7 @@ console.log(data);`;
                     <div className="mt-2 text-xs text-slate-400 bg-slate-950 p-2.5 rounded-lg border border-slate-800 font-mono space-y-1">
                       <div className="text-slate-500 font-sans font-medium text-[11px]">{t('admOpsAExt.cr_logsAutoCodesList')}</div>
                       {log.autoCodes.map((c, i) => (
-                        <div key={i} className="text-emerald-400 truncate">✔ {c}</div>
+                        <div key={i} className="text-emerald-400 truncate flex items-center gap-1"><Check className="w-3 h-3 shrink-0" aria-hidden="true" /><span>{c}</span></div>
                       ))}
                     </div>
                   )}

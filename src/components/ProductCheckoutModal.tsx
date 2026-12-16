@@ -3307,30 +3307,12 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
 
               {/* Hide the payment selector and all payment details when checkout is blocked. */}
               {!isRiskBlocked && !isRiskChecking && (<>
-              {isSellerProduct && !sellerQrEligible && !sellerMomoEligible && !sellerCryptoEligible && !sellerAlipayEligible && storeUniversalQrGateways.length === 0 && (
+              {platformWalletEnabled && isSellerProduct && !sellerQrEligible && !sellerMomoEligible && !sellerCryptoEligible && !sellerAlipayEligible && storeUniversalQrGateways.length === 0 && (
                 <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-[11px] text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2 min-w-0">
                     <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{platformWalletEnabled ? t('checkoutModal.sellerCoreOnlyNote') : t('pw.noGatewayTitle')}</span>
+                    <span>{t('checkoutModal.sellerCoreOnlyNote')}</span>
                   </div>
-                  {!platformWalletEnabled && sellerIdForLookup && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        dispatchOpenChatIntent({
-                          sellerId: sellerIdForLookup,
-                          sellerSlug: sellerSlugForLookup || undefined,
-                          productId: String((liveProduct as any)?.id || ''),
-                          openFullPage: true,
-                        });
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-[11px] cursor-pointer shrink-0"
-                    >
-                      <MessageCircle className="w-3.5 h-3.5" />
-                      <span>{t('pw.chatShopBtn')}</span>
-                    </button>
-                  )}
                 </div>
               )}
 

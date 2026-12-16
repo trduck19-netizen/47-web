@@ -5119,7 +5119,7 @@ class AdminDataService {
           list.push({
             id: p.category,
             label: p.category_label || p.category,
-            icon: '✨',
+            icon: '',
             isSystem: false,
           });
           existingIds.add(p.category);
@@ -5134,7 +5134,7 @@ class AdminDataService {
     const list = this.getUtilityCategories();
     const cleanId = (category.id || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-') || `cat-${Date.now()}`;
     const cleanLabel = (category.label || '').trim();
-    const cleanIcon = (category.icon || '✨').trim();
+    const cleanIcon = (category.icon || '').trim();
 
     const existingIdx = list.findIndex((c) => c.id === cleanId || c.label.toLowerCase() === cleanLabel.toLowerCase());
     const finalItem: UtilityCategory = {

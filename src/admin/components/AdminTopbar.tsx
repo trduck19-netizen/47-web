@@ -89,23 +89,23 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-30 flex min-h-[64px] w-full items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-3.5 py-2 sm:px-6 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90">
-      {/* Left: Mobile Toggle & Priority Page Title (generous width on 1280x720 with sidebar open) */}
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+    <header className="sticky top-0 z-30 flex min-h-[60px] sm:min-h-[64px] w-full items-center justify-between gap-1.5 sm:gap-3 border-b border-slate-200 bg-white/90 px-2.5 py-2 sm:px-6 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90">
+      {/* Left: Mobile Toggle & Priority Page Title (generous width on 1280x720 and 390px mobile) */}
+      <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
         <button
           type="button"
           onClick={onToggleMobileSidebar}
-          className="min-w-[40px] min-h-[40px] touch-target-44 flex items-center justify-center rounded-xl p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 lg:hidden dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white shrink-0 cursor-pointer"
+          className="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center rounded-xl p-1.5 sm:p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 lg:hidden dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white shrink-0 cursor-pointer"
           title={t('admShellExt.openNavMenu')}
           aria-label={t('admShellExt.openNavMenu')}
         >
           <Menu className="h-5 w-5" aria-hidden="true" />
         </button>
 
-        <div className="min-w-0 flex-1 flex items-center gap-2.5">
+        <div className="min-w-0 flex-1 flex items-center gap-2">
           <div className="min-w-0 flex-1" data-testid="admin-topbar-title-region">
             <h1
-              className="text-base sm:text-[19px] font-bold text-slate-900 dark:text-white leading-snug line-clamp-2"
+              className="text-sm sm:text-[19px] font-bold text-slate-900 dark:text-white leading-snug truncate sm:line-clamp-2"
               title={meta.title}
             >
               <span className="sm:hidden">{meta.shortTitle}</span>
@@ -125,16 +125,16 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
       </div>
 
       {/* Right: Core Utilities (Language, Theme, Bell, Profile) + Compact "More" Overflow Menu */}
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
         {/* Language Selector (Admin i18n switcher) */}
         <LanguageSelector variant="admin" />
 
-        {/* Theme Toggle */}
+        {/* Theme Toggle (Desktop / Tablet; also accessible in More menu on Mobile < 640px to keep h1 readable) */}
         <button
           type="button"
           onClick={onToggleTheme}
           aria-label={isDarkMode ? t('admShellExt.switchToLight') : t('admShellExt.switchToDark')}
-          className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 hover:text-violet-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-violet-400 cursor-pointer transition-colors"
+          className="hidden sm:flex min-w-[38px] min-h-[38px] items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 hover:text-violet-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-violet-400 cursor-pointer transition-colors"
           title={isDarkMode ? t('admShellExt.switchToLight') : t('admShellExt.switchToDark')}
         >
           {isDarkMode ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
@@ -152,7 +152,7 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
             }
             aria-expanded={isNotificationOpen}
             aria-haspopup="menu"
-            className="relative min-w-[38px] min-h-[38px] flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 hover:text-violet-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-violet-400 cursor-pointer transition-colors"
+            className="relative min-w-[34px] min-h-[34px] sm:min-w-[38px] sm:min-h-[38px] flex items-center justify-center rounded-xl border border-slate-200 bg-white p-1.5 sm:p-2 text-slate-600 hover:bg-slate-50 hover:text-violet-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-violet-400 cursor-pointer transition-colors"
           >
             <Bell className="h-4 w-4" aria-hidden="true" />
             {pendingCount > 0 && (
@@ -222,7 +222,7 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
             aria-label={t('admShellExt.moreToolsAria')}
             aria-expanded={isQuickActionOpen}
             aria-haspopup="menu"
-            className={`inline-flex items-center gap-1.5 min-h-[38px] whitespace-nowrap shrink-0 rounded-xl border px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 min-h-[34px] sm:min-h-[38px] whitespace-nowrap shrink-0 rounded-xl border px-2 sm:px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
               isQuickActionOpen || isPseudo || Boolean(syncFeedback)
                 ? 'border-violet-500/50 bg-violet-600 text-white shadow-sm'
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-violet-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-violet-300'
@@ -345,6 +345,19 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
               <button
                 type="button"
                 role="menuitem"
+                onClick={() => {
+                  onToggleTheme();
+                  setIsQuickActionOpen(false);
+                }}
+                className="sm:hidden flex w-full items-center justify-between px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <span>{isDarkMode ? t('admShellExt.switchToLight') : t('admShellExt.switchToDark')}</span>
+                {isDarkMode ? <Sun className="h-3.5 w-3.5 text-amber-500 shrink-0" aria-hidden="true" /> : <Moon className="h-3.5 w-3.5 text-indigo-500 shrink-0" aria-hidden="true" />}
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
                 onClick={() => setIsPseudo(!isPseudo)}
                 className="flex w-full items-center justify-between px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
               >
@@ -371,12 +384,17 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
             aria-label={t('admShellExt.adminAccountMenuAria')}
             aria-expanded={isUserMenuOpen}
             aria-haspopup="menu"
-            className="flex items-center gap-2 min-h-[38px] rounded-xl border border-slate-200 bg-white p-1.5 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="flex items-center gap-2 min-h-[34px] sm:min-h-[38px] rounded-xl border border-slate-200 bg-white p-1 sm:p-1.5 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
           >
             <img
-              src={currentUser?.avatar || 'https://api.dicebear.com/7.x/bottts/svg?seed=Admin'}
+              src={currentUser?.avatar || '/og-image.jpg'}
               alt=""
-              className="h-7 w-7 rounded-lg object-cover"
+              className="h-6 w-6 sm:h-7 sm:w-7 rounded-lg object-cover shrink-0"
+              onError={(e) => {
+                const el = e.currentTarget as HTMLImageElement;
+                el.onerror = null;
+                el.src = '/og-image.jpg';
+              }}
             />
             <div className="hidden text-left xl:block pr-1.5">
               <p className="text-xs font-bold leading-none text-slate-800 dark:text-slate-200">

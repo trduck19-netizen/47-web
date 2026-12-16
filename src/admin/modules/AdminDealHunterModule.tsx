@@ -944,7 +944,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
           action: settleConfirmModal.mode,
           conversion_id: settleConfirmModal.row.id,
           id: settleConfirmModal.row.id,
-          reason: settleConfirmModal.mode === 'reject' ? settleRejectReason.trim() || 'Rejected by Admin' : undefined,
+          reason: settleConfirmModal.mode === 'reject' ? settleRejectReason.trim() || t('admApiExt.dhDefaultRejectReason') : undefined,
         }),
         signal: AbortSignal.timeout(15000),
       });
@@ -1566,7 +1566,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                                 className="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
                               >
                                 <Lock className="w-3 h-3" />
-                                <span>Hot-Lock</span>
+                                <span>{t('admApiExt.dhHotLockBtn')}</span>
                               </button>
                             )}
                             <button
@@ -2267,7 +2267,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                 </div>
               </div>
               <div>
-                <label className="block font-bold mb-1">API Key / Access Token (AES-256-GCM)</label>
+                <label className="block font-bold mb-1">{t('admApiExt.dhCredApiKeyLabel')}</label>
                 <input
                   type="password"
                   autoComplete="new-password"
@@ -2279,7 +2279,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block font-bold mb-1">API Secret / Signing Secret</label>
+                  <label className="block font-bold mb-1">{t('admApiExt.dhCredApiSecretLabel')}</label>
                   <input
                     type="password"
                     autoComplete="new-password"
@@ -2290,7 +2290,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
                   />
                 </div>
                 <div>
-                  <label className="block font-bold mb-1">Webhook Postback Secret</label>
+                  <label className="block font-bold mb-1">{t('admApiExt.dhCredWebhookSecretLabel')}</label>
                   <input
                     type="password"
                     autoComplete="new-password"
@@ -2382,7 +2382,7 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
             }}
             className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold cursor-pointer disabled:opacity-50"
           >
-            {sellerReasonModal?.mode === 'lock' ? 'Hot-Lock' : t('admApiExt.dhConfirmRejectBtn')}
+            {sellerReasonModal?.mode === 'lock' ? t('admApiExt.dhHotLockBtn') : t('admApiExt.dhConfirmRejectBtn')}
           </button>
         </div>
       </AccessibleModalShell>

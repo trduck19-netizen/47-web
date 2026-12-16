@@ -1726,7 +1726,9 @@
     "cr_trashTypeNews": "Новость",
     "cr_trashTypePendingGame": "Ожидающая игра",
     "cr_trashTypeUpcoming": "Будущая игра",
-    "cr_unknown": "Неизвестно"
+    "cr_unknown": "Неизвестно",
+    "nw_thCodes": "Коды",
+    "secSystemGlobal": "Вся система"
   },
   "adminSellerDiscordBots": {
     "channelSwitcherLabel": "Канал управления ботами",

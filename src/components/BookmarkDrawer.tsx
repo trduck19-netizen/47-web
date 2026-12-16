@@ -98,20 +98,19 @@ export const BookmarkDrawer: React.FC<BookmarkDrawerProps> = ({
                     <span className="font-bold text-white text-xs select-none pointer-events-none">
                       {game.name ? game.name.slice(0, 2).toUpperCase() : 'G'}
                     </span>
-                    <img
-                      src={game.icon_url || `/game_icons/${game.slug}.webp`}
-                      alt={game.name}
-                      decoding="async"
-                      className="absolute inset-0 w-full h-full object-cover transition-opacity duration-200"
-                      onError={(e) => {
-                        const target = e.target as HTMLImageElement;
-                        if (!target.src.includes('-thumb.webp') && game.slug) {
-                          target.src = `/game_icons/${game.slug}-thumb.webp`;
-                        } else {
+                    {game.icon_url && !game.icon_url.startsWith('/game_icons/') && (
+                      <img
+                        src={game.icon_url}
+                        alt={game.name}
+                        decoding="async"
+                        className="absolute inset-0 w-full h-full object-cover transition-opacity duration-200"
+                        onError={(e) => {
+                          const target = e.target as HTMLImageElement;
+                          target.onerror = null;
                           target.style.display = 'none';
-                        }
-                      }}
-                    />
+                        }}
+                      />
+                    )}
                   </div>
                   <div className="min-w-0">
                     <h4 className="font-heading font-bold text-sm text-foreground truncate group-hover:text-primary-light transition-colors">

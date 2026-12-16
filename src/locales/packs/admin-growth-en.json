@@ -597,7 +597,18 @@
     "akScope_ADMIN_FULL_name": "Master Admin Full Privileges (Master Admin Full)",
     "akScope_ADMIN_FULL_desc": "Grants 100% of all platform permissions with unrestricted access to every admin module.",
     "akScope_SELLER_DISCORD_BOT_MANAGE_name": "Seller Discord Bots Governance (Dual-Mode Discord API)",
-    "akScope_SELLER_DISCORD_BOT_MANAGE_desc": "Full governance over Dual-Mode Discord sales bots (/api/admin/seller-discord-bots/*): platform command sync, global policy toggles (global/approval/Pro gate), approve/reject/lock seller BYO bots, and unlink Discord servers."
+    "akScope_SELLER_DISCORD_BOT_MANAGE_desc": "Full governance over Dual-Mode Discord sales bots (/api/admin/seller-discord-bots/*): platform command sync, global policy toggles (global/approval/Pro gate), approve/reject/lock seller BYO bots, and unlink Discord servers.",
+    "dhHotLockBtn": "Hot-Lock",
+    "dhDefaultRejectReason": "Rejected by Admin",
+    "dhCredApiKeyLabel": "API Key / Access Token (AES-256-GCM)",
+    "dhCredApiSecretLabel": "API Secret / Signing Secret",
+    "dhCredWebhookSecretLabel": "Webhook Postback Secret",
+    "supAuthBearer": "Bearer Token",
+    "supAuthApiKeyHeader": "API Key Header",
+    "supAuthBasic": "Basic Auth",
+    "supAuthNone": "No Auth",
+    "supMarkupPercent": "Percent (%)",
+    "supMarkupFixed": "Fixed (Core)"
   },
   "admGrowthExt": {
     "vlaServerError": "Server responded with {status}: {statusText}",
@@ -2036,6 +2047,10 @@
     "mktStepperNextBtn": "Next: Section {index}/{total} ({title}) →",
     "mktStepperBackFirstTitle": "Return to Section 1: General & Cadence",
     "mktStepperBackFirstBtn": "Back to #1",
-    "mktSaveAllBtn": "Save All Settings"
+    "mktSaveAllBtn": "Save All Settings",
+    "spStatusAllowed": "Allowed",
+    "spStatusBlocked": "Blocked",
+    "spColCode": "Code",
+    "spColDiscountMax": "% / Max"
   }
 }

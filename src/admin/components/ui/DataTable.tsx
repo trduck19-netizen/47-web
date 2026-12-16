@@ -390,7 +390,7 @@ export function DataTable<T extends Record<string, any>>({
           <span>{t('admShellExt.resultsCount', { count: filteredData.length })}</span>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full table-fixed text-left text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+          <table className="w-full min-w-[760px] lg:min-w-0 table-fixed text-left text-xs sm:text-sm text-slate-600 dark:text-slate-300">
             <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
               <tr>
                 {selectable && (
@@ -430,7 +430,7 @@ export function DataTable<T extends Record<string, any>>({
                       }`}
                       onClick={() => col.sortable && handleSort(col.key)}
                     >
-                      <div className={`inline-flex items-center gap-1.5 ${col.align === 'center' ? 'justify-center' : col.align === 'right' ? 'justify-end' : ''}`}>
+                      <div className={`inline-flex max-w-full min-w-0 items-center gap-1.5 ${col.align === 'center' ? 'justify-center' : col.align === 'right' ? 'justify-end' : ''}`}>
                         <span className="truncate">{col.header}</span>
                         {col.sortable && (
                           <span className="text-slate-400">
@@ -547,7 +547,7 @@ export function DataTable<T extends Record<string, any>>({
                             : '';
 
                         return (
-                          <td key={col.key} className={`px-2 py-2 sm:px-3 sm:py-2.5 align-middle ${alignClass} ${stickyTdClass}`}>
+                          <td key={col.key} className={`px-2 py-2 sm:px-3 sm:py-2.5 align-middle overflow-hidden ${alignClass} ${stickyTdClass}`}>
                             {col.render ? col.render(item) : item[col.key]}
                           </td>
                         );

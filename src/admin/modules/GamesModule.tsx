@@ -667,26 +667,19 @@ export const GamesModule: React.FC<GamesModuleProps> = ({ onShowToast, onOpenGam
             <div className="absolute inset-0 w-full h-full bg-gradient-to-br from-indigo-500 via-purple-600 to-pink-600 flex items-center justify-center text-white text-xs font-bold select-none">
               {(item.name || 'G').replace(/[^\p{L}\p{N}\s]/gu, '').trim().slice(0, 2).toUpperCase() || 'GM'}
             </div>
-            <img
-              src={item.icon_url || `/game_icons/${item.slug}.webp`}
-              alt={item.name}
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 w-full h-full object-cover transition-opacity duration-200"
-              onError={(e) => {
-                const target = e.target as HTMLImageElement;
-                const slug = item.slug || item.id;
-                if (!target.dataset.triedLocal) {
-                  target.dataset.triedLocal = '1';
-                  target.src = `/game_icons/${slug}.webp`;
-                } else if (!target.dataset.triedProxy) {
-                  target.dataset.triedProxy = '1';
-                  const raw = item.icon_url && item.icon_url.startsWith('http') ? item.icon_url : '';
-                  target.src = `/api/game-icon?slug=${encodeURIComponent(slug)}${raw ? `&url=${encodeURIComponent(raw)}` : ''}`;
-                } else {
+            {item.icon_url && !item.icon_url.startsWith('/game_icons/') && (
+              <img
+                src={item.icon_url}
+                alt={item.name}
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 w-full h-full object-cover transition-opacity duration-200"
+                onError={(e) => {
+                  const target = e.target as HTMLImageElement;
+                  target.onerror = null;
                   target.style.opacity = '0';
-                }
-              }}
-            />
+                }}
+              />
+            )}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
@@ -1977,7 +1970,7 @@ export const GamesModule: React.FC<GamesModuleProps> = ({ onShowToast, onOpenGam
             <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
               <div className="h-16 w-16 flex-shrink-0 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900/20 relative">
                 <img
-                  src={viewingGame.icon_url || `/game_icons/${viewingGame.slug}.webp`}
+                  src={(viewingGame.icon_url && !viewingGame.icon_url.startsWith('/game_icons/')) ? viewingGame.icon_url : '/package-placeholder.svg'}
                   alt={viewingGame.name}
                   className="w-full h-full object-cover"
                   onError={(e) => {

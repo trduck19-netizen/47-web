@@ -87,10 +87,9 @@ export const isGwActive = (c: any): boolean => {
  * Loại bỏ URL codemoi.net hoặc URL hỏng, đảm bảo luôn trả về icon WebP/JPG chuẩn xác.
  */
 export const getSafeGiveawayIcon = (item?: { game_slug?: string; game_icon_url?: string } | null): string => {
-  const slug = item?.game_slug || '';
-  const raw = item?.game_icon_url || '';
-  if (!raw || raw.includes('codemoi.net') || raw.startsWith('/game-icons')) {
-    return slug ? `/game_icons/${slug}.webp` : '/game_icons/default.webp';
+  const raw = (item?.game_icon_url || '').trim();
+  if (!raw || raw.includes('codemoi.net') || raw.startsWith('/game-icons') || raw.startsWith('/game_icons/')) {
+    return '/package-placeholder.svg';
   }
   return raw;
 };
@@ -430,9 +429,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
               onError={(e) => {
                 const target = e.target as HTMLImageElement;
                 target.onerror = null;
-                if (campaign.game_slug && !target.src.includes(`/game_icons/${campaign.game_slug}.webp`)) {
-                  target.src = `/game_icons/${campaign.game_slug}.webp`;
-                }
+                target.src = '/package-placeholder.svg';
               }}
             />
           </div>
@@ -1856,9 +1853,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                               onError={(e) => {
                                 const target = e.target as HTMLImageElement;
                                 target.onerror = null;
-                                if (campaign.game_slug && !target.src.includes(`/game_icons/${campaign.game_slug}.webp`)) {
-                                  target.src = `/game_icons/${campaign.game_slug}.webp`;
-                                }
+                                target.src = '/package-placeholder.svg';
                               }}
                             />
                           </div>
@@ -2399,9 +2394,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                           onError={(e) => {
                             const target = e.target as HTMLImageElement;
                             target.onerror = null;
-                            if (item.game_slug && !target.src.includes(`/game_icons/${item.game_slug}.webp`)) {
-                              target.src = `/game_icons/${item.game_slug}.webp`;
-                            }
+                            target.src = '/package-placeholder.svg';
                           }}
                         />
                       </div>
@@ -2572,12 +2565,14 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                     <div className="p-3.5 rounded-2xl bg-muted/60 border border-border/70 flex items-center gap-3">
                       <div className="w-12 h-12 rounded-xl bg-muted overflow-hidden border border-border shrink-0">
                         <img
-                          src={
-                            claimedRewardModal.campaign.game_icon_url ||
-                            `/game_icons/${claimedRewardModal.campaign.game_slug}.webp`
-                          }
+                          src={getSafeGiveawayIcon(claimedRewardModal.campaign)}
                           alt={claimedRewardModal.campaign.game_name}
                           className="w-full h-full object-cover"
+                          onError={(e) => {
+                            const target = e.target as HTMLImageElement;
+                            target.onerror = null;
+                            target.src = '/package-placeholder.svg';
+                          }}
                         />
                       </div>
                       <div className="min-w-0 flex-1">
@@ -2766,10 +2761,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                   onError={(e) => {
                     const target = e.target as HTMLImageElement;
                     target.onerror = null;
-                    const slug = limitNoticeModal.campaign?.game_slug;
-                    if (slug && !target.src.includes(`/game_icons/${slug}.webp`)) {
-                      target.src = `/game_icons/${slug}.webp`;
-                    }
+                    target.src = '/package-placeholder.svg';
                   }}
                 />
               </div>

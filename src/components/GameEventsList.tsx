@@ -152,24 +152,24 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
     switch (type) {
       case 'FANPAGE':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-400 text-[11px] font-bold">
-            <Radio className="w-3 h-3 text-blue-400" />
-            <span>{t('sfModulesExt.gev_srcFanpage', { name })}</span>
+          <span className="inline-flex items-center gap-1 max-w-full px-2.5 py-0.5 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-700 dark:text-blue-400 text-[11px] font-bold">
+            <Radio className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span className="truncate">{t('sfModulesExt.gev_srcFanpage', { name })}</span>
           </span>
         );
       case 'GROUP':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-500/10 border border-purple-500/30 text-purple-400 text-[11px] font-bold">
-            <Users className="w-3 h-3 text-purple-400" />
-            <span>{t('sfModulesExt.gev_srcGroup', { name })}</span>
+          <span className="inline-flex items-center gap-1 max-w-full px-2.5 py-0.5 rounded-full bg-purple-500/10 border border-purple-500/30 text-purple-700 dark:text-purple-400 text-[11px] font-bold">
+            <Users className="w-3 h-3 text-purple-600 dark:text-purple-400 shrink-0" />
+            <span className="truncate">{t('sfModulesExt.gev_srcGroup', { name })}</span>
           </span>
         );
       case 'WEB':
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold">
-            <Globe className="w-3 h-3 text-emerald-400" />
-            <span>{t('sfModulesExt.gev_srcWeb', { name })}</span>
+          <span className="inline-flex items-center gap-1 max-w-full px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold">
+            <Globe className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span className="truncate">{t('sfModulesExt.gev_srcWeb', { name })}</span>
           </span>
         );
     }
@@ -181,8 +181,8 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
 
     if (event.is_no_end_date) {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-black shadow-xs">
-          <Clock className="w-3.5 h-3.5 text-amber-400" />
+        <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full bg-amber-500/15 dark:bg-amber-500/20 border border-amber-500/40 text-amber-800 dark:text-amber-300 text-xs font-black shadow-xs">
+          <Clock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
           <span>{t('sfModulesExt.gev_statusNoEndDate')}</span>
         </span>
       );
@@ -191,23 +191,23 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
     switch (timeStatus) {
       case 'HAPPENING':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-600 text-white text-xs font-black shadow-sm">
-            <span className="w-2 h-2 rounded-full bg-white animate-ping" />
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-full bg-emerald-600 text-white text-xs font-black shadow-sm">
+            <span className="w-2 h-2 rounded-full bg-white animate-ping shrink-0" />
             <span>{t('sfModulesExt.gev_statusHappening')}</span>
           </span>
         );
       case 'UPCOMING':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-black shadow-xs">
-            <Calendar className="w-3.5 h-3.5 text-sky-400" />
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-full bg-sky-500/15 dark:bg-sky-500/20 border border-sky-500/40 text-sky-800 dark:text-sky-300 text-xs font-black shadow-xs">
+            <Calendar className="w-3.5 h-3.5 text-sky-700 dark:text-sky-400 shrink-0" />
             <span>{t('sfModulesExt.gev_statusUpcoming')}</span>
           </span>
         );
       case 'ENDED':
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-700/50 border border-slate-600/50 text-slate-400 text-xs font-bold">
-            <Clock className="w-3.5 h-3.5 text-slate-400" />
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600/50 text-slate-600 dark:text-slate-400 text-xs font-bold">
+            <Clock className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
             <span>{t('sfModulesExt.gev_statusEnded')}</span>
           </span>
         );
@@ -370,13 +370,13 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
                       title={t('sfModulesExt.gev_viewGameTitle', { name: event.game_name })}
                     >
                       <img
-                        src={event.game_icon || `/game_icons/${event.game_slug}.webp`}
+                        src={event.game_icon && !event.game_icon.includes('/game_icons/') ? event.game_icon : '/package-placeholder.svg'}
                         alt={event.game_name}
-                        className="w-11 h-11 rounded-2xl object-cover ring-1 ring-border group-hover:ring-primary shadow-sm shrink-0 bg-slate-900"
+                        className="w-11 h-11 rounded-2xl object-cover ring-1 ring-border group-hover:ring-primary shadow-sm shrink-0 bg-slate-100 dark:bg-slate-900"
                         onError={(e) => {
-                          const target = e.target as HTMLImageElement;
-                          if (!target.src.endsWith('.webp')) {
-                            target.src = `/game_icons/${event.game_slug}.webp`;
+                          const target = e.currentTarget;
+                          if (!target.src.endsWith('/package-placeholder.svg')) {
+                            target.src = '/package-placeholder.svg';
                           }
                         }}
                       />
@@ -401,7 +401,7 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/40 px-3 py-1.5 rounded-xl border border-border/40">
                     <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
                     {event.is_no_end_date ? (
-                      <span className="font-semibold text-amber-400">{t('sfModulesExt.gev_timeNoEndDate')}</span>
+                      <span className="font-semibold text-amber-700 dark:text-amber-400">{t('sfModulesExt.gev_timeNoEndDate')}</span>
                     ) : (
                       <span className="inline-flex items-center gap-1 font-mono text-[11px] truncate">
                         <span>{formatEventDateTime(event.start_time)}</span>
@@ -425,9 +425,9 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
                   {event.related_code ? (
                     <div className="p-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <Gift className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span className="text-[11px] font-bold text-amber-300">{t('sfModulesExt.gev_codeLabel')}</span>
-                        <code className="text-xs font-black font-mono text-amber-200 bg-amber-500/20 px-2 py-0.5 rounded-md truncate">
+                        <Gift className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300">{t('sfModulesExt.gev_codeLabel')}</span>
+                        <code className="text-xs font-black font-mono text-amber-900 dark:text-amber-200 bg-amber-500/20 px-2 py-0.5 rounded-md truncate">
                           {event.related_code}
                         </code>
                       </div>

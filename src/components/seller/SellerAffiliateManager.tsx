@@ -1223,9 +1223,9 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
         </div>
       )}
 
-      {/* Top Banner & 4-Sub-tab Switcher */}
-      <div className="p-5 rounded-2xl bg-card border border-border flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 shadow-sm">
-        <div className="space-y-1 min-w-0">
+      {/* Top Banner & 5-Sub-tab Switcher (stacked on <= 1366px so left header copy is never squeezed) */}
+      <div className="p-5 rounded-2xl bg-card border border-border flex flex-col 2xl:flex-row items-start 2xl:items-center justify-between gap-3.5 shadow-sm">
+        <div className="space-y-1 min-w-0 w-full 2xl:w-auto">
           <h3 className="text-base font-bold flex items-center gap-2">
             <Share2 className="w-5 h-5 text-primary shrink-0" />
             <span className="truncate">{t('sellerAffiliate.tabTitle')}</span>
@@ -1235,7 +1235,7 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-muted/60 border border-border shrink-0">
+        <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-muted/60 border border-border w-full 2xl:w-auto max-w-full">
           <button
             type="button"
             onClick={() => setAffiliateSubTab('supplier')}

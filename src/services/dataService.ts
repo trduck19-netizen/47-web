@@ -3418,7 +3418,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
           list.push({
             id: p.category,
             label: p.category_label || p.category,
-            icon: '✨',
+            icon: '',
             isSystem: false,
           });
           existingIds.add(p.category);

@@ -853,8 +853,8 @@ export const SponsoredSlotsModule: React.FC<SponsoredSlotsModuleProps> = ({ onSh
                 onChange={(e) => setNewDomainStatus(e.target.value as 'ALLOWED' | 'BLOCKED')}
                 className="col-span-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1.5 py-1.5 text-xs"
               >
-                <option value="ALLOWED">ALLOWED</option>
-                <option value="BLOCKED">BLOCKED</option>
+                <option value="ALLOWED">{t('admGrowthExt.spStatusAllowed')}</option>
+                <option value="BLOCKED">{t('admGrowthExt.spStatusBlocked')}</option>
               </select>
               <button
                 type="submit"
@@ -874,10 +874,10 @@ export const SponsoredSlotsModule: React.FC<SponsoredSlotsModuleProps> = ({ onSh
                   <div className="flex items-center gap-1.5 shrink-0">
                     <span
                       className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                        d.status === 'ALLOWED' ? 'bg-emerald-500/15 text-emerald-700' : 'bg-rose-500/15 text-rose-700'
+                        d.status === 'ALLOWED' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
                       }`}
                     >
-                      {d.status}
+                      {d.status === 'ALLOWED' ? t('admGrowthExt.spStatusAllowed') : t('admGrowthExt.spStatusBlocked')}
                     </span>
                     <button
                       type="button"
@@ -1027,8 +1027,8 @@ export const SponsoredSlotsModule: React.FC<SponsoredSlotsModuleProps> = ({ onSh
             <table className="table-fixed w-full text-left text-xs border-collapse">
               <thead className="bg-slate-50 dark:bg-slate-800/70 text-[10.5px] uppercase text-slate-500">
                 <tr>
-                  <th className="w-[24%] px-2 py-2 font-bold">Code</th>
-                  <th className="w-[18%] px-2 py-2 font-bold">% / Max</th>
+                  <th className="w-[24%] px-2 py-2 font-bold">{t('admGrowthExt.spColCode')}</th>
+                  <th className="w-[18%] px-2 py-2 font-bold">{t('admGrowthExt.spColDiscountMax')}</th>
                   <th className="w-[24%] px-2 py-2 font-bold">{t('sponsored.admin.colAdvertiser')}</th>
                   <th className="w-[20%] px-2 py-2 font-bold">{t('sponsored.admin.colUsage')}</th>
                   <th className="w-[14%] px-2 py-2 font-bold text-right">{t('sponsored.admin.colAction')}</th>

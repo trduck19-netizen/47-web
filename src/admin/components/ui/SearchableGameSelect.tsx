@@ -165,7 +165,7 @@ export const SearchableGameSelect: React.FC<SearchableGameSelectProps> = ({
             <>
               <div className="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 flex items-center justify-center">
                 <img
-                  src={selectedGame.icon_url || `/game_icons/${selectedGame.slug}.webp`}
+                  src={(selectedGame.icon_url && !selectedGame.icon_url.startsWith('/game_icons/')) ? selectedGame.icon_url : '/package-placeholder.svg'}
                   alt={decodeHtmlEntities(selectedGame.name || '')}
                   className="w-full h-full object-cover"
                   onError={(e) => {
@@ -346,7 +346,7 @@ export const SearchableGameSelect: React.FC<SearchableGameSelectProps> = ({
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 flex items-center justify-center">
                         <img
-                          src={game.icon_url || `/game_icons/${game.slug}.webp`}
+                          src={(game.icon_url && !game.icon_url.startsWith('/game_icons/')) ? game.icon_url : '/package-placeholder.svg'}
                           alt={decodedGameName}
                           loading="lazy"
                           className="w-full h-full object-cover"

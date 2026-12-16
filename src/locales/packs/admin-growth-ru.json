@@ -597,7 +597,18 @@
     "akScope_ADMIN_FULL_name": "Полные права главного администратора (Master Admin Full)",
     "akScope_ADMIN_FULL_desc": "Предоставляет 100% прав на платформе с полным доступом ко всем модулям администрирования.",
     "akScope_SELLER_DISCORD_BOT_MANAGE_name": "Управление Discord-ботами продавцов (Dual-Mode Discord API)",
-    "akScope_SELLER_DISCORD_BOT_MANAGE_desc": "Полное управление двухрежимными Discord-ботами (/api/admin/seller-discord-bots/*): синхронизация команд платформы, переключатели политики (глобальный/модерация/Seller Pro), одобрение/блокировка BYO-ботов и отвязка серверов."
+    "akScope_SELLER_DISCORD_BOT_MANAGE_desc": "Полное управление двухрежимными Discord-ботами (/api/admin/seller-discord-bots/*): синхронизация команд платформы, переключатели политики (глобальный/модерация/Seller Pro), одобрение/блокировка BYO-ботов и отвязка серверов.",
+    "dhHotLockBtn": "Блокировка",
+    "dhDefaultRejectReason": "Отклонено администратором",
+    "dhCredApiKeyLabel": "API-ключ / Токен доступа (AES-256-GCM)",
+    "dhCredApiSecretLabel": "Секрет API / Подписи",
+    "dhCredWebhookSecretLabel": "Секрет Webhook Postback",
+    "supAuthBearer": "Токен Bearer",
+    "supAuthApiKeyHeader": "Заголовок API Key",
+    "supAuthBasic": "Базовая авторизация",
+    "supAuthNone": "Без авторизации",
+    "supMarkupPercent": "Процент (%)",
+    "supMarkupFixed": "Фиксированная (Core)"
   },
   "admGrowthExt": {
     "vlaServerError": "Сервер вернул код {status}: {statusText}",
@@ -2036,6 +2047,10 @@
     "mktStepperNextBtn": "Далее: Раздел {index}/{total} ({title}) →",
     "mktStepperBackFirstTitle": "Вернуться к разделу 1: Общие и частота",
     "mktStepperBackFirstBtn": "К разделу 1",
-    "mktSaveAllBtn": "Сохранить все настройки"
+    "mktSaveAllBtn": "Сохранить все настройки",
+    "spStatusAllowed": "Разрешено",
+    "spStatusBlocked": "Заблокировано",
+    "spColCode": "Код",
+    "spColDiscountMax": "% / Макс."
   }
 }

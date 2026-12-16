@@ -702,5 +702,22 @@
   "sellerDigitalCategories": {
     "digitalGroup": "10 ໝວດໝູ່ສິນຄ້າດິຈິຕອນ (ແນະນຳ)",
     "physicalGroup": "ໝວດໝູ່ສິນຄ້າຈັດສົ່ງຕົວຈິງ"
+  },
+  "admShellExt": {
+    "imgUploadDefaultLabel": "ຮູບພາບ / ແບນເນີ (ອັບໂຫຼດ ຫຼື ວາງລິ້ງ)",
+    "imgUploadDefaultHelper": "ບີບອັດຮູບເປັນ WebP/JPEG ຂະໜາດເບົາອັດຕະໂນມັດເມື່ອອັບໂຫຼດ.",
+    "imgUploadError": "ບໍ່ສາມາດປະມວນຜົນຮູບພາບນີ້ໄດ້. ກະລຸນາລອງໄຟລ໌ອື່ນ.",
+    "imgUploadTabFile": "ອັບໂຫຼດໄຟລ໌",
+    "imgUploadTabUrl": "ວາງລິ້ງ",
+    "imgCompressing": "ກຳລັງບີບອັດຮູບພາບ...",
+    "imgChooseFromDevice": "ກົດທີ່ນີ້ເພື່ອເລືອກຮູບຈາກອຸປະກອນ",
+    "imgSupportedFormats": "ຮອງຮັບ PNG, JPG, JPEG, WEBP — ບີບອັດທັນທີເທິງເຄື່ອງ",
+    "imgClickToChange": "ກົດເພື່ອປ່ຽນຮູບພາບອື່ນ",
+    "imgReady": "ຮູບພາບພ້ອມໃຊ້ງານ",
+    "imgCompressedStats": "{orig} → {comp} (ຫຼຸດ {saved}%)",
+    "imgOptimizedBase64": "ຮູບ Base64 ທີ່ປັບແຕ່ງແລ້ວ",
+    "imgChooseAnother": "ກົດເພື່ອເລືອກຮູບອື່ນຈາກເຄື່ອງ",
+    "imgRemove": "ລຶບຮູບພາບ",
+    "imgUrlPlaceholder": "https://images.unsplash.com/... ຫຼື /logo.webp"
   }
 }

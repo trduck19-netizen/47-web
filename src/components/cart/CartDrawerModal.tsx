@@ -2856,7 +2856,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                               </div>
                                               <div className="flex items-center justify-between gap-2 flex-wrap">
                                                 <div className="text-xs font-bold text-slate-900 dark:text-foreground">
-                                                  {liveTracking || t('shopeePhysical.awaitingWaybill')}
+                                                  {liveTracking || t('shopeePhysical.awaitingWaybillBadge')}
                                                 </div>
                                                 {targetTrackId && (
                                                   <button
@@ -3095,7 +3095,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                 <>
                                   <div className="px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-amber-800 dark:text-amber-400 text-xs font-bold flex items-center gap-1.5">
                                     <Truck className="w-4 h-4 shrink-0" />
-                                    <span>{liveTracking ? liveTracking : t('shopeePhysical.awaitingWaybill')}</span>
+                                    <span>{liveTracking ? liveTracking : t('shopeePhysical.awaitingWaybillBadge')}</span>
                                   </div>
                                   {targetTrackId && (
                                     <button

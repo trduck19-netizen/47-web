@@ -672,7 +672,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
       }
     } catch (err: any) {
       setTestApiStatus(0);
-      setTestApiResponse({ error: err?.message || 'Network request failed' });
+      setTestApiResponse({ error: err?.message || t('admOpsBExt.es_networkFailed') });
       onShowToast(t('admOpsBExt.es_apiConnErrTitle'), err?.message || t('admOpsBExt.es_apiConnErrDesc'), 'error');
     } finally {
       setIsTestingApi(false);
@@ -686,14 +686,14 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-black text-white tracking-wide">
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-wide">
               {t('admOpsBExt.es_pageTitle')}
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30">
               {t('admOpsBExt.es_autoBadge')}
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-neutral-400 mt-1">
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-neutral-400 mt-1">
             {t('admOpsBExt.es_pageDesc')}
           </p>
         </div>
@@ -709,14 +709,14 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
       </div>
 
       {/* NAVIGATION SUB-TABS: LỊCH SỰ KIỆN VS KẾT NỐI API */}
-      <div className="flex items-center gap-2 border-b border-neutral-800 pb-3">
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-neutral-800 pb-3">
         <button
           type="button"
           onClick={() => setSubTab('scheduler')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
             subTab === 'scheduler'
               ? 'bg-amber-500 text-neutral-950 shadow-sm'
-              : 'bg-neutral-900 text-neutral-400 border border-neutral-800 hover:text-white'
+              : 'bg-white dark:bg-neutral-900 text-slate-600 dark:text-neutral-400 border border-slate-200 dark:border-neutral-800 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <Calendar className="w-3.5 h-3.5" />
@@ -734,12 +734,12 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
             subTab === 'api'
               ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-neutral-950 shadow-sm'
-              : 'bg-neutral-900 text-neutral-400 border border-neutral-800 hover:text-white'
+              : 'bg-white dark:bg-neutral-900 text-slate-600 dark:text-neutral-400 border border-slate-200 dark:border-neutral-800 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <KeyRound className="w-3.5 h-3.5 text-amber-500" />
           <span>{t('admOpsBExt.es_tabApi')}</span>
-          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono">
+          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-mono">
             EVENT_SCHEDULER_FULL
           </span>
         </button>
@@ -748,22 +748,22 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
       {subTab === 'api' ? (
         <div className="space-y-6 animate-in fade-in duration-200">
           {/* HEADER CARD: TỔNG QUAN API LỊCH SỰ KIỆN */}
-          <div className="rounded-2xl border border-neutral-800 bg-neutral-900/90 p-6 shadow-sm">
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-neutral-800 pb-5">
+          <div className="rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/90 p-6 shadow-sm">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200 dark:border-neutral-800 pb-5">
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 text-neutral-950 flex items-center justify-center shadow-md shadow-amber-500/20">
                   <KeyRound className="w-6 h-6 stroke-[2.5]" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-base font-bold text-white">
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
                       {t('admOpsBExt.es_apiOverviewTitle')}
                     </h3>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono font-bold">
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-mono font-bold">
                       EVENT_SCHEDULER_FULL
                     </span>
                   </div>
-                  <p className="text-xs text-neutral-400 mt-0.5">
+                  <p className="text-xs text-slate-600 dark:text-neutral-400 mt-0.5">
                     {t('admOpsBExt.es_apiOverviewDesc')}
                   </p>
                 </div>
@@ -773,7 +773,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                   type="button"
                   onClick={loadSchedulerApiKeys}
                   disabled={isLoadingApiKeys}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-neutral-800 bg-neutral-950 text-xs font-bold text-neutral-300 hover:bg-neutral-800 transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-950 text-xs font-bold text-slate-700 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-neutral-800 transition-all cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isLoadingApiKeys ? 'animate-spin text-amber-500' : ''}`} />
                   <span>{t('admOpsBExt.es_btnRefreshKeys')}</span>
@@ -783,35 +783,35 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
 
             {/* Quick Metrics Bar */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-5">
-              <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800">
-                <span className="text-[11px] text-amber-400 font-semibold block">{t('admOpsBExt.es_metricScopeLabel')}</span>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-800">
+                <span className="text-[11px] text-amber-700 dark:text-amber-400 font-semibold block">{t('admOpsBExt.es_metricScopeLabel')}</span>
                 <span className="text-xs font-bold text-amber-200 mt-1 font-mono block">EVENT_SCHEDULER_FULL</span>
               </div>
-              <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800">
-                <span className="text-[11px] text-neutral-400 font-semibold block">{t('admOpsBExt.es_metricBackendLabel')}</span>
-                <span className="text-xs font-bold text-white mt-1 block">Cloudflare Edge + D1</span>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-800">
+                <span className="text-[11px] text-slate-600 dark:text-neutral-400 font-semibold block">{t('admOpsBExt.es_metricBackendLabel')}</span>
+                <span className="text-xs font-bold text-slate-900 dark:text-white mt-1 block">{t('admOpsBExt.es_infraValue')}</span>
               </div>
-              <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800">
-                <span className="text-[11px] text-emerald-400 font-semibold block">{t('admOpsBExt.es_metricCountdownLabel')}</span>
-                <span className="text-xs font-bold text-emerald-300 mt-1 block">{t('admOpsBExt.es_metricCountdownVal')}</span>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-800">
+                <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold block">{t('admOpsBExt.es_metricCountdownLabel')}</span>
+                <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 mt-1 block">{t('admOpsBExt.es_metricCountdownVal')}</span>
               </div>
-              <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800">
-                <span className="text-[11px] text-neutral-400 font-semibold block">{t('admOpsBExt.es_metricAuthLabel')}</span>
-                <span className="text-xs font-bold text-white mt-1 font-mono block">Header: X-Api-Key</span>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-800">
+                <span className="text-[11px] text-slate-600 dark:text-neutral-400 font-semibold block">{t('admOpsBExt.es_metricAuthLabel')}</span>
+                <span className="text-xs font-bold text-slate-900 dark:text-white mt-1 font-mono block">{t('admOpsBExt.es_authHeaderValue')}</span>
               </div>
             </div>
           </div>
 
           {/* CARD 1: TẠO KHÓA API MỚI */}
-          <div className="rounded-2xl border border-neutral-800 bg-neutral-900/90 p-6 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
+          <div className="rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/90 p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-neutral-800 pb-3">
               <div className="flex items-center gap-2">
                 <Plus className="w-4 h-4 text-amber-500" />
-                <h4 className="text-sm font-bold text-white">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                   {t('admOpsBExt.es_createKeyTitle')}
                 </h4>
               </div>
-              <span className="text-[11px] text-neutral-400">
+              <span className="text-[11px] text-slate-600 dark:text-neutral-400">
                 {t('admOpsBExt.es_createKeyHint')}
               </span>
             </div>
@@ -819,7 +819,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             <form onSubmit={handleCreateSchedulerKey} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="md:col-span-2">
-                  <label className="text-xs font-semibold text-neutral-300 block mb-1.5">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-neutral-300 block mb-1.5">
                     {t('admOpsBExt.es_fieldKeyName')} <span className="text-rose-500">*</span>:
                   </label>
                   <input
@@ -827,17 +827,17 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                     value={newKeyName}
                     onChange={(e) => setNewKeyName(e.target.value)}
                     placeholder={t('admOpsBExt.es_fieldKeyNamePlaceholder')}
-                    className="w-full rounded-xl border border-neutral-800 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-950 px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-neutral-300 block mb-1.5">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-neutral-300 block mb-1.5">
                     {t('admOpsBExt.es_fieldKeyExpiry')}
                   </label>
                   <select
                     value={newKeyExpiry}
                     onChange={(e: any) => setNewKeyExpiry(e.target.value)}
-                    className="w-full rounded-xl border border-neutral-800 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-950 px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
                   >
                     <option value="30">{t('admOpsBExt.es_exp30')}</option>
                     <option value="90">{t('admOpsBExt.es_exp90')}</option>
@@ -848,9 +848,9 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               </div>
 
               <div className="flex items-center justify-between pt-1">
-                <div className="flex items-center gap-2 text-xs text-neutral-400">
+                <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-neutral-400">
                   <Shield className="w-3.5 h-3.5 text-amber-500" />
-                  <span>{t('admOpsBExt.es_autoScopeLabel')} <strong className="text-amber-400 font-mono">EVENT_SCHEDULER_FULL</strong></span>
+                  <span>{t('admOpsBExt.es_autoScopeLabel')} <strong className="text-amber-700 dark:text-amber-400 font-mono">EVENT_SCHEDULER_FULL</strong></span>
                 </div>
                 <button
                   type="submit"
@@ -877,22 +877,22 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               <div className="p-4 rounded-xl bg-amber-950/30 border border-amber-800/60 space-y-2.5 animate-in fade-in duration-200">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                    <span className="text-xs font-bold text-white">
-                      {t('admOpsBExt.es_keyGeneratedTitle')} <span className="text-amber-400">{generatedKeyResult.key_name}</span>
+                    <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">
+                      {t('admOpsBExt.es_keyGeneratedTitle')} <span className="text-amber-700 dark:text-amber-400">{generatedKeyResult.key_name}</span>
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setGeneratedKeyResult(null)}
-                    className="text-neutral-400 hover:text-white text-xs cursor-pointer"
+                    className="text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white text-xs cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
 
-                <div className="p-3 bg-neutral-950 rounded-lg border border-neutral-800 flex items-center justify-between gap-3 font-mono text-xs">
-                  <span className="text-amber-300 font-bold select-all break-all">
+                <div className="p-3 bg-slate-50 dark:bg-neutral-950 rounded-lg border border-slate-200 dark:border-neutral-800 flex items-center justify-between gap-3 font-mono text-xs">
+                  <span className="text-amber-700 dark:text-amber-300 font-bold select-all break-all">
                     {generatedKeyResult.raw_key}
                   </span>
                   <button
@@ -905,7 +905,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                   </button>
                 </div>
 
-                <div className="flex items-center gap-2 text-[11px] text-amber-400">
+                <div className="flex items-center gap-2 text-[11px] text-amber-700 dark:text-amber-400">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>
                     <strong>{t('admOpsBExt.es_keyWarnPrefix')}</strong> {t('admOpsBExt.es_keyWarnBody')}
@@ -916,35 +916,35 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           </div>
 
           {/* CARD 2: DANH SÁCH KHÓA API ĐANG HOẠT ĐỘNG */}
-          <div className="rounded-2xl border border-neutral-800 bg-neutral-900/90 p-6 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
+          <div className="rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/90 p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-neutral-800 pb-3">
               <div className="flex items-center gap-2">
                 <KeyRound className="w-4 h-4 text-amber-500" />
-                <h4 className="text-sm font-bold text-white">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                   {t('admOpsBExt.es_keysListTitle', { count: schedulerApiKeys.length })}
                 </h4>
               </div>
-              <span className="text-xs text-neutral-400">
+              <span className="text-xs text-slate-600 dark:text-neutral-400">
                 {t('admOpsBExt.es_keysListHint')}
               </span>
             </div>
 
             {isLoadingApiKeys ? (
-              <div className="py-8 text-center text-xs text-neutral-400 flex items-center justify-center gap-2">
+              <div className="py-8 text-center text-xs text-slate-600 dark:text-neutral-400 flex items-center justify-center gap-2">
                 <RefreshCw className="w-4 h-4 animate-spin text-amber-500" />
                 <span>{t('admOpsBExt.es_loadingKeys')}</span>
               </div>
             ) : schedulerApiKeys.length === 0 ? (
               <div className="py-8 text-center space-y-2">
-                <p className="text-xs text-neutral-400">{t('admOpsBExt.es_noCustomKeys')}</p>
-                <p className="text-[11px] text-amber-400 font-mono">
+                <p className="text-xs text-slate-600 dark:text-neutral-400">{t('admOpsBExt.es_noCustomKeys')}</p>
+                <p className="text-[11px] text-amber-700 dark:text-amber-400 font-mono">
                   {t('admOpsBExt.es_defaultPlatformKey')} <strong>pine_ev_••••••••••••••••••••</strong>
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-neutral-800">
+              <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-neutral-800">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-neutral-950 text-neutral-400 font-bold border-b border-neutral-800">
+                  <thead className="bg-slate-50 dark:bg-neutral-950 text-slate-600 dark:text-neutral-400 font-bold border-b border-slate-200 dark:border-neutral-800">
                     <tr>
                       <th className="p-3">{t('admOpsBExt.es_colKeyName')}</th>
                       <th className="p-3">{t('admOpsBExt.es_colPrefix')}</th>
@@ -954,31 +954,31 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                       <th className="p-3 text-right">{t('admOpsBExt.es_colActions')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-neutral-800">
+                  <tbody className="divide-y divide-slate-200 dark:divide-neutral-800">
                     {schedulerApiKeys.map((keyItem) => {
                       const isActive = keyItem.is_active === 1;
                       return (
-                        <tr key={keyItem.id} className="hover:bg-neutral-800/40 transition-colors">
+                        <tr key={keyItem.id} className="hover:bg-slate-50 dark:hover:bg-neutral-800/40 transition-colors">
                           <td className="p-3">
-                            <div className="font-bold text-white flex items-center gap-1.5">
+                            <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                               <span>{keyItem.key_name}</span>
                               {keyItem.id === 'ak_preset_event_scheduler_full' && (
-                                <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-amber-500/20 text-amber-300 font-mono">
-                                  PRESET
+                                <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-amber-500/20 text-amber-700 dark:text-amber-300 font-mono">
+                                  {t('admOpsBExt.es_presetBadge')}
                                 </span>
                               )}
                             </div>
-                            <span className="text-[10px] text-neutral-500 font-mono">{keyItem.id}</span>
+                            <span className="text-[10px] text-slate-500 dark:text-neutral-400 font-mono">{keyItem.id}</span>
                           </td>
-                          <td className="p-3 font-mono text-[11px] text-amber-400">
+                          <td className="p-3 font-mono text-[11px] text-amber-700 dark:text-amber-400">
                             {keyItem.key_prefix || (keyItem.raw_key ? keyItem.raw_key.substring(0, 16) + '...' : 'pine_ev_...')}
                           </td>
                           <td className="p-3">
-                            <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                            <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
                               {keyItem.scope}
                             </span>
                           </td>
-                          <td className="p-3 text-neutral-400 text-[11px]">
+                          <td className="p-3 text-slate-600 dark:text-neutral-400 text-[11px]">
                             {keyItem.expires_at ? formatFullDateTime(keyItem.expires_at) : t('admOpsBExt.es_permanent')}
                           </td>
                           <td className="p-3 text-center">
@@ -987,8 +987,8 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                               onClick={() => handleToggleApiKey(keyItem)}
                               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold transition-all cursor-pointer ${
                                 isActive
-                                  ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                                  : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                                  ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20'
+                                  : 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20'
                               }`}
                             >
                               <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-rose-500'}`} />
@@ -1007,17 +1007,17 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                                   }
                                   onShowToast(t('admOpsBExt.es_keySelectedTitle'), t('admOpsBExt.es_keySelectedDesc'), 'info');
                                 }}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-amber-400 text-[11px] font-bold cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 text-amber-700 dark:text-amber-400 text-[11px] font-bold cursor-pointer"
                                 title={t('admOpsBExt.es_btnTestTitle')}
                               >
-                                <Play className="w-3 h-3 text-amber-400" />
+                                <Play className="w-3 h-3 text-amber-700 dark:text-amber-400" />
                                 <span>{t('admOpsBExt.es_btnTest')}</span>
                               </button>
                               {keyItem.id !== 'ak_preset_event_scheduler_full' && (
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteApiKey(keyItem)}
-                                  className="p-1 rounded-lg text-neutral-500 hover:text-rose-400 hover:bg-rose-950/40 cursor-pointer"
+                                  className="p-1 rounded-lg text-slate-500 dark:text-neutral-400 hover:text-rose-400 hover:bg-rose-950/40 cursor-pointer"
                                   title={t('admOpsBExt.es_btnDeleteKeyTitle')}
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -1035,28 +1035,28 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           </div>
 
           {/* CARD 3: TRÌNH THỬ NGHIỆM GỌI API TRỰC TIẾP (QUICK TESTER) */}
-          <div className="rounded-2xl border border-neutral-800 bg-neutral-900/90 p-6 shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-neutral-800 pb-3">
+          <div className="rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/90 p-6 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-200 dark:border-neutral-800 pb-3">
               <div className="flex items-center gap-2">
                 <Terminal className="w-4 h-4 text-amber-500" />
-                <h4 className="text-sm font-bold text-white">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                   {t('admOpsBExt.es_testerTitle')}
                 </h4>
               </div>
-              <span className="text-[11px] text-neutral-400">
+              <span className="text-[11px] text-slate-600 dark:text-neutral-400">
                 {t('admOpsBExt.es_testerHint')}
               </span>
             </div>
 
             {/* Action Selector Pills */}
-            <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-neutral-950 rounded-xl border border-neutral-800">
+            <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-50 dark:bg-neutral-950 rounded-xl border border-slate-200 dark:border-neutral-800">
               <button
                 type="button"
                 onClick={() => setTestAction('GET_LIST')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   testAction === 'GET_LIST'
                     ? 'bg-amber-500 text-neutral-950 shadow-xs'
-                    : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                    : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-neutral-900'
                 }`}
               >
                 {t('admOpsBExt.es_actGetList')}
@@ -1067,7 +1067,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   testAction === 'GET_DETAIL'
                     ? 'bg-amber-500 text-neutral-950 shadow-xs'
-                    : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                    : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-neutral-900'
                 }`}
               >
                 {t('admOpsBExt.es_actGetDetail')}
@@ -1078,7 +1078,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   testAction === 'TRIGGER_LIVE'
                     ? 'bg-emerald-500 text-neutral-950 shadow-xs'
-                    : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                    : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-neutral-900'
                 }`}
               >
                 {t('admOpsBExt.es_actTriggerLive')}
@@ -1089,7 +1089,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   testAction === 'EXTEND_TIME'
                     ? 'bg-blue-500 text-white shadow-xs'
-                    : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                    : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-neutral-900'
                 }`}
               >
                 {t('admOpsBExt.es_actExtendTime')}
@@ -1100,7 +1100,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   testAction === 'TOGGLE_ACTIVE'
                     ? 'bg-orange-500 text-neutral-950 shadow-xs'
-                    : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                    : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-neutral-900'
                 }`}
               >
                 {t('admOpsBExt.es_actToggleActive')}
@@ -1111,7 +1111,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   testAction === 'DELETE'
                     ? 'bg-rose-500 text-white shadow-xs'
-                    : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                    : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-neutral-900'
                 }`}
               >
                 {t('admOpsBExt.es_actDelete')}
@@ -1121,7 +1121,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             {/* Parameter Inputs */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
               <div>
-                <label className="text-xs font-semibold text-neutral-300 block mb-1">
+                <label className="text-xs font-semibold text-slate-700 dark:text-neutral-300 block mb-1">
                   {t('admOpsBExt.es_fieldAuthKey')} <span className="text-rose-500">*</span>:
                 </label>
                 <input
@@ -1129,19 +1129,19 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                   value={testApiKey}
                   onChange={(e) => setTestApiKey(e.target.value)}
                   placeholder="pine_ev_..."
-                  className="w-full font-mono rounded-xl border border-neutral-800 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-500 focus:outline-none"
+                  className="w-full font-mono rounded-xl border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-950 px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
                 />
               </div>
 
               {testAction !== 'GET_LIST' && (
                 <div>
-                  <label className="text-xs font-semibold text-neutral-300 block mb-1">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-neutral-300 block mb-1">
                     {t('admOpsBExt.es_fieldTargetEvent')}
                   </label>
                   <select
                     value={testSelectedEventId}
                     onChange={(e) => setTestSelectedEventId(e.target.value)}
-                    className="w-full rounded-xl border border-neutral-800 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-950 px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
                   >
                     <option value="">{t('admOpsBExt.es_optSelectEvent')}</option>
                     {schedules.map((ev) => (
@@ -1156,10 +1156,10 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
 
             {/* Duration inputs */}
             {testAction === 'TRIGGER_LIVE' && (
-              <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 flex items-center justify-between">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-800 flex items-center justify-between">
                 <div>
-                  <span className="text-xs font-semibold text-white block">{t('admOpsBExt.es_liveDurationTitle')}</span>
-                  <span className="text-[11px] text-neutral-400">{t('admOpsBExt.es_liveDurationHint')}</span>
+                  <span className="text-xs font-semibold text-slate-900 dark:text-white block">{t('admOpsBExt.es_liveDurationTitle')}</span>
+                  <span className="text-[11px] text-slate-600 dark:text-neutral-400">{t('admOpsBExt.es_liveDurationHint')}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <input
@@ -1168,18 +1168,18 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                     max="1440"
                     value={testDurationMinutes}
                     onChange={(e) => setTestDurationMinutes(Number(e.target.value) || 120)}
-                    className="w-24 px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-700 text-xs text-white font-mono text-center"
+                    className="w-24 px-3 py-1.5 rounded-lg bg-white dark:bg-neutral-900 border border-slate-300 dark:border-neutral-700 text-xs text-slate-900 dark:text-white font-mono text-center"
                   />
-                  <span className="text-xs text-neutral-300">{t('admOpsBExt.es_minutesUnit')}</span>
+                  <span className="text-xs text-slate-700 dark:text-neutral-300">{t('admOpsBExt.es_minutesUnit')}</span>
                 </div>
               </div>
             )}
 
             {testAction === 'EXTEND_TIME' && (
-              <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 flex items-center justify-between">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-800 flex items-center justify-between">
                 <div>
-                  <span className="text-xs font-semibold text-white block">{t('admOpsBExt.es_extendMinsTitle')}</span>
-                  <span className="text-[11px] text-neutral-400">{t('admOpsBExt.es_extendMinsHint')}</span>
+                  <span className="text-xs font-semibold text-slate-900 dark:text-white block">{t('admOpsBExt.es_extendMinsTitle')}</span>
+                  <span className="text-[11px] text-slate-600 dark:text-neutral-400">{t('admOpsBExt.es_extendMinsHint')}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <input
@@ -1188,16 +1188,16 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                     max="1440"
                     value={testExtendMinutes}
                     onChange={(e) => setTestExtendMinutes(Number(e.target.value) || 60)}
-                    className="w-24 px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-700 text-xs text-white font-mono text-center"
+                    className="w-24 px-3 py-1.5 rounded-lg bg-white dark:bg-neutral-900 border border-slate-300 dark:border-neutral-700 text-xs text-slate-900 dark:text-white font-mono text-center"
                   />
-                  <span className="text-xs text-neutral-300">{t('admOpsBExt.es_minutesUnit')}</span>
+                  <span className="text-xs text-slate-700 dark:text-neutral-300">{t('admOpsBExt.es_minutesUnit')}</span>
                 </div>
               </div>
             )}
 
             {testAction === 'TOGGLE_ACTIVE' && (
-              <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 flex items-center justify-between">
-                <span className="text-xs font-semibold text-neutral-300">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-800 flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-700 dark:text-neutral-300">
                   {t('admOpsBExt.es_nextActiveLabel')}
                 </span>
                 <button
@@ -1215,8 +1215,8 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             )}
 
             <div className="flex items-center justify-between pt-1">
-              <span className="text-xs text-neutral-400">
-                Endpoint: <strong className="text-amber-400 font-mono">/api/event-scheduler</strong>
+              <span className="text-xs text-slate-600 dark:text-neutral-400">
+                Endpoint: <strong className="text-amber-700 dark:text-amber-400 font-mono">/api/event-scheduler</strong>
               </span>
               <button
                 type="button"
@@ -1240,15 +1240,15 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
 
             {/* RESPONSE VIEWER */}
             {testApiResponse && (
-              <div className="mt-3 p-4 rounded-xl bg-neutral-950 text-neutral-100 border border-neutral-800 space-y-2 animate-in fade-in duration-200">
-                <div className="flex items-center justify-between border-b border-neutral-800 pb-2">
+              <div className="mt-3 p-4 rounded-xl bg-slate-50 dark:bg-neutral-950 text-slate-900 dark:text-neutral-100 border border-slate-200 dark:border-neutral-800 space-y-2 animate-in fade-in duration-200">
+                <div className="flex items-center justify-between border-b border-slate-200 dark:border-neutral-800 pb-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-neutral-300">{t('admOpsBExt.es_respTitle')}</span>
+                    <span className="text-xs font-bold text-slate-700 dark:text-neutral-300">{t('admOpsBExt.es_respTitle')}</span>
                     {testApiStatus !== null && (
                       <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-bold ${
                         testApiStatus >= 200 && testApiStatus < 300
-                          ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                          : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+                          ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
+                          : 'bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-500/30'
                       }`}>
                         HTTP {testApiStatus}
                       </span>
@@ -1257,13 +1257,13 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                   <button
                     type="button"
                     onClick={() => handleCopyText(JSON.stringify(testApiResponse, null, 2), 'JSON Response')}
-                    className="inline-flex items-center gap-1 text-[11px] text-neutral-400 hover:text-white cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                   >
                     <Copy className="w-3 h-3" />
                     <span>{t('admOpsBExt.es_copyJson')}</span>
                   </button>
                 </div>
-                <pre className="text-[11px] font-mono leading-relaxed text-emerald-400 max-h-72 overflow-y-auto p-2 bg-black/60 rounded-lg select-all">
+                <pre className="text-[11px] font-mono leading-relaxed text-emerald-700 dark:text-emerald-400 max-h-72 overflow-y-auto p-2 bg-black/60 rounded-lg select-all">
                   {JSON.stringify(testApiResponse, null, 2)}
                 </pre>
               </div>
@@ -1271,20 +1271,20 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           </div>
 
           {/* CARD 4: BẢNG TRA CỨU ENDPOINTS */}
-          <div className="rounded-2xl border border-neutral-800 bg-neutral-900/90 p-6 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
+          <div className="rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/90 p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-neutral-800 pb-3">
               <div className="flex items-center gap-2">
                 <Code2 className="w-4 h-4 text-amber-500" />
-                <h4 className="text-sm font-bold text-white">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                   {t('admOpsBExt.es_endpointsTitle')}
                 </h4>
               </div>
-              <span className="text-xs text-neutral-400">{t('admOpsBExt.es_endpointsCompat')}</span>
+              <span className="text-xs text-slate-600 dark:text-neutral-400">{t('admOpsBExt.es_endpointsCompat')}</span>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-neutral-800">
+            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-neutral-800">
               <table className="w-full text-left text-xs font-mono">
-                <thead className="bg-neutral-950 text-neutral-400 font-bold border-b border-neutral-800">
+                <thead className="bg-slate-50 dark:bg-neutral-950 text-slate-600 dark:text-neutral-400 font-bold border-b border-slate-200 dark:border-neutral-800">
                   <tr>
                     <th className="p-3">{t('admOpsBExt.es_colMethod')}</th>
                     <th className="p-3">{t('admOpsBExt.es_colPath')}</th>
@@ -1292,30 +1292,30 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                     <th className="p-3">{t('admOpsBExt.es_colReqScope')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-800 text-neutral-300">
-                  <tr className="hover:bg-neutral-800/40">
-                    <td className="p-3"><span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 font-bold">GET</span></td>
-                    <td className="p-3 text-white">/api/event-scheduler?status=ALL</td>
+                <tbody className="divide-y divide-slate-200 dark:divide-neutral-800 text-slate-700 dark:text-neutral-300">
+                  <tr className="hover:bg-slate-50 dark:hover:bg-neutral-800/40">
+                    <td className="p-3"><span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold">GET</span></td>
+                    <td className="p-3 text-slate-900 dark:text-white">/api/event-scheduler?status=ALL</td>
                     <td className="p-3 font-sans">{t('admOpsBExt.es_epGetDesc')}</td>
-                    <td className="p-3 text-amber-400 font-bold">EVENT_SCHEDULER_FULL</td>
+                    <td className="p-3 text-amber-700 dark:text-amber-400 font-bold">EVENT_SCHEDULER_FULL</td>
                   </tr>
-                  <tr className="hover:bg-neutral-800/40">
+                  <tr className="hover:bg-slate-50 dark:hover:bg-neutral-800/40">
                     <td className="p-3"><span className="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-400 font-bold">POST</span></td>
-                    <td className="p-3 text-white">/api/event-scheduler</td>
+                    <td className="p-3 text-slate-900 dark:text-white">/api/event-scheduler</td>
                     <td className="p-3 font-sans">{t('admOpsBExt.es_epPostDesc')}</td>
-                    <td className="p-3 text-amber-400 font-bold">EVENT_SCHEDULER_FULL</td>
+                    <td className="p-3 text-amber-700 dark:text-amber-400 font-bold">EVENT_SCHEDULER_FULL</td>
                   </tr>
-                  <tr className="hover:bg-neutral-800/40">
-                    <td className="p-3"><span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-400 font-bold">PUT</span></td>
-                    <td className="p-3 text-white">/api/event-scheduler</td>
+                  <tr className="hover:bg-slate-50 dark:hover:bg-neutral-800/40">
+                    <td className="p-3"><span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-400 font-bold">PUT</span></td>
+                    <td className="p-3 text-slate-900 dark:text-white">/api/event-scheduler</td>
                     <td className="p-3 font-sans">{t('admOpsBExt.es_epPutDesc')}</td>
-                    <td className="p-3 text-amber-400 font-bold">EVENT_SCHEDULER_FULL</td>
+                    <td className="p-3 text-amber-700 dark:text-amber-400 font-bold">EVENT_SCHEDULER_FULL</td>
                   </tr>
-                  <tr className="hover:bg-neutral-800/40">
-                    <td className="p-3"><span className="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-400 font-bold">DELETE</span></td>
-                    <td className="p-3 text-white">/api/event-scheduler?id=...</td>
+                  <tr className="hover:bg-slate-50 dark:hover:bg-neutral-800/40">
+                    <td className="p-3"><span className="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-700 dark:text-rose-400 font-bold">DELETE</span></td>
+                    <td className="p-3 text-slate-900 dark:text-white">/api/event-scheduler?id=...</td>
                     <td className="p-3 font-sans">{t('admOpsBExt.es_epDelDesc')}</td>
-                    <td className="p-3 text-amber-400 font-bold">EVENT_SCHEDULER_FULL</td>
+                    <td className="p-3 text-amber-700 dark:text-amber-400 font-bold">EVENT_SCHEDULER_FULL</td>
                   </tr>
                 </tbody>
               </table>
@@ -1327,57 +1327,57 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-neutral-900/80 border border-neutral-800 p-3.5 sm:p-4 rounded-xl flex items-center justify-between">
+        <div className="bg-white dark:bg-neutral-900/80 border border-slate-200 dark:border-neutral-800 p-3.5 sm:p-4 rounded-xl flex items-center justify-between">
           <div>
-            <div className="text-xs text-neutral-400 font-medium">{t('admOpsBExt.es_kpiTotal')}</div>
-            <div className="text-xl sm:text-2xl font-black text-white mt-1">{formatNumber(stats.total)}</div>
+            <div className="text-xs text-slate-600 dark:text-neutral-400 font-medium">{t('admOpsBExt.es_kpiTotal')}</div>
+            <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">{formatNumber(stats.total)}</div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-neutral-800 flex items-center justify-center text-neutral-300">
+          <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-neutral-800 flex items-center justify-center text-slate-700 dark:text-neutral-300">
             <Calendar className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-neutral-900/80 border border-emerald-900/50 p-3.5 sm:p-4 rounded-xl flex items-center justify-between">
+        <div className="bg-white dark:bg-neutral-900/80 border border-emerald-200 dark:border-emerald-900/50 p-3.5 sm:p-4 rounded-xl flex items-center justify-between">
           <div>
-            <div className="text-xs text-emerald-400 font-medium">{t('admOpsBExt.es_kpiLive')}</div>
-            <div className="text-xl sm:text-2xl font-black text-emerald-400 mt-1">{formatNumber(stats.live)}</div>
+            <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">{t('admOpsBExt.es_kpiLive')}</div>
+            <div className="text-xl sm:text-2xl font-black text-emerald-700 dark:text-emerald-400 mt-1">{formatNumber(stats.live)}</div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-950/80 border border-emerald-800/60 flex items-center justify-center text-emerald-400">
+          <div className="w-10 h-10 rounded-xl bg-emerald-950/80 border border-emerald-800/60 flex items-center justify-center text-emerald-700 dark:text-emerald-400">
             <Zap className="w-5 h-5 fill-emerald-400" />
           </div>
         </div>
 
-        <div className="bg-neutral-900/80 border border-amber-900/50 p-3.5 sm:p-4 rounded-xl flex items-center justify-between">
+        <div className="bg-white dark:bg-neutral-900/80 border border-amber-200 dark:border-amber-900/50 p-3.5 sm:p-4 rounded-xl flex items-center justify-between">
           <div>
-            <div className="text-xs text-amber-400 font-medium">{t('admOpsBExt.es_kpiUpcoming')}</div>
-            <div className="text-xl sm:text-2xl font-black text-amber-400 mt-1">{formatNumber(stats.upcoming)}</div>
+            <div className="text-xs text-amber-700 dark:text-amber-400 font-medium">{t('admOpsBExt.es_kpiUpcoming')}</div>
+            <div className="text-xl sm:text-2xl font-black text-amber-700 dark:text-amber-400 mt-1">{formatNumber(stats.upcoming)}</div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-amber-950/80 border border-amber-800/60 flex items-center justify-center text-amber-400">
+          <div className="w-10 h-10 rounded-xl bg-amber-950/80 border border-amber-800/60 flex items-center justify-center text-amber-700 dark:text-amber-400">
             <Clock className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-neutral-900/80 border border-neutral-800 p-3.5 sm:p-4 rounded-xl flex items-center justify-between">
+        <div className="bg-white dark:bg-neutral-900/80 border border-slate-200 dark:border-neutral-800 p-3.5 sm:p-4 rounded-xl flex items-center justify-between">
           <div>
-            <div className="text-xs text-neutral-400 font-medium">{t('admOpsBExt.es_kpiEnded')}</div>
-            <div className="text-xl sm:text-2xl font-black text-neutral-400 mt-1">{formatNumber(stats.ended)}</div>
+            <div className="text-xs text-slate-600 dark:text-neutral-400 font-medium">{t('admOpsBExt.es_kpiEnded')}</div>
+            <div className="text-xl sm:text-2xl font-black text-slate-600 dark:text-neutral-400 mt-1">{formatNumber(stats.ended)}</div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-neutral-800 flex items-center justify-center text-neutral-400">
+          <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-neutral-800 flex items-center justify-center text-slate-600 dark:text-neutral-400">
             <CheckCircle2 className="w-5 h-5" />
           </div>
         </div>
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-neutral-900/60 border border-neutral-800/80 p-3 rounded-xl">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-slate-50 dark:bg-neutral-900/60 border border-slate-200 dark:border-neutral-800/80 p-3 rounded-xl">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-neutral-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('admOpsBExt.es_searchPlaceholder')}
-            className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs sm:text-sm text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-amber-500"
+            className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-800 text-xs sm:text-sm text-slate-800 dark:text-neutral-200 placeholder-slate-400 dark:placeholder-neutral-500 focus:outline-none focus:border-amber-500"
           />
         </div>
 
@@ -1385,7 +1385,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           <select
             value={statusFilter}
             onChange={(e: any) => setStatusFilter(e.target.value)}
-            className="px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-300 focus:outline-none focus:border-amber-500"
+            className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-800 text-xs text-slate-700 dark:text-neutral-300 focus:outline-none focus:border-amber-500"
           >
             <option value="ALL">{t('admOpsBExt.es_filterAllStatus')}</option>
             <option value="UPCOMING">{t('admOpsBExt.es_filterUpcoming')}</option>
@@ -1396,7 +1396,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           <select
             value={typeFilter}
             onChange={(e: any) => setTypeFilter(e.target.value)}
-            className="px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-300 focus:outline-none focus:border-amber-500"
+            className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-800 text-xs text-slate-700 dark:text-neutral-300 focus:outline-none focus:border-amber-500"
           >
             <option value="ALL">{t('admOpsBExt.es_filterAllTypes')}</option>
             <option value="GIVEAWAY">{t('admOpsBExt.es_typeGiveawayOpt')}</option>
@@ -1407,17 +1407,17 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
       </div>
 
       {/* Events Table / Card List */}
-      <div className="bg-neutral-900/80 border border-neutral-800 rounded-2xl overflow-hidden shadow-xl">
+      <div className="bg-white dark:bg-neutral-900/80 border border-slate-200 dark:border-neutral-800 rounded-2xl overflow-hidden shadow-xl">
         {filteredSchedules.length === 0 ? (
           <div className="text-center py-12 px-4">
             <Clock className="w-12 h-12 text-neutral-600 mx-auto mb-3" />
-            <h3 className="text-sm font-bold text-neutral-300">{t('admOpsBExt.es_emptyTitle')}</h3>
-            <p className="text-xs text-neutral-500 mt-1 max-w-sm mx-auto">
+            <h3 className="text-sm font-bold text-slate-700 dark:text-neutral-300">{t('admOpsBExt.es_emptyTitle')}</h3>
+            <p className="text-xs text-slate-500 dark:text-neutral-400 mt-1 max-w-sm mx-auto">
               {t('admOpsBExt.es_emptyDesc')}
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-neutral-800/80">
+          <div className="divide-y divide-slate-200 dark:divide-neutral-800/80">
             {filteredSchedules.map((schedule) => {
               const status = eventSchedulerService.calculateEventStatus(schedule);
               const isLive = status === 'LIVE';
@@ -1426,65 +1426,65 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               return (
                 <div
                   key={schedule.id}
-                  className="p-4 sm:p-5 hover:bg-neutral-800/30 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                  className="p-4 sm:p-5 hover:bg-slate-50 dark:hover:bg-neutral-800/30 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                 >
                   {/* Left Column: Info & Status */}
                   <div className="space-y-2 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       {/* Status Badge */}
                       {isLive ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 animate-pulse">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/40 animate-pulse">
                           <Zap className="w-3.5 h-3.5 fill-emerald-400" />
                           <span>{t('admOpsBExt.es_badgeLive')}</span>
                         </span>
                       ) : isUpcoming ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/40">
                           <Clock className="w-3.5 h-3.5" />
                           <span>{t('admOpsBExt.es_defaultBadgeUpcoming')}</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-neutral-800 text-neutral-400 border border-neutral-700">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-400 border border-slate-300 dark:border-neutral-700">
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>{t('admOpsBExt.es_badgeEnded')}</span>
                         </span>
                       )}
 
                       {/* Type Badge */}
-                      <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-neutral-800 text-neutral-300 border border-neutral-700/60">
+                      <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 dark:bg-neutral-800 text-slate-700 dark:text-neutral-300 border border-slate-200 dark:border-neutral-700/60">
                         {schedule.type === 'GIVEAWAY' && t('admOpsBExt.es_badgeTypeGiveaway')}
                         {schedule.type === 'FLASH_SALE_PRODUCT' && t('admOpsBExt.es_badgeTypeFlashSale')}
                         {schedule.type === 'GLOBAL_ANNOUNCEMENT' && t('admOpsBExt.es_badgeTypeAnnounce')}
                       </span>
 
                       {/* Theme */}
-                      <span className="px-2 py-0.5 rounded-md text-[10px] uppercase font-bold text-neutral-400 bg-neutral-950">
-                        Theme: {schedule.theme}
+                      <span className="px-2 py-0.5 rounded-md text-[10px] uppercase font-bold text-slate-600 dark:text-neutral-400 bg-slate-50 dark:bg-neutral-950">
+                        {t('admOpsBExt.es_themePrefix')} {schedule.theme}
                       </span>
                     </div>
 
                     {/* Title */}
                     <div>
-                      <h4 className="text-sm sm:text-base font-bold text-white group-hover:text-amber-400 transition-colors">
+                      <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white group-hover:text-amber-400 transition-colors">
                         {schedule.title}
                       </h4>
                       {schedule.subtitle && (
-                        <p className="text-xs text-neutral-400 mt-0.5">{schedule.subtitle}</p>
+                        <p className="text-xs text-slate-600 dark:text-neutral-400 mt-0.5">{schedule.subtitle}</p>
                       )}
                     </div>
 
                     {/* Target info & Pricing */}
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-400">
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-neutral-400">
                       {schedule.target_name && (
-                        <span className="inline-flex items-center gap-1 text-neutral-300">
+                        <span className="inline-flex items-center gap-1 text-slate-700 dark:text-neutral-300">
                           <Tag className="w-3 h-3 text-amber-500" />
-                          <span>{t('admOpsBExt.es_targetLabel')} <strong className="text-white">{schedule.target_name}</strong></span>
+                          <span>{t('admOpsBExt.es_targetLabel')} <strong className="text-slate-900 dark:text-white">{schedule.target_name}</strong></span>
                         </span>
                       )}
                       {schedule.type === 'FLASH_SALE_PRODUCT' && schedule.sale_price && (
-                        <span className="inline-flex items-center gap-1.5 text-emerald-400 font-bold">
+                        <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-bold">
                           <span>{t('admOpsBExt.es_salePriceLabel', { price: formatCurrency(schedule.sale_price) })}</span>
                           {schedule.original_price && schedule.original_price > schedule.sale_price && (
-                            <span className="text-neutral-500 line-through text-[11px]">
+                            <span className="text-slate-500 dark:text-neutral-400 line-through text-[11px]">
                               {formatCurrency(schedule.original_price)}
                             </span>
                           )}
@@ -1498,14 +1498,14 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                     </div>
 
                     {/* Timeline */}
-                    <div className="text-[11px] text-neutral-400 flex flex-wrap items-center gap-x-4 gap-y-1">
-                      <span>{t('admOpsBExt.es_startLabel')} <strong className="text-neutral-200">{new Date(schedule.start_time).toLocaleString(localeTag)}</strong></span>
-                      <span>{t('admOpsBExt.es_endLabel')} <strong className="text-neutral-200">{new Date(schedule.end_time).toLocaleString(localeTag)}</strong></span>
+                    <div className="text-[11px] text-slate-600 dark:text-neutral-400 flex flex-wrap items-center gap-x-4 gap-y-1">
+                      <span>{t('admOpsBExt.es_startLabel')} <strong className="text-slate-800 dark:text-neutral-200">{new Date(schedule.start_time).toLocaleString(localeTag)}</strong></span>
+                      <span>{t('admOpsBExt.es_endLabel')} <strong className="text-slate-800 dark:text-neutral-200">{new Date(schedule.end_time).toLocaleString(localeTag)}</strong></span>
                     </div>
                   </div>
 
                   {/* Right Column: Live Countdown Badge + Actions */}
-                  <div className="flex flex-row lg:flex-col items-center lg:items-end justify-between gap-3 border-t lg:border-t-0 pt-3 lg:pt-0 border-neutral-800/80">
+                  <div className="flex flex-row lg:flex-col items-center lg:items-end justify-between gap-3 border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-200 dark:border-neutral-800/80">
                     {/* Live Clock Badge */}
                     <div className="flex items-center">
                       <EventCountdownBadge
@@ -1524,8 +1524,8 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                         onClick={() => handleToggleActive(schedule.id)}
                         className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all ${
                           schedule.is_active
-                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'
-                            : 'bg-neutral-800 text-neutral-400 border-neutral-700 hover:bg-neutral-700'
+                            ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'
+                            : 'bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-400 border-slate-300 dark:border-neutral-700 hover:bg-slate-200 dark:hover:bg-neutral-700'
                         }`}
                       >
                         {schedule.is_active ? t('admOpsBExt.es_toggleOn') : t('admOpsBExt.es_toggleOff')}
@@ -1535,7 +1535,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                       <button
                         type="button"
                         onClick={() => handleOpenEdit(schedule)}
-                        className="p-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white transition-colors border border-neutral-700"
+                        className="p-1.5 rounded-lg bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 text-slate-700 dark:text-neutral-300 hover:text-slate-900 dark:hover:text-white transition-colors border border-slate-300 dark:border-neutral-700"
                         title={t('admOpsBExt.es_btnEditTitle')}
                       >
                         <Edit2 className="w-4 h-4" />
@@ -1545,7 +1545,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                       <button
                         type="button"
                         onClick={() => setDeletingItem(schedule)}
-                        className="p-1.5 rounded-lg bg-neutral-800 hover:bg-red-950/60 text-neutral-400 hover:text-red-400 transition-colors border border-neutral-700 hover:border-red-800/50"
+                        className="p-1.5 rounded-lg bg-slate-100 dark:bg-neutral-800 hover:bg-red-950/60 text-slate-600 dark:text-neutral-400 hover:text-red-400 transition-colors border border-slate-300 dark:border-neutral-700 hover:border-red-800/50"
                         title={t('admOpsBExt.es_btnDeleteTitle')}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1561,21 +1561,21 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
 
       
         {/* BANNER KẾT NỐI API Ở CHÂN TRANG */}
-        <div className="rounded-2xl border border-neutral-800 bg-gradient-to-r from-neutral-900 via-neutral-900 to-amber-950/20 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-2xl border border-slate-200 dark:border-neutral-800 bg-gradient-to-r from-neutral-900 via-neutral-900 to-amber-950/20 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
               <KeyRound className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h4 className="text-sm font-bold text-white">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                   {t('admOpsBExt.es_footerBannerTitle')}
                 </h4>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-mono font-bold">
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-400 font-mono font-bold">
                   EVENT_SCHEDULER_FULL
                 </span>
               </div>
-              <p className="text-xs text-neutral-400 mt-0.5">
+              <p className="text-xs text-slate-600 dark:text-neutral-400 mt-0.5">
                 {t('admOpsBExt.es_footerBannerDesc')}
               </p>
             </div>
@@ -1605,7 +1605,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Event Type */}
           <div>
-            <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-bold text-slate-700 dark:text-neutral-300 uppercase tracking-wider mb-1.5">
               {t('admOpsBExt.es_fieldEventType')}
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1618,12 +1618,12 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                 className={`p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all ${
                   formData.type === 'GIVEAWAY'
                     ? 'bg-amber-500/20 border-amber-500 text-amber-200 shadow-md'
-                    : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700'
+                    : 'bg-white dark:bg-neutral-900 border-slate-200 dark:border-neutral-800 text-slate-600 dark:text-neutral-400 hover:border-slate-300 dark:hover:border-neutral-700'
                 }`}
               >
-                <Gift className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                <Gift className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div>
-                  <div className="text-xs font-bold text-white">{t('admOpsBExt.es_cardGiveawayTitle')}</div>
+                  <div className="text-xs font-bold text-slate-900 dark:text-white">{t('admOpsBExt.es_cardGiveawayTitle')}</div>
                   <div className="text-[11px] opacity-75">{t('admOpsBExt.es_cardGiveawaySub')}</div>
                 </div>
               </button>
@@ -1637,12 +1637,12 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                 className={`p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all ${
                   formData.type === 'FLASH_SALE_PRODUCT'
                     ? 'bg-orange-500/20 border-orange-500 text-orange-200 shadow-md'
-                    : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700'
+                    : 'bg-white dark:bg-neutral-900 border-slate-200 dark:border-neutral-800 text-slate-600 dark:text-neutral-400 hover:border-slate-300 dark:hover:border-neutral-700'
                 }`}
               >
-                <ShoppingBag className="w-5 h-5 text-orange-400 shrink-0 mt-0.5" />
+                <ShoppingBag className="w-5 h-5 text-orange-700 dark:text-orange-400 shrink-0 mt-0.5" />
                 <div>
-                  <div className="text-xs font-bold text-white">{t('admOpsBExt.es_cardFlashTitle')}</div>
+                  <div className="text-xs font-bold text-slate-900 dark:text-white">{t('admOpsBExt.es_cardFlashTitle')}</div>
                   <div className="text-[11px] opacity-75">{t('admOpsBExt.es_cardFlashSub')}</div>
                 </div>
               </button>
@@ -1653,12 +1653,12 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                 className={`p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all ${
                   formData.type === 'GLOBAL_ANNOUNCEMENT'
                     ? 'bg-purple-500/20 border-purple-500 text-purple-200 shadow-md'
-                    : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700'
+                    : 'bg-white dark:bg-neutral-900 border-slate-200 dark:border-neutral-800 text-slate-600 dark:text-neutral-400 hover:border-slate-300 dark:hover:border-neutral-700'
                 }`}
               >
-                <Megaphone className="w-5 h-5 text-purple-400 shrink-0 mt-0.5" />
+                <Megaphone className="w-5 h-5 text-purple-700 dark:text-purple-400 shrink-0 mt-0.5" />
                 <div>
-                  <div className="text-xs font-bold text-white">{t('admOpsBExt.es_cardAnnounceTitle')}</div>
+                  <div className="text-xs font-bold text-slate-900 dark:text-white">{t('admOpsBExt.es_cardAnnounceTitle')}</div>
                   <div className="text-[11px] opacity-75">{t('admOpsBExt.es_cardAnnounceSub')}</div>
                 </div>
               </button>
@@ -1668,13 +1668,13 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           {/* Target Selection */}
           {formData.type === 'GIVEAWAY' && (
             <div>
-              <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-slate-700 dark:text-neutral-300 uppercase tracking-wider mb-1">
                 {t('admOpsBExt.es_fieldGiveaway')}
               </label>
               <select
                 value={formData.target_id}
                 onChange={(e) => handleTargetChange(e.target.value, 'GIVEAWAY')}
-                className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
               >
                 {giveaways.map((gw) => (
                   <option key={gw.id} value={gw.id}>
@@ -1688,13 +1688,13 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           {formData.type === 'FLASH_SALE_PRODUCT' && (
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
+                <label className="block text-xs font-bold text-slate-700 dark:text-neutral-300 uppercase tracking-wider mb-1">
                   {t('admOpsBExt.es_fieldUtility')}
                 </label>
                 <select
                   value={formData.target_id}
                   onChange={(e) => handleTargetChange(e.target.value, 'FLASH_SALE_PRODUCT')}
-                  className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-500"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                 >
                   {utilities.map((ut) => (
                     <option key={ut.id} value={ut.id}>
@@ -1705,21 +1705,21 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               </div>
 
               {/* Pricing Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-neutral-950 rounded-xl border border-neutral-800">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-slate-50 dark:bg-neutral-950 rounded-xl border border-slate-200 dark:border-neutral-800">
                 <div>
-                  <label className="block text-[11px] text-neutral-400 font-semibold mb-1">
+                  <label className="block text-[11px] text-slate-600 dark:text-neutral-400 font-semibold mb-1">
                     {t('admOpsBExt.es_fieldOrigPrice')}
                   </label>
                   <input
                     type="number"
                     value={formData.original_price}
                     onChange={(e) => setFormData((prev) => ({ ...prev, original_price: Number(e.target.value) }))}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-xs text-white"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 text-xs text-slate-900 dark:text-white"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] text-emerald-400 font-semibold mb-1">
+                  <label className="block text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold mb-1">
                     {t('admOpsBExt.es_fieldSalePrice')}
                   </label>
                   <input
@@ -1731,7 +1731,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                       const disc = orig > 0 ? Math.round(((orig - sp) / orig) * 100) : 0;
                       setFormData((prev) => ({ ...prev, sale_price: sp, discount_percent: disc }));
                     }}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-900 border border-emerald-500/50 text-xs font-bold text-emerald-400"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-neutral-900 border border-emerald-500/50 text-xs font-bold text-emerald-700 dark:text-emerald-400"
                   />
                 </div>
 
@@ -1748,7 +1748,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                       const sp = orig > 0 ? Math.round(orig * (1 - disc / 100)) : 0;
                       setFormData((prev) => ({ ...prev, discount_percent: disc, sale_price: sp }));
                     }}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-xs text-red-400 font-bold"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 text-xs text-red-400 font-bold"
                   />
                 </div>
               </div>
@@ -1758,7 +1758,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           {/* Title & Subtitle */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-slate-700 dark:text-neutral-300 uppercase tracking-wider mb-1">
                 {t('admOpsBExt.es_fieldTitle')}
               </label>
               <input
@@ -1767,12 +1767,12 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                 value={formData.title}
                 onChange={(e) => setFormData((prev) => ({ ...prev, title: e.target.value }))}
                 placeholder={t('admOpsBExt.es_fieldTitlePlaceholder')}
-                className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-slate-700 dark:text-neutral-300 uppercase tracking-wider mb-1">
                 {t('admOpsBExt.es_fieldSubtitle')}
               </label>
               <input
@@ -1780,7 +1780,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                 value={formData.subtitle}
                 onChange={(e) => setFormData((prev) => ({ ...prev, subtitle: e.target.value }))}
                 placeholder={t('admOpsBExt.es_fieldSubtitlePlaceholder')}
-                className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
               />
             </div>
           </div>
@@ -1788,7 +1788,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           {/* Date Times */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-slate-700 dark:text-neutral-300 uppercase tracking-wider mb-1">
                 {t('admOpsBExt.es_fieldStartTime')}
               </label>
               <input
@@ -1796,12 +1796,12 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                 required
                 value={formData.start_time}
                 onChange={(e) => setFormData((prev) => ({ ...prev, start_time: e.target.value }))}
-                className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-slate-700 dark:text-neutral-300 uppercase tracking-wider mb-1">
                 {t('admOpsBExt.es_fieldEndTime')}
               </label>
               <input
@@ -1809,18 +1809,18 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                 required
                 value={formData.end_time}
                 onChange={(e) => setFormData((prev) => ({ ...prev, end_time: e.target.value }))}
-                className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-slate-700 dark:text-neutral-300 uppercase tracking-wider mb-1">
                 {t('admOpsBExt.es_fieldLeadHours')}
               </label>
               <select
                 value={formData.countdown_lead_hours}
                 onChange={(e) => setFormData((prev) => ({ ...prev, countdown_lead_hours: Number(e.target.value) }))}
-                className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
               >
                 <option value={24}>{t('admOpsBExt.es_lead24')}</option>
                 <option value={48}>{t('admOpsBExt.es_lead48')}</option>
@@ -1833,48 +1833,48 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
 
           {/* Display Placements */}
           <div>
-            <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-bold text-slate-700 dark:text-neutral-300 uppercase tracking-wider mb-1.5">
               {t('admOpsBExt.es_fieldPlacements')}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer hover:border-neutral-700">
+              <label className="flex items-center gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-800 cursor-pointer hover:border-slate-300 dark:hover:border-neutral-700">
                 <input
                   type="checkbox"
                   checked={formData.show_top_banner}
                   onChange={(e) => setFormData((prev) => ({ ...prev, show_top_banner: e.target.checked }))}
-                  className="rounded text-amber-500 focus:ring-0 bg-neutral-900 border-neutral-700"
+                  className="rounded text-amber-500 focus:ring-0 bg-white dark:bg-neutral-900 border-slate-300 dark:border-neutral-700"
                 />
-                <span className="text-xs text-neutral-300">{t('admOpsBExt.es_placeTopBanner')}</span>
+                <span className="text-xs text-slate-700 dark:text-neutral-300">{t('admOpsBExt.es_placeTopBanner')}</span>
               </label>
 
-              <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer hover:border-neutral-700">
+              <label className="flex items-center gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-800 cursor-pointer hover:border-slate-300 dark:hover:border-neutral-700">
                 <input
                   type="checkbox"
                   checked={formData.show_in_giveaways}
                   onChange={(e) => setFormData((prev) => ({ ...prev, show_in_giveaways: e.target.checked }))}
-                  className="rounded text-amber-500 focus:ring-0 bg-neutral-900 border-neutral-700"
+                  className="rounded text-amber-500 focus:ring-0 bg-white dark:bg-neutral-900 border-slate-300 dark:border-neutral-700"
                 />
-                <span className="text-xs text-neutral-300">{t('admOpsBExt.es_placeGiveaways')}</span>
+                <span className="text-xs text-slate-700 dark:text-neutral-300">{t('admOpsBExt.es_placeGiveaways')}</span>
               </label>
 
-              <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer hover:border-neutral-700">
+              <label className="flex items-center gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-800 cursor-pointer hover:border-slate-300 dark:hover:border-neutral-700">
                 <input
                   type="checkbox"
                   checked={formData.show_in_store}
                   onChange={(e) => setFormData((prev) => ({ ...prev, show_in_store: e.target.checked }))}
-                  className="rounded text-amber-500 focus:ring-0 bg-neutral-900 border-neutral-700"
+                  className="rounded text-amber-500 focus:ring-0 bg-white dark:bg-neutral-900 border-slate-300 dark:border-neutral-700"
                 />
-                <span className="text-xs text-neutral-300">{t('admOpsBExt.es_placeStore')}</span>
+                <span className="text-xs text-slate-700 dark:text-neutral-300">{t('admOpsBExt.es_placeStore')}</span>
               </label>
 
-              <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer hover:border-neutral-700">
+              <label className="flex items-center gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-800 cursor-pointer hover:border-slate-300 dark:hover:border-neutral-700">
                 <input
                   type="checkbox"
                   checked={formData.show_in_game_detail}
                   onChange={(e) => setFormData((prev) => ({ ...prev, show_in_game_detail: e.target.checked }))}
-                  className="rounded text-amber-500 focus:ring-0 bg-neutral-900 border-neutral-700"
+                  className="rounded text-amber-500 focus:ring-0 bg-white dark:bg-neutral-900 border-slate-300 dark:border-neutral-700"
                 />
-                <span className="text-xs text-neutral-300">{t('admOpsBExt.es_placeGameDetail')}</span>
+                <span className="text-xs text-slate-700 dark:text-neutral-300">{t('admOpsBExt.es_placeGameDetail')}</span>
               </label>
             </div>
           </div>
@@ -1882,13 +1882,13 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           {/* Theme & Badges */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-slate-700 dark:text-neutral-300 uppercase tracking-wider mb-1">
                 {t('admOpsBExt.es_fieldTheme')}
               </label>
               <select
                 value={formData.theme}
                 onChange={(e: any) => setFormData((prev) => ({ ...prev, theme: e.target.value }))}
-                className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
               >
                 <option value="fire">{t('admOpsBExt.es_themeFire')}</option>
                 <option value="cyber">{t('admOpsBExt.es_themeCyber')}</option>
@@ -1898,7 +1898,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-slate-700 dark:text-neutral-300 uppercase tracking-wider mb-1">
                 {t('admOpsBExt.es_fieldBadge')}
               </label>
               <input
@@ -1906,12 +1906,12 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                 value={formData.badge_label}
                 onChange={(e) => setFormData((prev) => ({ ...prev, badge_label: e.target.value }))}
                 placeholder={t('admOpsBExt.es_defaultBadgeUpcoming')}
-                className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-slate-700 dark:text-neutral-300 uppercase tracking-wider mb-1">
                 {t('admOpsBExt.es_fieldCta')}
               </label>
               <input
@@ -1919,14 +1919,14 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                 value={formData.cta_text}
                 onChange={(e) => setFormData((prev) => ({ ...prev, cta_text: e.target.value }))}
                 placeholder={t('admOpsBExt.es_defaultCtaHunt')}
-                className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
               />
             </div>
           </div>
 
           {/* Live Preview */}
-          <div className="p-3.5 bg-neutral-950 rounded-xl border border-neutral-800 space-y-2">
-            <div className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
+          <div className="p-3.5 bg-slate-50 dark:bg-neutral-950 rounded-xl border border-slate-200 dark:border-neutral-800 space-y-2">
+            <div className="text-[11px] font-bold text-slate-600 dark:text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
               <Eye className="w-3.5 h-3.5 text-amber-500" />
               <span>{t('admOpsBExt.es_previewTitle')}</span>
             </div>
@@ -1940,7 +1940,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               />
               <EventCountdownBadge
                 targetDate={formData.start_time || new Date().toISOString()}
-                label="Mini:"
+                label={t('admOpsBExt.es_miniLabel')}
                 theme={formData.theme}
                 variant="compact"
               />
@@ -1948,11 +1948,11 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           </div>
 
           {/* Submit Buttons */}
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-neutral-800">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-neutral-800">
             <button
               type="button"
               onClick={() => setIsFormOpen(false)}
-              className="px-4 py-2 rounded-xl text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 text-neutral-300 transition-colors"
+              className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 text-slate-700 dark:text-neutral-300 transition-colors"
             >
               {t('admOpsBExt.es_btnCancel')}
             </button>

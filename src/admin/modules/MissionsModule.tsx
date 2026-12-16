@@ -25,6 +25,7 @@ import {
   Eye,
   EyeOff,
   Users,
+  X,
 } from 'lucide-react';
 import type {
   Mission,
@@ -903,8 +904,8 @@ export const MissionsModule: React.FC = () => {
                                   <strong>{totalSubmissions}</strong>
                                 </span>
                                 <span>•</span>
-                                <span className="text-emerald-400 font-semibold" title={t('admOpsBExt.ms_statApprovedTitle')}>✓{approvedSubmissions}</span>
-                                <span className="text-rose-400 font-semibold" title={t('admOpsBExt.ms_statRejectedTitle')}>✕{rejectedSubmissions}</span>
+                                <span className="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400 font-semibold" title={t('admOpsBExt.ms_statApprovedTitle')}><Check className="w-3 h-3" aria-hidden="true" />{approvedSubmissions}</span>
+                                <span className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-400 font-semibold" title={t('admOpsBExt.ms_statRejectedTitle')}><X className="w-3 h-3" aria-hidden="true" />{rejectedSubmissions}</span>
                               </div>
 
                               <div className="flex items-center justify-between text-[10px] font-mono">
@@ -1560,8 +1561,9 @@ export const MissionsModule: React.FC = () => {
               <button
                 onClick={() => setIsMissionModalOpen(false)}
                 className="p-1 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground"
+                aria-label={t('common.close')}
               >
-                ✕
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 

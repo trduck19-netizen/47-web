@@ -590,9 +590,9 @@ class NewsService {
         excerpt: articleData.excerpt || '',
         content: articleData.content || '',
         cover_url:
-          (articleData.cover_url && articleData.cover_url.trim()) ||
-          (articleData.game_slug ? `/game_icons/${articleData.game_slug}.webp` : '') ||
-          '/og-image.jpg',
+          (articleData.cover_url && articleData.cover_url.trim() && !articleData.cover_url.trim().startsWith('/game_icons/'))
+            ? articleData.cover_url.trim()
+            : '/og-image.jpg',
         gallery_urls: articleData.gallery_urls || [],
         virtual_views: typeof articleData.virtual_views === 'number' ? articleData.virtual_views : 0,
         views_growth_rate: typeof articleData.views_growth_rate === 'number' ? articleData.views_growth_rate : 1.0,
@@ -954,9 +954,8 @@ Nhanh tay sao chép ngay danh sách mã quà tặng bên dưới để không b�
         params.game.cover_image_url ||
         (params.game as any).cover_image ||
         params.game.banner_url ||
-        params.game.icon_url ||
-        (params.game.slug ? `/game_icons/${params.game.slug}.webp` : '') ||
-        '',
+        (params.game.icon_url && !params.game.icon_url.startsWith('/game_icons/') ? params.game.icon_url : '') ||
+        '/og-image.jpg',
       gallery_urls: [],
       virtual_views: Math.floor(Math.random() * 150) + 120,
       views_growth_rate: 1.0,
@@ -1093,8 +1092,7 @@ ${finalCodes.length > 0 ? finalCodes.map((c) => `- **${c}**: Gói quà tri ân &
 
     const gameLogo =
       params.game?.banner_url ||
-      params.game?.icon_url ||
-      (params.game?.slug ? `/game_icons/${params.game.slug}.webp` : '');
+      (params.game?.icon_url && !params.game.icon_url.startsWith('/game_icons/') ? params.game.icon_url : '');
 
     const cover_url =
       gameLogo ||

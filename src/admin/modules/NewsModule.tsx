@@ -720,8 +720,9 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
       excerpt: editingArticle.excerpt?.trim() || editingArticle.content.slice(0, 180) + '...',
       content: editingArticle.content,
       cover_url:
-        editingArticle.cover_url ||
-        (editingArticle.game_slug ? `/game_icons/${editingArticle.game_slug}.webp` : '/news_covers/thi-truong-game-viet-nam.webp'),
+        (editingArticle.cover_url && !editingArticle.cover_url.startsWith('/game_icons/'))
+          ? editingArticle.cover_url
+          : '/news_covers/thi-truong-game-viet-nam.webp',
       gallery_urls: editingArticle.gallery_urls || [],
       virtual_views: Number(editingArticle.virtual_views) || 0,
       views_growth_rate: editingArticle.views_growth_rate !== undefined ? Number(editingArticle.views_growth_rate) : 1.0,
@@ -835,11 +836,12 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
         console.warn('Cannot fetch codes for game:', err);
       }
 
-      const gameLogo =
+      const rawGameLogo =
         aiSelectedGame.cover_image_url ||
         aiSelectedGame.icon_url ||
         aiSelectedGame.bannerUrl ||
-        (aiSelectedGame.slug ? `/game_icons/${aiSelectedGame.slug}.webp` : '');
+        '';
+      const gameLogo = rawGameLogo.startsWith('/game_icons/') ? '/og-image.jpg' : rawGameLogo;
 
       const draft = newsService.generateAiArticleDraft({
         game: {
@@ -1247,12 +1249,13 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
           foundImages: data.images || [],
         });
 
-        const gameLogo = matchedGame
+        const rawGameLogo = matchedGame
           ? matchedGame.cover_image_url ||
             matchedGame.icon_url ||
             matchedGame.bannerUrl ||
-            (matchedGame.slug ? `/game_icons/${matchedGame.slug}.webp` : '')
+            ''
           : '';
+        const gameLogo = rawGameLogo.startsWith('/game_icons/') ? '' : rawGameLogo;
 
         const finalCover =
           bulkUseGameLogo && gameLogo
@@ -1486,9 +1489,10 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                 foundImages: data.images || [],
               });
 
-              const gameLogo = matchedGame
-                ? matchedGame.cover_image_url || matchedGame.icon_url || (matchedGame.slug ? `/game_icons/${matchedGame.slug}.webp` : '')
+              const rawGameLogo = matchedGame
+                ? matchedGame.cover_image_url || matchedGame.icon_url || ''
                 : '';
+              const gameLogo = rawGameLogo.startsWith('/game_icons/') ? '' : rawGameLogo;
 
               const finalCover = source.useGameLogoAsCover && gameLogo ? gameLogo : (rewritten.cover_url || data.cover_url || gameLogo || '');
 
@@ -1868,51 +1872,47 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
       </div>
 
       {/* 4. Articles Table */}
-      <div className="overflow-hidden rounded-3xl bg-card border border-border/80 shadow-sm">
+      <div className="overflow-hidden rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full table-fixed text-left text-xs">
-            <thead className="bg-muted/70 border-b border-border/80 text-muted-foreground font-semibold">
+          <table className="w-full min-w-[880px] lg:min-w-0 table-fixed text-left text-xs">
+            <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-semibold">
               <tr>
-                <th className="py-2 px-2.5 w-[30%]">{t('admOpsAExt.nw_thArticle')}</th>
-                <th className="py-2 px-2 w-[16%] whitespace-nowrap">{t('admOpsAExt.nw_thLinkedGame')}</th>
-                <th className="py-2 px-1.5 text-center w-[8%] whitespace-nowrap">Giftcode</th>
-                <th className="py-2 px-1.5 text-center w-[9%] whitespace-nowrap">{t('admOpsAExt.nw_thViews')}</th>
-                <th className="py-2 px-1.5 text-center w-[8%] whitespace-nowrap">{t('admOpsAExt.nw_thPinHot')}</th>
+                <th className="py-2 px-2.5 w-[25%]">{t('admOpsAExt.nw_thArticle')}</th>
+                <th className="py-2 px-2 w-[13%] whitespace-nowrap">{t('admOpsAExt.nw_thLinkedGame')}</th>
+                <th className="py-2 px-1.5 text-center w-[7%] whitespace-nowrap">{t('admOpsAExt.nw_thCodes', { defaultValue: 'Codes' })}</th>
+                <th className="py-2 px-1.5 text-center w-[8%] whitespace-nowrap">{t('admOpsAExt.nw_thViews')}</th>
+                <th className="py-2 px-1.5 text-center w-[10%] whitespace-nowrap">{t('admOpsAExt.nw_thPinHot')}</th>
                 <th className="py-2 px-1.5 text-center w-[10%] whitespace-nowrap">{t('admOpsAExt.common_status')}</th>
-                <th className="py-2 px-1.5 text-center w-[9%] whitespace-nowrap">{t('admOpsAExt.nw_thPublishDate')}</th>
-                <th className="sticky right-0 z-20 bg-muted/95 backdrop-blur-md py-2 px-2.5 text-right font-semibold shadow-[-6px_0_12px_rgba(0,0,0,0.18)] border-l border-border/80 whitespace-nowrap w-[10%]">
+                <th className="py-2 px-1.5 text-center w-[10%] whitespace-nowrap">{t('admOpsAExt.nw_thPublishDate')}</th>
+                <th className="sticky right-0 z-20 bg-slate-50/95 dark:bg-slate-800/95 backdrop-blur-md py-2 px-2.5 text-right font-semibold shadow-[-6px_0_12px_rgba(0,0,0,0.08)] dark:shadow-[-6px_0_12px_rgba(0,0,0,0.28)] border-l border-slate-200 dark:border-slate-800 whitespace-nowrap w-[17%]">
                   {t('admOpsAExt.common_actions')}
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/60">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
               {filteredArticles.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-muted-foreground">
+                  <td colSpan={8} className="py-12 text-center text-slate-500 dark:text-slate-400">
                     {t('admOpsAExt.nw_emptyTable')}
                   </td>
                 </tr>
               ) : (
                 filteredArticles.map((art) => (
-                  <tr key={art.id} className="group hover:bg-muted/30 transition-colors">
+                  <tr key={art.id} className="group hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                     {/* Article */}
-                    <td className="py-2 px-3 min-w-[200px] max-w-[260px]">
-                      <div className="flex items-center gap-2.5">
+                    <td className="py-2 px-2.5 overflow-hidden">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <div className="relative shrink-0">
                           <img
-                            src={art.cover_url || (art.game_slug ? `/game_icons/${art.game_slug}.webp` : '/og-image.jpg')}
+                            src={(art.cover_url && !art.cover_url.startsWith('/game_icons/')) ? art.cover_url : '/og-image.jpg'}
                             alt={art.title}
                             referrerPolicy="no-referrer"
-                            className="w-10 h-10 rounded-xl object-cover shrink-0 border border-border/60 shadow-xs cursor-pointer"
+                            className="w-10 h-10 rounded-xl object-cover shrink-0 border border-slate-200 dark:border-slate-700 shadow-xs cursor-pointer"
                             onClick={() => handleOpenEdit(art)}
                             onError={(e) => {
                               const el = e.currentTarget as HTMLImageElement;
                               el.onerror = null;
-                              if (art.game_slug && !el.src.includes(`/game_icons/${art.game_slug}.webp`)) {
-                                el.src = `/game_icons/${art.game_slug}.webp`;
-                              } else {
-                                el.src = '/og-image.jpg';
-                              }
+                              el.src = '/og-image.jpg';
                             }}
                           />
                           <img
@@ -2055,36 +2055,36 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                     </td>
 
                     {/* Actions */}
-                    <td className="sticky right-0 z-10 bg-card group-hover:bg-card/95 backdrop-blur-md py-2 px-3 text-right whitespace-nowrap shadow-[-6px_0_12px_rgba(0,0,0,0.18)] border-l border-border/80">
-                      <div className="inline-flex items-center gap-1.5 justify-end">
+                    <td className="sticky right-0 z-10 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/80 backdrop-blur-md py-2 px-2 text-right whitespace-nowrap shadow-[-6px_0_12px_rgba(0,0,0,0.08)] dark:shadow-[-6px_0_12px_rgba(0,0,0,0.28)] border-l border-slate-200 dark:border-slate-800">
+                      <div className="inline-flex items-center gap-1 justify-end">
                         {art.status === 'SCHEDULED' && (
                           <button
                             type="button"
                             onClick={() => handlePublishScheduledNow(art)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 font-bold text-xs cursor-pointer transition-all border border-purple-500/40 active:scale-95 shadow-xs"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 dark:bg-purple-500/20 dark:hover:bg-purple-500/30 text-purple-700 dark:text-purple-200 font-bold text-[11px] cursor-pointer transition-all border border-purple-200 dark:border-purple-500/40 active:scale-95 shadow-xs"
                             title={t('admOpsAExt.nw_btnPublishNowTitle')}
                           >
-                            <Zap className="w-3.5 h-3.5 text-purple-300" />
-                            <span className="hidden sm:inline">{t('admOpsAExt.nw_btnPublishNow')}</span>
+                            <Zap className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300" />
+                            <span className="hidden xl:inline">{t('admOpsAExt.nw_btnPublishNow')}</span>
                           </button>
                         )}
                         <button
                           type="button"
                           onClick={() => handleOpenEdit(art)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-400 hover:text-indigo-300 font-bold text-xs cursor-pointer transition-all border border-indigo-500/30 active:scale-95"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 font-bold text-[11px] cursor-pointer transition-all border border-indigo-200 dark:border-indigo-500/30 active:scale-95"
                           title={t('admOpsAExt.nw_btnEditArticleTitle')}
                         >
                           <Edit className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">{t('admOpsAExt.common_edit')}</span>
+                          <span className="hidden xl:inline">{t('admOpsAExt.common_edit')}</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteArticle(art.id, art.title)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 hover:text-rose-300 font-bold text-xs cursor-pointer transition-all border border-rose-500/30 active:scale-95"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/15 dark:hover:bg-rose-500/25 text-rose-700 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-300 font-bold text-[11px] cursor-pointer transition-all border border-rose-200 dark:border-rose-500/30 active:scale-95"
                           title={t('admOpsAExt.nw_btnDeleteArticleTitle')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">{t('admOpsAExt.common_delete')}</span>
+                          <span className="hidden xl:inline">{t('admOpsAExt.common_delete')}</span>
                         </button>
                       </div>
                     </td>
@@ -2803,7 +2803,8 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                       games={games}
                       selectedGameSlug={editingArticle.game_slug || ''}
                       onSelectGame={(g) => {
-                        const gameLogo = g ? (g.cover_image_url || g.icon_url || (g.slug ? `/game_icons/${g.slug}.webp` : '')) : '';
+                        const rawLogo = g ? (g.cover_image_url || g.icon_url || '') : '';
+                        const gameLogo = rawLogo.startsWith('/game_icons/') ? '' : rawLogo;
                         const isDefaultOrEmptyCover = !editingArticle.cover_url || editingArticle.cover_url.includes('images.unsplash.com');
                         setEditingArticle({
                           ...editingArticle,
@@ -2848,7 +2849,8 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                             type="button"
                             onClick={() => {
                               const foundGame = games.find((g) => g.slug === editingArticle.game_slug || g.id === editingArticle.game_slug);
-                              const gameLogo = foundGame?.cover_image_url || foundGame?.icon_url || `/game_icons/${editingArticle.game_slug}.webp`;
+                              const rawLogo = foundGame?.cover_image_url || foundGame?.icon_url || '';
+                              const gameLogo = (rawLogo && !rawLogo.startsWith('/game_icons/')) ? rawLogo : '/og-image.jpg';
                               setEditingArticle({ ...editingArticle, cover_url: gameLogo });
                               onShowToast(t('admOpsAExt.nw_toastCoverChangedTitle'), t('admOpsAExt.nw_toastCoverChangedMsg'), 'success');
                             }}
@@ -3648,8 +3650,9 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                     title: editingArticle.title || t('admOpsAExt.nw_fullPreviewTitleFallback'),
                     content: editingArticle.content || t('admOpsAExt.nw_fullPreviewContentFallback'),
                     cover_url:
-                      editingArticle.cover_url ||
-                      (editingArticle.game_slug ? `/game_icons/${editingArticle.game_slug}.webp` : '/news_covers/thi-truong-game-viet-nam.webp'),
+                      (editingArticle.cover_url && !editingArticle.cover_url.startsWith('/game_icons/'))
+                        ? editingArticle.cover_url
+                        : '/news_covers/thi-truong-game-viet-nam.webp',
                     status: editingArticle.status || 'PUBLISHED',
                     published_at: editingArticle.published_at || new Date().toISOString(),
                     author: editingArticle.author || 'Pine Universal Mall',

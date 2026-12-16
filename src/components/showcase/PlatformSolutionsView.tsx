@@ -231,7 +231,7 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
   return (
     <div className="min-h-screen bg-neutral-950 text-neutral-100 selection:bg-amber-500 selection:text-neutral-950">
       {/* Top Header Navigation */}
-      <header className="sticky top-0 z-50 border-b border-neutral-800 bg-neutral-950/85 backdrop-blur-md">
+      <header className="sticky top-0 z-50 border-b !border-neutral-800 !bg-neutral-950/90 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             {onNavigateBack && (
@@ -260,7 +260,7 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-4">
-            <LanguageSelector variant="compact" />
+            <LanguageSelector variant="compact" onDarkSurface />
             <a
               href="https://zalo.me/0988123456"
               target="_blank"

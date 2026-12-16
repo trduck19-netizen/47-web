@@ -71,7 +71,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm"
             onClick={() => setIsMobileSidebarOpen(false)}
           />
-          <div className="fixed inset-y-0 left-0 w-72 sm:w-80 shadow-2xl animate-in slide-in-from-left duration-200">
+          <div className="fixed inset-y-0 left-0 h-[100dvh] w-72 sm:w-80 shadow-2xl animate-in slide-in-from-left duration-200">
             <AdminSidebar
               currentTab={currentTab}
               onSelectTab={(tab) => {

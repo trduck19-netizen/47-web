@@ -547,10 +547,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   return createPortal(
     <div
       onClick={onClose}
-      className="fixed inset-0 z-40 flex items-start sm:items-start justify-center p-3 sm:p-4 pt-20 sm:pt-[180px] bg-black/80 backdrop-blur-md overflow-y-auto animate-fade-in"
+      className="fixed inset-0 z-[75] flex items-start sm:items-start justify-center p-3 sm:p-4 pt-4 pb-6 sm:pt-[120px] bg-black/80 backdrop-blur-md overflow-y-auto animate-fade-in"
     >
       <div
-        className="relative w-full max-w-2xl bg-card border border-border/90 rounded-3xl overflow-hidden shadow-2xl animate-scale-in my-0 max-h-[calc(100vh-5.5rem)] sm:max-h-[calc(100vh-192px)] flex flex-col"
+        className="relative w-full max-w-2xl bg-card border border-border/90 rounded-3xl overflow-hidden shadow-2xl animate-scale-in my-0 max-h-[calc(100dvh-2.5rem)] sm:max-h-[calc(100dvh-140px)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Ambient Top Glow */}
@@ -1594,11 +1594,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               <div className="flex items-center gap-3 min-w-0 flex-1">
                                 <div className="w-10 h-10 rounded-xl overflow-hidden bg-slate-800 border border-border/80 shrink-0">
                                   <img
-                                    src={gameInfo?.icon_url || `/game_icons/${sub.game_slug}.webp`}
+                                    src={(gameInfo?.icon_url && !gameInfo.icon_url.startsWith('/game_icons/')) ? gameInfo.icon_url : '/package-placeholder.svg'}
                                     alt={gameInfo?.name || sub.game_slug}
                                     className="w-full h-full object-cover"
                                     onError={(e) => {
-                                      (e.target as HTMLImageElement).src = '/logo.webp';
+                                      const el = e.currentTarget as HTMLImageElement;
+                                      el.onerror = null;
+                                      el.src = '/package-placeholder.svg';
                                     }}
                                   />
                                 </div>

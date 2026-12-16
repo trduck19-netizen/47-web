@@ -27,6 +27,7 @@
     --color-success: #10B981;
     --color-warning: #F59E0B;
     --color-danger: #F43F5E;
+    --color-danger-rgb: 244 63 94;
     --color-info: #0EA5E9;
     --target-size: 24px;
   }
@@ -60,6 +61,7 @@
     --color-success: #059669;
     --color-warning: #D97706;
     --color-danger: #E11D48;
+    --color-danger-rgb: 225 29 72;
     --color-info: #0284C7;
   }
 
@@ -699,7 +701,7 @@ html.light .custom-scrollbar, .light .custom-scrollbar {
       }
       html {
         background-color: var(--color-background) !important;
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important;
+        font-family: var(--font-multilingual-stack) !important;
         -webkit-font-smoothing: antialiased;
       }
       html.light {
@@ -717,7 +719,7 @@ html.light .custom-scrollbar, .light .custom-scrollbar {
         padding: 0;
         overflow-x: clip;
         min-height: 100vh;
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important;
+        font-family: var(--font-multilingual-stack) !important;
       }
       html.light body, body.light {
         background-color: #FFFFFF !important;

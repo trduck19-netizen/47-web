@@ -23,6 +23,7 @@ import {
   FileText,
   Lock,
   Mail,
+  X,
   Flame,
   Server,
   Zap,
@@ -1774,17 +1775,17 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     <span className="inline-flex items-center gap-2 px-4 whitespace-nowrap">
                       <strong className="text-amber-200">{announcementText}</strong>
                       {announcementSubtext && <span className="text-slate-100 font-medium">• {announcementSubtext}</span>}
-                      <span className="text-amber-400/70 px-2">✦</span>
+                      <Sparkles className="w-3 h-3 text-amber-400/70 mx-2 shrink-0" aria-hidden="true" />
                     </span>
                     <span className="inline-flex items-center gap-2 px-4 whitespace-nowrap" aria-hidden="true">
                       <strong className="text-amber-200">{announcementText}</strong>
                       {announcementSubtext && <span className="text-slate-100 font-medium">• {announcementSubtext}</span>}
-                      <span className="text-amber-400/70 px-2">✦</span>
+                      <Sparkles className="w-3 h-3 text-amber-400/70 mx-2 shrink-0" aria-hidden="true" />
                     </span>
                     <span className="inline-flex items-center gap-2 px-4 whitespace-nowrap" aria-hidden="true">
                       <strong className="text-amber-200">{announcementText}</strong>
                       {announcementSubtext && <span className="text-slate-100 font-medium">• {announcementSubtext}</span>}
-                      <span className="text-amber-400/70 px-2">✦</span>
+                      <Sparkles className="w-3 h-3 text-amber-400/70 mx-2 shrink-0" aria-hidden="true" />
                     </span>
                   </div>
                 </div>
@@ -3251,9 +3252,10 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <button
                 type="button"
                 onClick={() => setIsCategoryModalOpen(false)}
+                aria-label={t('common.close')}
                 className="w-7 h-7 rounded-full bg-black/20 hover:bg-black/30 text-white flex items-center justify-center transition cursor-pointer text-xs"
               >
-                ✕
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 

@@ -702,5 +702,22 @@
   "sellerDigitalCategories": {
     "digitalGroup": "10 หมวดหมู่สินค้าดิจิทัล (แนะนำ)",
     "physicalGroup": "หมวดหมู่สินค้าจัดส่งจริง"
+  },
+  "admShellExt": {
+    "imgUploadDefaultLabel": "รูปภาพ / แบนเนอร์ (อัปโหลดหรือวางลิงก์)",
+    "imgUploadDefaultHelper": "บีบอัดรูปเป็น WebP/JPEG น้ำหนักเบาอัตโนมัติเมื่ออัปโหลด",
+    "imgUploadError": "ไม่สามารถประมวลผลรูปภาพนี้ได้ กรุณาลองไฟล์อื่น",
+    "imgUploadTabFile": "อัปโหลดไฟล์",
+    "imgUploadTabUrl": "วางลิงก์",
+    "imgCompressing": "กำลังบีบอัดรูปภาพ...",
+    "imgChooseFromDevice": "คลิกที่นี่เพื่อเลือกรูปจากอุปกรณ์",
+    "imgSupportedFormats": "รองรับ PNG, JPG, JPEG, WEBP — บีบอัดทันทีบนเครื่อง",
+    "imgClickToChange": "คลิกเพื่อเปลี่ยนรูปภาพอื่น",
+    "imgReady": "รูปภาพพร้อมใช้งาน",
+    "imgCompressedStats": "{orig} → {comp} (ลด {saved}%)",
+    "imgOptimizedBase64": "รูป Base64 ที่ปรับแต่งแล้ว",
+    "imgChooseAnother": "คลิกเพื่อเลือกรูปอื่นจากเครื่อง",
+    "imgRemove": "ลบรูปภาพ",
+    "imgUrlPlaceholder": "https://images.unsplash.com/... หรือ /logo.webp"
   }
 }

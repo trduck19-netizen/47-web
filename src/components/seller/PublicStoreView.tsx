@@ -3094,7 +3094,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                         <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 space-y-2.5">
                           <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
                             <Truck className="w-4 h-4 shrink-0" />
-                            <span>{liveTracking || t('shopeePhysical.awaitingWaybill')}</span>
+                            <span>{liveTracking || t('shopeePhysical.awaitingWaybillBadge')}</span>
                           </div>
                           {physOrderId && (
                             <button

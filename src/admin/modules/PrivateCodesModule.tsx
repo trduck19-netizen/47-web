@@ -84,10 +84,9 @@ export const isGwActive = (g: any): boolean => {
  * Tự động loại bỏ link chết từ các domain cũ (như codemoi.net) và fallback về icon chuẩn WebP/JPG nội bộ.
  */
 export const resolveGameIcon = (gw?: { game_slug?: string; game_icon_url?: string; cover_image_url?: string } | null): string => {
-  const slug = gw?.game_slug || '';
-  const raw = gw?.game_icon_url || gw?.cover_image_url || '';
-  if (!raw || raw.includes('codemoi.net') || raw.startsWith('/game-icons')) {
-    return slug ? `/game_icons/${slug}.webp` : '/game_icons/default.webp';
+  const raw = (gw?.game_icon_url || gw?.cover_image_url || '').trim();
+  if (!raw || raw.includes('codemoi.net') || raw.startsWith('/game-icons') || raw.startsWith('/game_icons/')) {
+    return '/package-placeholder.svg';
   }
   return raw;
 };
@@ -211,7 +210,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
     start_time: '',
     end_time: '',
     is_active: true,
-    cover_image_url: '/game_icons/genshin-impact.webp',
+    cover_image_url: '/package-placeholder.svg',
     packages: [] as any[],
   });
 
@@ -588,7 +587,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
       start_time: new Date().toISOString().split('T')[0],
       end_time: '',
       is_active: true,
-      cover_image_url: defaultGame?.icon_url || '/game_icons/genshin-impact.webp',
+      cover_image_url: (defaultGame?.icon_url && !defaultGame.icon_url.startsWith('/game_icons/')) ? defaultGame.icon_url : '/package-placeholder.svg',
       packages: [],
     });
     setIsFormOpen(true);
@@ -733,7 +732,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
         created_at: editingItem?.created_at || (editingItem as any)?.createdAt || new Date().toISOString(),
         is_active: formData.is_active,
         packages: formData.packages || editingItem?.packages || [],
-        game_icon_url: formData.cover_image_url || `/game_icons/${formData.game_slug}.webp`,
+        game_icon_url: (formData.cover_image_url && !formData.cover_image_url.startsWith('/game_icons/')) ? formData.cover_image_url : '/package-placeholder.svg',
         cover_image_url: formData.cover_image_url,
         codes_pool: existingPool,
         claim_history: editingItem?.claim_history || [],
@@ -2377,11 +2376,8 @@ async function toggleGiveaway(giveawayId, isActive) {
                     className="w-4 h-4 rounded-full object-cover shrink-0 bg-slate-800"
                     onError={(e) => {
                       const target = e.target as HTMLImageElement;
-                      if (g.slug && !target.src.includes(`/game_icons/${g.slug}.webp`)) {
-                        target.src = `/game_icons/${g.slug}.webp`;
-                      } else {
-                        target.style.display = 'none';
-                      }
+                      target.onerror = null;
+                      target.style.display = 'none';
                     }}
                   />
                   <span>{g.name}</span>
@@ -2571,11 +2567,7 @@ async function toggleGiveaway(giveawayId, isActive) {
                             onError={(e) => {
                               const target = e.target as HTMLImageElement;
                               target.onerror = null;
-                              if (gw.game_slug && !target.src.includes(`/game_icons/${gw.game_slug}.webp`)) {
-                                target.src = `/game_icons/${gw.game_slug}.webp`;
-                              } else {
-                                target.style.display = 'none';
-                              }
+                              target.src = '/package-placeholder.svg';
                             }}
                           />
                         </div>

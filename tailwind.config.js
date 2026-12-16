@@ -36,6 +36,10 @@ export default {
         success: 'var(--color-success)',
         warning: 'var(--color-warning)',
         danger: 'var(--color-danger)',
+        destructive: {
+          DEFAULT: 'rgb(var(--color-danger-rgb) / <alpha-value>)',
+          foreground: '#FFFFFF',
+        },
         info: 'var(--color-info)',
       },
       fontFamily: {

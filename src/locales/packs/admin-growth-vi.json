@@ -597,7 +597,18 @@
     "akScope_ADMIN_FULL_name": "Toàn Quyền Quản Trị Tối Cao (Master Admin Full)",
     "akScope_ADMIN_FULL_desc": "Sở hữu 100% tất cả các quyền trên website, có thể can thiệp vào mọi module quản trị.",
     "akScope_SELLER_DISCORD_BOT_MANAGE_name": "Quản trị Bot Discord Gian Hàng (Dual-Mode Discord API)",
-    "akScope_SELLER_DISCORD_BOT_MANAGE_desc": "Toàn quyền quản trị hệ thống Bot bán hàng Discord 2 chế độ (/api/admin/seller-discord-bots/*): đồng bộ lệnh Bot sàn, bật/tắt chính sách toàn sàn/duyệt tay/cổng Seller Pro, duyệt/từ chối/khóa khẩn BYO Bot và gỡ server."
+    "akScope_SELLER_DISCORD_BOT_MANAGE_desc": "Toàn quyền quản trị hệ thống Bot bán hàng Discord 2 chế độ (/api/admin/seller-discord-bots/*): đồng bộ lệnh Bot sàn, bật/tắt chính sách toàn sàn/duyệt tay/cổng Seller Pro, duyệt/từ chối/khóa khẩn BYO Bot và gỡ server.",
+    "dhHotLockBtn": "Khóa nóng",
+    "dhDefaultRejectReason": "Admin từ chối",
+    "dhCredApiKeyLabel": "Khóa API / Token truy cập (AES-256-GCM)",
+    "dhCredApiSecretLabel": "Khóa bí mật API / Chữ ký",
+    "dhCredWebhookSecretLabel": "Khóa bí mật Webhook Postback",
+    "supAuthBearer": "Token Bearer",
+    "supAuthApiKeyHeader": "Header khóa API",
+    "supAuthBasic": "Xác thực Basic",
+    "supAuthNone": "Không xác thực",
+    "supMarkupPercent": "Theo phần trăm (%)",
+    "supMarkupFixed": "Cố định (Core)"
   },
   "admGrowthExt": {
     "vlaServerError": "Máy chủ phản hồi mã {status}: {statusText}",
@@ -2036,6 +2047,10 @@
     "mktStepperNextBtn": "Mục tiếp theo: {index}/{total} ({title}) →",
     "mktStepperBackFirstTitle": "Quay lại mục 1: Chung & Tần Suất",
     "mktStepperBackFirstBtn": "Về Mục 1",
-    "mktSaveAllBtn": "Lưu Tất Cả Cấu Hình"
+    "mktSaveAllBtn": "Lưu Tất Cả Cấu Hình",
+    "spStatusAllowed": "Cho phép",
+    "spStatusBlocked": "Đã chặn",
+    "spColCode": "Mã voucher",
+    "spColDiscountMax": "% / Tối đa"
   }
 }

@@ -428,37 +428,41 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
       key: 'referenceId',
       header: t('admCommExt.walColRef'),
       sortable: true,
+      width: '15%',
       render: (item) => (
-        <div className="font-mono text-xs">
-          <span className="font-bold text-slate-800 dark:text-slate-200">{item?.referenceId || '—'}</span>
-          <p className="text-[10px] text-slate-400">{item?.id || ''}</p>
+        <div className="font-mono text-xs min-w-0 overflow-hidden">
+          <span className="font-bold text-slate-800 dark:text-slate-200 truncate block" title={item?.referenceId || '—'}>{item?.referenceId || '—'}</span>
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate" title={item?.id || ''}>{item?.id || ''}</p>
         </div>
       ),
     },
     {
       key: 'memberEmail',
       header: t('admCommExt.memColMember'),
-      render: (item: any) => (
-        <div className="text-xs">
-          <p className="font-bold text-slate-800 dark:text-slate-200">
-            {item?.memberName ? (
-              <>
-                <span>{item.memberName}</span>{' '}
-                <span className="text-[11px] font-normal text-slate-400">
-                  ({item?.memberEmail || item?.memberId})
-                </span>
-              </>
-            ) : (
-              item?.memberEmail || item?.memberId || t('admCommExt.walGuest')
+      width: '20%',
+      render: (item: any) => {
+        const memberTitle = item?.memberName
+          ? `${item.memberName} (${item?.memberEmail || item?.memberId})`
+          : item?.memberEmail || item?.memberId || t('admCommExt.walGuest');
+        return (
+          <div className="text-xs min-w-0 overflow-hidden">
+            <p className="font-bold text-slate-800 dark:text-slate-200 truncate" title={memberTitle}>
+              {item?.memberName || item?.memberEmail || item?.memberId || t('admCommExt.walGuest')}
+            </p>
+            {item?.memberName && (
+              <p className="text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate" title={item?.memberEmail || item?.memberId}>
+                {item?.memberEmail || item?.memberId}
+              </p>
             )}
-          </p>
-        </div>
-      ),
+          </div>
+        );
+      },
     },
     {
       key: 'type',
       header: t('admCommExt.walColType'),
       sortable: true,
+      width: '11%',
       render: (item) => <StatusBadge status={item?.type || 'DEPOSIT'} size="sm" />,
     },
     {
@@ -466,19 +470,21 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
       header: t('admCommExt.walColDelta'),
       sortable: true,
       align: 'right',
+      width: '12%',
       render: (item) => {
         const amt = Number(item?.amount) || 0;
+        const text = `${amt >= 0 ? '+' : '-'}${formatCore(Math.abs(amt), language)}`;
         return (
-          <div className="text-right font-mono text-xs">
+          <div className="text-right font-mono text-xs min-w-0 overflow-hidden">
             <span
-              className={`font-bold block ${
+              className={`font-bold truncate block ${
                 amt >= 0
                   ? 'text-emerald-600 dark:text-emerald-400'
                   : 'text-rose-600 dark:text-rose-400'
               }`}
+              title={text}
             >
-              {amt >= 0 ? '+' : '-'}
-              {formatCore(Math.abs(amt), language)}
+              {text}
             </span>
           </div>
         );
@@ -488,22 +494,28 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
       key: 'balanceAfter',
       header: t('admCommExt.walColBalanceAfter'),
       align: 'right',
-      render: (item) => (
-        <div className="text-xs font-mono text-right">
-          <p className="font-bold text-slate-800 dark:text-slate-200">
-            {formatCore(Number(item?.balanceAfter) || 0, language)}
-          </p>
-          <p className="text-[10px] text-slate-400">
-            {t('admCommExt.memStep2BeforeLabel')} {formatCore(Number(item?.balanceBefore) || 0, language)}
-          </p>
-        </div>
-      ),
+      width: '13%',
+      render: (item) => {
+        const afterStr = formatCore(Number(item?.balanceAfter) || 0, language);
+        const beforeStr = `${t('admCommExt.memStep2BeforeLabel')} ${formatCore(Number(item?.balanceBefore) || 0, language)}`;
+        return (
+          <div className="text-xs font-mono text-right min-w-0 overflow-hidden">
+            <p className="font-bold text-slate-800 dark:text-slate-200 truncate" title={afterStr}>
+              {afterStr}
+            </p>
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate" title={beforeStr}>
+              {beforeStr}
+            </p>
+          </div>
+        );
+      },
     },
     {
       key: 'note',
       header: t('admCommExt.walColNote'),
+      width: '15%',
       render: (item) => (
-        <span className="text-xs text-slate-600 dark:text-slate-400 max-w-xs truncate block" title={item?.note || ''}>
+        <span className="text-xs text-slate-600 dark:text-slate-400 truncate block max-w-full" title={item?.note || ''}>
           {item?.note || '—'}
         </span>
       ),
@@ -512,16 +524,21 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
       key: 'createdAt',
       header: t('admCommExt.walColTime'),
       sortable: true,
-      render: (item) => (
-        <div className="text-xs">
-          <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 block">
-            {formatFullDateTime(item?.createdAt, language)}
-          </span>
-          <span className="text-[10px] text-slate-400 dark:text-slate-500 block mt-0.5">
-            {formatTimeAgo(item?.createdAt, language)}
-          </span>
-        </div>
-      ),
+      width: '14%',
+      render: (item) => {
+        const dt = formatFullDateTime(item?.createdAt, language);
+        const ago = formatTimeAgo(item?.createdAt, language);
+        return (
+          <div className="text-xs min-w-0 overflow-hidden">
+            <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 truncate block" title={dt}>
+              {dt}
+            </span>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate block mt-0.5" title={ago}>
+              {ago}
+            </span>
+          </div>
+        );
+      },
     },
   ];
 
