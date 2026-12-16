@@ -1,0 +1,56 @@
+{
+  "sha": "31c5faf0",
+  "ts": "2026-12-16T10:30:47.890Z",
+  "checks": {
+    "shopHealth": {
+      "status": 200,
+      "buildId": "31c5faf0"
+    },
+    "adminHealth": {
+      "status": 200,
+      "buildId": "31c5faf0"
+    },
+    "enSsr": {
+      "status": 200,
+      "cacheControl": "private, no-cache",
+      "cdnCacheControl": "no-store",
+      "hasWcgGeo": true,
+      "geoSnippet": "window.__WCG_GEO__={\"country\":\"VN\",\"paymentCountry\":\"VN\"}"
+    },
+    "viSsr": {
+      "status": 200,
+      "cacheControl": "private, no-cache",
+      "cdnCacheControl": "no-store",
+      "hasWcgGeo": true
+    },
+    "syncLite": {
+      "status": 200,
+      "totalProducts": 3,
+      "leaksWcgGeo": false,
+      "sampleWithPaymentCountry": [
+        {
+          "id": "sprod_1796904711186_hy6mi",
+          "cat": "tech",
+          "pdc": "VN",
+          "pcs": [
+            "VN"
+          ],
+          "gws": [],
+          "verified": true
+        }
+      ]
+    },
+    "pineStore": {
+      "status": 200,
+      "storeStatus": "ACTIVE",
+      "pdc": null
+    },
+    "unauthSellerPaymentCountry": {
+      "status": 401
+    },
+    "unauthAdminLock": {
+      "status": 401
+    }
+  },
+  "ok": true
+}

@@ -1,0 +1,336 @@
+{
+  "sha": "31c5faf0",
+  "mode": "live-cdp-fallback-no-chrome-devtools-mcp",
+  "timestamp": "2026-12-16T10:29:10.098Z",
+  "views": [
+    {
+      "name": "vi_desktop_1366x768",
+      "url": "https://universal-mall-shop.pages.dev/vi/",
+      "viewport": "1366x768",
+      "metrics": {
+        "url": "https://universal-mall-shop.pages.dev/vi/",
+        "htmlLang": "vi",
+        "activeLangAttr": "vi",
+        "langSvgCount": 2,
+        "overflowPx": 0,
+        "visibleImgCount": 8,
+        "brokenImages": [],
+        "paymentBadgesCount": 1,
+        "badgeDetails": [
+          {
+            "country": "VN",
+            "text": "VN",
+            "hasSvg": true,
+            "svgRect": {
+              "w": 14,
+              "h": 10
+            }
+          }
+        ],
+        "categoryTilesCount": 10,
+        "categoryHeaderSubtitle": "(10 Danh Mục Số Chính Hãng)",
+        "hasFilterBar": true,
+        "filterSvgs": 3,
+        "filterChips": [
+          "Tất cả quốc gia",
+          "Toàn cầu",
+          "Việt Nam1"
+        ],
+        "filterBarMaxClipRightPx": 0,
+        "garbledMatches": 0,
+        "wcgGeo": {
+          "country": "VN",
+          "paymentCountry": "VN"
+        }
+      },
+      "consoleErrors": [],
+      "badNetwork": []
+    },
+    {
+      "name": "en_desktop_1366x768",
+      "url": "https://universal-mall-shop.pages.dev/en/",
+      "viewport": "1366x768",
+      "metrics": {
+        "url": "https://universal-mall-shop.pages.dev/",
+        "htmlLang": "en",
+        "activeLangAttr": "en",
+        "langSvgCount": 2,
+        "overflowPx": 0,
+        "visibleImgCount": 5,
+        "brokenImages": [],
+        "paymentBadgesCount": 1,
+        "badgeDetails": [
+          {
+            "country": "VN",
+            "text": "VN",
+            "hasSvg": true,
+            "svgRect": {
+              "w": 14,
+              "h": 10
+            }
+          }
+        ],
+        "categoryTilesCount": 10,
+        "categoryHeaderSubtitle": "(10 Official Digital Categories)",
+        "hasFilterBar": true,
+        "filterSvgs": 3,
+        "filterChips": [
+          "All countries",
+          "Global",
+          "Vietnam1"
+        ],
+        "filterBarMaxClipRightPx": 0,
+        "garbledMatches": 0,
+        "wcgGeo": {
+          "country": "VN",
+          "paymentCountry": "VN"
+        }
+      },
+      "consoleErrors": [],
+      "badNetwork": []
+    },
+    {
+      "name": "vi_mobile_390x844",
+      "url": "https://universal-mall-shop.pages.dev/vi/",
+      "viewport": "390x844",
+      "metrics": {
+        "url": "https://universal-mall-shop.pages.dev/vi/",
+        "htmlLang": "vi",
+        "activeLangAttr": "vi",
+        "langSvgCount": 2,
+        "overflowPx": 0,
+        "visibleImgCount": 5,
+        "brokenImages": [],
+        "paymentBadgesCount": 1,
+        "badgeDetails": [
+          {
+            "country": "VN",
+            "text": "VN",
+            "hasSvg": true,
+            "svgRect": {
+              "w": 14,
+              "h": 10
+            }
+          }
+        ],
+        "categoryTilesCount": 10,
+        "categoryHeaderSubtitle": "(10 Danh Mục Số Chính Hãng)",
+        "hasFilterBar": true,
+        "filterSvgs": 3,
+        "filterChips": [
+          "Tất cả quốc gia",
+          "Toàn cầu",
+          "Việt Nam1"
+        ],
+        "filterBarMaxClipRightPx": 0,
+        "garbledMatches": 0,
+        "wcgGeo": {
+          "country": "VN",
+          "paymentCountry": "VN"
+        }
+      },
+      "consoleErrors": [],
+      "badNetwork": []
+    },
+    {
+      "name": "en_mobile_390x844",
+      "url": "https://universal-mall-shop.pages.dev/en/",
+      "viewport": "390x844",
+      "metrics": {
+        "url": "https://universal-mall-shop.pages.dev/",
+        "htmlLang": "en",
+        "activeLangAttr": "en",
+        "langSvgCount": 2,
+        "overflowPx": 0,
+        "visibleImgCount": 5,
+        "brokenImages": [],
+        "paymentBadgesCount": 1,
+        "badgeDetails": [
+          {
+            "country": "VN",
+            "text": "VN",
+            "hasSvg": true,
+            "svgRect": {
+              "w": 14,
+              "h": 10
+            }
+          }
+        ],
+        "categoryTilesCount": 10,
+        "categoryHeaderSubtitle": "(10 Official Digital Categories)",
+        "hasFilterBar": true,
+        "filterSvgs": 3,
+        "filterChips": [
+          "All countries",
+          "Global",
+          "Vietnam1"
+        ],
+        "filterBarMaxClipRightPx": 0,
+        "garbledMatches": 0,
+        "wcgGeo": {
+          "country": "VN",
+          "paymentCountry": "VN"
+        }
+      },
+      "consoleErrors": [],
+      "badNetwork": []
+    }
+  ],
+  "interactions": {
+    "languageDropdown": {
+      "open": true,
+      "optionCount": 12,
+      "svgs": 13,
+      "items": [
+        {
+          "code": "en",
+          "text": "English",
+          "hasSvg": true
+        },
+        {
+          "code": "zh",
+          "text": "中文 · Chinese",
+          "hasSvg": true
+        },
+        {
+          "code": "th",
+          "text": "ไทย · Thai",
+          "hasSvg": true
+        },
+        {
+          "code": "vi",
+          "text": "Tiếng Việt · Vietnamese",
+          "hasSvg": true
+        },
+        {
+          "code": "lo",
+          "text": "ລາວ · Lao",
+          "hasSvg": true
+        },
+        {
+          "code": "ru",
+          "text": "Русский · Russian",
+          "hasSvg": true
+        },
+        {
+          "code": "en",
+          "text": "English",
+          "hasSvg": true
+        },
+        {
+          "code": "zh",
+          "text": "中文 · Chinese",
+          "hasSvg": true
+        },
+        {
+          "code": "th",
+          "text": "ไทย · Thai",
+          "hasSvg": true
+        },
+        {
+          "code": "vi",
+          "text": "Tiếng Việt · Vietnamese",
+          "hasSvg": true
+        },
+        {
+          "code": "lo",
+          "text": "ລາວ · Lao",
+          "hasSvg": true
+        },
+        {
+          "code": "ru",
+          "text": "Русский · Russian",
+          "hasSvg": true
+        }
+      ]
+    },
+    "paymentCountryFilterF5": {
+      "clicked": {
+        "clicked": true,
+        "stored": "VN",
+        "pressed": "false",
+        "badgesAfterClick": 1
+      },
+      "afterReload": {
+        "hrefAfterReload": "https://universal-mall-shop.pages.dev/vi/",
+        "lsKeys": [
+          "pine_floating_dismissed_version",
+          "pine_orders",
+          "pine_marketing_config_v1",
+          "pine_poller_gate_homepage_sections",
+          "pine_marketplace_cart_v1",
+          "pine_marketing_real_clicks_v1",
+          "pine_last_hourly_sync_timestamp",
+          "pine_fomo_live_claimed_counts_v2",
+          "pine_poller_gate_sync_lite",
+          "pine_high_water_claimed_counts_v1",
+          "pine_fomo_session_anchor_v2",
+          "pine_fomo_live_sold_counts_v2",
+          "pine_deleted_store_products",
+          "pine_client_wallet_and_revenue_reset_v5",
+          "pine_processed_copy_ids_v1",
+          "pine_buyer_payment_country_v1",
+          "pine_growth_config_v1",
+          "pine_news_articles_v1",
+          "pine_poller_gate_auth_me_balance",
+          "pine_game_events_v1",
+          "pine_poller_gate_marketing_metrics",
+          "pine_metrics_snapshot_cache_v2",
+          "pine_admin_store_categories_v1",
+          "pine_admin_orders_v4",
+          "pine_dataset_version",
+          "pine_high_water_sold_counts_v1",
+          "pine_virtual_stock_levels_v2",
+          "pine_admin_transactions_v4",
+          "pine_brand_identity_cache_v1",
+          "pine_admin_floating_notification_v1",
+          "pine_sync_lite_etag_v1",
+          "pine_content_translations_v1",
+          "pine_admin_store_products_v4",
+          "pine_hourly_server_stats_v2",
+          "pine_admin_content_v4",
+          "pine_marketing_daily_max_copy_v1",
+          "pine_marketing_processed_ids_v2",
+          "pine_deleted_game_events_v1",
+          "pine_marketplace_cart_v1_mirror_meta",
+          "pine_global_master_copy_count_v1",
+          "pine_admin_giveaways_v4",
+          "pine_catalog_epoch_v1",
+          "pine_homepage_sections_v1"
+        ],
+        "storedAfterReload": null,
+        "pineAfterReload": "VN",
+        "vnPressedAfterReload": "true",
+        "badgesAfterReload": 1
+      }
+    }
+  },
+  "screenshots": [
+    {
+      "file": "docs/visual_evidence/0109_categories_payment_country_16_12/vi_desktop_1366x768.webp",
+      "bytes": 68744,
+      "kb": 67.1
+    },
+    {
+      "file": "docs/visual_evidence/0109_categories_payment_country_16_12/vi_desktop_1366x768_lang_dropdown_svg.webp",
+      "bytes": 73158,
+      "kb": 71.4
+    },
+    {
+      "file": "docs/visual_evidence/0109_categories_payment_country_16_12/en_desktop_1366x768.webp",
+      "bytes": 66038,
+      "kb": 64.5
+    },
+    {
+      "file": "docs/visual_evidence/0109_categories_payment_country_16_12/vi_mobile_390x844.webp",
+      "bytes": 80598,
+      "kb": 78.7
+    },
+    {
+      "file": "docs/visual_evidence/0109_categories_payment_country_16_12/en_mobile_390x844.webp",
+      "bytes": 76578,
+      "kb": 74.8
+    }
+  ],
+  "ok": true
+}
