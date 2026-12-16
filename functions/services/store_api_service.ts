@@ -760,7 +760,10 @@ export async function verifyStoreApiAccess(
         pLower.includes('/rotate-key') ||
         pLower.includes('/test-connection') ||
         /^\/api\/bounties\/[^/]+\/proposals(\/|$)/.test(pLower) ||
-        (methodUpper !== 'GET' && methodUpper !== 'HEAD' && /^\/api\/seller\/(sepay|momo|crypto|alipay|qr-gateways)(\/|$)/.test(pLower))
+        (methodUpper !== 'GET' &&
+          methodUpper !== 'HEAD' &&
+          (/^\/api\/seller\/(sepay|momo|crypto|alipay)\/?$/.test(pLower) ||
+            /^\/api\/seller\/qr-gateways(\/|$)/.test(pLower)))
       ) {
         return {
           authorized: false,
