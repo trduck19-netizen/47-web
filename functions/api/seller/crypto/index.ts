@@ -20,7 +20,7 @@ import {
 } from '../../../services/seller_crypto_service';
 import { activateDormantSellerClockIfNeeded, enforceSellerNotExpired } from '../../../services/seller_lifecycle_service';
 import { logAdminAudit } from '../../../services/d1_service';
-import { invalidateCatalogEdgeCache } from '../../../services/cache_service';
+import { invalidateSellerPaymentCountryCache } from '../../../services/payment_country_service';
 
 interface Env {
   DB: D1Database;
@@ -491,14 +491,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       await activateDormantSellerClockIfNeeded(env.DB, sellerId, 'payment_setup').catch(() => {});
     }
 
-    const reqOrigin = new URL(request.url).origin;
-    await invalidateCatalogEdgeCache(
-      context as any,
-      request,
-      env as any,
-      [`${reqOrigin}/api/sync-lite`, `${reqOrigin}/api/stores/${storeAuth.seller.slug}`],
-      { forceImmediate: true }
-    ).catch(() => {});
+    await invalidateSellerPaymentCountryCache(context, request, env, storeAuth.seller.slug);
 
     await logAdminAudit(env.DB, {
       actorName: storeAuth.member?.username || storeAuth.member?.email || storeAuth.seller.name,

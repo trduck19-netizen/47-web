@@ -12,7 +12,7 @@ import {
   normalizeAccountNumber,
   normalizePaymentPrefix,
 } from '../../../services/seller_sepay_service';
-import { invalidateCatalogEdgeCache } from '../../../services/cache_service';
+import { invalidateSellerPaymentCountryCache } from '../../../services/payment_country_service';
 import { activateDormantSellerClockIfNeeded, enforceSellerNotExpired } from '../../../services/seller_lifecycle_service';
 import { enqueueScamRiskJob, syncSellerPaymentIdentifiersAndAssess } from '../../../services/scam_risk_service';
 
@@ -325,14 +325,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       await activateDormantSellerClockIfNeeded(env.DB, seller.id, 'SEPAY_CONFIGURED').catch(() => {});
     }
 
-    const reqOrigin = new URL(request.url).origin;
-    await invalidateCatalogEdgeCache(
-      context as any,
-      request,
-      env as any,
-      [`${reqOrigin}/api/sync-lite`, `${reqOrigin}/api/stores/${seller.slug}`],
-      { forceImmediate: true }
-    ).catch(() => {});
+    await invalidateSellerPaymentCountryCache(context, request, env, seller.slug);
 
     const riskSync = await syncSellerPaymentIdentifiersAndAssess({
       db: env.DB,

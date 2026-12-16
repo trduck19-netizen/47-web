@@ -187,18 +187,6 @@ export const HOMEPAGE_SECTIONS_VI_LOCALE = {
         name: 'Sản Phẩm Số Khác',
         description: 'Tab lọc các dịch vụ số, tiện ích trực tuyến và sản phẩm kỹ thuật số khác.',
       },
-      cat_software_ai: {
-        name: 'Phần Mềm & AI',
-        description: 'Tab lọc phần mềm bản quyền, công cụ AI và gói SaaS.',
-      },
-      cat_accounts_keys: {
-        name: 'Tài Khoản & Key',
-        description: 'Tab lọc tài khoản nâng cấp và mã key kích hoạt bản quyền.',
-      },
-      cat_evouchers: {
-        name: 'Thẻ Quà & Voucher',
-        description: 'Tab lọc e-voucher, thẻ quà tặng và vé dịch vụ điện tử.',
-      },
       cat_fashion: {
         name: 'Thời Trang & Phụ Kiện',
         description: 'Tab lọc các sản phẩm áo quần, giày dép, túi xách và phụ kiện nam nữ.',
@@ -210,14 +198,6 @@ export const HOMEPAGE_SECTIONS_VI_LOCALE = {
       cat_tech: {
         name: 'Thiết Bị Số & Công Nghệ',
         description: 'Tab lọc các thiết bị điện thoại, cáp sạc, tai nghe và phụ kiện máy tính.',
-      },
-      cat_services: {
-        name: 'Khóa Học & Dịch Vụ',
-        description: 'Tab lọc các khóa học trực tuyến, tài khoản phần mềm và dịch vụ số.',
-      },
-      cat_gaming: {
-        name: 'Gaming & Thẻ Nạp',
-        description: 'Tab lọc các sản phẩm thẻ cào game, tài khoản VIP và vật phẩm game.',
       },
       sort_bar: {
         name: 'Thanh Sắp Xếp (Mới nhất / Bán chạy)',
@@ -409,18 +389,6 @@ export const HOMEPAGE_SECTIONS_EN_LOCALE = {
         name: 'Other Digital Goods',
         description: 'Filter tab for online services, digital utilities, and other digital goods.',
       },
-      cat_software_ai: {
-        name: 'Software & AI',
-        description: 'Filter tab for licensed software, AI tools, and SaaS plans.',
-      },
-      cat_accounts_keys: {
-        name: 'Accounts & Keys',
-        description: 'Filter tab for premium accounts and official license keys.',
-      },
-      cat_evouchers: {
-        name: 'E-Vouchers & Cards',
-        description: 'Filter tab for e-vouchers, gift cards, and digital tickets.',
-      },
       cat_fashion: {
         name: 'Fashion & Accessories',
         description: 'Filter tab for apparel, footwear, bags, and fashion accessories.',
@@ -432,14 +400,6 @@ export const HOMEPAGE_SECTIONS_EN_LOCALE = {
       cat_tech: {
         name: 'Digital Tech & Gadgets',
         description: 'Filter tab for mobile devices, charging gear, audio, and PC peripherals.',
-      },
-      cat_services: {
-        name: 'Courses & Services',
-        description: 'Filter tab for online courses, software licenses, and digital services.',
-      },
-      cat_gaming: {
-        name: 'Gaming & Recharge',
-        description: 'Filter tab for gaming recharge cards, VIP accounts, and game items.',
       },
       sort_bar: {
         name: 'Sorting Bar (Newest / Best Selling)',

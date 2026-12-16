@@ -14,7 +14,7 @@ import {
   prepareSellerQrGatewayWrite,
   serializeSellerQrGatewayPublic,
 } from '../../../services/seller_universal_qr_service';
-import { invalidateCatalogEdgeCache } from '../../../services/cache_service';
+import { invalidateSellerPaymentCountryCache } from '../../../services/payment_country_service';
 import { insertSecurityAuditLog, verifyStoreApiAccess } from '../../../services/store_api_service';
 
 interface Env {
@@ -251,14 +251,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     invalidateSellerUniversalQrCache(sellerId);
-    const origin = new URL(request.url).origin;
-    await invalidateCatalogEdgeCache(
-      context as any,
-      request,
-      env as any,
-      [`${origin}/api/sync-lite`, `${origin}/api/stores/${auth.seller.slug}`],
-      { forceImmediate: true }
-    ).catch(() => {});
+    await invalidateSellerPaymentCountryCache(context, request, env, auth.seller.slug);
     await insertSecurityAuditLog(env.DB, {
       actorName: auth.seller.slug || sellerId,
       action: 'SELLER_QR_GATEWAY_CREATED',

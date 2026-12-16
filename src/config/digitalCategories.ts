@@ -198,64 +198,40 @@ export const DIGITAL_CATEGORIES_LIST: readonly DigitalCategoryMeta[] = [
   },
 ] as const;
 
+export const DIGITAL_CATEGORY_LABELS_EN: Readonly<Record<DigitalCategorySlug, string>> = {
+  'software-keys': 'Software & License Keys',
+  'ai-tools': 'AI Accounts & Pro Tools',
+  'agent-resources': 'API, Proxy & Agent Resources',
+  'code-templates': 'Source Code, Bots & Scripts',
+  'work-templates': 'Notion, Excel & Work Templates',
+  'design-media': 'Design, Graphics & Media',
+  'ebooks-courses': 'Courses, Ebooks & Guides',
+  'vouchers-cards': 'Vouchers, Top-Up & Giftcodes',
+  'tickets-vip': 'Event Tickets, VIP & Entertainment',
+  'other-digital': 'Other Digital Goods',
+};
+
 export const DIGITAL_CATEGORY_BY_SLUG: Readonly<Record<DigitalCategorySlug, DigitalCategoryMeta>> =
-  DIGITAL_CATEGORIES_LIST.reduce(
-    (acc, item) => {
-      acc[item.slug] = item;
-      return acc;
-    },
-    {} as Record<DigitalCategorySlug, DigitalCategoryMeta>
-  );
+  /*#__PURE__*/ (() =>
+    DIGITAL_CATEGORIES_LIST.reduce(
+      (acc, item) => {
+        acc[item.slug] = item;
+        return acc;
+      },
+      {} as Record<DigitalCategorySlug, DigitalCategoryMeta>
+    ))();
 
 export const LEGACY_CATEGORY_ALIAS_MAP: Readonly<Record<string, DigitalCategorySlug>> = {
-  // Canonical 10 slugs (identity + snake_case + homepage section ids)
-  'software-keys': 'software-keys',
-  software_keys: 'software-keys',
-  cat_software_keys: 'software-keys',
-  'ai-tools': 'ai-tools',
-  ai_tools: 'ai-tools',
-  cat_ai_tools: 'ai-tools',
-  'agent-resources': 'agent-resources',
-  agent_resources: 'agent-resources',
-  cat_agent_resources: 'agent-resources',
-  'code-templates': 'code-templates',
-  code_templates: 'code-templates',
-  cat_code_templates: 'code-templates',
-  'work-templates': 'work-templates',
-  work_templates: 'work-templates',
-  cat_work_templates: 'work-templates',
-  'design-media': 'design-media',
-  design_media: 'design-media',
-  cat_design_media: 'design-media',
-  'ebooks-courses': 'ebooks-courses',
-  ebooks_courses: 'ebooks-courses',
-  cat_ebooks_courses: 'ebooks-courses',
-  'vouchers-cards': 'vouchers-cards',
-  vouchers_cards: 'vouchers-cards',
-  cat_vouchers_cards: 'vouchers-cards',
-  'tickets-vip': 'tickets-vip',
-  tickets_vip: 'tickets-vip',
-  cat_tickets_vip: 'tickets-vip',
-  'other-digital': 'other-digital',
-  other_digital: 'other-digital',
-  cat_other_digital: 'other-digital',
-
-  // Legacy D1 industry_id / category / homepage section aliases
   software_ai: 'ai-tools',
   'software-ai': 'ai-tools',
-  cat_software_ai: 'ai-tools',
   accounts_keys: 'software-keys',
   'accounts-keys': 'software-keys',
-  cat_accounts_keys: 'software-keys',
   agent_consumables: 'agent-resources',
   'agent-consumables': 'agent-resources',
-  cat_agent_consumables: 'agent-resources',
   evouchers: 'vouchers-cards',
-  cat_evouchers: 'vouchers-cards',
   voucher_ticket: 'vouchers-cards',
   'voucher-ticket': 'vouchers-cards',
   gaming: 'vouchers-cards',
-  cat_gaming: 'vouchers-cards',
   game: 'vouchers-cards',
   giftcode: 'vouchers-cards',
   gift: 'vouchers-cards',
@@ -263,17 +239,15 @@ export const LEGACY_CATEGORY_ALIAS_MAP: Readonly<Record<string, DigitalCategoryS
   monthly: 'tickets-vip',
   account: 'software-keys',
   entertainment: 'tickets-vip',
-  cat_entertainment: 'tickets-vip',
   services: 'other-digital',
-  cat_services: 'other-digital',
   digital_service: 'other-digital',
   'digital-service': 'other-digital',
   digital: 'other-digital',
   other: 'other-digital',
 };
 
-const PHYSICAL_SLUG_SET = new Set<string>(PHYSICAL_LEGACY_CATEGORY_SLUGS);
-const CANONICAL_SLUG_SET = new Set<string>(DIGITAL_CATEGORY_SLUGS);
+const PHYSICAL_SLUG_SET = /*#__PURE__*/ new Set<string>(PHYSICAL_LEGACY_CATEGORY_SLUGS);
+const CANONICAL_SLUG_SET = /*#__PURE__*/ new Set<string>(DIGITAL_CATEGORY_SLUGS);
 
 function normalizeCategoryToken(raw: unknown): string {
   return String(raw ?? '')
@@ -295,19 +269,13 @@ export function resolveCanonicalDigitalCategory(
   raw: unknown,
   options?: { fallbackToOther?: boolean }
 ): DigitalCategorySlug | null {
-  const token = normalizeCategoryToken(raw);
-  if (!token) {
-    return options?.fallbackToOther ? 'other-digital' : null;
-  }
-  const direct = LEGACY_CATEGORY_ALIAS_MAP[token];
-  if (direct) return direct;
-  const underscored = token.replace(/-/g, '_');
-  if (LEGACY_CATEGORY_ALIAS_MAP[underscored]) {
-    return LEGACY_CATEGORY_ALIAS_MAP[underscored];
-  }
-  if (isPhysicalLegacyCategory(token)) {
-    return null;
-  }
+  const token = normalizeCategoryToken(raw).replace(/^cat_/, '');
+  if (!token) return options?.fallbackToOther ? 'other-digital' : null;
+  const hyphen = token.replace(/_/g, '-');
+  if (CANONICAL_SLUG_SET.has(hyphen)) return hyphen as DigitalCategorySlug;
+  const hit = LEGACY_CATEGORY_ALIAS_MAP[token] || LEGACY_CATEGORY_ALIAS_MAP[token.replace(/-/g, '_')];
+  if (hit) return hit;
+  if (isPhysicalLegacyCategory(token)) return null;
   return options?.fallbackToOther ? 'other-digital' : null;
 }
 

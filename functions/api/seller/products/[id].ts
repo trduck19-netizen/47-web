@@ -29,14 +29,15 @@ import {
 import { normalizeTrialMode } from '../../../services/product_trial_service';
 import {
   MAX_PRODUCT_IMAGES,
-  getSellerIndustryById,
+  resolveBackendIndustryMeta,
   parseSafeJsonArray,
   sanitizeProductImagesList,
   sanitizeProductSpecs,
   sanitizeProductVariants,
-} from '../../../../src/config/sellerIndustries';
+} from '../../../../src/config/sellerProductSanitizers';
 import {
-  getDigitalCategoryBySlug,
+  DIGITAL_CATEGORY_LABELS_EN,
+  resolveCanonicalDigitalCategory,
   resolveCanonicalProductCategory,
 } from '../../../../src/config/digitalCategories';
 
@@ -380,20 +381,18 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       resolvedProductType === 'physical'
         ? rawNextIndustryClean || product.industry_id || 'other'
         : resolveCanonicalProductCategory(rawNextIndustryClean, resolvedProductType);
-    const nextDigitalMeta = getDigitalCategoryBySlug(nextIndustryId);
-    const indOpt = getSellerIndustryById(
-      nextDigitalMeta ? nextDigitalMeta.legacySellerIndustryId : nextIndustryId
-    );
+    const nextDigitalSlug = resolveCanonicalDigitalCategory(nextIndustryId);
+    const indOpt = resolveBackendIndustryMeta(nextDigitalSlug || nextIndustryId);
     const nextCategoryName =
       body.category_name !== undefined
         ? String(body.category_name).trim().slice(0, 80) ||
-          (resolvedProductType === 'digital' && nextDigitalMeta
-            ? nextDigitalMeta.defaultLabelEn
+          (resolvedProductType === 'digital' && nextDigitalSlug
+            ? DIGITAL_CATEGORY_LABELS_EN[nextDigitalSlug]
             : indOpt.labelVi)
         : product.category_name ||
           product.game_name ||
-          (resolvedProductType === 'digital' && nextDigitalMeta
-            ? nextDigitalMeta.defaultLabelEn
+          (resolvedProductType === 'digital' && nextDigitalSlug
+            ? DIGITAL_CATEGORY_LABELS_EN[nextDigitalSlug]
             : indOpt.labelVi);
     const nextShopCategory =
       body.shop_category !== undefined ? String(body.shop_category).trim().slice(0, 60) || null : product.shop_category;

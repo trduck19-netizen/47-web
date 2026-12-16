@@ -25,14 +25,15 @@ import {
 import { normalizeTrialMode } from '../../../services/product_trial_service';
 import fallbackGamesData from '../../../data/compact_games_fallback.json';
 import {
-  getSellerIndustryById,
+  resolveBackendIndustryMeta,
   parseSafeJsonArray,
   sanitizeProductImagesList,
   sanitizeProductSpecs,
   sanitizeProductVariants,
-} from '../../../../src/config/sellerIndustries';
+} from '../../../../src/config/sellerProductSanitizers';
 import {
-  getDigitalCategoryBySlug,
+  DIGITAL_CATEGORY_LABELS_EN,
+  resolveCanonicalDigitalCategory,
   resolveCanonicalProductCategory,
 } from '../../../../src/config/digitalCategories';
 
@@ -247,17 +248,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const rawProductType = String(body.product_type || '').toLowerCase().trim();
     const rawIndustryInput = body.industry_id ?? body.category;
-    const digitalCatMeta = getDigitalCategoryBySlug(rawIndustryInput);
-    const industryOpt = getSellerIndustryById(
-      digitalCatMeta ? digitalCatMeta.legacySellerIndustryId : rawIndustryInput
-    );
+    const digitalSlug = resolveCanonicalDigitalCategory(rawIndustryInput);
+    const industryOpt = resolveBackendIndustryMeta(digitalSlug || rawIndustryInput);
     const productType: 'physical' | 'digital' = isExternalLink
       ? 'digital'
       : rawProductType === 'physical' || rawFulfillment === 'SHIPPING'
         ? 'physical'
         : rawProductType === 'digital'
           ? 'digital'
-          : digitalCatMeta
+          : digitalSlug
             ? 'digital'
             : industryOpt.defaultProductType;
 
@@ -407,13 +406,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       productType === 'physical'
         ? rawIndustrySlug || industryOpt.id
         : resolveCanonicalProductCategory(rawIndustrySlug, productType);
-    const resolvedDigitalMeta = getDigitalCategoryBySlug(industryId);
+    const resolvedDigitalSlug = resolveCanonicalDigitalCategory(industryId);
     const categoryName =
       String(body.category_name || '').trim().slice(0, 80) ||
       (legacyGame
         ? legacyGame.name
-        : productType === 'digital' && resolvedDigitalMeta
-          ? resolvedDigitalMeta.defaultLabelEn
+        : productType === 'digital' && resolvedDigitalSlug
+          ? DIGITAL_CATEGORY_LABELS_EN[resolvedDigitalSlug]
           : industryOpt.labelVi);
     const shopCategory = String(body.shop_category || '').trim().slice(0, 60) || null;
     const skuClean = String(body.sku || '').trim().slice(0, 64) || null;
