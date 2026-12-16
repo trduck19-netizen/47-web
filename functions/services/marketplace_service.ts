@@ -2277,7 +2277,7 @@ export async function runDailyReconciliation(
 }
 
 // Chuẩn hóa và sinh chuỗi mã VietQR EMVCo TLV (Napas 247)
-function crc16Ccitt(str: string): string {
+export function crc16Ccitt(str: string): string {
   let crc = 0xFFFF;
   for (let i = 0; i < str.length; i++) {
     const c = str.charCodeAt(i);
@@ -2301,7 +2301,7 @@ function removeVietnameseAccents(str: string): string {
     .replace(/Đ/g, 'D');
 }
 
-const BANK_BIN_MAP: Record<string, string> = {
+export const BANK_BIN_MAP: Record<string, string> = {
   TPBANK: '970423',
   TPB: '970423',
   MBBANK: '970422',
@@ -2332,7 +2332,7 @@ export function getBankBin(bankName: string): string {
   return '970423'; // Default TPBank BIN
 }
 
-function tlv(tag: string, value: string): string {
+export function tlv(tag: string, value: string): string {
   const len = value.length.toString().padStart(2, '0');
   return `${tag}${len}${value}`;
 }
