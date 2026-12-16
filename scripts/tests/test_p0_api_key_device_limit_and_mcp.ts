@@ -434,6 +434,12 @@ async function run() {
 
       const buyerView = fs.readFileSync(path.resolve('src/components/UserAiKeysManager.tsx'), 'utf8');
       assert.ok(buyerView.includes('useState(1)'), 'UserAiKeysManager formMaxDevices must default to 1');
+      assert.ok(!buyerView.includes('setFormMaxDevices(3)'), 'handleOpenCreate must reset formMaxDevices to 1, never 3');
+      const apiKeyByIdSrc = fs.readFileSync(path.resolve('functions/api/seller/api-keys/[id].ts'), 'utf8');
+      assert.ok(
+        apiKeyByIdSrc.split("auth.errorCode ? { code: auth.errorCode } : {}").length >= 4,
+        'DELETE, POST (rotate), and PATCH in api-keys/[id].ts must all propagate auth.errorCode'
+      );
 
       const locales = ['vi', 'en', 'zh', 'th', 'lo', 'ru'];
       const refPackKeys = Object.keys(

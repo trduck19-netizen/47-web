@@ -264,7 +264,7 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
   const handleOpenCreate = () => {
     setFormName(t('aiApiKeys.defaultKeyName'));
     setFormExpiresAt('');
-    setFormMaxDevices(3);
+    setFormMaxDevices(1);
     setFormScopes([...ALL_12_SCOPES]);
     setFormWalletPerms({ ...DEFAULT_WALLET_PERMS });
     setFormDailySpendLimit(0);
