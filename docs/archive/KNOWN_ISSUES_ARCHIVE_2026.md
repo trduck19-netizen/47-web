@@ -1,4 +1,10 @@
-# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-413)
+# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-414)
+
+### ISSUE-414: Đảo Nhãn Theme & Bọc `shrink-0` Cắt Pill Ở `UserProfileModal`, Toán Tử `||` Nuốt `active_cnt = 0` RAG, Nuốt Lỗi `git log` Ở Ratchet & Phối Hợp Tiến Trình Song Song `dealHunter / 0084` (`4b6c075 → 07713b0`, Mục 578) (11/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Đảo ngược nhãn `isDarkMode` & bẫy bọc `<div className="shrink-0">` quanh `<LanguageSelector variant="pill" />` (`UserProfileModal.tsx`, `UniversalMallView.tsx`, `src/locales/*.json`)*: Nhãn `isDarkMode ? 'Chế Độ Sáng' : 'Chế Độ Tối'` + nút `'Chuyển Tối' / 'Chuyển Sáng'` bị đảo ngược cả 2 chiều; nút chuyển theme Topbar PHẢI dùng nhãn hành động rõ nghĩa (`"Chuyển sang chế độ Sáng / Tối"` / `"Switch to Light / Dark Mode"`), đồng thời **TUYỆT ĐỐI KHÔNG** bọc `<LanguageSelector variant="pill" />` trong `<div className="shrink-0">` thiếu `max-w-full min-w-0` (làm vô hiệu `flex-wrap` và cắt pill ngôn ngữ trên `1366×768` & `375×812`).
+  2. *Toán tử `||` cho `SUM()` D1 & nuốt lỗi `git log` (`ai_knowledge_service.ts`, `update-tsc-baseline.mjs`)*: Luôn dùng `hasStats ? Number(statsRes.active_cnt ?? 0)` thay `||` để `0` và `NULL` bảng rỗng không rơi sang `chunks.length`; `listCommitsInRange()` PHẢI trả `{ ok, commits, error }` (làm phẳng newline, `sanitizeLogText`, fallback chuỗi rỗng), phát `console.warn` + `COMMITS_IN_RANGE=ERROR` và bỏ qua gọi thừa nếu `git rev-parse HEAD` đã lỗi.
+  3. *Phối hợp thay đổi song song trong cùng repo (`dealHunter / 0084`)*: Khi phát hiện tiến trình khác đang ghi dở tệp chưa commit trong working directory, PHẢI dừng trước bước `build`/`deploy:all` để tránh deploy code dở dang hoặc va chạm `git`, chờ phiên song song hoàn tất, kiểm chứng chéo toàn bộ suite + D1 `0084` + `tsc` rồi mới chạy 1 đợt 10-gate Clean-Worktree gộp.
 
 ### ISSUE-413: Hậu Kiểm Sau `c03f233` (`eff5f21`, Mục 577) — Hoãn Commit Đổi Ngôn Ngữ Trong App Tới Khi Chunk Về Hẳn (Không Race `1500ms`), Cô Lập Seller `allow_dark_mode=false` & Không Gọi Side-Effect Trong `setState` Updater, Cấm `.style.*` Trong `index.html` (CSP `§4(d1)`), & Tự Xuất Log `tsc_ratchet` + `log_hygiene` (09/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:

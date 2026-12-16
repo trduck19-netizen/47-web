@@ -1,0 +1,14 @@
+LIVE_DISCORD_PROBES_SHA=7ac4206b
+SCANNED_AT_UTC=2026-12-16T06:24:09.279Z
+PASS | shop_health | HTTP=200 | X-Build-Id=7ac4206b | 2081ms | {"ok":true,"status":"healthy","service":"universal-mall-shop","build_id":"7ac4206b","d1_ok":true,"d1_ms":10,"d1_skipped_by_kill_switch":false,"d1_cached":false,"kv_ok":true,"kv_ms"
+PASS | admin_health | HTTP=200 | X-Build-Id=7ac4206b | 474ms | {"ok":true,"status":"healthy","service":"admin-universal-mall","build_id":"7ac4206b","d1_ok":true,"d1_ms":8,"d1_skipped_by_kill_switch":false,"d1_cached":false,"kv_ok":true,"kv_ms"
+PASS | discord_platform_webhook_fail_closed | HTTP=503 | X-Build-Id=7ac4206b | 570ms | {"success":false,"code":"DISCORD_PLATFORM_BOT_NOT_CONFIGURED","error":"DISCORD_PLATFORM_PUBLIC_KEY is not configured."}
+PASS | discord_byo_unknown_fail_closed | HTTP=401 | X-Build-Id=7ac4206b | 686ms | {"error":"Invalid signature headers"}
+PASS | seller_discord_get_unauth | HTTP=401 | X-Build-Id=7ac4206b | 697ms | {"success":false,"error":"Vui lòng đăng nhập tài khoản để thực hiện chức năng này."}
+PASS | seller_discord_put_unauth | HTTP=401 | X-Build-Id=7ac4206b | 579ms | {"success":false,"error":"Vui lòng đăng nhập tài khoản để thực hiện chức năng này."}
+PASS | seller_discord_actions_unauth | HTTP=401 | X-Build-Id=7ac4206b | 700ms | {"success":false,"error":"Vui lòng đăng nhập tài khoản để thực hiện chức năng này."}
+PASS | admin_discord_get_unauth | HTTP=401 | X-Build-Id=7ac4206b | 905ms | {"success":false,"code":"UNAUTHORIZED","error":"Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>)."}
+PASS | seller_portal_vi_ssr | HTTP=200 | X-Build-Id=7ac4206b | 1008ms | <!DOCTYPE html> <html translate="no" lang="en" class="light w-full max-w-full"> <head> <meta name="google" content="notranslate" /> <meta charset="UTF-8" /> <meta
+PASS | seller_portal_en_ssr | HTTP=200 | X-Build-Id=7ac4206b | 1006ms | <!DOCTYPE html> <html translate="no" lang="en" class="light w-full max-w-full"> <head> <meta name="google" content="notranslate" /> <meta charset="UTF-8" /> <meta
+PASS | admin_portal_ssr | HTTP=200 | X-Build-Id=7ac4206b | 1054ms | <!DOCTYPE html> <html lang="en" class="light w-full max-w-full"> <head> <meta charset="UTF-8" /> <meta name="color-scheme" content="light dark" /> <meta name="th
+LIVE_DISCORD_PROBES_SUMMARY=11/11

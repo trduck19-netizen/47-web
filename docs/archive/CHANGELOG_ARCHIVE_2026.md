@@ -1,4 +1,15 @@
-# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 587)
+# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 588)
+
+### 588. Wave 2 Xử Lý Lỗi Nghiệp Vụ `BL-13..BL-20` (Hợp Đồng API, Cron `pay-core`, `linkShopIdentifier`, QR `d1_service` & Affiliate), Bộ Test `#73` (`8/8`), Siết `TSC 1552 → 1551` & Build-Once Deploy Live Trên SHA `b4b1a49` (12/12/2026)
+- **Phạm vi & Thay đổi chính (`42` tệp trên `b4b1a49`, `0` migration D1 mới — giữ `88/88`)**:
+  - Sửa cô lập nhóm nguồn `linkShopIdentifier` và bổ sung trigger `SELLER_SELF_REFRESH` trong `functions/services/scam_risk_service.ts`.
+  - Vá nhóm `BL-19` trên `voucher_helper.ts`, `pay_core_reaper_service.ts`, `multi/[id]/pay-core.ts`, `multi.ts` cùng `createQrOrderD1`/`completeQrOrderD1` trong `d1_service.ts`.
+  - Vá nhóm `BL-20` trên `seller-orders/index.ts`, `affiliate/listings/{index,[id]}.ts`, `affiliate/requests*.ts`, `affiliate/partners/[id].ts` và `seller_affiliate_service.ts`, bao gồm chuẩn hóa chuỗi nháy đơn SQL cho `node:sqlite`.
+  - Bổ sung **Suite `#73`** (`scripts/tests/test_business_logic_wave2_contracts_cron.ts`, script `test:wave2-business-logic`, `8/8` PASS), đạt `73/73` suite `npm test`.
+- **Kiểm chứng Cổng Phát Hành & Live (`b4b1a49`)**:
+  - `run-release-verification.mjs --clean-worktree --ratchet`: `10/10` PASS (`0` skipped, `DIRTY_FILES=0`), `tscPass1=0`, `tscPass2=1551` (`<= 1552`, `perFileDiffZeroPassed=true`, `checkedChangedTsFiles=34`, `delta=-50` so với `1601`), `check:rule10=0`, `check:i18n=0` (`89/89`), `check:locale-parity=0` (`5900 × 6`), `check:lean=0` (`AdminApp-DJC8dxwu.js = 263,309 B / 257.14 KiB`, `_worker.js = 8,488,485 B / 8.1 MiB`, `dist = 2,595 files / 78,280,505 B / 74.65 MiB`), `npm test` `73/73` (`412` `✅` + `22` `✓` = `434` pass, `0` failed), `cartRiskBrowser=PASS`, `reportIntegrity=0`, `utf8LogGuard=0` (`checked=208, failed=0`).
+  - Deploy Build-Once (`universal-mall-shop` `https://246645df.universal-mall-shop.pages.dev`, `admin-universal-mall` `https://873ab490.admin-universal-mall.pages.dev`, `X-Build-Id=b4b1a49`), `verify_pages_release` (`shop_d1_ms: 0–12 ms`, `admin_d1_ms: 0–17 ms`), `live_security_probes` (`8/8`), `verify_policy_links` (`36/36 HTTP 200 OK`, `/sitemap.xml 14/14`, Anti-Fake MOIT PASS), `wave2_live_probes` (`0` lỗi, `PINE_GAME_STORE` `sel_1796908804351_w5l85` `ACTIVE`) và Headless Chrome CDP (`4/4 PASS` PC `1366×768` & Mobile `390×844` VI/EN, `overflowPx=0`, `0` lỗi console/ảnh vỡ).
+  - Báo cáo: [`docs/bao_cao_wave2_nghiep_vu_hop_dong_cron_12_12.md`](docs/bao_cao_wave2_nghiep_vu_hop_dong_cron_12_12.md) · Số liệu: [`docs/release_metrics_b4b1a49.json`](docs/release_metrics_b4b1a49.json).
 
 ### 587. Wave 1 P0 — Cứng Hóa Toàn Diện 12 Cụm Lỗi Nghiệp Vụ `BL-01` → `BL-12`, Migration D1 `0088`, Bộ Test `#72` (`13/13`) & Siết Trần TSC `1,552` Trên `61a7508` / `8277ded` (12/12/2026)
 - **Nguyên nhân gốc rễ & Phạm vi triển khai (`61a7508` + `8277ded`, `52` tệp code/test + `0088_business_logic_hardening_v1.sql` + `schema/d1_prod_schema.sql`, `schema_migrations=88/88`, `157` bảng / `301` index, giữ nguyên `Pine Game Store` `ACTIVE` & `GEMINI.md` unstaged)**:

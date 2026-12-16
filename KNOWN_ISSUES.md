@@ -2,7 +2,7 @@
 
 > **CẢNH BÁO BẮT BUỘC DÀNH CHO AI AGENT & DEVELOPER**:
 > 1. **ĐỌC MỤC 1 TRƯỚC TIÊN**: Mục 1 cô đọng toàn bộ quy chuẩn bất biến theo 4 mảng kỹ thuật rút ra từ hơn 390 đợt sửa lỗi thực chiến.
-> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-413` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-414` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -37,7 +37,12 @@
 
 ---
 
-## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-433 → ISSUE-414)
+## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-434 → ISSUE-415)
+
+### ISSUE-434: Bot Bán Hàng Discord 2 Chế Độ Serverless (`0106`, `7ac4206b`, Mục 608) — Tên Cột Thật `seller_products` (`buyer_note_prompt`, `billing_mode`, `variants_json`), `FxMinorConversionResult.amountMinor`, Không Miễn Trừ Discord Webhook Khỏi Cầu Dao D1 & Đóng Gói Khóa 6 Ngôn Ngữ Trong `src/locales/packs/` (16/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Khớp tuyệt đối cột thật `seller_products` & `FxMinorConversionResult` (`seller_discord_bot_service.ts`, `schema/d1_prod_schema.sql`, `fx_rate_service.ts`)*: Trên D1 `47webdanganh`, bảng `seller_products` dùng `buyer_note_prompt`, `billing_mode`, `variants_json` (KHÔNG có `requires_buyer_note`, `billing_model` hay bảng phụ `product_variants`); và `convertVndToMinorUnits()` trả trường `amountMinor` (KHÔNG phải `minorUnits`). Mọi service mới bắt buộc chạy unit test trên `createProdSchemaD1Harness()` (chú ý harness trả `{ db, raw }`, dọn bằng `raw.close()`) và đạt `0` lỗi TS mới trên `tsc:ratchet`.
+  2. *Kiến trúc bảo mật Discord HTTP Interactions & Ngân sách Bundle (`platform.ts`, `seller/[botPublicId].ts`, `SellerDiscordBotManager.tsx`, `src/locales/packs/*.json`)*: **TUYỆT ĐỐI KHÔNG** miễn trừ `/api/webhooks/discord/*` khỏi Cầu Dao D1 (`d1_billing_guard_service.ts`); chữ ký Ed25519 xác thực bằng native Web Crypto (`Uint8Array<ArrayBuffer>`) với `0` D1 writes khi spoof (dùng `checkEdgeRamAuthRateLimit` + Mode 2 RAM cache 5m / negative cache 60s), `PING (type: 1)` luôn trả `200 { type: 1 }` kể cả khi `PENDING_APPROVAL`/`is_enabled=0`, còn `type 2/3/5` luôn kiểm live `approval_status`/`admin_locked` từ D1 (`0s` khóa toàn cầu); và mọi khóa UI 6 ngôn ngữ mới PHẢI đặt trong `src/locales/packs/{seller,admin-ops,admin-growth}-{lang}.json` (giữ `th-*.js = 648.49 KiB < 650 KiB`, `AdminApp = 236.26 KiB`, `ALL_SELLER_TABS.length === 17`).
 
 ### ISSUE-433: Hậu Kiểm Bảo Mật, 7 Lỗi UI Nhỏ & Mở Khóa CI Linux (`8d4a77be`, Mục 607) — Constant-Time Edge RAM Secret Cho SePay SaaS, `X402_DIRECT` `eth_chainId`/Payee Lock, Cấm Dingbat `✕`/`➔` Trong UI, Giữ Hợp Đồng `flex-1`/`right-16` & Minify `_worker.js <= 8.20 MiB` (16/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
@@ -142,12 +147,6 @@
   1. *Chuẩn hóa khóa JSON trước cổng phân quyền Tier-0 (`P0-1`, `functions/api/admin/deal-hunter/settings.ts`)*: Tuyệt đối KHÔNG kiểm tra `pu.credentials.postback_secret` trên object JSON thô trước khi `.trim().toLowerCase()` (vì `" postback_secret "` hoặc `"WEBHOOK_SECRET"` sẽ vượt qua cổng Tier-1 rồi được `k.trim()` lưu thật vào khóa ký webhook). **Quy chuẩn bắt buộc**: Luôn chuẩn hóa `k.trim().toLowerCase()` + kiểm whitelist trường hợp lệ (`400 INVALID_CREDENTIAL_FIELD`) TRƯỚC TIÊN, và bắt buộc quyền Tier-0 `DEAL_HUNTER_SETTLE` cho mọi thao tác chạm `postback_secret`/`webhook_secret`, `auto_settle_postback` (cả boolean lẫn `0`/`1`), bật lại provider đang có `auto_settle_postback=1` hoặc `clear_credentials` trên provider mang secret.
   2. *Bất biến `SELLER_CUSTOM` không phát hành Core nền tảng & RBAC Seller (`P1-1`, `deal_hunter_service.ts`, `seller/deal-hunter/*`)*: Khi shop dùng khóa affiliate riêng (`SELLER_CUSTOM`), nền tảng không nhận hoa hồng nên PHẢI khóa cứng `buyer_cashback_core = 0` & `seller_commission_core = 0` ở cả `resolve` lẫn quyết toán `conversions` (`409 SELLER_CUSTOM_CASHBACK_FORBIDDEN`), ghim `buyer_cashback_core`/`seller_commission_core`/`buyer_member_id`/`context_seller_id` trong `db.batch()`, chỉ mở endpoint Seller cho `['OWNER', 'MARKETING']` (`403 INSUFFICIENT_SELLER_ROLE`, chặn `MANAGE_STOCK` & `VIEW_ORDERS`), và cấm `USER_API_KEY` (`wcg_ai_usr_*`) chạm `SELLER_CUSTOM`/`custom_credentials`.
   3. *Ghi danh ngay tệp UI mới vào `IN_SCOPE_UI_FILES`, thứ tự `admin_override` & `/san-gia` canonical VI (`P1-2`, `P2-2`)*: Mọi tệp UI mới (`DealHunterPageView`, `DealHunterWorkspace`, `SellerDealHunterManager`, `AdminDealHunterModule`) PHẢI đưa ngay vào `IN_SCOPE_UI_FILES` (`84/84`) của `scripts/check-hardcoded-i18n.cjs`; UI Seller PHẢI đọc `cfg.admin_override` trước `admin_locked_mechanisms` để cơ chế tự tắt `core_cashback` của `SELLER_CUSTOM` không bị hiển thị nhầm thành khóa Admin khi chuyển về `PLATFORM_POOL`; mọi route gốc tiếng Việt mới (`/san-gia`) phải thêm vào `CANONICAL_VI_ONLY_PATHS` và liên kết gói nội sàn phải dùng `?pkg=`.
-
-### ISSUE-414: Đảo Nhãn Theme & Bọc `shrink-0` Cắt Pill Ở `UserProfileModal`, Toán Tử `||` Nuốt `active_cnt = 0` RAG, Nuốt Lỗi `git log` Ở Ratchet & Phối Hợp Tiến Trình Song Song `dealHunter / 0084` (`4b6c075 → 07713b0`, Mục 578) (11/12/2026)
-- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
-  1. *Đảo ngược nhãn `isDarkMode` & bẫy bọc `<div className="shrink-0">` quanh `<LanguageSelector variant="pill" />` (`UserProfileModal.tsx`, `UniversalMallView.tsx`, `src/locales/*.json`)*: Nhãn `isDarkMode ? 'Chế Độ Sáng' : 'Chế Độ Tối'` + nút `'Chuyển Tối' / 'Chuyển Sáng'` bị đảo ngược cả 2 chiều; nút chuyển theme Topbar PHẢI dùng nhãn hành động rõ nghĩa (`"Chuyển sang chế độ Sáng / Tối"` / `"Switch to Light / Dark Mode"`), đồng thời **TUYỆT ĐỐI KHÔNG** bọc `<LanguageSelector variant="pill" />` trong `<div className="shrink-0">` thiếu `max-w-full min-w-0` (làm vô hiệu `flex-wrap` và cắt pill ngôn ngữ trên `1366×768` & `375×812`).
-  2. *Toán tử `||` cho `SUM()` D1 & nuốt lỗi `git log` (`ai_knowledge_service.ts`, `update-tsc-baseline.mjs`)*: Luôn dùng `hasStats ? Number(statsRes.active_cnt ?? 0)` thay `||` để `0` và `NULL` bảng rỗng không rơi sang `chunks.length`; `listCommitsInRange()` PHẢI trả `{ ok, commits, error }` (làm phẳng newline, `sanitizeLogText`, fallback chuỗi rỗng), phát `console.warn` + `COMMITS_IN_RANGE=ERROR` và bỏ qua gọi thừa nếu `git rev-parse HEAD` đã lỗi.
-  3. *Phối hợp thay đổi song song trong cùng repo (`dealHunter / 0084`)*: Khi phát hiện tiến trình khác đang ghi dở tệp chưa commit trong working directory, PHẢI dừng trước bước `build`/`deploy:all` để tránh deploy code dở dang hoặc va chạm `git`, chờ phiên song song hoàn tất, kiểm chứng chéo toàn bộ suite + D1 `0084` + `tsc` rồi mới chạy 1 đợt 10-gate Clean-Worktree gộp.
 
 ---
 

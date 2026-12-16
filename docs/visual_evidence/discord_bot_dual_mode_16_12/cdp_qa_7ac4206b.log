@@ -1,0 +1,116 @@
+{
+  "sha": "7ac4206b",
+  "checkedAtUtc": "2026-12-16T06:30:41.648Z",
+  "checks": [
+    {
+      "id": "live_desktop_vi",
+      "overflowPx": 0,
+      "brokenImgs": 0,
+      "garbled": 0,
+      "title": "Pine Universal Mall - Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng",
+      "textLen": 3463,
+      "ok": true
+    },
+    {
+      "id": "live_mobile_en",
+      "overflowPx": 0,
+      "brokenImgs": 0,
+      "garbled": 0,
+      "title": "Pine Universal Mall - Official Multi-Industry E-Commerce Marketplace",
+      "textLen": 2739,
+      "ok": true
+    },
+    {
+      "id": "seller_discord_desktop_vi",
+      "overflowPx": 0,
+      "brokenImgs": 0,
+      "garbled": 0,
+      "title": "Kênh Người Bán & Quản Lý Gian Hàng | Pine Seller Center",
+      "textLen": 3491,
+      "generatedLinkOk": true,
+      "ok": true
+    },
+    {
+      "id": "seller_discord_f5_persist",
+      "ok": true
+    },
+    {
+      "id": "seller_discord_desktop_en",
+      "overflowPx": 0,
+      "brokenImgs": 0,
+      "garbled": 0,
+      "title": "Seller Portal & Store Operations | Pine Seller Center",
+      "textLen": 3195,
+      "ok": true
+    },
+    {
+      "id": "seller_discord_mobile_vi",
+      "overflowPx": 0,
+      "brokenImgs": 0,
+      "garbled": 0,
+      "title": "Kênh Người Bán & Quản Lý Gian Hàng | Pine Seller Center",
+      "textLen": 2801,
+      "ok": true
+    },
+    {
+      "id": "admin_discord_desktop_vi",
+      "overflowPx": 0,
+      "brokenImgs": 0,
+      "garbled": 0,
+      "title": "Quản Trị Bot Telegram Gian Hàng - Trang Quản Trị Admin | Pine Admin",
+      "textLen": 2100,
+      "proTogglePersisted": true,
+      "ok": true
+    },
+    {
+      "id": "admin_discord_desktop_en",
+      "overflowPx": 0,
+      "brokenImgs": 0,
+      "garbled": 0,
+      "title": "Seller Telegram Bots Governance - Admin Console | Pine Admin",
+      "textLen": 1969,
+      "proCheckedAfterNav": true,
+      "ok": true
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "live_shop_desktop_vi.webp",
+      "bytes": 79770,
+      "kb": 77.9
+    },
+    {
+      "name": "live_shop_mobile_en.webp",
+      "bytes": 40274,
+      "kb": 39.3
+    },
+    {
+      "name": "seller_discord_desktop_vi.webp",
+      "bytes": 74512,
+      "kb": 72.8
+    },
+    {
+      "name": "seller_discord_desktop_en.webp",
+      "bytes": 73424,
+      "kb": 71.7
+    },
+    {
+      "name": "seller_discord_mobile_vi.webp",
+      "bytes": 34986,
+      "kb": 34.2
+    },
+    {
+      "name": "admin_discord_desktop_vi.webp",
+      "bytes": 78010,
+      "kb": 76.2
+    },
+    {
+      "name": "admin_discord_desktop_en.webp",
+      "bytes": 74010,
+      "kb": 72.3
+    }
+  ],
+  "consoleErrors": 0,
+  "failedRequests": 0,
+  "allPassed": true
+}

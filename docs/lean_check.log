@@ -16,32 +16,34 @@
    ✅ [Check 5 PASS] Không có tệp dữ liệu tĩnh nặng trái phép trong src/data/.
 
 🔍 [STAGE: POST-BUILD] Đang quét đầu ra Vite & Cloudflare Edge Worker bundle...
-   ✅ [Check 6.1 PASS] Chunk AdminApp (236.26 KB | AdminApp-DkCRsvrn.js | 241926 B | margin=363.74 KiB / 372474 B) duy trì mức tối ưu (< 600 KB).
+   ✅ [Check 6.1 PASS] Chunk AdminApp (236.26 KB | AdminApp-CQUQy9K4.js | 241926 B | margin=363.74 KiB / 372474 B) duy trì mức tối ưu (< 600 KB).
    ✅ [Check 6.2 PASS] Tất cả các component chunks khác đều nằm trong ngân sách (< 650 KB).
    📦 [Check 6.3 INFO] Core & Locale Chunk Inventory (name | bytes | KiB | sha256):
-      - index: index-Ck502qqN.js | 185373 B | 181.03 KiB | sha256=16d7e6cd4d4f55728a929c335a57b3e215bfee69b4d805dccb424336fd367be5
-      - AdminApp: AdminApp-DkCRsvrn.js | 241926 B | 236.26 KiB | sha256=aacae5eccaf1e66d7ab665af88dcb2a0f2cede9bba9402aada2ebfde813a64b2
+      - index: index-Df3fTOPe.js | 185373 B | 181.03 KiB | sha256=615626a4112d30d10e7b0d2d3671be309d10af8d550748bd3e33862085d33685
+      - AdminApp: AdminApp-CQUQy9K4.js | 241926 B | 236.26 KiB | sha256=68cdc47be5dd201a76df8f9091431bd13b11e17400db7792de32d0d034db9b43
       - locale-vi: locale-vi-DLjWCDEt.js | 385073 B | 376.05 KiB | sha256=3de09ceba9c692c26f8bca6cb9dcf8cc32bae1bbccf8d3392110a6b5e0095f24
       - locale-en: locale-en-zI_xLx5U.js | 322615 B | 315.05 KiB | sha256=8f44b9050f136a9d5ab596c4aea13bdb472b708fdea38bed0375db09b2b261a3
       - zh: zh-Ccqtw2Yb.js | 318963 B | 311.49 KiB | sha256=d57dbb9ce77e9859c3b1725722902c41e6b15d2ebb8419da90cd43ce03e2fa30
       - lo: lo-iDHdld9g.js | 636178 B | 621.27 KiB | sha256=7d5fdbab9a4bf149ca4f6a81ddc531a71b5007e3057fa7846f0cc9d573f58ea1
       - th: th-DCZmrbbW.js | 664055 B | 648.49 KiB | sha256=8393786a30a539059a625a3599209753b9cb43cdaceb53c96ff0354972530c83
       - ru: ru-CEyF82_x.js | 548165 B | 535.32 KiB | sha256=19d509c906baa19fd25de6bb88bfa6e221f320cc429b56866d3136c8b06cfc39
-   ⚡ Edge Worker Bundle (dist/_worker.js): 6.99 MiB (7329697 B | delta=-1459.03 KB)
-   ✅ [Check 7 PASS] Edge Worker Bundle (6.99 MiB) đạt chuẩn tinh gọn tối ưu (cảnh báo > 8.20 MiB, trần 10.00 MB).
-   📦 Tổng dung lượng thư mục phân phối dist/: 77.69 MB
-   ✅ [Check 8 PASS] Thư mục dist/ (77.69 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
-CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-DkCRsvrn.js","adminAppBytes":241926,"adminAppKiB":236.26,"adminAppMarginBytes":372474,"adminAppMarginKiB":363.74,"adminAppSha256":"aacae5eccaf1e66d7ab665af88dcb2a0f2cede9bba9402aada2ebfde813a64b2","workerBytes":7329697,"workerMiB":6.99,"workerSha256":"f8265151ba4f6328785b801ed26b528fa7cd4c3e3d57a78cc2189a3eac00a597","distFileCount":2646,"distBytes":81464975,"distMiB":77.69,"trackedChunks":{"index":{"name":"index-Ck502qqN.js","bytes":185373,"kib":181.03,"sha256":"16d7e6cd4d4f55728a929c335a57b3e215bfee69b4d805dccb424336fd367be5"},"AdminApp":{"name":"AdminApp-DkCRsvrn.js","bytes":241926,"kib":236.26,"sha256":"aacae5eccaf1e66d7ab665af88dcb2a0f2cede9bba9402aada2ebfde813a64b2"},"locale-vi":{"name":"locale-vi-DLjWCDEt.js","bytes":385073,"kib":376.05,"sha256":"3de09ceba9c692c26f8bca6cb9dcf8cc32bae1bbccf8d3392110a6b5e0095f24"},"locale-en":{"name":"locale-en-zI_xLx5U.js","bytes":322615,"kib":315.05,"sha256":"8f44b9050f136a9d5ab596c4aea13bdb472b708fdea38bed0375db09b2b261a3"},"zh":{"name":"zh-Ccqtw2Yb.js","bytes":318963,"kib":311.49,"sha256":"d57dbb9ce77e9859c3b1725722902c41e6b15d2ebb8419da90cd43ce03e2fa30"},"lo":{"name":"lo-iDHdld9g.js","bytes":636178,"kib":621.27,"sha256":"7d5fdbab9a4bf149ca4f6a81ddc531a71b5007e3057fa7846f0cc9d573f58ea1"},"th":{"name":"th-DCZmrbbW.js","bytes":664055,"kib":648.49,"sha256":"8393786a30a539059a625a3599209753b9cb43cdaceb53c96ff0354972530c83"},"ru":{"name":"ru-CEyF82_x.js","bytes":548165,"kib":535.32,"sha256":"19d509c906baa19fd25de6bb88bfa6e221f320cc429b56866d3136c8b06cfc39"}}}
+   ⚡ Edge Worker Bundle (dist/_worker.js): 7.08 MiB (7419194 B | delta=+87.40 KB)
+   📦 Tổng dung lượng thư mục phân phối dist/: 77.91 MB
+   ✅ [Check 8 PASS] Thư mục dist/ (77.91 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-CQUQy9K4.js","adminAppBytes":241926,"adminAppKiB":236.26,"adminAppMarginBytes":372474,"adminAppMarginKiB":363.74,"adminAppSha256":"68cdc47be5dd201a76df8f9091431bd13b11e17400db7792de32d0d034db9b43","workerBytes":7419194,"workerMiB":7.08,"workerSha256":"16270bd227314ad96fd6062c52c72797d5a0fe1af35580636d0b1ce4627abc5c","distFileCount":2648,"distBytes":81698472,"distMiB":77.91,"trackedChunks":{"index":{"name":"index-Df3fTOPe.js","bytes":185373,"kib":181.03,"sha256":"615626a4112d30d10e7b0d2d3671be309d10af8d550748bd3e33862085d33685"},"AdminApp":{"name":"AdminApp-CQUQy9K4.js","bytes":241926,"kib":236.26,"sha256":"68cdc47be5dd201a76df8f9091431bd13b11e17400db7792de32d0d034db9b43"},"locale-vi":{"name":"locale-vi-DLjWCDEt.js","bytes":385073,"kib":376.05,"sha256":"3de09ceba9c692c26f8bca6cb9dcf8cc32bae1bbccf8d3392110a6b5e0095f24"},"locale-en":{"name":"locale-en-zI_xLx5U.js","bytes":322615,"kib":315.05,"sha256":"8f44b9050f136a9d5ab596c4aea13bdb472b708fdea38bed0375db09b2b261a3"},"zh":{"name":"zh-Ccqtw2Yb.js","bytes":318963,"kib":311.49,"sha256":"d57dbb9ce77e9859c3b1725722902c41e6b15d2ebb8419da90cd43ce03e2fa30"},"lo":{"name":"lo-iDHdld9g.js","bytes":636178,"kib":621.27,"sha256":"7d5fdbab9a4bf149ca4f6a81ddc531a71b5007e3057fa7846f0cc9d573f58ea1"},"th":{"name":"th-DCZmrbbW.js","bytes":664055,"kib":648.49,"sha256":"8393786a30a539059a625a3599209753b9cb43cdaceb53c96ff0354972530c83"},"ru":{"name":"ru-CEyF82_x.js","bytes":548165,"kib":535.32,"sha256":"19d509c906baa19fd25de6bb88bfa6e221f320cc429b56866d3136c8b06cfc39"}}}
 
 --------------------------------------------------------------------------------
 📊 BÁO CÁO KẾT QUẢ KIỂM TRA LEAN GUARD:
    - Bài kiểm tra đạt (PASS): 9
-   - Cảnh báo (WARNINGS):   0
+   - Cảnh báo (WARNINGS):   1
    - Vi phạm chặn (FAILURES): 0
+
+⚠️  DANH SÁCH CẢNH BÁO:
+   [Check 7.1 WARN] dist/_worker.js tăng đột biến +87.40 KB (> +35.00 KB) so với bản xác minh trước (6.99 MiB).
 
 🎉 [LEAN GUARD PASSED] Toàn bộ ngân sách kích thước hệ thống đạt chuẩn 100%!
 ================================================================================
 
 ---
-VERIFIED_SHA=8d4a77be DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-16T04:19:40.781Z FINISHED_AT=2026-12-16T04:19:41.383Z
+VERIFIED_SHA=7ac4206b DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-16T06:17:13.175Z FINISHED_AT=2026-12-16T06:17:13.796Z
 LEAN_EXIT=0
