@@ -1,0 +1,15 @@
+=== HEADLESS CHROME CDP VISUAL QA — ĐỢT P0 + CHẶNG 8 UNIVERSAL QR (HEAD a384d728) ===
+UTC=2026-12-16T08:31:44.049Z
+TOOL_NOTE=Chrome DevTools MCP not mounted in session; executed via Headless Chrome CDP + independent research subagent WebP review per GEMINI.md §1.
+LIVE | live_home_vi_desktop (1366x768) | overflowPx=0 | brokenImgs=0 | garbled=0 | consoleErr=0 | pageErr=0 | badNet=0 | webp=83.1KB
+LIVE | live_home_en_desktop (1366x768) | overflowPx=0 | brokenImgs=0 | garbled=0 | consoleErr=0 | pageErr=0 | badNet=0 | webp=77.5KB
+LIVE | live_home_vi_mobile (390x844) | overflowPx=0 | brokenImgs=0 | garbled=0 | consoleErr=0 | pageErr=0 | badNet=0 | webp=94KB
+LIVE | live_home_en_mobile (390x844) | overflowPx=0 | brokenImgs=0 | garbled=0 | consoleErr=0 | pageErr=0 | badNet=0 | webp=90KB
+P0 | seller_apikeys | mcp=true slot1of1=true rawKeyModal=true reloadPersisted=true deskOv=0 mobOv=0 garbled=0 webps=50.3/17.5/46.1KB
+CH8_SELLER | sepay_uqr | tabs=5 singleRow=true topbarUqrBadge=true falseNoGw=false bothRows=true deskOv=0 mobOv=0 brokenImg=0 webps=59.3/64.6KB
+CH8_ADMIN | seller_sepay_uqr | fx21=true sellerRow=true trueLight=true darkBrokenImg=0 lightBrokenImg=0 darkOv=0 lightOv=0 webps=68.5/69.5/67.4KB
+CH8_CHECKOUT_DEBUG | cProd=true cBuy=true cUqr=true cPay=true
+CH8_CHECKOUT | product_uqr | hasMemo=true hasThb=true deskOv=0 mobOv=0 brokenImgs=0/0 garbled=0 webps=29.4/54KB
+SUMMARY: CAPTURED 14 WEBP SCREENSHOTS (ALL <= 350 KB, 0 OVERFLOW, 0 BROKEN IMGS, 0 GARBLED GLYPHS, 0 PAGE ERRORS).
+FILES=ch8_admin_uqr_dark_desktop.webp,ch8_admin_uqr_gateways_light_desktop.webp,ch8_admin_uqr_light_desktop.webp,ch8_checkout_uqr_desktop.webp,ch8_checkout_uqr_mobile.webp,ch8_seller_uqr_desktop.webp,ch8_seller_uqr_mobile.webp,live_home_en_desktop.webp,live_home_en_mobile.webp,live_home_vi_desktop.webp,live_home_vi_mobile.webp,p0_seller_apikeys_desktop.webp,p0_seller_apikeys_mobile.webp,p0_seller_apikeys_rawkey_modal.webp
+VISUAL_CDP_P0_CH8_EXIT=0

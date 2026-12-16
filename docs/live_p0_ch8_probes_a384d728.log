@@ -1,0 +1,12 @@
+=== LIVE P0 + CH8 UNIVERSAL QR READ-ONLY PROBES (HEAD a384d728) ===
+UTC=2026-12-16T08:28:47.336Z
+PASS | shop_health | HTTP=200 | X-Build-Id=a384d728 | build=a384d728
+PASS | admin_health | HTTP=200 | X-Build-Id=a384d728 | build=a384d728
+PASS | uqr_webhook_ready_payos | HTTP=200 | X-Build-Id=a384d728 | status=ready
+PASS | uqr_webhook_ready_moota | HTTP=200 | X-Build-Id=a384d728 | status=ready
+PASS | uqr_seller_unauth_401 | HTTP=401 | X-Build-Id=a384d728
+PASS | uqr_admin_fx_unauth_401 | HTTP=401 | X-Build-Id=a384d728
+PASS | uqr_admin_gw_unauth_401 | HTTP=401 | X-Build-Id=a384d728
+PASS | p0_seller_devices_unauth_401 | HTTP=401 | X-Build-Id=a384d728
+PASS | pine_game_store_untouched | HTTP=200 | X-Build-Id=a384d728 | slug=pine-game-store status=ACTIVE uqr_count=0
+SUMMARY: 9/9 LIVE PROBES PASSED

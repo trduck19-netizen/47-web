@@ -1,0 +1,92 @@
+DIRTY_PRE=0
+
+=== [deploy:all] Verify Full Every-File SHA-256 Dist Manifest ===
+DIST_DIR=dist
+DIST_MANIFEST_PATH=.verified-dist-manifest.json
+[deploy:all] PASS: Verified 2651/2651 files (81912034 B) SHA=a384d728 digest=1363703661217824fb4c5d243026544c6c02c4a8919533966539000779c939ec
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-B4tyYmrg.js","adminAppBytes":241926,"adminAppKiB":236.26,"adminAppSha256":"8ae17f6416e8bdef9bbf1b0ca8f3a84b448e32b8abee6b5c8bfc00495896d7dc","workerBytes":7517866,"workerMiB":7.17,"workerSha256":"a9982f495aaa2a7421b583e80e46bc28eb023d6c978c7e2e2581ae7e7c2c8be7","distFileCount":2651,"distBytes":81912034,"distMiB":78.12}
+
+=== [deploy:all] UTF-8 & Hygiene Release Log Guard (check:log-hygiene) ===
+
+> universal-commerce-platform@1.0.0 check:log-hygiene
+> node scripts/check-docs-logs-utf8.mjs --check-hygiene
+
+[UTF-8 Log Guard] Dir=docs
+[UTF-8 Log Guard] Scanned 315 monitored release log file(s) (hygiene=strict; hygieneChecked=15, baseMonitored=315, extraExplicit=0).
+MONITORED_TOTAL_CHECKED=315
+HYGIENE_STRICT_CHECKED=15
+SCANNED_AT_UTC=2026-12-16T08:27:22.674Z
+UTF8_LOG_GUARD_EXIT=0 (checked=315, failed=0)
+
+=== [deploy:all] Shared D1 Migration Verify & Apply ===
+
+> universal-commerce-platform@1.0.0 d1:migrate-verify:deploy
+> node scripts/verify-and-apply-d1-migrations.mjs --remote
+
+[D1-MIGRATE-VERIFY] Mode=REMOTE VerifyOnly=false UTC=2026-12-16T08:27:23.111Z
+PASS | members.trust_score=true members.trust_updated_at=true
+PASS | sellers.reputation_updated_at=true sellers.holiday_cols=true
+PASS | trust_score_logs=true platform_voucher_ledger=true seller_voucher_redemptions=true
+PASS | seller_momo_config=true seller_momo_transactions=true
+PASS | seller_vouchers.0065_cols=true
+PASS | scam_risk_dot2_prep_cols=true dot2_appeals=true has_0069=true has_0070=true has_0071=true
+PASS | seller_suspension_state=true has_0072=true has_0073=true has_0074=true expire_recompute_jobs=true has_0075=true peer_market_tables=6/6 peer_hold_idx=true has_0076=true core_pay_attempts=true shipping_wh_events=true serj_lease_cols=true has_0077=true sponsored_tables=6/6 has_0078=true sponsored_hardening_tables=3/3 sp_forfeit_col=true has_0079=true digital_tables=7/7 digital_flags=7/7 attempt_lease_owner=true so_bundle_cols=true has_0080=true seller_tg_tables=6/6 seller_tg_settings=2/2 has_0081=true seller_tg_wave2_tables=2/2 stc_rate_cols=true has_0082=true ai_0082_cols=true ai_trace_idx=true has_0083=true ai_kb_tbl=true ai_kb_idx=true ai_0083_cols=true ai_routing_idx=true has_0084=true deal_hunter_tables=6/6 deal_hunter_settings=12/11
+PASS | schema_migrations total=108 has_0063=true has_0064=true has_0065=true has_0066=true has_0069=true has_0070=true has_0071=true has_0072=true has_0073=true has_0074=true has_0075=true has_0076=true has_0077=true has_0078=true has_0079=true has_0080=true has_0081=true has_0082=true has_0083=true has_0084=true has_0085=true has_0086=true hot_idx_0086=28/28 has_0087=true hot_idx_0087=6/6 has_0088=true has_0088_state=true has_0089=true has_0089_state=true has_0090=true has_0090_state=true has_0091=true gw_0091_tables=6/6 gw_0091_idx=6/6 has_0091_state=true has_0092=true sas_0092_tbl=true sas_0092_idx=3/3 has_0092_state=true has_0093=true has_0093_state=true has_0094=true has_0094_state=true has_0095=true bounty_0095_tbl=2/2 bounty_0095_idx=3/3 has_0095_state=true has_0096=true ch3_0096_tbl=2/2 ch3_0096_idx=5/5 has_0096_state=true has_0097=true has_0097_state=true has_0098=true mcp_0098_tbl=2/2 mcp_0098_idx=3/3 has_0098_state=true has_0099=true r2_0099_tbl=2/2 r2_0099_idx=4/4 has_0099_state=true has_0100=true ip_0100_tbl=true ch52_0100_idx=2 has_0100_state=true has_0101=true zrss_0101_tbl=true zrss_0101_idx=true has_0101_state=true has_0102=true aaa_0102_tbl=true aaa_0102_idx=2/2 has_0102_state=true has_0103=true ptg_0103_tbl=true ptg_0103_idx=2/2 has_0103_state=true has_0104=true ups_0104_tbl=true ups_0104_idx=2/2 has_0104_state=true has_0105=true ssi_0105_tbl=true ssi_0105_idx=3/3 has_0105_state=true has_0106=true dc_0106_tbl=5/5 dc_0106_idx=5/5 has_0106_state=true has_0107=true sak_0107_col=true sak_0107_tbl=true sak_0107_idx=2/2 has_0107_state=true has_0108=true uqr_0108_tbl=3/3 uqr_0108_idx=7/7 has_0108_state=true
+D1_MIGRATE_VERIFY_EXIT=0
+
+=== [deploy:all] Deploy universal-mall-shop (Client Storefront) ===
+
+ ⛅️ wrangler 4.163.0 (update available 4.173.1)
+───────────────────────────────────────────────
+Uploading... (2528/2648)
+Uploading... (2568/2648)
+Uploading... (2608/2648)
+Uploading... (2648/2648)
+✨ Success! Uploaded 120 files (2528 already uploaded) (4.05 sec)
+
+✨ Uploading _headers
+✨ Compiled Worker successfully
+✨ Uploading Worker bundle
+✨ Uploading _routes.json
+🌎 Deploying...
+✨ Deployment complete! Take a peek over at https://33f0bce0.universal-mall-shop.pages.dev
+▲ [WARNING] The package "node:crypto" wasn't found on the file system but is built into node.
+
+  Your Worker may throw errors at runtime unless you enable the "nodejs_compat" compatibility flag. Refer to https://developers.cloudflare.com/workers/runtime-apis/nodejs/ for more details. Imported from:
+   - _worker.js
+
+
+
+=== [deploy:all] Deploy admin-universal-mall (Admin Console) ===
+
+ ⛅️ wrangler 4.163.0 (update available 4.173.1)
+───────────────────────────────────────────────
+Uploading... (2528/2648)
+Uploading... (2568/2648)
+Uploading... (2608/2648)
+Uploading... (2648/2648)
+✨ Success! Uploaded 120 files (2528 already uploaded) (3.93 sec)
+
+✨ Uploading _headers
+✨ Compiled Worker successfully
+✨ Uploading Worker bundle
+✨ Uploading _routes.json
+🌎 Deploying...
+✨ Deployment complete! Take a peek over at https://f473c695.admin-universal-mall.pages.dev
+▲ [WARNING] The package "node:crypto" wasn't found on the file system but is built into node.
+
+  Your Worker may throw errors at runtime unless you enable the "nodejs_compat" compatibility flag. Refer to https://developers.cloudflare.com/workers/runtime-apis/nodejs/ for more details. Imported from:
+   - _worker.js
+
+
+
+=== DEPLOY_ALL_MACHINE_SUMMARY ===
+DIRTY_PRE=0
+DIST_MANIFEST_VERIFIED=true
+DIST_MANIFEST_DIGEST=1363703661217824fb4c5d243026544c6c02c4a8919533966539000779c939ec
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-B4tyYmrg.js","adminAppBytes":241926,"adminAppKiB":236.26,"adminAppSha256":"8ae17f6416e8bdef9bbf1b0ca8f3a84b448e32b8abee6b5c8bfc00495896d7dc","workerBytes":7517866,"workerMiB":7.17,"workerSha256":"a9982f495aaa2a7421b583e80e46bc28eb023d6c978c7e2e2581ae7e7c2c8be7","distFileCount":2651,"distBytes":81912034,"distMiB":78.12}
+DIRTY_WARNINGS=0
+DEPLOY_SHOP_UPLOADED=120
+DEPLOY_ADMIN_UPLOADED=120
+DIRTY_POST=0
+DEPLOY_ALL_EXIT=0
