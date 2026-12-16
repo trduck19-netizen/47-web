@@ -275,7 +275,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         message: 'Đã lưu cổng thanh toán Universal QR thành công.',
-        gateway: saved ? serializeSellerQrGatewayPublic(saved, origin) : null,
+        gateway: saved ? serializeSellerQrGatewayPublic(saved, new URL(request.url).origin) : null,
       }),
       { status: 201, headers: CORS_HEADERS }
     );
