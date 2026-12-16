@@ -399,6 +399,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     const brandName = shopBrand?.name || 'Pine Universal Mall';
     const textToCopy = t('sfModulesExt.aiGuideClipboardPrompt', {
       brand: brandName,
+      origin,
       llmsUrl,
       featuresUrl,
     });

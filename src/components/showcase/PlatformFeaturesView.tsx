@@ -98,10 +98,11 @@ export const PlatformFeaturesView: React.FC<PlatformFeaturesViewProps> = ({
     () =>
       t('sfModulesExt.aiGuideClipboardPrompt', {
         brand: brandName,
+        origin,
         llmsUrl,
         featuresUrl,
       }),
-    [t, brandName, llmsUrl, featuresUrl]
+    [t, brandName, origin, llmsUrl, featuresUrl]
   );
 
   const mcpSnippetJson = useMemo(() => {
@@ -275,7 +276,7 @@ export const PlatformFeaturesView: React.FC<PlatformFeaturesViewProps> = ({
               </div>
             </div>
 
-            <pre className="text-[11px] sm:text-xs font-mono text-blue-100/95 bg-slate-950/70 border border-white/10 rounded-lg p-3 whitespace-pre-wrap break-words leading-relaxed">
+            <pre className="max-h-56 overflow-y-auto text-[11px] sm:text-xs font-mono text-blue-100/95 bg-slate-950/70 border border-white/10 rounded-lg p-3 whitespace-pre-wrap [overflow-wrap:anywhere] leading-relaxed">
               {aiPromptText}
             </pre>
 

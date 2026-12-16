@@ -201,6 +201,54 @@ async function run() {
       }
     });
 
+    await step('8. Self-contained 6-language AI playbook prompt (works offline without URL fetch) & explicit AI-bot robots.txt', () => {
+      const robotsTxt = fs.readFileSync(path.resolve('public/robots.txt'), 'utf8');
+      for (const requiredLine of [
+        'Allow: /llms.txt',
+        'Allow: /.well-known/ucp',
+        'Allow: /features',
+        'Allow: /vi/tinh-nang-san',
+        'User-agent: Google-Extended',
+        'User-agent: GPTBot',
+        'User-agent: ChatGPT-User',
+        'User-agent: OAI-SearchBot',
+        'User-agent: ClaudeBot',
+        'User-agent: PerplexityBot',
+        'Disallow: /admin',
+        'Disallow: /api/',
+      ]) {
+        assert.ok(robotsTxt.includes(requiredLine), `public/robots.txt missing "${requiredLine}"`);
+      }
+
+      const mallSrc = fs.readFileSync(path.resolve('src/components/mall/UniversalMallView.tsx'), 'utf8');
+      const pfSrc = fs.readFileSync(path.resolve('src/components/showcase/PlatformFeaturesView.tsx'), 'utf8');
+      assert.ok(mallSrc.includes('origin,') && pfSrc.includes('origin,'), 'Both copy handlers must pass origin placeholder');
+      assert.ok(pfSrc.includes('max-h-56 overflow-y-auto') && pfSrc.includes('[overflow-wrap:anywhere]'), 'PlatformFeaturesView prompt box must scroll cleanly and avoid mid-word break-all');
+
+      for (const loc of ['vi', 'en', 'zh', 'th', 'lo', 'ru']) {
+        const sf = JSON.parse(fs.readFileSync(path.resolve(`src/locales/packs/storefront-${loc}.json`), 'utf8'));
+        const prompt: string = sf.sfModulesExt.aiGuideClipboardPrompt || '';
+        assert.ok(prompt.length >= 700, `storefront-${loc} aiGuideClipboardPrompt must be self-contained (>=700 chars), got ${prompt.length}`);
+        for (const token of [
+          '{brand}',
+          '{origin}',
+          '{llmsUrl}',
+          '{featuresUrl}',
+          '{origin}/api/mcp/buyer',
+          '{origin}/api/mcp/seller',
+          'X-User-AI-Key',
+          'X-Store-Key',
+          'X-Device-Id',
+          'wcg_ai_usr_CHANGE_ME',
+          'wcg_sk_CHANGE_ME',
+          '{origin}/.well-known/ucp',
+        ]) {
+          assert.ok(prompt.includes(token), `storefront-${loc} aiGuideClipboardPrompt missing "${token}"`);
+        }
+        assert.equal(/wcg_[a-z]+_[0-9a-f]{32}/.test(prompt), false, `storefront-${loc} prompt must never contain real API keys`);
+      }
+    });
+
     console.log(`\nALL ${passed} SUITE #111 (BLANK POLICIES, MY STORE NAV, AI COPY BOX & PLATFORM FEATURES) TESTS PASSED.`);
   } finally {
     raw.close();

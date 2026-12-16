@@ -1205,7 +1205,7 @@
     "heroAiGuideDesc": "复制链接与指令，让 AI 了解平台全部功能并一步步指导连接",
     "heroAiCopyBtn": "复制",
     "heroAiCopyBtnTitle": "一键复制 AI 指南链接与指令",
-    "aiGuideClipboardPrompt": "请阅读 {llmsUrl} 和 {featuresUrl} 以了解 {brand} 的全部功能（买家、卖家、全球直连二维码支付、Telegram/Discord 机器人及 MCP/API）。然后为我总结核心功能，并一步步指导我将你（我的 AI）通过 MCP 安全连接到我的账户或店铺，协助管理日常运营。",
+    "aiGuideClipboardPrompt": "请阅读 {brand} 的官方文档（{llmsUrl} 与 {featuresUrl}）。\n重要提示（给 AI 助手）：如果你无法直接抓取外部网页链接，请立即使用下方附带的官方平台摘要作答，不要因无法访问链接而中断。\n\n=== 官方平台摘要：{brand} ({origin}) ===\n• 平台概览：多行业数字商品交易平台（10 大数字类目：软件密钥、AI 工具、Agent 资源、源码模板、办公模板、设计与素材、课程、礼品卡/代金券、门票/VIP、其他数字服务），支持 AES-256-GCM 加密 AUTO_VAULT 0 秒自动发卡与 6 种语言（en, vi, zh, th, lo, ru）。\n• 买家功能：按支付国家/地区旗帜筛选（VN, TH, SG, KH, BR, IN, EU, CH, Global）；非托管直连支付（Universal QR 8 种国际二维码标准 + SePay VietQR、MoMo、Crypto/x402、Alipay）；多店购物车；平台+店铺双层优惠券；优惠猎手；悬赏求购；在线聊天与 24 小时 SLA 售后维权。\n• 卖家功能（0 元开店）：17 模块卖家中心（{origin}/zh/seller）；直连收款 0% 平台手续费；自定义店铺装修与默认留白政策；跨店直连分销（Affiliate）；7×24 小时 Telegram 与 Discord 售货机器人（双模式：公共市场 + 自有品牌 BYO Bot）。\n• 连接 AI 自动管理账户与店铺（MCP JSON-RPC 2.0 + REST API，分级权限密钥，默认 1 台设备上限可在 1..50 间调整，通过 X-Device-Id 识别）：\n  1) 买家 MCP：POST {origin}/api/mcp/buyer | 请求头：X-User-AI-Key: wcg_ai_usr_CHANGE_ME 与 X-Device-Id: my-personal-ai-01（获取路径：登录 -> 个人账户 -> AI 密钥与 MCP）。\n  2) 卖家 MCP：POST {origin}/api/mcp/seller | 请求头：X-Store-Key: wcg_sk_CHANGE_ME 与 X-Device-Id: my-seller-workstation-01（获取路径：卖家中心 -> 店铺 API 密钥，内置一键复制 MCP JSON）。\n  3) 机器可读入口：{llmsUrl}、{origin}/.well-known/ucp 及单店专属 MCP {origin}/api/mcp/shop/{slug}。\n\n请你现在：\n1. 为我简明清晰地总结 {brand} 的核心功能。\n2. 询问我是作为买家、卖家还是两者兼有。\n3. 一步步指导我安全创建分级权限 API 密钥，并将你（我的 AI）连接到账户或店铺以实现自动化管理。",
     "pfSeoTitle": "平台全功能介绍与 AI 连接指南 | Pine Universal Mall",
     "pfBreadcrumb": "平台功能与 AI 指南",
     "pfBackHomeBtn": "返回首页",
