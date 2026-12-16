@@ -10183,7 +10183,7 @@ export async function checkAndExpireSellerOrdersD1(
       ? 'so.sepay_transaction_id IS NOT NULL'
       : '0=1';
   const directPendingSoExpr = hasPendingManualCol
-    ? `(COALESCE(so.pending_manual_code, 0) = 1 AND UPPER(COALESCE(so.payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY') AND ${directTxExprSo})`
+    ? `(COALESCE(so.pending_manual_code, 0) = 1 AND UPPER(COALESCE(so.payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY', 'DIRECT_UNIVERSAL_QR') AND ${directTxExprSo})`
     : '0=1';
   const directPendingBareExpr = directPendingSoExpr.replace(/\bso\./g, '');
   const fulfillmentColsSql = hasFulfillmentModeCol

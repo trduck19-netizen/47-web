@@ -429,6 +429,42 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     const requestedAff = requestedProductId ? affiliateListingGateways[requestedProductId] : null;
+    const effectivePayeeSellerId = requestedAff ? requestedAff.payee_seller_id : seller.id;
+    let universalQrGateways: Array<Record<string, any>> = [];
+    const sellerEligibleForQr =
+      (String(seller.status || '').toUpperCase() === 'ACTIVE' || String(seller.status || '').toUpperCase() === 'TRIAL') &&
+      Number(seller.fraud_banned || 0) === 0;
+    if (sellerEligibleForQr) {
+      try {
+        const uqrRows = await env.DB.prepare(`
+          SELECT id, seller_id, provider_code, preset_code, engine_type, display_label,
+                 settlement_currency, match_mode, public_account_json, priority_order
+          FROM seller_qr_gateways
+          WHERE seller_id = ? AND is_enabled = 1 AND admin_locked = 0
+          ORDER BY priority_order ASC, created_at ASC
+        `)
+          .bind(effectivePayeeSellerId)
+          .all<any>();
+        universalQrGateways = (uqrRows?.results || []).map((g: any) => {
+          let pubAcc: Record<string, any> = {};
+          try { pubAcc = JSON.parse(g.public_account_json || '{}'); } catch {}
+          const curr = String(g.settlement_currency || 'VND').toUpperCase();
+          const exp = ['VND', 'IDR', 'KRW', 'JPY', 'KHR'].includes(curr) ? 0 : 2;
+          return {
+            id: g.id,
+            provider_code: g.provider_code,
+            preset_code: g.preset_code || '',
+            engine_type: g.engine_type,
+            display_label: g.display_label,
+            settlement_currency: curr,
+            currency_exponent: exp,
+            match_mode: g.match_mode,
+            public_account: pubAcc,
+            priority_order: Number(g.priority_order || 100),
+          };
+        });
+      } catch {}
+    }
     const effectiveSepayAvailable = requestedAff ? requestedAff.seller_qr_available : qrEligibility.eligible;
     const effectiveMomoAvailable = requestedAff ? requestedAff.seller_momo_available : momoEligibility.eligible;
     const effectiveCryptoAvailable = requestedAff ? requestedAff.seller_crypto_available : cryptoEligibility.eligible;
@@ -497,12 +533,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           crypto_min_vnd: effectiveCryptoMinVnd,
           alipay_min_vnd: alipayMinVnd,
           fx_rates: fxRates,
+          universal_qr_gateways: universalQrGateways,
           available_gateways: {
             core: walletEnabled,
             sepay: effectiveSepayAvailable,
             momo: effectiveMomoAvailable,
             crypto: effectiveCryptoAvailable,
             alipay: effectiveAlipayAvailable,
+            universal_qr: universalQrGateways.length > 0,
           },
           affiliate_listing_gateways: affiliateListingGateways,
           created_at: seller.created_at,

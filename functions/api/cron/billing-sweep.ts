@@ -9,6 +9,7 @@ import { checkAndExpireOrdersD1, checkAndExpireSellerOrdersD1 } from '../../serv
 import { bumpCatalogEpoch } from '../../services/cache_service';
 import { sweepExpiredSellers } from '../../services/seller_lifecycle_service';
 import { auditApprovedPromoSubmissions } from '../../services/seller_promo_extension_service';
+import { sweepExpiredUniversalQrIntents } from '../../services/seller_universal_qr_service';
 
 async function getCronTableCols(db: D1Database, tableName: string): Promise<Set<string>> {
   try {
@@ -256,6 +257,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     promoRetentionAudit = { ok: false, error: String(err?.message || 'Promo retention audit failed') };
   }
 
+  // 10. Universal QR Payment Intents Expiry Sweep (Chặng 8.3)
+  let universalQrSweep: Record<string, any> = { ok: true, expired_intents: 0 };
+  try {
+    universalQrSweep = await sweepExpiredUniversalQrIntents(env.DB, 100);
+  } catch (err: any) {
+    universalQrSweep = { ok: false, expired_intents: 0, error: String(err?.message || 'Universal QR sweep failed') };
+  }
+
   const failedPhases: string[] = [];
   if (!billingPhase.ok) failedPhases.push('billing_sweep');
   if (!payCoreReaper.ok) failedPhases.push('pay_core_reaper');
@@ -266,6 +275,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   if (!unpaidOrderExpiry.ok) failedPhases.push('unpaid_order_expiry');
   if (!sellerLifecycleSweep.ok) failedPhases.push('seller_lifecycle_sweep');
   if (!promoRetentionAudit.ok) failedPhases.push('promo_retention_audit');
+  if (!universalQrSweep.ok) failedPhases.push('universal_qr_sweep');
   const allOk = failedPhases.length === 0;
 
   return new Response(
@@ -283,6 +293,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       unpaid_order_expiry: unpaidOrderExpiry,
       seller_lifecycle_sweep: sellerLifecycleSweep,
       promo_retention_audit: promoRetentionAudit,
+      universal_qr_sweep: universalQrSweep,
       timestamp: new Date().toISOString(),
     }),
     { status: allOk ? 200 : 500, headers: CORS_HEADERS }

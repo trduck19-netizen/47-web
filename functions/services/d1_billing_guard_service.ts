@@ -891,6 +891,7 @@ const RE_WEBHOOK_SEPAY_SELLER = /^\/api\/webhooks\/sepay\/seller\/[^/]+$/;
 const RE_WEBHOOK_MOMO_SELLER = /^\/api\/webhooks\/momo\/seller\/[^/]+$/;
 const RE_WEBHOOK_CRYPTO_SELLER = /^\/api\/webhooks\/crypto\/seller\/[^/]+$/;
 const RE_WEBHOOK_ALIPAY_SELLER = /^\/api\/webhooks\/alipay\/seller\/[^/]+$/;
+const RE_WEBHOOK_QR_SELLER = /^\/api\/webhooks\/qr\/[^/]+\/seller\/[^/]+$/;
 const RE_WEBHOOK_SHIPPING = /^\/api\/webhooks\/shipping\/[^/]+$/;
 const RE_WEBHOOK_AFFILIATE_POSTBACK = /^\/api\/webhooks\/affiliate-postback$/;
 const RE_WEBHOOK_DEAL_HUNTER = /^\/api\/webhooks\/deal-hunter\/[^/]+$/;
@@ -904,6 +905,7 @@ const KILL_SWITCH_EXEMPT_WEBHOOK_POST_ROUTES: RegExp[] = [
   RE_WEBHOOK_MOMO_SELLER,
   RE_WEBHOOK_CRYPTO_SELLER,
   RE_WEBHOOK_ALIPAY_SELLER,
+  RE_WEBHOOK_QR_SELLER,
   RE_WEBHOOK_SHIPPING,
   RE_WEBHOOK_AFFILIATE_POSTBACK,
   RE_WEBHOOK_DEAL_HUNTER,
@@ -965,6 +967,40 @@ export function isKillSwitchExemptWebhookRoute(
     }
     const ct = String(headers.get('content-type') || '').trim().toLowerCase();
     return ct.includes('application/x-www-form-urlencoded');
+  }
+  // Q2: Conditional Edge exemption for Universal QR webhooks (POST /api/webhooks/qr/:slug/seller/:sellerId)
+  // Requires known auth/signature header OR bounded JSON/form (<= 64 KB) for body-signed gateways (PayOS/VMQ/HitPay);
+  // unsigned/oversized junk is rejected at Edge with 503 and 0 D1 reads/writes.
+  if (RE_WEBHOOK_QR_SELLER.test(normalizedPath)) {
+    if (
+      hasNonEmptyRawHeader(headers, [
+        'signature',
+        'api-signature',
+        'x-webhook-signature',
+        'x-webhook-secret',
+        'x-webhook-key',
+        'x-payos-signature',
+        'x-openpix-signature',
+        'hitpay-signature',
+        'secure-token',
+        'x-casso-token',
+        'x-casso-signature',
+        'x-popbill-signature',
+        'x-vomsis-signature',
+        'x-ecpay-signature',
+        'x-jws-signature',
+        'x-tochka-signature',
+      ]) ||
+      hasNonEmptyAuthTokenHeader(headers, ['authorization'])
+    ) {
+      return true;
+    }
+    const ct = String(headers.get('content-type') || '').trim().toLowerCase();
+    const isStructuredBody =
+      ct === 'application/json' ||
+      ct.startsWith('application/json;') ||
+      ct.includes('application/x-www-form-urlencoded');
+    return isStructuredBody && hasDeclaredBoundedContentLength(headers);
   }
   if (RE_WEBHOOK_SHIPPING.test(normalizedPath)) {
     if (

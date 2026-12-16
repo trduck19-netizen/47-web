@@ -1,5 +1,9 @@
 import { checkAndExpireSellerOrdersD1 } from '../../../../services/d1_service';
-import { convertVndToMinorUnits, getFxRates } from '../../../../services/fx_rate_service';
+import { convertVndToMinorUnits, formatMinorUnits, getFxRates } from '../../../../services/fx_rate_service';
+import {
+  type SellerQrGatewayRow,
+  createOrReuseUniversalQrIntent,
+} from '../../../../services/seller_universal_qr_service';
 import {
   assertAffiliateOperational,
   generateVietQrPayload,
@@ -181,12 +185,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    if (gateway !== 'SEPAY_QR' && gateway !== 'MOMO' && gateway !== 'CRYPTO' && gateway !== 'ALIPAY') {
+    if (
+      gateway !== 'SEPAY_QR' &&
+      gateway !== 'MOMO' &&
+      gateway !== 'CRYPTO' &&
+      gateway !== 'ALIPAY' &&
+      gateway !== 'UNIVERSAL_QR'
+    ) {
       return new Response(
         JSON.stringify({
           success: false,
           code: 'UNSUPPORTED_GATEWAY',
-          error: `Cổng thanh toán "${rawGateway}" không được hỗ trợ (chỉ hỗ trợ SEPAY_QR, MOMO, CRYPTO, ALIPAY).`,
+          error: `Cổng thanh toán "${rawGateway}" không được hỗ trợ (chỉ hỗ trợ SEPAY_QR, MOMO, CRYPTO, ALIPAY, UNIVERSAL_QR).`,
           fallback_methods: walletEnabled ? ['CORE', 'QR_SEPAY'] : ['QR_SEPAY'],
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -376,6 +386,122 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       ? normalizeAlipaySettlementCurrency(alipayCfg.settlement_currency, alipayMode)
       : 'CNY';
     let alipayFxConv: ReturnType<typeof convertVndToMinorUnits> | null = null;
+
+    if (gateway === 'UNIVERSAL_QR') {
+      const requestedGwId = String(body.gateway_id || '').trim();
+      const requestedProvider = String(body.provider_code || '').toUpperCase().trim();
+      const sellerRow = await env.DB.prepare('SELECT id, status, fraud_banned FROM sellers WHERE id = ? AND deleted_at IS NULL LIMIT 1')
+        .bind(sellerId)
+        .first<{ id: string; status: string; fraud_banned?: number }>();
+      const sellerStatus = String(sellerRow?.status || '').toUpperCase();
+      if (!sellerRow || Number(sellerRow.fraud_banned || 0) === 1 || (sellerStatus !== 'ACTIVE' && sellerStatus !== 'TRIAL')) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'SELLER_NOT_ELIGIBLE',
+            error: 'Gian hàng hiện không đủ điều kiện nhận thanh toán qua Universal QR.',
+            fallback_methods: fallbackMethods,
+          }),
+          { status: 403, headers: CORS_HEADERS }
+        );
+      }
+
+      if (hasAffiliateChildren && !isDirectAffiliateMode && missingWholesaleTotal > resellerOwnerBalance) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'AFFILIATE_WHOLESALE_INSUFFICIENT',
+            error: 'Số dư Ví Core bảo chứng giá sỉ của gian hàng bán lại không đủ cho đơn liên shop.',
+            fallback_methods: fallbackMethods,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+
+      let qrGw: SellerQrGatewayRow | null = null;
+      if (requestedGwId) {
+        qrGw = await env.DB.prepare(
+          'SELECT * FROM seller_qr_gateways WHERE id = ? AND seller_id = ? AND is_enabled = 1 AND admin_locked = 0 LIMIT 1'
+        )
+          .bind(requestedGwId, sellerId)
+          .first<SellerQrGatewayRow>();
+      } else if (requestedProvider) {
+        qrGw = await env.DB.prepare(
+          'SELECT * FROM seller_qr_gateways WHERE seller_id = ? AND provider_code = ? AND is_enabled = 1 AND admin_locked = 0 ORDER BY priority_order ASC LIMIT 1'
+        )
+          .bind(sellerId, requestedProvider)
+          .first<SellerQrGatewayRow>();
+      } else {
+        qrGw = await env.DB.prepare(
+          'SELECT * FROM seller_qr_gateways WHERE seller_id = ? AND is_enabled = 1 AND admin_locked = 0 ORDER BY priority_order ASC LIMIT 1'
+        )
+          .bind(sellerId)
+          .first<SellerQrGatewayRow>();
+      }
+
+      if (!qrGw) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'UNIVERSAL_QR_GATEWAY_NOT_FOUND',
+            error: 'Không tìm thấy cổng Universal QR đang hoạt động của gian hàng.',
+            fallback_methods: fallbackMethods,
+          }),
+          { status: 404, headers: CORS_HEADERS }
+        );
+      }
+
+      const { intent, reused } = await createOrReuseUniversalQrIntent({
+        db: env.DB,
+        env,
+        parentOrderId: parentOrder.id,
+        payeeSellerId: sellerId,
+        orderIds: pendingChildren.map((c: any) => String(c.id)),
+        orderCode: String(parentOrder.parent_order_code || pendingChildren[0]?.order_code || parentOrder.id),
+        amountCore: totalAmountVnd,
+        gateway: qrGw,
+        origin: new URL(request.url).origin,
+        fetchImpl: (context as any).fetchImpl,
+      });
+
+      let pubAcc: Record<string, any> = {};
+      try { pubAcc = JSON.parse(qrGw.public_account_json || '{}'); } catch {}
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          reused,
+          gateway: 'UNIVERSAL_QR',
+          seller_id: sellerId,
+          parent_order_id: parentOrder.id,
+          intent_id: intent.id,
+          gateway_id: qrGw.id,
+          provider_code: intent.provider_code,
+          preset_code: intent.preset_code || '',
+          display_label: qrGw.display_label,
+          engine_type: intent.engine_type,
+          match_mode: intent.match_mode,
+          amount_core: intent.amount_core,
+          amount_vnd: intent.amount_core,
+          settlement_currency: intent.settlement_currency,
+          currency_exponent: intent.currency_exponent,
+          base_minor_amount: intent.base_minor_amount,
+          unique_suffix_minor: intent.unique_suffix_minor,
+          payable_minor_amount: intent.payable_minor_amount,
+          amount_formatted: formatMinorUnits(intent.payable_minor_amount, intent.currency_exponent),
+          fx_rate: intent.fx_vnd_per_unit_snapshot,
+          fx_spread_pct: intent.fx_spread_pct_snapshot,
+          payment_memo_code: intent.payment_memo_code,
+          qr_payload: intent.qr_payload,
+          qr_image_url: intent.qr_image_url,
+          checkout_url: intent.checkout_url,
+          public_account: pubAcc,
+          expires_at: intent.expires_at,
+          fallback_methods: fallbackMethods,
+        }),
+        { status: 200, headers: CORS_HEADERS }
+      );
+    }
 
     if (gateway === 'SEPAY_QR') {
       if (!qrElig.eligible || !sepayCfg) {

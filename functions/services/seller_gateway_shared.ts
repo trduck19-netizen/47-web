@@ -332,8 +332,8 @@ export interface DirectGatewaySettlementInput {
   db: D1Database;
   env: { MARKETPLACE_CODE_KEY?: string; RECEIPT_SIGNING_PRIVATE_KEY?: string; RECEIPT_SIGNING_KEY_ID?: string; [k: string]: any };
   sellerId: string;
-  paymentMethod: 'MOMO_DIRECT' | 'ZALOPAY_DIRECT' | 'VNPAY_DIRECT' | 'CRYPTO_DIRECT' | 'ALIPAY_DIRECT';
-  paymentChannel: 'DIRECT_MOMO' | 'DIRECT_ZALOPAY' | 'DIRECT_VNPAY' | 'DIRECT_CRYPTO' | 'DIRECT_ALIPAY';
+  paymentMethod: 'MOMO_DIRECT' | 'ZALOPAY_DIRECT' | 'VNPAY_DIRECT' | 'CRYPTO_DIRECT' | 'ALIPAY_DIRECT' | 'DIRECT_UNIVERSAL_QR';
+  paymentChannel: 'DIRECT_MOMO' | 'DIRECT_ZALOPAY' | 'DIRECT_VNPAY' | 'DIRECT_CRYPTO' | 'DIRECT_ALIPAY' | 'DIRECT_UNIVERSAL_QR';
   gatewayTransId: string;
   pendingOrders: any[];
   parentOrderId: string | null;

@@ -18,10 +18,12 @@ import {
   normalizeFxCurrency,
 } from './fx_rate_service';
 import {
+  type DirectGatewaySettlementOutcome,
   SellerGatewayConfigError,
   decryptGatewaySecret,
   encryptGatewaySecret,
   hashSecretSha256,
+  settleDirectGatewayOrders,
   timingSafeEqualStr,
 } from './seller_gateway_shared';
 import { isSafeExternalUrl } from './ssrf_service';
@@ -1610,4 +1612,141 @@ export function serializeSellerQrGatewayPublic(row: SellerQrGatewayRow, origin: 
     last_verified_at: row.last_verified_at || null,
     updated_at: row.updated_at,
   };
+}
+
+/**
+ * Atomically mark a PENDING/MANUAL_REVIEW intent as PAID, cancel sibling PENDING intents for the
+ * same (parent_order_id, seller_id), and settle all child orders via settleDirectGatewayOrders('DIRECT_UNIVERSAL_QR').
+ */
+export async function settleUniversalQrIntentAtomic(params: {
+  db: D1Database;
+  env: { MARKETPLACE_CODE_KEY?: string; [k: string]: any };
+  intent: SellerQrPaymentIntentRow;
+  paidMinorAmount: number;
+  gatewayTransId: string;
+  actorTag: string;
+  ctx?: { waitUntil?: (p: Promise<any>) => void } | null;
+}): Promise<{
+  settled: boolean;
+  alreadyPaid?: boolean;
+  outcome?: DirectGatewaySettlementOutcome;
+}> {
+  const { db, env, intent, paidMinorAmount, gatewayTransId, actorTag, ctx } = params;
+  if (intent.status === 'PAID') {
+    return { settled: false, alreadyPaid: true };
+  }
+
+  const nowIso = new Date().toISOString();
+  // CAS transition: only PENDING or MANUAL_REVIEW can become PAID
+  const casRes: any = await db
+    .prepare(`
+      UPDATE seller_qr_payment_intents
+      SET status = 'PAID',
+          paid_minor_amount = ?,
+          paid_at = ?,
+          updated_at = ?
+      WHERE id = ? AND status IN ('PENDING', 'MANUAL_REVIEW')
+    `)
+    .bind(Math.max(0, Math.round(paidMinorAmount)), nowIso, nowIso, intent.id)
+    .run();
+
+  if (!casRes?.meta?.changes) {
+    return { settled: false, alreadyPaid: true };
+  }
+
+  // Cancel all sibling PENDING intents for the same (parent_order_id, seller_id)
+  await db
+    .prepare(`
+      UPDATE seller_qr_payment_intents
+      SET status = 'CANCELLED', updated_at = ?
+      WHERE parent_order_id = ? AND seller_id = ? AND id <> ? AND status = 'PENDING'
+    `)
+    .bind(nowIso, intent.parent_order_id, intent.seller_id, intent.id)
+    .run()
+    .catch(() => {});
+
+  let orderIds: string[] = [];
+  try {
+    const parsed = JSON.parse(intent.order_ids_json || '[]');
+    if (Array.isArray(parsed)) orderIds = parsed.map((x) => String(x)).filter(Boolean);
+  } catch {}
+
+  const pendingOrdersRes = await db
+    .prepare(`
+      SELECT * FROM seller_orders
+      WHERE parent_order_id = ?
+        AND COALESCE(gateway_payee_seller_id, seller_id) = ?
+        AND status = 'PENDING_PAYMENT'
+        AND deleted_at IS NULL
+      ORDER BY created_at ASC
+    `)
+    .bind(intent.parent_order_id, intent.seller_id)
+    .all<any>();
+
+  const allPending = pendingOrdersRes?.results || [];
+  const targetOrders =
+    orderIds.length > 0 ? allPending.filter((o: any) => orderIds.includes(String(o.id))) : allPending;
+
+  if (targetOrders.length === 0) {
+    return { settled: true, outcome: { deliveredCodes: [], anyManualCode: false, settledCount: 0 } };
+  }
+
+  const outcome = await settleDirectGatewayOrders({
+    db,
+    env,
+    sellerId: intent.seller_id,
+    paymentMethod: 'DIRECT_UNIVERSAL_QR',
+    paymentChannel: 'DIRECT_UNIVERSAL_QR',
+    gatewayTransId,
+    pendingOrders: targetOrders,
+    parentOrderId: intent.parent_order_id,
+    gatewayFeeVnd: 0,
+    actorTag,
+    ctx: ctx || null,
+  });
+
+  // Notify Discord bot if the parent order originated from Discord
+  try {
+    const { notifySellerDiscordBotOrderSettled } = await import('./seller_discord_bot_service');
+    await notifySellerDiscordBotOrderSettled(db, env as any, {
+      sellerId: intent.seller_id,
+      orders: targetOrders,
+      deliveredCodes: (outcome.deliveredCodes || []).map((dc) => ({
+        orderId: dc.orderId,
+        code: dc.deliveredCode || undefined,
+      })),
+      paymentChannel: 'DIRECT_UNIVERSAL_QR',
+    });
+  } catch {}
+
+  return { settled: true, outcome };
+}
+
+/** Sweep expired PENDING Universal QR intents (called by /api/cron/billing-sweep) */
+export async function sweepExpiredUniversalQrIntents(
+  db: D1Database,
+  limit = 100
+): Promise<{ ok: boolean; expired_intents: number; error?: string }> {
+  try {
+    const nowIso = new Date().toISOString();
+    const res: any = await db
+      .prepare(`
+        UPDATE seller_qr_payment_intents
+        SET status = 'EXPIRED', updated_at = ?
+        WHERE id IN (
+          SELECT id FROM seller_qr_payment_intents
+          WHERE status = 'PENDING' AND expires_at <= ?
+          ORDER BY expires_at ASC LIMIT ?
+        )
+      `)
+      .bind(nowIso, nowIso, Math.max(1, Math.min(500, limit)))
+      .run();
+    return { ok: true, expired_intents: Number(res?.meta?.changes || 0) };
+  } catch (err: any) {
+    const msg = String(err?.message || err || '');
+    if (msg.includes('no such table: seller_qr_payment_intents')) {
+      return { ok: true, expired_intents: 0 };
+    }
+    return { ok: false, expired_intents: 0, error: msg };
+  }
 }
