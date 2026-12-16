@@ -52,8 +52,9 @@ const ScamRiskModule = React.lazy(() => import('./modules/ScamRiskModule').then(
 const PeerMarketModule = React.lazy(() => import('./modules/PeerMarketModule').then((m) => ({ default: m.PeerMarketModule })));
 const SponsoredSlotsModule = React.lazy(() => import('./modules/SponsoredSlotsModule').then((m) => ({ default: m.SponsoredSlotsModule })));
 const DigitalFeaturesModule = React.lazy(() => import('./modules/DigitalFeaturesModule').then((m) => ({ default: m.DigitalFeaturesModule })));
-import { LanguageProvider, useLanguage } from '../context/LanguageContext';
+import { LanguageProvider, useLanguage, ensureDomainLocalePacks } from '../context/LanguageContext';
 import { BrandProvider, useBrand } from '../context/BrandContext';
+import { getStorefrontLangPrefix } from '../i18n/storefrontMultilangText';
 import { useChatNotificationSettings, useUnreadSummaryPolling } from '../hooks/useAdaptiveMessaging';
 
 function getAdminPollingHeaders(): Record<string, string> {
@@ -168,6 +169,9 @@ const tabTitlesEn: Record<AdminModuleTab, string> = {
 const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
   const { language, t } = useLanguage();
   const { brand } = useBrand();
+  useEffect(() => {
+    void ensureDomainLocalePacks(['admin-core', 'admin-ops'], language);
+  }, [language]);
   const isEn = language === 'en';
   const tRef = useRef(t);
   tRef.current = t;
@@ -656,7 +660,8 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
   };
 
   const handleGoToClientSite = () => {
-    const isVi = language === 'vi' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/vi'));
+    const langPrefix = getStorefrontLangPrefix(language);
+    const localizedRoot = langPrefix ? `${langPrefix}/` : '/';
     if (onBackToClient) {
       onBackToClient();
     } else {
@@ -667,14 +672,13 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
           window.location.hostname.startsWith('admin.'));
       if (isDedicatedAdmin) {
         const clientOrigin = (import.meta.env.VITE_SITE_URL || 'https://universal-mall-shop.pages.dev').replace(/\/$/, '');
-        const target = isVi ? `${clientOrigin}/vi/` : `${clientOrigin}/`;
+        const target = `${clientOrigin}${localizedRoot}`;
         const newWin = window.open(target, '_blank');
         if (!newWin || newWin.closed || typeof newWin.closed === 'undefined') {
           window.location.href = target;
         }
       } else {
-        const targetPath = isVi ? '/vi/' : '/';
-        window.location.href = targetPath;
+        window.location.href = localizedRoot;
       }
     }
   };

@@ -1,0 +1,26 @@
+{
+  "storefrontThemes": {
+    "aurora_indigo": "Аврора Индиго (Флагман)",
+    "shopee_flame": "Огненный оранжевый",
+    "cyber_emerald": "Изумрудный финтех",
+    "royal_violet": "Королевский фиолетовый",
+    "crimson_gaming": "Киберспорт кармин",
+    "gold_luxury": "Люкс Золото VIP",
+    "lunar_tet": "Лунный Новый год",
+    "lunar_tet_season": "14 янв – 20 фев",
+    "christmas_winter": "Рождественский кристалл",
+    "christmas_winter_season": "3 дек – 26 дек",
+    "black_friday": "Чёрная пятница Неон",
+    "black_friday_season": "20 ноя – 2 дек",
+    "halloween_night": "Хэллоуин Тыква и Магия",
+    "halloween_night_season": "20 окт – 2 ноя",
+    "valentine_love": "Валентин Рубин",
+    "valentine_love_season": "12 фев – 15 фев",
+    "new_year_gala": "Новогодний салют",
+    "new_year_gala_season": "27 дек – 5 янв"
+  },
+  "publicStoreExt": {
+    "viewShop": "Перейти в магазин",
+    "sponsoredPartner": "Спонсорский партнёр"
+  }
+}

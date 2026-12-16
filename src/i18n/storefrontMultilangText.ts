@@ -68,11 +68,11 @@ export function getStorefrontLangPrefix(language: string | undefined | null): st
 }
 
 /**
- * Seller Center remains strictly EN/VI (`/vi/seller` for `vi`, `/seller` for `en` and all other storefront locales).
+ * Seller Center supports all 6 active platform languages (`en` -> `/seller`, `zh|th|vi|lo|ru` -> `/{lang}/seller`).
  */
 export function getSellerPortalHref(language: string | undefined | null, suffix = ''): string {
-  const lang = normalizeStorefrontLang(language);
-  const base = lang === 'vi' ? '/vi/seller' : '/seller';
+  const prefix = getStorefrontLangPrefix(language);
+  const base = prefix ? `${prefix}/seller` : '/seller';
   return `${base}${suffix}`;
 }
 

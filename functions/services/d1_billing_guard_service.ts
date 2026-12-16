@@ -8,6 +8,11 @@
  */
 import { logAdminAudit } from './d1_service';
 import { sendTelegramMessageDetailed } from './telegram_service';
+import {
+  buildKillSwitch503LocalizedCopy,
+  extractRequestLang,
+  isAdminRoutePath,
+} from './ssr_i18n_service';
 
 export const D1_GUARD_STATE_KEY = 'd1_kill_switch_v1';
 export const D1_GUARD_CONFIG_KEY = 'd1_guard_config_v1';
@@ -940,12 +945,7 @@ export function isKillSwitchExemptRequest(url: URL, method: string, headers?: He
   if (isKillSwitchExemptWebhookRoute(lowerPath, m, headers, url)) return true;
 
   if (
-    lowerPath === '/admin' ||
-    lowerPath.startsWith('/admin/') ||
-    lowerPath === '/vi/admin' ||
-    lowerPath.startsWith('/vi/admin/') ||
-    lowerPath === '/en/admin' ||
-    lowerPath.startsWith('/en/admin/') ||
+    isAdminRoutePath(lowerPath) ||
     lowerPath.startsWith('/api/admin/') ||
     lowerPath.startsWith('/api/auth/')
   ) {
@@ -984,14 +984,22 @@ export function buildKillSwitch503Response(request: Request, state: D1KillSwitch
     'X-Content-Type-Options': 'nosniff',
   };
 
+  const reqLang = extractRequestLang(
+    lowerPath,
+    request.headers.get('Accept-Language'),
+    request.headers.get('X-Lang')
+  );
+  const copy = buildKillSwitch503LocalizedCopy(reqLang);
+
   if (lowerPath.startsWith('/api/')) {
     return new Response(
       JSON.stringify({
         success: false,
         code: 'D1_BILLING_KILL_SWITCH_ACTIVE',
-        error: 'Hệ thống đang tạm bảo trì để bảo vệ hạn mức cơ sở dữ liệu.',
-        message: 'Hệ thống đang tạm bảo trì để bảo vệ hạn mức cơ sở dữ liệu. Vui lòng thử lại sau ít phút.',
-        message_en: 'Service is temporarily in maintenance mode to protect database capacity. Please try again shortly.',
+        lang: copy.htmlLang,
+        error: copy.apiError,
+        message: copy.apiMessage,
+        message_en: copy.apiMessageEn,
         retry_after_seconds: 900,
         kill_switch: {
           active: true,
@@ -1014,24 +1022,12 @@ export function buildKillSwitch503Response(request: Request, state: D1KillSwitch
     );
   }
 
-  const isEn = lowerPath === '/en' || lowerPath.startsWith('/en/');
-  const title = isEn
-    ? 'Scheduled Capacity Protection Maintenance | Universal Mall'
-    : 'Bảo Trì Bảo Vệ Hệ Thống | Universal Mall';
-  const heading = isEn
-    ? 'Temporary Maintenance Mode / Bảo Trì Tạm Thời'
-    : 'Hệ Thống Đang Bảo Trì Tạm Thời / Temporary Maintenance';
-  const bodyVi =
-    'Hệ thống đang tạm ngưng truy cập cơ sở dữ liệu tự động để đảm bảo an toàn vận hành và hạn mức máy chủ. Trang quản trị vẫn hoạt động bình thường.';
-  const bodyEn =
-    'Database access is temporarily paused under automated capacity protection. The Admin console remains available; please check back in a few minutes.';
-
   const html = `<!doctype html>
-<html lang="${isEn ? 'en' : 'vi'}">
+<html lang="${copy.htmlLang}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${title}</title>
+  <title>${copy.title}</title>
   <style>
     body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; display: flex; min-height: 100vh; align-items: center; justify-content: center; padding: 24px; }
     .card { max-width: 560px; width: 100%; background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 28px; box-shadow: 0 20px 50px rgba(0,0,0,0.4); }
@@ -1044,9 +1040,9 @@ export function buildKillSwitch503Response(request: Request, state: D1KillSwitch
 <body>
   <main class="card">
     <div class="badge">HTTP 503 · D1 Billing Guard</div>
-    <h1>${heading}</h1>
-    <p>${bodyVi}</p>
-    <p>${bodyEn}</p>
+    <h1>${copy.heading}</h1>
+    <p>${copy.bodyPrimary}</p>
+    <p>${copy.bodySecondary}</p>
     <div class="meta">Mode: ${state.mode} | Period: ${state.billing_period_start} | Checked: ${state.checked_at}</div>
   </main>
 </body>

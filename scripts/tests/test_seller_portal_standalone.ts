@@ -369,7 +369,7 @@ async function main() {
   check(
     'worker_ssr_handles_gian_hang_storefront_paths',
     workerSrc.includes("pathname.startsWith('/gian-hang/')") &&
-      workerSrc.includes("pathname.startsWith('/en/gian-hang/')") &&
+      workerSrc.includes('gian-hang\\/') &&
       workerSrc.includes('canonicalStorePath'),
     true
   );

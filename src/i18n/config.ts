@@ -30,8 +30,7 @@ export const LANG_PREFIX_REGEX = /^\/(en|zh|th|vi|lo|ru)(?=\/|$)/i;
 
 /**
  * Danh sách ngôn ngữ hệ thống.
- * Sàn Mua Sắm (Storefront) kích hoạt 6 ngôn ngữ theo thứ tự chuẩn: en, zh, th, vi, lo, ru.
- * Admin Portal và Seller Center giữ nguyên song ngữ en / vi.
+ * Toàn bộ nền tảng (Storefront, Public Storefront, Seller Center, Admin Portal) hỗ trợ đồng nhất 6 ngôn ngữ: en, zh, th, vi, lo, ru.
  */
 export const AVAILABLE_LANGUAGES: LanguageMeta[] = [
   {

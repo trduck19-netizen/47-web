@@ -6,7 +6,6 @@ import {
   ExternalLink,
   Sun,
   Moon,
-  Globe,
   ArrowLeft,
   QrCode,
   ShieldCheck,
@@ -16,6 +15,8 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
+import { LanguageSelector } from '../LanguageSelector';
+import { getStorefrontLangPrefix } from '../../i18n/storefrontMultilangText';
 import { formatCore } from '../../utils/textUtils';
 import {
   type SellerSubRole,
@@ -44,7 +45,7 @@ interface SellerPortalTopbarProps {
   isDarkMode: boolean;
   allowDarkMode: boolean;
   onToggleTheme: () => void;
-  onToggleLanguage: () => void;
+  onToggleLanguage?: () => void;
   onOpenMobileMenu: () => void;
   onOpenWallet: () => void;
   onSelectTab: (tab: SellerPortalTabId) => void;
@@ -65,7 +66,6 @@ export const SellerPortalTopbar: React.FC<SellerPortalTopbarProps> = ({
   isDarkMode,
   allowDarkMode,
   onToggleTheme,
-  onToggleLanguage,
   onOpenMobileMenu,
   onOpenWallet,
   onSelectTab,
@@ -93,7 +93,7 @@ export const SellerPortalTopbar: React.FC<SellerPortalTopbarProps> = ({
       : t('sellerPortal.roles.viewOrders');
 
   const publicStoreHref = seller?.slug
-    ? `${language === 'vi' ? '/vi' : ''}/gian-hang/${encodeURIComponent(seller.slug)}`
+    ? `${getStorefrontLangPrefix(language)}/gian-hang/${encodeURIComponent(seller.slug)}`
     : null;
 
   const sepayBadge = sepaySummary?.admin_locked
@@ -235,17 +235,8 @@ export const SellerPortalTopbar: React.FC<SellerPortalTopbarProps> = ({
           </a>
         )}
 
-        {/* Language Toggle VI <-> EN */}
-        <button
-          type="button"
-          onClick={onToggleLanguage}
-          title={t('sellerPortal.topbar.switchLang')}
-          aria-label={t('sellerPortal.topbar.switchLang')}
-          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer"
-        >
-          <Globe className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>{language === 'vi' ? 'VI' : 'EN'}</span>
-        </button>
+        {/* 6-Language Switcher (en, zh, th, vi, lo, ru) */}
+        <LanguageSelector variant="compact" />
 
         {/* Theme Toggle (when allowed by Admin) */}
         {allowDarkMode && (

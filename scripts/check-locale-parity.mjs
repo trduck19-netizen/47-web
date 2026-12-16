@@ -281,6 +281,78 @@ function main() {
     };
   }
 
+  // Validate all domain packs in src/locales/packs/{pack}-{lang}.json across all checked languages
+  const packsDir = path.join(LOCALES_DIR, 'packs');
+  const DOMAIN_PACKS = ['storefront', 'seller', 'admin-core', 'admin-ops'];
+  const packsSummary = {};
+  if (fs.existsSync(packsDir)) {
+    for (const packName of DOMAIN_PACKS) {
+      const refPackPath = path.join(packsDir, `${packName}-vi.json`);
+      if (!fs.existsSync(refPackPath)) continue;
+      let refPackTree;
+      try {
+        refPackTree = readJsonCleanUtf8(refPackPath);
+      } catch (err) {
+        hasFailure = true;
+        console.error(`[FAIL] Reference pack ${packName}-vi.json error: ${err.message}`);
+        continue;
+      }
+      const refLeaves = flattenLeaves(refPackTree);
+      const refMeta = new Map();
+      for (const [k, v] of refLeaves.entries()) {
+        const s = typeof v === 'string' ? v : String(v ?? '');
+        refMeta.set(k, { nonEmpty: typeof v === 'string' && v.trim().length > 0, ph: analyzePlaceholders(s) });
+      }
+      const packLangResults = {};
+      for (const lang of langs) {
+        const pPath = path.join(packsDir, `${packName}-${lang}.json`);
+        let pTree;
+        try {
+          pTree = readJsonCleanUtf8(pPath);
+        } catch (err) {
+          hasFailure = true;
+          packLangResults[lang] = { ok: false, error: err.message };
+          console.error(`[FAIL] [pack:${packName}/${lang}] ${err.message}`);
+          continue;
+        }
+        const pLeaves = flattenLeaves(pTree);
+        const pMissing = [];
+        const pExtra = [];
+        const pEmpty = [];
+        const pPhMismatch = [];
+        for (const [k, ref] of refMeta.entries()) {
+          if (!pLeaves.has(k)) { pMissing.push(k); continue; }
+          const tv = pLeaves.get(k);
+          if (typeof tv !== 'string' || (ref.nonEmpty && tv.trim().length === 0)) {
+            pEmpty.push(k);
+            continue;
+          }
+          const tph = analyzePlaceholders(tv);
+          if (tph.hasFreezeArtifact || (tph.malformed.length > 0 && ref.ph.malformed.length === 0) || tph.signature !== ref.ph.signature) {
+            pPhMismatch.push(k);
+          }
+        }
+        for (const k of pLeaves.keys()) {
+          if (!refMeta.has(k)) pExtra.push(k);
+        }
+        const pOk = pMissing.length === 0 && pExtra.length === 0 && pEmpty.length === 0 && pPhMismatch.length === 0;
+        if (!pOk) {
+          hasFailure = true;
+          console.error(`[FAIL] [pack:${packName}/${lang}] leaves=${pLeaves.size}/${refLeaves.size} missing=${pMissing.length} extra=${pExtra.length} empty=${pEmpty.length} phMismatch=${pPhMismatch.length}`);
+        }
+        packLangResults[lang] = {
+          ok: pOk,
+          leafCount: pLeaves.size,
+          missingCount: pMissing.length,
+          extraCount: pExtra.length,
+          emptyCount: pEmpty.length,
+          placeholderMismatchCount: pPhMismatch.length,
+        };
+      }
+      packsSummary[packName] = { referenceLeafCount: refLeaves.size, results: packLangResults };
+    }
+  }
+
   if (hasFailure) {
     process.exit(1);
   }
@@ -293,6 +365,7 @@ function main() {
         referenceLeafCount: viLeaves.size,
         checkedLanguages: langs,
         results,
+        packsSummary,
       },
       null,
       2

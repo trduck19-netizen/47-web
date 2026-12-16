@@ -7,13 +7,13 @@ import {
   ShieldCheck,
   LogIn,
   ArrowLeft,
-  Globe,
   Sun,
   Moon,
   CheckCircle2,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
+import { LanguageSelector } from '../LanguageSelector';
 import { type ThemePresetPalette } from './sellerPortalTheme';
 
 interface SellerOnboardingLandingProps {
@@ -29,7 +29,7 @@ interface SellerOnboardingLandingProps {
   isDarkMode: boolean;
   allowDarkMode: boolean;
   onToggleTheme: () => void;
-  onToggleLanguage: () => void;
+  onToggleLanguage?: () => void;
   onOpenLogin: () => void;
   onNavigateMarketplace: () => void;
   registrationSlot?: React.ReactNode;
@@ -43,14 +43,12 @@ export const SellerOnboardingLanding: React.FC<SellerOnboardingLandingProps> = (
   isDarkMode,
   allowDarkMode,
   onToggleTheme,
-  onToggleLanguage,
   onOpenLogin,
   onNavigateMarketplace,
   registrationSlot,
 }) => {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const { brand, platformWalletEnabled } = useBrand();
-  const isEn = language === 'en';
 
   const benefitCards = [
     {
@@ -99,14 +97,7 @@ export const SellerOnboardingLanding: React.FC<SellerOnboardingLandingProps> = (
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onToggleLanguage}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer"
-          >
-            <Globe className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{isEn ? 'EN' : 'VI'}</span>
-          </button>
+          <LanguageSelector variant="compact" />
 
           {allowDarkMode && (
             <button

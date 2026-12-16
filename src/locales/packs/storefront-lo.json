@@ -1,0 +1,26 @@
+{
+  "storefrontThemes": {
+    "aurora_indigo": "ອໍໂຣຣ່າ ອິນດິໂກ (ມືອາຊີບ)",
+    "shopee_flame": "ສີສົ້ມເພີງມໍລ໌",
+    "cyber_emerald": "ສີຂຽວມໍລະກົດ ຟິນເທັກ",
+    "royal_violet": "ສີມ່ວງຣໍຢັລ",
+    "crimson_gaming": "ອີສະປອດ ແດງດຳ",
+    "gold_luxury": "ສີທອງຫຼູ VIP",
+    "lunar_tet": "ປີໃໝ່ຈີນ ທອງແດງ",
+    "lunar_tet_season": "14 ມ.ກ. – 20 ກ.ພ.",
+    "christmas_winter": "ຄຣິສມາສ ຫິມະຄຣິສຕັລ",
+    "christmas_winter_season": "3 ທ.ວ. – 26 ທ.ວ.",
+    "black_friday": "ແບລັກຟຣາຍເດ ສາຍຟ້ານີອອນ",
+    "black_friday_season": "20 ພ.ຈ. – 2 ທ.ວ.",
+    "halloween_night": "ຮາໂລວີນ ໝາກອຶເວດມົນ",
+    "halloween_night_season": "20 ຕ.ລ. – 2 ພ.ຈ.",
+    "valentine_love": "ວາເລນໄທນ໌ ຫົວໃຈທັບທິມ",
+    "valentine_love_season": "12 ກ.ພ. – 15 ກ.ພ.",
+    "new_year_gala": "ປີໃໝ່ ດອກໄມ້ໄຟກາລ່າ",
+    "new_year_gala_season": "27 ທ.ວ. – 5 ມ.ກ."
+  },
+  "publicStoreExt": {
+    "viewShop": "ເຂົ້າຊົມຮ້ານ",
+    "sponsoredPartner": "ພາທເນີສະປອນເຊີ"
+  }
+}

@@ -45,10 +45,34 @@ interface LanguageContextType {
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 const LANGUAGE_STORAGE_KEY = 'pine_language';
 
-// Từ điển ngôn ngữ nội bộ (en nạp tĩnh 0ms cho '/', các ngôn ngữ khác tách lazy chunks <= 650 KB)
+// Từ điển ngôn ngữ nội bộ (en nạp tĩnh 0ms cho '/', các ngôn ngữ và gói phân khu tách lazy chunks <= 650 KB)
+export type LocaleDomainPack = 'storefront' | 'seller' | 'admin-core' | 'admin-ops';
+export const ALL_LOCALE_DOMAIN_PACKS: readonly LocaleDomainPack[] = [
+  'storefront',
+  'seller',
+  'admin-core',
+  'admin-ops',
+] as const;
+
 const dictionaries: Record<string, any> = {
-  en: enLocale,
+  en: { ...enLocale },
 };
+const loadedDomainPacks = new Set<string>();
+const inflightPackLoads: Record<string, Promise<boolean>> = {};
+
+function deepMergeLocaleInto(target: Record<string, any>, source: Record<string, any>): void {
+  if (!target || !source || typeof source !== 'object') return;
+  for (const [k, v] of Object.entries(source)) {
+    if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
+      if (!target[k] || typeof target[k] !== 'object' || Array.isArray(target[k])) {
+        target[k] = {};
+      }
+      deepMergeLocaleInto(target[k], v);
+    } else {
+      target[k] = v;
+    }
+  }
+}
 
 const localeModules: Record<string, () => Promise<any>> = (() => {
   try {
@@ -63,12 +87,51 @@ const localeModules: Record<string, () => Promise<any>> = (() => {
   return {};
 })();
 
+const packModules: Record<string, () => Promise<any>> = (() => {
+  try {
+    // @ts-ignore — Vite transforms literal import.meta.glob('../locales/packs/*.json') into separate lazy chunks
+    const globMap = import.meta.glob('../locales/packs/*.json');
+    if (globMap && typeof globMap === 'object') {
+      return globMap as Record<string, () => Promise<any>>;
+    }
+  } catch {
+    // Fallback for Node / tsx unit-test runtime
+  }
+  return {};
+})();
+
 const LOCALE_LOADERS: Record<string, () => Promise<any>> = {};
 for (const [globPath, loader] of Object.entries(localeModules)) {
   const m = /\/([a-z]{2,5})\.json$/i.exec(globPath);
   if (m && m[1].toLowerCase() !== 'en' && typeof loader === 'function') {
     LOCALE_LOADERS[m[1].toLowerCase()] = loader;
   }
+}
+
+const PACK_LOADERS: Record<string, () => Promise<any>> = {};
+for (const [globPath, loader] of Object.entries(packModules)) {
+  const m = /\/(storefront|seller|admin-core|admin-ops)-([a-z]{2,5})\.json$/i.exec(globPath);
+  if (m && typeof loader === 'function') {
+    PACK_LOADERS[`${m[1].toLowerCase()}:${m[2].toLowerCase()}`] = loader;
+  }
+}
+
+export function resolveRequiredDomainPacks(pathname?: string, hostname?: string): LocaleDomainPack[] {
+  const p = String(pathname || (typeof window !== 'undefined' ? window.location?.pathname : '/') || '/').toLowerCase();
+  const h = String(hostname || (typeof window !== 'undefined' ? window.location?.hostname : '') || '').toLowerCase();
+  const packs: LocaleDomainPack[] = ['storefront'];
+  if (/^\/(?:(?:vi|en|zh|lo|th|ru)\/)?(?:seller|ban-hang|seller-center)(?:\/|$)/i.test(p)) {
+    packs.push('seller');
+  }
+  if (
+    h.includes('admin-universal-mall') ||
+    h.includes('admin-code-game-shop') ||
+    h.startsWith('admin.') ||
+    /^\/(?:(?:vi|en|zh|lo|th|ru)\/)?admin(?:\/|$)/i.test(p)
+  ) {
+    packs.push('admin-core', 'admin-ops');
+  }
+  return packs;
 }
 
 const inflightLocaleLoads: Record<string, Promise<any>> = {};
@@ -82,10 +145,45 @@ function notifyLocaleLoaded(): void {
   });
 }
 
+function loadDomainPacksSyncInNode(cleanCode: string, packs: readonly LocaleDomainPack[] = ALL_LOCALE_DOMAIN_PACKS): boolean {
+  const nodeProc = (globalThis as any).process;
+  if (!nodeProc || !nodeProc.versions?.node || typeof nodeProc.getBuiltinModule !== 'function') {
+    return false;
+  }
+  try {
+    const nodeFs = nodeProc.getBuiltinModule('node:fs');
+    const nodePath = nodeProc.getBuiltinModule('node:path');
+    const nodeUrl = nodeProc.getBuiltinModule('node:url');
+    if (!nodeFs || !nodePath || !nodeUrl) return false;
+    const baseDir = nodePath.resolve(nodePath.dirname(nodeUrl.fileURLToPath(import.meta.url)), '..', 'locales', 'packs');
+    let anyLoaded = false;
+    for (const pack of packs) {
+      const packKey = `${pack}:${cleanCode}`;
+      if (loadedDomainPacks.has(packKey)) continue;
+      const pPath = nodePath.join(baseDir, `${pack}-${cleanCode}.json`);
+      if (nodeFs.existsSync(pPath)) {
+        const parsed = JSON.parse(nodeFs.readFileSync(pPath, 'utf8'));
+        if (parsed && typeof parsed === 'object') {
+          if (!dictionaries[cleanCode]) dictionaries[cleanCode] = {};
+          deepMergeLocaleInto(dictionaries[cleanCode], parsed);
+          loadedDomainPacks.add(packKey);
+          anyLoaded = true;
+        }
+      }
+    }
+    return anyLoaded;
+  } catch {
+    return false;
+  }
+}
+
 function loadLocaleSyncInNode(code: string): any | null {
   const cleanCode = String(code || '').trim().toLowerCase();
   if (!/^[a-z]{2,5}$/.test(cleanCode)) return null;
-  if (dictionaries[cleanCode]) return dictionaries[cleanCode];
+  if (dictionaries[cleanCode]) {
+    loadDomainPacksSyncInNode(cleanCode);
+    return dictionaries[cleanCode];
+  }
   const nodeProc = (globalThis as any).process;
   if (!nodeProc || !nodeProc.versions?.node || typeof nodeProc.getBuiltinModule !== 'function') {
     return null;
@@ -102,7 +200,8 @@ function loadLocaleSyncInNode(code: string): any | null {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
           dictionaries[cleanCode] = parsed;
-          return parsed;
+          loadDomainPacksSyncInNode(cleanCode);
+          return dictionaries[cleanCode];
         }
       }
     }
@@ -112,10 +211,66 @@ function loadLocaleSyncInNode(code: string): any | null {
   return null;
 }
 
-async function loadLocaleChunk(code: string): Promise<any | null> {
+async function loadSingleDomainPack(pack: LocaleDomainPack, cleanCode: string): Promise<boolean> {
+  const packKey = `${pack}:${cleanCode}`;
+  if (loadedDomainPacks.has(packKey)) return true;
+  if (loadDomainPacksSyncInNode(cleanCode, [pack])) {
+    notifyLocaleLoaded();
+    return true;
+  }
+  if (packKey in inflightPackLoads) {
+    return inflightPackLoads[packKey];
+  }
+  const loader = PACK_LOADERS[packKey];
+  if (typeof loader !== 'function') {
+    return false;
+  }
+  const p = loader()
+    .then((mod: any) => {
+      const dict = mod && typeof mod === 'object' && 'default' in mod ? mod.default : mod;
+      if (dict && typeof dict === 'object') {
+        if (!dictionaries[cleanCode]) dictionaries[cleanCode] = {};
+        deepMergeLocaleInto(dictionaries[cleanCode], dict);
+        loadedDomainPacks.add(packKey);
+        notifyLocaleLoaded();
+        return true;
+      }
+      return false;
+    })
+    .catch((err) => {
+      console.warn(`[i18n] Failed to load domain pack "${packKey}":`, err);
+      return false;
+    })
+    .finally(() => {
+      delete inflightPackLoads[packKey];
+    });
+  inflightPackLoads[packKey] = p;
+  return p;
+}
+
+export async function ensureDomainLocalePacks(
+  packs: readonly LocaleDomainPack[],
+  code?: string
+): Promise<void> {
+  const cleanCode = String(code || DEFAULT_LANGUAGE).trim().toLowerCase().split(/[-_]/)[0] || DEFAULT_LANGUAGE;
+  if (!packs.length) return;
+  await Promise.all(packs.map((pack) => loadSingleDomainPack(pack, cleanCode)));
+  if (cleanCode !== 'en') {
+    void Promise.all(packs.map((pack) => loadSingleDomainPack(pack, 'en')));
+  }
+}
+
+async function loadLocaleChunk(code: string, packs?: readonly LocaleDomainPack[]): Promise<any | null> {
   const cleanCode = String(code || '').trim().toLowerCase();
-  if (!cleanCode || cleanCode === 'en') return dictionaries.en;
-  if (dictionaries[cleanCode]) return dictionaries[cleanCode];
+  const reqPacks = packs && packs.length > 0 ? packs : resolveRequiredDomainPacks();
+  if (!cleanCode || cleanCode === 'en') {
+    await ensureDomainLocalePacks(reqPacks, 'en');
+    return dictionaries.en;
+  }
+  if (dictionaries[cleanCode]) {
+    await ensureDomainLocalePacks(reqPacks, cleanCode);
+    return dictionaries[cleanCode];
+  }
 
   const syncLoaded = loadLocaleSyncInNode(cleanCode);
   if (syncLoaded) {
@@ -124,7 +279,9 @@ async function loadLocaleChunk(code: string): Promise<any | null> {
   }
 
   if (cleanCode in inflightLocaleLoads) {
-    return inflightLocaleLoads[cleanCode];
+    const base = await inflightLocaleLoads[cleanCode];
+    await ensureDomainLocalePacks(reqPacks, cleanCode);
+    return base;
   }
 
   const loader = LOCALE_LOADERS[cleanCode];
@@ -136,9 +293,10 @@ async function loadLocaleChunk(code: string): Promise<any | null> {
     .then((mod: any) => {
       const dict = mod && typeof mod === 'object' && 'default' in mod ? mod.default : mod;
       if (dict && typeof dict === 'object') {
-        dictionaries[cleanCode] = dict;
+        if (!dictionaries[cleanCode]) dictionaries[cleanCode] = {};
+        deepMergeLocaleInto(dictionaries[cleanCode], dict);
         notifyLocaleLoaded();
-        return dict;
+        return dictionaries[cleanCode];
       }
       return null;
     })
@@ -151,17 +309,21 @@ async function loadLocaleChunk(code: string): Promise<any | null> {
     });
 
   inflightLocaleLoads[cleanCode] = loadPromise;
-  return loadPromise;
+  const [baseDict] = await Promise.all([loadPromise, ensureDomainLocalePacks(reqPacks, cleanCode)]);
+  return baseDict;
 }
 
-export async function preloadLocale(code: string): Promise<void> {
-  await loadLocaleChunk(code);
+export async function preloadLocale(code: string, packs?: readonly LocaleDomainPack[]): Promise<void> {
+  await loadLocaleChunk(code, packs);
 }
 
 /** Kiểm tra đồng bộ xem từ điển của mã ngôn ngữ đã có sẵn trong bộ nhớ chưa ('en' luôn sẵn sàng 0ms). */
-export function isLocaleChunkLoaded(code: string | null | undefined): boolean {
+export function isLocaleChunkLoaded(code: string | null | undefined, packs?: readonly LocaleDomainPack[]): boolean {
   const cleanCode = String(code || DEFAULT_LANGUAGE).trim().toLowerCase().split(/[-_]/)[0] || DEFAULT_LANGUAGE;
-  return cleanCode === DEFAULT_LANGUAGE || Boolean(dictionaries[cleanCode]);
+  const baseOk = cleanCode === DEFAULT_LANGUAGE || Boolean(dictionaries[cleanCode]);
+  if (!baseOk) return false;
+  if (!packs || packs.length === 0) return true;
+  return packs.every((pack) => loadedDomainPacks.has(`${pack}:${cleanCode}`) || !PACK_LOADERS[`${pack}:${cleanCode}`]);
 }
 
 let initialLocaleBootSettled = false;
@@ -170,15 +332,15 @@ let initialLocaleBootSettled = false;
 export const IN_APP_LOCALE_SWITCH_TIMEOUT_MS = 8000;
 
 /**
- * Chờ nạp xong chunk ngôn ngữ ban đầu trước khi React mount lần đầu (chặn flash ngôn ngữ mặc định ở /vi, /zh, /th, /lo, /ru).
- * - '/' (en) trả về ngay tức thì (0ms overhead).
- * - Có timeout an toàn (mặc định 3500ms) để không bao giờ treo màn hình preloader khi mạng chập chờn.
+ * Chờ nạp xong chunk ngôn ngữ ban đầu và gói phân khu tương ứng trước khi React mount lần đầu
+ * (chặn flash ngôn ngữ mặc định ở /vi, /zh, /th, /lo, /ru và các cổng /seller, /admin).
  */
 export async function ensureInitialLocaleReady(
   timeoutMs = 3500,
   overrides?: { pathname?: string; search?: string }
 ): Promise<boolean> {
   const targetLang = detectInitialLanguage(overrides);
+  const reqPacks = resolveRequiredDomainPacks(overrides?.pathname);
   const markSettled = () => {
     if (!overrides) {
       initialLocaleBootSettled = true;
@@ -187,7 +349,7 @@ export async function ensureInitialLocaleReady(
       }
     }
   };
-  if (isLocaleChunkLoaded(targetLang) || Boolean(loadLocaleSyncInNode(targetLang))) {
+  if (isLocaleChunkLoaded(targetLang, reqPacks) || Boolean(loadLocaleSyncInNode(targetLang))) {
     markSettled();
     return true;
   }
@@ -195,22 +357,23 @@ export async function ensureInitialLocaleReady(
   let timerId: ReturnType<typeof setTimeout> | null = null;
   try {
     const loaded = await Promise.race<boolean>([
-      loadLocaleChunk(targetLang).then((dict) => Boolean(dict)),
+      loadLocaleChunk(targetLang, reqPacks).then((dict) => Boolean(dict)),
       new Promise<boolean>((resolve) => {
         timerId = setTimeout(() => resolve(false), safeTimeout);
       }),
     ]);
-    return loaded || isLocaleChunkLoaded(targetLang);
+    return loaded || isLocaleChunkLoaded(targetLang, reqPacks);
   } catch {
-    return isLocaleChunkLoaded(targetLang);
+    return isLocaleChunkLoaded(targetLang, reqPacks);
   } finally {
     if (timerId !== null) clearTimeout(timerId);
     markSettled();
   }
 }
 
-// Preload vi.json synchronously in Node so all existing synchronous VI unit tests pass 100%
+// Preload en & vi (including all domain packs) synchronously in Node so all synchronous unit tests pass 100%
 if (typeof window === 'undefined' || Boolean((globalThis as any).process?.versions?.node)) {
+  loadLocaleSyncInNode('en');
   loadLocaleSyncInNode('vi');
 }
 
@@ -546,11 +709,17 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
   }, []);
 
   useEffect(() => {
-    if (isLocaleChunkLoaded(language) || initialLocaleBootSettled) {
+    const reqPacks = resolveRequiredDomainPacks();
+    if (isLocaleChunkLoaded(language, reqPacks)) {
       setIsLocaleReady(true);
       if (typeof window !== 'undefined') {
         (window as any).__PINE_LOCALE_BOOT_PENDING__ = false;
       }
+      return;
+    }
+    if (initialLocaleBootSettled && isLocaleChunkLoaded(language)) {
+      setIsLocaleReady(true);
+      void ensureDomainLocalePacks(reqPacks, language);
       return;
     }
     setIsLocaleReady(false);
@@ -561,7 +730,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
         if (typeof window !== 'undefined') (window as any).__PINE_LOCALE_BOOT_PENDING__ = false;
       }
     }, 3500);
-    void loadLocaleChunk(language).finally(() => {
+    void loadLocaleChunk(language, reqPacks).finally(() => {
       clearTimeout(fallbackTimer);
       if (!cancelled) {
         setIsLocaleReady(true);
@@ -619,11 +788,10 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
       pendingSwitchTimerRef.current = null;
     }
 
-    if (nextLang !== DEFAULT_LANGUAGE && !isLocaleChunkLoaded(nextLang) && !loadLocaleSyncInNode(nextLang)) {
+    const reqPacks = resolveRequiredDomainPacks();
+    if (!isLocaleChunkLoaded(nextLang, reqPacks) && !loadLocaleSyncInNode(nextLang)) {
       const seq = ++langSwitchSeqRef.current;
       setIsSwitchingLocale(true);
-      // Hoãn commit Back/Forward popstate cho tới khi chunk mục tiêu thực sự tải xong (0 flash tiếng Việt trên mạng chậm).
-      // Timer chặn trên chỉ gỡ cờ isSwitchingLocale; App.tsx đã giữ nguyên URL popped qua guard urlDerivedLang !== language.
       const busyCapTimer = setTimeout(() => {
         if (pendingSwitchTimerRef.current === busyCapTimer) {
           pendingSwitchTimerRef.current = null;
@@ -633,7 +801,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
         }
       }, IN_APP_LOCALE_SWITCH_TIMEOUT_MS);
       pendingSwitchTimerRef.current = busyCapTimer;
-      void loadLocaleChunk(nextLang)
+      void loadLocaleChunk(nextLang, reqPacks)
         .then((loadedDict) => {
           clearTimeout(busyCapTimer);
           if (pendingSwitchTimerRef.current === busyCapTimer) {
@@ -641,7 +809,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
           }
           if (!isMountedRef.current || seq !== langSwitchSeqRef.current) return;
           setIsSwitchingLocale(false);
-          if (loadedDict && isLocaleChunkLoaded(nextLang)) {
+          if (loadedDict && isLocaleChunkLoaded(nextLang, reqPacks)) {
             commitUrlSync();
           }
         })
@@ -698,11 +866,10 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
       pendingSwitchTimerRef.current = null;
     }
 
-    if (targetLang !== DEFAULT_LANGUAGE && !isLocaleChunkLoaded(targetLang) && !loadLocaleSyncInNode(targetLang)) {
+    const reqPacks = resolveRequiredDomainPacks();
+    if (!isLocaleChunkLoaded(targetLang, reqPacks) && !loadLocaleSyncInNode(targetLang)) {
       const seq = ++langSwitchSeqRef.current;
       setIsSwitchingLocale(true);
-      // Hoãn commit cho tới khi chunk mục tiêu thực sự tải xong (0 flash tiếng Việt trên mạng chậm).
-      // Timer chặn trên chỉ gỡ cờ isSwitchingLocale để giao diện không treo trạng thái bận nếu mạng đứt hẳn.
       const busyCapTimer = setTimeout(() => {
         if (pendingSwitchTimerRef.current === busyCapTimer) {
           pendingSwitchTimerRef.current = null;
@@ -712,7 +879,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
         }
       }, IN_APP_LOCALE_SWITCH_TIMEOUT_MS);
       pendingSwitchTimerRef.current = busyCapTimer;
-      void loadLocaleChunk(targetLang)
+      void loadLocaleChunk(targetLang, reqPacks)
         .then((loadedDict) => {
           clearTimeout(busyCapTimer);
           if (pendingSwitchTimerRef.current === busyCapTimer) {
@@ -720,7 +887,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
           }
           if (!isMountedRef.current || seq !== langSwitchSeqRef.current) return;
           setIsSwitchingLocale(false);
-          if (loadedDict && isLocaleChunkLoaded(targetLang)) {
+          if (loadedDict && isLocaleChunkLoaded(targetLang, reqPacks)) {
             commitLangSwitch();
           }
         })

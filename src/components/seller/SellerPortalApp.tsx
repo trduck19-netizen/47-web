@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { RefreshCw, AlertCircle, Store } from 'lucide-react';
-import { useLanguage } from '../../context/LanguageContext';
+import { useLanguage, ensureDomainLocalePacks } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
+import { getSellerPortalHref, getStorefrontLangPrefix } from '../../i18n/storefrontMultilangText';
 import type { GameItem } from '../../types/game';
 import {
   applyStorefrontThemeToDocument,
@@ -72,6 +73,9 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
 }) => {
   const { t, language, setLanguage } = useLanguage();
   const { platformWalletEnabled, setPlatformWalletEnabledLocal } = useBrand();
+  useEffect(() => {
+    void ensureDomainLocalePacks(['seller'], language);
+  }, [language]);
   const isEn = language === 'en';
   const currentUserId = currentUser?.id ? String(currentUser.id) : '';
   const [momoActive, setMomoActive] = useState<boolean>(false);
@@ -467,7 +471,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     const nextLang = language === 'vi' ? 'en' : 'vi';
     setLanguage(nextLang);
     if (typeof window !== 'undefined') {
-      const nextPath = nextLang === 'vi' ? '/vi/seller' : '/seller';
+      const nextPath = getSellerPortalHref(nextLang);
       const curHash = window.location.hash || formatSellerPortalHash(activeTab);
       window.history.replaceState(null, '', `${nextPath}${curHash}`);
     }
@@ -475,7 +479,8 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
 
   const handleNavigateMarketplace = useCallback(() => {
     if (typeof window === 'undefined') return;
-    window.location.href = language === 'vi' ? '/vi/' : '/';
+    const prefix = getStorefrontLangPrefix(language);
+    window.location.href = prefix ? `${prefix}/` : '/';
   }, [language]);
 
   // Chỉ nhận cập nhật hợp lệ từ SellerCenterView, TUYỆT ĐỐI không cho phép xóa hasSeller khi đang loading

@@ -1,0 +1,26 @@
+{
+  "storefrontThemes": {
+    "aurora_indigo": "极光靛蓝（专业旗舰）",
+    "shopee_flame": "商城烈焰橙",
+    "cyber_emerald": "翡翠金融科技",
+    "royal_violet": "皇家蓝宝石紫",
+    "crimson_gaming": "电竞绯红黑",
+    "gold_luxury": "尊享鎏金 VIP",
+    "lunar_tet": "新春金红盛典",
+    "lunar_tet_season": "1月14日 – 2月20日",
+    "christmas_winter": "圣诞飞雪水晶",
+    "christmas_winter_season": "12月3日 – 12月26日",
+    "black_friday": "黑五霓虹闪电",
+    "black_friday_season": "11月20日 – 12月2日",
+    "halloween_night": "万圣节南瓜魔法",
+    "halloween_night_season": "10月20日 – 11月2日",
+    "valentine_love": "情人节红宝石浪漫",
+    "valentine_love_season": "2月12日 – 2月15日",
+    "new_year_gala": "跨年烟花盛典",
+    "new_year_gala_season": "12月27日 – 1月5日"
+  },
+  "publicStoreExt": {
+    "viewShop": "进入店铺",
+    "sponsoredPartner": "赞助合作伙伴"
+  }
+}

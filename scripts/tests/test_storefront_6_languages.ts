@@ -445,7 +445,7 @@ async function main(): Promise<void> {
   // 6. storefrontMultilangText & Admin/Seller VI/EN scope isolation
   // ---------------------------------------------------------------------------
   await runCase(
-    'storefrontMultilangText performs 6-way selection and maps getSellerPortalHref strictly to /seller (vi) vs /en/seller (en, zh, lo, th, ru)',
+    'storefrontMultilangText performs 6-way selection and maps getSellerPortalHref across all 6 active languages (/seller for en, /{lang}/seller for vi/zh/lo/th/ru)',
     () => {
       const sampleEntry = {
         vi: 'Giỏ ({count})',
@@ -469,16 +469,18 @@ async function main(): Promise<void> {
         assert.equal(pickStorefrontText(code, partialEntry), 'Buy now');
       }
 
-      // Seller Portal stays strictly EN (root) / VI (/vi/seller)
+      // Seller Portal supports all 6 active platform languages
+      assert.equal(getSellerPortalHref('en'), '/seller');
+      assert.equal(getSellerPortalHref('en', '#/products'), '/seller#/products');
       assert.equal(getSellerPortalHref('vi'), '/vi/seller');
       assert.equal(getSellerPortalHref('vi', '#/orders'), '/vi/seller#/orders');
-      for (const code of EXPECTED_NON_VI_CODES) {
+      for (const code of ['zh', 'lo', 'th', 'ru'] as const) {
         assert.equal(
           getSellerPortalHref(code),
-          '/seller',
-          `getSellerPortalHref('${code}') must route to /seller`
+          `/${code}/seller`,
+          `getSellerPortalHref('${code}') must route to /${code}/seller`
         );
-        assert.equal(getSellerPortalHref(code, '#/products'), '/seller#/products');
+        assert.equal(getSellerPortalHref(code, '#/products'), `/${code}/seller#/products`);
       }
 
       assert.equal(getStorefrontLangPrefix('en'), '');
@@ -497,12 +499,12 @@ async function main(): Promise<void> {
       assert.equal(pickBilingualRecordField('vi', 'Gói VIP', 'VIP Pack'), 'Gói VIP');
       assert.equal(pickBilingualRecordField('zh', 'Gói VIP', 'VIP Pack'), 'VIP Pack');
 
-      // Admin LanguageSelector variant, static index.html hreflang/boot guard, & multi-script CSS fallbacks
+      // Admin LanguageSelector exposes all 6 active languages (no VI/EN-only filter)
       const selectorSrc = readRepoUtf8('src/components/LanguageSelector.tsx');
       assert.equal(
         selectorSrc.includes("l.code === 'vi' || l.code === 'en'"),
-        true,
-        'LanguageSelector admin variant must remain strictly filtered to vi & en'
+        false,
+        'LanguageSelector admin variant must unlock all 6 active languages'
       );
       const indexHtml = readRepoUtf8('index.html');
       assert.equal(
@@ -541,7 +543,7 @@ async function main(): Promise<void> {
         '_worker.ts must match /vi, /en, /zh, /lo, /th, /ru for dynamic shell routing'
       );
       assert.equal(workerSrc.includes("extraLangSub !== '/admin'"), true);
-      assert.equal(workerSrc.includes("extraLangSub !== '/seller'"), true);
+      assert.equal(workerSrc.includes("extraLangSub !== '/ban-hang'"), true);
       assert.equal(workerSrc.includes('!/\\.[a-zA-Z0-9]+$/.test(pathname)'), true);
       for (const hreflangCode of [...EXPECTED_ACTIVE_CODES, 'x-default']) {
         assert.equal(
@@ -561,7 +563,7 @@ async function main(): Promise<void> {
         ASSETS: {
           async fetch(req: Request): Promise<Response> {
             const p = new URL(req.url).pathname;
-            if (p === '/' || p === '/index.html') {
+            if (p === '/' || p === '/index.html' || p === '/admin/index.html') {
               return new Response(baseIndexHtml, {
                 status: 200,
                 headers: { 'Content-Type': 'text/html; charset=utf-8' },
@@ -695,20 +697,45 @@ async function main(): Promise<void> {
         );
       }
 
-      // Admin & Seller Portal stay EN/VI: /{zh,lo,th,ru}/admin* and /{zh,lo,th,ru}/{seller,ban-hang,seller-center}* -> 302 to /admin* / /seller* (query preserved)
-      const portalRedirectCases: Array<{ path: string; location: string }> = [
-        { path: '/zh/admin', location: '/admin' },
-        { path: '/LO/admin/', location: '/admin' },
-        { path: '/th/admin/settings?tab=1', location: '/admin/settings?tab=1' },
-        { path: '/ru/seller', location: '/seller' },
-        { path: '/zh/seller/orders?x=1', location: '/seller/orders?x=1' },
-        { path: '/th/ban-hang', location: '/seller' },
-        { path: '/lo/seller-center', location: '/seller' },
+      // Admin & Seller Portal support all 6 active languages directly with localized <html lang> SSR (no 302 downgrade!)
+      const sixLangAdminCases: Array<{ path: string; lang: string }> = [
+        { path: '/zh/admin', lang: 'zh' },
+        { path: '/LO/admin/', lang: 'lo' },
+        { path: '/th/admin/settings?tab=1', lang: 'th' },
       ];
-      for (const rc of portalRedirectCases) {
+      for (const ac of sixLangAdminCases) {
+        const res = await workerMod.default.fetch(new Request(`${origin}${ac.path}`), mockEnv, mockCtx);
+        assert.equal(res.status, 200, `${ac.path} must serve 200 localized Admin SSR`);
+        const adminHtml = await res.text();
+        assert.equal(
+          new RegExp(`<html\\b[^>]*\\blang="${ac.lang}"`, 'i').test(adminHtml),
+          true,
+          `${ac.path} must inject <html lang="${ac.lang}">`
+        );
+      }
+      const sixLangSellerCases: Array<{ path: string; lang: string }> = [
+        { path: '/ru/seller', lang: 'ru' },
+        { path: '/zh/seller/orders?x=1', lang: 'zh' },
+      ];
+      for (const sc of sixLangSellerCases) {
+        const res = await workerMod.default.fetch(new Request(`${origin}${sc.path}`), mockEnv, mockCtx);
+        assert.equal(res.status, 200, `${sc.path} must serve 200 localized Seller SSR`);
+        const sellerHtml = await res.text();
+        assert.equal(
+          new RegExp(`<html\\b[^>]*\\blang="${sc.lang}"`, 'i').test(sellerHtml),
+          true,
+          `${sc.path} must inject <html lang="${sc.lang}">`
+        );
+      }
+      // Legacy aliases /{lang}/ban-hang & /{lang}/seller-center still 301 to /{lang}/seller preserving language prefix
+      const legacySellerRedirects: Array<{ path: string; location: string }> = [
+        { path: '/th/ban-hang', location: '/th/seller' },
+        { path: '/lo/seller-center', location: '/lo/seller' },
+      ];
+      for (const rc of legacySellerRedirects) {
         directAssetHits.length = 0;
         const res = await workerMod.default.fetch(new Request(`${origin}${rc.path}`), mockEnv, mockCtx);
-        assert.equal(res.status, 302, `${rc.path} must 302 to the VI/EN-only portal`);
+        assert.equal(res.status, 301, `${rc.path} must 301 to localized seller portal`);
         assert.equal(res.headers.get('location'), `${origin}${rc.location}`, `Unexpected Location for ${rc.path}`);
         assert.equal(directAssetHits.length, 0, `${rc.path} must redirect before any ASSETS.fetch`);
       }

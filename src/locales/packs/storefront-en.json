@@ -1,0 +1,26 @@
+{
+  "storefrontThemes": {
+    "aurora_indigo": "Aurora Indigo (Flagship)",
+    "shopee_flame": "Mall Flame Orange",
+    "cyber_emerald": "Cyber Emerald Fintech",
+    "royal_violet": "Royal Violet",
+    "crimson_gaming": "Esports Crimson",
+    "gold_luxury": "Luxury Gold VIP",
+    "lunar_tet": "Lunar New Year Gold & Crimson",
+    "lunar_tet_season": "Jan 14 – Feb 20",
+    "christmas_winter": "Christmas Snowfall & Crystal",
+    "christmas_winter_season": "Dec 03 – Dec 26",
+    "black_friday": "Black Friday Lightning Surge",
+    "black_friday_season": "Nov 20 – Dec 02",
+    "halloween_night": "Halloween Pumpkin & Arcane",
+    "halloween_night_season": "Oct 20 – Nov 02",
+    "valentine_love": "Valentine Ruby Romance",
+    "valentine_love_season": "Feb 12 – Feb 15",
+    "new_year_gala": "New Year Fireworks Gala",
+    "new_year_gala_season": "Dec 27 – Jan 05"
+  },
+  "publicStoreExt": {
+    "viewShop": "Visit Store",
+    "sponsoredPartner": "Sponsored Partner"
+  }
+}

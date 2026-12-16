@@ -1,0 +1,26 @@
+{
+  "storefrontThemes": {
+    "aurora_indigo": "Aurora Indigo (Chuyên Nghiệp)",
+    "shopee_flame": "Mall Cam Rực",
+    "cyber_emerald": "Fintech Ngọc Lục Bảo",
+    "royal_violet": "Hoàng Gia Tím Sapphire",
+    "crimson_gaming": "Esports Đỏ Đen",
+    "gold_luxury": "VIP Vàng Ánh Kim",
+    "lunar_tet": "Tết Nguyên Đán Vàng Đỏ",
+    "lunar_tet_season": "14/01 – 20/02",
+    "christmas_winter": "Giáng Sinh Tuyết Rơi Pha Lê",
+    "christmas_winter_season": "03/12 – 26/12",
+    "black_friday": "Black Friday Tia Chớp Neon",
+    "black_friday_season": "20/11 – 02/12",
+    "halloween_night": "Halloween Bí Ngô & Phù Thủy",
+    "halloween_night_season": "20/10 – 02/11",
+    "valentine_love": "Valentine Trái Tim Ruby",
+    "valentine_love_season": "12/02 – 15/02",
+    "new_year_gala": "Giao Thừa Pháo Hoa Champagne",
+    "new_year_gala_season": "27/12 – 05/01"
+  },
+  "publicStoreExt": {
+    "viewShop": "Xem gian hàng",
+    "sponsoredPartner": "Đối tác tài trợ"
+  }
+}

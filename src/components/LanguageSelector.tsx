@@ -35,18 +35,14 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
 
   const isAdmin = variant === 'admin';
   const baseLanguages = activeLanguages.length > 0 ? activeLanguages : availableLanguages.slice(0, 2);
-  const displayLanguages = isAdmin
-    ? baseLanguages.filter((l) => l.code === 'vi' || l.code === 'en')
-    : baseLanguages;
+  const displayLanguages = baseLanguages;
 
   const computeFixedCoords = useCallback(() => {
     const trig = triggerRef.current;
     if (!trig || typeof window === 'undefined') return { top: 44, left: 8 };
     const rect = trig.getBoundingClientRect();
-    const menuW = popoverRef.current?.offsetWidth || (isAdmin ? 176 : 192);
-    const estimatedMenuH = isAdmin
-      ? 148
-      : Math.min(320, Math.round(window.innerHeight * 0.75), 48 + displayLanguages.length * 46);
+    const menuW = popoverRef.current?.offsetWidth || 192;
+    const estimatedMenuH = Math.min(320, Math.round(window.innerHeight * 0.75), 48 + displayLanguages.length * 46);
     const menuH = popoverRef.current?.offsetHeight || estimatedMenuH;
     const pad = 8;
     let left = rect.right - menuW;

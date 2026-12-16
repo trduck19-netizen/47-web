@@ -15,6 +15,8 @@
  *   sub-ceiling inside it (unverified auth headers can no longer add a second 60/min budget).
  */
 
+import { buildRateLimit429LocalizedCopy, extractRequestLang } from './ssr_i18n_service';
+
 export interface EdgeRateLimitPolicy {
   bucketName: string;
   windowMs: number;
@@ -347,7 +349,7 @@ export async function enforceEdgeRateLimit(
     for (const key of ipKeys) {
       const ipResult = checkAndIncrementSlidingWindow(ipStore, key, tier.limit, policy.windowMs, nowMs);
       if (!ipResult.allowed) {
-        return build429Response(tier.limit, ipResult.retryAfterSec, ipResult.resetEpochSec, 'ip');
+        return build429Response(request, tier.limit, ipResult.retryAfterSec, ipResult.resetEpochSec, 'ip');
       }
     }
   }
@@ -364,6 +366,7 @@ export async function enforceEdgeRateLimit(
     );
     if (!keyResult.allowed) {
       return build429Response(
+        request,
         policy.apiKeyLimit,
         keyResult.retryAfterSec,
         keyResult.resetEpochSec,
@@ -376,19 +379,28 @@ export async function enforceEdgeRateLimit(
 }
 
 function build429Response(
+  request: Request,
   limit: number,
   retryAfterSeconds: number,
   resetEpochSec: number,
   scope: 'ip' | 'api_key'
 ): Response {
+  const reqUrl = new URL(request.url);
+  const reqLang = extractRequestLang(
+    reqUrl.pathname,
+    request.headers.get('Accept-Language'),
+    request.headers.get('X-Lang')
+  );
+  const copy = buildRateLimit429LocalizedCopy(reqLang);
   return new Response(
     JSON.stringify({
       success: false,
       error: 'RATE_LIMIT_EXCEEDED',
       code: 'EDGE_RATE_LIMIT_EXCEEDED',
       scope,
-      message: 'Bạn gửi yêu cầu quá nhanh. Vui lòng thử lại sau ít giây.',
-      message_en: 'Too many requests. Please slow down and try again shortly.',
+      lang: copy.lang,
+      message: copy.message,
+      message_en: copy.messageEn,
       retry_after_seconds: retryAfterSeconds,
     }),
     {

@@ -469,13 +469,20 @@ async function main() {
     };
     const fakeCtx: any = { waitUntil: () => {}, passThroughOnException: () => {} };
 
-    // 302/301 redirect matrix
+    // 6-language Admin & Seller SSR (200) + legacy 301 redirect matrix preserving language prefix
+    for (const [ssrUrl, expectedLang] of [
+      ['https://universal-mall-shop.pages.dev/zh/admin?tab=keys', 'zh'],
+      ['https://universal-mall-shop.pages.dev/lo/admin/settings', 'lo'],
+      ['https://universal-mall-shop.pages.dev/th/seller/orders?p=1', 'th'],
+    ] as Array<[string, string]>) {
+      const res = await workerEntry.fetch(new Request(ssrUrl, { method: 'GET' }), fakeEnv, fakeCtx);
+      assert.equal(res.status, 200, `${ssrUrl} must return 200 6-lang SSR`);
+      const body = await res.text();
+      assert.ok(new RegExp(`<html\\b[^>]*\\blang="${expectedLang}"`, 'i').test(body), `${ssrUrl} must inject lang="${expectedLang}"`);
+    }
     const redirectCases: Array<[string, string, number]> = [
-      ['https://universal-mall-shop.pages.dev/zh/admin?tab=keys', '/admin?tab=keys', 302],
-      ['https://universal-mall-shop.pages.dev/lo/admin/settings', '/admin/settings', 302],
-      ['https://universal-mall-shop.pages.dev/th/seller/orders?p=1', '/seller/orders?p=1', 302],
-      ['https://universal-mall-shop.pages.dev/ru/ban-hang/products', '/seller/products', 302],
-      ['https://universal-mall-shop.pages.dev/zh/seller-center', '/seller', 302],
+      ['https://universal-mall-shop.pages.dev/ru/ban-hang/products', '/ru/seller/products', 301],
+      ['https://universal-mall-shop.pages.dev/zh/seller-center', '/zh/seller', 301],
       ['https://universal-mall-shop.pages.dev/vi/ban-hang', '/vi/seller', 301],
     ];
     for (const [reqUrl, expectedLoc, expectedStatus] of redirectCases) {

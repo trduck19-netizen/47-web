@@ -245,10 +245,8 @@ export function isSellerPortalPathname(pathnameInput?: string | null): boolean {
 }
 
 /**
- * Admin Portal & Seller Portal chỉ hỗ trợ EN/VI.
- * /{zh,lo,th,ru}/admin*                          → /admin*
- * /{zh,lo,th,ru}/{seller,ban-hang,seller-center}* → /seller*
- * (Khớp chuyển hướng 302 tại Edge `functions/_worker.ts` và boot script `index.html`.)
+ * Admin Portal & Seller Portal hỗ trợ đầy đủ 6 ngôn ngữ (en, zh, th, vi, lo, ru):
+ * `/{lang}/admin*` và `/{lang}/seller*` giữ nguyên tiền tố ngôn ngữ (không chuyển hướng ép về EN).
  */
 const EXTRA_LANG_ADMIN_PATH_RE = /^\/(zh|lo|th|ru)\/admin(\/.*)?$/i;
 const EXTRA_LANG_SELLER_PATH_RE = /^\/(zh|lo|th|ru)\/(seller|ban-hang|seller-center)(\/.*)?$/i;
@@ -257,24 +255,12 @@ export function isExtraLangAdminPathname(pathnameInput?: string | null): boolean
   return EXTRA_LANG_ADMIN_PATH_RE.test(String(pathnameInput || '').trim());
 }
 
-export function resolveExtraLangPortalPathname(pathnameInput?: string | null): string | null {
-  const raw = String(pathnameInput || '').trim();
-  const adminMatch = EXTRA_LANG_ADMIN_PATH_RE.exec(raw);
-  if (adminMatch) return `/admin${adminMatch[2] || ''}`;
-  const sellerMatch = EXTRA_LANG_SELLER_PATH_RE.exec(raw);
-  if (sellerMatch) return `/seller${sellerMatch[3] || ''}`;
+/** Kept as exported no-op for backward compatibility after unlocking 6-language portals. */
+export function resolveExtraLangPortalPathname(_pathnameInput?: string | null): string | null {
   return null;
 }
 
-/** Client-side history.replaceState về /admin… hoặc /seller… (giữ search + hash). Trả về pathname mới hoặc null. */
+/** Kept as exported no-op for backward compatibility after unlocking 6-language portals. */
 export function canonicalizeExtraLangPortalUrl(): string | null {
-  if (typeof window === 'undefined' || !window.location || !window.history) return null;
-  const target = resolveExtraLangPortalPathname(window.location.pathname);
-  if (!target) return null;
-  try {
-    window.history.replaceState(window.history.state, '', `${target}${window.location.search || ''}${window.location.hash || ''}`);
-  } catch {
-    return null;
-  }
-  return target;
+  return null;
 }

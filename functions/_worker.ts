@@ -78,6 +78,13 @@ import * as adminAiConfigApi from './api/admin/ai/config';
 import * as adminAiLogsApi from './api/admin/ai/logs';
 import * as adminAiKnowledgeApi from './api/admin/ai/knowledge';
 import * as adminScamRiskConfigApi from './api/admin/scam-risk/config';
+import {
+  extractRequestLang,
+  getAdminPortalSsrTitle,
+  getBcp47ForLang,
+  isAdminRoutePath,
+  resolveLegacySellerPortalRedirect,
+} from './services/ssr_i18n_service';
 import * as adminScamRiskImportCsvApi from './api/admin/scam-risk/import-csv';
 import * as adminScamRiskLookupApi from './api/admin/scam-risk/lookup';
 import * as adminScamRiskExpireIdentifierApi from './api/admin/scam-risk/expire-identifier';
@@ -586,26 +593,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       });
     }
 
-    // Admin Portal & Seller Portal chỉ hỗ trợ VI/EN: chuyển hướng 302 /{zh,lo,th,ru}/admin* → /admin*, /{zh,lo,th,ru}/{seller,ban-hang,seller-center}* → /seller* (EN mặc định, giữ query string; bỏ qua file tĩnh)
-    if ((method === 'GET' || method === 'HEAD') && !/\.[a-zA-Z0-9]+$/.test(pathname)) {
-      const extraLangAdminMatch = /^\/(zh|lo|th|ru)\/admin(\/.*)?$/i.exec(pathname);
-      const extraLangSellerMatch = extraLangAdminMatch ? null : /^\/(zh|lo|th|ru)\/(seller|ban-hang|seller-center)(\/.*)?$/i.exec(pathname);
-      if (extraLangAdminMatch || extraLangSellerMatch) {
-        const targetPath = extraLangAdminMatch
-          ? `/admin${extraLangAdminMatch[2] || ''}`
-          : `/seller${extraLangSellerMatch?.[3] || ''}`;
-        return new Response(null, {
-          status: 302,
-          headers: {
-            Location: `${url.origin}${targetPath}${url.search}`,
-            'Cache-Control': 'no-store',
-            'X-Robots-Tag': 'noindex, nofollow',
-          },
-        });
-      }
-    }
-
-    // Dedicated Admin Domain & Route: redirect root to /admin, and serve /admin/index.html with live Brand injection & strict noindex
+    // Dedicated Admin Domain & Route: redirect root to /admin, and serve /admin/index.html with live Brand injection & strict noindex (6 languages: en, zh, th, vi, lo, ru)
     if (isAdminHost && (pathname === '/' || pathname === '')) {
       const adminRedirect = new URL('/admin', request.url);
       return new Response(null, {
@@ -619,13 +607,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
     }
 
     if (
-      (isAdminHost ||
-        pathname === '/admin' ||
-        pathname.startsWith('/admin/') ||
-        pathname === '/en/admin' ||
-        pathname.startsWith('/en/admin/') ||
-        pathname === '/vi/admin' ||
-        pathname.startsWith('/vi/admin/')) &&
+      (isAdminHost || isAdminRoutePath(pathname)) &&
       method === 'GET' &&
       !pathname.startsWith('/api') &&
       !pathname.startsWith('/sync-bridge') &&
@@ -642,11 +624,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           ]);
           const brandScript = `<script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand)};window.__WCG_FEATURES__=${JSON.stringify({ platformWalletEnabled: Boolean(platformWalletEnabled) })};</script>`;
           let adminHtml = await res.text();
-          const isViAdminPath = pathname === '/vi/admin' || pathname.startsWith('/vi/admin/');
-          const isEnAdminPath = !isViAdminPath;
-          adminHtml = adminHtml.replace(/<html([^>]*?)lang=["'][^"']*["']/i, `<html$1lang="${isEnAdminPath ? 'en' : 'vi'}"`);
+          const adminLang = extractRequestLang(pathname);
+          adminHtml = adminHtml.replace(/<html([^>]*?)lang=["'][^"']*["']/i, `<html$1lang="${adminLang}"`);
           adminHtml = adminHtml
-            .replace(/<title>.*?<\/title>/i, `<title>${isEnAdminPath ? 'Admin Console' : 'Trang Quản Trị'} | ${brand.adminPortalName}</title>`)
+            .replace(/<title>.*?<\/title>/i, `<title>${getAdminPortalSsrTitle(adminLang, brand.adminPortalName)}</title>`)
             .replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i, '<meta name="robots" content="noindex, nofollow" />')
             .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>\s*/gi, '')
             .replace(/<link\s+rel="alternate"\s+hreflang="[^"]*"\s+href="[^"]*"\s*\/?>\s*/gi, '');
@@ -660,7 +641,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
             status: 200,
             headers: {
               'Content-Type': 'text/html; charset=utf-8',
-              'Content-Language': isEnAdminPath ? 'en-US' : 'vi-VN',
+              'Content-Language': getBcp47ForLang(adminLang),
               'Cache-Control': 'no-cache, no-store, must-revalidate',
               'CDN-Cache-Control': 'no-store',
               'X-Robots-Tag': 'noindex, nofollow',
@@ -2751,8 +2732,6 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         Boolean(extraLangMatch) &&
         extraLangSub !== '/admin' &&
         !extraLangSub.startsWith('/admin/') &&
-        extraLangSub !== '/seller' &&
-        !extraLangSub.startsWith('/seller/') &&
         extraLangSub !== '/ban-hang' &&
         !extraLangSub.startsWith('/ban-hang/') &&
         extraLangSub !== '/seller-center' &&
@@ -2987,33 +2966,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return seoRes;
       }
 
-      // Chuyển hướng 301 đường dẫn Kênh Người Bán cũ (/ban-hang*, /seller-center*) sang Cổng Quản Trị Gian Hàng độc lập (/seller, /vi/seller & /en/seller)
+      // Chuyển hướng 301 đường dẫn Kênh Người Bán cũ (/ban-hang*, /seller-center*, /{lang}/ban-hang*, /{lang}/seller-center*) sang Cổng Quản Trị Gian Hàng 6 ngôn ngữ
       if (request.method === 'GET' || request.method === 'HEAD') {
-        const lp = pathname.toLowerCase();
-        if (
-          lp === '/ban-hang' ||
-          lp.startsWith('/ban-hang/') ||
-          lp === '/seller-center' ||
-          lp.startsWith('/seller-center/')
-        ) {
-          return Response.redirect(`${url.origin}/seller${url.search}`, 301);
-        }
-        if (
-          lp === '/vi/ban-hang' ||
-          lp.startsWith('/vi/ban-hang/') ||
-          lp === '/vi/seller-center' ||
-          lp.startsWith('/vi/seller-center/')
-        ) {
-          return Response.redirect(`${url.origin}/vi/seller${url.search}`, 301);
-        }
-        if (
-          lp === '/en/ban-hang' ||
-          lp.startsWith('/en/ban-hang/') ||
-          lp === '/en/seller-center' ||
-          lp.startsWith('/en/seller-center/')
-        ) {
-          return Response.redirect(`${url.origin}/en/seller${url.search}`, 301);
-        }
+        const legacySellerRedirect = resolveLegacySellerPortalRedirect(pathname, url.origin, url.search);
+        if (legacySellerRedirect) return legacySellerRedirect;
       }
 
       // Chuyển hướng 301 mọi URL legacy (/test1*, /game/*, /g/*) về Trang Chủ Sàn Universal Mall (phủ cả GET & HEAD)
@@ -3483,18 +3439,13 @@ async function renderSeoHtml(
   };
 
   let storefrontPathOverride: StorefrontPathOverride | undefined;
-  if (pathname.startsWith('/gian-hang/') || pathname.startsWith('/en/gian-hang/') || pathname.startsWith('/vi/gian-hang/')) {
-    const isViStore = pathname.startsWith('/vi/');
-    const isEnPrefixStore = pathname.startsWith('/en/');
-    const rawStoreSlug = pathname
-      .replace(/^\/(?:(?:en|vi)\/)?gian-hang\//i, '')
-      .replace(/\/+$/, '')
-      .trim()
-      .toLowerCase();
-    const canonicalStorePath = isViStore
-      ? `/vi/gian-hang/${rawStoreSlug}`
-      : isEnPrefixStore
-      ? `/en/gian-hang/${rawStoreSlug}`
+  const storePathMatch = /^\/(?:(vi|en|zh|lo|th|ru)\/)?gian-hang\/(.+)$/i.exec(pathname);
+  if (storePathMatch) {
+    const storeLangPrefix = storePathMatch[1] ? storePathMatch[1].toLowerCase() : '';
+    const isViStore = storeLangPrefix === 'vi';
+    const rawStoreSlug = storePathMatch[2].replace(/\/+$/, '').trim().toLowerCase();
+    const canonicalStorePath = storeLangPrefix
+      ? `/${storeLangPrefix}/gian-hang/${rawStoreSlug}`
       : `/gian-hang/${rawStoreSlug}`;
     storefrontPathOverride = { canonicalStorePath, isViStore, rawStoreSlug };
   }

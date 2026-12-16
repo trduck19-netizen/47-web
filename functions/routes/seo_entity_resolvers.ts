@@ -2,6 +2,7 @@ import fallbackGiveawaysData from '../../src/data/giveaways.json';
 import fallbackGamesData from '../data/compact_games_fallback.json';
 import type { Env } from './route_types';
 import { isLegacyGamePortalEnabled } from '../services/legacy_gate_service';
+import { getSellerPortalSsrMeta, getStorefrontSsrMeta } from '../services/ssr_i18n_service';
 
 export interface PinnedLegalSeoTitles {
   termsVi: string;
@@ -420,7 +421,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
   }
 
   if (storefrontPathOverride) {
-    const { canonicalStorePath, isViStore, rawStoreSlug } = storefrontPathOverride;
+    const { canonicalStorePath, rawStoreSlug } = storefrontPathOverride;
     let storeRow: any = null;
     if (env.DB && rawStoreSlug) {
       try {
@@ -431,15 +432,9 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
           .first<any>();
       } catch {}
     }
-    const storeDisplayName = storeRow?.name || rawStoreSlug || (isViStore ? 'Gian Hàng Đối Tác' : 'Official Partner Store');
-    const title = isViStore
-      ? `Gian Hàng ${storeDisplayName} Chính Hãng | ${brandName}`
-      : `${storeDisplayName} - Official Store | ${brandName}`;
-    const description =
-      (storeRow?.description && String(storeRow.description).trim().slice(0, 160)) ||
-      (isViStore
-        ? `Mua sắm mã số & sản phẩm chính hãng tại Gian hàng ${storeDisplayName} trên ${brandName} — giao tự động 0s và bảo chứng người mua.`
-        : `Shop verified digital keys & products from ${storeDisplayName} on ${brandName} with instant 0s delivery & digital code warranty.`);
+    const storeMeta = getStorefrontSsrMeta(targetHtmlLang, storeRow?.name || rawStoreSlug, brandName, storeRow?.description);
+    const title = storeMeta.title;
+    const description = storeMeta.description;
     const ogImg =
       (storeRow?.cover_url && /^https?:\/\/|^\//.test(String(storeRow.cover_url)))
         ? String(storeRow.cover_url)
@@ -1053,24 +1048,14 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     return { title: dhMeta.title, description: dhMeta.description, canonicalPath: canonicalDhPath, ogImage: '/og-image.jpg', extraLdJson: dhSchema };
   }
 
-  if (pathname === '/vi/seller' || pathname.startsWith('/vi/seller/')) {
+  const sellerRouteMatch = /^\/(?:(vi|en|zh|lo|th|ru)\/)?seller(?:\/|$)/i.exec(pathname);
+  if (sellerRouteMatch) {
+    const sellerPrefix = sellerRouteMatch[1] ? `/${sellerRouteMatch[1].toLowerCase()}` : '';
+    const sellerMeta = getSellerPortalSsrMeta(targetHtmlLang, brand.sellerPortalName, brandName);
     return {
-      title: `Kênh Người Bán & Quản Lý Gian Hàng | ${brand.sellerPortalName}`,
-      description: `Quản trị gian hàng số, sản phẩm, kho mã tự động và doanh thu trực tiếp trên ${brandName}.`,
-      canonicalPath: '/vi/seller',
-      ogImage: '/og-image.jpg',
-    };
-  }
-
-  if (
-    pathname === '/en/seller' || pathname.startsWith('/en/seller/') ||
-    pathname === '/seller' || pathname.startsWith('/seller/')
-  ) {
-    const canonSellerPath = pathname.startsWith('/en/') ? '/en/seller' : '/seller';
-    return {
-      title: `Seller Portal & Store Management | ${brand.sellerPortalName}`,
-      description: `Manage your digital storefront, license keys, instant code vault, and direct payouts on ${brandName}.`,
-      canonicalPath: canonSellerPath,
+      title: sellerMeta.title,
+      description: sellerMeta.description,
+      canonicalPath: `${sellerPrefix}/seller`,
       ogImage: '/og-image.jpg',
     };
   }

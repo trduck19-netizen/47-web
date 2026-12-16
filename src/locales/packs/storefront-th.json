@@ -1,0 +1,26 @@
+{
+  "storefrontThemes": {
+    "aurora_indigo": "ออโรร่าอินดิโก้ (มืออาชีพ)",
+    "shopee_flame": "ส้มเพลิงมอลล์",
+    "cyber_emerald": "เขียวมรกตฟินเทค",
+    "royal_violet": "ม่วงแซฟไฟร์รอยัล",
+    "crimson_gaming": "อีสปอร์ตแดงดำ",
+    "gold_luxury": "ทองหรู VIP",
+    "lunar_tet": "ตรุษจีนทองแดง",
+    "lunar_tet_season": "14 ม.ค. – 20 ก.พ.",
+    "christmas_winter": "คริสต์มาสหิมะคริสตัล",
+    "christmas_winter_season": "3 ธ.ค. – 26 ธ.ค.",
+    "black_friday": "แบล็กฟรายเดย์สายฟ้านีออน",
+    "black_friday_season": "20 พ.ย. – 2 ธ.ค.",
+    "halloween_night": "ฮาโลวีนฟักทองเวทมนตร์",
+    "halloween_night_season": "20 ต.ค. – 2 พ.ย.",
+    "valentine_love": "วาเลนไทน์หัวใจทับทิม",
+    "valentine_love_season": "12 ก.พ. – 15 ก.พ.",
+    "new_year_gala": "ปีใหม่พลุแชมเปญ",
+    "new_year_gala_season": "27 ธ.ค. – 5 ม.ค."
+  },
+  "publicStoreExt": {
+    "viewShop": "ดูร้านค้า",
+    "sponsoredPartner": "พาร์ทเนอร์สปอนเซอร์"
+  }
+}

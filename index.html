@@ -34,17 +34,6 @@
         var pathname = window.location.pathname.toLowerCase();
         var searchStr = window.location.search || '';
         var hash = window.location.hash.toLowerCase();
-        // Admin & Seller Portal chỉ hỗ trợ VI/EN: /{zh,lo,th,ru}/admin* → /admin*, /{zh,lo,th,ru}/{seller,ban-hang,seller-center}* → /seller* (EN mặc định, giữ search + hash)
-        try {
-          var rawPortalPath = window.location.pathname;
-          var extraAdminMatch = /^\/(zh|lo|th|ru)\/admin(\/.*)?$/i.exec(rawPortalPath);
-          var extraSellerMatch = extraAdminMatch ? null : /^\/(zh|lo|th|ru)\/(seller|ban-hang|seller-center)(\/.*)?$/i.exec(rawPortalPath);
-          if (extraAdminMatch || extraSellerMatch) {
-            var portalTarget = extraAdminMatch ? ('/admin' + (extraAdminMatch[2] || '')) : ('/seller' + (extraSellerMatch[3] || ''));
-            window.history.replaceState(window.history.state, '', portalTarget + searchStr + (window.location.hash || ''));
-            pathname = portalTarget.toLowerCase();
-          }
-        } catch(e) {}
         var qLang = '';
         try {
           qLang = (new URLSearchParams(searchStr).get('lang') || '').toLowerCase();
@@ -70,8 +59,16 @@
         } catch(e) {}
         var bootBrandName = (bootBrand && bootBrand.brandName) ? bootBrand.brandName : 'Pine Universal Mall';
         var bootAdminName = (bootBrand && bootBrand.adminPortalName) ? bootBrand.adminPortalName : (bootBrandName + ' Admin');
+        var adminTitleByLang = {
+          en: 'Admin Console | ',
+          zh: '管理控制台 | ',
+          th: 'คอนโซลผู้ดูแลระบบ | ',
+          vi: 'Quản Trị Hệ Thống | ',
+          lo: 'ຄອນໂຊນຜູ້ດູແລລະບົບ | ',
+          ru: 'Панель администратора | '
+        };
         if (host.includes('admin-universal-mall') || host.includes('admin-code-game-shop') || host.startsWith('admin.')) {
-          document.title = (bootLang === 'vi' ? 'Quản Trị Hệ Thống | ' : 'Admin Console | ') + bootAdminName;
+          document.title = (adminTitleByLang[bootLang] || adminTitleByLang.en) + bootAdminName;
           if (window.location.pathname === '/' || window.location.pathname === '') {
             window.location.replace('/admin' + (window.location.hash || '#/dashboard'));
             return;
@@ -81,12 +78,7 @@
           host.includes('admin-universal-mall') ||
           host.includes('admin-code-game-shop') ||
           host.startsWith('admin.') ||
-          pathname === '/admin' ||
-          pathname.startsWith('/admin/') ||
-          pathname === '/en/admin' ||
-          pathname.startsWith('/en/admin/') ||
-          pathname === '/vi/admin' ||
-          pathname.startsWith('/vi/admin/');
+          /^\/(?:(?:vi|en|zh|lo|th|ru)\/)?admin(?:\/|$)/i.test(pathname);
         var savedTheme = isAdminSurface ? 'dark' : 'light';
         try {
           if (isAdminSurface) {

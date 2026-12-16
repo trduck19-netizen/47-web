@@ -112,22 +112,22 @@ async function main() {
     assert.equal(getStorefrontLangPrefix('vi'), '/vi');
     assert.equal(getSellerPortalHref('en'), '/seller');
     assert.equal(getSellerPortalHref('vi'), '/vi/seller');
-    assert.equal(getSellerPortalHref('th'), '/seller');
+    assert.equal(getSellerPortalHref('th'), '/th/seller');
 
-    assert.equal(resolveExtraLangPortalPathname('/zh/admin/orders'), '/admin/orders');
-    assert.equal(resolveExtraLangPortalPathname('/ru/seller/products'), '/seller/products');
+    assert.equal(resolveExtraLangPortalPathname('/zh/admin/orders'), null);
+    assert.equal(resolveExtraLangPortalPathname('/ru/seller/products'), null);
 
-    // Admin, Seller & Telegram Bot sources preserve EN-first default & EN->VI ordering
+    // Admin, Seller & Telegram Bot sources expose 6 languages while preserving EN-first default
     const selectorSrc = readRepo('src/components/LanguageSelector.tsx');
-    assert.ok(selectorSrc.includes("l.code === 'vi' || l.code === 'en'"), 'Admin/Seller filter relies on ACTIVE_LANGUAGES order (en before vi)');
+    assert.ok(selectorSrc.includes('const displayLanguages = baseLanguages;'), 'LanguageSelector exposes all 6 ACTIVE_LANGUAGES on Admin & Seller too');
 
     const adminAppSrc = readRepo('src/admin/AdminApp.tsx');
-    assert.ok(adminAppSrc.includes("const isVi = language === 'vi'") && adminAppSrc.includes('/vi/'), 'AdminApp routes client link to / (EN) or /vi/ (VI)');
+    assert.ok(adminAppSrc.includes('getStorefrontLangPrefix(language)'), 'AdminApp routes client link preserving active language prefix');
 
     const sellerAppSrc = readRepo('src/components/seller/SellerPortalApp.tsx');
     const sellerTopbarSrc = readRepo('src/components/seller/SellerPortalTopbar.tsx');
-    assert.ok(sellerAppSrc.includes("language === 'vi'\n        ? '/vi/seller'") || sellerAppSrc.includes("'/vi/seller'"), 'SellerPortalApp routes VI to /vi/seller and EN default to /seller');
-    assert.ok(sellerTopbarSrc.includes("language === 'vi' ? 'VI' : 'EN'"), 'SellerPortalTopbar switches VI/EN cleanly');
+    assert.ok(sellerAppSrc.includes('getSellerPortalHref(nextLang)'), 'SellerPortalApp routes all 6 languages cleanly');
+    assert.ok(sellerTopbarSrc.includes('<LanguageSelector variant="compact" />'), 'SellerPortalTopbar uses full 6-language LanguageSelector');
 
     const tgBotSrc = readRepo('src/components/seller/SellerTelegramBotManager.tsx');
     const tgEnIdx = tgBotSrc.indexOf('<option value="en">');
@@ -420,7 +420,7 @@ async function main() {
       assert.ok(enStoreHtml.includes('hreflang="x-default" href="https://universal-mall-shop.pages.dev/store"'));
       assert.ok(enStoreHtml.includes('hreflang="vi" href="https://universal-mall-shop.pages.dev/vi/store"'));
 
-      // Portal & legacy redirects at Edge Worker
+      // 6-lang Portal SSR & legacy 301 redirects at Edge Worker
       const zhAdminRes = await worker.fetch(
         new Request('https://universal-mall-shop.pages.dev/zh/admin', {
           headers: { Accept: 'text/html', 'User-Agent': 'Mozilla/5.0' },
@@ -428,8 +428,8 @@ async function main() {
         env,
         noopCtx
       );
-      assert.equal(zhAdminRes.status, 302);
-      assert.equal(zhAdminRes.headers.get('Location'), 'https://universal-mall-shop.pages.dev/admin');
+      assert.equal(zhAdminRes.status, 200);
+      assert.ok(/<html\b[^>]*\blang="zh"/i.test(await zhAdminRes.text()));
 
       const ruSellerRes = await worker.fetch(
         new Request('https://universal-mall-shop.pages.dev/ru/seller', {
@@ -438,8 +438,8 @@ async function main() {
         env,
         noopCtx
       );
-      assert.equal(ruSellerRes.status, 302);
-      assert.equal(ruSellerRes.headers.get('Location'), 'https://universal-mall-shop.pages.dev/seller');
+      assert.equal(ruSellerRes.status, 200);
+      assert.ok(/<html\b[^>]*\blang="ru"/i.test(await ruSellerRes.text()));
 
       const viBanHangRes = await worker.fetch(
         new Request('https://universal-mall-shop.pages.dev/vi/ban-hang', {

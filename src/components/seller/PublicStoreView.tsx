@@ -52,7 +52,6 @@ import { useLanguage } from '../../context/LanguageContext';
 import {
   getStorefrontLangPrefix,
   getStorefrontLocaleTag,
-  pickBilingualRecordField,
 } from '../../i18n/storefrontMultilangText';
 import { formatCore } from '../../utils/textUtils';
 import { resolveProductCoverImage, sanitizeImageUrl, PHYSICAL_DEFAULT_IMAGE_URL } from '../../utils/safeImageUrl';
@@ -1197,7 +1196,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                   <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border backdrop-blur-sm inline-flex items-center gap-1 ${bannerPreset.pillClass}`}>
                     <Award className="w-3 h-3" />
                     {isHolidayStore
-                      ? `${bannerPreset.tagText} · ${pickBilingualRecordField(language, bannerPreset.labelVi, bannerPreset.labelEn)}`
+                      ? `${bannerPreset.tagText} · ${t(`storefrontThemes.${bannerPreset.id}`)}`
                       : store.status === 'ACTIVE'
                       ? t('publicStore.badgeOfficial')
                       : t('publicStore.badgePartner')}
@@ -2857,7 +2856,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                           <div className="text-xs bg-background p-2.5 rounded-lg border border-border flex justify-between">
                             <span className="text-muted-foreground font-mono">{directMomoSession.orderRef}</span>
                             <strong className="font-mono text-fuchsia-600 dark:text-fuchsia-400">
-                              {directMomoSession.amount.toLocaleString()}đ
+                              {formatCurrency(directMomoSession.amount)}
                             </strong>
                           </div>
                           <a
