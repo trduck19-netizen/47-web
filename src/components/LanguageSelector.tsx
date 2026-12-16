@@ -407,8 +407,8 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
             ? 'min-h-[38px] px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 dark:border-slate-800 dark:text-slate-200 text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer'
             : isCompactTopbar
               ? onDarkSurface
-                ? 'px-2 py-0.5 flex items-center justify-center gap-1 rounded bg-white/15 hover:bg-white/25 border border-white/25 text-white transition-colors cursor-pointer text-[11px] font-bold'
-                : 'px-2 py-1 flex items-center justify-center gap-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700 dark:text-slate-100 transition-colors cursor-pointer text-[11px] font-bold'
+                ? 'px-2 py-0.5 flex items-center justify-center gap-1 whitespace-nowrap shrink-0 rounded bg-white/15 hover:bg-white/25 border border-white/25 text-white transition-colors cursor-pointer text-[11px] font-bold'
+                : 'px-2 py-1 flex items-center justify-center gap-1 whitespace-nowrap shrink-0 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700 dark:text-slate-100 transition-colors cursor-pointer text-[11px] font-bold'
               : 'p-1.5 sm:px-2.5 sm:py-1.5 flex items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition-all cursor-pointer active:scale-95 shadow-sm'
         }
         title={t?.header?.language || 'Language'}

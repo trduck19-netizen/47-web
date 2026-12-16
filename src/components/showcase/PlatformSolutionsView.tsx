@@ -232,50 +232,52 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
     <div className="min-h-screen bg-neutral-950 text-neutral-100 selection:bg-amber-500 selection:text-neutral-950">
       {/* Top Header Navigation */}
       <header className="sticky top-0 z-50 border-b !border-neutral-800 !bg-neutral-950/90 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             {onNavigateBack && (
               <button
                 onClick={onNavigateBack}
-                className="p-2 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-neutral-400 hover:text-white transition-colors flex items-center gap-1.5 text-xs font-semibold"
+                className="p-2 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white transition-colors flex items-center gap-1.5 text-xs font-semibold shrink-0"
                 title={t('sfModulesExt.sc_backToShopTitle')}
               >
-                <ArrowLeft className="w-4 h-4" />
-                <span className="hidden sm:inline">{t('sfModulesExt.sc_backToMall')}</span>
+                <ArrowLeft className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline whitespace-nowrap">{t('sfModulesExt.sc_backToMall')}</span>
               </button>
             )}
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-neutral-950 font-black shadow-lg shadow-amber-500/20">
+            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+              <div className="hidden sm:flex w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-500 items-center justify-center text-neutral-950 font-black shadow-lg shadow-amber-500/20 shrink-0">
                 <Rocket className="w-5 h-5" />
               </div>
-              <div>
-                <span className="font-extrabold text-base tracking-tight text-white flex items-center gap-1.5">
-                  E-COMMERCE SaaS <span className="text-amber-400">PRO</span>
+              <div className="min-w-0">
+                <span className="font-extrabold text-xs sm:text-base tracking-tight text-white flex items-center gap-1 whitespace-nowrap truncate">
+                  <span>E-COMMERCE</span>
+                  <span className="hidden sm:inline">SaaS</span>
+                  <span className="text-amber-400">PRO</span>
                 </span>
-                <span className="text-[10px] block text-neutral-400 uppercase tracking-wider font-semibold">
+                <span className="hidden sm:block text-[10px] text-neutral-400 uppercase tracking-wider font-semibold truncate">
                   {t('sfModulesExt.sc_headerSubtitle')}
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-4">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <LanguageSelector variant="compact" onDarkSurface />
             <a
               href="https://zalo.me/0988123456"
               target="_blank"
               rel="noreferrer"
-              className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 border border-neutral-800 transition-colors"
+              className="hidden sm:flex px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white text-xs font-semibold items-center gap-1.5 border border-neutral-800 transition-colors whitespace-nowrap shrink-0"
             >
-              <MessageCircle className="w-4 h-4 text-sky-400" />
-              <span className="hidden sm:inline">{t('sfModulesExt.sc_chatZalo')}</span>
+              <MessageCircle className="w-4 h-4 text-sky-400 shrink-0" />
+              <span>{t('sfModulesExt.sc_chatZalo')}</span>
             </a>
             <a
               href="#pricing-section"
-              className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-neutral-950 text-xs font-bold flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all transform active:scale-95"
+              className="px-2.5 sm:px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-neutral-950 text-[11px] sm:text-xs font-bold flex items-center gap-1 sm:gap-1.5 shadow-md shadow-amber-500/20 transition-all transform active:scale-95 whitespace-nowrap shrink-0"
             >
               <span>{t('sfModulesExt.sc_viewPricing')}</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </a>
           </div>
         </div>
