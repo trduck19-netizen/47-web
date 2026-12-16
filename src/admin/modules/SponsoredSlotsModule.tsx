@@ -80,15 +80,15 @@ export const SponsoredSlotsModule: React.FC<SponsoredSlotsModuleProps> = ({ onSh
         drafts[z.zone_id] = { ...z };
       }
       setZoneDrafts(drafts);
-      if (!grantSellerId && Array.isArray(json.sellers) && json.sellers.length > 0) {
-        setGrantSellerId(json.sellers[0].id);
+      if (Array.isArray(json.sellers) && json.sellers.length > 0) {
+        setGrantSellerId((prev) => prev || json.sellers[0].id);
       }
     } catch (err: any) {
       onShowToast(t('sponsored.admin.loadError'), err?.message || 'Network error', 'error');
     } finally {
       setLoading(false);
     }
-  }, [onShowToast, t, grantSellerId]);
+  }, [onShowToast, t]);
 
   useEffect(() => {
     fetchOverview();

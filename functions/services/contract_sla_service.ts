@@ -285,13 +285,35 @@ export async function handleSellerDisputeQuickResolveRoute(
       }
       const grantPrep = prepareIssueDigitalFileGrantStatement({
         db,
-        orderId: `${dispute.order_id}_repl_${Date.now()}`,
+        orderId: String(dispute.order_id),
         productId: targetProductId,
         sellerId,
         buyerMemberId: String(dispute.order_buyer_id || dispute.buyer_member_id),
         releaseId: latestRel.id,
         nowIso,
       });
+      const upsertGrantStmt = db
+        .prepare(
+          `INSERT INTO digital_file_grants (
+             id, order_id, product_id, seller_id, buyer_member_id, release_id,
+             updates_policy, max_downloads, download_count, status, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, 'PINNED_VERSION', 5, 0, 'ACTIVE', ?, ?)
+           ON CONFLICT(order_id, product_id) DO UPDATE SET
+             release_id = excluded.release_id,
+             download_count = 0,
+             status = 'ACTIVE',
+             updated_at = excluded.updated_at`
+        )
+        .bind(
+          grantPrep.grantId,
+          String(dispute.order_id),
+          targetProductId,
+          sellerId,
+          String(dispute.order_buyer_id || dispute.buyer_member_id),
+          latestRel.id,
+          nowIso,
+          nowIso
+        );
       const evidenceJson = JSON.stringify({
         action: 'REPLACE_ITEM',
         mode: 'R2_FILE',
@@ -309,7 +331,7 @@ export async function handleSellerDisputeQuickResolveRoute(
              ) THEN 1 ELSE json('{"bad_invariant') END`
           )
           .bind(disputeId, sellerId),
-        grantPrep.statement,
+        upsertGrantStmt,
         db
           .prepare(
             `UPDATE seller_disputes

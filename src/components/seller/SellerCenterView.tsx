@@ -494,7 +494,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   }, [currentUserId]);
 
   useEffect(() => {
-    if (!currentUserId || !sellerData?.id) {
+    if (!currentUserId || !sellerData?.id || subRole !== 'OWNER') {
       setMomoActive(false);
       setCryptoActive(false);
       setAlipayActive(false);
@@ -536,7 +536,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     return () => {
       active = false;
     };
-  }, [currentUserId, sellerData?.id, activeTab]);
+  }, [currentUserId, sellerData?.id, subRole, activeTab, getHeaders]);
 
   // Đồng bộ snapshot trạng thái gian hàng lên SellerPortalApp (CHỈ phát khi đã xong loading để tuyệt đối không gây vòng lặp remount!)
   useEffect(() => {

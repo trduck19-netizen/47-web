@@ -186,10 +186,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 3. Telegram Bot Test
+    // 3. Telegram Bot Test (ưu tiên wcg_telegram_config_v1 -> telegram_settings_v1 -> env.TELEGRAM_BOT_TOKEN)
     if (serviceId === 'telegram') {
-      const teleConfig = await readSystemSettingJson(env.DB, 'telegram_settings_v1');
-      const token = String(teleConfig?.botToken || teleConfig?.bot_token || env.TELEGRAM_BOT_TOKEN || '').trim();
+      const [ssotTele, legacyTele] = await Promise.all([
+        readSystemSettingJson(env.DB, 'wcg_telegram_config_v1'),
+        readSystemSettingJson(env.DB, 'telegram_settings_v1'),
+      ]);
+      const token = String(
+        ssotTele?.bot_token ||
+          ssotTele?.botToken ||
+          legacyTele?.botToken ||
+          legacyTele?.bot_token ||
+          env.TELEGRAM_BOT_TOKEN ||
+          ''
+      ).trim();
 
       if (!token) {
         return new Response(
@@ -245,15 +255,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 4. Resend Email Test
+    // 4. Resend Email Test (đọc D1 wcg_email_provider_config_v1 + env.RESEND_API_KEY & nhận diện sending-only key)
     if (serviceId === 'resend') {
-      const key = env.RESEND_API_KEY || '';
+      const emailCfg = await readSystemSettingJson(env.DB, 'wcg_email_provider_config_v1');
+      const key = String(
+        emailCfg?.resendApiKey ||
+          emailCfg?.resend_api_key ||
+          ((!emailCfg?.provider || emailCfg?.provider === 'resend') ? emailCfg?.apiKey : '') ||
+          env.RESEND_API_KEY ||
+          ''
+      ).trim();
       if (!key) {
         return new Response(
           JSON.stringify({
             success: false,
             latencyMs: Date.now() - t0,
-            message: 'Chưa thiết lập biến môi trường RESEND_API_KEY trên Cloudflare.',
+            message: 'Chưa thiết lập Resend API Key trong cấu hình Email hoặc biến môi trường Cloudflare.',
           }),
           { status: 200, headers: CORS_HEADERS }
         );
@@ -273,19 +290,26 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 6000);
       try {
-        const pingRes = await fetch('https://api.resend.com/api-keys', {
+        const pingRes = await fetch('https://api.resend.com/domains', {
           headers: { Authorization: `Bearer ${key}` },
           signal: controller.signal,
         });
         clearTimeout(timeoutId);
         const latencyMs = Math.max(1, Date.now() - t0);
+        const errBody: any = pingRes.ok ? null : await pingRes.json().catch(() => ({}));
+        const errText = String(errBody?.message || errBody?.name || '').toLowerCase();
+        const isSendingOnlyValid =
+          (pingRes.status === 401 || pingRes.status === 403) &&
+          (errText.includes('restricted to only send') || errText.includes('restricted_api_key'));
 
-        if (pingRes.ok || pingRes.status === 200) {
+        if (pingRes.ok || pingRes.status === 200 || isSendingOnlyValid) {
           return new Response(
             JSON.stringify({
               success: true,
               latencyMs,
-              message: `Xác thực Resend Email Service thành công (${latencyMs}ms). Khóa API hợp lệ!`,
+              message: isSendingOnlyValid
+                ? `Xác thực Resend Email Service thành công (${latencyMs}ms — khóa Sending-Only hợp lệ)!`
+                : `Xác thực Resend Email Service thành công (${latencyMs}ms). Khóa API hợp lệ!`,
             }),
             { status: 200, headers: CORS_HEADERS }
           );

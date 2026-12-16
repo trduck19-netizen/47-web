@@ -235,16 +235,35 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     await ensureShippingWebhookEventsSchema(env.DB);
 
     const carrier = normalizeCarrierCode(String(params?.carrier || 'GHTK'));
-    const bodyRead = await readJsonBodyWithLimit<any>(request, 65536);
-    if (!bodyRead.ok) {
-      return new Response(
-        JSON.stringify({ success: false, code: bodyRead.code, error: bodyRead.error }),
-        { status: bodyRead.status, headers: CORS_HEADERS }
-      );
+    const contentType = String(request.headers.get('Content-Type') || '').toLowerCase();
+    let body: any = null;
+    if (contentType.includes('application/x-www-form-urlencoded')) {
+      const rawBytes = new Uint8Array(await request.arrayBuffer());
+      if (rawBytes.byteLength > 65536) {
+        return new Response(
+          JSON.stringify({ success: false, code: 'PAYLOAD_TOO_LARGE', error: 'Webhook payload exceeds 64 KB limit.' }),
+          { status: 413, headers: CORS_HEADERS }
+        );
+      }
+      const rawText = new TextDecoder().decode(rawBytes);
+      const sp = new URLSearchParams(rawText);
+      const parsedForm: Record<string, string> = {};
+      sp.forEach((v, k) => {
+        parsedForm[k] = v;
+      });
+      body = Object.keys(parsedForm).length > 0 ? parsedForm : null;
+    } else {
+      const bodyRead = await readJsonBodyWithLimit<any>(request, 65536);
+      if (!bodyRead.ok) {
+        return new Response(
+          JSON.stringify({ success: false, code: bodyRead.code, error: bodyRead.error }),
+          { status: bodyRead.status, headers: CORS_HEADERS }
+        );
+      }
+      body = bodyRead.data;
     }
-    const body = bodyRead.data;
     if (!body || typeof body !== 'object') {
-      return new Response(JSON.stringify({ success: false, error: 'JSON payload required' }), { status: 400, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'JSON or form-urlencoded payload required' }), { status: 400, headers: CORS_HEADERS });
     }
 
     const parsed = mapCarrierWebhookPayload(carrier, body);

@@ -493,7 +493,7 @@ export async function saveShippingCarrierConfig(
 // ============================================================================
 function getCarrierBaseUrls(mode: 'sandbox' | 'production') {
   return {
-    ghtk: mode === 'sandbox' ? 'https://services.ghtklab.com' : 'https://services.giaohangtietkiem.vn',
+    ghtk: mode === 'sandbox' ? 'https://services-staging.ghtklab.com' : 'https://services.giaohangtietkiem.vn',
     ghn: mode === 'sandbox' ? 'https://dev-online-gateway.ghn.vn' : 'https://online-gateway.ghn.vn',
     vtp: 'https://partner.viettelpost.vn',
   };
@@ -502,12 +502,131 @@ function getCarrierBaseUrls(mode: 'sandbox' | 'production') {
 // ============================================================================
 // Live Fee Quote (GHTK / GHN / Viettel Post) with 8s Timeout
 // ============================================================================
+const GHN_HUB_FALLBACK_LOCATIONS: Record<number, { districtId: number; wardCode: string }> = {
+  1: { districtId: 1485, wardCode: '1A0607' }, // Hà Nội - Cầu Giấy - Dịch Vọng
+  2: { districtId: 1442, wardCode: '20101' },  // TP. Hồ Chí Minh - Quận 1 - Bến Nghé
+  4: { districtId: 1526, wardCode: '40101' },  // Đà Nẵng - Hải Châu
+  3: { districtId: 1696, wardCode: '30101' },  // Hải Phòng - Hồng Bàng
+  17: { districtId: 1572, wardCode: '550101' }, // Cần Thơ - Ninh Kiều
+};
+
+function normVnPlace(str: string): string {
+  return String(str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/\b(tp\.?|thanh pho|tinh|quan|huyen|thi xa|phuong|xa|thi tran)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+async function resolveGhnDistrictAndWard(params: {
+  ghnBaseUrl: string;
+  token: string;
+  provinceName: string;
+  districtHint?: string;
+  wardHint?: string;
+  destinationAddress?: string;
+  explicitDistrictId?: number;
+  explicitWardCode?: string;
+  resolvedProvinceId: number;
+  fetchImpl: typeof fetch;
+}): Promise<{ ok: true; districtId: number; wardCode: string } | { ok: false; code: string; error: string }> {
+  const explicitDist = Number(params.explicitDistrictId || 0);
+  const explicitWard = String(params.explicitWardCode || '').trim();
+  if (explicitDist > 0 && explicitWard) {
+    return { ok: true, districtId: explicitDist, wardCode: explicitWard };
+  }
+
+  // Dynamic lookup via GHN Master Data API (Provinces -> Districts -> Wards)
+  try {
+    const provRes = await params.fetchImpl(`${params.ghnBaseUrl}/shiip/public-api/master-data/province`, {
+      method: 'GET',
+      headers: { Token: params.token, 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(5000),
+    });
+    const provJson: any = provRes.ok ? await provRes.json().catch(() => null) : null;
+    const provinces: any[] = Array.isArray(provJson?.data) ? provJson.data : [];
+    const targetProv = normVnPlace(params.provinceName);
+    const matchedProv = provinces.find((p) => {
+      const names = [p?.ProvinceName, ...(Array.isArray(p?.NameExtension) ? p.NameExtension : [])]
+        .map((n) => normVnPlace(String(n || '')))
+        .filter(Boolean);
+      return names.some((n) => n === targetProv || n.includes(targetProv) || targetProv.includes(n));
+    });
+
+    if (matchedProv?.ProvinceID) {
+      const distRes = await params.fetchImpl(`${params.ghnBaseUrl}/shiip/public-api/master-data/district`, {
+        method: 'POST',
+        headers: { Token: params.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ province_id: Number(matchedProv.ProvinceID) }),
+        signal: AbortSignal.timeout(5000),
+      });
+      const distJson: any = distRes.ok ? await distRes.json().catch(() => null) : null;
+      const districts: any[] = Array.isArray(distJson?.data) ? distJson.data : [];
+      const distQuery = normVnPlace(params.districtHint || params.destinationAddress || '');
+      const matchedDist =
+        districts.find((d) => {
+          const names = [d?.DistrictName, ...(Array.isArray(d?.NameExtension) ? d.NameExtension : [])]
+            .map((n) => normVnPlace(String(n || '')))
+            .filter(Boolean);
+          return distQuery && names.some((n) => distQuery.includes(n) || n.includes(distQuery));
+        }) || districts[0];
+
+      const chosenDistId = explicitDist > 0 ? explicitDist : Number(matchedDist?.DistrictID || 0);
+      if (chosenDistId > 0) {
+        if (explicitWard) {
+          return { ok: true, districtId: chosenDistId, wardCode: explicitWard };
+        }
+        const wardRes = await params.fetchImpl(`${params.ghnBaseUrl}/shiip/public-api/master-data/ward`, {
+          method: 'POST',
+          headers: { Token: params.token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ district_id: chosenDistId }),
+          signal: AbortSignal.timeout(5000),
+        });
+        const wardJson: any = wardRes.ok ? await wardRes.json().catch(() => null) : null;
+        const wards: any[] = Array.isArray(wardJson?.data) ? wardJson.data : [];
+        const wardQuery = normVnPlace(params.wardHint || params.destinationAddress || '');
+        const matchedWard =
+          wards.find((w) => {
+            const names = [w?.WardName, ...(Array.isArray(w?.NameExtension) ? w.NameExtension : [])]
+              .map((n) => normVnPlace(String(n || '')))
+              .filter(Boolean);
+            return wardQuery && names.some((n) => wardQuery.includes(n) || n.includes(wardQuery));
+          }) || wards[0];
+        const chosenWardCode = String(matchedWard?.WardCode || '').trim();
+        if (chosenWardCode) {
+          return { ok: true, districtId: chosenDistId, wardCode: chosenWardCode };
+        }
+      }
+    }
+  } catch {
+    // Fallback below if GHN master-data is unreachable
+  }
+
+  const hubFallback = GHN_HUB_FALLBACK_LOCATIONS[params.resolvedProvinceId];
+  if (hubFallback) {
+    return {
+      ok: true,
+      districtId: explicitDist > 0 ? explicitDist : hubFallback.districtId,
+      wardCode: explicitWard || hubFallback.wardCode,
+    };
+  }
+  return {
+    ok: false,
+    code: 'GHN_LOCATION_REQUIRED',
+    error: `Không thể tự tra mã Quận/Phường GHN cho tỉnh "${params.provinceName}". Vui lòng cung cấp toDistrictId & toWardCode hợp lệ.`,
+  };
+}
+
 export interface CalculateCarrierFeeInput {
   carrier?: string;
   pickProvince?: string;
   pickDistrict?: string;
   province?: string;
   district?: string;
+  ward?: string;
   address?: string;
   weightGrams?: number;
   orderValueVnd?: number;
@@ -643,16 +762,44 @@ export async function calculateCarrierFee(
       };
     }
     try {
-      const toDistrictId = Number(input.toDistrictId) > 0 ? Number(input.toDistrictId) : (resolvedDest.id === 2 ? 1442 : 1485);
+      const ghnLoc = await resolveGhnDistrictAndWard({
+        ghnBaseUrl: urls.ghn,
+        token: creds.ghnToken,
+        provinceName: input.province || resolvedDest.name,
+        districtHint: input.district,
+        wardHint: input.ward,
+        destinationAddress: input.address,
+        explicitDistrictId: input.toDistrictId,
+        explicitWardCode: input.toWardCode,
+        resolvedProvinceId: resolvedDest.id,
+        fetchImpl,
+      });
+      if (!ghnLoc.ok) {
+        return {
+          httpStatus: 200,
+          payload: {
+            success: false,
+            configured: true,
+            carrier: 'GHN',
+            carrierName: 'Giao Hàng Nhanh (GHN Express)',
+            code: ghnLoc.code,
+            error: ghnLoc.error,
+            standardEstimateFee: resolvedDest.id === resolvedPick.id ? 25000 : 38000,
+            trackingFormat,
+            trackingLookupUrl,
+            timestamp: nowIso,
+          },
+        };
+      }
       const fromDistrictId = Number(input.fromDistrictId) > 0 ? Number(input.fromDistrictId) : creds.ghnFromDistrictId;
       const body: Record<string, any> = {
         service_type_id: Number(input.serviceTypeId) || 2,
         insurance_value: orderValue,
         weight,
         from_district_id: fromDistrictId,
-        to_district_id: toDistrictId,
+        to_district_id: ghnLoc.districtId,
       };
-      if (input.toWardCode) body.to_ward_code = String(input.toWardCode).trim();
+      if (ghnLoc.wardCode) body.to_ward_code = ghnLoc.wardCode;
 
       const res = await fetchImpl(`${urls.ghn}/shiip/public-api/v2/shipping-order/fee`, {
         method: 'POST',
@@ -961,124 +1108,6 @@ export async function createCarrierShipment(
     }
   }
 
-const GHN_HUB_FALLBACK_LOCATIONS: Record<number, { districtId: number; wardCode: string }> = {
-  1: { districtId: 1485, wardCode: '1A0607' }, // Hà Nội - Cầu Giấy - Dịch Vọng
-  2: { districtId: 1442, wardCode: '20101' },  // TP. Hồ Chí Minh - Quận 1 - Bến Nghé
-  4: { districtId: 1526, wardCode: '40101' },  // Đà Nẵng - Hải Châu
-  3: { districtId: 1696, wardCode: '30101' },  // Hải Phòng - Hồng Bàng
-  17: { districtId: 1572, wardCode: '550101' }, // Cần Thơ - Ninh Kiều
-};
-
-function normVnPlace(str: string): string {
-  return String(str || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/\b(tp\.?|thanh pho|tinh|quan|huyen|thi xa|phuong|xa|thi tran)\b/g, ' ')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
-
-async function resolveGhnDistrictAndWard(params: {
-  ghnBaseUrl: string;
-  token: string;
-  provinceName: string;
-  districtHint?: string;
-  wardHint?: string;
-  destinationAddress?: string;
-  explicitDistrictId?: number;
-  explicitWardCode?: string;
-  resolvedProvinceId: number;
-  fetchImpl: typeof fetch;
-}): Promise<{ ok: true; districtId: number; wardCode: string } | { ok: false; code: string; error: string }> {
-  const explicitDist = Number(params.explicitDistrictId || 0);
-  const explicitWard = String(params.explicitWardCode || '').trim();
-  if (explicitDist > 0 && explicitWard) {
-    return { ok: true, districtId: explicitDist, wardCode: explicitWard };
-  }
-
-  // Dynamic lookup via GHN Master Data API (Provinces -> Districts -> Wards)
-  try {
-    const provRes = await params.fetchImpl(`${params.ghnBaseUrl}/shiip/public-api/master-data/province`, {
-      method: 'GET',
-      headers: { Token: params.token, 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(5000),
-    });
-    const provJson: any = provRes.ok ? await provRes.json().catch(() => null) : null;
-    const provinces: any[] = Array.isArray(provJson?.data) ? provJson.data : [];
-    const targetProv = normVnPlace(params.provinceName);
-    const matchedProv = provinces.find((p) => {
-      const names = [p?.ProvinceName, ...(Array.isArray(p?.NameExtension) ? p.NameExtension : [])]
-        .map((n) => normVnPlace(String(n || '')))
-        .filter(Boolean);
-      return names.some((n) => n === targetProv || n.includes(targetProv) || targetProv.includes(n));
-    });
-
-    if (matchedProv?.ProvinceID) {
-      const distRes = await params.fetchImpl(`${params.ghnBaseUrl}/shiip/public-api/master-data/district`, {
-        method: 'POST',
-        headers: { Token: params.token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ province_id: Number(matchedProv.ProvinceID) }),
-        signal: AbortSignal.timeout(5000),
-      });
-      const distJson: any = distRes.ok ? await distRes.json().catch(() => null) : null;
-      const districts: any[] = Array.isArray(distJson?.data) ? distJson.data : [];
-      const distQuery = normVnPlace(params.districtHint || params.destinationAddress || '');
-      const matchedDist =
-        districts.find((d) => {
-          const names = [d?.DistrictName, ...(Array.isArray(d?.NameExtension) ? d.NameExtension : [])]
-            .map((n) => normVnPlace(String(n || '')))
-            .filter(Boolean);
-          return distQuery && names.some((n) => distQuery.includes(n) || n.includes(distQuery));
-        }) || districts[0];
-
-      const chosenDistId = explicitDist > 0 ? explicitDist : Number(matchedDist?.DistrictID || 0);
-      if (chosenDistId > 0) {
-        if (explicitWard) {
-          return { ok: true, districtId: chosenDistId, wardCode: explicitWard };
-        }
-        const wardRes = await params.fetchImpl(`${params.ghnBaseUrl}/shiip/public-api/master-data/ward`, {
-          method: 'POST',
-          headers: { Token: params.token, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ district_id: chosenDistId }),
-          signal: AbortSignal.timeout(5000),
-        });
-        const wardJson: any = wardRes.ok ? await wardRes.json().catch(() => null) : null;
-        const wards: any[] = Array.isArray(wardJson?.data) ? wardJson.data : [];
-        const wardQuery = normVnPlace(params.wardHint || params.destinationAddress || '');
-        const matchedWard =
-          wards.find((w) => {
-            const names = [w?.WardName, ...(Array.isArray(w?.NameExtension) ? w.NameExtension : [])]
-              .map((n) => normVnPlace(String(n || '')))
-              .filter(Boolean);
-            return wardQuery && names.some((n) => wardQuery.includes(n) || n.includes(wardQuery));
-          }) || wards[0];
-        const chosenWardCode = String(matchedWard?.WardCode || '').trim();
-        if (chosenWardCode) {
-          return { ok: true, districtId: chosenDistId, wardCode: chosenWardCode };
-        }
-      }
-    }
-  } catch {
-    // Fallback below if GHN master-data is unreachable
-  }
-
-  const hubFallback = GHN_HUB_FALLBACK_LOCATIONS[params.resolvedProvinceId];
-  if (hubFallback) {
-    return {
-      ok: true,
-      districtId: explicitDist > 0 ? explicitDist : hubFallback.districtId,
-      wardCode: explicitWard || hubFallback.wardCode,
-    };
-  }
-  return {
-    ok: false,
-    code: 'GHN_LOCATION_REQUIRED',
-    error: `Không thể tự tra mã Quận/Phường GHN cho tỉnh "${params.provinceName}". Vui lòng cung cấp toDistrictId & toWardCode hợp lệ.`,
-  };
-}
-
   if (carrier === 'GHN') {
     if (!creds.ghnToken || !creds.ghnShopId) {
       return {
@@ -1283,7 +1312,16 @@ export async function pingConfiguredShippingCarriers(
     configured.map(async (carrier) => {
       const feeRes = await calculateCarrierFee(
         env,
-        { carrier, province: 'Hà Nội', district: 'Cầu Giấy', weightGrams: 500, orderValueVnd: 100000 },
+        {
+          carrier,
+          province: 'Hà Nội',
+          district: 'Cầu Giấy',
+          ward: 'Dịch Vọng',
+          toDistrictId: 1485,
+          toWardCode: '1A0607',
+          weightGrams: 500,
+          orderValueVnd: 100000,
+        },
         fetchImpl
       );
       const ok = Boolean(feeRes.payload?.success);

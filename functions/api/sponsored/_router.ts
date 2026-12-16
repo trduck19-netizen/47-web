@@ -14,6 +14,7 @@ import {
   placeOrRaiseAuctionBid,
   previewAdVoucher,
   purchaseFixedSponsoredSlot,
+  resolveSponsoredSellerForMember,
   trackSponsoredEvent,
   type SponsoredAdvertiserType,
   type SponsoredZoneId,
@@ -187,13 +188,11 @@ export async function handleSponsoredRequest(
         body.advertiser_type === 'EXTERNAL_PARTNER' ? 'EXTERNAL_PARTNER' : 'INTERNAL_SHOP';
       const subtotal = Math.max(0, Math.round(Number(body.subtotal_core) || 0));
       let previewSellerId: string | null = null;
+      const requestedSellerId = String(request.headers.get('X-Seller-Id') || request.headers.get('x-seller-id') || '').trim() || null;
       const softAuth = await verifyMemberAuth(request, env as any).catch(() => null);
       if (softAuth?.authorized && softAuth.member?.id) {
-        const sRow = await env.DB.prepare('SELECT id FROM sellers WHERE owner_member_id = ? AND deleted_at IS NULL LIMIT 1')
-          .bind(String(softAuth.member.id))
-          .first<{ id?: string }>()
-          .catch(() => null);
-        previewSellerId = sRow?.id ? String(sRow.id) : null;
+        const sRes = await resolveSponsoredSellerForMember(env.DB, String(softAuth.member.id), requestedSellerId).catch(() => null);
+        previewSellerId = sRes && sRes.ok && sRes.seller?.id ? String(sRes.seller.id) : null;
       }
       const preview = await previewAdVoucher(env.DB, String(body.code || ''), subtotal, advType, previewSellerId);
       if (!preview.ok) {
@@ -212,6 +211,7 @@ export async function handleSponsoredRequest(
     }
     const memberId = String(auth.member.id);
     const memberEmail = String(auth.member.email || '');
+    const requestedSellerId = String(request.headers.get('X-Seller-Id') || request.headers.get('x-seller-id') || '').trim() || null;
 
     // 5. GET /api/sponsored/my — Member & Seller dashboard snapshot
     if (method === 'GET' && sub === 'my') {
@@ -224,13 +224,11 @@ export async function handleSponsoredRequest(
         .bind(memberId)
         .first<any>();
 
-      const sellerRow = await env.DB
-        .prepare(
-          `SELECT id, name, slug, status, fraud_banned, reputation_score, available_balance_core, pending_balance_core
-           FROM sellers WHERE owner_member_id = ? AND deleted_at IS NULL LIMIT 1`
-        )
-        .bind(memberId)
-        .first<any>();
+      const sellerResolved = await resolveSponsoredSellerForMember(env.DB, memberId, requestedSellerId);
+      if (!sellerResolved.ok) {
+        return jsonRes({ success: false, code: sellerResolved.code, error: sellerResolved.error }, sellerResolved.status);
+      }
+      const sellerRow = sellerResolved.seller;
 
       let sellerRiskTier = 'SAFE';
       let sellerProducts: any[] = [];
@@ -261,32 +259,59 @@ export async function handleSponsoredRequest(
         sellerProducts = pRes.results || [];
       }
 
-      const campRes = await env.DB
-        .prepare(
-          `SELECT c.*, p.name AS product_title,
-                  CASE
-                    WHEN p.id IS NULL THEN NULL
-                    WHEN COALESCE(p.is_paused, 0) = 1 THEN 0
-                    WHEN (SELECT COUNT(*) FROM seller_codes sc_all WHERE sc_all.product_id = p.id AND sc_all.deleted_at IS NULL) > 0
-                      THEN (SELECT COUNT(*) FROM seller_codes sc_in WHERE sc_in.product_id = p.id AND sc_in.status = 'IN_STOCK' AND sc_in.deleted_at IS NULL)
-                    ELSE COALESCE(p.stock_quantity, 0)
-                  END AS product_stock
-           FROM sponsored_campaigns c
-           LEFT JOIN seller_products p ON p.id = c.product_id
-           WHERE c.owner_member_id = ?
-           ORDER BY c.created_at DESC LIMIT 60`
-        )
-        .bind(memberId)
-        .all<any>();
+      const campRes = sellerRow?.id
+        ? await env.DB
+            .prepare(
+              `SELECT c.*, p.name AS product_title,
+                      CASE
+                        WHEN p.id IS NULL THEN NULL
+                        WHEN COALESCE(p.is_paused, 0) = 1 THEN 0
+                        WHEN (SELECT COUNT(*) FROM seller_codes sc_all WHERE sc_all.product_id = p.id AND sc_all.deleted_at IS NULL) > 0
+                          THEN (SELECT COUNT(*) FROM seller_codes sc_in WHERE sc_in.product_id = p.id AND sc_in.status = 'IN_STOCK' AND sc_in.deleted_at IS NULL)
+                        ELSE COALESCE(p.stock_quantity, 0)
+                      END AS product_stock
+               FROM sponsored_campaigns c
+               LEFT JOIN seller_products p ON p.id = c.product_id
+               WHERE c.owner_member_id = ? OR c.seller_id = ?
+               ORDER BY c.created_at DESC LIMIT 60`
+            )
+            .bind(memberId, sellerRow.id)
+            .all<any>()
+        : await env.DB
+            .prepare(
+              `SELECT c.*, p.name AS product_title,
+                      CASE
+                        WHEN p.id IS NULL THEN NULL
+                        WHEN COALESCE(p.is_paused, 0) = 1 THEN 0
+                        WHEN (SELECT COUNT(*) FROM seller_codes sc_all WHERE sc_all.product_id = p.id AND sc_all.deleted_at IS NULL) > 0
+                          THEN (SELECT COUNT(*) FROM seller_codes sc_in WHERE sc_in.product_id = p.id AND sc_in.status = 'IN_STOCK' AND sc_in.deleted_at IS NULL)
+                        ELSE COALESCE(p.stock_quantity, 0)
+                      END AS product_stock
+               FROM sponsored_campaigns c
+               LEFT JOIN seller_products p ON p.id = c.product_id
+               WHERE c.owner_member_id = ?
+               ORDER BY c.created_at DESC LIMIT 60`
+            )
+            .bind(memberId)
+            .all<any>();
 
-      const bidRes = await env.DB
-        .prepare(
-          `SELECT * FROM sponsored_auction_bids
-           WHERE owner_member_id = ?
-           ORDER BY auction_date DESC, created_at DESC LIMIT 40`
-        )
-        .bind(memberId)
-        .all<any>();
+      const bidRes = sellerRow?.id
+        ? await env.DB
+            .prepare(
+              `SELECT * FROM sponsored_auction_bids
+               WHERE owner_member_id = ? OR seller_id = ?
+               ORDER BY auction_date DESC, created_at DESC LIMIT 40`
+            )
+            .bind(memberId, sellerRow.id)
+            .all<any>()
+        : await env.DB
+            .prepare(
+              `SELECT * FROM sponsored_auction_bids
+               WHERE owner_member_id = ?
+               ORDER BY auction_date DESC, created_at DESC LIMIT 40`
+            )
+            .bind(memberId)
+            .all<any>();
 
       // Compute current projected rank for own HELD bids
       const bidsWithRank = [];
@@ -360,11 +385,11 @@ export async function handleSponsoredRequest(
       let isZeroCoreVoucherPurchase = false;
       let callerSellerId: string | null = null;
       if (advType === 'INTERNAL_SHOP') {
-        const sRow = await env.DB.prepare('SELECT id FROM sellers WHERE owner_member_id = ? AND deleted_at IS NULL LIMIT 1')
-          .bind(memberId)
-          .first<{ id?: string }>()
-          .catch(() => null);
-        callerSellerId = sRow?.id ? String(sRow.id) : null;
+        const sRes = await resolveSponsoredSellerForMember(env.DB, memberId, requestedSellerId);
+        if (!sRes.ok) {
+          return jsonRes({ success: false, code: sRes.code, error: sRes.error }, sRes.status);
+        }
+        callerSellerId = sRes.seller?.id ? String(sRes.seller.id) : null;
       }
       if (rawVoucherCode && isValidZoneId(zoneIdRaw)) {
         const zones = await listSponsoredZones(env.DB);
@@ -434,6 +459,7 @@ export async function handleSponsoredRequest(
           env,
           memberId,
           memberEmail,
+          requestedSellerId,
           advertiserType: advType,
           zoneId,
           targetIndustryId: String(body.target_industry_id || ''),
@@ -534,6 +560,7 @@ export async function handleSponsoredRequest(
           env,
           memberId,
           memberEmail,
+          requestedSellerId,
           advertiserType: advType,
           zoneId,
           targetIndustryId: String(body.target_industry_id || ''),
@@ -596,10 +623,17 @@ export async function handleSponsoredRequest(
       }
       const campId = segments[1];
       const camp = await env.DB
-        .prepare('SELECT id, owner_member_id, auto_renew FROM sponsored_campaigns WHERE id = ? LIMIT 1')
+        .prepare('SELECT id, owner_member_id, seller_id, auto_renew FROM sponsored_campaigns WHERE id = ? LIMIT 1')
         .bind(campId)
         .first<any>();
-      if (!camp || String(camp.owner_member_id) !== memberId) {
+      let canManageCamp = Boolean(camp && String(camp.owner_member_id) === memberId);
+      if (camp && !canManageCamp && camp.seller_id) {
+        const sRes = await resolveSponsoredSellerForMember(env.DB, memberId, String(camp.seller_id));
+        if (sRes.ok && sRes.seller?.id && String(sRes.seller.id) === String(camp.seller_id)) {
+          canManageCamp = true;
+        }
+      }
+      if (!camp || !canManageCamp) {
         return jsonRes({ success: false, error: 'Không tìm thấy chiến dịch của bạn.' }, 404);
       }
       const nextVal = Number(camp.auto_renew) === 1 ? 0 : 1;
@@ -620,7 +654,7 @@ export async function handleSponsoredRequest(
       return jsonRes({ success: true, auto_renew: nextVal === 1 });
     }
 
-    // 9. POST /api/sponsored/campaigns/:id/cancel — Owner self-cancel (only while PENDING_REVIEW or SCHEDULED before live) [Rate-limited 20/h]
+    // 9. POST /api/sponsored/campaigns/:id/cancel — Owner/Marketing self-cancel (only while PENDING_REVIEW or SCHEDULED before live) [Rate-limited 20/h]
     if (method === 'POST' && segments[0] === 'campaigns' && segments[1] && segments[2] === 'cancel') {
       const rl = await checkSponsoredRateLimit(env.DB, `usr:${memberId}`, 'SPONSORED_MUTATE');
       if (!rl.ok) {
@@ -628,10 +662,17 @@ export async function handleSponsoredRequest(
       }
       const campId = segments[1];
       const camp = await env.DB
-        .prepare('SELECT id, owner_member_id, status, moderation_status FROM sponsored_campaigns WHERE id = ? LIMIT 1')
+        .prepare('SELECT id, owner_member_id, seller_id, status, moderation_status FROM sponsored_campaigns WHERE id = ? LIMIT 1')
         .bind(campId)
         .first<any>();
-      if (!camp || String(camp.owner_member_id) !== memberId) {
+      let canManageCamp = Boolean(camp && String(camp.owner_member_id) === memberId);
+      if (camp && !canManageCamp && camp.seller_id) {
+        const sRes = await resolveSponsoredSellerForMember(env.DB, memberId, String(camp.seller_id));
+        if (sRes.ok && sRes.seller?.id && String(sRes.seller.id) === String(camp.seller_id)) {
+          canManageCamp = true;
+        }
+      }
+      if (!camp || !canManageCamp) {
         return jsonRes({ success: false, error: 'Không tìm thấy chiến dịch của bạn.' }, 404);
       }
       if (camp.status === 'ACTIVE' || camp.status === 'PAUSED_OOS') {

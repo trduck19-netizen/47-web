@@ -459,14 +459,14 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
       });
       const data = await res.json();
       if (data.success) {
-        onShowToast(t('admOpsAExt.cr_toastSnapshotCreated'), 'success');
+        onShowToast(t('admOpsAExt.cr_toastSnapshotCreated'), '', 'success');
         fetchSnapshots();
         fetchSyncStatus();
       } else {
-        onShowToast(t('admOpsAExt.cr_toastSnapshotCreateErr', { error: data.error || t('admOpsAExt.cr_statusFailed') }), 'error');
+        onShowToast(t('admOpsAExt.cr_toastSnapshotCreateErr', { error: data.error || t('admOpsAExt.cr_statusFailed') }), '', 'error');
       }
     } catch {
-      onShowToast(t('admOpsAExt.cr_toastSnapshotNetErr'), 'error');
+      onShowToast(t('admOpsAExt.cr_toastSnapshotNetErr'), '', 'error');
     } finally {
       setIsCreatingSnapshot(false);
     }
@@ -486,14 +486,14 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
       });
       const data = await res.json();
       if (data.success) {
-        onShowToast(t('admOpsAExt.cr_toastSnapshotRestored'), 'success');
+        onShowToast(t('admOpsAExt.cr_toastSnapshotRestored'), '', 'success');
         await loadData();
         await fetchSyncStatus();
       } else {
-        onShowToast(t('admOpsAExt.cr_toastSnapshotRestoreErr', { error: data.error || t('admOpsAExt.cr_statusFailed') }), 'error');
+        onShowToast(t('admOpsAExt.cr_toastSnapshotRestoreErr', { error: data.error || t('admOpsAExt.cr_statusFailed') }), '', 'error');
       }
     } catch {
-      onShowToast(t('admOpsAExt.cr_toastSnapshotRestoreNetErr'), 'error');
+      onShowToast(t('admOpsAExt.cr_toastSnapshotRestoreNetErr'), '', 'error');
     } finally {
       setIsRestoringSnapshot(false);
     }
@@ -1784,7 +1784,7 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
         setCopiedSnippet(type);
         setTimeout(() => setCopiedSnippet(null), 2000);
       }
-      onShowToast(t('admOpsAExt.cr_toastCopiedClipboard'), 'success');
+      onShowToast(t('admOpsAExt.cr_toastCopiedClipboard'), '', 'success');
     }
   };
 
@@ -1793,15 +1793,15 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
     setCrawlerApiConfig(nextConfig);
     const ok = await adminDataService.saveCrawlerApiConfig(nextConfig);
     if (ok) {
-      onShowToast(t('admOpsAExt.cr_toastApiConfigSaved'), 'success');
+      onShowToast(t('admOpsAExt.cr_toastApiConfigSaved'), '', 'success');
     } else {
-      onShowToast(t('admOpsAExt.cr_toastApiConfigErr'), 'error');
+      onShowToast(t('admOpsAExt.cr_toastApiConfigErr'), '', 'error');
     }
   };
 
   const handleRegenerateApiKey = async () => {
     if (typeof crypto === 'undefined' || !crypto.getRandomValues) {
-      onShowToast(t('admOpsAExt.cr_toastWebCryptoErr'), 'error');
+      onShowToast(t('admOpsAExt.cr_toastWebCryptoErr'), '', 'error');
       return;
     }
     const randBytes = new Uint8Array(8);
@@ -1809,12 +1809,12 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
     const randomHex = Array.from(randBytes).map((b) => b.toString(16).padStart(2, '0')).join('');
     const newKey = `pine_muse_${randomHex}`;
     await handleSaveApiConfig({ apiKey: newKey });
-    onShowToast(t('admOpsAExt.cr_toastApiKeyCreated', { key: newKey }), 'success');
+    onShowToast(t('admOpsAExt.cr_toastApiKeyCreated', { key: newKey }), '', 'success');
   };
 
   const handleExecuteApiTest = async () => {
     if (!testGameInput.trim()) {
-      onShowToast(t('admOpsAExt.cr_toastApiTestNoGame'), 'error');
+      onShowToast(t('admOpsAExt.cr_toastApiTestNoGame'), '', 'error');
       return;
     }
     const rawLines = testCodesInput
@@ -1825,7 +1825,7 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
     const hasInstructions = Boolean(testInstructionsInput.trim() || testRedeemUrlInput.trim());
 
     if (rawLines.length === 0 && !hasInstructions) {
-      onShowToast(t('admOpsAExt.cr_toastApiTestNoPayload'), 'error');
+      onShowToast(t('admOpsAExt.cr_toastApiTestNoPayload'), '', 'error');
       return;
     }
 
@@ -1866,16 +1866,16 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
 
       if (data && data.success) {
         const msg = data.message || t('admOpsAExt.cr_toastApiTestSuccess', { count: data.totalAdded || 0 });
-        onShowToast(msg, 'success');
+        onShowToast(msg, '', 'success');
         loadData();
       } else {
         setApiTestError(data?.error || t('admOpsAExt.cr_apiTestFailDefault'));
-        onShowToast(data?.error || t('admOpsAExt.cr_toastApiTestFail'), 'error');
+        onShowToast(data?.error || t('admOpsAExt.cr_toastApiTestFail'), '', 'error');
       }
     } catch (err: any) {
       const errMsg = err?.message || t('admOpsAExt.cr_apiTestConnErr');
       setApiTestError(errMsg);
-      onShowToast(errMsg, 'error');
+      onShowToast(errMsg, '', 'error');
     } finally {
       setIsExecutingApiTest(false);
     }
@@ -1886,9 +1886,9 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
     try {
       const liveLogs = await adminDataService.fetchLiveCrawlerApiLogs();
       setCrawlerApiLogs(liveLogs);
-      onShowToast(t('admOpsAExt.cr_toastApiLogsRefreshed'), 'success');
+      onShowToast(t('admOpsAExt.cr_toastApiLogsRefreshed'), '', 'success');
     } catch {
-      onShowToast(t('admOpsAExt.cr_toastApiLogsRefreshErr'), 'error');
+      onShowToast(t('admOpsAExt.cr_toastApiLogsRefreshErr'), '', 'error');
     } finally {
       setIsLoadingApiLogs(false);
     }

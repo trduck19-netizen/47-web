@@ -25,7 +25,7 @@ import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface SupplierConnectorsModuleProps {
-  onShowToast?: (message: string, type: 'success' | 'error' | 'info' | 'warning') => void;
+  onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
 }
 
 type SubTab = 'suppliers' | 'products' | 'ledger' | 'webhooks' | 'docs';
@@ -279,10 +279,10 @@ export const SupplierConnectorsModule: React.FC<SupplierConnectorsModuleProps> =
           setDeliveries(Array.isArray(whData.deliveries) ? whData.deliveries : []);
         }
         if (silent) {
-          onShowToast?.(t('supplierConnectors.toastLoaded'), 'success');
+          onShowToast?.(t('supplierConnectors.toastLoaded'), '', 'success');
         }
       } catch (err: any) {
-        onShowToast?.(`${t('supplierConnectors.toastError')}: ${err?.message || ''}`, 'error');
+        onShowToast?.(`${t('supplierConnectors.toastError')}: ${err?.message || ''}`, '', 'error');
       } finally {
         setLoading(false);
       }
@@ -313,7 +313,7 @@ export const SupplierConnectorsModule: React.FC<SupplierConnectorsModuleProps> =
     try {
       await navigator.clipboard.writeText(text);
       setCopiedKey(key);
-      onShowToast?.(t('supplierConnectors.toastCopied'), 'success');
+      onShowToast?.(t('supplierConnectors.toastCopied'), '', 'success');
       setTimeout(() => setCopiedKey(null), 1800);
     } catch {}
   };
@@ -371,11 +371,12 @@ export const SupplierConnectorsModule: React.FC<SupplierConnectorsModuleProps> =
         editingSupplierId
           ? t('supplierConnectors.toastUpdatedSupplier')
           : t('supplierConnectors.toastCreatedSupplier'),
+        '',
         'success'
       );
       await loadAll(false);
     } catch (err: any) {
-      onShowToast?.(`${t('supplierConnectors.toastError')}: ${err?.message || ''}`, 'error');
+      onShowToast?.(`${t('supplierConnectors.toastError')}: ${err?.message || ''}`, '', 'error');
     } finally {
       setSavingSupplier(false);
     }
@@ -388,10 +389,10 @@ export const SupplierConnectorsModule: React.FC<SupplierConnectorsModuleProps> =
       const res = await apiFetch(`/api/admin/suppliers/${encodeURIComponent(id)}`, { method: 'DELETE' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.success) throw new Error(data?.error || `HTTP ${res.status}`);
-      onShowToast?.(t('supplierConnectors.toastDeletedSupplier'), 'success');
+      onShowToast?.(t('supplierConnectors.toastDeletedSupplier'), '', 'success');
       await loadAll(false);
     } catch (err: any) {
-      onShowToast?.(`${t('supplierConnectors.toastError')}: ${err?.message || ''}`, 'error');
+      onShowToast?.(`${t('supplierConnectors.toastError')}: ${err?.message || ''}`, '', 'error');
     } finally {
       setBusyId(null);
     }
@@ -408,11 +409,12 @@ export const SupplierConnectorsModule: React.FC<SupplierConnectorsModuleProps> =
         data?.success
           ? `${action.toUpperCase()} OK${data?.synced !== undefined ? ` (${data.synced})` : ''}`
           : `${action.toUpperCase()}: ${data?.error || data?.health_status || 'ERROR'}`,
+        '',
         data?.success ? 'success' : 'warning'
       );
       await loadAll(false);
     } catch (err: any) {
-      onShowToast?.(`${t('supplierConnectors.toastError')}: ${err?.message || ''}`, 'error');
+      onShowToast?.(`${t('supplierConnectors.toastError')}: ${err?.message || ''}`, '', 'error');
     } finally {
       setBusyId(null);
     }
@@ -437,10 +439,10 @@ export const SupplierConnectorsModule: React.FC<SupplierConnectorsModuleProps> =
       setSettleAmount('');
       setSettleRef('');
       setSettleNote('');
-      onShowToast?.(t('supplierConnectors.toastSettled'), 'success');
+      onShowToast?.(t('supplierConnectors.toastSettled'), '', 'success');
       await loadAll(false);
     } catch (err: any) {
-      onShowToast?.(`${t('supplierConnectors.toastError')}: ${err?.message || ''}`, 'error');
+      onShowToast?.(`${t('supplierConnectors.toastError')}: ${err?.message || ''}`, '', 'error');
     } finally {
       setSavingSettle(false);
     }
@@ -462,10 +464,10 @@ export const SupplierConnectorsModule: React.FC<SupplierConnectorsModuleProps> =
       setShowWebhookModal(false);
       setWebhookForm({ ...DEFAULT_WEBHOOK_FORM });
       if (data.raw_hmac_secret) setOneTimeSecret(String(data.raw_hmac_secret));
-      onShowToast?.(t('supplierConnectors.toastCreatedWebhook'), 'success');
+      onShowToast?.(t('supplierConnectors.toastCreatedWebhook'), '', 'success');
       await loadAll(false);
     } catch (err: any) {
-      onShowToast?.(`${t('supplierConnectors.toastError')}: ${err?.message || ''}`, 'error');
+      onShowToast?.(`${t('supplierConnectors.toastError')}: ${err?.message || ''}`, '', 'error');
     } finally {
       setSavingWebhook(false);
     }
@@ -480,10 +482,10 @@ export const SupplierConnectorsModule: React.FC<SupplierConnectorsModuleProps> =
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.success) throw new Error(data?.error || `HTTP ${res.status}`);
-      onShowToast?.(t('supplierConnectors.toastDeletedWebhook'), 'success');
+      onShowToast?.(t('supplierConnectors.toastDeletedWebhook'), '', 'success');
       await loadAll(false);
     } catch (err: any) {
-      onShowToast?.(`${t('supplierConnectors.toastError')}: ${err?.message || ''}`, 'error');
+      onShowToast?.(`${t('supplierConnectors.toastError')}: ${err?.message || ''}`, '', 'error');
     } finally {
       setBusyId(null);
     }
@@ -498,11 +500,12 @@ export const SupplierConnectorsModule: React.FC<SupplierConnectorsModuleProps> =
       const data = await res.json().catch(() => ({}));
       onShowToast?.(
         data?.success ? 'HMAC Ping: DELIVERED' : `HMAC Ping: FAILED (${data?.failed || 1})`,
+        '',
         data?.success ? 'success' : 'warning'
       );
       await loadAll(false);
     } catch (err: any) {
-      onShowToast?.(`${t('supplierConnectors.toastError')}: ${err?.message || ''}`, 'error');
+      onShowToast?.(`${t('supplierConnectors.toastError')}: ${err?.message || ''}`, '', 'error');
     } finally {
       setBusyId(null);
     }
@@ -518,11 +521,12 @@ export const SupplierConnectorsModule: React.FC<SupplierConnectorsModuleProps> =
       const data = await res.json().catch(() => ({}));
       onShowToast?.(
         data?.success ? 'Retry: DELIVERED' : `Retry: ${data?.error || 'FAILED'}`,
+        '',
         data?.success ? 'success' : 'warning'
       );
       await loadAll(false);
     } catch (err: any) {
-      onShowToast?.(`${t('supplierConnectors.toastError')}: ${err?.message || ''}`, 'error');
+      onShowToast?.(`${t('supplierConnectors.toastError')}: ${err?.message || ''}`, '', 'error');
     } finally {
       setBusyId(null);
     }

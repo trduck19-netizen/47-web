@@ -139,11 +139,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // 2. Dual-Axis Rate Limiting via D1 (IP 'LOGIN' + Account 'LOGIN_ACCT', Max 5 failed attempts in 15 minutes, Fail-Closed 503)
     const checkLoginRateLimits = async (): Promise<Response | null> => {
       try {
-        await env.DB.prepare(
-          "DELETE FROM ip_rate_limits WHERE action_type IN ('LOGIN', 'LOGIN_ACCT') AND locked_until > 0 AND locked_until <= ?"
-        )
-          .bind(nowMs)
-          .run();
+        // Point-delete expired lockouts for the caller's own keys via PRIMARY KEY (ip_address, action_type)
+        // instead of scanning the entire ip_rate_limits table on every login request.
+        await env.DB.batch([
+          env.DB.prepare(
+            "DELETE FROM ip_rate_limits WHERE ip_address = ? AND action_type = 'LOGIN' AND locked_until > 0 AND locked_until <= ?"
+          ).bind(clientIp, nowMs),
+          env.DB.prepare(
+            "DELETE FROM ip_rate_limits WHERE ip_address = ? AND action_type = 'LOGIN_ACCT' AND locked_until > 0 AND locked_until <= ?"
+          ).bind(accountRateKey, nowMs),
+        ]);
+        // Opportunistic indexed sweep (5% traffic) using idx_ip_rate_limits_action_locked
+        if (Math.random() < 0.05) {
+          await env.DB.prepare(
+            "DELETE FROM ip_rate_limits WHERE action_type IN ('LOGIN', 'LOGIN_ACCT') AND locked_until > 0 AND locked_until <= ?"
+          )
+            .bind(nowMs)
+            .run()
+            .catch(() => {});
+        }
 
         const [ipRateRow, acctRateRow] = await Promise.all([
           env.DB.prepare(

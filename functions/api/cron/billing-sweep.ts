@@ -11,6 +11,7 @@ import { sweepExpiredSellers } from '../../services/seller_lifecycle_service';
 import { auditApprovedPromoSubmissions } from '../../services/seller_promo_extension_service';
 import { sweepExpiredUniversalQrIntents } from '../../services/seller_universal_qr_service';
 import { downgradeExpiredProSellers } from '../../services/seller_saas_service';
+import { sweepBreachedDisputeSlas } from '../../services/contract_sla_service';
 
 async function getCronTableCols(db: D1Database, tableName: string): Promise<Set<string>> {
   try {
@@ -284,6 +285,30 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
   }
 
+  // 12. Contract SLA Dispute Breach Sweep (Chặng 5.2 / Đợt 3 P1-29)
+  let disputeSlaSweep: Record<string, any> = { ok: true, breached_count: 0 };
+  try {
+    const slaCols = await getCronTableCols(env.DB, 'seller_disputes');
+    if (slaCols.has('seller_sla_deadline_at')) {
+      const res = await sweepBreachedDisputeSlas(env.DB);
+      disputeSlaSweep = {
+        ok: true,
+        breached_count: Number(res?.breachedCount || 0),
+        breached_dispute_ids: Array.isArray(res?.breachedDisputeIds) ? res.breachedDisputeIds.slice(0, 50) : [],
+        quarantined_seller_ids: Array.isArray(res?.quarantinedSellerIds) ? res.quarantinedSellerIds.slice(0, 50) : [],
+      };
+    } else {
+      disputeSlaSweep = { ok: true, skipped: true, breached_count: 0 };
+    }
+  } catch (err: any) {
+    const msg = String(err?.message || 'Dispute SLA sweep failed');
+    if (/no such (column|table)/i.test(msg)) {
+      disputeSlaSweep = { ok: true, skipped: true, breached_count: 0 };
+    } else {
+      disputeSlaSweep = { ok: false, breached_count: 0, error: msg };
+    }
+  }
+
   const failedPhases: string[] = [];
   if (!billingPhase.ok) failedPhases.push('billing_sweep');
   if (!payCoreReaper.ok) failedPhases.push('pay_core_reaper');
@@ -296,6 +321,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   if (!promoRetentionAudit.ok) failedPhases.push('promo_retention_audit');
   if (!universalQrSweep.ok) failedPhases.push('universal_qr_sweep');
   if (!saasProDowngrade.ok) failedPhases.push('saas_pro_downgrade');
+  if (!disputeSlaSweep.ok) failedPhases.push('dispute_sla_sweep');
   const allOk = failedPhases.length === 0;
 
   return new Response(
@@ -315,6 +341,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       promo_retention_audit: promoRetentionAudit,
       universal_qr_sweep: universalQrSweep,
       saas_pro_downgrade: saasProDowngrade,
+      dispute_sla_sweep: disputeSlaSweep,
       timestamp: new Date().toISOString(),
     }),
     { status: allOk ? 200 : 500, headers: CORS_HEADERS }

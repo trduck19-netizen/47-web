@@ -140,7 +140,7 @@ export const SellerCryptoPanel: React.FC<SellerCryptoPanelProps> = ({ getHeaders
     }
   }, [t]);
 
-  const fetchTransactions = useCallback(async (filter = txFilter) => {
+  const fetchTransactions = useCallback(async (filter: 'all' | 'exceptions' | 'success' = 'all') => {
     try {
       const res = await fetch(`/api/seller/crypto/transactions?filter=${filter}&limit=50`, {
         headers: getHeadersRef.current(),
@@ -152,7 +152,7 @@ export const SellerCryptoPanel: React.FC<SellerCryptoPanelProps> = ({ getHeaders
         setTransactions(data.transactions);
       }
     } catch {}
-  }, [txFilter]);
+  }, []);
 
   useEffect(() => {
     void fetchConfig();

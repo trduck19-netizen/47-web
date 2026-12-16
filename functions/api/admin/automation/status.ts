@@ -152,7 +152,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       (async () => {
         const t0 = Date.now();
         const val = await env.DB
-          .prepare("SELECT key, value FROM system_settings WHERE key IN ('wcg_admin_sepay_v4', 'telegram_settings_v1')")
+          .prepare("SELECT key, value FROM system_settings WHERE key IN ('wcg_admin_sepay_v4', 'wcg_telegram_config_v1', 'telegram_settings_v1', 'wcg_email_provider_config_v1')")
           .all<any>()
           .catch(() => ({ results: [] as any[] }));
         return { val, ms: Date.now() - t0 };
@@ -177,15 +177,22 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     d1Latency = probeRes.ms;
     d1TablesCount = tablesRes?.count || 0;
 
+    let emailConfig: any = null;
+    let legacyTeleConfig: any = null;
     if (sysRows && Array.isArray(sysRows.results)) {
       for (const r of sysRows.results) {
         if (!r?.key || !r?.value) continue;
         try {
           const parsed = typeof r.value === 'string' ? JSON.parse(r.value) : r.value;
           if (r.key === 'wcg_admin_sepay_v4') sepayConfig = parsed;
-          if (r.key === 'telegram_settings_v1') teleConfig = parsed;
+          if (r.key === 'wcg_telegram_config_v1') teleConfig = parsed;
+          if (r.key === 'telegram_settings_v1') legacyTeleConfig = parsed;
+          if (r.key === 'wcg_email_provider_config_v1') emailConfig = parsed;
         } catch {}
       }
+    }
+    if (!teleConfig && legacyTeleConfig) {
+      teleConfig = legacyTeleConfig;
     }
 
     if (toggleRow?.value_json) {
@@ -200,14 +207,24 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const sepayHasConnectedFlag = Boolean(sepayConfig?.isConnected === true || sepayConfig?.is_connected === true);
     const sepayConnected = Boolean(sepayValidKey && sepayHasConnectedFlag && (sepayConfig?.enabled !== false));
 
-    // 3. Kiểm tra Telegram Bot
-    const teleToken = String(teleConfig?.botToken || teleConfig?.bot_token || env.TELEGRAM_BOT_TOKEN || '').trim();
+    // 3. Kiểm tra Telegram Bot (ưu tiên wcg_telegram_config_v1 -> telegram_settings_v1 -> env.TELEGRAM_BOT_TOKEN)
+    const teleToken = String(teleConfig?.botToken || teleConfig?.bot_token || legacyTeleConfig?.botToken || legacyTeleConfig?.bot_token || env.TELEGRAM_BOT_TOKEN || '').trim();
     const teleValidToken = isValidApiKey(teleToken) && teleToken.includes(':');
     const teleConnected = Boolean(teleValidToken && (teleConfig?.enabled !== false));
 
-    // 4. Kiểm tra Resend Email
-    const resendKey = String(env.RESEND_API_KEY || '').trim();
-    const resendConnected = Boolean(isValidApiKey(resendKey) && resendKey.startsWith('re_'));
+    // 4. Kiểm tra Email Provider (ưu tiên D1 wcg_email_provider_config_v1 + Env RESEND/BREVO/SENDGRID)
+    const resendKey = String(
+      emailConfig?.resendApiKey ||
+        emailConfig?.resend_api_key ||
+        (emailConfig?.provider === 'resend' || !emailConfig?.provider ? emailConfig?.apiKey : '') ||
+        emailConfig?.brevoApiKey ||
+        emailConfig?.sendgridApiKey ||
+        env.RESEND_API_KEY ||
+        ''
+    ).trim();
+    const resendConnected = Boolean(
+      (isValidApiKey(resendKey) && (resendKey.startsWith('re_') || resendKey.startsWith('xkeysib-') || resendKey.startsWith('SG.')))
+    );
 
     // 5. Kiểm tra Logistics / Hãng Vận Chuyển (Env Vars > Encrypted D1 Config)
     const shipCreds = await resolveShippingCredentials(env).catch(() => null);

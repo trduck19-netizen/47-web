@@ -708,13 +708,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         );
       }
 
-      // Nếu có thiết lập slow_mode_delay (0..21600 giây)
-      if (typeof body.slow_mode_delay === 'number') {
-        await callTelegramBotApi(botToken, 'setChatSlowModeDelay', {
-          chat_id: defaultGroupId,
-          slow_mode_delay: body.slow_mode_delay,
-        });
-      }
+      // Lưu ý: Telegram Bot API không hỗ trợ phương thức setChatSlowModeDelay (slow mode chỉ chỉnh được trong ứng dụng Telegram).
 
       await recordTelegramAdminLog(env.DB, {
         action,

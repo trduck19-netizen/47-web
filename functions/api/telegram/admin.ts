@@ -355,8 +355,18 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       );
     }
     const secret = (effectiveConfig.webhook_secret || env.TELEGRAM_WEBHOOK_SECRET || '').trim();
+    if (!secret || secret.length < 16) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'MISSING_WEBHOOK_SECRET',
+          error: 'Thiếu webhook_secret (>= 16 ký tự). Vui lòng lưu cấu hình Telegram trước để hệ thống tự sinh secret an toàn rồi mới kích hoạt Webhook.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
 
-    const res = await setTelegramWebhook(botToken, parsedWebhookUrl.toString(), secret || undefined);
+    const res = await setTelegramWebhook(botToken, parsedWebhookUrl.toString(), secret);
     return new Response(JSON.stringify({ success: res.ok, result: res }), {
       status: res.ok ? 200 : 400,
       headers: CORS_HEADERS,

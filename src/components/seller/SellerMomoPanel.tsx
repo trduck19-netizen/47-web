@@ -84,7 +84,7 @@ export const SellerMomoPanel: React.FC<SellerMomoPanelProps> = ({ getHeaders, on
   }, [t]);
 
   const fetchTransactions = useCallback(
-    async (filter = txFilter) => {
+    async (filter: 'all' | 'exceptions' | 'success' = 'all') => {
       try {
         const res = await fetch(`/api/seller/momo/transactions?filter=${filter}&limit=50`, {
           headers: getHeadersRef.current(),
@@ -97,7 +97,7 @@ export const SellerMomoPanel: React.FC<SellerMomoPanelProps> = ({ getHeaders, on
         }
       } catch {}
     },
-    [txFilter]
+    []
   );
 
   useEffect(() => {

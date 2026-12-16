@@ -492,6 +492,7 @@ export async function publishSourcingCandidateViaMcpBridge(params: {
   const { db, env, seller, candidate, finalStatus, actorTag } = params;
   const nowIso = new Date().toISOString();
 
+  const candExternalUrl = String((candidate as any).external_url || '').trim();
   const upsertRes = await executeSellerMcpToolDirect({
     db,
     env,
@@ -504,6 +505,7 @@ export async function publishSourcingCandidateViaMcpBridge(params: {
       industry_id: candidate.category || 'digital_service',
       product_type: 'digital',
       fulfillment_mode: candidate.delivery_type || 'AUTO_VAULT',
+      ...(candExternalUrl ? { external_url: candExternalUrl } : {}),
     },
     scope: 'FULL',
     sandbox: false,
@@ -543,9 +545,10 @@ export async function publishSourcingCandidateViaMcpBridge(params: {
           scope: 'FULL',
           sandbox: false,
         });
-        if (syncRes && !syncRes.__mcpToolError) {
-          insertedCodes = Number(syncRes.inserted_count || 0);
+        if (!syncRes || syncRes.__mcpToolError) {
+          throw new Error(String(syncRes?.message || syncRes?.code || 'MCP seller_sync_vault_codes failed'));
         }
+        insertedCodes = Number(syncRes.inserted_count || 0);
       }
     } catch (syncErr: any) {
       const syncMsg = String(syncErr?.message || syncErr || 'Vault sync error');
@@ -816,46 +819,92 @@ export async function runSellerApiSourcingScan(
       stockCodesEncrypted = await encryptCode(JSON.stringify(cleanCodes), env.MARKETPLACE_CODE_KEY);
     }
 
+    const externalUrl = String(item.external_url ?? item.url ?? item.link ?? '').trim().slice(0, 1024) || null;
     const candidateId = existingCand?.id || makeId('cand');
     const itemIso = new Date().toISOString();
 
-    await db
-      .prepare(
-        `INSERT INTO seller_sourcing_candidates (
-           id, seller_id, config_id, external_item_id, title, description,
-           cost_core, sell_price_core, stock_codes_encrypted, stock_count,
-           category, delivery_type, status, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_APPROVAL', ?, ?)
-         ON CONFLICT(seller_id, config_id, external_item_id) DO UPDATE SET
-           title = excluded.title,
-           description = excluded.description,
-           cost_core = excluded.cost_core,
-           sell_price_core = excluded.sell_price_core,
-           stock_codes_encrypted = excluded.stock_codes_encrypted,
-           stock_count = excluded.stock_count,
-           category = excluded.category,
-           delivery_type = excluded.delivery_type,
-           status = 'PENDING_APPROVAL',
-           error_message = NULL,
-           updated_at = excluded.updated_at`
-      )
-      .bind(
-        candidateId,
-        sellerId,
-        config.id,
-        externalItemId,
-        title,
-        description,
-        costCore,
-        sellPriceCore,
-        stockCodesEncrypted,
-        cleanCodes.length,
-        category,
-        deliveryType,
-        itemIso,
-        itemIso
-      )
-      .run();
+    try {
+      await db
+        .prepare(
+          `INSERT INTO seller_sourcing_candidates (
+             id, seller_id, config_id, external_item_id, title, description,
+             cost_core, sell_price_core, stock_codes_encrypted, stock_count,
+             category, delivery_type, external_url, status, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_APPROVAL', ?, ?)
+           ON CONFLICT(seller_id, config_id, external_item_id) DO UPDATE SET
+             title = excluded.title,
+             description = excluded.description,
+             cost_core = excluded.cost_core,
+             sell_price_core = excluded.sell_price_core,
+             stock_codes_encrypted = excluded.stock_codes_encrypted,
+             stock_count = excluded.stock_count,
+             category = excluded.category,
+             delivery_type = excluded.delivery_type,
+             external_url = excluded.external_url,
+             status = 'PENDING_APPROVAL',
+             error_message = NULL,
+             updated_at = excluded.updated_at`
+        )
+        .bind(
+          candidateId,
+          sellerId,
+          config.id,
+          externalItemId,
+          title,
+          description,
+          costCore,
+          sellPriceCore,
+          stockCodesEncrypted,
+          cleanCodes.length,
+          category,
+          deliveryType,
+          externalUrl,
+          itemIso,
+          itemIso
+        )
+        .run();
+    } catch (insErr: any) {
+      if (!/no such column:\s*external_url/i.test(String(insErr?.message || ''))) {
+        throw insErr;
+      }
+      await db
+        .prepare(
+          `INSERT INTO seller_sourcing_candidates (
+             id, seller_id, config_id, external_item_id, title, description,
+             cost_core, sell_price_core, stock_codes_encrypted, stock_count,
+             category, delivery_type, status, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_APPROVAL', ?, ?)
+           ON CONFLICT(seller_id, config_id, external_item_id) DO UPDATE SET
+             title = excluded.title,
+             description = excluded.description,
+             cost_core = excluded.cost_core,
+             sell_price_core = excluded.sell_price_core,
+             stock_codes_encrypted = excluded.stock_codes_encrypted,
+             stock_count = excluded.stock_count,
+             category = excluded.category,
+             delivery_type = excluded.delivery_type,
+             status = 'PENDING_APPROVAL',
+             error_message = NULL,
+             updated_at = excluded.updated_at`
+        )
+        .bind(
+          candidateId,
+          sellerId,
+          config.id,
+          externalItemId,
+          title,
+          description,
+          costCore,
+          sellPriceCore,
+          stockCodesEncrypted,
+          cleanCodes.length,
+          category,
+          deliveryType,
+          itemIso,
+          itemIso
+        )
+        .run();
+    }
 
     const candRow = await db
       .prepare('SELECT * FROM seller_sourcing_candidates WHERE id = ? LIMIT 1')

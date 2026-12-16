@@ -32,7 +32,7 @@ import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface VouchersModuleProps {
-  onShowToast?: (type: 'success' | 'error' | 'info' | 'warning', message: string) => void;
+  onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
 }
 
 export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) => {
@@ -111,7 +111,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
       ]);
       setVouchers(list);
       if (showNotify && onShowToast) {
-        onShowToast('info', t('adminVouchers.toastLoaded'));
+        onShowToast(t('adminVouchers.toastLoaded'), '', 'info');
       }
     } finally {
       setLoading(false);
@@ -183,7 +183,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
       if (entered === null) return;
       adminNote = entered.trim();
       if (adminNote.length < 4) {
-        if (onShowToast) onShowToast('warning', t('adminVouchers.notePromptReject', { code: sv.code }));
+        if (onShowToast) onShowToast(t('adminVouchers.notePromptReject', { code: sv.code }), '', 'warning');
         return;
       }
     } else if (action === 'SUSPEND') {
@@ -191,7 +191,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
       if (entered === null) return;
       adminNote = entered.trim();
       if (adminNote.length < 4) {
-        if (onShowToast) onShowToast('warning', t('adminVouchers.notePromptSuspend', { code: sv.code }));
+        if (onShowToast) onShowToast(t('adminVouchers.notePromptSuspend', { code: sv.code }), '', 'warning');
         return;
       }
     }
@@ -207,19 +207,19 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
     });
     const data: any = await res.json().catch(() => ({}));
     if (!res.ok || !data?.success) {
-      if (onShowToast) onShowToast('error', data?.error || t('adminVouchers.toastSaveError'));
+      if (onShowToast) onShowToast(data?.error || t('adminVouchers.toastSaveError'), '', 'error');
       return;
     }
     await loadShopModeration();
     if (onShowToast) {
       if (action === 'APPROVE' || action === 'APPROVE_AND_FEATURE') {
-        onShowToast('success', t('adminVouchers.toastModApproved', { code: sv.code }));
+        onShowToast(t('adminVouchers.toastModApproved', { code: sv.code }), '', 'success');
       } else if (action === 'REJECT') {
-        onShowToast('info', t('adminVouchers.toastModRejected', { code: sv.code }));
+        onShowToast(t('adminVouchers.toastModRejected', { code: sv.code }), '', 'info');
       } else if (action === 'SUSPEND') {
-        onShowToast('warning', t('adminVouchers.toastModSuspended', { code: sv.code }));
+        onShowToast(t('adminVouchers.toastModSuspended', { code: sv.code }), '', 'warning');
       } else {
-        onShowToast('info', t('adminVouchers.toastFeatureToggled', { code: sv.code }));
+        onShowToast(t('adminVouchers.toastFeatureToggled', { code: sv.code }), '', 'info');
       }
     }
   };
@@ -232,11 +232,11 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
     });
     const data: any = await res.json().catch(() => ({}));
     if (!res.ok || !data?.success) {
-      if (onShowToast) onShowToast('error', data?.error || t('adminVouchers.toastSaveError'));
+      if (onShowToast) onShowToast(data?.error || t('adminVouchers.toastSaveError'), '', 'error');
       return;
     }
     await loadShopModeration();
-    if (onShowToast) onShowToast('success', t('adminVouchers.toastShopDeleted', { code: sv.code }));
+    if (onShowToast) onShowToast(t('adminVouchers.toastShopDeleted', { code: sv.code }), '', 'success');
   };
 
   const handleSavePolicy = async (e: React.FormEvent) => {
@@ -250,11 +250,11 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
       });
       const data: any = await res.json().catch(() => ({}));
       if (!res.ok || !data?.success) {
-        if (onShowToast) onShowToast('error', data?.error || t('adminVouchers.toastSaveError'));
+        if (onShowToast) onShowToast(data?.error || t('adminVouchers.toastSaveError'), '', 'error');
         return;
       }
       if (data.policy) setPolicyForm(data.policy);
-      if (onShowToast) onShowToast('success', t('adminVouchers.policySavedToast'));
+      if (onShowToast) onShowToast(t('adminVouchers.policySavedToast'), '', 'success');
     } finally {
       setSavingPolicy(false);
     }
@@ -302,7 +302,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
   const handleSaveVoucher = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.code?.trim() || !formData.title?.trim()) {
-      if (onShowToast) onShowToast('warning', t('adminVouchers.toastSaveError'));
+      if (onShowToast) onShowToast(t('adminVouchers.toastSaveError'), '', 'warning');
       return;
     }
 
@@ -315,13 +315,13 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
         title: formData.title.trim(),
       });
       if (!res.success) {
-        if (onShowToast) onShowToast('error', res.message || t('adminVouchers.toastSaveError'));
+        if (onShowToast) onShowToast(res.message || t('adminVouchers.toastSaveError'), '', 'error');
         return;
       }
       setVouchers(voucherService.getAll());
       setIsModalOpen(false);
       if (onShowToast) {
-        onShowToast('success', editingVoucher ? t('adminVouchers.toastUpdated') : t('adminVouchers.toastCreated'));
+        onShowToast(editingVoucher ? t('adminVouchers.toastUpdated') : t('adminVouchers.toastCreated'), '', 'success');
       }
     } finally {
       setSaving(false);
@@ -331,16 +331,17 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
   const handleToggleActive = async (v: VoucherItem) => {
     const res = await voucherService.togglePlatformVoucherInD1(v.id);
     if (!res.success) {
-      if (onShowToast) onShowToast('error', res.message || t('adminVouchers.toastSaveError'));
+      if (onShowToast) onShowToast(res.message || t('adminVouchers.toastSaveError'), '', 'error');
       return;
     }
     setVouchers(voucherService.getAll());
     if (onShowToast) {
       onShowToast(
-        'info',
         res.isActive
           ? t('adminVouchers.toastToggledOn', { code: v.code })
-          : t('adminVouchers.toastToggledOff', { code: v.code })
+          : t('adminVouchers.toastToggledOff', { code: v.code }),
+        '',
+        'info'
       );
     }
   };
@@ -349,11 +350,11 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
     if (!window.confirm(t('adminVouchers.confirmDelete', { code: v.code }))) return;
     const res = await voucherService.deletePlatformVoucherInD1(v.id);
     if (!res.success) {
-      if (onShowToast) onShowToast('error', res.message || t('adminVouchers.toastSaveError'));
+      if (onShowToast) onShowToast(res.message || t('adminVouchers.toastSaveError'), '', 'error');
       return;
     }
     setVouchers(voucherService.getAll());
-    if (onShowToast) onShowToast('success', res.message || t('adminVouchers.toastUpdated'));
+    if (onShowToast) onShowToast(res.message || t('adminVouchers.toastUpdated'), '', 'success');
   };
 
   const getScopeLabel = (scope: VoucherScope) => {

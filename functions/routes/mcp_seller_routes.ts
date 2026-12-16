@@ -394,11 +394,12 @@ export async function executeSellerMcpToolDirect(params: {
         const priceCore = Math.round(Number(args.price_core || 0));
         const rawMode = String(args.fulfillment_mode || '').trim().toUpperCase();
         const fulfillmentMode =
-          rawMode === 'EXTERNAL_LINK'
-            ? 'EXTERNAL_LINK'
-            : rawMode === 'MANUAL_SERVICE'
-              ? 'MANUAL_SERVICE'
-              : 'AUTO_VAULT';
+          rawMode === 'EXTERNAL_LINK' ||
+          rawMode === 'MANUAL_SERVICE' ||
+          rawMode === 'R2_FILE' ||
+          rawMode === 'REMOTE_MCP'
+            ? rawMode
+            : 'AUTO_VAULT';
         const productType =
           fulfillmentMode === 'EXTERNAL_LINK'
             ? 'digital'

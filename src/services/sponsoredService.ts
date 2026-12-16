@@ -161,6 +161,10 @@ export function getMemberAuthHeaders(): Record<string, string> {
       sessionStorage.getItem('pine_auth_token') ||
       '';
     if (token) headers['Authorization'] = `Bearer ${token}`;
+    try {
+      const activeSellerId = sessionStorage.getItem('pine_active_seller_id') || '';
+      if (activeSellerId.trim()) headers['X-Seller-Id'] = activeSellerId.trim();
+    } catch {}
   }
   return headers;
 }
@@ -177,7 +181,10 @@ export function getAdminSponsoredAuthHeaders(): Record<string, string> {
       sessionStorage.getItem('pine_admin_sync_key') ||
       '';
     if (token) headers['Authorization'] = `Bearer ${token}`;
-    if (syncKey) headers['X-Sync-Key'] = syncKey;
+    if (syncKey) {
+      headers['X-Sync-Key'] = syncKey;
+      headers['X-Admin-Key'] = syncKey;
+    }
   }
   return headers;
 }

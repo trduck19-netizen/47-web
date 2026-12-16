@@ -208,12 +208,14 @@ Output strictly JSON array: [{"alt_vi": "...", "alt_en": "..."}]`;
       };
     };
 
-    // Gọi Gemini Imagen 3 API (predict/generateImages) hoặc Vertex/REST endpoint
-    // Endpoint Imagen 3 của Google: https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=...
+    // Gọi Gemini Imagen API (ưu tiên env.IMAGE_AI_MODEL, mặc định imagen-4.0-generate-001 có fallback nếu model cũ ngừng hỗ trợ)
+    const configuredImageModel = String((env as any).IMAGE_AI_MODEL || '').trim() || 'imagen-4.0-generate-001';
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 12000);
 
-    const imagenUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${encodeURIComponent(apiKey)}`;
+    const buildImagenUrl = (modelName: string) =>
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:predict?key=${encodeURIComponent(apiKey)}`;
+    const imagenUrl = buildImagenUrl(configuredImageModel);
 
     const logImageFailure = async (decision: string, status: number, errMsg: string) => {
       if (!env.DB) return;
@@ -221,7 +223,7 @@ Output strictly JSON array: [{"alt_vi": "...", "alt_en": "..."}]`;
         module: 'HOMEPAGE_AI',
         targetId: sectionId || 'homepage_image',
         actorId: auth.adminName || 'Admin',
-        model: `${altMeta.model}+imagen-3.0`,
+        model: `${altMeta.model}+${configuredImageModel}`,
         score: 0,
         decision,
         escalated: false,

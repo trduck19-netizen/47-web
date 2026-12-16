@@ -526,11 +526,11 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
   const showToast = useCallback((
     title: string,
     message?: string,
-    type: 'success' | 'error' | 'info' = 'success',
+    type: 'success' | 'error' | 'info' | 'warning' = 'success',
     duration?: number
   ) => {
     const id = Date.now().toString() + Math.random().toString(36).substring(2, 5);
-    const toastDuration = duration ?? (type === 'error' ? 3500 : 2500);
+    const toastDuration = duration ?? (type === 'error' ? 3500 : type === 'warning' ? 3200 : 2500);
 
     // Limit active toasts to at most 2 previous (total max 3 visible) to prevent screen clutter
     setToasts((prev) => [...prev.slice(-2), { id, title, message: message || '', type, duration: toastDuration }]);

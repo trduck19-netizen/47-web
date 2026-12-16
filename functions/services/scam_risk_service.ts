@@ -3727,12 +3727,19 @@ export async function processScamRiskQueueBatch(
       msg.ack();
       acked += 1;
     } catch (err: any) {
+      const errorSourceKey =
+        (msg.body as any)?.sourceKey ||
+        ((msg.body as any)?.type === 'RECOMPUTE_AFTER_CSV' &&
+        Array.isArray((msg.body as any)?.affectedHashes) &&
+        (msg.body as any).affectedHashes.length > 0
+          ? 'CSV_IMPORT_SYNC'
+          : 'QUEUE_RECOMPUTE');
       if (err instanceof ScamRiskConfigError) {
-        await markCronSyncError(env.DB, 'QUEUE_RECOMPUTE', err.message, nowIso);
+        await markCronSyncError(env.DB, errorSourceKey, err.message, nowIso);
         msg.ack();
         acked += 1;
       } else {
-        await markCronSyncError(env.DB, 'QUEUE_RECOMPUTE', err?.message || 'Queue processing error', nowIso);
+        await markCronSyncError(env.DB, errorSourceKey, err?.message || 'Queue processing error', nowIso);
         msg.retry({ delaySeconds: 30 });
         retried += 1;
       }

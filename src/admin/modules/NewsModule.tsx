@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { getAdminAuthHeaders } from '../utils/adminAuthHeaders';
 import {
   Newspaper,
   Plus,
@@ -896,7 +897,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
     try {
       const res = await fetch('/api/crawl-article', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminAuthHeaders(),
         body: JSON.stringify({ url }),
       });
 
@@ -1153,7 +1154,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
       try {
         const res = await fetch('/api/crawl-article', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAdminAuthHeaders(),
           body: JSON.stringify({ url: item.url }),
         });
 
@@ -1455,7 +1456,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
         try {
           const res = await fetch('/api/crawl-article', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: getAdminAuthHeaders(),
             body: JSON.stringify({ url: source.url }),
           });
           const data = await res.json();

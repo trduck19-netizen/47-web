@@ -283,9 +283,9 @@ export async function validatePlatformVoucher(
     const usedByMemberRow = await db
       .prepare(`
         SELECT COUNT(*) AS cnt FROM voucher_redemptions
-        WHERE (voucher_id = ? OR UPPER(code) = ?) AND member_id = ?
+        WHERE member_id = ? AND (voucher_id = ? OR UPPER(code) = ?)
       `)
-      .bind(voucher.id, cleanCode, String(input.memberId))
+      .bind(String(input.memberId), voucher.id, cleanCode)
       .first<{ cnt?: number }>();
     if (Number(usedByMemberRow?.cnt || 0) >= perUserLimit) {
       return {
@@ -350,8 +350,8 @@ export async function claimPlatformVoucherSlot(
   let nextSlot = 1;
   if (input.memberId) {
     const usedRes = await db
-      .prepare('SELECT slot_no FROM voucher_redemptions WHERE (voucher_id = ? OR UPPER(code) = ?) AND member_id = ?')
-      .bind(input.voucherId, cleanCode, String(input.memberId))
+      .prepare('SELECT slot_no FROM voucher_redemptions WHERE member_id = ? AND (voucher_id = ? OR UPPER(code) = ?)')
+      .bind(String(input.memberId), input.voucherId, cleanCode)
       .all<{ slot_no?: number }>();
     const usedRows = usedRes?.results || [];
     if (usedRows.length >= perUserLimit) {

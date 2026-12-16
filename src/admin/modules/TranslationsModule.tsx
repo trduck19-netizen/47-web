@@ -22,7 +22,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 
 interface TranslationsModuleProps {
-  onShowToast?: (type: 'success' | 'error' | 'info' | 'warning', message: string) => void;
+  onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
 }
 
 export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowToast }) => {
@@ -91,7 +91,7 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
     e.preventDefault();
     if (!editingRecord) return;
     if (!modalContent.trim()) {
-      onShowToast?.('warning', t('admGrowthExt.trmEmptyContentWarn'));
+      onShowToast?.(t('admGrowthExt.trmEmptyContentWarn'), '', 'warning');
       return;
     }
 
@@ -107,11 +107,11 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
         status: modalStatus,
       });
 
-      onShowToast?.('success', t('admGrowthExt.trmSavedSuccess', { id: editingRecord.object_id }));
+      onShowToast?.(t('admGrowthExt.trmSavedSuccess', { id: editingRecord.object_id }), '', 'success');
       setEditingRecord(null);
       loadData();
     } catch (err: any) {
-      onShowToast?.('error', t('admGrowthExt.trmSaveErr', { error: err?.message || '' }));
+      onShowToast?.(t('admGrowthExt.trmSaveErr', { error: err?.message || '' }), '', 'error');
     } finally {
       setIsSaving(false);
     }
@@ -120,7 +120,7 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
   const handleDelete = (item: ContentTranslationRecord) => {
     if (window.confirm(t('admGrowthExt.trmConfirmDelete', { id: item.object_id }))) {
       contentTranslationService.deleteTranslation(item.object_type, item.object_id, item.field, item.language);
-      onShowToast?.('info', t('admGrowthExt.trmDeletedInfo'));
+      onShowToast?.(t('admGrowthExt.trmDeletedInfo'), '', 'info');
       loadData();
     }
   };

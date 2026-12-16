@@ -4,7 +4,7 @@ import { useLanguage } from '../context/LanguageContext';
 
 export interface ToastMessage {
   id: string;
-  type: 'success' | 'error' | 'info';
+  type: 'success' | 'error' | 'info' | 'warning';
   title: string;
   message?: string;
   duration?: number;
@@ -22,7 +22,7 @@ const ToastItem: React.FC<{
   onDismiss: (id: string) => void;
 }> = ({ toast, onDismiss }) => {
   const { t } = useLanguage();
-  const duration = toast.duration ?? (toast.type === 'error' ? 3500 : 2500);
+  const duration = toast.duration ?? (toast.type === 'error' ? 3500 : toast.type === 'warning' ? 3200 : 2500);
   const [isHovered, setIsHovered] = useState(false);
   const timerRef = useRef<any>(null);
 
@@ -55,6 +55,9 @@ const ToastItem: React.FC<{
       )}
       {toast.type === 'error' && (
         <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+      )}
+      {toast.type === 'warning' && (
+        <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
       )}
       {toast.type === 'info' && (
         <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />

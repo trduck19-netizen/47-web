@@ -3282,6 +3282,7 @@ CREATE TABLE seller_sourcing_candidates (
   stock_count INTEGER NOT NULL DEFAULT 0 CHECK (stock_count >= 0),
   category TEXT NOT NULL DEFAULT 'digital_service',
   delivery_type TEXT NOT NULL DEFAULT 'AUTO_VAULT',
+  external_url TEXT DEFAULT NULL,
   status TEXT NOT NULL DEFAULT 'PENDING_APPROVAL' CHECK (status IN ('PENDING_APPROVAL', 'APPROVED_PUBLISHED', 'AUTO_PUBLISHED', 'REJECTED', 'FAILED')),
   published_product_id TEXT DEFAULT NULL,
   telegram_chat_id TEXT DEFAULT NULL,
@@ -3311,6 +3312,17 @@ CREATE INDEX idx_seller_sourcing_candidates_seller_published_day ON seller_sourc
 CREATE INDEX idx_auto_shop_logs_ip_time ON auto_shop_onboarding_logs(ip_hash, created_at);
 CREATE INDEX idx_auto_shop_logs_device_time ON auto_shop_onboarding_logs(device_hash, created_at);
 CREATE UNIQUE INDEX uq_sbc_sub_one_pending ON seller_billing_cycles(subscription_id) WHERE status = 'PENDING';
+CREATE UNIQUE INDEX uq_sbc_matched_tx ON seller_billing_cycles(matched_sepay_tx_id) WHERE matched_sepay_tx_id IS NOT NULL AND matched_sepay_tx_id != '';
+CREATE INDEX idx_seller_codes_order_status ON seller_codes(order_id, status);
+CREATE INDEX idx_ip_rate_limits_action_locked ON ip_rate_limits(action_type, locked_until);
+CREATE INDEX idx_ip_rate_limits_last_attempt ON ip_rate_limits(last_attempt);
+CREATE INDEX idx_seller_orders_escrow_due ON seller_orders(status, hold_until) WHERE deleted_at IS NULL AND released_at IS NULL;
+CREATE INDEX idx_orders_pending_expires ON orders(status, payment_method, expires_at);
+CREATE INDEX idx_orders_payment_status_method_expires ON orders(payment_status, payment_method, expires_at);
+CREATE INDEX idx_sponsored_campaigns_status_ends ON sponsored_campaigns(status, ends_at);
+CREATE INDEX idx_sellers_saas_tier_expires ON sellers(saas_plan_tier, saas_plan_expires_at);
+CREATE INDEX idx_sdbs_delivery_expires ON seller_discord_bot_sessions(delivery_status, token_expires_at);
+CREATE INDEX idx_voucher_redemptions_member_code ON voucher_redemptions(member_id, code);
 
 -- [3] TRIGGERS & VIEWS (1)
 CREATE TRIGGER trg_sellers_clear_suspension_prior_status

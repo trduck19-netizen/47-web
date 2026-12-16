@@ -183,7 +183,14 @@ export async function handleSellerTrialPreviewUploadRoute(
   }
 
   const url = new URL(request.url);
-  const rawFileName = String(request.headers.get('X-File-Name') || url.searchParams.get('file_name') || '').trim();
+  const rawFileNameHeader = String(request.headers.get('X-File-Name') || url.searchParams.get('file_name') || '').trim();
+  const rawFileName = (() => {
+    try {
+      return decodeURIComponent(rawFileNameHeader);
+    } catch {
+      return rawFileNameHeader;
+    }
+  })();
   if (!rawFileName) {
     return jsonRes({ success: false, code: 'FILE_NAME_REQUIRED', error: 'X-File-Name header or file_name query is required.' }, 400);
   }

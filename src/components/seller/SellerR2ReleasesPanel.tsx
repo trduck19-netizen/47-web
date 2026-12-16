@@ -85,9 +85,9 @@ export const SellerR2ReleasesPanel: React.FC<SellerR2ReleasesPanelProps> = ({ pr
           headers: {
             ...baseHeaders,
             'Content-Type': selectedFile.type || 'application/octet-stream',
-            'X-Release-Version': version.trim(),
-            'X-File-Name': selectedFile.name,
-            'X-Release-Changelog': changelog.trim(),
+            'X-Release-Version': encodeURIComponent(version.trim()),
+            'X-File-Name': encodeURIComponent(selectedFile.name),
+            'X-Release-Changelog': encodeURIComponent(changelog.trim()),
           },
           body: selectedFile,
         }

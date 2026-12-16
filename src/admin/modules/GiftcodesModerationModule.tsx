@@ -20,6 +20,7 @@ import { adminDataService } from '../services/adminDataService';
 import { GiftcodeSubmission } from '../types/adminTypes';
 import { formatFullDateTime } from '../../utils/textUtils';
 import { useLanguage } from '../../context/LanguageContext';
+import { getAdminAuthHeaders } from '../utils/adminAuthHeaders';
 
 interface GiftcodesModerationModuleProps {
   onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -90,13 +91,6 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
   const [commentRejectReason, setCommentRejectReason] = useState(() => t('admOpsBExt.gm_defaultCommentRejectReason'));
   const [isSubmittingCommentAction, setIsSubmittingCommentAction] = useState(false);
 
-  // Token helper
-  const getAdminToken = () => {
-    return typeof window !== 'undefined'
-      ? localStorage.getItem('pine_admin_token') || localStorage.getItem('pine_auth_token') || ''
-      : '';
-  };
-
   // --- LOADERS ---
   const loadSubmissions = () => {
     setIsLoadingSubmissions(true);
@@ -109,11 +103,10 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
 
   const loadReports = async () => {
     setIsLoadingReports(true);
-    const token = getAdminToken();
     try {
       const q = reportStatusFilter !== 'ALL' ? `?status=${reportStatusFilter}` : '';
       const res = await fetch(`/api/admin/code-reports${q}`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: getAdminAuthHeaders(false),
       });
       const data: any = await res.json().catch(() => ({}));
       if (res.ok && data?.success) {
@@ -130,11 +123,10 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
 
   const loadComments = async () => {
     setIsLoadingComments(true);
-    const token = getAdminToken();
     try {
       const q = commentStatusFilter !== 'ALL' ? `?status=${commentStatusFilter}` : '';
       const res = await fetch(`/api/admin/comments${q}`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: getAdminAuthHeaders(false),
       });
       const data: any = await res.json().catch(() => ({}));
       if (res.ok && data?.success) {
@@ -210,15 +202,11 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
     e.preventDefault();
     if (!resolvingReport) return;
     setIsSubmittingResolve(true);
-    const token = getAdminToken();
 
     try {
       const res = await fetch(`/api/admin/code-reports/${resolvingReport.id}/resolve`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        headers: getAdminAuthHeaders(true),
         body: JSON.stringify({
           action: resolvingAction,
           note: resolutionNote.trim(),
@@ -247,11 +235,10 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
   // --- ACTIONS: COMMENTS ---
   const handleApproveComment = async (id: string) => {
     setIsSubmittingCommentAction(true);
-    const token = getAdminToken();
     try {
       const res = await fetch(`/api/admin/comments/${id}/approve`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: getAdminAuthHeaders(false),
       });
       const data: any = await res.json().catch(() => ({}));
       if (res.ok && data?.success) {
@@ -271,14 +258,10 @@ export const GiftcodesModerationModule: React.FC<GiftcodesModerationModuleProps>
     e.preventDefault();
     if (!rejectingComment) return;
     setIsSubmittingCommentAction(true);
-    const token = getAdminToken();
     try {
       const res = await fetch(`/api/admin/comments/${rejectingComment.id}/reject`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        headers: getAdminAuthHeaders(true),
         body: JSON.stringify({ reason: commentRejectReason.trim() }),
       });
       const data: any = await res.json().catch(() => ({}));

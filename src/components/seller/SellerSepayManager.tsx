@@ -155,7 +155,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
     }
   }, [t]);
 
-  const fetchTransactions = useCallback(async (filter: 'all' | 'exceptions' | 'success' = txFilter) => {
+  const fetchTransactions = useCallback(async (filter: 'all' | 'exceptions' | 'success' = 'all') => {
     setLoadingTx(true);
     try {
       const res = await fetch(`/api/seller/sepay/transactions?filter=${filter}&limit=50`, {
@@ -173,7 +173,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
     } finally {
       setLoadingTx(false);
     }
-  }, [txFilter]);
+  }, []);
 
   useEffect(() => {
     fetchConfig();

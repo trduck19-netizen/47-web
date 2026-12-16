@@ -253,9 +253,11 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
 
     setIsResetting(true);
     try {
+      const targetInput = resetTargetEmail.trim();
+      const isEmailTarget = targetInput.includes('@');
       const payload = {
         action: 'reset_offer',
-        memberEmail: resetTargetEmail.trim(),
+        ...(isEmailTarget ? { memberEmail: targetInput } : { memberId: targetInput }),
         productId: resetTargetProductId.trim(),
         reason: resetReason.trim() || t('admGrowthExt.fpAdminResetReason'),
       };

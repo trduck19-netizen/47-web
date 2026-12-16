@@ -53,45 +53,61 @@ function executeD1Batch({ sql, filePath }) {
     wranglerArgs.push('--remote');
   }
   wranglerArgs.push('-y', '--json');
-  if (filePath) {
-    wranglerArgs.push(`--file=${filePath}`);
-  } else {
-    const singleLine = String(sql || '').replace(/\s+/g, ' ').trim();
-    wranglerArgs.push(`--command=${singleLine}`);
-  }
 
-  // Invoke node directly on wrangler.js (bypassing Windows cmd.exe 8,191-char command limit & npx shim).
-  const res = fs.existsSync(wranglerBin)
-    ? spawnSync(process.execPath, [wranglerBin, ...wranglerArgs], {
-        cwd: ROOT_DIR,
-        encoding: 'utf8',
-        timeout: 60000,
-      })
-    : process.platform === 'win32'
-      ? spawnSync('cmd', ['/c', 'npx', '-y', 'wrangler', ...wranglerArgs], {
+  let tempSpillDir = '';
+  const singleLine = filePath ? '' : String(sql || '').replace(/\s+/g, ' ').trim();
+  const useTempSpill = !filePath && singleLine.length > 3500;
+  try {
+    if (filePath) {
+      wranglerArgs.push(`--file=${filePath}`);
+    } else if (useTempSpill) {
+      tempSpillDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcg-d1-cmd-'));
+      const spillFile = path.join(tempSpillDir, 'batch.sql');
+      fs.writeFileSync(spillFile, `${String(sql || '').trim()}\n`, 'utf8');
+      wranglerArgs.push(`--file=${spillFile}`);
+    } else {
+      wranglerArgs.push(`--command=${singleLine}`);
+    }
+
+    // Invoke node directly on wrangler.js (bypassing Windows cmd.exe 8,191-char command limit & npx shim).
+    const res = fs.existsSync(wranglerBin)
+      ? spawnSync(process.execPath, [wranglerBin, ...wranglerArgs], {
           cwd: ROOT_DIR,
           encoding: 'utf8',
           timeout: 60000,
         })
-      : spawnSync('npx', ['-y', 'wrangler', ...wranglerArgs], {
-          cwd: ROOT_DIR,
-          encoding: 'utf8',
-          timeout: 60000,
-        });
+      : process.platform === 'win32'
+        ? spawnSync('cmd', ['/c', 'npx', '-y', 'wrangler', ...wranglerArgs], {
+            cwd: ROOT_DIR,
+            encoding: 'utf8',
+            timeout: 60000,
+          })
+        : spawnSync('npx', ['-y', 'wrangler', ...wranglerArgs], {
+            cwd: ROOT_DIR,
+            encoding: 'utf8',
+            timeout: 60000,
+          });
 
-  if (res.status !== 0) {
-    const summary = extractWranglerErrorSummary(`${res.stderr || ''}\n${res.stdout || ''}`);
-    throw new Error(`D1 execute failed (exit=${res.status ?? 1}): ${summary}`);
+    if (res.status !== 0) {
+      const summary = extractWranglerErrorSummary(`${res.stderr || ''}\n${res.stdout || ''}`);
+      throw new Error(`D1 execute failed (exit=${res.status ?? 1}): ${summary}`);
+    }
+    // Explicit write file imports can emit progress lines even with --json. The caller verifies the schema separately.
+    if (filePath) return;
+
+    const stdout = String(res.stdout || '').trim();
+    const idx = stdout.indexOf('[');
+    const lastIdx = stdout.lastIndexOf(']');
+    const jsonSlice = idx >= 0 && lastIdx > idx ? stdout.slice(idx, lastIdx + 1) : stdout;
+    const parsed = JSON.parse(jsonSlice);
+    return Array.isArray(parsed) ? parsed : [parsed];
+  } finally {
+    if (tempSpillDir) {
+      try {
+        fs.rmSync(tempSpillDir, { recursive: true, force: true });
+      } catch {}
+    }
   }
-  // File imports can emit progress lines even with --json. The caller verifies the schema separately.
-  if (filePath) return;
-
-  const stdout = String(res.stdout || '').trim();
-  const idx = stdout.indexOf('[');
-  const lastIdx = stdout.lastIndexOf(']');
-  const jsonSlice = idx >= 0 && lastIdx > idx ? stdout.slice(idx, lastIdx + 1) : stdout;
-  const parsed = JSON.parse(jsonSlice);
-  return Array.isArray(parsed) ? parsed : [parsed];
 }
 
 function writeD1LogFile(lines) {
@@ -133,6 +149,7 @@ function main() {
       SELECT
         MAX(CASE WHEN id = '0065_digital_voucher_ecosystem_v1' THEN 1 ELSE 0 END) AS has_0065,
         MAX(CASE WHEN id = '${MIGRATION_0073_ID}' THEN 1 ELSE 0 END) AS has_0073,
+        MAX(CASE WHEN id = '0084_deal_hunter_multi_platform_v1' THEN 1 ELSE 0 END) AS has_0084,
         MAX(CASE WHEN id = '0086_hot_query_composite_indexes' THEN 1 ELSE 0 END) AS has_0086,
         MAX(CASE WHEN id = '0087_audit_hot_indexes_v1' THEN 1 ELSE 0 END) AS has_0087,
         MAX(CASE WHEN id = '0088_business_logic_hardening_v1' THEN 1 ELSE 0 END) AS has_0088,
@@ -158,7 +175,8 @@ function main() {
         MAX(CASE WHEN id = '0108_universal_qr_payment_core_v1' THEN 1 ELSE 0 END) AS has_0108,
         MAX(CASE WHEN id = '0109_digital_categories_and_payment_country_v1' THEN 1 ELSE 0 END) AS has_0109,
         MAX(CASE WHEN id = '0110_seller_payment_guarantee_policy_v1' THEN 1 ELSE 0 END) AS has_0110,
-        MAX(CASE WHEN id = '0111_ch10b_autoshop_and_sourcing_bot_v1' THEN 1 ELSE 0 END) AS has_0111
+        MAX(CASE WHEN id = '0111_ch10b_autoshop_and_sourcing_bot_v1' THEN 1 ELSE 0 END) AS has_0111,
+        MAX(CASE WHEN id = '0112_perf_indexes_and_x402_unique_v1' THEN 1 ELSE 0 END) AS has_0112
       FROM schema_migrations;
       PRAGMA table_info(scam_identifier_reports);
       PRAGMA table_info(scam_sync_state);
@@ -194,6 +212,8 @@ function main() {
       PRAGMA table_info(seller_product_digital_configs);
       PRAGMA table_info(sponsored_ad_vouchers);
       PRAGMA table_info(seller_api_keys);
+      SELECT id FROM schema_migrations;
+      PRAGMA table_info(seller_sourcing_candidates);
     `,
   });
 
@@ -211,6 +231,7 @@ function main() {
   const spoCols = new Set((inspectRes[8]?.results || []).map((r) => String(r.name || '')));
   const alreadyHas0065 = Number(inspectRes[9]?.results?.[0]?.has_0065 || 0) === 1;
   const alreadyHas0073 = Number(inspectRes[9]?.results?.[0]?.has_0073 || 0) === 1;
+  const alreadyHas0084 = Number(inspectRes[9]?.results?.[0]?.has_0084 || 0) === 1;
   const alreadyHas0086 = Number(inspectRes[9]?.results?.[0]?.has_0086 || 0) === 1;
   const alreadyHas0087 = Number(inspectRes[9]?.results?.[0]?.has_0087 || 0) === 1;
   const alreadyHas0088 = Number(inspectRes[9]?.results?.[0]?.has_0088 || 0) === 1;
@@ -237,6 +258,7 @@ function main() {
   const alreadyHas0109 = Number(inspectRes[9]?.results?.[0]?.has_0109 || 0) === 1;
   const alreadyHas0110 = Number(inspectRes[9]?.results?.[0]?.has_0110 || 0) === 1;
   const alreadyHas0111 = Number(inspectRes[9]?.results?.[0]?.has_0111 || 0) === 1;
+  const alreadyHas0112 = Number(inspectRes[9]?.results?.[0]?.has_0112 || 0) === 1;
   const sirCols = new Set((inspectRes[10]?.results || []).map((r) => String(r.name || '')));
   const sssCols = new Set((inspectRes[11]?.results || []).map((r) => String(r.name || '')));
   const raoCols = new Set((inspectRes[12]?.results || []).map((r) => String(r.name || '')));
@@ -275,6 +297,8 @@ function main() {
   const spdcCols = new Set((inspectRes[41]?.results || []).map((r) => String(r.name || '')));
   const savCols = new Set((inspectRes[42]?.results || []).map((r) => String(r.name || '')));
   const sakCols = new Set((inspectRes[43]?.results || []).map((r) => String(r.name || '')));
+  const appliedMigrationSet = new Set((inspectRes[44]?.results || []).map((r) => String(r.id || '')));
+  const sscCols = new Set((inspectRes[45]?.results || []).map((r) => String(r.name || '')));
   const statementsToApply = [];
 
   if (!memberCols.has('trust_score')) {
@@ -653,9 +677,6 @@ function main() {
       short_name TEXT NOT NULL,
       official_name TEXT NOT NULL
     );`,
-    `INSERT OR IGNORE INTO bank_alias_map (alias, bank_bin, bank_code, short_name, official_name) VALUES
-      ('mbbanktest', '970422', 'MB', 'MBBank', 'Ngân hàng TMCP Quân đội'),
-      ('nganhangquandoitest', '970422', 'MB', 'MBBank', 'Ngân hàng TMCP Quân đội');`,
     `CREATE TABLE IF NOT EXISTS shop_risk_appeals (
       id TEXT PRIMARY KEY,
       seller_id TEXT NOT NULL,
@@ -689,8 +710,9 @@ function main() {
     statementsToApply.push('ALTER TABLE shop_risk_assessments ADD COLUMN last_seller_refresh_at TEXT DEFAULT NULL;');
   }
   if (tableSet.has('risk_admin_overrides') && (!raoCols.has('shop_id') || !raoCols.has('source'))) {
+    // Non-destructive copy-preserving upgrade (never drop existing overrides!)
     statementsToApply.push(
-      'DROP TABLE IF EXISTS risk_admin_overrides;',
+      'ALTER TABLE risk_admin_overrides RENAME TO risk_admin_overrides_legacy_0071;',
       `CREATE TABLE IF NOT EXISTS risk_admin_overrides (
         shop_id TEXT NOT NULL DEFAULT '*',
         id_hash TEXT NOT NULL,
@@ -705,6 +727,23 @@ function main() {
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         PRIMARY KEY (shop_id, id_hash, source)
       );`,
+      `INSERT OR IGNORE INTO risk_admin_overrides (
+        shop_id, id_hash, id_type, source, action, cleared_report_count, note, admin_id, admin_name, created_at, updated_at
+      )
+      SELECT
+        ${raoCols.has('shop_id') ? "COALESCE(shop_id, '*')" : "'*'"},
+        id_hash,
+        id_type,
+        ${raoCols.has('source') ? "COALESCE(source, '*')" : "'*'"},
+        COALESCE(action, 'CLEARED'),
+        COALESCE(cleared_report_count, 0),
+        note,
+        admin_id,
+        admin_name,
+        COALESCE(created_at, datetime('now')),
+        COALESCE(updated_at, datetime('now'))
+      FROM risk_admin_overrides_legacy_0071;`,
+      'DROP TABLE IF EXISTS risk_admin_overrides_legacy_0071;',
       'CREATE INDEX IF NOT EXISTS idx_rao_hash_type ON risk_admin_overrides(id_hash, id_type, action);'
     );
   }
@@ -721,7 +760,7 @@ function main() {
       "UPDATE seller_vouchers SET admin_status = 'APPROVED', reviewed_at = COALESCE(reviewed_at, datetime('now')), reviewed_by = COALESCE(reviewed_by, 'migration_0065_grandfather') WHERE is_active = 1 AND reviewed_by IS NULL;"
     );
   }
-  if (tableSet.has('vouchers')) {
+  if (!alreadyHas0065 && tableSet.has('vouchers')) {
     statementsToApply.push(
       "UPDATE vouchers SET is_active = 0 WHERE id IN ('v_free_01', 'v_free_02', 'v_disc_01', 'v_disc_02') OR LOWER(COALESCE(voucher_type, 'platform')) NOT IN ('platform', 'discount');"
     );
@@ -742,7 +781,9 @@ function main() {
     );
     const initialAlterEnd = sellerSuspensionSql.indexOf(';') + 1;
     if (!sellerCols.has('suspended_from_status')) statementsToApply.push(sellerSuspensionSql.slice(0, initialAlterEnd));
-    statementsToApply.push(sellerSuspensionSql.slice(initialAlterEnd));
+    if (!appliedMigrationSet.has('0072_seller_suspension_prior_status')) {
+      statementsToApply.push(sellerSuspensionSql.slice(initialAlterEnd));
+    }
 
     // Migration 0073 (A5): Single source of truth, one-time cleanup strictly gated by !alreadyHas0073
     if (!alreadyHas0073) {
@@ -1087,14 +1128,16 @@ function main() {
     if (soCols.size > 0 && !soCols.has('bundle_quote_id')) {
       statementsToApply.push('ALTER TABLE seller_orders ADD COLUMN bundle_quote_id TEXT DEFAULT NULL;');
     }
-    statementsToApply.push(`INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES
-      ('digital_feature.offer_compare', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{}}', datetime('now')),
-      ('digital_feature.digital_watch', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{"max_rules_per_user":30,"batch_limit":50}}', datetime('now')),
-      ('digital_feature.pick_bundle', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{"quote_ttl_minutes":15,"allow_voucher_stacking":false}}', datetime('now')),
-      ('digital_feature.renewal_reminder', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{}}', datetime('now')),
-      ('digital_feature.gift_choice', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{}}', datetime('now')),
-      ('digital_feature.group_buy', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{}}', datetime('now')),
-      ('digital_feature.denomination_mix', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{}}', datetime('now'));`);
+    if (!appliedMigrationSet.has('0079_post_fb59add_and_digital_features_v1')) {
+      statementsToApply.push(`INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES
+        ('digital_feature.offer_compare', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{}}', datetime('now')),
+        ('digital_feature.digital_watch', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{"max_rules_per_user":30,"batch_limit":50}}', datetime('now')),
+        ('digital_feature.pick_bundle', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{"quote_ttl_minutes":15,"allow_voucher_stacking":false}}', datetime('now')),
+        ('digital_feature.renewal_reminder', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{}}', datetime('now')),
+        ('digital_feature.gift_choice', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{}}', datetime('now')),
+        ('digital_feature.group_buy', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{}}', datetime('now')),
+        ('digital_feature.denomination_mix', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{}}', datetime('now'));`);
+    }
     statementsToApply.push(`CREATE TABLE IF NOT EXISTS digital_catalog_items (
       id TEXT PRIMARY KEY,
       slug TEXT NOT NULL UNIQUE,
@@ -1233,9 +1276,11 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0079_post_fb59add_and_digital_features_v1');`);
 
     // Migration 0080: Per-Seller Telegram Bot Storefront (Hybrid Chat + Mini App, 0-VPS) & Admin Governance
-    statementsToApply.push(`INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES
-      ('seller_telegram_bot_global_enabled', 'true', datetime('now')),
-      ('seller_telegram_bot_require_approval', 'true', datetime('now'));`);
+    if (!appliedMigrationSet.has('0080_seller_telegram_bot_v1')) {
+      statementsToApply.push(`INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES
+        ('seller_telegram_bot_global_enabled', 'true', datetime('now')),
+        ('seller_telegram_bot_require_approval', 'true', datetime('now'));`);
+    }
     statementsToApply.push(`CREATE TABLE IF NOT EXISTS seller_telegram_bots (
       seller_id TEXT PRIMARY KEY,
       bot_public_id TEXT NOT NULL UNIQUE,
@@ -1558,44 +1603,46 @@ function main() {
     value TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );`);
-  statementsToApply.push(`INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES
-    ('deal_hunter_master_enabled', 'true', datetime('now')),
-    ('deal_hunter_public_page_enabled', 'true', datetime('now')),
-    ('deal_hunter_require_seller_approval', 'true', datetime('now')),
-    ('deal_hunter_allow_seller_custom_keys', 'true', datetime('now')),
-    ('deal_hunter_allow_cross_mall_in_subshop', 'false', datetime('now')),
-    ('deal_hunter_mech_internal_shop_match', 'true', datetime('now')),
-    ('deal_hunter_mech_cross_platform_compare', 'true', datetime('now')),
-    ('deal_hunter_mech_core_cashback', 'true', datetime('now')),
-    ('deal_hunter_mech_hidden_vouchers', 'true', datetime('now')),
-    ('deal_hunter_mech_video_live_deals', 'true', datetime('now')),
-    ('deal_hunter_split_json', '{"platform":30,"seller":20,"buyer_cashback":50}', datetime('now'));`);
-  statementsToApply.push(`INSERT OR IGNORE INTO deal_hunter_providers (provider_id, enabled, encrypted_credentials_json, commission_default_pct, auto_settle_postback, last_health_status, updated_at) VALUES
-    ('D1_CATALOG', 1, '', 8.0, 0, 'ACTIVE_D1_VAULT', datetime('now')),
-    ('ACCESSTRADE', 0, '', 7.5, 0, 'NOT_CONFIGURED', datetime('now')),
-    ('SHOPEE_OPENAPI', 0, '', 8.5, 0, 'NOT_CONFIGURED', datetime('now')),
-    ('TIKTOK_PARTNER', 0, '', 9.0, 0, 'NOT_CONFIGURED', datetime('now'));`);
-  statementsToApply.push(`INSERT OR IGNORE INTO deal_hunter_curated_offers (
-    id, scope_seller_id, platform, external_shop_id, external_item_id, normalized_keywords,
-    title, image_url, listed_price_vnd, original_price_vnd, shop_name, is_mall,
-    rating_star, sold_count, commission_pct, target_url, video_live_deal_url,
-    video_live_discount_vnd, linked_internal_product_id, is_active, created_at, updated_at
-  ) VALUES
-    ('dho_seed_sony_shopee', NULL, 'SHOPEE', '88201921', '24918273610', 'sony wh ch720n wireless anc headphones bluetooth', 'Sony WH-CH720N Wireless ANC Headphones (Official Mall)', '/package-placeholder.svg', 2190000, 2990000, 'Sony Official Mall', 1, 4.9, 4820, 8.0, 'https://shopee.vn/Sony-WH-CH720N-Wireless-ANC-Headphones-i.88201921.24918273610', 'https://sv.shopee.vn/share-video/sony-wh-ch720n-live-deal-24918273610', 120000, NULL, 1, datetime('now'), datetime('now')),
-    ('dho_seed_sony_tiktok', NULL, 'TIKTOK', '7495820192', '1729481928374651920', 'sony wh ch720n wireless anc headphones bluetooth', 'Sony WH-CH720N Wireless ANC Headphones - TikTok Mall', '/package-placeholder.svg', 2050000, 2990000, 'Sony Audio Official', 1, 4.9, 6150, 9.0, 'https://shop.tiktok.com/view/product/1729481928374651920', 'https://www.tiktok.com/@sonyaudio.official/video/7391827364519283985', 150000, NULL, 1, datetime('now'), datetime('now')),
-    ('dho_seed_anker_shopee', NULL, 'SHOPEE', '31928471', '25819203847', 'anker maggo qi2 10000mah magnetic wireless power bank a1654', 'Anker MagGo Qi2 10000mAh Magnetic Power Bank A1654', '/package-placeholder.svg', 1150000, 1590000, 'Anker Flagship Mall', 1, 4.9, 9340, 8.5, 'https://shopee.vn/Anker-MagGo-Qi2-10000mAh-Magnetic-Power-Bank-A1654-i.31928471.25819203847', 'https://sv.shopee.vn/share-video/anker-maggo-qi2-a1654-25819203847', 80000, NULL, 1, datetime('now'), datetime('now')),
-    ('dho_seed_anker_tiktok', NULL, 'TIKTOK', '7491029384', '1729502938475610293', 'anker maggo qi2 10000mah magnetic wireless power bank a1654', 'Anker MagGo Qi2 10000mAh Magnetic Power Bank A1654', '/package-placeholder.svg', 1260000, 1590000, 'Anker Official Store', 1, 4.8, 5120, 9.0, 'https://shop.tiktok.com/view/product/1729502938475610293', 'https://www.tiktok.com/@anker.official/video/7395029384756102931', 90000, NULL, 1, datetime('now'), datetime('now')),
-    ('dho_seed_logitech_shopee', NULL, 'SHOPEE', '55192837', '23192837465', 'logitech mx anywhere 3s silent wireless bluetooth mouse', 'Logitech MX Anywhere 3S Silent Wireless Mouse', '/package-placeholder.svg', 1490000, 1990000, 'Logitech Official Shop', 1, 5.0, 7290, 8.0, 'https://shopee.vn/Logitech-MX-Anywhere-3S-Silent-Wireless-Mouse-i.55192837.23192837465', 'https://sv.shopee.vn/share-video/logitech-mx-anywhere-3s-23192837465', 100000, NULL, 1, datetime('now'), datetime('now')),
-    ('dho_seed_logitech_tiktok', NULL, 'TIKTOK', '7493847561', '1729618273645519283', 'logitech mx anywhere 3s silent wireless bluetooth mouse', 'Logitech MX Anywhere 3S Silent Wireless Mouse', '/package-placeholder.svg', 1390000, 1990000, 'Logitech Official Mall', 1, 4.9, 4410, 9.0, 'https://shop.tiktok.com/view/product/1729618273645519283', 'https://www.tiktok.com/@logitech.official/video/7396182736455192830', 110000, NULL, 1, datetime('now'), datetime('now'));`);
-  statementsToApply.push(`INSERT OR IGNORE INTO deal_hunter_vouchers (
-    id, scope_seller_id, platform, code, title, category_keyword, external_shop_id,
-    discount_type, discount_value, max_discount_vnd, min_order_vnd, valid_until, is_active, created_at
-  ) VALUES
-    ('dhv_seed_shopee_mall12', NULL, 'SHOPEE', 'SPMALL12', 'SHOPEE MALL 12% OFF (MAX 100K)', '', '', 'PERCENT', 12, 100000, 500000, NULL, 1, datetime('now')),
-    ('dhv_seed_shopee_video50', NULL, 'SHOPEE', 'SPVIDEO50K', 'SHOPEE VIDEO 50K EXTRA', '', '', 'FIXED', 50000, 50000, 300000, NULL, 1, datetime('now')),
-    ('dhv_seed_tiktok_live15', NULL, 'TIKTOK', 'TTLIVE15', 'TIKTOK LIVE 15% OFF (MAX 120K)', '', '', 'PERCENT', 15, 120000, 500000, NULL, 1, datetime('now')),
-    ('dhv_seed_tiktok_shop60', NULL, 'TIKTOK', 'TTSHOP60K', 'TIKTOK SHOPMALL 60K OFF', '', '', 'FIXED', 60000, 60000, 400000, NULL, 1, datetime('now'));`);
-  statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0084_deal_hunter_multi_platform_v1');`);
+  if (!alreadyHas0084) {
+    statementsToApply.push(`INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES
+      ('deal_hunter_master_enabled', 'true', datetime('now')),
+      ('deal_hunter_public_page_enabled', 'true', datetime('now')),
+      ('deal_hunter_require_seller_approval', 'true', datetime('now')),
+      ('deal_hunter_allow_seller_custom_keys', 'true', datetime('now')),
+      ('deal_hunter_allow_cross_mall_in_subshop', 'false', datetime('now')),
+      ('deal_hunter_mech_internal_shop_match', 'true', datetime('now')),
+      ('deal_hunter_mech_cross_platform_compare', 'true', datetime('now')),
+      ('deal_hunter_mech_core_cashback', 'true', datetime('now')),
+      ('deal_hunter_mech_hidden_vouchers', 'true', datetime('now')),
+      ('deal_hunter_mech_video_live_deals', 'true', datetime('now')),
+      ('deal_hunter_split_json', '{"platform":30,"seller":20,"buyer_cashback":50}', datetime('now'));`);
+    statementsToApply.push(`INSERT OR IGNORE INTO deal_hunter_providers (provider_id, enabled, encrypted_credentials_json, commission_default_pct, auto_settle_postback, last_health_status, updated_at) VALUES
+      ('D1_CATALOG', 1, '', 8.0, 0, 'ACTIVE_D1_VAULT', datetime('now')),
+      ('ACCESSTRADE', 0, '', 7.5, 0, 'NOT_CONFIGURED', datetime('now')),
+      ('SHOPEE_OPENAPI', 0, '', 8.5, 0, 'NOT_CONFIGURED', datetime('now')),
+      ('TIKTOK_PARTNER', 0, '', 9.0, 0, 'NOT_CONFIGURED', datetime('now'));`);
+    statementsToApply.push(`INSERT OR IGNORE INTO deal_hunter_curated_offers (
+      id, scope_seller_id, platform, external_shop_id, external_item_id, normalized_keywords,
+      title, image_url, listed_price_vnd, original_price_vnd, shop_name, is_mall,
+      rating_star, sold_count, commission_pct, target_url, video_live_deal_url,
+      video_live_discount_vnd, linked_internal_product_id, is_active, created_at, updated_at
+    ) VALUES
+      ('dho_seed_sony_shopee', NULL, 'SHOPEE', '88201921', '24918273610', 'sony wh ch720n wireless anc headphones bluetooth', 'Sony WH-CH720N Wireless ANC Headphones (Official Mall)', '/package-placeholder.svg', 2190000, 2990000, 'Sony Official Mall', 1, 4.9, 4820, 8.0, 'https://shopee.vn/Sony-WH-CH720N-Wireless-ANC-Headphones-i.88201921.24918273610', 'https://sv.shopee.vn/share-video/sony-wh-ch720n-live-deal-24918273610', 120000, NULL, 1, datetime('now'), datetime('now')),
+      ('dho_seed_sony_tiktok', NULL, 'TIKTOK', '7495820192', '1729481928374651920', 'sony wh ch720n wireless anc headphones bluetooth', 'Sony WH-CH720N Wireless ANC Headphones - TikTok Mall', '/package-placeholder.svg', 2050000, 2990000, 'Sony Audio Official', 1, 4.9, 6150, 9.0, 'https://shop.tiktok.com/view/product/1729481928374651920', 'https://www.tiktok.com/@sonyaudio.official/video/7391827364519283985', 150000, NULL, 1, datetime('now'), datetime('now')),
+      ('dho_seed_anker_shopee', NULL, 'SHOPEE', '31928471', '25819203847', 'anker maggo qi2 10000mah magnetic wireless power bank a1654', 'Anker MagGo Qi2 10000mAh Magnetic Power Bank A1654', '/package-placeholder.svg', 1150000, 1590000, 'Anker Flagship Mall', 1, 4.9, 9340, 8.5, 'https://shopee.vn/Anker-MagGo-Qi2-10000mAh-Magnetic-Power-Bank-A1654-i.31928471.25819203847', 'https://sv.shopee.vn/share-video/anker-maggo-qi2-a1654-25819203847', 80000, NULL, 1, datetime('now'), datetime('now')),
+      ('dho_seed_anker_tiktok', NULL, 'TIKTOK', '7491029384', '1729502938475610293', 'anker maggo qi2 10000mah magnetic wireless power bank a1654', 'Anker MagGo Qi2 10000mAh Magnetic Power Bank A1654', '/package-placeholder.svg', 1260000, 1590000, 'Anker Official Store', 1, 4.8, 5120, 9.0, 'https://shop.tiktok.com/view/product/1729502938475610293', 'https://www.tiktok.com/@anker.official/video/7395029384756102931', 90000, NULL, 1, datetime('now'), datetime('now')),
+      ('dho_seed_logitech_shopee', NULL, 'SHOPEE', '55192837', '23192837465', 'logitech mx anywhere 3s silent wireless bluetooth mouse', 'Logitech MX Anywhere 3S Silent Wireless Mouse', '/package-placeholder.svg', 1490000, 1990000, 'Logitech Official Shop', 1, 5.0, 7290, 8.0, 'https://shopee.vn/Logitech-MX-Anywhere-3S-Silent-Wireless-Mouse-i.55192837.23192837465', 'https://sv.shopee.vn/share-video/logitech-mx-anywhere-3s-23192837465', 100000, NULL, 1, datetime('now'), datetime('now')),
+      ('dho_seed_logitech_tiktok', NULL, 'TIKTOK', '7493847561', '1729618273645519283', 'logitech mx anywhere 3s silent wireless bluetooth mouse', 'Logitech MX Anywhere 3S Silent Wireless Mouse', '/package-placeholder.svg', 1390000, 1990000, 'Logitech Official Mall', 1, 4.9, 4410, 9.0, 'https://shop.tiktok.com/view/product/1729618273645519283', 'https://www.tiktok.com/@logitech.official/video/7396182736455192830', 110000, NULL, 1, datetime('now'), datetime('now'));`);
+    statementsToApply.push(`INSERT OR IGNORE INTO deal_hunter_vouchers (
+      id, scope_seller_id, platform, code, title, category_keyword, external_shop_id,
+      discount_type, discount_value, max_discount_vnd, min_order_vnd, valid_until, is_active, created_at
+    ) VALUES
+      ('dhv_seed_shopee_mall12', NULL, 'SHOPEE', 'SPMALL12', 'SHOPEE MALL 12% OFF (MAX 100K)', '', '', 'PERCENT', 12, 100000, 500000, NULL, 1, datetime('now')),
+      ('dhv_seed_shopee_video50', NULL, 'SHOPEE', 'SPVIDEO50K', 'SHOPEE VIDEO 50K EXTRA', '', '', 'FIXED', 50000, 50000, 300000, NULL, 1, datetime('now')),
+      ('dhv_seed_tiktok_live15', NULL, 'TIKTOK', 'TTLIVE15', 'TIKTOK LIVE 15% OFF (MAX 120K)', '', '', 'PERCENT', 15, 120000, 500000, NULL, 1, datetime('now')),
+      ('dhv_seed_tiktok_shop60', NULL, 'TIKTOK', 'TTSHOP60K', 'TIKTOK SHOPMALL 60K OFF', '', '', 'FIXED', 60000, 60000, 400000, NULL, 1, datetime('now'));`);
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0084_deal_hunter_multi_platform_v1');`);
+  }
 
   // Migration 0085: Seller Auto-Approve Metadata
   if (tableSet.has('sellers')) {
@@ -2717,11 +2764,13 @@ function main() {
     `CREATE INDEX IF NOT EXISTS idx_sdlt_seller_expires ON seller_discord_link_tokens(seller_id, expires_at);`,
     `CREATE INDEX IF NOT EXISTS idx_sdbs_parent_order ON seller_discord_bot_sessions(parent_order_id);`,
     `CREATE INDEX IF NOT EXISTS idx_sdbs_user_created ON seller_discord_bot_sessions(discord_user_id, created_at DESC);`,
-    `CREATE INDEX IF NOT EXISTS idx_sdbs_order_code ON seller_discord_bot_sessions(order_code);`,
-    `INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES ('seller_discord_bot_global_enabled', 'true', datetime('now')), ('seller_discord_bot_require_approval', 'true', datetime('now')), ('seller_discord_byo_require_pro', 'false', datetime('now'));`
+    `CREATE INDEX IF NOT EXISTS idx_sdbs_order_code ON seller_discord_bot_sessions(order_code);`
   );
   if (!alreadyHas0106) {
-    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0106_seller_discord_bot_dual_mode_v1');`);
+    statementsToApply.push(
+      `INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES ('seller_discord_bot_global_enabled', 'true', datetime('now')), ('seller_discord_bot_require_approval', 'true', datetime('now')), ('seller_discord_byo_require_pro', 'false', datetime('now'));`,
+      `INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0106_seller_discord_bot_dual_mode_v1');`
+    );
   }
 
   // ── 0107_api_key_device_limit_v1 (Seller API Key max_devices default 1 + seller_api_key_devices) ──
@@ -2896,6 +2945,7 @@ function main() {
       stock_count INTEGER NOT NULL DEFAULT 0 CHECK (stock_count >= 0),
       category TEXT NOT NULL DEFAULT 'digital_service',
       delivery_type TEXT NOT NULL DEFAULT 'AUTO_VAULT',
+      external_url TEXT DEFAULT NULL,
       status TEXT NOT NULL DEFAULT 'PENDING_APPROVAL' CHECK (status IN ('PENDING_APPROVAL', 'APPROVED_PUBLISHED', 'AUTO_PUBLISHED', 'REJECTED', 'FAILED')),
       published_product_id TEXT DEFAULT NULL,
       telegram_chat_id TEXT DEFAULT NULL,
@@ -2922,27 +2972,76 @@ function main() {
       created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
     );`,
     `CREATE INDEX IF NOT EXISTS idx_auto_shop_logs_ip_time ON auto_shop_onboarding_logs(ip_hash, created_at);`,
-    `CREATE INDEX IF NOT EXISTS idx_auto_shop_logs_device_time ON auto_shop_onboarding_logs(device_hash, created_at);`,
-    `INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES ('sourcing_bot_global_enabled', 'true', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));`,
-    `INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES ('sourcing_bot_allow_auto_publish', 'true', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));`
+    `CREATE INDEX IF NOT EXISTS idx_auto_shop_logs_device_time ON auto_shop_onboarding_logs(device_hash, created_at);`
   );
   if (!alreadyHas0111) {
-    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0111_ch10b_autoshop_and_sourcing_bot_v1');`);
+    statementsToApply.push(
+      `INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES ('sourcing_bot_global_enabled', 'true', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));`,
+      `INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES ('sourcing_bot_allow_auto_publish', 'true', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));`,
+      `INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0111_ch10b_autoshop_and_sourcing_bot_v1');`
+    );
   }
 
+  // ── 0112_perf_indexes_and_x402_unique_v1 (Hot-Query Perf Indexes, uq_sbc_matched_tx & Sourcing Bot external_url) ──
+  if (tableSet.has('seller_sourcing_candidates') && !sscCols.has('external_url')) {
+    statementsToApply.push(`ALTER TABLE seller_sourcing_candidates ADD COLUMN external_url TEXT DEFAULT NULL;`);
+  }
+  const migration0112Indexes = [
+    ['seller_billing_cycles', 'uq_sbc_matched_tx', `CREATE UNIQUE INDEX IF NOT EXISTS uq_sbc_matched_tx ON seller_billing_cycles(matched_sepay_tx_id) WHERE matched_sepay_tx_id IS NOT NULL AND matched_sepay_tx_id != '';`],
+    ['seller_codes', 'idx_seller_codes_order_status', `CREATE INDEX IF NOT EXISTS idx_seller_codes_order_status ON seller_codes(order_id, status);`],
+    ['ip_rate_limits', 'idx_ip_rate_limits_action_locked', `CREATE INDEX IF NOT EXISTS idx_ip_rate_limits_action_locked ON ip_rate_limits(action_type, locked_until);`],
+    ['ip_rate_limits', 'idx_ip_rate_limits_last_attempt', `CREATE INDEX IF NOT EXISTS idx_ip_rate_limits_last_attempt ON ip_rate_limits(last_attempt);`],
+    ['seller_orders', 'idx_seller_orders_escrow_due', `CREATE INDEX IF NOT EXISTS idx_seller_orders_escrow_due ON seller_orders(status, hold_until) WHERE deleted_at IS NULL AND released_at IS NULL;`],
+    ['orders', 'idx_orders_pending_expires', `CREATE INDEX IF NOT EXISTS idx_orders_pending_expires ON orders(status, payment_method, expires_at);`],
+    ['orders', 'idx_orders_payment_status_method_expires', `CREATE INDEX IF NOT EXISTS idx_orders_payment_status_method_expires ON orders(payment_status, payment_method, expires_at);`],
+    ['sponsored_campaigns', 'idx_sponsored_campaigns_status_ends', `CREATE INDEX IF NOT EXISTS idx_sponsored_campaigns_status_ends ON sponsored_campaigns(status, ends_at);`],
+    ['sellers', 'idx_sellers_saas_tier_expires', `CREATE INDEX IF NOT EXISTS idx_sellers_saas_tier_expires ON sellers(saas_plan_tier, saas_plan_expires_at);`],
+    ['seller_discord_bot_sessions', 'idx_sdbs_delivery_expires', `CREATE INDEX IF NOT EXISTS idx_sdbs_delivery_expires ON seller_discord_bot_sessions(delivery_status, token_expires_at);`],
+    ['voucher_redemptions', 'idx_voucher_redemptions_member_code', `CREATE INDEX IF NOT EXISTS idx_voucher_redemptions_member_code ON voucher_redemptions(member_id, code);`],
+  ];
+  const tablesAvailableBy0112 = new Set([...tableSet, ...projectedTableSet]);
+  for (const rawStmt of statementsToApply) {
+    const m = /^CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+([a-zA-Z0-9_]+)\b/i.exec(String(rawStmt || '').trim());
+    if (m) tablesAvailableBy0112.add(m[1]);
+  }
+  const applicable0112Indexes = migration0112Indexes.filter(
+    ([tbl]) => tablesAvailableBy0112.has(tbl)
+  );
+  for (const [, idxName, ddl] of applicable0112Indexes) {
+    if (!existingIndexSet.has(idxName)) {
+      statementsToApply.push(ddl);
+    }
+  }
+  if (!alreadyHas0112) {
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0112_perf_indexes_and_x402_unique_v1');`);
+  }
+
+  // Filter out statements already satisfied by live schema state so re-running on an up-to-date DB executes 0 writes
+  const effectiveStatementsToApply = statementsToApply.filter((rawStmt) => {
+    const stmt = String(rawStmt || '').trim();
+    if (!stmt) return false;
+    const createTblMatch = /^CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+([a-zA-Z0-9_]+)\b/i.exec(stmt);
+    if (createTblMatch && tableSet.has(createTblMatch[1])) return false;
+    const createIdxMatch = /^CREATE\s+(?:UNIQUE\s+)?INDEX\s+IF\s+NOT\s+EXISTS\s+([a-zA-Z0-9_]+)\b/i.exec(stmt);
+    if (createIdxMatch && existingIndexSet.has(createIdxMatch[1])) return false;
+    const migInsertMatch = /^INSERT\s+OR\s+IGNORE\s+INTO\s+schema_migrations\s*\(\s*id\s*\)\s*VALUES\s*\(\s*'([^']+)'\s*\)\s*;?$/i.exec(stmt);
+    if (migInsertMatch && appliedMigrationSet.has(migInsertMatch[1])) return false;
+    return true;
+  });
+
   // 2. Apply all missing DDL cleanly via temporary SQL file (skipped in --verify-only mode or when nothing to apply)
-  if (!isVerifyOnly && statementsToApply.length > 0) {
+  if (!isVerifyOnly && effectiveStatementsToApply.length > 0) {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcg-mig-apply-'));
     try {
       const sqlPath = path.join(tmpDir, 'apply_0065.sql');
-      fs.writeFileSync(sqlPath, `${statementsToApply.join('\n')}\n`, 'utf8');
+      fs.writeFileSync(sqlPath, `${effectiveStatementsToApply.join('\n')}\n`, 'utf8');
       executeD1Batch({ filePath: sqlPath });
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   } else {
     log(
-      `INFO | Skipped apply step (verifyOnly=${isVerifyOnly}, statementsToApply=${statementsToApply.length}, alreadyHas0073=${alreadyHas0073})`
+      `INFO | Skipped apply step (verifyOnly=${isVerifyOnly}, statementsToApply=${effectiveStatementsToApply.length}, skippedRedundant=${statementsToApply.length - effectiveStatementsToApply.length}, alreadyHas0073=${alreadyHas0073})`
     );
   }
 
@@ -3002,7 +3101,8 @@ function main() {
         MAX(CASE WHEN id = '0108_universal_qr_payment_core_v1' THEN 1 ELSE 0 END) AS has_0108,
         MAX(CASE WHEN id = '0109_digital_categories_and_payment_country_v1' THEN 1 ELSE 0 END) AS has_0109,
         MAX(CASE WHEN id = '0110_seller_payment_guarantee_policy_v1' THEN 1 ELSE 0 END) AS has_0110,
-        MAX(CASE WHEN id = '0111_ch10b_autoshop_and_sourcing_bot_v1' THEN 1 ELSE 0 END) AS has_0111
+        MAX(CASE WHEN id = '0111_ch10b_autoshop_and_sourcing_bot_v1' THEN 1 ELSE 0 END) AS has_0111,
+        MAX(CASE WHEN id = '0112_perf_indexes_and_x402_unique_v1' THEN 1 ELSE 0 END) AS has_0112
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
@@ -3092,6 +3192,8 @@ function main() {
       SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_sellers_payment_country_mode';
       SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table' AND name IN ('seller_sourcing_configs', 'seller_sourcing_candidates', 'auto_shop_onboarding_logs');
       SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'index' AND name IN ('idx_seller_sourcing_configs_enabled', 'idx_seller_sourcing_candidates_seller_status', 'idx_seller_sourcing_candidates_seller_published_day', 'idx_auto_shop_logs_ip_time', 'idx_auto_shop_logs_device_time');
+      PRAGMA table_info(seller_sourcing_candidates);
+      SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'index' AND name IN ('uq_sbc_matched_tx', 'idx_seller_codes_order_status', 'idx_ip_rate_limits_action_locked', 'idx_ip_rate_limits_last_attempt', 'idx_seller_orders_escrow_due', 'idx_orders_pending_expires', 'idx_orders_payment_status_method_expires', 'idx_sponsored_campaigns_status_ends', 'idx_sellers_saas_tier_expires', 'idx_sdbs_delivery_expires', 'idx_voucher_redemptions_member_code');
     `,
   });
 
@@ -3149,6 +3251,7 @@ function main() {
   const has0109 = Number(verifyRes[6]?.results?.[0]?.has_0109 || 0) === 1;
   const has0110 = Number(verifyRes[6]?.results?.[0]?.has_0110 || 0) === 1;
   const has0111 = Number(verifyRes[6]?.results?.[0]?.has_0111 || 0) === 1;
+  const has0112 = Number(verifyRes[6]?.results?.[0]?.has_0112 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
   const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
@@ -3478,6 +3581,9 @@ function main() {
   const s0111TablesCount = Number(verifyRes[85]?.results?.[0]?.cnt || 0);
   const s0111IdxCount = Number(verifyRes[86]?.results?.[0]?.cnt || 0);
   const has0111State = s0111TablesCount === 3 && s0111IdxCount === 5 && has0111;
+  const postSscCols = new Set((verifyRes[87]?.results || []).map((r) => String(r.name || '')));
+  const perf0112IdxCount = Number(verifyRes[88]?.results?.[0]?.cnt || 0);
+  const has0112State = postSscCols.has('external_url') && perf0112IdxCount >= applicable0112Indexes.length && has0112;
 
   const hasMemberTrustScore = postMemberCols.has('trust_score');
   const hasMemberTrustUpdatedAt = postMemberCols.has('trust_updated_at');
@@ -3508,7 +3614,7 @@ function main() {
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
   log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} dot2_appeals=${hasDot2AppealsCols} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
   log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols} has_0077=${has0077} sponsored_tables=${sponsoredTablesCount}/6 has_0078=${has0078} sponsored_hardening_tables=${sponsoredHardeningTablesCount}/3 sp_forfeit_col=${hasSpForfeitCol} has_0079=${has0079} digital_tables=${digitalTablesCount}/7 digital_flags=${digitalFlagsCount}/7 attempt_lease_owner=${hasAttemptLeaseOwnerCol} so_bundle_cols=${hasSoBundleCols} has_0080=${has0080} seller_tg_tables=${sellerTgTablesCount}/6 seller_tg_settings=${sellerTgSettingsCount}/2 has_0081=${has0081} seller_tg_wave2_tables=${sellerTgWave2TablesCount}/2 stc_rate_cols=${hasStcRateCols} has_0082=${has0082} ai_0082_cols=${hasAi0082Cols} ai_trace_idx=${hasAiTraceIdIndex} has_0083=${has0083} ai_kb_tbl=${hasAiKbTable} ai_kb_idx=${hasAiKbIndex} ai_0083_cols=${hasAi0083Cols} ai_routing_idx=${hasAiRoutingIdx} has_0084=${has0084} deal_hunter_tables=${dealHunterTablesCount}/6 deal_hunter_settings=${dealHunterSettingsCount}/11`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081} has_0082=${has0082} has_0083=${has0083} has_0084=${has0084} has_0085=${has0085} has_0086=${has0086} hot_idx_0086=${hotIdx0086Count}/${applicable0086Indexes.length} has_0087=${has0087} hot_idx_0087=${hotIdx0087Count}/${applicable0087Indexes.length} has_0088=${has0088} has_0088_state=${has0088State} has_0089=${has0089} has_0089_state=${has0089State} has_0090=${has0090} has_0090_state=${has0090State} has_0091=${has0091} gw_0091_tables=${gw0091TablesCount}/6 gw_0091_idx=${gw0091IdxCount}/6 has_0091_state=${has0091State} has_0092=${has0092} sas_0092_tbl=${has0092SettlementsTable} sas_0092_idx=${sas0092IdxCount}/3 has_0092_state=${has0092State} has_0093=${has0093} has_0093_state=${has0093State} has_0094=${has0094} has_0094_state=${has0094State} has_0095=${has0095} bounty_0095_tbl=${bounty0095TablesCount}/2 bounty_0095_idx=${bounty0095IdxCount}/3 has_0095_state=${has0095State} has_0096=${has0096} ch3_0096_tbl=${passkey0096TablesCount}/2 ch3_0096_idx=${ch3_0096IdxCount}/5 has_0096_state=${has0096State} has_0097=${has0097} has_0097_state=${has0097State} has_0098=${has0098} mcp_0098_tbl=${mcp0098TablesCount}/2 mcp_0098_idx=${mcp0098IdxCount}/3 has_0098_state=${has0098State} has_0099=${has0099} r2_0099_tbl=${r2_0099TablesCount}/2 r2_0099_idx=${r2_0099IdxCount}/4 has_0099_state=${has0099State} has_0100=${has0100} ip_0100_tbl=${hasIpCopyrightReportsTable} ch52_0100_idx=${ch52_0100IdxCount} has_0100_state=${has0100State} has_0101=${has0101} zrss_0101_tbl=${hasZrssTable} zrss_0101_idx=${hasZrssIdx} has_0101_state=${has0101State} has_0102=${has0102} aaa_0102_tbl=${hasAaaTable} aaa_0102_idx=${aaaIdxCount}/2 has_0102_state=${has0102State} has_0103=${has0103} ptg_0103_tbl=${hasPtgTable} ptg_0103_idx=${ptgIdxCount}/2 has_0103_state=${has0103State} has_0104=${has0104} ups_0104_tbl=${hasUpsTable} ups_0104_idx=${upsIdxCount}/2 has_0104_state=${has0104State} has_0105=${has0105} ssi_0105_tbl=${hasSsiTable} ssi_0105_idx=${ssiIdxCount}/3 has_0105_state=${has0105State} has_0106=${has0106} dc_0106_tbl=${dc0106TablesCount}/5 dc_0106_idx=${dc0106IdxCount}/5 has_0106_state=${has0106State} has_0107=${has0107} sak_0107_col=${hasSak0107Col} sak_0107_tbl=${hasSak0107Tbl} sak_0107_idx=${sak0107IdxCount}/2 has_0107_state=${has0107State} has_0108=${has0108} uqr_0108_tbl=${uqr0108TablesCount}/3 uqr_0108_idx=${uqr0108IdxCount}/7 has_0108_state=${has0108State} has_0109=${has0109} pc_0109_cols=${has0109Cols} pc_0109_idx=${has0109Idx} has_0109_state=${has0109State} has_0110=${has0110} pgp_0110_col=${has0110Col} has_0110_state=${has0110State} has_0111=${has0111} ch10b_0111_tbl=${s0111TablesCount}/3 ch10b_0111_idx=${s0111IdxCount}/5 has_0111_state=${has0111State}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081} has_0082=${has0082} has_0083=${has0083} has_0084=${has0084} has_0085=${has0085} has_0086=${has0086} hot_idx_0086=${hotIdx0086Count}/${applicable0086Indexes.length} has_0087=${has0087} hot_idx_0087=${hotIdx0087Count}/${applicable0087Indexes.length} has_0088=${has0088} has_0088_state=${has0088State} has_0089=${has0089} has_0089_state=${has0089State} has_0090=${has0090} has_0090_state=${has0090State} has_0091=${has0091} gw_0091_tables=${gw0091TablesCount}/6 gw_0091_idx=${gw0091IdxCount}/6 has_0091_state=${has0091State} has_0092=${has0092} sas_0092_tbl=${has0092SettlementsTable} sas_0092_idx=${sas0092IdxCount}/3 has_0092_state=${has0092State} has_0093=${has0093} has_0093_state=${has0093State} has_0094=${has0094} has_0094_state=${has0094State} has_0095=${has0095} bounty_0095_tbl=${bounty0095TablesCount}/2 bounty_0095_idx=${bounty0095IdxCount}/3 has_0095_state=${has0095State} has_0096=${has0096} ch3_0096_tbl=${passkey0096TablesCount}/2 ch3_0096_idx=${ch3_0096IdxCount}/5 has_0096_state=${has0096State} has_0097=${has0097} has_0097_state=${has0097State} has_0098=${has0098} mcp_0098_tbl=${mcp0098TablesCount}/2 mcp_0098_idx=${mcp0098IdxCount}/3 has_0098_state=${has0098State} has_0099=${has0099} r2_0099_tbl=${r2_0099TablesCount}/2 r2_0099_idx=${r2_0099IdxCount}/4 has_0099_state=${has0099State} has_0100=${has0100} ip_0100_tbl=${hasIpCopyrightReportsTable} ch52_0100_idx=${ch52_0100IdxCount} has_0100_state=${has0100State} has_0101=${has0101} zrss_0101_tbl=${hasZrssTable} zrss_0101_idx=${hasZrssIdx} has_0101_state=${has0101State} has_0102=${has0102} aaa_0102_tbl=${hasAaaTable} aaa_0102_idx=${aaaIdxCount}/2 has_0102_state=${has0102State} has_0103=${has0103} ptg_0103_tbl=${hasPtgTable} ptg_0103_idx=${ptgIdxCount}/2 has_0103_state=${has0103State} has_0104=${has0104} ups_0104_tbl=${hasUpsTable} ups_0104_idx=${upsIdxCount}/2 has_0104_state=${has0104State} has_0105=${has0105} ssi_0105_tbl=${hasSsiTable} ssi_0105_idx=${ssiIdxCount}/3 has_0105_state=${has0105State} has_0106=${has0106} dc_0106_tbl=${dc0106TablesCount}/5 dc_0106_idx=${dc0106IdxCount}/5 has_0106_state=${has0106State} has_0107=${has0107} sak_0107_col=${hasSak0107Col} sak_0107_tbl=${hasSak0107Tbl} sak_0107_idx=${sak0107IdxCount}/2 has_0107_state=${has0107State} has_0108=${has0108} uqr_0108_tbl=${uqr0108TablesCount}/3 uqr_0108_idx=${uqr0108IdxCount}/7 has_0108_state=${has0108State} has_0109=${has0109} pc_0109_cols=${has0109Cols} pc_0109_idx=${has0109Idx} has_0109_state=${has0109State} has_0110=${has0110} pgp_0110_col=${has0110Col} has_0110_state=${has0110State} has_0111=${has0111} ch10b_0111_tbl=${s0111TablesCount}/3 ch10b_0111_idx=${s0111IdxCount}/5 has_0111_state=${has0111State} has_0112=${has0112} perf_0112_idx=${perf0112IdxCount}/${applicable0112Indexes.length} has_0112_state=${has0112State}`);
 
   if (
     !hasMemberTrustScore ||
@@ -3562,9 +3668,10 @@ function main() {
     !has0109State ||
     !has0110State ||
     !has0111State ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081 || !has0082 || !has0083 || !has0084 || !has0085 || (all0086IndexesPresentOrScheduled && !has0086) || (all0087IndexesPresentOrScheduled && !has0087) || !has0088 || !has0089 || !has0090 || !has0091 || !has0092 || !has0093 || !has0094 || !has0095 || !has0096 || !has0097 || !has0098 || !has0099 || !has0100 || !has0101 || !has0102 || !has0103 || !has0104 || !has0105 || !has0106 || !has0107 || !has0108 || !has0109 || !has0110 || !has0111))
+    !has0112State ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081 || !has0082 || !has0083 || !has0084 || !has0085 || (all0086IndexesPresentOrScheduled && !has0086) || (all0087IndexesPresentOrScheduled && !has0087) || !has0088 || !has0089 || !has0090 || !has0091 || !has0092 || !has0093 || !has0094 || !has0095 || !has0096 || !has0097 || !has0098 || !has0099 || !has0100 || !has0101 || !has0102 || !has0103 || !has0104 || !has0105 || !has0106 || !has0107 || !has0108 || !has0109 || !has0110 || !has0111 || !has0112))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0111 columns/table/trigger/index/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0112 columns/table/trigger/index/record missing.');
   }
 
   log(`D1_MIGRATE_VERIFY_EXIT=0`);

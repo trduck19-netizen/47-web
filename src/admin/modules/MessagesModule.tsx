@@ -29,7 +29,7 @@ import { ConversationContextPanel } from '../../components/chat/ConversationCont
 import { AiTraceLogsModal } from '../components/AiTraceLogsModal';
 
 interface MessagesModuleProps {
-  onShowToast?: (type: 'success' | 'error' | 'info' | 'warning', message: string) => void;
+  onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
   onUnreadChanged?: (totalUnread: number) => void;
 }
 
@@ -198,12 +198,12 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
       if (res.ok && data?.success && data.config) {
         setAiCskhEnabled(Boolean(data.config.ai_cskh_enabled));
         setAiMinConfidence(Number(data.config.cskh_min_confidence ?? 75));
-        onShowToast?.('success', t('aiAutomation.configSaved'));
+        onShowToast?.(t('aiAutomation.configSaved'), '', 'success');
       } else {
-        onShowToast?.('error', data?.error || t('aiAutomation.configSaveError'));
+        onShowToast?.(data?.error || t('aiAutomation.configSaveError'), '', 'error');
       }
     } catch {
-      onShowToast?.('error', t('aiAutomation.configSaveError'));
+      onShowToast?.(t('aiAutomation.configSaveError'), '', 'error');
     } finally {
       setSavingAiConfig(false);
     }
@@ -227,28 +227,29 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
       // Drop late response if Admin switched to another customer conversation (prevent cross-thread PII leak)
       if (reqSeq !== aiDraftReqSeqRef.current || selectedIdRef.current !== targetConvId) return;
       if (!res.ok || !data?.success || !data.reply) {
-        onShowToast?.('error', data?.error || t('aiAutomation.cskhDraftError'));
+        onShowToast?.(data?.error || t('aiAutomation.cskhDraftError'), '', 'error');
         return;
       }
       const guardFlags: string[] = Array.isArray(data.guardrail_flags) ? data.guardrail_flags : [];
       if (data.hard_blocked) {
-        onShowToast?.('warning', t('aiAutomation.draftGuardrailWarn', { flags: guardFlags.join(', ') || 'BLOCKED' }));
+        onShowToast?.(t('aiAutomation.draftGuardrailWarn', { flags: guardFlags.join(', ') || 'BLOCKED' }), '', 'warning');
         return;
       }
       setExternalDraft({ nonce: Date.now(), text: String(data.reply) });
       if (guardFlags.length > 0) {
-        onShowToast?.('warning', t('aiAutomation.draftGuardrailWarn', { flags: guardFlags.join(', ') }));
+        onShowToast?.(t('aiAutomation.draftGuardrailWarn', { flags: guardFlags.join(', ') }), '', 'warning');
       } else {
         onShowToast?.(
-          data.gemini_configured ? 'success' : 'info',
           data.gemini_configured
             ? t('aiAutomation.cskhDraftReady', { score: Number(data.confidence || 0), intent: String(data.intent || 'OTHER') })
-            : t('aiAutomation.cskhDraftFallback')
+            : t('aiAutomation.cskhDraftFallback'),
+          '',
+          data.gemini_configured ? 'success' : 'info'
         );
       }
     } catch (err: any) {
       if (err?.name === 'AbortError' || reqSeq !== aiDraftReqSeqRef.current || selectedIdRef.current !== targetConvId) return;
-      onShowToast?.('error', t('aiAutomation.cskhDraftError'));
+      onShowToast?.(t('aiAutomation.cskhDraftError'), '', 'error');
     } finally {
       if (reqSeq === aiDraftReqSeqRef.current) {
         setDraftingAi(false);
@@ -274,7 +275,7 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
         setTotalUnread(nextTotalUnread);
         onUnreadChanged?.(nextTotalUnread);
       } else if (!res.ok && data?.error) {
-        onShowToast?.('error', data.error);
+        onShowToast?.(data.error, '', 'error');
       }
     } finally {
       setLoadingList(false);
@@ -299,7 +300,7 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
       });
       const data: any = await res.json().catch(() => null);
       if (!res.ok || !data?.success) {
-        onShowToast?.('error', data?.error || t('messaging.actionFailed'));
+        onShowToast?.(data?.error || t('messaging.actionFailed'), '', 'error');
         return;
       }
       if (data.config) setOversightConfig(data.config);
@@ -311,8 +312,9 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
         fetchConversations();
       }
       onShowToast?.(
-        data.config?.enabled ? 'warning' : 'success',
-        data.config?.enabled ? t('messaging.oversightEnabledToast') : t('messaging.oversightDisabledToast')
+        data.config?.enabled ? t('messaging.oversightEnabledToast') : t('messaging.oversightDisabledToast'),
+        '',
+        data.config?.enabled ? 'warning' : 'success'
       );
     } finally {
       setSavingOversight(false);

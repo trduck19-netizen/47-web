@@ -49,6 +49,17 @@ export const SellerMessagesTab: React.FC<SellerMessagesTabProps> = ({
   const [openingAdminChat, setOpeningAdminChat] = useState<boolean>(false);
   const [errorBanner, setErrorBanner] = useState<string>('');
 
+  const getSellerHeaders = useCallback((): Record<string, string> => {
+    const base = getAuthHeadersFromStorage();
+    const sid =
+      seller?.id ||
+      (typeof window !== 'undefined' ? sessionStorage.getItem('pine_active_seller_id') || '' : '');
+    if (sid) {
+      return { ...base, 'X-Seller-Id': String(sid) };
+    }
+    return base;
+  }, [seller?.id]);
+
   const fetchConversations = useCallback(async () => {
     if (!seller?.id) return;
     setLoadingList(true);
@@ -58,7 +69,7 @@ export const SellerMessagesTab: React.FC<SellerMessagesTabProps> = ({
         `/api/seller/messages/conversations?channel=${encodeURIComponent(apiChannel)}`,
         {
           method: 'GET',
-          headers: getAuthHeadersFromStorage(),
+          headers: getSellerHeaders(),
           cache: 'no-store',
         }
       );
@@ -73,7 +84,7 @@ export const SellerMessagesTab: React.FC<SellerMessagesTabProps> = ({
     } finally {
       setLoadingList(false);
     }
-  }, [seller?.id, isOwner, onUnreadChanged]);
+  }, [seller?.id, isOwner, onUnreadChanged, getSellerHeaders]);
 
   useEffect(() => {
     fetchConversations();
@@ -86,7 +97,7 @@ export const SellerMessagesTab: React.FC<SellerMessagesTabProps> = ({
     try {
       const res = await fetch('/api/seller/messages/conversations', {
         method: 'POST',
-        headers: getAuthHeadersFromStorage(),
+        headers: getSellerHeaders(),
         body: JSON.stringify({ mode: 'ADMIN' }),
       });
       const data: any = await res.json().catch(() => ({}));
@@ -120,6 +131,7 @@ export const SellerMessagesTab: React.FC<SellerMessagesTabProps> = ({
     conversationId: selectedId,
     actorRole: 'SELLER',
     actorDisplayName: seller?.name || seller?.slug || '',
+    getHeaders: getSellerHeaders,
     onConversationUpdated: handleConvUpdated,
     onAfterSendOrRead: fetchConversations,
   });
@@ -128,6 +140,7 @@ export const SellerMessagesTab: React.FC<SellerMessagesTabProps> = ({
     enabled: Boolean(seller?.id && selectedId),
     apiPrefix: '/api/seller/messages',
     conversationId: selectedId,
+    getHeaders: getSellerHeaders,
   });
 
   const filteredConversations = useMemo(() => {

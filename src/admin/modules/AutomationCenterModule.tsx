@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { D1BillingGuardCard } from './D1BillingGuardCard';
+import { getAdminAuthHeaders } from '../utils/adminAuthHeaders';
 
 interface AutomationService {
   id: string;
@@ -52,7 +53,7 @@ interface AutomationSummary {
 }
 
 interface AutomationCenterModuleProps {
-  onShowToast?: (message: string, type: 'success' | 'error' | 'info' | 'warning') => void;
+  onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
   onOpenAiCenter?: () => void;
 }
 
@@ -80,10 +81,8 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const token = localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
       const headers = {
-        'Content-Type': 'application/json',
-        Authorization: token ? `Bearer ${token}` : '',
+        ...getAdminAuthHeaders(true),
         ...(options.headers || {}),
       };
       const res = await fetch(url, { ...options, headers, signal: controller.signal });
@@ -110,7 +109,7 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
         }
       } else {
         const err = await res.json().catch(() => ({}));
-        if (onShowToast) onShowToast(err.message || t('automationCenter.fetchError'), 'error');
+        if (onShowToast) onShowToast(err.message || t('automationCenter.fetchError'), '', 'error');
       }
     } catch (err: any) {
       if (onShowToast) {
@@ -118,6 +117,7 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
           err.name === 'AbortError'
             ? t('automationCenter.timeoutError')
             : (err.message || t('automationCenter.networkError')),
+          '',
           'error'
         );
       }
@@ -151,13 +151,13 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
       }));
 
       if (data.success) {
-        if (onShowToast) onShowToast(data.message, 'success');
+        if (onShowToast) onShowToast(data.message, '', 'success');
         // Update latency in service state
         setServices((prev) =>
           prev.map((s) => (s.id === serviceId ? { ...s, status: 'connected', latencyMs: data.latencyMs } : s))
         );
       } else {
-        if (onShowToast) onShowToast(data.message, 'warning');
+        if (onShowToast) onShowToast(data.message, '', 'warning');
       }
     } catch (err: any) {
       const errMsg = err.name === 'AbortError' ? t('automationCenter.timeoutShort') : err.message;
@@ -169,7 +169,7 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
           latencyMs: 0,
         },
       }));
-      if (onShowToast) onShowToast(errMsg, 'error');
+      if (onShowToast) onShowToast(errMsg, '', 'error');
     } finally {
       setTestingServiceId(null);
     }
@@ -178,7 +178,7 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
   // Test all services in sequence with timeout
   const handleTestAll = async () => {
     if (services.length === 0) return;
-    if (onShowToast) onShowToast(t('automationCenter.testingAllToast'), 'info');
+    if (onShowToast) onShowToast(t('automationCenter.testingAllToast'), '', 'info');
 
     for (const s of services) {
       await handleTestService(s.id);
@@ -207,15 +207,16 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
               state: nextState ? t('automationCenter.stateEnabled') : t('automationCenter.stateDisabled'),
               name: service.name,
             }),
+            '',
             'success'
           );
         }
       } else {
         const err = await res.json().catch(() => ({}));
-        if (onShowToast) onShowToast(err.message || t('automationCenter.updateFailed'), 'error');
+        if (onShowToast) onShowToast(err.message || t('automationCenter.updateFailed'), '', 'error');
       }
     } catch (err: any) {
-      if (onShowToast) onShowToast(err.message || t('automationCenter.networkError'), 'error');
+      if (onShowToast) onShowToast(err.message || t('automationCenter.networkError'), '', 'error');
     } finally {
       setIsTogglingId(null);
     }

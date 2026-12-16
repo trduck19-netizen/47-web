@@ -333,16 +333,17 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
       });
 
       const data = await res.json().catch(() => null);
-      if (res.ok && data?.success && data?.raw_key) {
+      const createdRawKey = data?.key?.raw_key || data?.raw_key;
+      if (res.ok && data?.success && createdRawKey) {
         setGeneratedKeyResult({
-          key_name: data.key.key_name,
-          raw_key: data.raw_key,
-          scope: data.key.scope,
-          expires_at: data.key.expires_at,
+          key_name: data.key?.key_name || newKeyName.trim(),
+          raw_key: createdRawKey,
+          scope: data.key?.scope || 'GIVEAWAYS_FULL',
+          expires_at: data.key?.expires_at || expiresAt,
         });
-        setTestApiKey(data.raw_key);
+        setTestApiKey(createdRawKey);
         setNewKeyName('');
-        onShowToast(t('admOpsAExt.pc_toastKeyCreatedTitle'), t('admOpsAExt.pc_toastKeyCreatedDesc', { name: data.key.key_name }), 'success');
+        onShowToast(t('admOpsAExt.pc_toastKeyCreatedTitle'), t('admOpsAExt.pc_toastKeyCreatedDesc', { name: data.key?.key_name || newKeyName.trim() }), 'success');
         loadGiveawayApiKeys();
       } else {
         onShowToast(t('admOpsAExt.pc_toastCreateKeyFailTitle'), data?.message || data?.error || t('admOpsAExt.common_unknownError'), 'error');
@@ -357,12 +358,10 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
   const handleToggleApiKey = async (keyItem: any) => {
     try {
       const nextActive = keyItem.is_active === 1 ? 0 : 1;
-      const res = await fetch('/api/api-keys', {
-        method: 'POST',
+      const res = await fetch(`/api/api-keys/${encodeURIComponent(keyItem.id)}`, {
+        method: 'PATCH',
         headers: getAdminHeaders(),
         body: JSON.stringify({
-          action: 'toggle',
-          key_id: keyItem.id,
           is_active: nextActive,
         }),
       });
@@ -389,13 +388,9 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
       return;
     }
     try {
-      const res = await fetch('/api/api-keys', {
-        method: 'POST',
+      const res = await fetch(`/api/api-keys/${encodeURIComponent(keyItem.id)}`, {
+        method: 'DELETE',
         headers: getAdminHeaders(),
-        body: JSON.stringify({
-          action: 'delete',
-          key_id: keyItem.id,
-        }),
       });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.success) {

@@ -1122,7 +1122,7 @@ export function parseCryptoWebhookPayload(
       paidUsdCents,
       payCurrency,
       payAmountCrypto,
-      txHash: txHash ? String(txHash) : null,
+      txHash: txHash ? String(txHash).trim().toLowerCase() : null,
       rawStatus,
     };
   }
@@ -1175,7 +1175,7 @@ export function parseCryptoWebhookPayload(
       paidUsdCents,
       payCurrency,
       payAmountCrypto,
-      txHash: txHash ? String(txHash) : null,
+      txHash: txHash ? String(txHash).trim().toLowerCase() : null,
       rawStatus,
     };
   }
@@ -2165,14 +2165,14 @@ export async function verifyAndSettleX402DirectPayment(params: {
   const [existingTx, existingCycleTx] = await Promise.all([
     db
       .prepare(
-        'SELECT id, parent_order_id, status, created_at FROM seller_crypto_transactions WHERE pay_currency = ? AND LOWER(tx_hash) = ? LIMIT 1'
+        'SELECT id, parent_order_id, status, created_at FROM seller_crypto_transactions WHERE pay_currency = ? AND tx_hash = ? LIMIT 1'
       )
       .bind(network, txHash)
       .first<{ id: string; parent_order_id?: string | null; status?: string; created_at?: string }>()
       .catch(() => null),
     hasBillingCyclesTable
       ? db
-          .prepare("SELECT id FROM seller_billing_cycles WHERE LOWER(COALESCE(matched_sepay_tx_id, '')) = ? LIMIT 1")
+          .prepare('SELECT id FROM seller_billing_cycles WHERE matched_sepay_tx_id = ? LIMIT 1')
           .bind(billingCycleTxTagLower)
           .first<{ id?: string }>()
           .catch(() => null)
@@ -2261,11 +2261,11 @@ export async function verifyAndSettleX402DirectPayment(params: {
           SELECT CASE
             WHEN NOT EXISTS (
               SELECT 1 FROM seller_crypto_transactions
-              WHERE pay_currency = ? AND LOWER(tx_hash) = ?
+              WHERE pay_currency = ? AND tx_hash = ?
             )
             AND NOT EXISTS (
               SELECT 1 FROM seller_billing_cycles
-              WHERE LOWER(COALESCE(matched_sepay_tx_id, '')) = ?
+              WHERE matched_sepay_tx_id = ?
             )
             AND EXISTS (
               SELECT 1 FROM seller_orders
@@ -2283,7 +2283,7 @@ export async function verifyAndSettleX402DirectPayment(params: {
           SELECT CASE
             WHEN NOT EXISTS (
               SELECT 1 FROM seller_crypto_transactions
-              WHERE pay_currency = ? AND LOWER(tx_hash) = ?
+              WHERE pay_currency = ? AND tx_hash = ?
             )
             AND EXISTS (
               SELECT 1 FROM seller_orders
@@ -2334,7 +2334,7 @@ export async function verifyAndSettleX402DirectPayment(params: {
           SELECT CASE
             WHEN EXISTS (
               SELECT 1 FROM seller_crypto_transactions
-              WHERE id = ? AND pay_currency = ? AND LOWER(tx_hash) = ?
+              WHERE id = ? AND pay_currency = ? AND tx_hash = ?
             )
             THEN 1
             ELSE json('{"bad_x402_claim_post_invariant')

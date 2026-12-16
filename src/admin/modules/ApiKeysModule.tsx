@@ -1305,7 +1305,7 @@ export interface ManagedApiKey {
 }
 
 interface ApiKeysModuleProps {
-  onShowToast?: (message: string, type: 'success' | 'error' | 'info') => void;
+  onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
 }
 
 export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => {
@@ -1396,9 +1396,9 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
   const [scopeCatalogQuery, setScopeCatalogQuery] = useState<string>('');
   const [docCategory, setDocCategory] = useState<'universal' | 'remote' | 'store' | 'telegram' | 'news' | 'icons' | 'missions' | 'giveaways' | 'events' | 'games' | 'sync' | 'history'>('universal');
 
-  const showToast = (msg: string, type: 'success' | 'error' | 'info' = 'success') => {
+  const showToast = (msg: string, type: 'success' | 'error' | 'info' | 'warning' = 'success') => {
     if (onShowToast) {
-      onShowToast(msg, type);
+      onShowToast(msg, '', type);
     }
   };
 

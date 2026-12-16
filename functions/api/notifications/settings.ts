@@ -54,7 +54,7 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
     try {
       const resolved = await resolveEmailProviderConfig(env.DB, env);
       const maskedConfig = {
-        provider: resolved.provider === 'brevo' ? 'brevo' : 'resend',
+        provider: resolved.provider === 'brevo' ? 'brevo' : resolved.provider === 'sendgrid' ? 'sendgrid' : 'resend',
         apiKey: maskEmailSecret(resolved.apiKey),
         senderEmail: resolved.fromEmail,
         senderName: resolved.fromName || DEFAULT_EMAIL_CONFIG.senderName,
@@ -118,14 +118,17 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
     }
 
     const resolvedCurrent = await resolveEmailProviderConfig(env.DB, env);
-    const provider = body.provider === 'brevo' ? 'brevo' : 'resend';
+    const rawProv = String(body.provider || existingUnified.provider || resolvedCurrent.provider || 'resend').toLowerCase().trim();
+    const provider = rawProv === 'brevo' ? 'brevo' : rawProv === 'sendgrid' ? 'sendgrid' : 'resend';
 
     let finalApiKey = String(body.apiKey || '').trim();
     if (!finalApiKey || finalApiKey.includes('••••')) {
       finalApiKey =
         provider === 'brevo'
           ? String(existingUnified.brevoApiKey || existingUnified.brevo_api_key || (existingUnified.provider === 'brevo' ? existingUnified.apiKey : '') || resolvedCurrent.brevoApiKey || '').trim()
-          : String(existingUnified.resendApiKey || existingUnified.resend_api_key || ((!existingUnified.provider || existingUnified.provider === 'resend') ? existingUnified.apiKey : '') || resolvedCurrent.resendApiKey || '').trim();
+          : provider === 'sendgrid'
+            ? String(existingUnified.sendgridApiKey || existingUnified.sendgrid_api_key || (existingUnified.provider === 'sendgrid' ? existingUnified.apiKey : '') || resolvedCurrent.sendgridApiKey || '').trim()
+            : String(existingUnified.resendApiKey || existingUnified.resend_api_key || ((!existingUnified.provider || existingUnified.provider === 'resend') ? existingUnified.apiKey : '') || resolvedCurrent.resendApiKey || '').trim();
     }
 
     const allowExplicitOverride =
@@ -154,7 +157,9 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
       apiKey: finalApiKey,
       ...(provider === 'brevo'
         ? { brevoApiKey: finalApiKey }
-        : { resendApiKey: finalApiKey }),
+        : provider === 'sendgrid'
+          ? { sendgridApiKey: finalApiKey }
+          : { resendApiKey: finalApiKey }),
       senderEmail: finalSenderEmail,
       senderName: String(body.senderName || `${brand.brandName} - Thông Báo Sự Kiện & Ưu Đãi`).trim(),
       isEnabled: Boolean(body.isEnabled),

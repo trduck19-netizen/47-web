@@ -361,12 +361,17 @@ export async function autoReleaseDueEscrow(
         ? "AND TRIM(COALESCE(report_reason, '')) = ''"
         : '';
 
+    // Range bound +24h guarantees both ISO ('T') and SQLite space-separated (' ') timestamps <= now
+    // are captured via idx_orders_escrow / idx_seller_orders_escrow_due before exact datetime() check.
+    const holdScanUpperIso = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
     const dueOrdersRes = ordersSupported
       ? await db
           .prepare(`
             SELECT * FROM orders
-            WHERE UPPER(COALESCE(escrow_status, '')) IN ('HOLDING', 'HELD')
+            WHERE escrow_status IN ('HOLDING', 'HELD')
               AND hold_until IS NOT NULL
+              AND hold_until <= ?
               AND datetime(hold_until) <= datetime('now')
               AND UPPER(COALESCE(status, '')) NOT IN ('PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'RESOLVED_REFUNDED', 'REFUNDED_SUPPLIER_ERROR', 'RETURNED', 'REPORTED', 'DISPUTED', 'COMPLETED')
               AND UPPER(COALESCE(shipping_status, '')) NOT IN ('RETURNED', 'CANCELLED', 'CANCELED')
@@ -377,6 +382,7 @@ export async function autoReleaseDueEscrow(
               )
             LIMIT 50
           `)
+          .bind(holdScanUpperIso)
           .all<any>()
       : { results: [] as any[] };
 
@@ -398,10 +404,11 @@ export async function autoReleaseDueEscrow(
       ? await db
           .prepare(`
             SELECT id FROM seller_orders
-            WHERE UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED', 'SHIPPING')
+            WHERE status IN ('PAID', 'DELIVERED', 'SHIPPING')
               ${soReportGuard}
               AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY', 'DIRECT_UNIVERSAL_QR') AND COALESCE(pending_manual_code, 0) = 1)
               AND hold_until IS NOT NULL
+              AND hold_until <= ?
               AND datetime(hold_until) <= datetime('now')
               AND released_at IS NULL
               AND deleted_at IS NULL
@@ -412,6 +419,7 @@ export async function autoReleaseDueEscrow(
               )
             LIMIT 50
           `)
+          .bind(holdScanUpperIso)
           .all<any>()
       : { results: [] as any[] };
 

@@ -31,6 +31,7 @@ import {
   Download,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getAdminAuthHeaders } from '../utils/adminAuthHeaders';
 import { pickBilingualRecordField } from '../../i18n/storefrontMultilangText';
 import viLocale from '../../locales/vi.json';
 import enLocale from '../../locales/en.json';
@@ -258,13 +259,9 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     const imageId = item.imageUrl.replace(/^\/api\/homepage-images\//, '');
     setRetryingId(item.id);
     try {
-      const token = getAdminAuthToken();
       const res = await fetch('/api/admin/homepage-sections/upload-image', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        headers: getAdminAuthHeaders(true),
         body: JSON.stringify({
           action: 'retry_compress',
           image_id: imageId,
@@ -322,42 +319,19 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
   };
 
   const showAdminToast = useCallback(
-    (type: 'success' | 'error' | 'info', title: string, message?: string) => {
+    (type: 'success' | 'error' | 'info' | 'warning', title: string, message?: string) => {
       if (typeof onShowToast === 'function') {
-        try {
-          if (onShowToast.length >= 3) {
-            onShowToast(title, message, type);
-          } else {
-            onShowToast(type, message ? `${title}: ${message}` : title);
-          }
-        } catch {
-          onShowToast(title, message, type);
-        }
+        onShowToast(title, message || '', type);
       }
     },
     [onShowToast]
   );
 
-  const getAdminAuthToken = (): string => {
-    if (typeof window === 'undefined') return '';
-    return (
-      localStorage.getItem('pine_admin_token') ||
-      localStorage.getItem('pine_auth_token') ||
-      sessionStorage.getItem('pine_admin_token') ||
-      sessionStorage.getItem('pine_auth_token') ||
-      ''
-    );
-  };
-
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const token = getAdminAuthToken();
       const res = await fetch('/api/admin/homepage-sections', {
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        headers: getAdminAuthHeaders(true),
       });
 
       if (res.ok) {
@@ -599,7 +573,6 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
   const handleSave = async () => {
     setSaving(true);
     try {
-      const token = getAdminAuthToken();
       const payload = {
         sections: sections.map((s, idx) => ({
           id: s.id,
@@ -659,10 +632,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
 
       const res = await fetch('/api/admin/homepage-sections', {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        headers: getAdminAuthHeaders(true),
         body: JSON.stringify(payload),
       });
 
@@ -829,13 +799,9 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
         reader.readAsDataURL(file);
       });
 
-      const token = getAdminAuthToken();
       const res = await fetch('/api/admin/homepage-sections/upload-image', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        headers: getAdminAuthHeaders(true),
         body: JSON.stringify({
           action: 'upload',
           image_base64: uploadBase64,
@@ -882,13 +848,9 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     setImageMirroring(true);
     try {
       const targetType = editingItem?.isParent ? 'banner' : 'icon';
-      const token = getAdminAuthToken();
       const res = await fetch('/api/admin/homepage-sections/upload-image', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        headers: getAdminAuthHeaders(true),
         body: JSON.stringify({
           action: 'mirror_url',
           url: mirrorUrlInput.trim(),
@@ -929,13 +891,9 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     setAiLoading(true);
     setAiUnconfigured(false);
     try {
-      const token = getAdminAuthToken();
       const res = await fetch('/api/admin/homepage-sections/ai-suggest', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        headers: getAdminAuthHeaders(true),
         body: JSON.stringify({
           prompt: aiPrompt,
           section_id: editingItem.id,
@@ -985,13 +943,9 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     setAiImageLoading(true);
     setAiImageCandidates([]);
     try {
-      const token = getAdminAuthToken();
       const res = await fetch('/api/admin/homepage-sections/ai-generate-image', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        headers: getAdminAuthHeaders(true),
         body: JSON.stringify({
           prompt: aiImagePrompt,
           aspect_ratio: aiImageRatio,
@@ -1023,7 +977,6 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     if (!editingItem) return;
     setImageUploading(true);
     try {
-      const token = getAdminAuthToken();
       const targetType = editingItem.parentId ? 'icon' : 'banner';
 
       // 1. Nén thử phía client bằng HTML5 Canvas
@@ -1040,10 +993,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
       // 2. Tải lên máy chủ (máy chủ luôn nén lại WebP qua TinyPNG + ImageScript)
       const res = await fetch('/api/admin/homepage-sections/upload-image', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        headers: getAdminAuthHeaders(true),
         body: JSON.stringify({
           action: 'upload',
           image_base64: clientBase64,

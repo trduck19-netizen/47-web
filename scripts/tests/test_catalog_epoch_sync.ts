@@ -627,7 +627,7 @@ async function main() {
           return null;
         },
         async all() {
-          if (s.includes("FROM orders WHERE payment_method = 'vietqr'")) {
+          if (s.includes('FROM orders') && s.includes("payment_method = 'vietqr'")) {
             return {
               results:
                 expiredOrderStatus === 'PENDING'
@@ -655,9 +655,12 @@ async function main() {
     },
   } as any;
 
+  const reg47AdminKey = 'synthetic_epoch_sync_admin_key_32chars_01';
   await orderStatusGet({
-    request: new Request('https://universal-mall-shop.pages.dev/api/orders/status?order_id=ord_qr_exp_1'),
-    env: { DB: expMockDb, ADMIN_SYNC_SECRET: '' },
+    request: new Request('https://universal-mall-shop.pages.dev/api/orders/status?order_id=ord_qr_exp_1', {
+      headers: { Authorization: `Bearer ${reg47AdminKey}` },
+    }),
+    env: { DB: expMockDb, ADMIN_SYNC_SECRET: '', ADMIN_API_KEY: reg47AdminKey },
     waitUntil: () => {},
   } as any);
   check('reg47_order_expiry_bumps_catalog_epoch_once', statusEpochBumps, 1);

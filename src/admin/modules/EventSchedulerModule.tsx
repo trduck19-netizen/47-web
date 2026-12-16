@@ -490,12 +490,13 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           t('admOpsBExt.es_keyCreatedDesc', { name: data.key.key_name }),
           'success'
         );
-        if (data.raw_key) {
+        const createdRawKey = data.key?.raw_key || data.raw_key;
+        if (createdRawKey) {
           setGeneratedKeyResult({
             key_name: data.key.key_name,
-            raw_key: data.raw_key,
+            raw_key: createdRawKey,
           });
-          setTestApiKey(data.raw_key);
+          setTestApiKey(createdRawKey);
         }
         setNewKeyName('');
         loadSchedulerApiKeys();
@@ -512,12 +513,10 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
   const handleToggleApiKey = async (keyItem: any) => {
     try {
       const nextActive = keyItem.is_active === 1 ? 0 : 1;
-      const res = await fetch('/api/api-keys', {
-        method: 'POST',
+      const res = await fetch(`/api/api-keys/${encodeURIComponent(keyItem.id)}`, {
+        method: 'PATCH',
         headers: getAdminHeaders(),
         body: JSON.stringify({
-          action: 'toggle',
-          key_id: keyItem.id,
           is_active: nextActive,
         }),
       });
@@ -540,13 +539,9 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
       return;
     }
     try {
-      const res = await fetch('/api/api-keys', {
-        method: 'POST',
+      const res = await fetch(`/api/api-keys/${encodeURIComponent(keyItem.id)}`, {
+        method: 'DELETE',
         headers: getAdminHeaders(),
-        body: JSON.stringify({
-          action: 'delete',
-          key_id: keyItem.id,
-        }),
       });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.success) {

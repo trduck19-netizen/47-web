@@ -1631,26 +1631,54 @@ export async function checkAndExpireOrdersD1(
 ): Promise<number> {
   await ensureSchemaUpgrades(db);
   const nowIso = new Date().toISOString();
+  const scanUpperIso = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
-  let query = `
-    SELECT id, product_id, quantity, expires_at, voucher_code
-    FROM orders 
-    WHERE payment_method = 'vietqr' 
-      AND (payment_status = 'PENDING_PAYMENT' OR status = 'PENDING')
-      AND UPPER(COALESCE(payment_status, '')) != 'PAID'
-      AND UPPER(COALESCE(status, '')) NOT IN ('COMPLETED', 'HOLDING', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'REFUNDED')
-      AND (datetime(expires_at) <= datetime('now') OR expires_at <= ?)
-  `;
-  const binds: any[] = [nowIso];
-
+  let expiredRes: { results?: any[] };
   if (targetOrderId) {
-    query += ` AND id = ?`;
-    binds.push(targetOrderId);
+    expiredRes = await db
+      .prepare(`
+        SELECT id, product_id, quantity, expires_at, voucher_code
+        FROM orders
+        WHERE id = ?
+          AND payment_method = 'vietqr'
+          AND (payment_status = 'PENDING_PAYMENT' OR status = 'PENDING')
+          AND UPPER(COALESCE(payment_status, '')) != 'PAID'
+          AND UPPER(COALESCE(status, '')) NOT IN ('COMPLETED', 'HOLDING', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'REFUNDED')
+          AND expires_at IS NOT NULL
+          AND expires_at <= ?
+          AND (datetime(expires_at) <= datetime('now') OR expires_at <= ?)
+      `)
+      .bind(targetOrderId, scanUpperIso, nowIso)
+      .all<any>();
   } else {
-    query += ` ORDER BY expires_at ASC LIMIT 50`;
+    expiredRes = await db
+      .prepare(`
+        SELECT id, product_id, quantity, expires_at, voucher_code
+        FROM (
+          SELECT id, product_id, quantity, expires_at, voucher_code
+          FROM orders
+          WHERE status = 'PENDING'
+            AND payment_method = 'vietqr'
+            AND expires_at IS NOT NULL
+            AND expires_at <= ?
+            AND UPPER(COALESCE(payment_status, '')) != 'PAID'
+            AND (datetime(expires_at) <= datetime('now') OR expires_at <= ?)
+          UNION
+          SELECT id, product_id, quantity, expires_at, voucher_code
+          FROM orders
+          WHERE payment_status = 'PENDING_PAYMENT'
+            AND payment_method = 'vietqr'
+            AND expires_at IS NOT NULL
+            AND expires_at <= ?
+            AND UPPER(COALESCE(status, '')) NOT IN ('COMPLETED', 'HOLDING', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'REFUNDED')
+            AND (datetime(expires_at) <= datetime('now') OR expires_at <= ?)
+        )
+        ORDER BY expires_at ASC
+        LIMIT 50
+      `)
+      .bind(scanUpperIso, nowIso, scanUpperIso, nowIso)
+      .all<any>();
   }
-
-  const expiredRes = await db.prepare(query).bind(...binds).all<any>();
   if (!expiredRes?.results || expiredRes.results.length === 0) {
     return 0;
   }

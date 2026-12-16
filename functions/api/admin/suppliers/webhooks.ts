@@ -226,6 +226,7 @@ export async function handleAdminSupplierWebhooksRequest(
 
       const summary = await dispatchSupplierFulfillmentWebhook(env.DB, env, {
         sellerIds: [hook.seller_id],
+        webhookId: hook.id,
         orderId: `test_${Date.now()}`,
         orderCode: `PING-${Date.now().toString().slice(-6)}`,
         eventType: 'webhook.test',

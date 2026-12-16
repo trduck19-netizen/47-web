@@ -60,16 +60,19 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
       }
       setSnapshot(json);
       const products = json.seller?.products || [];
-      if (!productId && products.length > 0) {
-        setProductId(products[0].id);
-        setTargetIndustryId(products[0].industry_id || '');
+      if (products.length > 0) {
+        setProductId((prev) => {
+          if (prev) return prev;
+          setTargetIndustryId(products[0].industry_id || '');
+          return products[0].id;
+        });
       }
     } catch (err: any) {
       setErrorMsg(err?.message || t('sellerPanelsExt.networkError'));
     } finally {
       setLoading(false);
     }
-  }, [productId]);
+  }, [t]);
 
   useEffect(() => {
     loadSnapshot();

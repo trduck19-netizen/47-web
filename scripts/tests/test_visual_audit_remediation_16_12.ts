@@ -60,7 +60,12 @@ async function run() {
     assert.ok(pushCard.includes("credentials: 'same-origin'"), 'WebPushToggleCard must send same-origin credentials');
 
     const dash = readRepo('src/admin/modules/DashboardModule.tsx');
-    assert.ok(dash.includes("localStorage.getItem('pine_auth_token')"), 'DashboardModule must read pine_auth_token');
+    const authHelper = readRepo('src/admin/utils/adminAuthHeaders.ts');
+    assert.ok(
+      dash.includes("localStorage.getItem('pine_auth_token')") ||
+        (dash.includes('getAdminAuthHeaders') && authHelper.includes("'pine_auth_token'")),
+      'DashboardModule must read pine_auth_token (directly or via getAdminAuthHeaders)'
+    );
   }
 
   // 2. P1-1: Kill switch exempts signed POST /api/webhooks/sepay/platform-saas, blocks unsigned & GET

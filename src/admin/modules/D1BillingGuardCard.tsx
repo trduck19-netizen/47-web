@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ShieldAlert, ShieldCheck, RefreshCw, Save, Zap, Clock, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getAdminAuthHeaders } from '../utils/adminAuthHeaders';
 
 interface D1BillingGuardCardProps {
-  onShowToast?: (msg: string, type: 'success' | 'error' | 'info' | 'warning') => void;
+  onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
 }
 
 type D1GuardMode = 'AUTO' | 'FORCE_ON' | 'FORCE_OFF';
@@ -42,11 +43,7 @@ interface D1GuardLogEntry {
 }
 
 function getAuthHeaders(): Record<string, string> {
-  const token = localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
+  return getAdminAuthHeaders(true);
 }
 
 function formatNum(val: number | undefined | null): string {
@@ -127,18 +124,18 @@ export const D1BillingGuardCard: React.FC<D1BillingGuardCardProps> = ({ onShowTo
 
   const handleSave = async () => {
     if (loadError) {
-      onShowToast?.(t('d1Guard.saveDisabledOnLoadError'), 'error');
+      onShowToast?.(t('d1Guard.saveDisabledOnLoadError'), '', 'error');
       return;
     }
     const warnNum = Number(warnRowsRead);
     const tripNum = Number(tripRowsRead);
     const cycleNum = Number(billingCycleDay);
     if (!Number.isFinite(warnNum) || warnNum < 0 || !Number.isFinite(tripNum) || tripNum < 100 || tripNum < warnNum) {
-      onShowToast?.(t('d1Guard.validationThresholdError'), 'error');
+      onShowToast?.(t('d1Guard.validationThresholdError'), '', 'error');
       return;
     }
     if (!Number.isInteger(cycleNum) || cycleNum < 1 || cycleNum > 31) {
-      onShowToast?.(t('d1Guard.validationCycleError'), 'error');
+      onShowToast?.(t('d1Guard.validationCycleError'), '', 'error');
       return;
     }
     setSaving(true);
@@ -157,13 +154,13 @@ export const D1BillingGuardCard: React.FC<D1BillingGuardCardProps> = ({ onShowTo
       });
       const data: any = await res.json().catch(() => ({}));
       if (!res.ok || !data?.success) {
-        onShowToast?.(data?.error || t('d1Guard.saveError'), 'error');
+        onShowToast?.(data?.error || t('d1Guard.saveError'), '', 'error');
         return;
       }
       applyPayload(data);
-      onShowToast?.(t('d1Guard.saveSuccess'), 'success');
+      onShowToast?.(t('d1Guard.saveSuccess'), '', 'success');
     } catch (err: any) {
-      onShowToast?.(err?.message || t('d1Guard.saveError'), 'error');
+      onShowToast?.(err?.message || t('d1Guard.saveError'), '', 'error');
     } finally {
       setSaving(false);
     }
@@ -184,13 +181,13 @@ export const D1BillingGuardCard: React.FC<D1BillingGuardCardProps> = ({ onShowTo
         if (data?.state || data?.config) {
           applyPayload(data);
         }
-        onShowToast?.(data?.error || t('d1Guard.runNowError'), 'error');
+        onShowToast?.(data?.error || t('d1Guard.runNowError'), '', 'error');
         return;
       }
       applyPayload(data);
-      onShowToast?.(t('d1Guard.runNowSuccess'), 'success');
+      onShowToast?.(t('d1Guard.runNowSuccess'), '', 'success');
     } catch (err: any) {
-      onShowToast?.(err?.message || t('d1Guard.runNowError'), 'error');
+      onShowToast?.(err?.message || t('d1Guard.runNowError'), '', 'error');
     } finally {
       setRunningNow(false);
     }

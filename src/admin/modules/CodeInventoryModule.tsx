@@ -28,6 +28,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { FormModal } from '../components/ui/FormModal';
+import { getAdminAuthHeaders } from '../utils/adminAuthHeaders';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { DuplicateCodesModal, DuplicateCodeItem } from '../components/ui/DuplicateCodesModal';
 import { ImageUploadInput } from '../components/ui/ImageUploadInput';
@@ -364,13 +365,9 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     if (!resetModalProduct) return;
     setIsResetting(true);
     try {
-      const token = localStorage.getItem('pine_admin_token') || localStorage.getItem('pine_auth_token') || '';
       const res = await fetch('/api/admin/escalating/reset', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': token ? `Bearer ${token}` : '',
-        },
+        headers: getAdminAuthHeaders(true),
         body: JSON.stringify({
           productId: resetModalProduct.id,
           reason: resetReason.trim() || t('admCommExt.invDefaultAdminResetReason'),
@@ -397,11 +394,8 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     setHistoryData(null);
     setIsLoadingHistory(true);
     try {
-      const token = localStorage.getItem('pine_admin_token') || localStorage.getItem('pine_auth_token') || '';
       const res = await fetch(`/api/admin/escalating/history?product_id=${encodeURIComponent(prod.id)}`, {
-        headers: {
-          'Authorization': token ? `Bearer ${token}` : '',
-        },
+        headers: getAdminAuthHeaders(false),
       });
       const data: any = await res.json().catch(() => null);
       if (res.ok && data?.success) {

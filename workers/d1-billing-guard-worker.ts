@@ -57,7 +57,13 @@ async function isAuthorizedCronRequest(request: Request, env: D1GuardWorkerEnv):
 
 export default {
   async scheduled(_controller: ScheduledController, env: D1GuardWorkerEnv, _ctx: ExecutionContext): Promise<void> {
-    const result = await evaluateAndApplyD1Guard(env, { trigger: 'cron' });
+    let result: Awaited<ReturnType<typeof evaluateAndApplyD1Guard>> | null = null;
+    let d1GuardError: string | null = null;
+    try {
+      result = await evaluateAndApplyD1Guard(env, { trigger: 'cron' });
+    } catch (err: any) {
+      d1GuardError = err?.message || 'd1_guard_tick_error';
+    }
     const healthRes = await evaluateHealthMonitorTick(env).catch((err: any) => ({
       allHealthy: false,
       consecutive_failures: -1,
@@ -66,12 +72,12 @@ export default {
     console.log(
       '[D1GuardCron]',
       JSON.stringify({
-        ok: result.ok,
-        active: result.state.active,
-        transitioned: result.transitioned,
-        rows_read: result.state.rows_read,
-        trip_rows_read: result.state.trip_rows_read,
-        analyticsError: result.analyticsError || null,
+        ok: result ? result.ok : false,
+        active: result?.state?.active ?? null,
+        transitioned: result?.transitioned ?? false,
+        rows_read: result?.state?.rows_read ?? null,
+        trip_rows_read: result?.state?.trip_rows_read ?? null,
+        analyticsError: result?.analyticsError || d1GuardError,
         healthMonitor: healthRes,
       })
     );

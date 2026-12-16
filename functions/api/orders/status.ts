@@ -33,8 +33,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    await ensureSchemaUpgrades(env.DB);
-
     const url = new URL(request.url);
     const orderId = (url.searchParams.get('order_id') || url.searchParams.get('orderId') || url.searchParams.get('id') || '').trim();
 
@@ -44,6 +42,23 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         { status: 400, headers: CORS_HEADERS }
       );
     }
+
+    // Xác thực danh tính người gọi TRƯỚC khi chạy expiry / truy vấn đơn hàng để chặn unauthenticated D1 read/write flood
+    const authHeader = request.headers.get('Authorization') || '';
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    const callerAuth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
+    const adminAuth = await authenticateAdmin(env.DB, token, env);
+    const isAdmin = adminAuth.authenticated;
+    const currentMemberId = callerAuth.member?.id;
+
+    if (!isAdmin && !currentMemberId) {
+      return new Response(
+        JSON.stringify({ success: false, message: 'Bạn không có quyền xem thông tin chi tiết đơn hàng này.' }),
+        { status: 401, headers: CORS_HEADERS }
+      );
+    }
+
+    await ensureSchemaUpgrades(env.DB);
 
     // Tự động kiểm tra và hết hạn nếu quá 15 phút; nếu có đơn hết hạn hoàn kho thì tăng Catalog Epoch ngay
     const expiredDirectCount = await checkAndExpireOrdersD1(env.DB, orderId, { skipEpochBump: true });
@@ -56,14 +71,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // Xác thực danh tính người gọi để chống lộ mã code và thông tin thanh toán cho người lạ
-    const authHeader = request.headers.get('Authorization') || '';
-    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-    const callerAuth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
-    const adminAuth = await authenticateAdmin(env.DB, token, env);
-    const isAdmin = adminAuth.authenticated;
-    const currentMemberId = callerAuth.member?.id;
-
     const order = await env.DB.prepare(
       'SELECT * FROM orders WHERE id = ? COLLATE NOCASE LIMIT 1'
     ).bind(orderId).first<any>();
@@ -72,7 +79,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       // 1b. Tra cứu đơn cha sàn TMĐT (seller_parent_orders)
       await ensureMarketplaceSchema(env.DB);
       const parentOrder = await env.DB.prepare(
-        'SELECT * FROM seller_parent_orders WHERE (id = ? OR parent_order_code = ?) COLLATE NOCASE LIMIT 1'
+        'SELECT * FROM seller_parent_orders WHERE (id = ? COLLATE NOCASE OR parent_order_code = ? COLLATE NOCASE) LIMIT 1'
       ).bind(orderId, orderId).first<any>();
 
       if (parentOrder) {
@@ -136,7 +143,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
       // 1c. Tra cứu đơn con sàn TMĐT (seller_orders)
       const sellerOrder = await env.DB.prepare(
-        'SELECT * FROM seller_orders WHERE (id = ? OR order_code = ?) COLLATE NOCASE LIMIT 1'
+        'SELECT * FROM seller_orders WHERE (id = ? COLLATE NOCASE OR order_code = ? COLLATE NOCASE) LIMIT 1'
       ).bind(orderId, orderId).first<any>();
 
       if (sellerOrder) {

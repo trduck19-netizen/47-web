@@ -1189,7 +1189,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                           try {
                             const hdrs = { ...getHeaders() };
                             delete hdrs['Content-Type'];
-                            hdrs['X-File-Name'] = previewFile.name;
+                            hdrs['X-File-Name'] = encodeURIComponent(previewFile.name);
                             const res = await fetch(
                               `/api/seller/products/${encodeURIComponent(editingProduct.id)}/trial-preview`,
                               {

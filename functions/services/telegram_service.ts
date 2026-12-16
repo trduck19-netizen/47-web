@@ -195,7 +195,8 @@ export function normalizeCodes(codes: any[] | undefined): NotifyCodeItem[] {
       if (c && typeof c === 'object') {
         const codeStr = String(c.code || '').trim();
         const rewards = c.rewards ? String(c.rewards).trim() : undefined;
-        return { code: codeStr, rewards };
+        const expiry = c.expiry ? String(c.expiry).trim() : undefined;
+        return { code: codeStr, rewards, ...(expiry ? { expiry } : {}) };
       }
       return { code: '' };
     })
@@ -891,8 +892,8 @@ export async function sendOutOfStockAlert(
 ): Promise<boolean> {
   const timeStr = new Date(Date.now() + 7 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 19);
   const msg = `🚨 <b>[CẢNH BÁO HẾT HÀNG TRONG KHO]</b>
-📦 <b>Sản phẩm:</b> ${payload.productTitle}
-🆔 <b>Mã định danh:</b> <code>${payload.productId}</code>
+📦 <b>Sản phẩm:</b> ${escapeHtml(payload.productTitle)}
+🆔 <b>Mã định danh:</b> <code>${escapeHtml(payload.productId)}</code>
 ⚠️ <b>Tồn kho khả dụng:</b> 0 mã (HẾT HÀNG)
 ⏰ <b>Thời điểm:</b> ${timeStr} (GMT+7)
 
@@ -914,10 +915,10 @@ export async function sendNewOrderAlert(
   const timeStr = new Date(Date.now() + 7 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 19);
   const formattedAmount = Number(payload.totalAmount || 0).toLocaleString('vi-VN');
   const msg = `💰 <b>[ĐƠN HÀNG MỚI THÀNH CÔNG]</b>
-🧾 <b>Mã đơn:</b> <code>${payload.orderId}</code>
-📦 <b>Sản phẩm:</b> ${payload.productTitle} (x${payload.quantity})
+🧾 <b>Mã đơn:</b> <code>${escapeHtml(payload.orderId)}</code>
+📦 <b>Sản phẩm:</b> ${escapeHtml(payload.productTitle)} (x${payload.quantity})
 💵 <b>Tổng thanh toán:</b> ${formattedAmount}đ
-👤 <b>Khách hàng:</b> ${payload.buyerName}
+👤 <b>Khách hàng:</b> ${escapeHtml(payload.buyerName)}
 ⏰ <b>Thời điểm:</b> ${timeStr} (GMT+7)`;
 
   return sendTelegramMessage(env, msg);

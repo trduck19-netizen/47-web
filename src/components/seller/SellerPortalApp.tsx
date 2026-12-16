@@ -138,6 +138,15 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
 
   const [chatSettings] = useChatNotificationSettings();
 
+  const activeEffectiveSellerId = activeSellerId || String(sellerSnapshot.seller?.id || '');
+  const getSellerPollingHeaders = useCallback((): Record<string, string> => {
+    const h: Record<string, string> = { 'Content-Type': 'application/json' };
+    const tok = getAuthTokenSafe(currentUser?.session_token);
+    if (tok) h.Authorization = `Bearer ${tok}`;
+    if (activeEffectiveSellerId) h['X-Seller-Id'] = activeEffectiveSellerId;
+    return h;
+  }, [currentUser?.session_token, activeEffectiveSellerId]);
+
   const {
     unreadCount: sellerUnreadMessages,
     setUnreadCount: setSellerUnreadMessages,
@@ -151,6 +160,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     apiPrefix: '/api/seller/messages',
     intervalMs: 12000,
     pausePolling: activeTab === 'messages',
+    getHeaders: getSellerPollingHeaders,
   });
 
   useEffect(() => {
@@ -528,7 +538,12 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
 
   // Fetch direct gateway status cleanly above all early returns so React Hook order stays invariant across renders
   useEffect(() => {
-    if (!currentUserId || !sellerSnapshot.hasSeller || !isApprovedWorkspace) {
+    if (
+      !currentUserId ||
+      !sellerSnapshot.hasSeller ||
+      !isApprovedWorkspace ||
+      sellerSnapshot.subRole !== 'OWNER'
+    ) {
       setMomoActive(false);
       setCryptoActive(false);
       setAlipayActive(false);
@@ -538,8 +553,10 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     let active = true;
     const tok = getAuthTokenSafe(currentUser?.session_token);
     if (!tok) return;
+    const reqHeaders: Record<string, string> = { Authorization: `Bearer ${tok}` };
+    if (activeEffectiveSellerId) reqHeaders['X-Seller-Id'] = activeEffectiveSellerId;
     const reqInit: RequestInit = {
-      headers: { Authorization: `Bearer ${tok}` },
+      headers: reqHeaders,
       cache: 'no-store',
       signal: AbortSignal.timeout(8000),
     };
@@ -568,7 +585,15 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     return () => {
       active = false;
     };
-  }, [currentUserId, sellerSnapshot.hasSeller, isApprovedWorkspace, activeTab, currentUser?.session_token]);
+  }, [
+    currentUserId,
+    sellerSnapshot.hasSeller,
+    sellerSnapshot.subRole,
+    isApprovedWorkspace,
+    activeTab,
+    currentUser?.session_token,
+    activeEffectiveSellerId,
+  ]);
 
   // 1. Chưa đăng nhập -> Hiển thị Landing Mở Gian Hàng sạch đẹp ngay trong /seller
   if (!currentUser) {

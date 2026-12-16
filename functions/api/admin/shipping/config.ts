@@ -53,6 +53,11 @@ function buildPublicView(creds: Awaited<ReturnType<typeof resolveShippingCredent
       GHN: `${base}/api/webhooks/shipping/ghn`,
       VTP: `${base}/api/webhooks/shipping/vtp`,
     },
+    webhookUrlHints: {
+      GHTK: `${base}/api/webhooks/shipping/ghtk?secret=<SHIPPING_WEBHOOK_SECRET>`,
+      GHN: `${base}/api/webhooks/shipping/ghn?secret=<SHIPPING_WEBHOOK_SECRET>`,
+      VTP: `${base}/api/webhooks/shipping/vtp?secret=<SHIPPING_WEBHOOK_SECRET>`,
+    },
     senderName: creds.senderName,
     senderPhone: creds.senderPhone,
     senderAddress: creds.senderAddress,

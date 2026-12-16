@@ -658,15 +658,23 @@ export async function handleSellerProductReleasesRoute(
   // POST or PUT /api/seller/products/:id/releases (streaming binary upload)
   if ((method === 'POST' || method === 'PUT') && !releaseId) {
     const url = new URL(request.url);
-    const version = String(
+    const safeDecodeHdr = (raw: string): string => {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      try {
+        return decodeURIComponent(s);
+      } catch {
+        return s;
+      }
+    };
+    const version = safeDecodeHdr(
       request.headers.get('X-Release-Version') || url.searchParams.get('version') || ''
-    ).trim();
-    const rawFileName = String(
+    );
+    const rawFileName = safeDecodeHdr(
       request.headers.get('X-File-Name') || url.searchParams.get('file_name') || ''
-    ).trim();
+    );
     const changelog =
-      String(request.headers.get('X-Release-Changelog') || url.searchParams.get('changelog') || '')
-        .trim()
+      safeDecodeHdr(request.headers.get('X-Release-Changelog') || url.searchParams.get('changelog') || '')
         .slice(0, 1000) || null;
     const contentType = String(request.headers.get('Content-Type') || 'application/octet-stream').split(';')[0].trim();
 

@@ -106,7 +106,7 @@ export const SellerAlipayPanel: React.FC<SellerAlipayPanelProps> = ({ getHeaders
     }
   }, [t]);
 
-  const fetchTransactions = useCallback(async (filter = txFilter) => {
+  const fetchTransactions = useCallback(async (filter: 'all' | 'exceptions' | 'success' = 'all') => {
     try {
       const res = await fetch(`/api/seller/alipay/transactions?filter=${filter}&limit=50`, {
         headers: getHeadersRef.current(),
@@ -118,7 +118,7 @@ export const SellerAlipayPanel: React.FC<SellerAlipayPanelProps> = ({ getHeaders
         setTransactions(data.transactions);
       }
     } catch {}
-  }, [txFilter]);
+  }, []);
 
   useEffect(() => {
     void fetchConfig();

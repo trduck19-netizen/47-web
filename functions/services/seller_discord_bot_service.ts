@@ -765,9 +765,21 @@ export async function discordSendDmFallback(
   if (!dmChan.ok || !dmChan.data?.id) {
     return { ok: false, error: dmChan.error || 'Cannot open Discord DM channel' };
   }
+  // Discord /channels/{id}/messages rejects interaction-only ephemeral flags (64) with HTTP 400.
+  const sanitizedPayload: Record<string, unknown> = { ...payload };
+  if (typeof sanitizedPayload.flags === 'number') {
+    const cleanedFlags = sanitizedPayload.flags & ~DISCORD_EPHEMERAL_FLAG;
+    if (cleanedFlags === 0) {
+      delete sanitizedPayload.flags;
+    } else {
+      sanitizedPayload.flags = cleanedFlags;
+    }
+  } else if ('flags' in sanitizedPayload) {
+    delete sanitizedPayload.flags;
+  }
   const sent = await discordRestJson(
     `${DISCORD_API_BASE}/channels/${encodeURIComponent(String(dmChan.data.id))}/messages`,
-    { method: 'POST', botToken, body: payload },
+    { method: 'POST', botToken, body: sanitizedPayload },
     fetchImpl
   );
   return { ok: sent.ok, error: sent.error };
@@ -1418,6 +1430,46 @@ export async function createDiscordDirectOrder(params: {
     };
   }
 
+  const releaseDiscordReservedOrder = async (reasonText: string) => {
+    const cancelIso = new Date().toISOString();
+    await db
+      .batch([
+        db
+          .prepare(
+            `UPDATE seller_codes
+             SET status = 'IN_STOCK', order_id = NULL, reserved_at = NULL, updated_at = ?
+             WHERE id = ? AND order_id = ? AND status = 'RESERVED'`
+          )
+          .bind(cancelIso, codeRow.id, orderId),
+        db
+          .prepare(
+            `UPDATE seller_orders
+             SET status = 'CANCELLED', updated_at = ?
+             WHERE id = ? AND status = 'PENDING_PAYMENT'`
+          )
+          .bind(cancelIso, orderId),
+        db
+          .prepare(
+            `UPDATE seller_parent_orders
+             SET status = 'CANCELLED', updated_at = ?
+             WHERE id = ? AND status = 'PENDING_PAYMENT'`
+          )
+          .bind(cancelIso, parentOrderId),
+        db
+          .prepare(`UPDATE seller_discord_bot_sessions SET delivery_status = 'CANCELLED' WHERE id = ?`)
+          .bind(sessionId),
+      ])
+      .catch(() => {});
+    return {
+      ok: false as const,
+      payload: {
+        flags: DISCORD_EPHEMERAL_FLAG,
+        content: reasonText,
+        components: [{ type: 1, components: [{ type: 2, style: 5, label: copy.openWebStoreBtn, url: webStoreUrl }] }],
+      },
+    };
+  };
+
   if (gateway === 'MOMO' && gwInfo.momoCfg) {
     const ipnUrl = `${cleanOrigin}/api/webhooks/momo/seller/${encodeURIComponent(String(product.seller_id))}`;
     const momoRes = await createMomoPaymentSession({
@@ -1431,6 +1483,9 @@ export async function createDiscordDirectOrder(params: {
       fetchImpl,
     }).catch((e: any) => ({ success: false, payUrl: undefined, qrCodeUrl: undefined, message: String(e?.message || '') }));
 
+    if (!momoRes.success || (!momoRes.payUrl && !momoRes.qrCodeUrl)) {
+      return await releaseDiscordReservedOrder(copy.noDirectGateway);
+    }
     const targetUrl = momoRes.payUrl || webStoreUrl;
     return {
       ok: true,
@@ -1522,6 +1577,9 @@ export async function createDiscordDirectOrder(params: {
       fetchImpl,
     }).catch(() => ({ success: false, payUrl: undefined, qrCodeUrl: undefined }));
 
+    if (!aliRes.success || (!aliRes.payUrl && !aliRes.qrCodeUrl)) {
+      return await releaseDiscordReservedOrder(copy.noDirectGateway);
+    }
     const targetUrl = aliRes.payUrl || webStoreUrl;
     return {
       ok: true,
@@ -1975,7 +2033,8 @@ export async function notifySellerDiscordBotOrderSettled(
             : '';
       let dmOk = false;
       if (botToken) {
-        const dmRes = await discordSendDmFallback(botToken, sess.discord_user_id, payload, fetchImpl);
+        const { flags: _omitEphemeralFlag, ...dmPayload } = payload as Record<string, unknown>;
+        const dmRes = await discordSendDmFallback(botToken, sess.discord_user_id, dmPayload, fetchImpl);
         dmOk = dmRes.ok;
       }
       const nextStatus = dmOk ? 'DELIVERED_DM' : 'EXPIRED_WEB_ONLY';

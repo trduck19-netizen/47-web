@@ -1569,22 +1569,102 @@ const EFFECTIVE_PRODUCT_STOCK_SQL = `
   END
 `;
 
+export async function resolveSponsoredSellerForMember(
+  db: D1Database,
+  memberId: string,
+  requestedSellerId?: string | null
+): Promise<
+  | { ok: true; seller: any | null; subRole: string }
+  | { ok: false; code: string; status: number; error: string }
+> {
+  const reqId = String(requestedSellerId || '').trim();
+  const selectCols = 's.*';
+
+  if (reqId) {
+    const owned = await db
+      .prepare(`SELECT ${selectCols} FROM sellers s WHERE s.id = ? AND s.owner_member_id = ? AND s.deleted_at IS NULL LIMIT 1`)
+      .bind(reqId, memberId)
+      .first<any>();
+    if (owned) {
+      return { ok: true, seller: owned, subRole: 'OWNER' };
+    }
+    const sub = await db
+      .prepare(
+        `SELECT ${selectCols}, sa.role AS sub_role
+         FROM seller_subaccounts sa
+         JOIN sellers s ON sa.seller_id = s.id
+         WHERE sa.member_id = ? AND sa.seller_id = ? AND s.deleted_at IS NULL
+         LIMIT 1`
+      )
+      .bind(memberId, reqId)
+      .first<any>()
+      .catch(() => null);
+    if (!sub) {
+      return {
+        ok: false,
+        code: 'SELLER_SWITCH_FORBIDDEN',
+        status: 403,
+        error: 'Từ chối truy cập: Bạn không có quyền truy cập gian hàng được yêu cầu qua X-Seller-Id.',
+      };
+    }
+    const subRole = String(sub.sub_role || '').trim().toUpperCase();
+    if (subRole !== 'OWNER' && subRole !== 'MARKETING') {
+      return {
+        ok: false,
+        code: 'SPONSORED_ROLE_FORBIDDEN',
+        status: 403,
+        error: 'Chỉ Chủ Gian Hàng (OWNER) hoặc nhân viên Tiếp thị (MARKETING) mới có quyền quản lý Slot Tài Trợ.',
+      };
+    }
+    return { ok: true, seller: sub, subRole };
+  }
+
+  const owned = await db
+    .prepare(`SELECT ${selectCols} FROM sellers s WHERE s.owner_member_id = ? AND s.deleted_at IS NULL LIMIT 1`)
+    .bind(memberId)
+    .first<any>();
+
+  const isDormantAuto =
+    Boolean(owned) &&
+    String(owned?.status || '').toUpperCase() === 'DORMANT' &&
+    (owned?.is_auto_provisioned === undefined || Number(owned.is_auto_provisioned) === 1);
+
+  if (!owned || isDormantAuto) {
+    const sub = await db
+      .prepare(
+        `SELECT ${selectCols}, sa.role AS sub_role
+         FROM seller_subaccounts sa
+         JOIN sellers s ON sa.seller_id = s.id
+         WHERE sa.member_id = ? AND UPPER(sa.role) IN ('OWNER', 'MARKETING') AND s.deleted_at IS NULL
+         ORDER BY CASE WHEN UPPER(s.status) = 'ACTIVE' THEN 0 WHEN UPPER(s.status) = 'TRIAL' THEN 1 ELSE 2 END, sa.created_at ASC
+         LIMIT 1`
+      )
+      .bind(memberId)
+      .first<any>()
+      .catch(() => null);
+    if (sub) {
+      return { ok: true, seller: sub, subRole: String(sub.sub_role || 'MARKETING').toUpperCase() };
+    }
+  }
+
+  return { ok: true, seller: owned || null, subRole: 'OWNER' };
+}
+
 async function verifyInternalShopEligibility(
   db: D1Database,
   memberId: string,
   config: SponsoredGlobalConfig,
-  productId?: string | null
+  productId?: string | null,
+  requestedSellerId?: string | null
 ): Promise<
   | { ok: true; seller: any; product: any | null }
   | { ok: false; code: string; error: string }
 > {
-  const seller = await db
-    .prepare(
-      `SELECT id, owner_member_id, name, slug, status, fraud_banned, reputation_score, available_balance_core
-       FROM sellers WHERE owner_member_id = ? AND deleted_at IS NULL LIMIT 1`
-    )
-    .bind(memberId)
-    .first<any>();
+  const resolved = await resolveSponsoredSellerForMember(db, memberId, requestedSellerId);
+  if (!resolved.ok) {
+    return { ok: false, code: resolved.code, error: resolved.error };
+  }
+  const seller = resolved.seller;
   if (!seller) {
     return { ok: false, code: 'NO_SELLER', error: 'Tài khoản chưa có gian hàng nội bộ.' };
   }
@@ -1778,6 +1858,7 @@ export async function purchaseFixedSponsoredSlot(params: {
   env?: Partial<AiAutomationEnv>;
   memberId: string;
   memberEmail: string;
+  requestedSellerId?: string | null;
   advertiserType: SponsoredAdvertiserType;
   zoneId: SponsoredZoneId;
   targetIndustryId?: string;
@@ -1849,7 +1930,13 @@ export async function purchaseFixedSponsoredSlot(params: {
     if (params.zoneId !== 'FEATURED_STORES_STRIP' && !params.productId) {
       return { ok: false, code: 'PRODUCT_REQUIRED', error: 'Vui lòng chọn sản phẩm của gian hàng để tài trợ.' };
     }
-    const elig = await verifyInternalShopEligibility(params.db, params.memberId, config, params.productId);
+    const elig = await verifyInternalShopEligibility(
+      params.db,
+      params.memberId,
+      config,
+      params.productId,
+      params.requestedSellerId
+    );
     if (!elig.ok) return elig;
     sellerId = elig.seller.id;
     productId = elig.product?.id || null;
@@ -2129,6 +2216,7 @@ export async function placeOrRaiseAuctionBid(params: {
   env?: Partial<AiAutomationEnv>;
   memberId: string;
   memberEmail: string;
+  requestedSellerId?: string | null;
   advertiserType: SponsoredAdvertiserType;
   zoneId: SponsoredZoneId;
   targetIndustryId?: string;
@@ -2366,7 +2454,13 @@ export async function placeOrRaiseAuctionBid(params: {
     if (params.zoneId !== 'FEATURED_STORES_STRIP' && !params.productId) {
       return { ok: false, code: 'PRODUCT_REQUIRED', error: 'Vui lòng chọn sản phẩm gian hàng để đấu giá.' };
     }
-    const elig = await verifyInternalShopEligibility(params.db, params.memberId, config, params.productId);
+    const elig = await verifyInternalShopEligibility(
+      params.db,
+      params.memberId,
+      config,
+      params.productId,
+      params.requestedSellerId
+    );
     if (!elig.ok) return elig;
     sellerId = elig.seller.id;
     productId = elig.product?.id || null;

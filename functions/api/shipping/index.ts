@@ -355,7 +355,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       if (!liveRes.success || !liveRes.trackingCode) {
         const errMsg = String(liveRes.error || 'Không thể tạo vận đơn qua API hãng vận chuyển.');
-        const isTimeout = /timeout|timed out|abort/i.test(errMsg) || liveRes.code === 'TIMEOUT';
+        const isTimeout = /timeout|timed out|abort/i.test(errMsg) || liveRes.code === 'CARRIER_TIMEOUT' || liveRes.code === 'TIMEOUT';
         await persistOpFailure(
           liveRes.configured === false ? 'CARRIER_NOT_CONFIGURED' : isTimeout ? 'TIMEOUT_UNVERIFIED' : 'CARRIER_ERROR',
           liveRes.code || 'CARRIER_WAYBILL_FAILED',

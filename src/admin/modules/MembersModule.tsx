@@ -23,6 +23,7 @@ import { MemberRecord, UserRole } from '../types/adminTypes';
 import { formatCore } from '../../utils/textUtils';
 import { useLanguage } from '../../context/LanguageContext';
 import { getClientTrustTier } from '../../utils/trustTier';
+import { getAdminAuthHeaders } from '../utils/adminAuthHeaders';
 
 const AdminTrustDrawer = React.lazy(() => import('../components/AdminTrustDrawer'));
 
@@ -161,19 +162,23 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
       setRefreshTrigger((prev) => prev + 1);
     };
 
-    window.addEventListener('pine_admin_data_updated', onSync);
-    window.addEventListener('pine_user_registered', onUserRegistered);
-    window.addEventListener('storage', (e) => {
+    const onStorage = (e: StorageEvent) => {
+      if (!isMounted) return;
       if (e.key?.includes('member') || e.key?.includes('user')) {
         setRefreshTrigger((prev) => prev + 1);
       }
-    });
+    };
+
+    window.addEventListener('pine_admin_data_updated', onSync);
+    window.addEventListener('pine_user_registered', onUserRegistered);
+    window.addEventListener('storage', onStorage);
 
     return () => {
       isMounted = false;
       if (channel) channel.close();
       window.removeEventListener('pine_admin_data_updated', onSync);
       window.removeEventListener('pine_user_registered', onUserRegistered);
+      window.removeEventListener('storage', onStorage);
     };
   }, []);
 
@@ -356,13 +361,9 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
 
     setIsResettingPassword(true);
     try {
-      const token = localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
       const res = await fetch(`/api/admin/members/${encodeURIComponent(resetPassMember.id)}/reset-password`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: token ? `Bearer ${token}` : '',
-        },
+        headers: getAdminAuthHeaders(true),
         body: JSON.stringify({ newPassword: newMemberPassword }),
       });
 

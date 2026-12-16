@@ -50,6 +50,9 @@ jobs:
               "unpaid_order_expiry",
               "seller_lifecycle_sweep",
               "promo_retention_audit",
+              "universal_qr_sweep",
+              "saas_pro_downgrade",
+              "dispute_sla_sweep",
             ];
             const phaseStatuses = {};
             const missingPhases = [];

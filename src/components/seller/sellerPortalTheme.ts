@@ -178,6 +178,8 @@ const HASH_TO_TAB: Record<string, SellerPortalTabId> = {
   telegram_bot: 'telegram_bot',
   'discord-bot': 'telegram_bot',
   discord_bot: 'telegram_bot',
+  'sourcing-bot': 'telegram_bot',
+  sourcing_bot: 'telegram_bot',
   billing: 'billing',
   'promo-extension': 'promo_extension',
   promo_extension: 'promo_extension',

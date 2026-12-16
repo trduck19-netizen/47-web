@@ -204,6 +204,15 @@ jobs:
             const outFile = process.env.GITHUB_OUTPUT;
             async function fetchLatestProdId(project) {
               try {
+                const projRes = await fetch(
+                  `https://api.cloudflare.com/client/v4/accounts/${accountId}/pages/projects/${project}`,
+                  { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) }
+                );
+                const projJson = await projRes.json().catch(() => ({}));
+                const canonicalId = String(projJson?.result?.canonical_deployment?.id || "").trim();
+                if (projRes.ok && projJson?.success && canonicalId) {
+                  return canonicalId;
+                }
                 const res = await fetch(
                   `https://api.cloudflare.com/client/v4/accounts/${accountId}/pages/projects/${project}/deployments?env=production&per_page=10`,
                   { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) }
@@ -362,6 +371,7 @@ jobs:
                   {
                     method: "POST",
                     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+                    body: "{}",
                     signal: AbortSignal.timeout(20000),
                   }
                 );

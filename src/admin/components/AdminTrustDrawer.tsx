@@ -3,6 +3,7 @@ import { History, Loader2, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { getClientTrustTier } from '../../utils/trustTier';
 import { useModalEscape } from '../../hooks/useModalEscape';
+import { getAdminAuthHeaders } from '../utils/adminAuthHeaders';
 
 interface TrustLogItem {
   id: string;
@@ -27,19 +28,7 @@ interface AdminTrustDrawerProps {
 }
 
 function getAdminHeaders(): Record<string, string> {
-  if (typeof window === 'undefined') return {};
-  const token =
-    localStorage.getItem('pine_admin_token') ||
-    localStorage.getItem('pine_auth_token') ||
-    '';
-  const adminKey =
-    localStorage.getItem('pine_admin_api_key') ||
-    localStorage.getItem('pine_sync_key') ||
-    '';
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  if (adminKey) headers['X-Admin-Key'] = adminKey;
-  return headers;
+  return getAdminAuthHeaders(true);
 }
 
 export const AdminTrustDrawer: React.FC<AdminTrustDrawerProps> = ({

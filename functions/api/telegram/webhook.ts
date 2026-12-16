@@ -120,6 +120,16 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   // Luôn lưu mọi tin nhắn nhận được vào bảng telegram_messages để API get_recent_messages phục vụ Muse
   await saveTelegramWebhookMessage(env.DB, message);
 
+  // Chỉ phản hồi lệnh/menu tự động trong chat riêng (private) và tin nhắn mới (tránh spam nhóm/kênh/tin đã sửa)
+  const isEditedOrChannelPost = Boolean(!update?.message && (update?.edited_message || update?.channel_post));
+  const chatType = String(message.chat?.type || '').toLowerCase();
+  if (isEditedOrChannelPost || (chatType && chatType !== 'private')) {
+    return new Response(JSON.stringify({ ok: true, saved: true, ignored_non_private: true }), {
+      status: 200,
+      headers: CORS_HEADERS,
+    });
+  }
+
   const text = (message.text || message.caption || '').trim();
   if (!text) {
     return new Response(JSON.stringify({ ok: true, saved: true }), { status: 200, headers: CORS_HEADERS });

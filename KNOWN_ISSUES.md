@@ -37,7 +37,12 @@
 
 ---
 
-## 2. NHẬT KÝ ISSUE GẦN NHẤT (ISSUE-447 → ISSUE-433)
+## 2. NHẬT KÝ ISSUE GẦN NHẤT (ISSUE-448 → ISSUE-433)
+
+### ISSUE-448: Đợt 3/5 — Tích Hợp Tiền Kích Hoạt, Hợp Đồng FE↔BE & Migration `0112` (Mục 622, Suite `#120`) — Phạm Vi Hàm `resolveGhnDistrictAndWard`, Cột `seller_sla_deadline_at`, Tập Bảng Dự Kiến `tablesAvailableBy0112` & Tương Thích Ngược `s.*` / `onShowToast` (16/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Hoisting hàm trợ giúp & tên cột thật D1 (`shipping_carrier_service.ts`, `billing-sweep.ts`, `sponsored_slots_service.ts`)*: `resolveGhnDistrictAndWard` trước đây nằm lồng trong thân `createCarrierShipment` nên gọi từ `calculateCarrierFee` gây `ReferenceError` runtime — luôn đưa helper dùng chung lên phạm vi module; cột SLA trên `seller_disputes` là **`seller_sla_deadline_at`** (không phải `sla_deadline_at`) và `sweepBreachedDisputeSlas` trả `breachedDisputeIds`/`quarantinedSellerIds`; trong `resolveSponsoredSellerForMember`, chọn `s.*` tránh lỗi `no such column: s.is_auto_provisioned` trên fixture DB tối giản cũ.
+  2. *Tập bảng dự kiến `tablesAvailableBy0112` & ranh giới kiểu `onShowToast` (`verify-and-apply-d1-migrations.mjs`, `AdminTrustDrawer.tsx`, `orders/status.ts`)*: Khi áp lạnh Migration `0063..0112` trên D1 mới tinh, danh sách bảng hiện có cho chỉ mục `0112` PHẢI gộp cả mọi bảng `CREATE TABLE IF NOT EXISTS` đã đưa vào `statementsToApply` (`tablesAvailableBy0112`), nếu không lần chạy 1 bỏ sót `idx_sdbs_delivery_expires` (`3/4`) làm lần chạy 2 `--verify-only` báo `has_0112_state=false`. Ngoài ra, khi mở rộng kiểu callback con (`AdminTrustDrawer`), giữ kiểu tham số hẹp (`'success'|'error'|'info'`) nếu component không gọi `'warning'` để tránh phá contravariance ở component cha (`MembersModule`/`SellerModerationModule`), và khi nâng `/api/orders/status` lên auth-first + cron 12 pha, cập nhật đồng bộ fixture test (`test_catalog_epoch_sync.ts`, `test_post_84465ed_handoff_fixes.ts`).
 
 ### ISSUE-447: Đợt 2/5 — Vá 26 Lỗi P1 Lõi (Mục 621, Suite `#119`) — Fail-Closed Signed Token Phơi Bày Lỗi Gọi `createSignedToken` 6 Test Cũ, Thứ Tự `is_enabled` Sau Auth Webhook SePay & Phân Loại Lỗi `db.batch()` `malformed JSON` (16/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:

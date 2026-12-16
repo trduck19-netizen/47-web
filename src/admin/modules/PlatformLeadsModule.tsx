@@ -30,7 +30,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { getStorefrontLangPrefix, getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 
 interface PlatformLeadsModuleProps {
-  onShowToast?: (type: 'success' | 'error' | 'info' | 'warning', message: string) => void;
+  onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
 }
 
 export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShowToast }) => {
@@ -137,13 +137,14 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
       setPublicEnabled(Boolean(data.enabled));
       setVisUpdatedAt(data.updated_at ? String(data.updated_at) : null);
       onShowToast?.(
-        'success',
         data.enabled
           ? t('platformSolutionsToggle.toastEnabled')
-          : t('platformSolutionsToggle.toastDisabled')
+          : t('platformSolutionsToggle.toastDisabled'),
+        '',
+        'success'
       );
     } catch (err: any) {
-      onShowToast?.('error', err?.message || t('platformSolutionsToggle.saveError'));
+      onShowToast?.(err?.message || t('platformSolutionsToggle.saveError'), '', 'error');
     } finally {
       setSavingVis(false);
     }
@@ -161,7 +162,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
     navigator.clipboard?.writeText(phone);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 1500);
-    onShowToast?.('info', t('admGrowthExt.plCopiedPhone', { phone }));
+    onShowToast?.(t('admGrowthExt.plCopiedPhone', { phone }), '', 'info');
   };
 
   // Filtered Leads
@@ -196,11 +197,11 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
     const res = await adminDataService.updatePlatformLeadStatusD1(editingLead.id, modalStatus);
     setSavingLead(false);
     if (res.ok) {
-      onShowToast?.('success', t('admGrowthExt.plUpdatedLead', { id: editingLead.id }));
+      onShowToast?.(t('admGrowthExt.plUpdatedLead', { id: editingLead.id }), '', 'success');
       setEditingLead(null);
       void loadLeads();
     } else {
-      onShowToast?.('error', t('admGrowthExt.plUpdateFailed', { error: res.error || `HTTP ${res.status}` }));
+      onShowToast?.(t('admGrowthExt.plUpdateFailed', { error: res.error || `HTTP ${res.status}` }), '', 'error');
     }
   };
 
@@ -210,18 +211,18 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
     const res = await adminDataService.deletePlatformLeadD1(pendingDelete.id);
     setDeletingLead(false);
     if (res.ok) {
-      onShowToast?.('info', t('admGrowthExt.plDeletedLead', { id: pendingDelete.id }));
+      onShowToast?.(t('admGrowthExt.plDeletedLead', { id: pendingDelete.id }), '', 'info');
       setPendingDelete(null);
       void loadLeads();
     } else {
-      onShowToast?.('error', t('admGrowthExt.plDeleteFailed', { error: res.error || `HTTP ${res.status}` }));
+      onShowToast?.(t('admGrowthExt.plDeleteFailed', { error: res.error || `HTTP ${res.status}` }), '', 'error');
     }
   };
 
   const handleCreateLead = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newFullName.trim() || !newPhone.trim() || !newShopName.trim()) {
-      onShowToast?.('error', t('admGrowthExt.plRequiredFieldsErr'));
+      onShowToast?.(t('admGrowthExt.plRequiredFieldsErr'), '', 'error');
       return;
     }
 
@@ -238,7 +239,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
     });
 
     if (res.success) {
-      onShowToast?.('success', t('admGrowthExt.plCreatedLead'));
+      onShowToast?.(t('admGrowthExt.plCreatedLead'), '', 'success');
       setIsAddModalOpen(false);
       setNewFullName('');
       setNewPhone('');
@@ -248,7 +249,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
       setNewNote('');
       loadLeads();
     } else {
-      onShowToast?.('error', t('admGrowthExt.plCreateFailed', { error: res.message || '' }));
+      onShowToast?.(t('admGrowthExt.plCreateFailed', { error: res.message || '' }), '', 'error');
     }
   };
 
@@ -607,9 +608,9 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                         )}
                       </button>
                     </div>
-                    {item.expectedDomain || item.expected_domain ? (
-                      <div className="text-[11px] text-cyan-400 font-mono truncate" title={item.expectedDomain || item.expected_domain}>
-                        🌐 {item.expectedDomain || item.expected_domain}
+                    {(item.expected_domain || (item as any).expectedDomain) ? (
+                      <div className="text-[11px] text-cyan-400 font-mono truncate" title={item.expected_domain || (item as any).expectedDomain}>
+                        🌐 {item.expected_domain || (item as any).expectedDomain}
                       </div>
                     ) : (
                       <div className="text-[10px] text-neutral-400 italic">{t('admGrowthExt.plNoDomain')}</div>

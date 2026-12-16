@@ -25,10 +25,11 @@ import { AdminModuleTab } from '../components/AdminSidebar';
 import { useLanguage } from '../../context/LanguageContext';
 import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { formatCore as formatCoreUtil } from '../../utils/textUtils';
+import { getAdminAuthHeaders } from '../utils/adminAuthHeaders';
 
 interface DashboardModuleProps {
   onNavigate: (tab: AdminModuleTab) => void;
-  onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
+  onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
 }
 
 export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) => {
@@ -488,17 +489,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
 
       {/* Đợt 5.5: Marketplace & AI Ecosystem KPIs + Disputes SLA (React.lazy) */}
       <React.Suspense fallback={null}>
-        <LazyAiMarketplaceKpiCard
-          getHeaders={() => {
-            const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-            const tok =
-              typeof window !== 'undefined'
-                ? localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || ''
-                : '';
-            if (tok) headers.Authorization = `Bearer ${tok}`;
-            return headers;
-          }}
-        />
+        <LazyAiMarketplaceKpiCard getHeaders={getAdminAuthHeaders} />
       </React.Suspense>
 
       {/* Balanced 2-Column Marketplace Operations: Top Unmet Search Demand & Recent Balance Changes */}
@@ -506,15 +497,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
         <React.Suspense fallback={null}>
           <LazyZeroResultDemandCard
             audience="admin"
-            getHeaders={() => {
-              const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-              const tok =
-                typeof window !== 'undefined'
-                  ? localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || ''
-                  : '';
-              if (tok) headers.Authorization = `Bearer ${tok}`;
-              return headers;
-            }}
+            getHeaders={getAdminAuthHeaders}
           />
         </React.Suspense>
 

@@ -1,7 +1,7 @@
 {
-  "maxTotalErrors": 799,
-  "baselineSha": "cf499aeb",
-  "updatedAt": "2026-12-16T21:44:35.780Z",
+  "maxTotalErrors": 796,
+  "baselineSha": "bea2707b",
+  "updatedAt": "2026-12-16T22:54:32.710Z",
   "filesWithDebtCount": 127,
   "byFile": {
     "functions/api/admin/audit-log.ts": 1,
@@ -72,7 +72,7 @@
     "src/admin/modules/MissionsModule.tsx": 10,
     "src/admin/modules/NewsModule.tsx": 24,
     "src/admin/modules/OrdersModule.tsx": 1,
-    "src/admin/modules/PlatformLeadsModule.tsx": 7,
+    "src/admin/modules/PlatformLeadsModule.tsx": 4,
     "src/admin/modules/PrivateCodesModule.tsx": 12,
     "src/admin/modules/ProductsModule.tsx": 6,
     "src/admin/modules/SePayModule.tsx": 10,

@@ -294,12 +294,26 @@ export const TelegramModule: React.FC = () => {
       });
       const data: any = await res.json();
       if (data.success) {
-        setActionNotice({
-          type: 'success',
-          message: autoSetWebhook
-            ? t('admGrowthExt.tgSaveAndWebhookSuccess')
-            : t('admGrowthExt.tgSaveSuccess'),
-        });
+        const webhookFailed =
+          autoSetWebhook &&
+          data.webhook_result &&
+          data.webhook_result.ok === false;
+        if (webhookFailed) {
+          setActionNotice({
+            type: 'error',
+            message:
+              data.webhook_result.description ||
+              data.webhook_result.error ||
+              t('admGrowthExt.tgWebhookFail'),
+          });
+        } else {
+          setActionNotice({
+            type: 'success',
+            message: autoSetWebhook
+              ? t('admGrowthExt.tgSaveAndWebhookSuccess')
+              : t('admGrowthExt.tgSaveSuccess'),
+          });
+        }
         await loadTelegramData();
       } else {
         setActionNotice({
@@ -360,7 +374,9 @@ export const TelegramModule: React.FC = () => {
         body: JSON.stringify({ action: 'set_webhook' }),
       });
       const data: any = await res.json();
-      if (data.success) {
+      const webhookFailed =
+        data.webhook_result && data.webhook_result.ok === false;
+      if (data.success && !webhookFailed) {
         setActionNotice({
           type: 'success',
           message: t('admGrowthExt.tgWebhookSuccess'),
@@ -369,7 +385,11 @@ export const TelegramModule: React.FC = () => {
       } else {
         setActionNotice({
           type: 'error',
-          message: data.message || data.error || t('admGrowthExt.tgWebhookFail'),
+          message:
+            data.webhook_result?.description ||
+            data.message ||
+            data.error ||
+            t('admGrowthExt.tgWebhookFail'),
         });
       }
     } catch (err: any) {

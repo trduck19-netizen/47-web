@@ -178,6 +178,9 @@ export const SellerPromoExtensionPanel: React.FC<SellerPromoExtensionPanelProps>
     [sellerData?.slug, sellerData?.name, brand.brandName, language]
   );
 
+  const activeCodeRef = React.useRef<string>('');
+  activeCodeRef.current = activeCode;
+
   const applyPayload = useCallback(
     (data: any) => {
       const codeObj =
@@ -194,10 +197,13 @@ export const SellerPromoExtensionPanel: React.FC<SellerPromoExtensionPanelProps>
       ).trim();
       const nextExp = String(codeObj?.expires_at || data?.code_expires_at || '').trim();
 
-      if (nextCode) setActiveCode(nextCode);
+      if (nextCode) {
+        activeCodeRef.current = nextCode;
+        setActiveCode(nextCode);
+      }
       if (nextExp) setCodeExpiresAt(nextExp);
 
-      const tpls = normalizeTemplates(data?.templates, nextCode || activeCode);
+      const tpls = normalizeTemplates(data?.templates, nextCode || activeCodeRef.current);
       setRawTemplates(tpls);
 
       if (Array.isArray(data?.submissions)) {
@@ -217,7 +223,7 @@ export const SellerPromoExtensionPanel: React.FC<SellerPromoExtensionPanelProps>
         setMaxStrikes(strikeCap);
       }
     },
-    [activeCode, normalizeTemplates]
+    [normalizeTemplates]
   );
 
   const fetchPromoData = useCallback(async () => {

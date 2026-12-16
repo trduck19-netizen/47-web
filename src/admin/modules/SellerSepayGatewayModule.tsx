@@ -29,12 +29,14 @@ const AdminCryptoGatewayPanel = React.lazy(() =>
 const AdminAlipayGatewayPanel = React.lazy(() =>
   import('./AdminAlipayGatewayPanel').then((m) => ({ default: m.AdminAlipayGatewayPanel }))
 );
+import { getAdminAuthHeaders } from '../utils/adminAuthHeaders';
+
 const AdminUniversalQrPanel = React.lazy(() =>
   import('./AdminUniversalQrPanel').then((m) => ({ default: m.AdminUniversalQrPanel }))
 );
 
 interface SellerSepayGatewayModuleProps {
-  onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
+  onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
 }
 
 export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> = ({ onShowToast }) => {
@@ -61,42 +63,38 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
   const [feePct, setFeePct] = useState<number>(0);
   const [debtLimit, setDebtLimit] = useState<number>(500000);
 
-  const getAdminHeaders = () => {
-    const token = localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
-    const syncKey = localStorage.getItem('pine_admin_sync_key') || sessionStorage.getItem('pine_admin_sync_key') || '';
-    const h: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (token) h['Authorization'] = `Bearer ${token}`;
-    if (syncKey) h['X-Admin-Key'] = syncKey;
-    return h;
-  };
+  const getAdminHeaders = getAdminAuthHeaders;
 
-  const fetchOverview = useCallback(async (filter: 'all' | 'exceptions' | 'success' = txFilter) => {
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/admin/seller-sepay?tx_filter=${filter}&limit=60`, {
-        headers: getAdminHeaders(),
-        cache: 'no-store',
-        signal: AbortSignal.timeout(15000),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setKpi(data.kpi || null);
-        setConfigs(data.configs || []);
-        setTransactions(data.transactions || []);
-        if (data.policy) {
-          setGlobalEnabled(Boolean(data.policy.direct_sepay_global_enabled));
-          setFeePct(Number(data.policy.direct_sepay_fee_pct || 0));
-          setDebtLimit(Number(data.policy.direct_sepay_debt_limit_core || 0));
+  const fetchOverview = useCallback(
+    async (filter: 'all' | 'exceptions' | 'success' = 'all', opts?: { preservePolicy?: boolean }) => {
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/admin/seller-sepay?tx_filter=${filter}&limit=60`, {
+          headers: getAdminHeaders(),
+          cache: 'no-store',
+          signal: AbortSignal.timeout(15000),
+        });
+        const data = await res.json();
+        if (data.success) {
+          setKpi(data.kpi || null);
+          setConfigs(data.configs || []);
+          setTransactions(data.transactions || []);
+          if (data.policy && !opts?.preservePolicy) {
+            setGlobalEnabled(Boolean(data.policy.direct_sepay_global_enabled));
+            setFeePct(Number(data.policy.direct_sepay_fee_pct || 0));
+            setDebtLimit(Number(data.policy.direct_sepay_debt_limit_core || 0));
+          }
+        } else {
+          onShowToast?.(t('adminSellerSepay.loadErrorTitle'), data.error || t('adminSellerSepay.loadErrorDesc'), 'error');
         }
-      } else {
-        onShowToast?.(t('adminSellerSepay.loadErrorTitle'), data.error || t('adminSellerSepay.loadErrorDesc'), 'error');
+      } catch {
+        onShowToast?.(t('adminSellerSepay.loadErrorTitle'), t('adminSellerSepay.connectionError'), 'error');
+      } finally {
+        setLoading(false);
       }
-    } catch {
-      onShowToast?.(t('adminSellerSepay.loadErrorTitle'), t('adminSellerSepay.connectionError'), 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [txFilter, onShowToast, t]);
+    },
+    [onShowToast, t]
+  );
 
   useEffect(() => {
     fetchOverview('all');
@@ -497,7 +495,7 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
                 type="button"
                 onClick={() => {
                   setTxFilter(f);
-                  fetchOverview(f);
+                  fetchOverview(f, { preservePolicy: true });
                 }}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
                   txFilter === f ? 'bg-primary text-primary-foreground' : 'bg-muted/60 text-muted-foreground'
