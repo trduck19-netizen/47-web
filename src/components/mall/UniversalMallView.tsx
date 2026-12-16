@@ -2459,6 +2459,107 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     })}
                   </div>
                 )}
+
+                {/* Payment Country Filter Bar right below 5x2 digital categories grid */}
+                {paymentCountryFilterChips.shouldShow && (
+                  <div
+                    data-testid="payment-country-filter-bar"
+                    className="flex items-center gap-1.5 overflow-x-auto scrollbar-none px-3 py-2 border-t border-slate-100 dark:border-slate-800 text-xs"
+                  >
+                    <span className="flex-none text-[11px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap mr-0.5">
+                      {tWithFallback(t, 'paymentCountry.filterLabel', 'Payment country')}:
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="payment-country-chip-ALL"
+                      aria-pressed={selectedPaymentCountry === 'ALL'}
+                      onClick={() => handleSelectPaymentCountry('ALL')}
+                      className={`flex-none px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap transition cursor-pointer inline-flex items-center gap-1 ${
+                        selectedPaymentCountry === 'ALL'
+                          ? 'bg-[#ee4d2d] text-white border-[#ee4d2d] shadow-xs'
+                          : isShopeeDark
+                            ? 'bg-slate-800 text-slate-200 border-slate-700 hover:border-[#ee4d2d]/60'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#ee4d2d]/60'
+                      }`}
+                    >
+                      <span>{tWithFallback(t, 'paymentCountry.allCountries', 'All countries')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="payment-country-chip-GLOBAL"
+                      aria-pressed={selectedPaymentCountry === 'GLOBAL'}
+                      onClick={() => handleSelectPaymentCountry('GLOBAL')}
+                      className={`flex-none px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap transition cursor-pointer inline-flex items-center gap-1.5 ${
+                        selectedPaymentCountry === 'GLOBAL'
+                          ? 'bg-[#ee4d2d] text-white border-[#ee4d2d] shadow-xs'
+                          : isShopeeDark
+                            ? 'bg-slate-800 text-slate-200 border-slate-700 hover:border-[#ee4d2d]/60'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#ee4d2d]/60'
+                      }`}
+                    >
+                      <CountryFlagSvg code="GLOBAL" size="xs" decorative />
+                      <span>{tWithFallback(t, 'paymentCountry.globalShort', 'Global')}</span>
+                      {paymentCountryFilterChips.globalCount > 0 && (
+                        <span
+                          className={`text-[10px] px-1 rounded-full ${
+                            selectedPaymentCountry === 'GLOBAL'
+                              ? 'bg-white/20 text-white'
+                              : 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          {paymentCountryFilterChips.globalCount}
+                        </span>
+                      )}
+                    </button>
+                    {paymentCountryFilterChips.countries.map((chip) => {
+                      const isSelected = selectedPaymentCountry === chip.code;
+                      const countryName = formatPaymentCountryName(chip.code, language, t);
+                      return (
+                        <button
+                          key={chip.code}
+                          type="button"
+                          data-testid={`payment-country-chip-${chip.code}`}
+                          aria-pressed={isSelected}
+                          onClick={() => handleSelectPaymentCountry(chip.code)}
+                          title={
+                            chip.isDetectedGeo
+                              ? `${countryName} (${tWithFallback(t, 'paymentCountry.autoByIp', 'Auto by IP')})`
+                              : countryName
+                          }
+                          className={`flex-none px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap transition cursor-pointer inline-flex items-center gap-1.5 ${
+                            isSelected
+                              ? 'bg-[#ee4d2d] text-white border-[#ee4d2d] shadow-xs'
+                              : isShopeeDark
+                                ? 'bg-slate-800 text-slate-200 border-slate-700 hover:border-[#ee4d2d]/60'
+                                : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#ee4d2d]/60'
+                          }`}
+                        >
+                          <CountryFlagSvg code={chip.code} size="xs" decorative />
+                          <span>{countryName}</span>
+                          {chip.count > 0 && (
+                            <span
+                              className={`text-[10px] px-1 rounded-full ${
+                                isSelected
+                                  ? 'bg-white/20 text-white'
+                                  : 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                              }`}
+                            >
+                              {chip.count}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                    {selectedPaymentCountry === 'ALL' && geoInfo.paymentCountry && (
+                      <span className="flex-none ml-auto text-[10px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap pl-2 inline-flex items-center gap-1">
+                        <CountryFlagSvg code={geoInfo.paymentCountry} size="xs" decorative />
+                        <span>
+                          {tWithFallback(t, 'paymentCountry.softBoostHint', 'Prioritizing your region')}
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -2551,10 +2652,17 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       sponsoredPayload.zones.FLASH_SALE_TOP.map((s) => s.product_id).filter(Boolean)
                     );
                     const organicCap = Math.max(2, 6 - Math.min(4, sponsoredPayload.zones.FLASH_SALE_TOP.length));
-                    const organicPool = [
-                      ...(currentStoreProducts && currentStoreProducts.length > 0 ? currentStoreProducts : storeProducts),
+                    let organicPool = [
+                      ...(filteredStoreProducts.length > 0 || selectedCategory !== 'all' ? filteredStoreProducts : (currentStoreProducts && currentStoreProducts.length > 0 ? currentStoreProducts : storeProducts)),
                     ].filter((p) => !sponsoredFlashProdIds.has(p.id));
+                    if (selectedPaymentCountry !== 'ALL') {
+                      organicPool = organicPool.filter((p) => doesProductSupportPaymentCountry(p, selectedPaymentCountry));
+                    }
                     organicPool.sort((a, b) => {
+                      if (selectedPaymentCountry === 'ALL' && geoInfo.paymentCountry) {
+                        const boostDiff = computePaymentCountryBoost(b, geoInfo.paymentCountry) - computePaymentCountryBoost(a, geoInfo.paymentCountry);
+                        if (boostDiff !== 0) return boostDiff;
+                      }
                       const aDummy = isSyntheticDummyProductTitle(a?.title) ? 1 : 0;
                       const bDummy = isSyntheticDummyProductTitle(b?.title) ? 1 : 0;
                       return aDummy - bDummy;
@@ -2648,6 +2756,16 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                         </div>
                         <div className="font-semibold text-xs line-clamp-1 group-hover:text-[#ee4d2d] transition" title={prod.title}>
                           {contentTranslationService.translateField('product', prod.id, 'name', prod.title, language)}
+                        </div>
+                        <div className="mt-1 flex items-center gap-1 flex-wrap min-h-[18px]">
+                          <PaymentCountryBadge
+                            displayCountry={prod.payment_display_country}
+                            countries={prod.payment_countries}
+                            gateways={prod.payment_active_gateways}
+                            verified={Boolean(prod.payment_country_verified)}
+                            fulfillmentMode={prod.fulfillment_mode}
+                            compact
+                          />
                         </div>
                       </div>
 
@@ -2862,8 +2980,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 </div>
               )}
 
-              {/* Payment Country Filter Bar (ALL with Geo-IP soft-boost, GLOBAL, + active countries) */}
-              {paymentCountryFilterChips.shouldShow && (
+              {/* Payment Country Filter Bar (fallback inside games_and_codes only if categories_grid is hidden) */}
+              {paymentCountryFilterChips.shouldShow && !isSectionEnabled('categories_grid') && (
                 <div
                   data-testid="payment-country-filter-bar"
                   className={`flex items-center gap-1.5 overflow-x-auto scrollbar-none px-2.5 py-2 rounded-lg border text-xs ${

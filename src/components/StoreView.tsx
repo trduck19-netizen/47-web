@@ -44,6 +44,7 @@ import {
 } from '../utils/storeCategoryLocalization';
 import { presentStorefrontProductCard } from '../utils/productCardPresenter';
 import { getLocalizedSellerIndustryLabel } from '../config/sellerIndustries';
+import { PaymentCountryBadge } from './common/PaymentCountryBadge';
 
 interface StoreViewProps {
   onSelectProduct: (product: StoreProduct) => void;
@@ -918,6 +919,14 @@ export const StoreView: React.FC<StoreViewProps> = ({
                         {getLocalizedSellerIndustryLabel(product.game_name, language, t)}
                       </span>
                     )}
+                    <PaymentCountryBadge
+                      displayCountry={(product as any).payment_display_country}
+                      countries={(product as any).payment_countries}
+                      gateways={(product as any).payment_active_gateways}
+                      verified={Boolean((product as any).payment_country_verified)}
+                      fulfillmentMode={(product as any).fulfillment_mode}
+                      compact
+                    />
                     {isFlashSaleUpcoming && flashSale && (
                       <EventCountdownBadge
                         targetDate={flashSale.event.start_time}
@@ -1215,6 +1224,14 @@ export const StoreView: React.FC<StoreViewProps> = ({
                           <span className="truncate">{cardPresented.escrowShortBadge}</span>
                         </span>
                       ) : null}
+                      <PaymentCountryBadge
+                        displayCountry={(product as any).payment_display_country}
+                        countries={(product as any).payment_countries}
+                        gateways={(product as any).payment_active_gateways}
+                        verified={Boolean((product as any).payment_country_verified)}
+                        fulfillmentMode={(product as any).fulfillment_mode}
+                        compact
+                      />
                       {isFlashSaleUpcoming && flashSale && (
                         <EventCountdownBadge
                           targetDate={flashSale.event.start_time}
