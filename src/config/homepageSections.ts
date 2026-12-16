@@ -1063,47 +1063,41 @@ export function mergeSubsectionsConfig(
     const groupDefs = registeredDefs.filter((d) => d.group === groupKey);
     const groupCustoms = customItems.filter((c) => c.group === groupKey);
     let maxOrder = 0;
+    const usedOrders = new Set<number>();
+    const hasMissingDefs = groupDefs.some((d) => !savedMap.has(d.id));
+    groupDefs.forEach((def) => {
+      const saved = savedMap.get(def.id);
+      if (saved) {
+        if (saved.order > maxOrder) maxOrder = saved.order;
+        usedOrders.add(saved.order);
+      }
+    });
+    groupCustoms.forEach((c) => {
+      if (c.order > maxOrder) maxOrder = c.order;
+      usedOrders.add(c.order);
+    });
     const groupItems: HomepageSubsectionConfig[] = [];
+
+    const legacyPhys = new Set(['cat_fashion', 'cat_beauty', 'cat_tech']);
+    const migrating = groupKey === 'categories' && hasMissingDefs && groupDefs.some((d) => legacyPhys.has(d.id) && savedMap.has(d.id));
 
     groupDefs.forEach((def) => {
       const saved = savedMap.get(def.id);
       if (saved) {
-        groupItems.push({
-          ...def,
-          enabled: saved.enabled,
-          order: saved.order,
-          internal_name: saved.internal_name,
-          title_vi: saved.title_vi,
-          title_en: saved.title_en,
-          link_url: saved.link_url,
-          link_type: saved.link_type,
-          link_target: saved.link_target,
-          description_vi: saved.description_vi,
-          description_en: saved.description_en,
-          badge_vi: saved.badge_vi,
-          badge_en: saved.badge_en,
-          image_url: saved.image_url,
-          image_alt_vi: saved.image_alt_vi,
-          image_alt_en: saved.image_alt_en,
-          image_compression_status: saved.image_compression_status,
-          image_original_size: saved.image_original_size,
-          image_compressed_size: saved.image_compressed_size,
-          image_compression_error: saved.image_compression_error,
-        });
-        if (saved.order > maxOrder) maxOrder = saved.order;
+        const order = migrating && legacyPhys.has(def.id) && !saved.enabled ? Math.max(saved.order, def.defaultOrder) : saved.order;
+        groupItems.push({ ...def, enabled: saved.enabled, order, ...pickSectionOptFields(saved) });
+        if (order > maxOrder) maxOrder = order;
       } else {
-        maxOrder += 1;
-        groupItems.push({
-          ...def,
-          enabled: def.defaultEnabled,
-          order: maxOrder,
-        });
+        let order = migrating ? def.defaultOrder : maxOrder + 1;
+        while (!migrating && usedOrders.has(order)) order += 1;
+        usedOrders.add(order);
+        if (order > maxOrder) maxOrder = order;
+        groupItems.push({ ...def, enabled: def.defaultEnabled, order });
       }
     });
 
     groupCustoms.forEach((c) => {
       groupItems.push(c);
-      if (c.order > maxOrder) maxOrder = c.order;
     });
 
     groupItems.sort((a, b) => a.order - b.order);
@@ -1111,6 +1105,13 @@ export function mergeSubsectionsConfig(
   });
 
   return result;
+}
+
+const SECTION_OPT_KEYS = ['internal_name','title_vi','title_en','link_url','link_type','link_target','description_vi','description_en','badge_vi','badge_en','image_url','image_alt_vi','image_alt_en','image_compression_status','image_original_size','image_compressed_size','image_compression_error'] as const;
+function pickSectionOptFields(src: any): Record<string, any> {
+  const o: Record<string, any> = {};
+  for (const k of SECTION_OPT_KEYS) o[k] = src[k];
+  return o;
 }
 
 /**
@@ -1131,23 +1132,7 @@ export function mergeHomepageSectionsConfig(
         enabled: typeof item.enabled === 'boolean' ? item.enabled : true,
         order: typeof item.order === 'number' ? item.order : index + 1,
         subsections: Array.isArray(item.subsections) ? item.subsections : undefined,
-        internal_name: item.internal_name,
-        title_vi: item.title_vi,
-        title_en: item.title_en,
-        link_url: item.link_url,
-        link_type: item.link_type,
-        link_target: item.link_target,
-        description_vi: item.description_vi,
-        description_en: item.description_en,
-        badge_vi: item.badge_vi,
-        badge_en: item.badge_en,
-        image_url: item.image_url,
-        image_alt_vi: item.image_alt_vi,
-        image_alt_en: item.image_alt_en,
-        image_compression_status: item.image_compression_status,
-        image_original_size: item.image_original_size,
-        image_compressed_size: item.image_compressed_size,
-        image_compression_error: item.image_compression_error,
+        ...pickSectionOptFields(item),
       });
     }
   });
@@ -1166,23 +1151,7 @@ export function mergeHomepageSectionsConfig(
         enabled: saved.enabled,
         order: saved.order,
         subsections,
-        internal_name: saved.internal_name,
-        title_vi: saved.title_vi,
-        title_en: saved.title_en,
-        link_url: saved.link_url,
-        link_type: saved.link_type,
-        link_target: saved.link_target,
-        description_vi: saved.description_vi,
-        description_en: saved.description_en,
-        badge_vi: saved.badge_vi,
-        badge_en: saved.badge_en,
-        image_url: saved.image_url,
-        image_alt_vi: saved.image_alt_vi,
-        image_alt_en: saved.image_alt_en,
-        image_compression_status: saved.image_compression_status,
-        image_original_size: saved.image_original_size,
-        image_compressed_size: saved.image_compressed_size,
-        image_compression_error: saved.image_compression_error,
+        ...pickSectionOptFields(saved),
       });
       if (saved.order > maxOrder) maxOrder = saved.order;
     } else {

@@ -45,6 +45,7 @@ import { resetSyncLiteInFlightForTests } from '../../functions/api/sync-lite';
 import {
   DIGITAL_CATEGORY_SLUGS,
   LEGACY_CATEGORY_ALIAS_MAP,
+  doesProductMatchDigitalCategory,
   isCanonicalDigitalCategory,
   resolveCanonicalDigitalCategory,
   resolveCanonicalProductCategory,
@@ -678,6 +679,61 @@ async function run() {
         'SSR HTML must strip T1 to null'
       );
 
+      // P0 regression: Second SSR cache block (/news/<slug>) MUST also shard by ?__geo= & never serve public s-maxage with __WCG_GEO__
+      const mockCacheMap = new Map<string, Response>();
+      const prevCaches = (globalThis as any).caches;
+      (globalThis as any).caches = {
+        default: {
+          match: async (req: Request) => {
+            const hit = mockCacheMap.get(req.url);
+            return hit ? hit.clone() : undefined;
+          },
+          put: async (req: Request, res: Response) => {
+            mockCacheMap.set(req.url, res.clone());
+          },
+          delete: async (req: Request) => mockCacheMap.delete(req.url),
+        },
+      };
+      const bgTasks: Promise<unknown>[] = [];
+      const testCtx: any = { waitUntil: (p: Promise<unknown>) => { bgTasks.push(Promise.resolve(p)); } };
+      try {
+        const newsDe1 = await workerEntry.fetch(
+          new Request(`${ORIGIN}/news/test-article`, { method: 'GET', headers: { Accept: 'text/html', 'CF-IPCountry': 'DE' } }),
+          env,
+          testCtx
+        );
+        assert.equal(newsDe1.status, 200);
+        assert.equal(newsDe1.headers.get('Cache-Control'), 'private, no-cache');
+        assert.equal(newsDe1.headers.get('CDN-Cache-Control'), 'no-store');
+        assert.equal(newsDe1.headers.get('Vary'), 'CF-IPCountry, Cookie');
+        assert.ok((await newsDe1.text()).includes('window.__WCG_GEO__={"country":"DE","paymentCountry":"EU"};'));
+        await Promise.all(bgTasks.splice(0));
+
+        // Second hit for DE -> HIT with private, no-cache & no-store
+        const newsDeHit = await workerEntry.fetch(
+          new Request(`${ORIGIN}/news/test-article`, { method: 'GET', headers: { Accept: 'text/html', 'CF-IPCountry': 'DE' } }),
+          env,
+          testCtx
+        );
+        assert.equal(newsDeHit.headers.get('X-Edge-Cache'), 'HIT');
+        assert.equal(newsDeHit.headers.get('Cache-Control'), 'private, no-cache');
+        assert.equal(newsDeHit.headers.get('CDN-Cache-Control'), 'no-store');
+        assert.ok((await newsDeHit.text()).includes('window.__WCG_GEO__={"country":"DE","paymentCountry":"EU"};'));
+
+        // Cross-country VN request (with lang pref cookie so it renders HTML rather than 302 redirecting) MUST NOT get DE's cached HTML!
+        const newsVn = await workerEntry.fetch(
+          new Request(`${ORIGIN}/news/test-article`, { method: 'GET', headers: { Accept: 'text/html', Cookie: 'pine_lang_pref=en', 'CF-IPCountry': 'VN' } }),
+          env,
+          testCtx
+        );
+        assert.equal(newsVn.status, 200);
+        assert.equal(newsVn.headers.get('Cache-Control'), 'private, no-cache');
+        assert.equal(newsVn.headers.get('CDN-Cache-Control'), 'no-store');
+        assert.ok((await newsVn.text()).includes('window.__WCG_GEO__={"country":"VN","paymentCountry":"VN"};'));
+      } finally {
+        (globalThis as any).caches = prevCaches;
+      }
+
       // /api/sync-lite MUST pass through payment-country fields on products & NEVER leak buyer CF-IPCountry
       const syncLiteRes = await workerEntry.fetch(
         new Request(`${ORIGIN}/api/sync-lite?nocache=1`, {
@@ -725,6 +781,13 @@ async function run() {
         assert.ok(isCanonicalDigitalCategory(expected));
       }
       assert.equal(resolveCanonicalProductCategory('fashion', 'physical'), 'fashion');
+      assert.equal(resolveCanonicalProductCategory('home_living', 'physical'), 'home_living');
+      assert.equal(resolveCanonicalProductCategory('food_grocery', 'physical'), 'food_grocery');
+      assert.equal(resolveCanonicalProductCategory('other', 'physical'), 'other');
+      assert.equal(doesProductMatchDigitalCategory({ product_type: 'physical', industry_id: 'home_living', category: 'home_living' }, 'other-digital'), false);
+      assert.equal(doesProductMatchDigitalCategory({ product_type: 'physical', industry_id: 'food_grocery', category: 'food_grocery' }, 'other-digital'), false);
+      assert.equal(doesProductMatchDigitalCategory({ product_type: 'physical', industry_id: 'other', category: 'other' }, 'other-digital'), false);
+      assert.equal(doesProductMatchDigitalCategory({ product_type: 'physical', industry_id: 'home_living', category: 'home_living' }, 'all'), true);
 
       // Create digital product with canonical slug 'code-templates'
       const createCanonRes = await workerEntry.fetch(

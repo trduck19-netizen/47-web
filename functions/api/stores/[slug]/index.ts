@@ -209,35 +209,36 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const supPaymentPrefsMap = new Map<string, SellerPaymentCountryPrefs | null>();
 
     const allPayeeLookupIds = Array.from(new Set<string>([seller.id, ...supplierIds]));
-    await Promise.all(
-      allPayeeLookupIds.map(async (targetId) => {
-        const [uqrCurRes, prefRow] = await Promise.all([
-          env.DB.prepare(
-            `SELECT settlement_currency FROM seller_qr_gateways
-             WHERE seller_id = ? AND is_enabled = 1 AND COALESCE(admin_locked, 0) = 0`
-          )
-            .bind(targetId)
-            .all<{ settlement_currency?: string }>()
-            .catch(() => ({ results: [] })),
-          env.DB.prepare(
-            `SELECT payment_country_mode, payment_country_primary, payment_country_admin_lock
-             FROM sellers WHERE id = ? AND deleted_at IS NULL LIMIT 1`
-          )
-            .bind(targetId)
-            .first<SellerPaymentCountryPrefs>()
-            .catch(() => null),
-        ]);
-        const currencies = Array.from(
-          new Set<string>(
-            ((uqrCurRes as any)?.results || [])
-              .map((r: any) => String(r?.settlement_currency || '').trim().toUpperCase())
-              .filter(Boolean)
-          )
-        );
-        supUqrCurrenciesMap.set(targetId, currencies);
-        supPaymentPrefsMap.set(targetId, prefRow || null);
-      })
-    );
+    if (allPayeeLookupIds.length > 0) {
+      const ph = allPayeeLookupIds.map(() => '?').join(', ');
+      const [uqrCurRes, prefRowsRes] = await Promise.all([
+        env.DB.prepare(
+          `SELECT seller_id, settlement_currency FROM seller_qr_gateways
+           WHERE seller_id IN (${ph}) AND is_enabled = 1 AND COALESCE(admin_locked, 0) = 0`
+        )
+          .bind(...allPayeeLookupIds)
+          .all<{ seller_id?: string; settlement_currency?: string }>()
+          .catch(() => ({ results: [] })),
+        env.DB.prepare(
+          `SELECT id, payment_country_mode, payment_country_primary, payment_country_admin_lock
+           FROM sellers WHERE id IN (${ph}) AND deleted_at IS NULL`
+        )
+          .bind(...allPayeeLookupIds)
+          .all<SellerPaymentCountryPrefs & { id?: string }>()
+          .catch(() => ({ results: [] })),
+      ]);
+      for (const r of (uqrCurRes as any)?.results || []) {
+        const sid = String(r?.seller_id || '');
+        const cur = String(r?.settlement_currency || '').trim().toUpperCase();
+        if (!sid || !cur) continue;
+        const arr = supUqrCurrenciesMap.get(sid) || [];
+        if (!arr.includes(cur)) arr.push(cur);
+        supUqrCurrenciesMap.set(sid, arr);
+      }
+      for (const r of (prefRowsRes as any)?.results || []) {
+        if (r?.id) supPaymentPrefsMap.set(String(r.id), r);
+      }
+    }
 
     if (supplierIds.length > 0) {
       await Promise.all(
@@ -492,7 +493,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const sellerEligibleForQr =
       (String(seller.status || '').toUpperCase() === 'ACTIVE' || String(seller.status || '').toUpperCase() === 'TRIAL') &&
       Number(seller.fraud_banned || 0) === 0;
-    if (sellerEligibleForQr) {
+    if (sellerEligibleForQr && (!requestedAff || requestedAff.available_gateways?.universal_qr)) {
       try {
         const uqrRows = await env.DB.prepare(`
           SELECT id, seller_id, provider_code, preset_code, engine_type, display_label,
@@ -538,17 +539,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const effectiveUqrCurrencies = universalQrGateways
       .map((g) => String(g.settlement_currency || '').trim().toUpperCase())
       .filter(Boolean);
-    const storePaymentResolution = resolveSellerPaymentCountry(
-      {
-        qrOk: effectiveSepayAvailable,
-        momoOk: effectiveMomoAvailable,
-        cryptoOk: effectiveCryptoAvailable && !effectiveIsX402,
-        x402Ok: effectiveCryptoAvailable && effectiveIsX402,
-        alipayOk: effectiveAlipayAvailable,
-        uqrCurrencies: effectiveUqrCurrencies,
-      },
-      supPaymentPrefsMap.get(effectivePayeeSellerId) || null
-    );
+    const storePaymentResolution = requestedAff
+      ? {
+          payment_display_country: requestedAff.payment_display_country ?? null,
+          payment_countries: requestedAff.payment_countries ?? [],
+          payment_country_mode: requestedAff.payment_country_mode ?? null,
+          payment_country_verified: Boolean(requestedAff.payment_country_verified),
+          payment_active_gateways: requestedAff.payment_active_gateways ?? [],
+        }
+      : resolveSellerPaymentCountry(
+          { qrOk: effectiveSepayAvailable, momoOk: effectiveMomoAvailable, cryptoOk: effectiveCryptoAvailable && !effectiveIsX402, x402Ok: effectiveCryptoAvailable && effectiveIsX402, alipayOk: effectiveAlipayAvailable, uqrCurrencies: effectiveUqrCurrencies },
+          supPaymentPrefsMap.get(effectivePayeeSellerId) || null
+        );
 
     return new Response(
       JSON.stringify({

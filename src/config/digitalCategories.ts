@@ -25,6 +25,8 @@ export const PHYSICAL_LEGACY_CATEGORY_SLUGS = [
   'tech',
   'food',
   'home',
+  'home_living',
+  'food_grocery',
 ] as const;
 
 export type PhysicalLegacyCategorySlug = (typeof PHYSICAL_LEGACY_CATEGORY_SLUGS)[number];
@@ -285,8 +287,8 @@ export function resolveCanonicalProductCategory(
 ): string {
   const cleanType = String(productType ?? '').trim().toLowerCase();
   const token = normalizeCategoryToken(raw).replace(/^cat_/, '');
-  if (cleanType === 'physical' && PHYSICAL_SLUG_SET.has(token)) {
-    return token;
+  if (cleanType === 'physical') {
+    return token || 'other';
   }
   if (PHYSICAL_SLUG_SET.has(token) && cleanType !== 'digital') {
     return token;
@@ -320,9 +322,12 @@ export function doesProductMatchDigitalCategory(
   }
   const targetCanonical = resolveCanonicalDigitalCategory(sel);
   if (!targetCanonical) return false;
+  if (String(product.product_type ?? '').trim().toLowerCase() === 'physical') {
+    return false;
+  }
   const rawCandidate = product.industry_id || product.industry || product.category;
   const resolved = resolveCanonicalDigitalCategory(rawCandidate, {
-    fallbackToOther: String(product.product_type ?? '').trim().toLowerCase() !== 'physical',
+    fallbackToOther: true,
   });
   return resolved === targetCanonical;
 }

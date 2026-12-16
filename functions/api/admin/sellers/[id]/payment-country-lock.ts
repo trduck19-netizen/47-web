@@ -29,7 +29,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
     const locked = body.locked;
     const lockedInt = locked ? 1 : 0;
-    const reasonClean = locked ? String(body.reason || '').trim().slice(0, 300) || null : null;
+    const auditReason = String(body.reason || '').trim().slice(0, 300) || null;
+    const reasonClean = locked ? auditReason : null;
     const resetToAuto = Boolean(body.resetToAuto ?? body.reset_to_auto ?? locked);
     const nextMode = resetToAuto ? 'AUTO' : normalizePaymentCountryMode(seller.payment_country_mode);
     const nextPrimary = resetToAuto ? null : seller.payment_country_primary ? String(seller.payment_country_primary).trim().toUpperCase() : null;
@@ -40,7 +41,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       targetId: seller.id,
       severity: locked ? 'WARN' : 'INFO',
       ipAddress: request.headers.get('cf-connecting-ip') || undefined,
-      details: { sellerId: seller.id, sellerSlug: seller.slug, locked, reason: reasonClean, resetToAuto, prevMode: seller.payment_country_mode || 'AUTO', prevPrimary: seller.payment_country_primary || null, nextMode, nextPrimary },
+      details: { sellerId: seller.id, sellerSlug: seller.slug, locked, reason: auditReason, resetToAuto, prevMode: seller.payment_country_mode || 'AUTO', prevPrimary: seller.payment_country_primary || null, nextMode, nextPrimary },
     }).catch(() => {});
     await invalidateSellerPaymentCountryCache(context, request, env, seller.slug);
     const signals = await loadSellerLiveGatewaySignals(env.DB, seller.id);

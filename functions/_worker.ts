@@ -3021,7 +3021,8 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         const cfCache = (typeof caches !== 'undefined' && !isFresh) ? (caches as any).default : null;
         const buildTag = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : 'live';
         const seoEpoch = env.DB ? await getCatalogEpoch(env.DB) : '0';
-        const cacheKey = new Request(`${url.origin}/__edge_cache_v/${buildTag}/${seoEpoch}${url.pathname}`, { method: 'GET' });
+        const safeGeo = resolveSafeGeoCountry(request);
+        const cacheKey = new Request(`${url.origin}/__edge_cache_v/${buildTag}/${seoEpoch}${url.pathname}?__geo=${safeGeo.country || 'NONE'}`, { method: 'GET' });
         const isHead = request.method === 'HEAD';
         if (cfCache) {
           try {
@@ -3036,13 +3037,12 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
                 } else {
                   const edgeDur = (performance.now() - reqStart).toFixed(1);
                   const res = new Response(isHead ? null : cachedText, cached);
+                  res.headers.set('Cache-Control', 'private, no-cache');
+                  res.headers.set('CDN-Cache-Control', 'no-store');
+                  res.headers.set('Vary', 'CF-IPCountry, Cookie');
                   res.headers.set('cf-cache-status', 'HIT');
                   res.headers.set('X-Edge-Cache', 'HIT');
                   res.headers.set('Server-Timing', `edge;dur=${edgeDur}, cache;desc="HIT"`);
-                  if (!/^\/(vi|en|zh|lo|th|ru)(?=\/|$)/i.test(pathname)) {
-                    res.headers.set('Vary', 'CF-IPCountry, Cookie');
-                    res.headers.set('CDN-Cache-Control', 'no-store');
-                  }
                   return res;
                 }
               }
@@ -3077,6 +3077,9 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         }
 
         const clientHeaders = new Headers(seoRes.headers);
+        clientHeaders.set('Cache-Control', 'private, no-cache');
+        clientHeaders.set('CDN-Cache-Control', 'no-store');
+        clientHeaders.set('Vary', 'CF-IPCountry, Cookie');
         clientHeaders.set('cf-cache-status', cacheStatus);
         clientHeaders.set('X-Edge-Cache', cacheStatus);
         const timingParts = [`edge;dur=${edgeDur}`];

@@ -286,7 +286,9 @@ export const PaymentCountryBadge: React.FC<PaymentCountryBadgeProps> = ({
           setIsOpen((prev) => !prev);
         }}
         onKeyDown={(e) => {
-          if (e.key === 'Escape' && isOpen) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.stopPropagation();
+          } else if (e.key === 'Escape' && isOpen) {
             e.stopPropagation();
             cancelScheduledClose();
             setIsOpen(false);
