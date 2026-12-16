@@ -239,11 +239,11 @@ async function main() {
     MARKETPLACE_CODE_KEY: TEST_CODE_KEY,
   } as any;
 
-  // 1. Multi-Industry Catalog Config (6 digital industries first incl. agent_consumables + 6 physical industries = 12)
+  // 1. Multi-Industry Catalog Config (10 canonical digital industries first + 6 physical industries = 16)
   check(
     'multi_industry_11_categories_digital_first_and_max_10_images',
-    SELLER_INDUSTRY_OPTIONS.length === 12 &&
-      SELLER_INDUSTRY_OPTIONS.slice(0, 6).every((ind) => ind.defaultProductType === 'digital') &&
+    SELLER_INDUSTRY_OPTIONS.length === 16 &&
+      SELLER_INDUSTRY_OPTIONS.slice(0, 10).every((ind) => ind.defaultProductType === 'digital') &&
       MAX_PRODUCT_IMAGES === 10,
     true
   );

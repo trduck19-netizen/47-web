@@ -672,5 +672,35 @@
     "deleteSuccess": "已删除通用二维码渠道。",
     "approveSuccess": "已确认收款并自动交付订单！",
     "rejectSuccess": "已拒绝该二维码支付会话。"
+  },
+  "sellerPaymentCountry": {
+    "title": "店铺收款国家/地区标识",
+    "subtitle": "在商品卡片上展示已验证的收款国家或全球标识，帮助买家按地区筛选并自动匹配支付方式。",
+    "modeAuto": "按已启用通道自动识别",
+    "modeAutoDesc": "根据当前在线的收款通道自动计算（单一国家通道显示该国国旗；支持加密货币或两个及以上地区显示全球）。",
+    "modeManual": "手动指定首选国家/地区",
+    "modeManualDesc": "固定展示某个国家/地区旗帜，必须已开启并保持该国家对应的本地收款通道。",
+    "modeGlobal": "展示全球标识",
+    "modeGlobalDesc": "只要店铺启用了至少 1 个直接收款通道，即可展示全球通用标识。",
+    "selectCountryLabel": "首选收款国家/地区",
+    "selectCountryPlaceholder": "请选择支持的国家/地区...",
+    "currentDisplay": "当前商城展示状态",
+    "verifiedBadge": "已通过在线通道验证",
+    "fallbackAutoNote": "所选本地通道当前未开启，系统已自动回退为自动识别模式展示。",
+    "lockedByAdminTitle": "管理员已锁定收款国家设置",
+    "lockedByAdminDesc": "该店铺已禁止手动更改收款国家标识，当前自动依据真实收款通道展示。如有疑问请联系平台支持。",
+    "saveButton": "保存收款地区设置",
+    "savingButton": "正在保存...",
+    "savedSuccess": "收款国家/地区设置已保存，商城标识已刷新。",
+    "errorGatewayRequired": "无法选择该国家/地区，因为店铺尚未启用对应的本地收款通道。",
+    "errorLocked": "店铺收款地区配置已被管理员锁定。",
+    "errorGeneric": "保存收款地区配置失败，请稍后重试。",
+    "enableGatewayHint": "请先启用 {gateway}，然后再选择该收款国家/地区。",
+    "activeGatewaysSummary": "当前已启用的直连收款通道",
+    "noActiveGateways": "尚未启用任何直连收款通道 — 商品页将暂时隐藏收款地区标识。"
+  },
+  "sellerDigitalCategories": {
+    "digitalGroup": "10 大数字商品分类（推荐）",
+    "physicalGroup": "实物商品分类（物流配送）"
   }
 }

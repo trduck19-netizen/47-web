@@ -22,6 +22,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { useBrand } from '../../context/BrandContext';
 import { SellerMomoPanel } from './SellerMomoPanel';
+import { SellerPaymentCountryCard } from './SellerPaymentCountryCard';
 
 const SellerCryptoPanel = React.lazy(() =>
   import('./SellerCryptoPanel').then((m) => ({ default: m.SellerCryptoPanel }))
@@ -81,6 +82,11 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
     } catch {}
   };
   const [loading, setLoading] = useState<boolean>(true);
+  const [paymentCountryRefreshNonce, setPaymentCountryRefreshNonce] = useState<number>(0);
+  const handleGatewayStateChanged = useCallback(() => {
+    setPaymentCountryRefreshNonce((n) => n + 1);
+    onRefreshSeller?.();
+  }, [onRefreshSeller]);
   const [saving, setSaving] = useState<boolean>(false);
   const [rotating, setRotating] = useState<boolean>(false);
   const [testingConn, setTestingConn] = useState<boolean>(false);
@@ -211,7 +217,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
           setOneTimeKey(data.one_time_webhook_key);
         }
         setSuccessMsg(t('sellerSepay.saveSuccess'));
-        onRefreshSeller?.();
+        handleGatewayStateChanged();
       } else {
         setErrorMsg(data.error || t('sellerSepay.saveError'));
       }
@@ -477,11 +483,21 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
     </div>
   );
 
+  const paymentCountrySection = (
+    <SellerPaymentCountryCard
+      getHeaders={getHeaders}
+      onSaved={onRefreshSeller}
+      refreshNonce={paymentCountryRefreshNonce}
+      onSelectGatewayTab={selectGatewayTab}
+    />
+  );
+
   if (activeGateway === 'momo') {
     return (
       <div className="space-y-5">
+        {paymentCountrySection}
         {gatewayTabsBar}
-        <SellerMomoPanel getHeaders={getHeaders} onRefreshSeller={onRefreshSeller} />
+        <SellerMomoPanel getHeaders={getHeaders} onRefreshSeller={handleGatewayStateChanged} />
       </div>
     );
   }
@@ -489,6 +505,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
   if (activeGateway === 'crypto') {
     return (
       <div className="space-y-5">
+        {paymentCountrySection}
         {gatewayTabsBar}
         <Suspense
           fallback={
@@ -497,7 +514,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
             </div>
           }
         >
-          <SellerCryptoPanel getHeaders={getHeaders} onRefreshSeller={onRefreshSeller} />
+          <SellerCryptoPanel getHeaders={getHeaders} onRefreshSeller={handleGatewayStateChanged} />
         </Suspense>
       </div>
     );
@@ -506,6 +523,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
   if (activeGateway === 'alipay') {
     return (
       <div className="space-y-5">
+        {paymentCountrySection}
         {gatewayTabsBar}
         <Suspense
           fallback={
@@ -514,7 +532,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
             </div>
           }
         >
-          <SellerAlipayPanel getHeaders={getHeaders} onRefreshSeller={onRefreshSeller} />
+          <SellerAlipayPanel getHeaders={getHeaders} onRefreshSeller={handleGatewayStateChanged} />
         </Suspense>
       </div>
     );
@@ -523,6 +541,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
   if (activeGateway === 'universal_qr') {
     return (
       <div className="space-y-5">
+        {paymentCountrySection}
         {gatewayTabsBar}
         <Suspense
           fallback={
@@ -531,7 +550,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
             </div>
           }
         >
-          <SellerUniversalQrPanel getHeaders={getHeaders} onRefreshSeller={onRefreshSeller} />
+          <SellerUniversalQrPanel getHeaders={getHeaders} onRefreshSeller={handleGatewayStateChanged} />
         </Suspense>
       </div>
     );
@@ -540,6 +559,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
   if (loading && !config) {
     return (
       <div className="space-y-5">
+        {paymentCountrySection}
         {gatewayTabsBar}
         <div className="p-8 text-center text-muted-foreground flex items-center justify-center gap-2 text-xs">
           <RefreshCw className="w-4 h-4 animate-spin" />
@@ -552,6 +572,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
   if (!loading && !config && errorMsg) {
     return (
       <div className="space-y-5">
+        {paymentCountrySection}
         {gatewayTabsBar}
         <div className="p-6 rounded-2xl bg-card border border-destructive/30 text-center space-y-3">
           <p className="text-xs font-bold text-destructive">{errorMsg}</p>
@@ -578,6 +599,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
 
   return (
     <div className="space-y-5">
+      {paymentCountrySection}
       {gatewayTabsBar}
       {/* Top Status Banner & Alerts */}
       {!platformWalletEnabled && (

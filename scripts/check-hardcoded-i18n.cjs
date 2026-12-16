@@ -200,6 +200,11 @@ const IN_SCOPE_UI_FILES = [
   'src/admin/modules/UtilitiesModule.tsx',
   'src/admin/modules/VouchersModule.tsx',
   'src/admin/modules/WalletModule.tsx',
+  // v1.2 Final: 10 Digital Categories & Payment Country Flags (SVG flags + Seller config card)
+  'src/components/common/CountryFlagSvg.tsx',
+  'src/components/common/PaymentCountryBadge.tsx',
+  'src/components/seller/SellerPaymentCountryCard.tsx',
+  'src/components/LanguageSelector.tsx',
 ];
 
 // Danh mục toàn bộ thư mục mã nguồn giao diện UI (quét 100% src/**/*.{tsx,jsx})
@@ -363,6 +368,9 @@ const STRICT_NO_TERNARY_FILES = [
   'src/admin/modules/UtilitiesModule.tsx',
   'src/admin/modules/VouchersModule.tsx',
   'src/admin/modules/WalletModule.tsx',
+  // v1.2 Final: 10 Digital Categories & Payment Country Flags (SVG flags + Seller config card)
+  'src/components/common/CountryFlagSvg.tsx',
+  'src/components/seller/SellerPaymentCountryCard.tsx',
 ];
 
 const REPO_ROOT = path.join(__dirname, '..');
