@@ -1,4 +1,10 @@
-# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-418)
+# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-419)
+
+### ISSUE-419: Wave 1 P0 Business Logic Hardening (`61a7508` / `8277ded`, Mục 587) — Bẫy `malformed JSON` Trong `catch` Rào Bất Biến `db.batch()`, Tương Thích Schema Tối Giản PR2/Legacy Trên `0088` & Reaper, Chữ Ký Đồng Bộ `isEdgeTokenRevoked`, và Đổi `PINNED_TSC_BASELINE_SHA` Sang Kiểm Tra Dòng Lịch Sử Đơn Điệu (12/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *SQLite/D1 ném `'malformed JSON'` thay vì chuỗi nhãn trong `json('{"bad_...')` (`webhooks/sepay.ts`, `missions/submit.ts`)*: Rào `SELECT CASE WHEN ... ELSE json('{"bad_invariant') END` khiến SQLite ném `Error: malformed JSON`, không chứa chuỗi nhãn `'bad_*_invariant'`. Mọi `catch` xử lý rào bất biến `db.batch()` BẮT BUỘC kiểm regex kèm `|malformed JSON` (nếu thiếu sẽ làm yêu cầu trùng/tranh chấp hợp lệ rơi xuống HTTP `500` thay vì `200 DUPLICATE_IDEMPOTENT` / `409`).
+  2. *Tương thích DB mock tối giản PR2/legacy trên `verify-and-apply-d1-migrations.mjs` & `pay_core_reaper_service.ts`*: Các bộ test cũ (`test_pr2_d1_ci_gate.ts`, `test_post_audit_3aa639a_hardening.ts`) dựng bảng `members`/`seller_orders` tối giản không có `username` hoặc `payment_channel`. Khi thêm chỉ mục `0088` hoặc truy vấn cột mới trong Reaper, PHẢI kiểm sự tồn tại cột (`memberCols.has('username')`, `getTableColumnsSafe(db, 'seller_orders')`) thay vì gán cứng khiến CI/unit test gãy `SQLITE_ERROR`.
+  3. *Hàm `isEdgeTokenRevoked(token, sessionRevokedAt, activeSessionToken)` & Dòng Lịch Sử Auto-Ratchet (`test_post_55979bb_full_closure.ts`)*: `isEdgeTokenRevoked` là hàm đồng bộ nhận chuỗi token + giá trị cột `session_revoked_at` (ms) từ dòng `members`; đồng thời `test_post_55979bb_full_closure.ts` phải kiểm `git merge-base --is-ancestor 00a5647 <baselineSha>` thay vì ghim cứng `=== '00a5647'` để tương thích cổng TSC Auto-Ratchet tiến một chiều (`1,557 → 1,552`).
 
 ### ISSUE-418: Lỗ Hổng `Fail-Open` Đối Chiếu `aud` Google OAuth, Thiếu Cột `NOT NULL` Trên `members`, Đồng Bộ `session_token` & Clean-Worktree Deploy Khi `GEMINI.md` Unstaged (`34d0b7c`, Mục 586) (12/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:

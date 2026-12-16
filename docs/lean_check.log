@@ -16,22 +16,22 @@
    ✅ [Check 5 PASS] Không có tệp dữ liệu tĩnh nặng trái phép trong src/data/.
 
 🔍 [STAGE: POST-BUILD] Đang quét đầu ra Vite & Cloudflare Edge Worker bundle...
-   ✅ [Check 6.1 PASS] Chunk AdminApp (237.05 KB | AdminApp-CWbiaVjP.js | 242737 B | margin=362.95 KiB / 371663 B) duy trì mức tối ưu (< 600 KB).
+   ✅ [Check 6.1 PASS] Chunk AdminApp (237.05 KB | AdminApp-Byzs6ndL.js | 242737 B | margin=362.95 KiB / 371663 B) duy trì mức tối ưu (< 600 KB).
    ✅ [Check 6.2 PASS] Tất cả các component chunks khác đều nằm trong ngân sách (< 650 KB).
    📦 [Check 6.3 INFO] Core & Locale Chunk Inventory (name | bytes | KiB | sha256):
-      - index: index-Lef_WmF7.js | 189472 B | 185.03 KiB | sha256=1285e76022f61c4d5aa989898e502325514e0cdd81e1fb05c02c8e352a823328
-      - AdminApp: AdminApp-CWbiaVjP.js | 242737 B | 237.05 KiB | sha256=3e5e09fccaed0e49c606731da672053a03fcd051fa79238f810f1b7767ab75d7
+      - index: index-Bty4KU4j.js | 190068 B | 185.61 KiB | sha256=6d76fa39905d24f2c56f539a4b8e5e629603ff9eb67ba0ae0e61f5f5312dc997
+      - AdminApp: AdminApp-Byzs6ndL.js | 242737 B | 237.05 KiB | sha256=d561ad3b5ed0428a21e22340d146458f085266319ef5cf79ae95279f1d3defff
       - locale-vi: locale-vi-vlTSL5gr.js | 385073 B | 376.05 KiB | sha256=8ba37a94af5a27c85373218219da79549cce08bcc7cfef17d94ad9cbfb980cc5
       - locale-en: locale-en-CiZZ5BW8.js | 322615 B | 315.05 KiB | sha256=4becd9eedc8ee4cf566153812b1d9d41bba0a3dbb2dd2006006ef47a22c9739b
       - zh: zh-Dxuhb_MI.js | 318963 B | 311.49 KiB | sha256=a74faf3acdfcfedb70457c589699af6dc53d621566da553cb2de06cec48a42d9
       - lo: lo-ByK78Bo8.js | 636178 B | 621.27 KiB | sha256=a1be901f486744f3a90748bec5101386b5e168be2549b1da2a8da7f29436069d
       - th: th-CaTs5ft3.js | 664055 B | 648.49 KiB | sha256=64e63c1388477acce74e29f63a1cdb106c9f2d3a550bf9686633045a547fc071
       - ru: ru-BYsWPjTN.js | 548165 B | 535.32 KiB | sha256=0901cf8c1b94bf7ce6959428f7b49346aff1137788b198d98c2cd7d2849ac1a0
-   ⚡ Edge Worker Bundle (dist/_worker.js): 7.19 MiB (7541541 B | delta=+5.21 KB)
-   ✅ [Check 7 PASS] Edge Worker Bundle (7.19 MiB) đạt chuẩn tinh gọn tối ưu (cảnh báo > 8.20 MiB, trần 10.00 MB).
-   📦 Tổng dung lượng thư mục phân phối dist/: 78.30 MB
-   ✅ [Check 8 PASS] Thư mục dist/ (78.30 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
-CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-CWbiaVjP.js","adminAppBytes":242737,"adminAppKiB":237.05,"adminAppMarginBytes":371663,"adminAppMarginKiB":362.95,"adminAppSha256":"3e5e09fccaed0e49c606731da672053a03fcd051fa79238f810f1b7767ab75d7","workerBytes":7541541,"workerMiB":7.19,"workerSha256":"00c78820131f1a6af3c5f7041f1ffcf64626763359cea41a7d08f64ccc1832a5","distFileCount":2652,"distBytes":82100044,"distMiB":78.3,"trackedChunks":{"index":{"name":"index-Lef_WmF7.js","bytes":189472,"kib":185.03,"sha256":"1285e76022f61c4d5aa989898e502325514e0cdd81e1fb05c02c8e352a823328"},"AdminApp":{"name":"AdminApp-CWbiaVjP.js","bytes":242737,"kib":237.05,"sha256":"3e5e09fccaed0e49c606731da672053a03fcd051fa79238f810f1b7767ab75d7"},"locale-vi":{"name":"locale-vi-vlTSL5gr.js","bytes":385073,"kib":376.05,"sha256":"8ba37a94af5a27c85373218219da79549cce08bcc7cfef17d94ad9cbfb980cc5"},"locale-en":{"name":"locale-en-CiZZ5BW8.js","bytes":322615,"kib":315.05,"sha256":"4becd9eedc8ee4cf566153812b1d9d41bba0a3dbb2dd2006006ef47a22c9739b"},"zh":{"name":"zh-Dxuhb_MI.js","bytes":318963,"kib":311.49,"sha256":"a74faf3acdfcfedb70457c589699af6dc53d621566da553cb2de06cec48a42d9"},"lo":{"name":"lo-ByK78Bo8.js","bytes":636178,"kib":621.27,"sha256":"a1be901f486744f3a90748bec5101386b5e168be2549b1da2a8da7f29436069d"},"th":{"name":"th-CaTs5ft3.js","bytes":664055,"kib":648.49,"sha256":"64e63c1388477acce74e29f63a1cdb106c9f2d3a550bf9686633045a547fc071"},"ru":{"name":"ru-BYsWPjTN.js","bytes":548165,"kib":535.32,"sha256":"0901cf8c1b94bf7ce6959428f7b49346aff1137788b198d98c2cd7d2849ac1a0"}}}
+   ⚡ Edge Worker Bundle (dist/_worker.js): 7.20 MiB (7548025 B | delta=+6.33 KB)
+   ✅ [Check 7 PASS] Edge Worker Bundle (7.20 MiB) đạt chuẩn tinh gọn tối ưu (cảnh báo > 8.20 MiB, trần 10.00 MB).
+   📦 Tổng dung lượng thư mục phân phối dist/: 78.38 MB
+   ✅ [Check 8 PASS] Thư mục dist/ (78.38 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-Byzs6ndL.js","adminAppBytes":242737,"adminAppKiB":237.05,"adminAppMarginBytes":371663,"adminAppMarginKiB":362.95,"adminAppSha256":"d561ad3b5ed0428a21e22340d146458f085266319ef5cf79ae95279f1d3defff","workerBytes":7548025,"workerMiB":7.2,"workerSha256":"e0b98ee563bf99a225f4f0d2ed1c02d18ad90e247dc3afe7880ca77595fa4006","distFileCount":2653,"distBytes":82189830,"distMiB":78.38,"trackedChunks":{"index":{"name":"index-Bty4KU4j.js","bytes":190068,"kib":185.61,"sha256":"6d76fa39905d24f2c56f539a4b8e5e629603ff9eb67ba0ae0e61f5f5312dc997"},"AdminApp":{"name":"AdminApp-Byzs6ndL.js","bytes":242737,"kib":237.05,"sha256":"d561ad3b5ed0428a21e22340d146458f085266319ef5cf79ae95279f1d3defff"},"locale-vi":{"name":"locale-vi-vlTSL5gr.js","bytes":385073,"kib":376.05,"sha256":"8ba37a94af5a27c85373218219da79549cce08bcc7cfef17d94ad9cbfb980cc5"},"locale-en":{"name":"locale-en-CiZZ5BW8.js","bytes":322615,"kib":315.05,"sha256":"4becd9eedc8ee4cf566153812b1d9d41bba0a3dbb2dd2006006ef47a22c9739b"},"zh":{"name":"zh-Dxuhb_MI.js","bytes":318963,"kib":311.49,"sha256":"a74faf3acdfcfedb70457c589699af6dc53d621566da553cb2de06cec48a42d9"},"lo":{"name":"lo-ByK78Bo8.js","bytes":636178,"kib":621.27,"sha256":"a1be901f486744f3a90748bec5101386b5e168be2549b1da2a8da7f29436069d"},"th":{"name":"th-CaTs5ft3.js","bytes":664055,"kib":648.49,"sha256":"64e63c1388477acce74e29f63a1cdb106c9f2d3a550bf9686633045a547fc071"},"ru":{"name":"ru-BYsWPjTN.js","bytes":548165,"kib":535.32,"sha256":"0901cf8c1b94bf7ce6959428f7b49346aff1137788b198d98c2cd7d2849ac1a0"}}}
 
 --------------------------------------------------------------------------------
 📊 BÁO CÁO KẾT QUẢ KIỂM TRA LEAN GUARD:
@@ -43,5 +43,5 @@ CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppC
 ================================================================================
 
 ---
-VERIFIED_SHA=6428232d DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-16T13:23:10.777Z FINISHED_AT=2026-12-16T13:23:11.387Z
+VERIFIED_SHA=d3cacf96 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-16T13:53:12.791Z FINISHED_AT=2026-12-16T13:53:13.427Z
 LEAN_EXIT=0

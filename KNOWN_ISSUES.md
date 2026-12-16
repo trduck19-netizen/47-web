@@ -2,7 +2,7 @@
 
 > **CẢNH BÁO BẮT BUỘC DÀNH CHO AI AGENT & DEVELOPER**:
 > 1. **ĐỌC MỤC 1 TRƯỚC TIÊN**: Mục 1 cô đọng toàn bộ quy chuẩn bất biến theo 4 mảng kỹ thuật rút ra từ hơn 390 đợt sửa lỗi thực chiến.
-> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-418` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-419` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -37,7 +37,12 @@
 
 ---
 
-## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-438 → ISSUE-419)
+## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-439 → ISSUE-420)
+
+### ISSUE-439: Để Trắng Chính Sách Gian Hàng Chưa Cài Đặt (`0110`), Mobile `My Store`, Ô Hero Sao Chép AI & Trang Tính Năng Toàn Sàn (`d3cacf96`, Mục 613) — Cấm Tự Chèn Fallback Chính Sách, Đóng Gói Khóa Vào `src/locales/packs/`, Bảo Toàn `src/App.tsx <= 1,500` & Khóa Copy Button Chuẩn A11y (16/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Không tự chèn văn bản mặc định cho 3 chính sách gian hàng (`PublicStoreView.tsx`, `SellerStorefrontStudio.tsx`, `SellerCenterView.tsx`, `functions/api/stores/[slug]/index.ts`, `0110_seller_payment_guarantee_policy_v1.sql`)*: Khi chủ shop chưa cấu hình `warranty_policy`, `refund_policy` hoặc `payment_guarantee_policy`, tuyệt đối KHÔNG tự điền chuỗi fallback (`Bảo hành 24H...`, `Hoàn 100% Core...`, `Giao mã tự động 0 giây...`); luôn giữ rỗng `""` và hỗ trợ `SELECT` fallback nếu fixture SQLite cũ chưa có cột `payment_guarantee_policy`. Đồng thời không xóa các khóa locale cũ (`publicStore.defaultWarranty`, `mall.mobileNav.cart`, `mall.hero.digitalSide1*`) để không gãy Suites `#55`/`#78`/`#104`.
+  2. *Giữ `src/App.tsx <= 1,500` dòng, `th-*.js < 650 KiB`, Import Đúng `storefrontMultilangText` & Copy Button A11y (`PlatformFeaturesView.tsx`, `UniversalMallView.tsx`, `scripts/check-hardcoded-i18n.cjs`)*: Mọi khóa giao diện mới cho trang tính năng/ô Hero AI/chính sách thứ 3 PHẢI đặt vào `src/locales/packs/{storefront,seller}-*.json` (`+0 B` trong `src/locales/*.json`); nhập `getSellerPortalHref` & `getStorefrontLangPrefix` từ `src/i18n/storefrontMultilangText.ts` (không có trong `appRoutingHelpers.ts`); nút sao chép không được `disabled` khi đang báo `"Đã chép"` (tránh mất focus bàn phím), đặt `<span role="status">` ngoài `<button>`, có `legacyCopy` fallback + chống trùng `\u00A0`, và mọi bài kiểm CDP mô phỏng sao chép phải dùng click chuột thật (`Input.dispatchMouseEvent` / `userGesture: true`) + đặt `pine_lang_pref=en` trước khi test `F5` trên tuyến EN chuẩn `/features` từ IP Việt Nam.
 
 ### ISSUE-438: Cứng Hóa Bảo Mật Universal QR `v1.2` & 3 Điểm UI (`bde8fb96` → `6428232d`, Mục 612) — Khóa Tiền Tệ & Cross-Gateway Trước `isLate`/`UNDERPAID`, Bảo Toàn `CHECK` `MANUAL_REVIEW`, Kiểm Thời Gian Biên Lai Thái Trước Khi Đốt `transRef`, `arrayBuffer().byteLength` UTF-8 & Khóa `SPEC_LABEL_I18N_MAP` Khớp `normalizeVietnamese()` Không Chứa `/` (16/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
@@ -137,12 +142,6 @@
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
   1. *Cô lập nhóm nguồn & tự làm mới rủi ro (`functions/services/scam_risk_service.ts`)*: Trong `linkShopIdentifier()`, định danh shop giữa các nhóm nguồn khác nhau phải được cô lập hoàn toàn để tránh đè chéo lịch sử theo nguồn, và trigger `SELLER_SELF_REFRESH` phải được xử lý tường minh đúng hợp đồng.
   2. *Khớp chuẩn SQLite & hợp đồng `pay-core` / QR / Affiliate (`voucher_helper.ts`, `pay_core_reaper_service.ts`, `multi/[id]/pay-core.ts`, `multi.ts`, `d1_service.ts`, `seller_affiliate_service.ts`, `affiliate/listings/{index,[id]}.ts`, `affiliate/requests*.ts`, `affiliate/partners/[id].ts`, `seller-orders/index.ts`)*: Toàn bộ câu lệnh SQL phải dùng nháy đơn cho literal thay vì nháy kép (vốn làm `node:sqlite` diễn giải nhầm thành định danh cột) và đồng bộ hợp đồng nghiệp vụ trên các điểm `BL-19` (bao gồm `createQrOrderD1`/`completeQrOrderD1`) và `BL-20`. Toàn bộ thay đổi được khóa hồi quy bằng **Suite `#73`** (`scripts/tests/test_business_logic_wave2_contracts_cron.ts`, `8/8` PASS) trong tổng `73/73` suite test (`0` migration D1 mới, duy trì `88/88`).
-
-### ISSUE-419: Wave 1 P0 Business Logic Hardening (`61a7508` / `8277ded`, Mục 587) — Bẫy `malformed JSON` Trong `catch` Rào Bất Biến `db.batch()`, Tương Thích Schema Tối Giản PR2/Legacy Trên `0088` & Reaper, Chữ Ký Đồng Bộ `isEdgeTokenRevoked`, và Đổi `PINNED_TSC_BASELINE_SHA` Sang Kiểm Tra Dòng Lịch Sử Đơn Điệu (12/12/2026)
-- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
-  1. *SQLite/D1 ném `'malformed JSON'` thay vì chuỗi nhãn trong `json('{"bad_...')` (`webhooks/sepay.ts`, `missions/submit.ts`)*: Rào `SELECT CASE WHEN ... ELSE json('{"bad_invariant') END` khiến SQLite ném `Error: malformed JSON`, không chứa chuỗi nhãn `'bad_*_invariant'`. Mọi `catch` xử lý rào bất biến `db.batch()` BẮT BUỘC kiểm regex kèm `|malformed JSON` (nếu thiếu sẽ làm yêu cầu trùng/tranh chấp hợp lệ rơi xuống HTTP `500` thay vì `200 DUPLICATE_IDEMPOTENT` / `409`).
-  2. *Tương thích DB mock tối giản PR2/legacy trên `verify-and-apply-d1-migrations.mjs` & `pay_core_reaper_service.ts`*: Các bộ test cũ (`test_pr2_d1_ci_gate.ts`, `test_post_audit_3aa639a_hardening.ts`) dựng bảng `members`/`seller_orders` tối giản không có `username` hoặc `payment_channel`. Khi thêm chỉ mục `0088` hoặc truy vấn cột mới trong Reaper, PHẢI kiểm sự tồn tại cột (`memberCols.has('username')`, `getTableColumnsSafe(db, 'seller_orders')`) thay vì gán cứng khiến CI/unit test gãy `SQLITE_ERROR`.
-  3. *Hàm `isEdgeTokenRevoked(token, sessionRevokedAt, activeSessionToken)` & Dòng Lịch Sử Auto-Ratchet (`test_post_55979bb_full_closure.ts`)*: `isEdgeTokenRevoked` là hàm đồng bộ nhận chuỗi token + giá trị cột `session_revoked_at` (ms) từ dòng `members`; đồng thời `test_post_55979bb_full_closure.ts` phải kiểm `git merge-base --is-ancestor 00a5647 <baselineSha>` thay vì ghim cứng `=== '00a5647'` để tương thích cổng TSC Auto-Ratchet tiến một chiều (`1,557 → 1,552`).
 
 ---
 
