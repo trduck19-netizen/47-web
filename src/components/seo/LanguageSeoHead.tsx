@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
 import { DEFAULT_LANGUAGE, NON_DEFAULT_ACTIVE_CODES } from '../../i18n/config';
+import { pickCmsLocaleOverride } from '../../i18n/storefrontMultilangText';
 
 interface LanguageSeoHeadProps {
   title?: string;
@@ -58,35 +59,32 @@ export const LanguageSeoHead: React.FC<LanguageSeoHeadProps> = ({
 }) => {
   const { language, t } = useLanguage();
   const { brand } = useBrand();
-  const isNonVi = language !== 'vi';
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
 
     // 1. Cập nhật document.title theo ngôn ngữ & Brand SSOT
-    const defaultViTitle = `${brand.brandName} - ${brand.taglineVi}`;
-    const defaultEnTitle = `${brand.brandName} - ${brand.taglineEn}`;
-    const localizedHomeTitle = language !== 'vi' && language !== 'en' ? t('mall.pageTitles.home') : '';
+    const brandTaglineOverride = pickCmsLocaleOverride(language, brand.taglineVi, brand.taglineEn);
+    const localizedHomeTitle = t('mall.pageTitles.home');
     const finalTitle =
       title ||
-      (localizedHomeTitle && localizedHomeTitle !== 'home'
-        ? localizedHomeTitle
-        : isNonVi
-          ? defaultEnTitle
-          : defaultViTitle);
+      (brandTaglineOverride
+        ? `${brand.brandName} - ${brandTaglineOverride}`
+        : localizedHomeTitle && localizedHomeTitle !== 'home'
+          ? localizedHomeTitle
+          : `${brand.brandName} - ${brand.taglineEn}`);
     document.title = finalTitle;
 
     // 2. Cập nhật meta description
-    const defaultViDesc = `${brand.brandName} - ${brand.taglineVi}. Mua sắm trực tuyến chất lượng cao, thanh toán VietQR tự động 0s.`;
-    const defaultEnDesc = `${brand.brandName} - ${brand.taglineEn}. Multi-industry e-commerce store with instant 0s digital delivery.`;
-    const localizedHomeDesc = language !== 'vi' && language !== 'en' ? t('mall.pageTitles.homeMetaDesc') : '';
+    const localizedHomeDesc = t('mall.pageTitles.homeMetaDesc');
+    const defaultDescSuffix = t('sfCoreExt.seoDefaultDescSuffix');
     const finalDesc =
       description ||
-      (localizedHomeDesc && localizedHomeDesc !== 'homeMetaDesc'
-        ? localizedHomeDesc
-        : isNonVi
-          ? defaultEnDesc
-          : defaultViDesc);
+      (brandTaglineOverride
+        ? `${brand.brandName} - ${brandTaglineOverride}. ${defaultDescSuffix}`
+        : localizedHomeDesc && localizedHomeDesc !== 'homeMetaDesc'
+          ? localizedHomeDesc
+          : `${brand.brandName} - ${brand.taglineEn}. ${defaultDescSuffix}`);
 
     let metaDesc = document.querySelector('meta[name="description"]');
     if (!metaDesc) {
@@ -125,7 +123,7 @@ export const LanguageSeoHead: React.FC<LanguageSeoHeadProps> = ({
     for (const alt of alternates) {
       updateLinkTag('alternate', alt.hreflang, alt.href);
     }
-  }, [language, isNonVi, t, title, description, path, brand.brandName, brand.taglineVi, brand.taglineEn]);
+  }, [language, t, title, description, path, brand.brandName, brand.taglineVi, brand.taglineEn]);
 
   return null;
 };

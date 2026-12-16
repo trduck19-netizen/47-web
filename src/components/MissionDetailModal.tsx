@@ -22,6 +22,7 @@ import { marketingService } from '../services/marketingService';
 import { useModalEscape } from '../hooks/useModalEscape';
 import { useBrand } from '../context/BrandContext';
 import { useLanguage } from '../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../i18n/storefrontMultilangText';
 
 interface MissionDetailModalProps {
   mission: Mission;
@@ -41,7 +42,7 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
   onSuccessSubmit,
 }) => {
   const { platformWalletEnabled } = useBrand();
-  const { t } = useLanguage();
+  const { t, language, formatCurrency } = useLanguage();
   const [proofLink, setProofLink] = useState('');
   const [proofNote, setProofNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -72,7 +73,7 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
   const handleCopyCode = async (code: string) => {
     try {
       await navigator.clipboard.writeText(code);
-      marketingService.recordRealCopy(mission.title || 'Mã thưởng Nhiệm Vụ', '', 1);
+      marketingService.recordRealCopy(mission.title || t('sfViewsExt.mission_rewardCodeFallback'), '', 1);
       setIsCopiedCode(true);
       setTimeout(() => setIsCopiedCode(false), 2000);
     } catch {
@@ -86,7 +87,7 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
     setSuccessMessage(null);
 
     if (!proofLink.trim()) {
-      setErrorMessage('Vui lòng dán đường link bài đăng bằng chứng của bạn.');
+      setErrorMessage(t('sfViewsExt.mission_errMissingLink'));
       return;
     }
 
@@ -99,14 +100,14 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
       });
 
       if (res.success) {
-        setSuccessMessage(res.message || 'Nộp bằng chứng thành công!');
+        setSuccessMessage(res.message || t('sfViewsExt.mission_submitSuccessFallback'));
         setIsResubmittingForm(false);
         // Refresh submission state locally
         const newSub: MissionSubmission = {
           id: res.submission_id || `sub_${Date.now()}`,
           mission_id: mission.id,
           user_id: currentUser?.id || '',
-          user_name: currentUser?.displayName || 'Thành viên',
+          user_name: currentUser?.displayName || t('sfViewsExt.common_memberFallback'),
           user_email: currentUser?.email || '',
           proof_link: proofLink.trim(),
           proof_note: proofNote.trim(),
@@ -117,10 +118,10 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
         };
         onSuccessSubmit(newSub);
       } else {
-        setErrorMessage(res.message || 'Không thể gửi bài nộp. Vui lòng kiểm tra lại link.');
+        setErrorMessage(res.message || t('sfViewsExt.mission_errSubmitFailed'));
       }
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Lỗi kết nối máy chủ.');
+      setErrorMessage(err?.message || t('sfViewsExt.common_serverError'));
     } finally {
       setIsSubmitting(false);
     }
@@ -147,18 +148,18 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
             <div className="flex items-center gap-2 mb-1">
               <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/20 text-primary-light border border-primary/30">
                 {mission.task_type === 'POST_SHARE_GROUP_PAGE'
-                  ? 'Đăng Bài Nhóm / Fanpage'
-                  : 'Nhiệm Vụ Thành Viên'}
+                  ? t('sfViewsExt.mission_typePostShare')
+                  : t('sfViewsExt.mission_typeMember')}
               </span>
               {mission.reward_type === 'CODE' ? (
                 <span className="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center gap-1">
                   <Gift className="w-3 h-3" />
-                  Mã Code Quà Tặng
+                  {t('sfViewsExt.mission_rewardTypeCode')}
                 </span>
               ) : (
                 <span className="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
                   <Wallet className="w-3 h-3" />
-                  +{(Number(mission.reward_value) || 0).toLocaleString('vi-VN')}đ Vào Ví
+                  {t('sfViewsExt.mission_rewardTypeWallet', { amount: formatCurrency(Number(mission.reward_value) || 0) })}
                 </span>
               )}
             </div>
@@ -170,7 +171,7 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
           <button
             onClick={onClose}
             className="p-1.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors shrink-0"
-            title="Đóng"
+            title={t('sfViewsExt.common_close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -181,29 +182,29 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
           {/* Quota Progress & Schedule Notice */}
           <div className="p-3.5 rounded-xl bg-muted/40 border border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-muted-foreground">Tiến độ trả thưởng:</span>
+              <span className="text-muted-foreground">{t('sfViewsExt.mission_progressLabel')}</span>
               <span className="font-bold text-foreground">
-                {mission.completed_count} / {mission.quota} lượt
+                {t('sfViewsExt.mission_quotaSlots', { completed: mission.completed_count, quota: mission.quota })}
               </span>
               {isQuotaExhausted && (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30">
-                  Đã hết lượt
+                  {t('sfViewsExt.mission_statusExhausted')}
                 </span>
               )}
               {isUpcoming && (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
-                  Sắp diễn ra
+                  {t('sfViewsExt.mission_statusUpcoming')}
                 </span>
               )}
               {isExpired && (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border/80">
-                  Đã kết thúc
+                  {t('sfViewsExt.mission_statusEnded')}
                 </span>
               )}
             </div>
             <div className="flex items-center gap-3">
               <span className="text-[11px] text-muted-foreground font-mono">
-                {mission.views || 0} xem • {mission.participants_count || 0} người tham gia
+                {t('sfViewsExt.mission_statsLine', { views: mission.views || 0, participants: mission.participants_count || 0 })}
               </span>
               <div className="w-24 sm:w-28 h-2 rounded-full bg-muted overflow-hidden">
                 <div
@@ -221,8 +222,8 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
             <div className="p-3.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-xs text-cyan-300 flex items-start gap-2">
               <Clock className="w-4 h-4 shrink-0 mt-0.5 text-cyan-400" />
               <div>
-                <strong className="block text-cyan-400">Nhiệm vụ chưa bắt đầu</strong>
-                <span>Thời gian mở: {new Date(mission.start_time!).toLocaleString('vi-VN')}. Hệ thống chưa nhận hồ sơ bài nộp.</span>
+                <strong className="block text-cyan-400">{t('sfViewsExt.mission_upcomingTitle')}</strong>
+                <span>{t('sfViewsExt.mission_upcomingDesc', { time: new Date(mission.start_time!).toLocaleString(getStorefrontLocaleTag(language)) })}</span>
               </div>
             </div>
           )}
@@ -231,8 +232,8 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
             <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300 flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
               <div>
-                <strong className="block text-amber-400">Nhiệm vụ đã kết thúc thời gian nhận bài</strong>
-                <span>Hạn chót: {new Date(mission.end_time!).toLocaleString('vi-VN')}. Những hồ sơ đã gửi trước đó vẫn được xử lý xét duyệt và trả thưởng bình thường.</span>
+                <strong className="block text-amber-400">{t('sfViewsExt.mission_expiredTitle')}</strong>
+                <span>{t('sfViewsExt.mission_expiredDesc', { time: new Date(mission.end_time!).toLocaleString(getStorefrontLocaleTag(language)) })}</span>
               </div>
             </div>
           )}
@@ -248,7 +249,7 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
           {mission.target_channel_url && (
             <div className="p-3.5 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <span className="text-[11px] text-primary-light block font-medium">Nhóm / Trang đích cần đăng:</span>
+                <span className="text-[11px] text-primary-light block font-medium">{t('sfViewsExt.mission_targetChannelLabel')}</span>
                 <span className="text-xs sm:text-sm font-bold text-foreground truncate block">
                   {mission.target_channel_name || mission.target_channel_url}
                 </span>
@@ -259,7 +260,7 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
                 rel="noopener noreferrer"
                 className="cg-btn cg-btn--small shrink-0 bg-primary hover:bg-primary-hover text-white flex items-center gap-1.5"
               >
-                <span>Mở Nhóm</span>
+                <span>{t('sfViewsExt.mission_openChannelBtn')}</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
@@ -270,7 +271,7 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
             <div className="space-y-2">
               <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                 <HelpCircle className="w-3.5 h-3.5 text-primary" />
-                Các bước thực hiện
+                {t('sfViewsExt.mission_guideStepsTitle')}
               </h4>
               <div className="space-y-2">
                 {mission.guide_steps.map((step, idx) => (
@@ -293,7 +294,7 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
             <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs sm:text-sm space-y-1">
               <h4 className="font-bold text-amber-400 flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5" />
-                Yêu cầu nội dung bài đăng:
+                {t('sfViewsExt.mission_requirementsTitle')}
               </h4>
               <p className="text-muted-foreground whitespace-pre-line leading-relaxed">
                 {mission.content_requirements}
@@ -305,7 +306,7 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
           <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span>
-              Miền link bài đăng hợp lệ:{' '}
+              {t('sfViewsExt.mission_allowedDomainsLabel')}{' '}
               <span className="font-mono text-foreground font-semibold">
                 {mission.allowed_domains || 'facebook.com,fb.com,fb.watch'}
               </span>
@@ -318,14 +319,14 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
           {!currentUser ? (
             <div className="p-5 rounded-2xl bg-muted/40 border border-border/80 text-center space-y-3">
               <p className="text-xs sm:text-sm text-muted-foreground">
-                Vui lòng đăng nhập tài khoản để nhận hướng dẫn chi tiết và nộp bằng chứng bài đăng nhận thưởng.
+                {t('sfViewsExt.mission_loginPrompt')}
               </p>
               <button
                 type="button"
                 onClick={onOpenAuth}
                 className="cg-btn cg-btn--primary mx-auto"
               >
-                Đăng Nhập / Đăng Ký Ngay
+                {t('sfViewsExt.common_loginOrRegisterNow')}
               </button>
             </div>
           ) : isApproved ? (
@@ -336,10 +337,10 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
               </div>
               <div>
                 <h3 className="text-base sm:text-lg font-bold text-emerald-400">
-                  Chúc mừng! Bạn đã hoàn thành nhiệm vụ
+                  {t('sfViewsExt.mission_approvedTitle')}
                 </h3>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Hồ sơ bài đăng của bạn đã được kiểm duyệt và chấp thuận.
+                  {t('sfViewsExt.mission_approvedDesc')}
                 </p>
               </div>
 
@@ -347,7 +348,7 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
                 <div className="space-y-2 max-w-md mx-auto">
                   <div className="p-3.5 rounded-xl bg-card border border-emerald-500/40 flex items-center justify-between gap-2">
                     <div className="text-left min-w-0">
-                      <span className="text-[10px] text-muted-foreground block">Mã Giftcode Của Bạn:</span>
+                      <span className="text-[10px] text-muted-foreground block">{t('sfViewsExt.mission_yourGiftcodeLabel')}</span>
                       <span className="font-mono text-sm sm:text-base font-bold text-primary-light select-all truncate block">
                         {submission.reward_delivered}
                       </span>
@@ -357,28 +358,28 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
                       className="cg-btn cg-btn--small shrink-0 flex items-center gap-1.5"
                     >
                       {isCopiedCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{isCopiedCode ? 'Đã chép' : 'Sao chép'}</span>
+                      <span>{isCopiedCode ? t('sfViewsExt.common_copied') : t('sfViewsExt.common_copy')}</span>
                     </button>
                   </div>
                   <p className="text-[11px] text-emerald-400/90 font-medium flex items-center justify-center gap-1.5 text-center">
                     <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Mã này đã được tự động lưu vào <strong>Kho mã của tôi</strong></span>
+                    <span>{t('sfViewsExt.mission_savedToVaultHint')}</span>
                   </p>
                 </div>
               )}
 
               {platformWalletEnabled && mission.reward_type === 'WALLET_BALANCE' && (
                 <div className="mt-3 p-3.5 rounded-xl bg-card border border-emerald-500/40 text-center max-w-md mx-auto space-y-2">
-                  <span className="text-xs text-muted-foreground block">Số dư đã được cộng vào tài khoản:</span>
+                  <span className="text-xs text-muted-foreground block">{t('sfViewsExt.mission_walletCreditedLabel')}</span>
                   <span className="text-lg sm:text-xl font-mono font-bold text-emerald-400 block">
-                    +{submission?.reward_delivered || `${mission.reward_value}đ`}
+                    +{submission?.reward_delivered || formatCurrency(Number(mission.reward_value) || 0)}
                   </span>
                   <button
                     type="button"
                     onClick={onOpenWallet}
                     className="text-xs text-primary hover:underline font-semibold"
                   >
-                    Xem lịch sử ví & số dư $\to$
+                    {t('sfViewsExt.mission_viewWalletBtn')}
                   </button>
                 </div>
               )}
@@ -393,13 +394,13 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
             <div className="p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-3">
               <div className="flex items-center gap-2 text-amber-400 font-bold text-sm sm:text-base">
                 <Clock className="w-5 h-5 animate-spin" />
-                <span>Hồ sơ đang chờ xét duyệt</span>
+                <span>{t('sfViewsExt.mission_pendingTitle')}</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Bài đăng của bạn đã được tiếp nhận và đang trong hàng chờ duyệt của Quản trị viên / AI. Kết quả sẽ được cập nhật sớm nhất!
+                {t('sfViewsExt.mission_pendingDesc')}
               </p>
               <div className="p-3 rounded-xl bg-card border border-border/60 text-xs space-y-1">
-                <span className="text-muted-foreground block text-[11px]">Đường link bạn đã nộp:</span>
+                <span className="text-muted-foreground block text-[11px]">{t('sfViewsExt.mission_submittedLinkLabel')}</span>
                 <a
                   href={submission?.proof_link}
                   target="_blank"
@@ -411,7 +412,7 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
                 </a>
                 {submission?.proof_note && (
                   <p className="text-slate-400 text-[11px] pt-1">
-                    Ghi chú: <span className="text-foreground">{submission.proof_note}</span>
+                    {t('sfViewsExt.mission_noteLabel')} <span className="text-foreground">{submission.proof_note}</span>
                   </p>
                 )}
               </div>
@@ -421,18 +422,18 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
             <div className="p-5 rounded-2xl bg-rose-500/10 border border-rose-500/30 space-y-3">
               <div className="flex items-center gap-2 text-rose-400 font-bold text-sm sm:text-base">
                 <AlertTriangle className="w-5 h-5" />
-                <span>Hồ sơ bài nộp bị từ chối</span>
+                <span>{t('sfViewsExt.mission_rejectedTitle')}</span>
               </div>
               <div className="p-3 rounded-xl bg-card border border-rose-500/40 text-xs space-y-1">
-                <span className="text-rose-400 font-bold text-[11px] block">Lý do từ chối:</span>
+                <span className="text-rose-400 font-bold text-[11px] block">{t('sfViewsExt.mission_rejectReasonLabel')}</span>
                 <p className="text-foreground leading-relaxed">
-                  {submission?.rejection_reason || 'Link bài đăng không đạt yêu cầu theo quy định của nhiệm vụ.'}
+                  {submission?.rejection_reason || t('sfViewsExt.mission_rejectReasonDefault')}
                 </p>
               </div>
 
               <div className="flex items-center justify-between text-xs pt-1">
                 <span className="text-muted-foreground">
-                  Số lần nộp lại còn lại: <strong className="text-foreground">{resubmissionsLeft}</strong>
+                  {t('sfViewsExt.mission_resubmissionsLeftLabel')} <strong className="text-foreground">{resubmissionsLeft}</strong>
                 </span>
 
                 {resubmissionsLeft > 0 ? (
@@ -446,10 +447,10 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
                     className="cg-btn cg-btn--small bg-primary hover:bg-primary-hover text-white flex items-center gap-1"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Nộp lại bằng chứng</span>
+                    <span>{t('sfViewsExt.mission_resubmitBtn')}</span>
                   </button>
                 ) : (
-                  <span className="text-rose-400 font-semibold text-[11px]">Đã hết lượt nộp lại</span>
+                  <span className="text-rose-400 font-semibold text-[11px]">{t('sfViewsExt.mission_noResubmissionsLeft')}</span>
                 )}
               </div>
             </div>
@@ -459,7 +460,7 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
               <div className="flex items-center justify-between">
                 <h4 className="text-xs sm:text-sm font-bold text-foreground flex items-center gap-1.5">
                   <Send className="w-4 h-4 text-primary" />
-                  {isResubmittingForm ? 'Nộp Lại Bằng Chứng Bài Đăng' : 'Nộp Bằng Chứng Nhận Thưởng'}
+                  {isResubmittingForm ? t('sfViewsExt.mission_formTitleResubmit') : t('sfViewsExt.mission_formTitleNew')}
                 </h4>
                 {isResubmittingForm && (
                   <button
@@ -467,7 +468,7 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
                     onClick={() => setIsResubmittingForm(false)}
                     className="text-xs text-muted-foreground hover:text-foreground underline"
                   >
-                    Hủy nộp lại
+                    {t('sfViewsExt.mission_cancelResubmit')}
                   </button>
                 )}
               </div>
@@ -488,7 +489,7 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                  Đường link bài đăng công khai <span className="text-rose-400">*</span>
+                  {t('sfViewsExt.mission_proofLinkLabel')} <span className="text-rose-400">*</span>
                 </label>
                 <input
                   type="url"
@@ -502,24 +503,24 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
                 <div className="mt-2 p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-[11px] text-blue-200 leading-relaxed space-y-1">
                   <div className="font-bold flex items-center gap-1.5 text-blue-300">
                     <HelpCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span>Lưu ý về chế độ Đăng bài:</span>
+                    <span>{t('sfViewsExt.mission_postingNoteTitle')}</span>
                   </div>
                   <p>
-                    • <strong>Đăng ẩn danh:</strong> Hoàn toàn được chấp nhận nếu đăng dưới dạng Người tham gia ẩn danh (Anonymous Member) trong nhóm Facebook.
+                    {t('sfViewsExt.mission_postingNoteAnon')}
                   </p>
                   <p>
-                    • <strong>Yêu cầu bắt buộc:</strong> Nhóm hoặc bài viết phải ở chế độ <strong>Công khai (Public)</strong> để Quản trị viên / AI có thể mở link và kiểm duyệt nội dung.
+                    {t('sfViewsExt.mission_postingNotePublic')}
                   </p>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                  Ghi chú tùy chọn (Tên tài khoản Facebook / MXH dùng đăng bài)
+                  {t('sfViewsExt.mission_proofNoteLabel')}
                 </label>
                 <input
                   type="text"
-                  placeholder="Ví dụ: Nguyễn Văn A (FB)"
+                  placeholder={t('sfViewsExt.mission_proofNotePlaceholder')}
                   value={proofNote}
                   onChange={(e) => setProofNote(e.target.value)}
                   disabled={isSubmitting || isFormBlocked}
@@ -535,18 +536,18 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
                 {isSubmitting ? (
                   <>
                     <Clock className="w-4 h-4 animate-spin" />
-                    <span>Đang gửi hồ sơ...</span>
+                    <span>{t('sfViewsExt.mission_submittingBtn')}</span>
                   </>
                 ) : isUpcoming ? (
-                  <span>Nhiệm Vụ Chưa Mở (Sắp Diễn Ra)</span>
+                  <span>{t('sfViewsExt.mission_btnUpcoming')}</span>
                 ) : isExpired ? (
-                  <span>Nhiệm Vụ Đã Kết Thúc Nhận Bài</span>
+                  <span>{t('sfViewsExt.mission_btnExpired')}</span>
                 ) : isQuotaExhausted ? (
-                  <span>Nhiệm Vụ Đã Hết Lượt (Hết Quota)</span>
+                  <span>{t('sfViewsExt.mission_btnExhausted')}</span>
                 ) : (
                   <>
                     <Send className="w-4 h-4" />
-                    <span>{isResubmittingForm ? 'Gửi Lại Bằng Chứng' : 'Gửi Bằng Chứng Chờ Duyệt'}</span>
+                    <span>{isResubmittingForm ? t('sfViewsExt.mission_btnSubmitResubmit') : t('sfViewsExt.mission_btnSubmitNew')}</span>
                   </>
                 )}
               </button>

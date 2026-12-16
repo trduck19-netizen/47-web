@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { getActiveBrandIdentity } from '../utils/brandRuntime';
 import { useBrand } from '../context/BrandContext';
 import { useLanguage } from '../context/LanguageContext';
+import { pickCmsLocaleOverride } from '../i18n/storefrontMultilangText';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -53,7 +54,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
   initialTab = 'wheel',
 }) => {
   const { platformWalletEnabled } = useBrand();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [activeTab, setActiveTab] = useState<'wheel' | 'welcome' | 'referral' | 'checkin' | 'leaderboard'>(initialTab);
   const [config, setConfig] = useState(() => growthService.getConfig());
   const [growthData, setGrowthData] = useState(() =>
@@ -201,7 +202,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
 
     const result = growthService.spinWheel(currentUser.id, useCore);
     if (!result.success) {
-      onShowToast('Chưa thể quay', result.message, 'info');
+      onShowToast(t('sfViewsExt.growth_cannotSpinTitle'), result.message, 'info');
       return;
     }
 
@@ -232,7 +233,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
         colors: ['#F59E0B', '#10B981', '#3B82F6', '#EC4899', '#8B5CF6'],
       });
 
-      onShowToast('Chúc mừng trúng thưởng!', result.message, 'success');
+      onShowToast(t('sfViewsExt.growth_wonToastTitle'), result.message, 'success');
     }, 4500);
   };
 
@@ -246,9 +247,9 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
     if (res.success) {
       setGrowthData(growthService.getUserGrowthData(currentUser.id));
       confetti({ particleCount: 50, spread: 70, origin: { y: 0.6 } });
-      onShowToast('Nhận quà tân thủ thành công!', res.message, 'success');
+      onShowToast(t('sfViewsExt.growth_welcomeClaimedTitle'), res.message, 'success');
     } else {
-      onShowToast('Thông báo', res.message, 'info');
+      onShowToast(t('sfViewsExt.common_notice'), res.message, 'info');
     }
   };
 
@@ -262,9 +263,9 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
     if (res.success) {
       setGrowthData(growthService.getUserGrowthData(currentUser.id));
       confetti({ particleCount: 40, spread: 60, origin: { y: 0.6 } });
-      onShowToast('Điểm danh thành công!', res.message, 'success');
+      onShowToast(t('sfViewsExt.growth_checkinSuccessTitle'), res.message, 'success');
     } else {
-      onShowToast('Thông báo', res.message, 'info');
+      onShowToast(t('sfViewsExt.common_notice'), res.message, 'info');
     }
   };
 
@@ -278,9 +279,9 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
     if (res.success) {
       setGrowthData(growthService.getUserGrowthData(currentUser.id));
       confetti({ particleCount: 60, spread: 80, origin: { y: 0.6 } });
-      onShowToast('Mở khóa mốc thành công!', res.message, 'success');
+      onShowToast(t('sfViewsExt.growth_milestoneSuccessTitle'), res.message, 'success');
     } else {
-      onShowToast('Thông báo', res.message, 'info');
+      onShowToast(t('sfViewsExt.common_notice'), res.message, 'info');
     }
   };
 
@@ -300,30 +301,30 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
       setGrowthData(growthService.getUserGrowthData(currentUser.id));
       setInputReferralCode('');
       confetti({ particleCount: 50, spread: 70, origin: { y: 0.6 } });
-      onShowToast('Nhập mã giới thiệu thành công!', res.message, 'success');
+      onShowToast(t('sfViewsExt.growth_refApplySuccessTitle'), res.message, 'success');
     } else {
-      onShowToast('Thất bại', res.message, 'error');
+      onShowToast(t('sfViewsExt.common_failed'), res.message, 'error');
     }
   };
 
   const copyRefLink = () => {
     navigator.clipboard.writeText(referralLink);
     setIsCopiedRefLink(true);
-    onShowToast('Đã sao chép link giới thiệu!', referralLink, 'success');
+    onShowToast(t('sfViewsExt.growth_refLinkCopiedTitle'), referralLink, 'success');
     setTimeout(() => setIsCopiedRefLink(false), 2500);
   };
 
   const copyRefCode = () => {
     navigator.clipboard.writeText(referralCode);
     setIsCopiedRefCode(true);
-    onShowToast('Đã sao chép mã mời!', referralCode, 'success');
+    onShowToast(t('sfViewsExt.growth_refCodeCopiedTitle'), referralCode, 'success');
     setTimeout(() => setIsCopiedRefCode(false), 2500);
   };
 
   const shareSocial = (platform: 'fb' | 'tg' | 'zalo') => {
     const b = getActiveBrandIdentity();
     const text = encodeURIComponent(
-      `Vào săn Giftcode và quay vòng quay nhận quà miễn phí tại ${b.brandName}! Đăng ký qua link nhận ngay +10,000 ${b.coreUnitName}:`
+      t('sfViewsExt.growth_shareText', { brandName: b.brandName, coreUnit: b.coreUnitName })
     );
     const url = encodeURIComponent(referralLink);
 
@@ -357,15 +358,15 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="font-heading font-extrabold text-base sm:text-lg text-foreground truncate">
-                  Trung Tâm Quà Tặng & Lan Truyền
+                  {t('sfViewsExt.growth_modalTitle')}
                 </h2>
                 <span className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
                   <Flame className="w-3 h-3 text-amber-400" />
-                  Free 100%
+                  {t('sfViewsExt.growth_freeBadge')}
                 </span>
               </div>
               <p className="text-[11px] sm:text-xs text-muted-foreground truncate">
-                Quay vòng quay may mắn, mời bạn nhận hoa hồng & tích lũy Core miễn phí
+                {t('sfViewsExt.growth_modalSubtitle')}
               </p>
             </div>
           </div>
@@ -373,7 +374,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
           <button
             onClick={onClose}
             className="p-2 rounded-xl bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-all shrink-0 cursor-pointer"
-            aria-label="Đóng"
+            aria-label={t('sfViewsExt.common_close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -390,7 +391,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
             }`}
           >
             <Dices className="w-3.5 h-3.5" />
-            <span>Vòng Quay</span>
+            <span>{t('sfViewsExt.growth_tabWheel')}</span>
           </button>
 
           <button
@@ -402,7 +403,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
             }`}
           >
             <Gift className="w-3.5 h-3.5" />
-            <span>Quà Tân Thủ</span>
+            <span>{t('sfViewsExt.growth_tabWelcome')}</span>
           </button>
 
           <button
@@ -414,7 +415,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
             }`}
           >
             <Users className="w-3.5 h-3.5" />
-            <span>Mời Bạn & Hoa Hồng</span>
+            <span>{t('sfViewsExt.growth_tabReferral')}</span>
           </button>
 
           <button
@@ -426,7 +427,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
             }`}
           >
             <Calendar className="w-3.5 h-3.5" />
-            <span>Điểm Danh</span>
+            <span>{t('sfViewsExt.growth_tabCheckin')}</span>
           </button>
 
           <button
@@ -438,7 +439,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
             }`}
           >
             <Trophy className="w-3.5 h-3.5" />
-            <span>Đua Top</span>
+            <span>{t('sfViewsExt.growth_tabLeaderboard')}</span>
           </button>
         </div>
 
@@ -475,7 +476,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                   }`}
                 >
                   <Sparkles className="w-4 h-4 mb-0.5 text-amber-200 animate-spin" style={{ animationDuration: '6s' }} />
-                  <span>{isSpinning ? '...' : 'QUAY'}</span>
+                  <span>{isSpinning ? '...' : t('sfViewsExt.growth_spinBtn')}</span>
                 </button>
               </div>
 
@@ -483,7 +484,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
               <div className="flex flex-wrap items-center justify-center gap-2 mt-2 text-xs">
                 <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-bold">
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Lượt quay miễn phí còn: {growthData.freeSpinsAvailable}</span>
+                  <span>{t('sfViewsExt.growth_freeSpinsLeft', { count: growthData.freeSpinsAvailable })}</span>
                 </div>
 
                 {platformWalletEnabled && config.costPerSpinCore > 0 && (
@@ -492,10 +493,10 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                     disabled={isSpinning}
                     onClick={() => handleSpinClick(true)}
                     className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/25 font-bold transition-all cursor-pointer"
-                    title={`Dùng ${formatCore(config.costPerSpinCore)} để quay thêm`}
+                    title={t('sfViewsExt.growth_buySpinTitle', { cost: formatCore(config.costPerSpinCore, language) })}
                   >
                     <Coins className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Mua thêm lượt ({formatCore(config.costPerSpinCore)})</span>
+                    <span>{t('sfViewsExt.growth_buySpinBtn', { cost: formatCore(config.costPerSpinCore, language) })}</span>
                   </button>
                 )}
               </div>
@@ -505,25 +506,25 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
             <div className="p-3.5 rounded-2xl bg-muted/40 border border-border/60 space-y-2">
               <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                 <Zap className="w-3.5 h-3.5 text-amber-400" />
-                Nhiệm vụ nhận thêm lượt quay may mắn:
+                {t('sfViewsExt.growth_extraSpinsHeading')}
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                 <div
                   onClick={() => setActiveTab('referral')}
                   className="flex items-center justify-between p-2 rounded-xl bg-card border border-border/80 hover:border-primary/50 transition-all cursor-pointer group"
                 >
-                  <span className="text-muted-foreground group-hover:text-foreground">Mời 1 bạn bè mới</span>
+                  <span className="text-muted-foreground group-hover:text-foreground">{t('sfViewsExt.growth_missionInvite')}</span>
                   <span className="font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg">
-                    +{config.referrerBonusSpins} lượt
+                    {t('sfViewsExt.growth_bonusSpins', { count: config.referrerBonusSpins })}
                   </span>
                 </div>
                 <div
                   onClick={() => setActiveTab('checkin')}
                   className="flex items-center justify-between p-2 rounded-xl bg-card border border-border/80 hover:border-primary/50 transition-all cursor-pointer group"
                 >
-                  <span className="text-muted-foreground group-hover:text-foreground">Điểm danh ngày 3 & ngày 7</span>
+                  <span className="text-muted-foreground group-hover:text-foreground">{t('sfViewsExt.growth_missionCheckin')}</span>
                   <span className="font-bold text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-lg">
-                    +1 đến +2 lượt
+                    {t('sfViewsExt.growth_bonusSpinsRange')}
                   </span>
                 </div>
               </div>
@@ -532,7 +533,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
             {/* Recent Spin History */}
             {growthData.spinHistory.length > 0 && (
               <div className="space-y-1.5 text-xs">
-                <span className="text-muted-foreground font-semibold">Lịch sử trúng thưởng gần đây:</span>
+                <span className="text-muted-foreground font-semibold">{t('sfViewsExt.growth_recentHistoryLabel')}</span>
                 <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
                   {growthData.spinHistory.slice(0, 6).map((item) => (
                     <span
@@ -558,13 +559,13 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                 <div className="space-y-1 max-w-sm">
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
                     <Gift className="w-3.5 h-3.5" />
-                    <span>Gói Quà Chào Mừng Tân Thủ</span>
+                    <span>{t('sfViewsExt.growth_welcomeBadge')}</span>
                   </div>
                   <h3 className="text-lg font-heading font-extrabold text-foreground">
-                    Tặng Ngay {formatCore(config.welcomeBonusCore)} & {config.welcomeBonusSpins} Lượt Quay
+                    {t('sfViewsExt.growth_welcomeHeadline', { core: formatCore(config.welcomeBonusCore, language), spins: config.welcomeBonusSpins })}
                   </h3>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Dành tặng độc quyền cho tài khoản mới để trải nghiệm rút code, quay thưởng và mua sắm không giới hạn!
+                    {t('sfViewsExt.growth_welcomeDesc')}
                   </p>
                 </div>
 
@@ -572,7 +573,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                   {growthData.claimedWelcomeBonus ? (
                     <div className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold text-xs justify-center">
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>Đã Nhận Thành Công</span>
+                      <span>{t('sfViewsExt.growth_welcomeAlreadyClaimed')}</span>
                     </div>
                   ) : (
                     <button
@@ -581,7 +582,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                       className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-600 hover:to-rose-600 text-white font-extrabold text-xs shadow-glow-primary active:scale-95 transition-all cursor-pointer"
                     >
                       <Sparkles className="w-4 h-4" />
-                      <span>Nhận Gói Tân Thủ Ngay</span>
+                      <span>{t('sfViewsExt.growth_welcomeClaimBtn')}</span>
                     </button>
                   )}
                 </div>
@@ -596,13 +597,13 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                   <div className="space-y-1 max-w-sm">
                     <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
                       <Percent className="w-3.5 h-3.5" />
-                      <span>Ưu Đãi Nạp Đầu (First Deposit)</span>
+                      <span>{t('sfViewsExt.growth_firstDepositBadge')}</span>
                     </div>
                     <h3 className="text-lg font-heading font-extrabold text-foreground">
-                      Thưởng Thêm +{config.firstDepositBonusPercent}% Giá Trị Nạp
+                      {t('sfViewsExt.growth_firstDepositTitle', { percent: config.firstDepositBonusPercent })}
                     </h3>
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      Nạp tiền qua SePay / MBBank lần đầu tiên nhận thêm +{config.firstDepositBonusPercent}% vào số dư ví và mở khóa code VIP:
+                      {t('sfViewsExt.growth_firstDepositDesc', { percent: config.firstDepositBonusPercent })}
                       <span className="font-mono font-bold text-indigo-400 ml-1">
                         {config.firstDepositVipCode || 'WCG-VIP20'}
                       </span>
@@ -618,7 +619,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                     className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs shadow-md active:scale-95 transition-all cursor-pointer shrink-0"
                   >
                     <Coins className="w-4 h-4 text-amber-300" />
-                    <span>Nạp Core Ngay</span>
+                    <span>{t('sfViewsExt.growth_topupNowBtn')}</span>
                   </button>
                 </div>
               </div>
@@ -632,30 +633,30 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
             {/* Referral Stats Banner */}
             <div className="grid grid-cols-3 gap-2.5">
               <div className="p-3 rounded-2xl bg-muted/50 border border-border/80 text-center space-y-0.5">
-                <span className="text-[10px] text-muted-foreground">Bạn bè đã mời</span>
+                <span className="text-[10px] text-muted-foreground">{t('sfViewsExt.growth_statInvitedLabel')}</span>
                 <p className="text-lg font-extrabold font-mono text-emerald-400">{growthData.totalInvitedCount}</p>
-                <span className="text-[9px] text-slate-400">thành viên</span>
+                <span className="text-[9px] text-slate-400">{t('sfViewsExt.growth_statInvitedUnit')}</span>
               </div>
               <div className="p-3 rounded-2xl bg-muted/50 border border-border/80 text-center space-y-0.5">
-                <span className="text-[10px] text-muted-foreground">Hoa hồng tích lũy</span>
+                <span className="text-[10px] text-muted-foreground">{t('sfViewsExt.growth_statCommissionLabel')}</span>
                 <p className="text-lg font-extrabold font-mono text-amber-400">
-                  {formatCore(growthData.totalCommissionEarned)}
+                  {formatCore(growthData.totalCommissionEarned, language)}
                 </p>
-                <span className="text-[9px] text-slate-400">đã cộng vào ví</span>
+                <span className="text-[9px] text-slate-400">{t('sfViewsExt.growth_statCommissionSub')}</span>
               </div>
               <div className="p-3 rounded-2xl bg-muted/50 border border-border/80 text-center space-y-0.5">
-                <span className="text-[10px] text-muted-foreground">Hoa hồng nạp</span>
+                <span className="text-[10px] text-muted-foreground">{t('sfViewsExt.growth_statRateLabel')}</span>
                 <p className="text-lg font-extrabold font-mono text-indigo-400">
                   {config.referralCommissionPercent}%
                 </p>
-                <span className="text-[9px] text-slate-400">trọn đời vĩnh viễn</span>
+                <span className="text-[9px] text-slate-400">{t('sfViewsExt.growth_statRateSub')}</span>
               </div>
             </div>
 
             {/* Unique Link & Code Copy */}
             <div className="p-4 rounded-2xl bg-card border border-border/90 space-y-3">
               <div className="space-y-1">
-                <span className="font-bold text-foreground">Link giới thiệu cá nhân của bạn:</span>
+                <span className="font-bold text-foreground">{t('sfViewsExt.growth_refLinkLabel')}</span>
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
@@ -669,7 +670,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                     className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold flex items-center gap-1.5 shrink-0 transition-all cursor-pointer"
                   >
                     {isCopiedRefLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{isCopiedRefLink ? 'Đã chép' : 'Sao chép'}</span>
+                    <span>{isCopiedRefLink ? t('sfViewsExt.common_copied') : t('sfViewsExt.common_copy')}</span>
                   </button>
                 </div>
               </div>
@@ -677,7 +678,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
               {/* Mã mời & Chia sẻ mạng xã hội */}
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-border/40">
                 <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground">Mã mời của bạn:</span>
+                  <span className="text-muted-foreground">{t('sfViewsExt.growth_refCodeLabel')}</span>
                   <span className="font-mono font-extrabold text-sm text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/30">
                     {referralCode}
                   </span>
@@ -685,14 +686,14 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                     type="button"
                     onClick={copyRefCode}
                     className="p-1.5 rounded-lg bg-muted hover:bg-muted/80 text-muted-foreground hover:text-foreground cursor-pointer"
-                    title="Chép mã mời"
+                    title={t('sfViewsExt.growth_copyRefCodeTitle')}
                   >
                     {isCopiedRefCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                   </button>
                 </div>
 
                 <div className="flex items-center gap-2 w-full sm:w-auto">
-                  <span className="text-[11px] text-muted-foreground">Chia sẻ:</span>
+                  <span className="text-[11px] text-muted-foreground">{t('sfViewsExt.growth_shareLabel')}</span>
                   <button
                     type="button"
                     onClick={() => shareSocial('fb')}
@@ -715,7 +716,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
             <div className="space-y-2">
               <span className="font-bold text-foreground flex items-center gap-1.5">
                 <Award className="w-4 h-4 text-amber-400" />
-                Mở khóa quà tặng theo mốc mời bạn:
+                {t('sfViewsExt.growth_milestonesHeading')}
               </span>
 
               <div className="space-y-2">
@@ -738,7 +739,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-foreground text-xs">{ms.title}</span>
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-muted text-muted-foreground">
-                            {ms.requiredInvites} bạn
+                            {t('sfViewsExt.growth_friendsCount', { count: ms.requiredInvites })}
                           </span>
                         </div>
                         <p className="text-[11px] text-muted-foreground">{ms.description}</p>
@@ -748,7 +749,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                         {isClaimed ? (
                           <span className="text-[11px] font-bold text-emerald-400 flex items-center gap-1">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            Đã nhận
+                            {t('sfViewsExt.growth_claimedShort')}
                           </span>
                         ) : isUnlocked ? (
                           <button
@@ -756,12 +757,12 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                             onClick={() => handleClaimMilestone(ms.id)}
                             className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm cursor-pointer"
                           >
-                            Nhận Thưởng
+                            {t('sfViewsExt.growth_claimRewardBtn')}
                           </button>
                         ) : (
                           <span className="text-[11px] text-muted-foreground flex items-center gap-1">
                             <Lock className="w-3 h-3" />
-                            Còn thiếu {ms.requiredInvites - growthData.totalInvitedCount}
+                            {t('sfViewsExt.growth_needMore', { count: ms.requiredInvites - growthData.totalInvitedCount })}
                           </span>
                         )}
                       </div>
@@ -777,9 +778,9 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                 onSubmit={handleApplyReferralCode}
                 className="p-3.5 rounded-2xl bg-muted/40 border border-border/80 space-y-2"
               >
-                <span className="font-bold text-foreground">Bạn có mã giới thiệu từ bạn bè?</span>
+                <span className="font-bold text-foreground">{t('sfViewsExt.growth_haveRefCodeTitle')}</span>
                 <p className="text-[11px] text-muted-foreground">
-                  Nhập mã để nhận ngay quà chào mừng +{formatCore(config.refereeBonusCore)} vào số dư ví của bạn!
+                  {t('sfViewsExt.growth_haveRefCodeDesc', { core: formatCore(config.refereeBonusCore, language) })}
                 </p>
                 <div className="flex items-center gap-2">
                   <input
@@ -787,7 +788,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                     required
                     value={inputReferralCode}
                     onChange={(e) => setInputReferralCode(e.target.value)}
-                    placeholder="VD: WCG99, ANNGUYEN..."
+                    placeholder={t('sfViewsExt.growth_refCodePlaceholder')}
                     className="flex-1 px-3 py-2 rounded-xl bg-card border border-border text-xs text-foreground uppercase font-mono focus:border-primary focus:outline-none"
                   />
                   <button
@@ -795,7 +796,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                     disabled={isSubmittingCode}
                     className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-xs transition-all cursor-pointer shrink-0"
                   >
-                    {isSubmittingCode ? 'Đang kiểm tra...' : 'Áp Dụng Mã'}
+                    {isSubmittingCode ? t('sfViewsExt.growth_checkingBtn') : t('sfViewsExt.growth_applyCodeBtn')}
                   </button>
                 </div>
               </form>
@@ -810,17 +811,17 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
               <div className="space-y-0.5">
                 <span className="font-bold text-foreground text-xs flex items-center gap-1.5">
                   <Flame className="w-4 h-4 text-rose-500 animate-bounce" />
-                  Chuỗi điểm danh liên tục:
+                  {t('sfViewsExt.growth_streakTitle')}
                 </span>
                 <p className="text-xs text-muted-foreground">
-                  Đăng nhập mỗi ngày để nhận quà lũy tiến, hoàn thành 7 ngày nhận rương độc đắc!
+                  {t('sfViewsExt.growth_streakDesc')}
                 </p>
               </div>
               <div className="text-right">
                 <span className="font-mono font-extrabold text-2xl text-indigo-400">
                   {growthData.checkInStreak}
                 </span>
-                <span className="text-[10px] text-slate-400 block">/ 7 ngày</span>
+                <span className="text-[10px] text-slate-400 block">{t('sfViewsExt.growth_outOf7Days')}</span>
               </div>
             </div>
 
@@ -843,18 +844,18 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                   >
                     {reward.highlight && (
                       <span className="absolute -top-2 right-2 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-500 text-slate-950 shadow">
-                        JACKPOT
+                        {t('sfViewsExt.growth_jackpotBadge')}
                       </span>
                     )}
 
                     <div className="space-y-1">
-                      <span className="text-[11px] font-bold block">Ngày {reward.day}</span>
+                      <span className="text-[11px] font-bold block">{t('sfViewsExt.growth_dayLabel', { day: reward.day })}</span>
                       <p className="font-mono font-extrabold text-xs text-amber-400">
-                        +{formatCore(reward.core)}
+                        +{formatCore(reward.core, language)}
                       </p>
                       {reward.spins > 0 && (
                         <span className="text-[10px] font-bold text-rose-400 block">
-                          +{reward.spins} Lượt Quay
+                          {t('sfViewsExt.growth_rewardSpins', { spins: reward.spins })}
                         </span>
                       )}
                     </div>
@@ -862,12 +863,12 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                     <div className="mt-2 pt-1 border-t border-border/40">
                       {isPassed ? (
                         <span className="text-[10px] font-bold text-emerald-400 flex items-center justify-center gap-1">
-                          <Check className="w-3 h-3" /> Đã nhận
+                          <Check className="w-3 h-3" /> {t('sfViewsExt.growth_claimedShort')}
                         </span>
                       ) : isCurrent ? (
-                        <span className="text-[10px] font-bold text-indigo-400">Hôm nay</span>
+                        <span className="text-[10px] font-bold text-indigo-400">{t('sfViewsExt.growth_todayLabel')}</span>
                       ) : (
-                        <span className="text-[10px] text-muted-foreground">Chưa mở</span>
+                        <span className="text-[10px] text-muted-foreground">{t('sfViewsExt.growth_lockedLabel')}</span>
                       )}
                     </div>
                   </div>
@@ -883,7 +884,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                 className="w-full py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-extrabold text-sm shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer"
               >
                 <Calendar className="w-4 h-4" />
-                <span>Điểm Danh Ngay Hôm Nay</span>
+                <span>{t('sfViewsExt.growth_checkinBtn')}</span>
               </button>
             </div>
           </div>
@@ -895,10 +896,10 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
             <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-purple-500/15 to-rose-500/15 border border-amber-500/30 text-center space-y-1">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">
                 <Trophy className="w-3.5 h-3.5" />
-                <span>{config.leaderboardTitle || 'Đua Top Mời Bạn Nhận Quà Khủng'}</span>
+                <span>{pickCmsLocaleOverride(language, config.leaderboardTitle) || t('sfViewsExt.growth_leaderboardDefaultTitle')}</span>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                {config.leaderboardSubtitle || 'Top 3 thành viên mời nhiều bạn nhất tháng nhận phần thưởng hàng trăm ngàn Core!'}
+                {pickCmsLocaleOverride(language, config.leaderboardSubtitle) || t('sfViewsExt.growth_leaderboardDefaultSubtitle')}
               </p>
             </div>
 
@@ -923,7 +924,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                     <p className="text-[10px] text-muted-foreground">{pz.prize}</p>
                   </div>
                   <span className="font-mono font-extrabold text-xs text-amber-400 mt-2 block">
-                    +{formatCore(pz.coreReward)}
+                    +{formatCore(pz.coreReward, language)}
                   </span>
                 </div>
               ))}
@@ -931,7 +932,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
 
             {/* Leaderboard Table */}
             <div className="space-y-1.5">
-              <span className="font-bold text-foreground">Top Đại Sứ Lan Truyền:</span>
+              <span className="font-bold text-foreground">{t('sfViewsExt.growth_topAmbassadorsTitle')}</span>
               <div className="space-y-1 max-h-48 overflow-y-auto">
                 {growthService.getLeaderboard(currentUser?.id).map((entry) => (
                   <div
@@ -958,10 +959,10 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
 
                     <div className="text-right shrink-0">
                       <span className="font-mono font-bold text-emerald-400 block">
-                        {entry.invitedCount} bạn
+                        {t('sfViewsExt.growth_friendsCount', { count: entry.invitedCount })}
                       </span>
                       <span className="text-[10px] text-muted-foreground font-mono">
-                        +{formatCore(entry.commissionEarned)}
+                        +{formatCore(entry.commissionEarned, language)}
                       </span>
                     </div>
                   </div>
@@ -988,14 +989,14 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
 
             <div className="space-y-1">
               <h3 className="font-heading font-extrabold text-xl text-foreground">
-                Chúc Mừng Bạn Trúng Thưởng!
+                {t('sfViewsExt.growth_victoryTitle')}
               </h3>
-              <p className="text-xs text-muted-foreground">Vòng quay may mắn vừa mang lại cho bạn phần thưởng:</p>
+              <p className="text-xs text-muted-foreground">{t('sfViewsExt.growth_victorySubtitle')}</p>
             </div>
 
             <div className="p-4 rounded-2xl bg-amber-500/15 border border-amber-500/40 space-y-1">
               <p className="font-display font-extrabold text-lg text-amber-300">{wonSlice.label}</p>
-              <p className="text-xs text-muted-foreground">{wonSlice.sublabel || 'Đã cộng vào tài khoản'}</p>
+              <p className="text-xs text-muted-foreground">{wonSlice.sublabel || t('sfViewsExt.growth_creditedFallback')}</p>
             </div>
 
             <button
@@ -1003,7 +1004,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
               onClick={() => setIsVictoryModalOpen(false)}
               className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 text-white font-extrabold text-sm shadow-md cursor-pointer hover:opacity-90 active:scale-95 transition-all"
             >
-              Tuyệt Vời! Tiếp Tục
+              {t('sfViewsExt.growth_victoryContinueBtn')}
             </button>
           </div>
         </div>

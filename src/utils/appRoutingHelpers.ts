@@ -1,5 +1,6 @@
 import { DEFAULT_LANGUAGE } from '../i18n/config';
-import { detectExplicitLanguageFromUrl } from '../context/LanguageContext';
+import { detectExplicitLanguageFromUrl, translateForLanguage } from '../context/LanguageContext';
+import { pickCmsLocaleOverride } from '../i18n/storefrontMultilangText';
 import type { MallSubView } from '../components/mall/UniversalMallView';
 import type { GameItem, GiveawayCampaign, StoreProduct, UtilityProduct } from '../types/game';
 import { groupStoreProductsByGame } from './productPackageUtils';
@@ -223,7 +224,7 @@ export function buildGiveawaySharePayload(
   }
   return {
     title: campaign.title,
-    subtitle: language === 'en' ? `Giveaway event ${campaign.game_name}` : `Sự kiện săn mã ${campaign.game_name}`,
+    subtitle: translateForLanguage(language, 'sfCoreExt.shareGiveawaySubtitle', { game: campaign.game_name }),
     shareUrl: `${origin}/giveaways/${campaign.id}`,
     itemType: 'giveaway',
     imageUrl: resolveAbsoluteShareIcon(rawIcon, origin),
@@ -247,7 +248,9 @@ export function buildProductSharePayload(
     );
     rawIcon = sanitizeImageUrl(g?.icon_url) || safeGameIconUrl(product.game_slug, '/og-image.jpg');
   }
-  const discountLabel = language === 'en' ? `${product.discount_percent}% Off` : `Giảm ${product.discount_percent}%`;
+  const discountLabel = translateForLanguage(language, 'sfCoreExt.shareDiscountOff', {
+    percent: product.discount_percent,
+  });
   return {
     title: product.title,
     subtitle: `${product.game_name} • ${discountLabel}`,
@@ -263,7 +266,9 @@ export function buildUtilitySharePayload(utility: UtilityProduct, language?: str
   const legacyUtility = utility as UtilityProduct & { image_url?: string; icon?: string };
   const rawIcon =
     legacyUtility.image_url || legacyUtility.icon || utility.cover_image_url || utility.icon_url || '/og-image.jpg';
-  const discountLabel = language === 'en' ? `${utility.discount_percent}% Off` : `Giảm ${utility.discount_percent}%`;
+  const discountLabel = translateForLanguage(language, 'sfCoreExt.shareDiscountOff', {
+    percent: utility.discount_percent,
+  });
   return {
     title: utility.title,
     subtitle: `${utility.category_label || utility.category} • ${discountLabel}`,
@@ -286,7 +291,7 @@ export function resolvePathForMallSubView(
     case 'store':
       return withLangPrefix('/store', language);
     case 'seller':
-      return withLangPrefix('/seller', language === 'vi' ? 'vi' : 'en');
+      return withLangPrefix('/seller', language);
     case 'store-detail':
       return withLangPrefix(`/gian-hang/${storeSlugOverride || currentStoreSlug}`, language);
     case 'messages':
@@ -328,7 +333,7 @@ export function resolvePathForMallSubView(
     case 'policy-restrictions':
       return withLangPrefix('/dieu-kien-han-che-cung-cap', language);
     case 'sponsored-ads':
-      return language === 'vi' ? withLangPrefix('/quang-cao', 'vi') : withLangPrefix('/ads', language);
+      return withLangPrefix(pickCmsLocaleOverride(language, '/quang-cao', '/ads') || '/ads', language);
     case 'news':
     case 'giveaways':
     case 'utilities':
@@ -539,7 +544,7 @@ export function syncDocumentTitleAndUrl(params: {
     }
   } else if (mallSubView === 'seller') {
     document.title = t('mall.pageTitles.seller');
-    const expectedSellerPath = withLangPrefix('/ban-hang', language === 'vi' ? 'vi' : 'en');
+    const expectedSellerPath = withLangPrefix('/ban-hang', language);
     if (window.location.pathname !== expectedSellerPath || window.location.hash) {
       window.history.replaceState(null, '', expectedSellerPath);
     }

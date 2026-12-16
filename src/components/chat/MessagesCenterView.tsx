@@ -10,6 +10,7 @@ import {
   Store,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { sanitizeImageUrl } from '../../utils/safeImageUrl';
 import {
   ChatConversationItem,
@@ -428,7 +429,7 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
                         </span>
                         <span className="text-[10px] text-slate-400 dark:text-slate-400 shrink-0">
                           {conv.last_message_at
-                            ? new Date(conv.last_message_at).toLocaleDateString(language === 'en' ? 'en-US' : 'vi-VN', {
+                            ? new Date(conv.last_message_at).toLocaleDateString(getStorefrontLocaleTag(language), {
                                 month: '2-digit',
                                 day: '2-digit',
                               })

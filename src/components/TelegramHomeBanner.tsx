@@ -3,6 +3,7 @@ import { Send, Users, Bell, ExternalLink, ArrowRight } from 'lucide-react';
 import { telegramService, TelegramPublicConfig } from '../services/telegramService';
 import { authService } from '../services/authService';
 import { useBrand } from '../context/BrandContext';
+import { useLanguage } from '../context/LanguageContext';
 
 interface TelegramHomeBannerProps {
   onOpenAuth?: () => void;
@@ -13,6 +14,7 @@ export const TelegramHomeBanner: React.FC<TelegramHomeBannerProps> = ({
   onOpenAuth,
   onOpenProfile,
 }) => {
+  const { t } = useLanguage();
   const [config, setConfig] = useState<TelegramPublicConfig>({
     enabled: false,
     bot_username: null,
@@ -66,14 +68,14 @@ export const TelegramHomeBanner: React.FC<TelegramHomeBannerProps> = ({
           <div>
             <div className="flex items-center justify-center sm:justify-start gap-2">
               <h4 className="text-sm sm:text-base font-black text-white tracking-tight">
-                Nhóm Telegram {brand.brandName}
+                {t('sfModulesExt.tgb_title', { brand: brand.brandName })}
               </h4>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30">
-                Official
+                {t('sfModulesExt.tgb_officialBadge')}
               </span>
             </div>
             <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">
-              Nhận mã mới, sự kiện hot và nhắc hết hạn quà tặng tự động cùng cộng đồng game thủ.
+              {t('sfModulesExt.tgb_desc')}
             </p>
           </div>
         </div>
@@ -87,7 +89,7 @@ export const TelegramHomeBanner: React.FC<TelegramHomeBannerProps> = ({
               className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition-all shadow-sm hover:scale-[1.02] active:scale-[0.98]"
             >
               <Users className="w-3.5 h-3.5" />
-              <span>Tham Gia Nhóm</span>
+              <span>{t('sfModulesExt.tgb_joinGroup')}</span>
               <ExternalLink className="w-3 h-3" />
             </a>
           )}
@@ -97,7 +99,7 @@ export const TelegramHomeBanner: React.FC<TelegramHomeBannerProps> = ({
             className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-sky-300 border border-sky-500/30 font-bold text-xs transition-all hover:scale-[1.02] active:scale-[0.98]"
           >
             <Bell className="w-3.5 h-3.5" />
-            <span>Liên Kết Bot</span>
+            <span>{t('sfModulesExt.tgb_linkBot')}</span>
           </button>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { Smartphone, QrCode, Info, ExternalLink, Download, Monitor } from 'lucide-react';
 import type { GameItem } from '../../types/game';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface GameDownloadSectionProps {
   game: GameItem;
@@ -160,6 +161,7 @@ export const AppleSvg: React.FC<{ className?: string }> = ({ className = 'w-5 h-
 );
 
 export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, className = '' }) => {
+  const { t } = useLanguage();
   const [platform, setPlatform] = useState<Platform>('desktop');
   const [isMounted, setIsMounted] = useState(false);
   const [selectedQrTab, setSelectedQrTab] = useState<'google_play' | 'app_store'>('google_play');
@@ -274,9 +276,9 @@ export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, 
           </div>
           <div>
             <h3 className="font-heading font-extrabold text-xs sm:text-sm text-foreground flex items-center gap-1.5">
-              <span>Tải Game Chính Thức</span>
+              <span>{t('sfModulesExt.gdl_title')}</span>
               <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                Official Store
+                {t('sfModulesExt.gdl_officialBadge')}
               </span>
             </h3>
           </div>
@@ -287,7 +289,7 @@ export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, 
           <div className="hidden xs:flex items-center gap-1 text-[10px] text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded-lg border border-slate-700/50">
             <Smartphone className="w-3 h-3 text-slate-400" />
             <span>
-              {isAndroid ? 'Android' : isIos ? 'iOS' : 'Desktop'}
+              {isAndroid ? 'Android' : isIos ? 'iOS' : t('sfModulesExt.gdl_desktop')}
             </span>
           </div>
         )}
@@ -306,7 +308,7 @@ export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, 
             className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-heading font-black text-sm shadow-md shadow-emerald-500/20 active:scale-[0.98] transition-all cursor-pointer"
           >
             <GooglePlaySvg className="w-5 h-5 shrink-0" />
-            <span>Tải trên CH Play</span>
+            <span>{t('sfModulesExt.gdl_googlePlayBtn')}</span>
           </a>
 
           {hasIos && (
@@ -319,7 +321,7 @@ export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, 
                 className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 transition-colors cursor-pointer py-0.5"
               >
                 <AppleSvg className="w-3.5 h-3.5 text-slate-400" />
-                <span>Cũng có trên iOS (App Store) &rarr;</span>
+                <span>{t('sfModulesExt.gdl_alsoIos')}</span>
               </a>
             </div>
           )}
@@ -333,7 +335,7 @@ export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, 
                 className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 transition-colors cursor-pointer py-0.5"
               >
                 <Monitor className="w-3.5 h-3.5 text-sky-400" />
-                <span>Có bản PC / Windows &rarr;</span>
+                <span>{t('sfModulesExt.gdl_alsoPc')}</span>
               </a>
             </div>
           )}
@@ -353,7 +355,7 @@ export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, 
             className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl bg-slate-100 hover:bg-white text-slate-950 font-heading font-black text-sm shadow-md active:scale-[0.98] transition-all cursor-pointer"
           >
             <AppleSvg className="w-5 h-5 shrink-0 text-slate-950" />
-            <span>Tải trên App Store</span>
+            <span>{t('sfModulesExt.gdl_appStoreBtn')}</span>
           </a>
 
           {hasPlay && (
@@ -366,7 +368,7 @@ export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, 
                 className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 transition-colors cursor-pointer py-0.5"
               >
                 <GooglePlaySvg className="w-3.5 h-3.5 shrink-0" />
-                <span>Cũng có trên Android (CH Play) &rarr;</span>
+                <span>{t('sfModulesExt.gdl_alsoAndroid')}</span>
               </a>
             </div>
           )}
@@ -380,7 +382,7 @@ export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, 
                 className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 transition-colors cursor-pointer py-0.5"
               >
                 <Monitor className="w-3.5 h-3.5 text-sky-400" />
-                <span>Có bản PC / Windows &rarr;</span>
+                <span>{t('sfModulesExt.gdl_alsoPc')}</span>
               </a>
             </div>
           )}
@@ -398,7 +400,7 @@ export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, 
             className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl bg-slate-100 hover:bg-white text-slate-950 font-heading font-black text-sm shadow-md active:scale-[0.98] transition-all cursor-pointer"
           >
             <AppleSvg className="w-5 h-5 shrink-0 text-slate-950" />
-            <span>Tải trên App Store</span>
+            <span>{t('sfModulesExt.gdl_appStoreBtn')}</span>
           </a>
         </div>
       )}
@@ -414,7 +416,7 @@ export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, 
             className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-heading font-black text-sm shadow-md shadow-emerald-500/20 active:scale-[0.98] transition-all cursor-pointer"
           >
             <GooglePlaySvg className="w-5 h-5 shrink-0" />
-            <span>Tải trên CH Play</span>
+            <span>{t('sfModulesExt.gdl_googlePlayBtn')}</span>
           </a>
         </div>
       )}
@@ -429,7 +431,7 @@ export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, 
             className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-heading font-black text-sm shadow-md active:scale-[0.98] transition-all cursor-pointer"
           >
             <Monitor className="w-5 h-5 shrink-0 text-white" />
-            <span>Tải bản PC (Windows)</span>
+            <span>{t('sfModulesExt.gdl_pcBtn')}</span>
             <ExternalLink className="w-4 h-4 text-sky-200 ml-auto" />
           </a>
         </div>
@@ -451,10 +453,10 @@ export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, 
                 className={`flex items-center justify-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-slate-800/90 hover:bg-emerald-950/40 text-white hover:text-emerald-300 border border-emerald-500/40 hover:border-emerald-500 transition-all font-heading font-bold text-xs sm:text-sm active:scale-95 group ${
                   !hasIos && !hasPc ? 'sm:col-span-2' : ''
                 }`}
-                title="Mở Google Play Store trong tab mới"
+                title={t('sfModulesExt.gdl_openPlayTitle')}
               >
                 <GooglePlaySvg className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 group-hover:scale-110 transition-transform" />
-                <span>Tải trên CH Play</span>
+                <span>{t('sfModulesExt.gdl_googlePlayBtn')}</span>
                 <ExternalLink className="w-3 h-3 text-slate-500 group-hover:text-emerald-400 ml-auto" />
               </a>
             )}
@@ -468,10 +470,10 @@ export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, 
                 className={`flex items-center justify-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700/60 text-white hover:text-cyan-300 border border-slate-700 hover:border-cyan-500/60 transition-all font-heading font-bold text-xs sm:text-sm active:scale-95 group ${
                   !hasPlay && !hasPc ? 'sm:col-span-2' : ''
                 }`}
-                title="Mở Apple App Store trong tab mới"
+                title={t('sfModulesExt.gdl_openAppStoreTitle')}
               >
                 <AppleSvg className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 group-hover:scale-110 transition-transform text-white" />
-                <span>Tải trên App Store</span>
+                <span>{t('sfModulesExt.gdl_appStoreBtn')}</span>
                 <ExternalLink className="w-3 h-3 text-slate-500 group-hover:text-cyan-400 ml-auto" />
               </a>
             )}
@@ -484,10 +486,10 @@ export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, 
                 className={`flex items-center justify-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-slate-800/90 hover:bg-sky-950/40 text-white hover:text-sky-300 border border-sky-500/40 hover:border-sky-500 transition-all font-heading font-bold text-xs sm:text-sm active:scale-95 group ${
                   !hasPlay && !hasIos ? 'sm:col-span-2' : ''
                 }`}
-                title="Mở website tải bản PC / Windows chính thức"
+                title={t('sfModulesExt.gdl_openPcTitle')}
               >
                 <Monitor className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-sky-400 group-hover:scale-110 transition-transform" />
-                <span>Bản PC (Windows)</span>
+                <span>{t('sfModulesExt.gdl_pcDesktopBtn')}</span>
                 <ExternalLink className="w-3 h-3 text-slate-500 group-hover:text-sky-400 ml-auto" />
               </a>
             )}
@@ -509,7 +511,7 @@ export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, 
                   }`}
                 >
                   <GooglePlaySvg className="w-3 h-3 shrink-0" />
-                  <span>CH Play (Android)</span>
+                  <span>{t('sfModulesExt.gdl_qrTabAndroid')}</span>
                 </button>
 
                 <button
@@ -522,7 +524,7 @@ export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, 
                   }`}
                 >
                   <AppleSvg className="w-3 h-3 shrink-0" />
-                  <span>App Store (iOS)</span>
+                  <span>{t('sfModulesExt.gdl_qrTabIos')}</span>
                 </button>
               </div>
             )}
@@ -532,12 +534,12 @@ export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, 
               {isQrLoading || !qrDataUrl ? (
                 <div className="w-[140px] h-[140px] flex flex-col items-center justify-center bg-slate-50 text-slate-400 rounded-lg">
                   <QrCode className="w-8 h-8 animate-pulse text-slate-400 mb-1" />
-                  <span className="text-[10px] font-semibold">Đang tạo mã QR...</span>
+                  <span className="text-[10px] font-semibold">{t('sfModulesExt.gdl_qrLoading')}</span>
                 </div>
               ) : (
                 <img
                   src={qrDataUrl}
-                  alt={`Mã QR tải game ${game.name}`}
+                  alt={t('sfModulesExt.gdl_qrAlt', { name: game.name })}
                   className="w-[140px] h-[140px] object-contain rounded-lg"
                   loading="lazy"
                 />
@@ -545,7 +547,7 @@ export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, 
             </div>
 
             <p className="text-[11px] text-slate-400 mt-2 text-center font-medium">
-              Quét bằng Camera điện thoại để mở thẳng trang tải game
+              {t('sfModulesExt.gdl_qrHint')}
             </p>
           </div>
           )}
@@ -553,12 +555,12 @@ export const GameDownloadSection: React.FC<GameDownloadSectionProps> = ({ game, 
       )}
 
       {/* ========================================================================= */}
-      {/* 4. MANDATORY REGION RESTRICTION NOTE (EXACT VERBATIM TEXT)                */}
+      {/* 4. MANDATORY REGION RESTRICTION NOTE                                      */}
       {/* ========================================================================= */}
       <div className="mt-2.5 pt-2 border-t border-slate-800/80 flex items-start gap-1.5 text-[11px] text-slate-400 leading-relaxed">
         <Info className="w-3.5 h-3.5 text-amber-400/90 shrink-0 mt-0.5" />
         <p className="flex-1">
-          Nếu CH Play/App Store báo &quot;không có ở quốc gia của bạn&quot;, đó là giới hạn vùng theo tài khoản của bạn — link tải vẫn đúng. Hãy thử tài khoản thuộc vùng game đã phát hành.
+          {t('sfModulesExt.gdl_regionNote')}
         </p>
       </div>
     </div>

@@ -21,7 +21,7 @@ export const CyberLoader: React.FC<CyberLoaderProps> = ({
   className = '',
 }) => {
   const { brand } = useBrand();
-  let activeLang = 'vi';
+  let activeLang = 'en';
   try {
     const langCtx = useLanguage();
     activeLang = normalizeStorefrontLang(langCtx.language);

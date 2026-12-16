@@ -25,6 +25,7 @@ import { notificationService } from '../../services/notificationService';
 import { dataService } from '../../services/dataService';
 import { getActiveBrandIdentity } from '../../utils/brandRuntime';
 import { useModalEscape } from '../../hooks/useModalEscape';
+import { useLanguage } from '../../context/LanguageContext';
 import type { UserProfile, GameItem, UpcomingGame } from '../../types/game';
 
 interface EmailSubscriptionModalProps {
@@ -71,6 +72,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
   onSelectGame,
   onShowToast,
 }) => {
+  const { t } = useLanguage();
   // Tab state: 'notifications' (Bảng 1 - Mặc định khi ấn vào) | 'subscription' (Bảng 2 - Bảng đăng ký hiện tại)
   const [activeTab, setActiveTab] = useState<'notifications' | 'subscription'>('notifications');
 
@@ -185,7 +187,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
         publisher: ug.publisher,
         category: ug.category,
         code: codeStr,
-        rewards: 'Quà tân thủ ngày mở server (Giờ G)',
+        rewards: t('sfViewsExt.emailSub_upcomingRewardsDefault'),
         status: 'upcoming',
         isUpcoming: true,
         releaseDate: ug.releaseDate,
@@ -234,9 +236,13 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
       await navigator.clipboard.writeText(code);
       setCopiedCode(code);
       setTimeout(() => setCopiedCode(null), 2000);
-      onShowToast('Đã sao chép mã code!', `Mã "${code}" của game ${gameName} đã được lưu vào bộ nhớ tạm.`, 'success');
+      onShowToast(
+        t('sfViewsExt.emailSub_toastCopiedTitle'),
+        t('sfViewsExt.emailSub_toastCopiedDesc', { code, gameName }),
+        'success'
+      );
     } catch {
-      onShowToast('Lỗi', 'Không thể sao chép mã code.', 'error');
+      onShowToast(t('sfViewsExt.common_error'), t('sfViewsExt.emailSub_toastCopyErr'), 'error');
     }
   };
 
@@ -244,21 +250,32 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
     const brandName = getActiveBrandIdentity().brandName;
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://universal-mall-shop.pages.dev';
     const gameUrl = `${origin}/game/${item.gameSlug}`;
-    const shareText = `🎁 Giftcode ${item.gameName} Mới Nhất!\n🔑 Mã Code: ${item.code}\n${
-      item.rewards ? `📦 Phần thưởng: ${item.rewards}\n` : ''
-    }🌐 Nguồn: ${brandName} - Tra cứu giftcode tự động 24/7\n👉 Nhận thêm mã tại: ${gameUrl}`;
+    const rewardLine = item.rewards
+      ? t('sfViewsExt.emailSub_shareRewardLine', { rewards: item.rewards })
+      : '';
+    const shareText = t('sfViewsExt.emailSub_shareBody', {
+      gameName: item.gameName,
+      code: item.code,
+      rewardLine,
+      brandName,
+      url: gameUrl,
+    });
 
     // 1. Nếu thiết bị hỗ trợ Web Share API (chia sẻ trực tiếp qua Zalo, Messenger, Facebook trên điện thoại)
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
         await navigator.share({
-          title: `Giftcode ${item.gameName} - ${brandName}`,
+          title: t('sfViewsExt.emailSub_shareTitle', { gameName: item.gameName, brandName }),
           text: shareText,
           url: gameUrl,
         });
         setSharedCodeId(item.id);
         setTimeout(() => setSharedCodeId(null), 2500);
-        onShowToast('Chia sẻ thành công!', `Đã chia sẻ mã ${item.code} kèm nguồn ${brandName}!`, 'success');
+        onShowToast(
+          t('sfViewsExt.emailSub_toastSharedTitle'),
+          t('sfViewsExt.emailSub_toastSharedDesc', { code: item.code, brandName }),
+          'success'
+        );
         return;
       } catch (err: any) {
         if (err.name === 'AbortError') return; // Người dùng ấn hủy hộp thoại chia sẻ
@@ -271,12 +288,12 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
       setSharedCodeId(item.id);
       setTimeout(() => setSharedCodeId(null), 2500);
       onShowToast(
-        'Đã sao chép nội dung chia sẻ!',
-        `Mã code "${item.code}" của game ${item.gameName} kèm nguồn ${brandName} đã sẵn sàng để dán vào Zalo, Facebook, Messenger!`,
+        t('sfViewsExt.emailSub_toastShareCopiedTitle'),
+        t('sfViewsExt.emailSub_toastShareCopiedDesc', { code: item.code, gameName: item.gameName, brandName }),
         'success'
       );
     } catch {
-      onShowToast('Lỗi', 'Không thể sao chép nội dung chia sẻ.', 'error');
+      onShowToast(t('sfViewsExt.common_error'), t('sfViewsExt.emailSub_toastShareCopyErr'), 'error');
     }
   };
 
@@ -304,7 +321,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
     const cleanEmail = email.trim().toLowerCase();
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!cleanEmail || !emailRegex.test(cleanEmail)) {
-      onShowToast('Email không hợp lệ', 'Vui lòng nhập địa chỉ email hợp lệ để nhận thông báo.', 'error');
+      onShowToast(t('sfViewsExt.emailSub_invalidEmailTitle'), t('sfViewsExt.emailSub_invalidEmailDesc'), 'error');
       return;
     }
 
@@ -321,29 +338,29 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
       });
 
       if (res.success) {
-        onShowToast('Thành công', res.message || 'Đã lưu cài đặt nhận thông báo email!', 'success');
+        onShowToast(t('sfViewsExt.common_success'), res.message || t('sfViewsExt.emailSub_saveSuccessDesc'), 'success');
         onClose();
       } else {
-        onShowToast('Không thành công', res.message || 'Lỗi lưu thông tin', 'error');
+        onShowToast(t('sfViewsExt.emailSub_saveFailTitle'), res.message || t('sfViewsExt.emailSub_saveFailDesc'), 'error');
       }
     } catch {
-      onShowToast('Lỗi', 'Không thể kết nối đến máy chủ, vui lòng thử lại sau.', 'error');
+      onShowToast(t('sfViewsExt.common_error'), t('sfViewsExt.emailSub_serverRetryErr'), 'error');
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleUnsubscribe = async () => {
-    if (!window.confirm(`Bạn có chắc chắn muốn hủy nhận toàn bộ thông báo email từ ${getActiveBrandIdentity().brandName}?`)) {
+    if (!window.confirm(t('sfViewsExt.emailSub_unsubConfirm', { brandName: getActiveBrandIdentity().brandName }))) {
       return;
     }
     setIsUnsubscribing(true);
     try {
       await notificationService.unsubscribeAll();
-      onShowToast('Đã hủy', 'Đã hủy đăng ký nhận thông báo email.', 'info');
+      onShowToast(t('sfViewsExt.emailSub_unsubTitle'), t('sfViewsExt.emailSub_unsubDesc'), 'info');
       onClose();
     } catch {
-      onShowToast('Lỗi', 'Có lỗi xảy ra, vui lòng thử lại.', 'error');
+      onShowToast(t('sfViewsExt.common_error'), t('sfViewsExt.emailSub_genericRetryErr'), 'error');
     } finally {
       setIsUnsubscribing(false);
     }
@@ -353,7 +370,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Trung Tâm Thông Báo Code & Nhận Tin"
+      aria-label={t('sfViewsExt.emailSub_modalTitle')}
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-start sm:items-start justify-center p-3 sm:p-4 pt-20 sm:pt-[180px] bg-black/80 backdrop-blur-md animate-fade-in"
     >
@@ -372,14 +389,14 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h3 className="font-heading font-black text-sm sm:text-base text-foreground tracking-tight truncate flex items-center gap-1.5">
-                  <span>Trung Tâm Thông Báo Code & Nhận Tin</span>
+                  <span>{t('sfViewsExt.emailSub_modalTitle')}</span>
                   <span className="hidden sm:inline-flex text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                    MIỄN PHÍ
+                    {t('sfViewsExt.common_free')}
                   </span>
                 </h3>
               </div>
               <p className="text-[11px] sm:text-xs text-muted-foreground truncate">
-                Cập nhật mã code mới từ game theo dõi & bảng cài đặt đăng ký nhận tin tức thì
+                {t('sfViewsExt.emailSub_modalSubtitle')}
               </p>
             </div>
           </div>
@@ -387,7 +404,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
           <button
             onClick={onClose}
             className="p-1.5 sm:p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-all cursor-pointer"
-            aria-label="Đóng"
+            aria-label={t('sfViewsExt.common_close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -408,11 +425,11 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
             }`}
           >
             <Bell className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${activeTab === 'notifications' ? 'text-white animate-bounce-subtle' : 'text-cyan-400'}`} />
-            <span>Bảng Thông Báo Giftcode Mới</span>
+            <span>{t('sfViewsExt.emailSub_tabNotifications')}</span>
             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
               activeTab === 'notifications' ? 'bg-white/20 text-white' : 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
             }`}>
-              {displayCodes.length} mã
+              {t('sfViewsExt.emailSub_codesCount', { count: displayCodes.length })}
             </span>
           </button>
 
@@ -427,12 +444,12 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
             }`}
           >
             <Mail className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${activeTab === 'subscription' ? 'text-white' : 'text-amber-400'}`} />
-            <span>Bảng Đăng Ký Nhận Email</span>
+            <span>{t('sfViewsExt.emailSub_tabSubscription')}</span>
             {hasExistingSub && (
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                 activeTab === 'subscription' ? 'bg-white/20 text-white' : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
               }`}>
-                Đang bật
+                {t('sfViewsExt.emailSub_statusActive')}
               </span>
             )}
           </button>
@@ -456,9 +473,9 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                   </span>
                   <div>
                     <h4 className="font-heading font-bold text-xs sm:text-sm text-foreground flex items-center gap-1.5">
-                      <span>Bảng Thông Báo Giftcode Mới</span>
+                      <span>{t('sfViewsExt.emailSub_tabNotifications')}</span>
                       <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                        {displayCodes.length} mã
+                        {t('sfViewsExt.emailSub_codesCount', { count: displayCodes.length })}
                       </span>
                     </h4>
                   </div>
@@ -468,12 +485,12 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                   {isDisplayingFollowed ? (
                     <span className="text-emerald-400 font-semibold flex items-center gap-1">
                       <Bookmark className="w-3 h-3 fill-emerald-400" />
-                      <span>Game Bạn Đang Theo Dõi</span>
+                      <span>{t('sfViewsExt.emailSub_filterFollowed')}</span>
                     </span>
                   ) : (
                     <span className="text-amber-400 font-semibold flex items-center gap-1">
                       <Flame className="w-3 h-3 text-amber-400" />
-                      <span>Code HOT Đang Phát</span>
+                      <span>{t('sfViewsExt.emailSub_filterHot')}</span>
                     </span>
                   )}
                 </div>
@@ -486,7 +503,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Tìm theo tên game, mã code, phần thưởng..."
+                  placeholder={t('sfViewsExt.emailSub_searchPlaceholder')}
                   className="w-full pl-8 pr-3 py-1.5 bg-slate-950/70 border border-border/80 rounded-xl text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:border-cyan-500 transition-all"
                 />
               </div>
@@ -495,7 +512,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                 <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-300/90 flex items-center gap-2">
                   <AlertCircle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                   <span>
-                    Bạn chưa ấn theo dõi game nào. Nhấn biểu tượng <strong>🔖 Lưu</strong> trên game để nhận thông báo code tự động!
+                    {t('sfViewsExt.emailSub_noFollowHint')}
                   </span>
                 </div>
               )}
@@ -506,8 +523,8 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
               {displayCodes.length === 0 ? (
                 <div className="p-8 text-center rounded-2xl bg-muted/20 border border-border/60 border-dashed space-y-2">
                   <Gift className="w-8 h-8 text-muted-foreground mx-auto" />
-                  <div className="text-xs font-bold text-foreground">Không tìm thấy mã giftcode nào phù hợp</div>
-                  <p className="text-[11px] text-muted-foreground">Thử tìm kiếm với từ khóa khác hoặc bấm Lưu game trên trang chủ.</p>
+                  <div className="text-xs font-bold text-foreground">{t('sfViewsExt.emailSub_emptyTitle')}</div>
+                  <p className="text-[11px] text-muted-foreground">{t('sfViewsExt.emailSub_emptyDesc')}</p>
                 </div>
               ) : (
                 displayCodes.map((item) => {
@@ -548,14 +565,14 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                               <span>{item.gameName}</span>
                               {item.isUpcoming && (
                                 <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">
-                                  Giờ G
+                                  {t('sfViewsExt.emailSub_launchDayBadge')}
                                 </span>
                               )}
                             </h5>
                             <div className="text-[10px] text-muted-foreground flex items-center gap-1.5 truncate mt-0.5">
-                              <span>{item.publisher || 'NPH'}</span>
+                              <span>{item.publisher || t('sfViewsExt.emailSub_publisherFallback')}</span>
                               <span>•</span>
-                              <span className="text-cyan-300/80">{item.category || 'Game Hot'}</span>
+                              <span className="text-cyan-300/80">{item.category || t('sfViewsExt.emailSub_categoryFallback')}</span>
                             </div>
                           </div>
                         </div>
@@ -569,7 +586,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                               ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
                               : 'bg-slate-900 border-border text-muted-foreground hover:text-amber-400'
                           }`}
-                          title={isFollowedGame ? 'Đang theo dõi game này' : 'Bấm để theo dõi game'}
+                          title={isFollowedGame ? t('sfViewsExt.emailSub_followingTitle') : t('sfViewsExt.emailSub_followTitle')}
                         >
                           <Bookmark className={`w-3.5 h-3.5 ${isFollowedGame ? 'fill-amber-400' : ''}`} />
                         </button>
@@ -579,7 +596,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                       <div className="p-2 sm:p-2.5 rounded-xl bg-slate-950/90 border border-cyan-500/25 flex items-center justify-between gap-2 shadow-inner">
                         <div className="min-w-0 flex items-center gap-2">
                           <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider shrink-0 hidden sm:inline">
-                            Code:
+                            {t('sfViewsExt.emailSub_codePrefix')}
                           </span>
                           <span className="font-mono font-extrabold text-sm sm:text-base text-emerald-400 tracking-wider truncate select-all">
                             {item.code}
@@ -592,17 +609,17 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                             type="button"
                             onClick={() => handleCopyCode(item.code, item.gameName)}
                             className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-1 transition-all cursor-pointer active:scale-95"
-                            title="Sao chép mã code"
+                            title={t('sfViewsExt.emailSub_copyCodeTitle')}
                           >
                             {copiedCode === item.code ? (
                               <>
                                 <Check className="w-3.5 h-3.5 text-emerald-400" />
-                                <span>Đã Chép</span>
+                                <span>{t('sfViewsExt.common_copied')}</span>
                               </>
                             ) : (
                               <>
                                 <Copy className="w-3.5 h-3.5" />
-                                <span>Sao Chép</span>
+                                <span>{t('sfViewsExt.common_copy')}</span>
                               </>
                             )}
                           </button>
@@ -612,17 +629,17 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                             type="button"
                             onClick={() => handleShareCode(item)}
                             className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-cyan-500/20 to-blue-500/20 hover:from-cyan-500/30 hover:to-blue-500/30 border border-cyan-500/40 text-cyan-300 text-xs font-bold flex items-center gap-1 transition-all cursor-pointer active:scale-95 shadow-sm"
-                            title={`Chia sẻ mã code kèm link nguồn ${getActiveBrandIdentity().brandName}`}
+                            title={t('sfViewsExt.emailSub_shareBtnTitle', { brandName: getActiveBrandIdentity().brandName })}
                           >
                             {sharedCodeId === item.id ? (
                               <>
                                 <Check className="w-3.5 h-3.5 text-cyan-400" />
-                                <span>Đã Share</span>
+                                <span>{t('sfViewsExt.emailSub_sharedShort')}</span>
                               </>
                             ) : (
                               <>
                                 <Share2 className="w-3.5 h-3.5 text-cyan-400" />
-                                <span>Chia Sẻ</span>
+                                <span>{t('sfViewsExt.common_share')}</span>
                               </>
                             )}
                           </button>
@@ -633,11 +650,11 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                       <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-0.5">
                         <div className="flex items-center gap-1 text-slate-300 truncate max-w-[280px] sm:max-w-md">
                           <Gift className="w-3 h-3 text-amber-400 shrink-0" />
-                          <span className="truncate">{item.rewards || 'Gói quà tân thủ, Kim Cương, EXP'}</span>
+                          <span className="truncate">{item.rewards || t('sfViewsExt.emailSub_defaultRewards')}</span>
                         </div>
 
                         <div className="text-[10px] text-cyan-400 font-mono font-medium shrink-0 flex items-center gap-0.5">
-                          <span>Nguồn: {getActiveBrandIdentity().brandName}</span>
+                          <span>{t('sfViewsExt.emailSub_sourceLabel', { brandName: getActiveBrandIdentity().brandName })}</span>
                         </div>
                       </div>
                     </div>
@@ -650,14 +667,14 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
             <div className="p-3 sm:p-3.5 border-t border-border/60 bg-slate-900/40 flex items-center justify-between gap-2 shrink-0">
               <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 truncate">
                 <Sparkles className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                <span className="truncate">Cập nhật mã quà tặng tự động 24/7 từ nhà phát hành</span>
+                <span className="truncate">{t('sfViewsExt.emailSub_footerNote')}</span>
               </p>
               <button
                 type="button"
                 onClick={onClose}
                 className="px-4 py-1.5 rounded-xl text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted transition-all cursor-pointer shrink-0"
               >
-                Đóng
+                {t('sfViewsExt.common_close')}
               </button>
             </div>
           </div>
@@ -676,9 +693,9 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                 </span>
                 <div>
                   <h4 className="font-heading font-bold text-xs sm:text-sm text-foreground">
-                    Bảng Đăng Ký Nhận Thông Báo Email
+                    {t('sfViewsExt.emailSub_subHeaderTitle')}
                   </h4>
-                  <p className="text-[11px] text-muted-foreground">Tự động gửi email khi có mã mới & sự kiện giờ G</p>
+                  <p className="text-[11px] text-muted-foreground">{t('sfViewsExt.emailSub_subHeaderDesc')}</p>
                 </div>
               </div>
             </div>
@@ -690,7 +707,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                 <div className="p-2.5 rounded-xl bg-secondary/10 border border-secondary/30 flex items-center gap-2.5">
                   <Gamepad2 className="w-4 h-4 text-secondary shrink-0" />
                   <div className="text-xs">
-                    <span className="text-muted-foreground">Đang chọn theo dõi: </span>
+                    <span className="text-muted-foreground">{t('sfViewsExt.emailSub_targetGamePrefix')} </span>
                     <strong className="text-secondary font-bold">{targetGameName || targetGameSlug}</strong>
                   </div>
                 </div>
@@ -699,7 +716,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
               {/* Email Input */}
               <div>
                 <label className="block text-xs font-bold text-foreground mb-1.5">
-                  Địa Chỉ Email Nhận Thông Báo <span className="text-rose-500">*</span>
+                  {t('sfViewsExt.emailSub_emailLabel')} <span className="text-rose-500">*</span>
                 </label>
                 <div className="relative">
                   <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -708,20 +725,20 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="vidu: hotro@gmail.com"
+                    placeholder={t('sfViewsExt.emailSub_emailPlaceholder')}
                     className="w-full pl-10 pr-4 py-2 bg-muted/50 border border-border rounded-xl text-xs sm:text-sm text-foreground focus:outline-none focus:border-secondary transition-all"
                   />
                 </div>
                 <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Cam kết bảo mật 100%, không spam, có link hủy đăng ký 1 chạm.</span>
+                  <span>{t('sfViewsExt.emailSub_privacyNote')}</span>
                 </p>
               </div>
 
               {/* Granular Checkboxes */}
               <div className="space-y-2.5 pt-1">
                 <label className="block text-xs font-bold text-foreground uppercase tracking-wider text-slate-300">
-                  Chọn Loại Thông Báo Bạn Muốn Nhận:
+                  {t('sfViewsExt.emailSub_chooseTypesLabel')}
                 </label>
 
                 {/* Option 1: Code mới theo game */}
@@ -744,10 +761,10 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm text-foreground">
                       <Gamepad2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                      <span>Mã Giftcode Mới Của Game Đang Theo Dõi</span>
+                      <span>{t('sfViewsExt.emailSub_optFollowedTitle')}</span>
                     </div>
                     <p className="text-[11px] text-muted-foreground mt-0.5">
-                      Tự động gửi email ngay khi hệ thống vừa thu thập mã giftcode mới của các tựa game bạn quan tâm.
+                      {t('sfViewsExt.emailSub_optFollowedDesc')}
                     </p>
                   </div>
                 </div>
@@ -756,11 +773,11 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                 {notifyFollowedCodes && (
                   <div className="pl-3 pr-1 py-1">
                     <div className="text-[11px] font-bold text-slate-400 mb-1.5">
-                      Các game đang theo dõi ({subscribedGames.length}):
+                      {t('sfViewsExt.emailSub_followedGamesCount', { count: subscribedGames.length })}
                     </div>
                     {subscribedGames.length === 0 ? (
                       <p className="text-[11px] text-amber-400/90 italic">
-                        Chưa chọn game nào. Bạn hãy bấm vào nút 🔖 Lưu hoặc quả chuông tại trang chi tiết để theo dõi.
+                        {t('sfViewsExt.emailSub_noSubscribedGames')}
                       </p>
                     ) : (
                       <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1">
@@ -780,7 +797,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                                   handleRemoveSubscribedGame(slug);
                                 }}
                                 className="text-secondary/70 hover:text-rose-400 transition-colors cursor-pointer"
-                                title="Bỏ theo dõi game này"
+                                title={t('sfViewsExt.emailSub_unfollowGameTitle')}
                               >
                                 <X className="w-3 h-3" />
                               </button>
@@ -812,10 +829,10 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm text-foreground">
                       <Gift className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                      <span>Sự Kiện Phát Code Miễn Phí (Giờ G)</span>
+                      <span>{t('sfViewsExt.emailSub_optGiveawaysTitle')}</span>
                     </div>
                     <p className="text-[11px] text-muted-foreground mt-0.5">
-                      Nhận email nhắc hẹn trước 1 tiếng và khi cổng phát mã VIP mở để không bỏ lỡ đợt quà tặng giới hạn.
+                      {t('sfViewsExt.emailSub_optGiveawaysDesc')}
                     </p>
                   </div>
                 </div>
@@ -840,10 +857,10 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm text-foreground">
                       <Flame className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                      <span>Khuyến Mãi & Flash Sale Giảm Giá Giờ Vàng</span>
+                      <span>{t('sfViewsExt.emailSub_optSalesTitle')}</span>
                     </div>
                     <p className="text-[11px] text-muted-foreground mt-0.5">
-                      Thông báo khi các gói nạp hoặc tiện ích được hạ giá sâu hoặc có mã voucher giảm giá toàn sàn.
+                      {t('sfViewsExt.emailSub_optSalesDesc')}
                     </p>
                   </div>
                 </div>
@@ -859,7 +876,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                     className="px-2.5 py-1.5 rounded-xl text-xs font-bold text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-all flex items-center gap-1 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>Hủy Đăng Ký</span>
+                    <span>{t('sfViewsExt.emailSub_unsubBtn')}</span>
                   </button>
                 ) : (
                   <div />
@@ -871,7 +888,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                     onClick={onClose}
                     className="px-3.5 py-2 rounded-xl text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted transition-all cursor-pointer"
                   >
-                    Đóng
+                    {t('sfViewsExt.common_close')}
                   </button>
                   <button
                     type="submit"
@@ -879,7 +896,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                     className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-secondary to-blue-600 hover:from-secondary/90 hover:to-blue-500 shadow-neon-teal transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-50"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>{isSaving ? 'Đang Lưu...' : 'Lưu Cài Đặt'}</span>
+                    <span>{isSaving ? t('sfViewsExt.emailSub_savingBtn') : t('sfViewsExt.emailSub_saveBtn')}</span>
                   </button>
                 </div>
               </div>

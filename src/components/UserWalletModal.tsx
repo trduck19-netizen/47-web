@@ -54,7 +54,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
   onShowToast,
   onOpenAuth,
 }) => {
-  const { t, language } = useLanguage();
+  const { t, language, formatCurrency } = useLanguage();
   const { platformWalletEnabled } = useBrand();
   const localeTag = getStorefrontLocaleTag(language);
   const [activeTab, setActiveTab] = useState<'TOPUP' | 'HISTORY'>('TOPUP');
@@ -541,7 +541,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                         <span className="break-words">{st(language, 'walletSampleAmounts')}</span>
                       </span>
                       <span className="text-[10px] text-muted-foreground shrink-0">
-                        {st(language, 'walletMinLabel')} <span className="font-mono font-bold text-emerald-400">{Number(MIN_TOPUP).toLocaleString(localeTag)} đ</span>
+                        {st(language, 'walletMinLabel')} <span className="font-mono font-bold text-emerald-400">{formatCurrency(Number(MIN_TOPUP))}</span>
                       </span>
                     </div>
 
@@ -655,7 +655,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                             <SlidersHorizontal className="w-3 h-3 text-amber-400/80" title={st(language, 'walletEnterAmountTitle')} />
                           </label>
                           <div className="flex items-center gap-1 min-w-0 flex-1 justify-end">
-                            <div className="relative flex items-center min-w-0 max-w-[140px] sm:max-w-[165px]">
+                            <div className="flex items-center gap-1 min-w-0 max-w-[160px] sm:max-w-[185px]">
                               <input
                                 id="topup-amount-input"
                                 type="text"
@@ -687,9 +687,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                                   setIsInputFocused(false);
                                 }}
                                 placeholder={st(language, 'walletEnterAmountPlaceholder')}
-                                className={`w-full text-right font-mono font-black text-sm bg-transparent border-0 focus:outline-none focus:ring-0 ${
-                                  customInput ? 'pr-8' : 'pr-4'
-                                } p-0 ${
+                                className={`w-full min-w-0 text-right font-mono font-black text-sm bg-transparent border-0 focus:outline-none focus:ring-0 p-0 ${
                                   isBelowMin ? 'text-rose-400' : 'text-emerald-400'
                                 }`}
                                 title={st(language, 'walletEnterAmountTitle')}
@@ -705,15 +703,15 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                                     const el = document.getElementById('topup-amount-input');
                                     el?.focus();
                                   }}
-                                  className="absolute right-4 p-0.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-700/60 transition-all cursor-pointer"
+                                  className="p-0.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-700/60 transition-all cursor-pointer shrink-0"
                                   title={st(language, 'walletClearAmountTitle')}
                                 >
                                   <X className="w-3 h-3" />
                                 </button>
                               )}
 
-                              <span className="absolute right-0 text-[11px] font-bold text-muted-foreground select-none pointer-events-none">
-                                đ
+                              <span className="text-[11px] font-bold text-muted-foreground select-none pointer-events-none shrink-0">
+                                {t('sfCoreExt.currencyShortUnit')}
                               </span>
                             </div>
                             <button

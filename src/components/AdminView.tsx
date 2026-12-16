@@ -12,7 +12,8 @@ import {
 } from 'lucide-react';
 import { dataService } from '../services/dataService';
 import type { GiveawayCampaign, StoreProduct } from '../types/game';
-import { formatCurrencyVND } from '../utils/textUtils';
+import { useLanguage } from '../context/LanguageContext';
+import { getActiveBrandIdentity } from '../utils/brandRuntime';
 
 interface AdminViewProps {
   onShowToast: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
@@ -22,16 +23,17 @@ interface AdminViewProps {
 export const AdminView: React.FC<AdminViewProps> = ({
   onShowToast,
 }) => {
+  const { t, formatCurrency, formatNumber } = useLanguage();
   const [activeTab, setActiveTab] = useState<'overview' | 'games' | 'giveaways' | 'store'>('overview');
   const [giveaways, setGiveaways] = useState<GiveawayCampaign[]>(() => dataService.getGiveaways());
   const [storeProducts, setStoreProducts] = useState<StoreProduct[]>(() => dataService.getStoreProducts());
 
   // New Giveaway Form State
   const [newGaTitle, setNewGaTitle] = useState('');
-  const [newGaGame, setNewGaGame] = useState('3Q Đào Đào Đào');
+  const [newGaGame, setNewGaGame] = useState(() => t('sfViewsExt.adminLegacy_defaultGaGame'));
   const [newGaSlug, setNewGaSlug] = useState('3q-dao-dao-dao');
   const [newGaTotal, setNewGaTotal] = useState(0);
-  const [newGaRewards, setNewGaRewards] = useState('10.000 KNB + Rương Trang Bị Cam');
+  const [newGaRewards, setNewGaRewards] = useState(() => t('sfViewsExt.adminLegacy_defaultGaRewards'));
 
   // New Store Product Form State
   const [newSpTitle, setNewSpTitle] = useState('');
@@ -40,7 +42,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [newSpPrice, setNewSpPrice] = useState(250000);
   const [newSpDiscount, setNewSpDiscount] = useState(20);
   const [newSpStock, setNewSpStock] = useState(50);
-  const [newSpDesc, setNewSpDesc] = useState('Gói quà tặng nạp thẻ ingame ưu đãi');
+  const [newSpDesc, setNewSpDesc] = useState(() => t('sfViewsExt.adminLegacy_defaultSpDesc'));
 
   const handleCreateGiveaway = (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,7 +53,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
       game_name: newGaGame,
       game_slug: newGaSlug,
       title: newGaTitle.trim(),
-      description: 'Chiến dịch phát code quà tặng độc quyền được tạo từ trang quản trị.',
+      description: t('sfViewsExt.adminLegacy_defaultGaDesc'),
       rewards: newGaRewards,
       total_codes: Number(newGaTotal),
       claimed_codes: 0,
@@ -66,7 +68,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
     localStorage.setItem('pine_admin_giveaways_v4', JSON.stringify(updated));
     localStorage.setItem('pine_giveaways', JSON.stringify(updated));
     dataService.pushToCloudflareKV('pine_admin_giveaways_v4', updated);
-    onShowToast('Thêm chiến dịch Giveaway thành công!', newCampaign.title, 'success');
+    onShowToast(t('sfViewsExt.adminLegacy_toastGaAdded'), newCampaign.title, 'success');
     setNewGaTitle('');
   };
 
@@ -76,7 +78,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
     localStorage.setItem('pine_admin_giveaways_v4', JSON.stringify(updated));
     localStorage.setItem('pine_giveaways', JSON.stringify(updated));
     dataService.pushToCloudflareKV('pine_admin_giveaways_v4', updated);
-    onShowToast('Đã xóa chiến dịch', `Đã xóa chiến dịch "${title}" thành công.`, 'info');
+    onShowToast(t('sfViewsExt.adminLegacy_toastGaDeletedTitle'), t('sfViewsExt.adminLegacy_toastGaDeletedDesc', { title }), 'info');
   };
 
   const handleCreateStoreProduct = (e: React.FormEvent) => {
@@ -106,7 +108,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
     localStorage.setItem('pine_admin_store_products_v4', JSON.stringify(updated));
     localStorage.setItem('pine_store_products', JSON.stringify(updated));
     dataService.pushToCloudflareKV('pine_admin_store_products_v4', updated);
-    onShowToast('Thêm sản phẩm thành công!', newProduct.title, 'success');
+    onShowToast(t('sfViewsExt.adminLegacy_toastSpAdded'), newProduct.title, 'success');
     setNewSpTitle('');
   };
 
@@ -121,14 +123,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <h1 className="font-display font-extrabold text-2xl text-foreground">
-                Bảng Điều Khiển Quản Trị
+                {t('sfViewsExt.adminLegacy_title')}
               </h1>
               <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-md bg-accent text-white">
-                ADMIN
+                {t('sfViewsExt.adminLegacy_badge')}
               </span>
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Quản lý toàn diện hệ thống Pine Universal Mall trên nền tảng Cloudflare Edge & KV
+              {t('sfViewsExt.adminLegacy_subtitle', { brandName: getActiveBrandIdentity().brandName })}
             </p>
           </div>
         </div>
@@ -136,9 +138,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
         {/* Navigation Tabs */}
         <div className="flex flex-wrap items-center gap-2 bg-muted/60 p-1.5 rounded-2xl border border-border">
           {[
-            { id: 'overview', label: 'Tổng quan', icon: <Activity className="w-3.5 h-3.5" /> },
-            { id: 'giveaways', label: 'Quản lý Giveaway', icon: <Gift className="w-3.5 h-3.5" /> },
-            { id: 'store', label: 'Quản lý Gói Code', icon: <ShoppingBag className="w-3.5 h-3.5" /> },
+            { id: 'overview', label: t('sfViewsExt.adminLegacy_tabOverview'), icon: <Activity className="w-3.5 h-3.5" /> },
+            { id: 'giveaways', label: t('sfViewsExt.adminLegacy_tabGiveaways'), icon: <Gift className="w-3.5 h-3.5" /> },
+            { id: 'store', label: t('sfViewsExt.adminLegacy_tabStore'), icon: <ShoppingBag className="w-3.5 h-3.5" /> },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -163,38 +165,38 @@ export const AdminView: React.FC<AdminViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="p-5 rounded-2xl bg-card border border-border space-y-2">
               <div className="flex items-center justify-between text-muted-foreground">
-                <span className="text-xs font-semibold">Tổng Số Tựa Game</span>
+                <span className="text-xs font-semibold">{t('sfViewsExt.adminLegacy_statGames')}</span>
                 <Gamepad2 className="w-4 h-4 text-primary" />
               </div>
-              <div className="font-display font-bold text-3xl text-foreground">343</div>
-              <span className="text-[11px] text-emerald-400 font-mono">100% CH Play Quốc Tế</span>
+              <div className="font-display font-bold text-3xl text-foreground">{formatNumber(343)}</div>
+              <span className="text-[11px] text-emerald-400 font-mono">{t('sfViewsExt.adminLegacy_statGamesSub')}</span>
             </div>
 
             <div className="p-5 rounded-2xl bg-card border border-border space-y-2">
               <div className="flex items-center justify-between text-muted-foreground">
-                <span className="text-xs font-semibold">Tổng Số Giftcode</span>
+                <span className="text-xs font-semibold">{t('sfViewsExt.adminLegacy_statCodes')}</span>
                 <Gift className="w-4 h-4 text-accent" />
               </div>
-              <div className="font-display font-bold text-3xl text-foreground">4,408</div>
-              <span className="text-[11px] text-primary-light font-mono">3,177 mã đang hoạt động</span>
+              <div className="font-display font-bold text-3xl text-foreground">{formatNumber(4408)}</div>
+              <span className="text-[11px] text-primary-light font-mono">{t('sfViewsExt.adminLegacy_statCodesSub', { count: formatNumber(3177) })}</span>
             </div>
 
             <div className="p-5 rounded-2xl bg-card border border-border space-y-2">
               <div className="flex items-center justify-between text-muted-foreground">
-                <span className="text-xs font-semibold">Chiến Dịch Giveaway</span>
+                <span className="text-xs font-semibold">{t('sfViewsExt.adminLegacy_statGiveaways')}</span>
                 <Sparkles className="w-4 h-4 text-amber-400" />
               </div>
               <div className="font-display font-bold text-3xl text-foreground">{giveaways.length}</div>
-              <span className="text-[11px] text-amber-400 font-mono">Đang phát tự động</span>
+              <span className="text-[11px] text-amber-400 font-mono">{t('sfViewsExt.adminLegacy_statGiveawaysSub')}</span>
             </div>
 
             <div className="p-5 rounded-2xl bg-card border border-border space-y-2">
               <div className="flex items-center justify-between text-muted-foreground">
-                <span className="text-xs font-semibold">Gói Code Bán</span>
+                <span className="text-xs font-semibold">{t('sfViewsExt.adminLegacy_statPackages')}</span>
                 <ShoppingBag className="w-4 h-4 text-secondary" />
               </div>
               <div className="font-display font-bold text-3xl text-foreground">{storeProducts.length}</div>
-              <span className="text-[11px] text-secondary font-mono">Chiết khấu từ 15-60%</span>
+              <span className="text-[11px] text-secondary font-mono">{t('sfViewsExt.adminLegacy_statPackagesSub')}</span>
             </div>
           </div>
 
@@ -202,24 +204,24 @@ export const AdminView: React.FC<AdminViewProps> = ({
           <div className="p-6 rounded-3xl bg-muted/40 border border-border space-y-4">
             <h3 className="font-heading font-bold text-base text-foreground flex items-center gap-2">
               <Server className="w-4 h-4 text-emerald-400" />
-              <span>Trạng Thái Hạ Tầng Cloudflare</span>
+              <span>{t('sfViewsExt.adminLegacy_infraTitle')}</span>
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-mono">
               <div className="p-4 rounded-xl bg-card border border-border space-y-1">
-                <span className="text-muted-foreground block">Cloudflare Pages:</span>
+                <span className="text-muted-foreground block">{t('sfViewsExt.adminLegacy_cfPagesLabel')}</span>
                 <strong className="text-emerald-400 block text-sm">web-code-game.pages.dev</strong>
-                <span className="text-[10px] text-muted-foreground">Edge CDN Cache: 0ms Active</span>
+                <span className="text-[10px] text-muted-foreground">{t('sfViewsExt.adminLegacy_cfPagesSub')}</span>
               </div>
 
               <div className="p-4 rounded-xl bg-card border border-border space-y-1">
-                <span className="text-muted-foreground block">KV Storage:</span>
+                <span className="text-muted-foreground block">{t('sfViewsExt.adminLegacy_cfKvLabel')}</span>
                 <strong className="text-primary-light block text-sm">web-code-game-kv</strong>
                 <span className="text-[10px] text-muted-foreground">ID: 09226ab144a34523bb2d43f182d576b8</span>
               </div>
 
               <div className="p-4 rounded-xl bg-card border border-border space-y-1">
-                <span className="text-muted-foreground block">Tài Khoản Liên Kết:</span>
+                <span className="text-muted-foreground block">{t('sfViewsExt.adminLegacy_cfAccountLabel')}</span>
                 <strong className="text-secondary block text-sm">Synqpe@gmail.com</strong>
                 <span className="text-[10px] text-muted-foreground">ID: 9e6387498b4b3426ea4bd7656ff5142d</span>
               </div>
@@ -235,24 +237,24 @@ export const AdminView: React.FC<AdminViewProps> = ({
           <div className="bg-card p-6 rounded-3xl border border-border space-y-4">
             <h3 className="font-heading font-bold text-base text-foreground flex items-center gap-2">
               <PlusCircle className="w-4 h-4 text-accent" />
-              <span>Thêm Chiến Dịch Giveaway Mới</span>
+              <span>{t('sfViewsExt.adminLegacy_addGaTitle')}</span>
             </h3>
 
             <form onSubmit={handleCreateGiveaway} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold text-muted-foreground mb-1">Tên Chiến Dịch *</label>
+                <label className="block font-semibold text-muted-foreground mb-1">{t('sfViewsExt.adminLegacy_gaNameLabel')}</label>
                 <input
                   type="text"
                   value={newGaTitle}
                   onChange={(e) => setNewGaTitle(e.target.value)}
-                  placeholder="Ví dụ: Phát 500 Giftcode Tân Thủ"
+                  placeholder={t('sfViewsExt.adminLegacy_gaNamePlaceholder')}
                   required
                   className="w-full px-3 py-2 rounded-xl bg-muted/50 border border-border text-foreground text-xs focus:ring-2 focus:ring-accent focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-muted-foreground mb-1">Tên Tựa Game *</label>
+                <label className="block font-semibold text-muted-foreground mb-1">{t('sfViewsExt.adminLegacy_gameNameLabel')}</label>
                 <input
                   type="text"
                   value={newGaGame}
@@ -263,7 +265,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
 
               <div>
-                <label className="block font-semibold text-muted-foreground mb-1">Game Slug (Icon)</label>
+                <label className="block font-semibold text-muted-foreground mb-1">{t('sfViewsExt.adminLegacy_gameSlugLabel')}</label>
                 <input
                   type="text"
                   value={newGaSlug}
@@ -274,7 +276,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
 
               <div>
-                <label className="block font-semibold text-muted-foreground mb-1">Số Lượng Mã *</label>
+                <label className="block font-semibold text-muted-foreground mb-1">{t('sfViewsExt.adminLegacy_codeCountLabel')}</label>
                 <input
                   type="number"
                   value={newGaTotal}
@@ -285,7 +287,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
 
               <div>
-                <label className="block font-semibold text-muted-foreground mb-1">Chi Tiết Phần Thưởng *</label>
+                <label className="block font-semibold text-muted-foreground mb-1">{t('sfViewsExt.adminLegacy_rewardsLabel')}</label>
                 <textarea
                   rows={2}
                   value={newGaRewards}
@@ -299,7 +301,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 type="submit"
                 className="w-full py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white font-bold text-xs shadow-sm cursor-pointer"
               >
-                Lưu Chiến Dịch
+                {t('sfViewsExt.adminLegacy_saveGaBtn')}
               </button>
             </form>
           </div>
@@ -307,7 +309,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
           {/* List of active giveaways */}
           <div className="lg:col-span-2 space-y-4">
             <h3 className="font-heading font-bold text-base text-foreground">
-              Danh Sách Chiến Dịch ({giveaways.length})
+              {t('sfViewsExt.adminLegacy_gaListTitle', { count: giveaways.length })}
             </h3>
 
             <div className="space-y-3">
@@ -322,18 +324,20 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     </div>
                     <div>
                       <h4 className="font-bold text-sm text-foreground truncate">{item.title}</h4>
-                      <p className="text-xs text-muted-foreground">{item.game_name} • {item.claimed_codes}/{item.total_codes} mã</p>
+                      <p className="text-xs text-muted-foreground">
+                        {t('sfViewsExt.adminLegacy_gaItemMeta', { gameName: item.game_name, claimed: item.claimed_codes, total: item.total_codes })}
+                      </p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="text-xs px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 font-semibold shrink-0">
-                      Đang chạy
+                      {t('sfViewsExt.adminLegacy_statusRunning')}
                     </span>
                     <button
                       onClick={() => handleDeleteGiveaway(item.id, item.title)}
                       className="p-1.5 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer"
-                      title="Xóa chiến dịch này"
+                      title={t('sfViewsExt.adminLegacy_deleteGaTitle')}
                       type="button"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -353,24 +357,24 @@ export const AdminView: React.FC<AdminViewProps> = ({
           <div className="bg-card p-6 rounded-3xl border border-border space-y-4">
             <h3 className="font-heading font-bold text-base text-foreground flex items-center gap-2">
               <PlusCircle className="w-4 h-4 text-secondary" />
-              <span>Thêm Gói Code Bán Mới</span>
+              <span>{t('sfViewsExt.adminLegacy_addSpTitle')}</span>
             </h3>
 
             <form onSubmit={handleCreateStoreProduct} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold text-muted-foreground mb-1">Tên Gói Code *</label>
+                <label className="block font-semibold text-muted-foreground mb-1">{t('sfViewsExt.adminLegacy_spNameLabel')}</label>
                 <input
                   type="text"
                   value={newSpTitle}
                   onChange={(e) => setNewSpTitle(e.target.value)}
-                  placeholder="Ví dụ: Gói Tân Thủ Siêu Cấp"
+                  placeholder={t('sfViewsExt.adminLegacy_spNamePlaceholder')}
                   required
                   className="w-full px-3 py-2 rounded-xl bg-muted/50 border border-border text-foreground text-xs focus:ring-2 focus:ring-secondary focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-muted-foreground mb-1">Tên Tựa Game *</label>
+                <label className="block font-semibold text-muted-foreground mb-1">{t('sfViewsExt.adminLegacy_gameNameLabel')}</label>
                 <input
                   type="text"
                   value={newSpGame}
@@ -382,7 +386,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block font-semibold text-muted-foreground mb-1">Giá Gốc (VND) *</label>
+                  <label className="block font-semibold text-muted-foreground mb-1">{t('sfViewsExt.adminLegacy_origPriceLabel')}</label>
                   <input
                     type="number"
                     value={newSpPrice}
@@ -392,7 +396,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-muted-foreground mb-1">Chiết Khấu (%) *</label>
+                  <label className="block font-semibold text-muted-foreground mb-1">{t('sfViewsExt.adminLegacy_discountLabel')}</label>
                   <input
                     type="number"
                     value={newSpDiscount}
@@ -404,7 +408,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
 
               <div>
-                <label className="block font-semibold text-muted-foreground mb-1">Số Lượng Kho *</label>
+                <label className="block font-semibold text-muted-foreground mb-1">{t('sfViewsExt.adminLegacy_stockLabel')}</label>
                 <input
                   type="number"
                   value={newSpStock}
@@ -415,7 +419,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
 
               <div>
-                <label className="block font-semibold text-muted-foreground mb-1">Mô Tả Gói *</label>
+                <label className="block font-semibold text-muted-foreground mb-1">{t('sfViewsExt.adminLegacy_descLabel')}</label>
                 <textarea
                   rows={2}
                   value={newSpDesc}
@@ -429,7 +433,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 type="submit"
                 className="w-full py-2.5 rounded-xl bg-secondary hover:bg-secondary/90 text-white font-bold text-xs shadow-sm cursor-pointer"
               >
-                Thêm Gói Vào Cửa Hàng
+                {t('sfViewsExt.adminLegacy_addSpBtn')}
               </button>
             </form>
           </div>
@@ -437,7 +441,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
           {/* List of Store products */}
           <div className="lg:col-span-2 space-y-4">
             <h3 className="font-heading font-bold text-base text-foreground">
-              Gói Code Đang Mở Bán ({storeProducts.length})
+              {t('sfViewsExt.adminLegacy_spListTitle', { count: storeProducts.length })}
             </h3>
 
             <div className="space-y-3">
@@ -452,13 +456,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     </div>
                     <div>
                       <h4 className="font-bold text-sm text-foreground truncate">{p.title}</h4>
-                      <p className="text-xs text-muted-foreground">{p.game_name} • Kho: {p.stock_quantity} mã</p>
+                      <p className="text-xs text-muted-foreground">
+                        {t('sfViewsExt.adminLegacy_spItemMeta', { gameName: p.game_name, stock: p.stock_quantity })}
+                      </p>
                     </div>
                   </div>
 
                   <div className="text-right shrink-0">
-                    <span className="font-display font-bold text-sm text-emerald-400 block">{formatCurrencyVND(p.current_price)}</span>
-                    <span className="text-[10px] text-muted-foreground line-through font-mono">{formatCurrencyVND(p.original_price)}</span>
+                    <span className="font-display font-bold text-sm text-emerald-400 block">{formatCurrency(p.current_price)}</span>
+                    <span className="text-[10px] text-muted-foreground line-through font-mono">{formatCurrency(p.original_price)}</span>
                   </div>
                 </div>
               ))}

@@ -18,6 +18,7 @@ import type { UserProfile } from '../types/game';
 import { missionService } from '../services/missionService';
 import { MissionDetailModal } from './MissionDetailModal';
 import { useBrand } from '../context/BrandContext';
+import { useLanguage } from '../context/LanguageContext';
 
 interface MissionsViewProps {
   currentUser: UserProfile | null;
@@ -33,6 +34,7 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
   initialMissionId,
 }) => {
   const { platformWalletEnabled } = useBrand();
+  const { t, formatCurrency, formatNumber } = useLanguage();
   const [missions, setMissions] = useState<Mission[]>(() => {
     if (typeof window === 'undefined') return [];
     try {
@@ -183,29 +185,29 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
         <div className="max-w-6xl mx-auto text-center space-y-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/20 border border-primary/30 text-primary-light text-xs font-bold tracking-wide uppercase">
             <Sparkles className="w-3.5 h-3.5" />
-            Hệ Thống Nhiệm Vụ & Nhận Quà Tự Động
+            {t('sfModulesExt.ms_heroBadge')}
           </div>
 
           <h1 className="text-2xl sm:text-4xl md:text-5xl font-display font-black tracking-tight text-foreground">
-            Làm Nhiệm Vụ — Nhận <span className="text-gradient">Mã Code & Tiền Ví</span> Miễn Phí
+            {t('sfModulesExt.ms_heroTitle')}
           </h1>
 
           <p className="text-xs sm:text-sm md:text-base text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            Chia sẻ bài viết, lan tỏa cộng đồng game thủ để nhận ngay những mã Giftcode độc quyền và số dư ví mua sắm không giới hạn trên sàn.
+            {t('sfModulesExt.ms_heroDesc')}
           </p>
 
           {/* Quick Metrics Bar */}
           <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-8 pt-3">
             <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-card/60 backdrop-blur border border-border/80 shadow-sm text-xs sm:text-sm">
               <Award className="w-4 h-4 text-primary" />
-              <span className="text-muted-foreground">Nhiệm vụ đang mở:</span>
-              <strong className="text-foreground font-mono">{totalActiveMissions}</strong>
+              <span className="text-muted-foreground">{t('sfModulesExt.ms_statActive')}</span>
+              <strong className="text-foreground font-mono">{formatNumber(totalActiveMissions)}</strong>
             </div>
 
             <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-card/60 backdrop-blur border border-border/80 shadow-sm text-xs sm:text-sm">
               <Gift className="w-4 h-4 text-accent" />
-              <span className="text-muted-foreground">Lượt quà đã phát:</span>
-              <strong className="text-foreground font-mono">{totalRewardsDelivered}</strong>
+              <span className="text-muted-foreground">{t('sfModulesExt.ms_statDelivered')}</span>
+              <strong className="text-foreground font-mono">{formatNumber(totalRewardsDelivered)}</strong>
             </div>
           </div>
         </div>
@@ -224,7 +226,7 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
                   : 'bg-muted/50 text-muted-foreground hover:text-foreground hover:bg-muted'
               }`}
             >
-              Tất cả ({missions.length})
+              {t('sfModulesExt.ms_filterAll', { count: formatNumber(missions.length) })}
             </button>
 
             <button
@@ -235,7 +237,7 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
                   : 'bg-muted/50 text-muted-foreground hover:text-foreground hover:bg-muted'
               }`}
             >
-              Đang mở ({totalActiveMissions})
+              {t('sfModulesExt.ms_filterActive', { count: formatNumber(totalActiveMissions) })}
             </button>
 
             <button
@@ -246,7 +248,7 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
                   : 'bg-muted/50 text-muted-foreground hover:text-foreground hover:bg-muted'
               }`}
             >
-              Sắp hết lượt
+              {t('sfModulesExt.ms_filterAlmostFull')}
             </button>
 
             {currentUser && (
@@ -258,7 +260,7 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
                     : 'bg-muted/50 text-muted-foreground hover:text-foreground hover:bg-muted'
                 }`}
               >
-                Của tôi
+                {t('sfModulesExt.ms_filterMine')}
               </button>
             )}
           </div>
@@ -269,7 +271,7 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
               <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Tìm tên nhiệm vụ..."
+                placeholder={t('sfModulesExt.ms_searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-card border border-border/80 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all"
@@ -280,7 +282,7 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
               onClick={() => fetchMissions(true)}
               disabled={isLoading}
               className="p-2 rounded-xl bg-card border border-border/80 hover:bg-muted/60 text-muted-foreground hover:text-foreground transition-colors shrink-0"
-              title="Làm mới"
+              title={t('sfModulesExt.ms_refreshTitle')}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             </button>
@@ -292,7 +294,7 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
           <div className="py-16 flex flex-col items-center justify-center space-y-3.5">
             <RefreshCw className="w-8 h-8 text-primary animate-spin" />
             <p className="text-sm font-semibold text-muted-foreground animate-pulse">
-              Đang tải dữ liệu nhiệm vụ từ máy chủ...
+              {t('sfModulesExt.ms_loadingText')}
             </p>
           </div>
         ) : filteredMissions.length === 0 ? (
@@ -300,9 +302,9 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
             <div className="w-12 h-12 rounded-2xl bg-muted/60 flex items-center justify-center mx-auto text-muted-foreground">
               <Filter className="w-6 h-6" />
             </div>
-            <h3 className="text-base font-bold text-foreground">Không tìm thấy nhiệm vụ nào</h3>
+            <h3 className="text-base font-bold text-foreground">{t('sfModulesExt.ms_emptyTitle')}</h3>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Hiện tại không có nhiệm vụ nào phù hợp với bộ lọc. Hãy thử đổi từ khóa tìm kiếm hoặc quay lại sau nhé!
+              {t('sfModulesExt.ms_emptyDesc')}
             </p>
           </div>
         ) : (
@@ -327,19 +329,19 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/10 text-primary-light border border-primary/20">
                           {mission.task_type === 'POST_SHARE_GROUP_PAGE'
-                            ? 'Đăng Bài MXH'
-                            : 'Nhiệm Vụ'}
+                            ? t('sfModulesExt.ms_typeSocialPost')
+                            : t('sfModulesExt.ms_typeMission')}
                         </span>
                         {isUpcoming && (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 flex items-center gap-1">
                             <Clock className="w-3 h-3" />
-                            Sắp diễn ra
+                            {t('sfModulesExt.ms_statusUpcoming')}
                           </span>
                         )}
                         {isExpired && (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border/60 flex items-center gap-1">
                             <Clock className="w-3 h-3" />
-                            Đã đóng
+                            {t('sfModulesExt.ms_statusClosed')}
                           </span>
                         )}
                       </div>
@@ -347,12 +349,12 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
                       {mission.reward_type === 'CODE' ? (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/25 flex items-center gap-1">
                           <Gift className="w-3 h-3" />
-                          Code Quà Tặng
+                          {t('sfModulesExt.ms_rewardCode')}
                         </span>
                       ) : (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 flex items-center gap-1">
                           <Wallet className="w-3 h-3" />
-                          +{(Number(mission.reward_value) || 0).toLocaleString('vi-VN')}đ
+                          +{formatCurrency(Number(mission.reward_value) || 0)}
                         </span>
                       )}
                     </div>
@@ -365,19 +367,22 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
                     {/* Target Channel */}
                     {mission.target_channel_name && (
                       <p className="text-[11px] text-muted-foreground truncate">
-                        Đích đến: <strong className="text-foreground">{mission.target_channel_name}</strong>
+                        {t('sfModulesExt.ms_targetChannel', { channel: mission.target_channel_name })}
                       </p>
                     )}
 
                     {/* Quota Progress */}
                     <div className="space-y-1.5 pt-1">
                       <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-muted-foreground">Còn lại:</span>
+                        <span className="text-muted-foreground">{t('sfModulesExt.ms_remainingLabel')}</span>
                         <span className="font-mono font-bold text-foreground">
                           {isFull ? (
-                            <span className="text-rose-400">Hết lượt</span>
+                            <span className="text-rose-400">{t('sfModulesExt.ms_fullSlots')}</span>
                           ) : (
-                            `${remaining} / ${mission.quota} suất`
+                            t('sfModulesExt.ms_slotsRemaining', {
+                              remaining: formatNumber(remaining),
+                              total: formatNumber(mission.quota || 0),
+                            })
                           )}
                         </span>
                       </div>
@@ -396,9 +401,9 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
 
                     {/* Views & Participants metric bar */}
                     <div className="flex items-center gap-3 text-[10px] text-muted-foreground pt-0.5">
-                      <span>{mission.views || 0} lượt xem</span>
+                      <span>{t('sfModulesExt.ms_viewsCount', { count: formatNumber(mission.views || 0) })}</span>
                       <span>•</span>
-                      <span>{mission.participants_count || 0} người tham gia</span>
+                      <span>{t('sfModulesExt.ms_participantsCount', { count: formatNumber(mission.participants_count || 0) })}</span>
                     </div>
                   </div>
 
@@ -408,27 +413,27 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
                       sub.status === 'APPROVED' ? (
                         <span className="text-xs font-bold text-emerald-400 flex items-center gap-1">
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          Đã Nhận Thưởng
+                          {t('sfModulesExt.ms_subApproved')}
                         </span>
                       ) : sub.status === 'PENDING' ? (
                         <span className="text-xs font-bold text-amber-400 flex items-center gap-1">
                           <Clock className="w-3.5 h-3.5" />
-                          Đang Chờ Duyệt
+                          {t('sfModulesExt.ms_subPending')}
                         </span>
                       ) : (
                         <span className="text-xs font-bold text-rose-400 flex items-center gap-1">
                           <AlertTriangle className="w-3.5 h-3.5" />
-                          Bị Từ Chối
+                          {t('sfModulesExt.ms_subRejected')}
                         </span>
                       )
                     ) : (
                       <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
-                        Chưa tham gia
+                        {t('sfModulesExt.ms_subNotJoined')}
                       </span>
                     )}
 
                     <span className="text-xs font-bold text-primary group-hover:translate-x-1 transition-transform flex items-center gap-1">
-                      Chi tiết <ArrowRight className="w-3 h-3" />
+                      {t('sfModulesExt.ms_detailsBtn')} <ArrowRight className="w-3 h-3" />
                     </span>
                   </div>
                 </div>

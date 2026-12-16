@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Check, ExternalLink, Handshake, RefreshCw, X } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLangPrefix } from '../../i18n/storefrontMultilangText';
+import { formatCurrency } from '../../utils/formatUtils';
 
 export interface PeerOfferCardMeta {
   offer_id: string;
@@ -39,7 +41,7 @@ function getAuthToken(): string {
 
 export function formatPeerVnd(amount: number, lang: string): string {
   const safe = Math.max(0, Math.round(Number(amount) || 0));
-  return `${safe.toLocaleString(lang === 'en' ? 'en-US' : 'vi-VN')} ₫`;
+  return formatCurrency(safe, lang);
 }
 
 export const PeerOfferChatCard: React.FC<PeerOfferChatCardProps> = ({
@@ -153,7 +155,7 @@ export const PeerOfferChatCard: React.FC<PeerOfferChatCardProps> = ({
   };
 
   const targetUrl = (() => {
-    const prefix = language === 'en' ? '/en/peer-market' : '/peer-market';
+    const prefix = `${getStorefrontLangPrefix(language)}/peer-market`;
     if (live.trade_id) return `${prefix}?trade=${encodeURIComponent(live.trade_id)}`;
     return `${prefix}?listing=${encodeURIComponent(live.listing_id)}`;
   })();
@@ -235,7 +237,7 @@ export const PeerOfferChatCard: React.FC<PeerOfferChatCardProps> = ({
         </div>
         <div className="flex items-center justify-between gap-2">
           <span>{t('peerMarket.platformFeeLabel')}:</span>
-          <span className="font-bold">0 ₫</span>
+          <span className="font-bold">{formatPeerVnd(0, language)}</span>
         </div>
         <div className="flex items-center justify-between gap-2 pt-1 border-t border-current/15">
           <span>{t('peerMarket.buyerTotalLabel')}:</span>

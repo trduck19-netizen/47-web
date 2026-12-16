@@ -4,6 +4,7 @@ import { X, Code2, Dices, Copy, Check, Sparkles } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import type { GameItem } from '../types/game';
+import { useLanguage } from '../context/LanguageContext';
 
 interface CodePlaygroundModalProps {
   isOpen: boolean;
@@ -20,6 +21,7 @@ export const CodePlaygroundModal: React.FC<CodePlaygroundModalProps> = ({
   onSelectGame,
   onShowToast,
 }) => {
+  const { t } = useLanguage();
   const [luckyResult, setLuckyResult] = useState<{
     game: GameItem;
     code: string;
@@ -65,7 +67,7 @@ export const CodePlaygroundModal: React.FC<CodePlaygroundModalProps> = ({
     if (!luckyResult) return;
     navigator.clipboard.writeText(luckyResult.code);
     setIsCopied(true);
-    onShowToast('Đã sao chép mã code may mắn!', luckyResult.code, 'success');
+    onShowToast(t('sfModulesExt.cp_copiedToastTitle'), luckyResult.code, 'success');
     setTimeout(() => setIsCopied(false), 2000);
   };
 
@@ -88,10 +90,10 @@ export const CodePlaygroundModal: React.FC<CodePlaygroundModalProps> = ({
             </div>
             <div className="min-w-0 flex-1">
               <h3 className="font-heading font-bold text-base sm:text-lg text-foreground truncate">
-                Hộp Quà Giftcode May Mắn
+                {t('sfModulesExt.cp_modalTitle')}
               </h3>
               <p className="text-xs text-muted-foreground truncate">
-                Rút ngẫu nhiên một mã code quà tặng còn hạn
+                {t('sfModulesExt.cp_modalSubtitle')}
               </p>
             </div>
           </div>
@@ -99,8 +101,8 @@ export const CodePlaygroundModal: React.FC<CodePlaygroundModalProps> = ({
           <button
             onClick={onClose}
             className="p-2 sm:p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 hover:border-slate-600 shadow-md cursor-pointer transition-all active:scale-90 flex items-center justify-center shrink-0"
-            aria-label="Đóng"
-            title="Đóng"
+            aria-label={t('sfModulesExt.cp_close')}
+            title={t('sfModulesExt.cp_close')}
           >
             <X className="w-5 h-5 text-white" />
           </button>
@@ -114,10 +116,10 @@ export const CodePlaygroundModal: React.FC<CodePlaygroundModalProps> = ({
             </div>
 
             <h4 className="font-heading font-bold text-base text-foreground mb-1">
-              Thử Vận May Cùng Pine Universal Mall
+              {t('sfModulesExt.cp_tryLuckTitle')}
             </h4>
             <p className="text-xs text-muted-foreground max-w-xs mx-auto mb-4">
-              Nhấn nút bên dưới để hệ thống chọn ngẫu nhiên 1 mã giftcode đặc biệt kèm phần thưởng cho bạn!
+              {t('sfModulesExt.cp_tryLuckDesc')}
             </p>
 
             <button
@@ -126,7 +128,7 @@ export const CodePlaygroundModal: React.FC<CodePlaygroundModalProps> = ({
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-primary via-primary-hover to-accent text-white font-display font-bold text-sm shadow-glow-primary hover:scale-105 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
             >
               <Sparkles className="w-4 h-4" />
-              <span>{isSpinning ? 'Đang mở rương quà...' : 'Rút Code Ngẫu Nhiên'}</span>
+              <span>{isSpinning ? t('sfModulesExt.cp_drawingBtn') : t('sfModulesExt.cp_drawBtn')}</span>
             </button>
           </div>
 
@@ -143,7 +145,7 @@ export const CodePlaygroundModal: React.FC<CodePlaygroundModalProps> = ({
                 </div>
                 <div className="min-w-0 flex-1">
                   <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-primary/20 text-primary-light">
-                    {luckyResult.game.category || 'Game'}
+                    {luckyResult.game.category || t('sfModulesExt.cp_defaultCategory')}
                   </span>
                   <h4 className="font-heading font-bold text-base text-foreground truncate mt-0.5">
                     {luckyResult.game.name}
@@ -168,12 +170,12 @@ export const CodePlaygroundModal: React.FC<CodePlaygroundModalProps> = ({
                   {isCopied ? (
                     <>
                       <Check className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Đã chép</span>
+                      <span>{t('sfModulesExt.cp_copiedBtn')}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-3.5 h-3.5" />
-                      <span>Chép</span>
+                      <span>{t('sfModulesExt.cp_copyBtn')}</span>
                     </>
                   )}
                 </button>
@@ -186,7 +188,7 @@ export const CodePlaygroundModal: React.FC<CodePlaygroundModalProps> = ({
                 }}
                 className="w-full text-center text-xs text-secondary hover:underline font-semibold pt-1 cursor-pointer"
               >
-                Xem toàn bộ code của game này →
+                {t('sfModulesExt.cp_viewAllGameCodes')}
               </button>
             </div>
           )}

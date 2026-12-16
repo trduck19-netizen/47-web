@@ -17,6 +17,7 @@ import { marketingService } from '../services/marketingService';
 import { dataService } from '../services/dataService';
 import { contentTranslationService } from '../services/contentTranslationService';
 import { useLanguage } from '../context/LanguageContext';
+import { normalizeStorefrontLang } from '../i18n/storefrontMultilangText';
 import { getActivePlatformWalletEnabled } from '../utils/brandRuntime';
 import { isAutomatedBrowserAgent } from '../utils/webMcpRegistration';
 
@@ -39,7 +40,7 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
   onOpenWallet,
   onExploreClick,
 }) => {
-  const { t, language } = useLanguage();
+  const { t, language, formatCurrency } = useLanguage();
   const [notification, setNotification] = useState<MarketingNotification | null>(null);
   const [isVisible, setIsVisible] = useState(false);
   const [isExiting, setIsExiting] = useState(false);
@@ -164,7 +165,7 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
 
     // Yêu cầu 1: Chống spam sao chép 20 giây tối đa 1 thông báo cho mỗi người dùng (khóa = tên đã che + loại thao tác)
     if (notif.type === 'COPY_CODE') {
-      const userKey = notif.userName || 'Khách';
+      const userKey = notif.userName || 'guest';
       if (!marketingService.canDisplayActionNotification(userKey, 'COPY_CODE', 20000)) {
         return; // Chặn hiển thị thông báo do đang trong cooldown 20s
       }
@@ -807,15 +808,16 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
   const IconComponent = meta.icon;
   const posStyle = getPositionStyles(toastPosition);
 
-  const isEn =
-    language !== 'vi' ||
+  const activeToastLang = normalizeStorefrontLang(language);
+  const shouldTranslateFromVi =
+    activeToastLang !== 'vi' ||
     (typeof window !== 'undefined' &&
       /^\/(en|zh|lo|th|ru)(?:\/|$)/i.test(window.location.pathname));
 
   const localizeToastActor = (rawActor?: string): string => {
     const trimmed = (rawActor || '').trim();
     if (!trimmed) return t('mall.socialToast.customer');
-    if (!isEn) return trimmed;
+    if (!shouldTranslateFromVi) return trimmed;
 
     const guestMatch = trimmed.match(/^Khách\s*#(.*)$/i);
     if (guestMatch) {
@@ -830,15 +832,17 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
 
   const localizeToastAmount = (rawAmount: string): string => {
     const trimmed = (rawAmount || '').trim();
-    if (!isEn || !trimmed) return trimmed;
+    if (!shouldTranslateFromVi || !trimmed) return trimmed;
     return trimmed
-      .replace(/(\d{1,3}(?:\.\d{3})+)\s*[đ₫]/gi, (_m, digits: string) => `${digits.replace(/\./g, ',')} VND`)
-      .replace(/(\d+)\s*[đ₫]/gi, '$1 VND');
+      .replace(/(\d{1,3}(?:\.\d{3})+)\s*[đ₫]/gi, (_m, digits: string) =>
+        formatCurrency(Number(digits.replace(/\./g, '')))
+      )
+      .replace(/(\d+)\s*[đ₫]/gi, (_m, digits: string) => formatCurrency(Number(digits)));
   };
 
   const localizeToastItemTitle = (rawTitle?: string): string => {
     const trimmed = (rawTitle || '').trim();
-    if (!isEn || !trimmed) return trimmed;
+    if (!shouldTranslateFromVi || !trimmed) return trimmed;
 
     let resolved = trimmed;
     if (notification?.productId) {
@@ -847,26 +851,36 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
       if (matchedProd && (matchedProd as any).title_en) {
         resolved = String((matchedProd as any).title_en).trim();
       } else {
-        resolved = contentTranslationService.translateField('product', notification.productId, 'name', resolved, 'en');
+        const directTrans = contentTranslationService.translateField(
+          'product',
+          notification.productId,
+          'name',
+          resolved,
+          activeToastLang
+        );
+        resolved =
+          directTrans !== resolved
+            ? directTrans
+            : contentTranslationService.translateField('product', notification.productId, 'name', resolved, 'en');
       }
     }
 
     return resolved
-      .replace(/\s*-\s*Nạp Game\s*&\s*Gói Quà Tặng/gi, ' - Top-up & Gift Packages')
-      .replace(/^Code riêng\s+/i, 'Exclusive Code ')
-      .replace(/^Sự kiện\s+/i, 'Event ')
-      .replace(/^Gói Quà Tặng\s*#(\d+)/i, 'Gift Package #$1')
-      .replace(/^Mã Quà Tặng Mặc Định$/i, 'Default Giftcode')
-      .replace(/^Gói nạp\s+/i, 'Top-up Pack ')
-      .replace(/^Thẻ nạp\s+/i, 'Top-up Card ');
+      .replace(/\s*-\s*Nạp Game\s*&\s*Gói Quà Tặng/gi, ` - ${t('sfCoreExt.toastTopupGiftSuffix')}`)
+      .replace(/^Code riêng\s+/i, `${t('sfCoreExt.toastExclusiveCodePrefix')} `)
+      .replace(/^Sự kiện\s+/i, `${t('sfCoreExt.toastEventPrefix')} `)
+      .replace(/^Gói Quà Tặng\s*#(\d+)/i, (_m, num: string) => t('sfCoreExt.toastGiftPackageNum', { num }))
+      .replace(/^Mã Quà Tặng Mặc Định$/i, t('sfCoreExt.toastDefaultGiftcode'))
+      .replace(/^Gói nạp\s+/i, `${t('sfCoreExt.toastTopupPackPrefix')} `)
+      .replace(/^Thẻ nạp\s+/i, `${t('sfCoreExt.toastTopupCardPrefix')} `);
   };
 
-  // Dynamic message localization (Song ngữ VI / EN) - Pure computation, zero hooks
+  // Dynamic message localization (6-language storefront) - Pure computation, zero hooks
   const getDisplayMessage = () => {
     if (!notification?.message) return '';
     const raw = notification.message.trim();
 
-    if (isEn) {
+    if (shouldTranslateFromVi) {
       // Pattern 1: STATS_COPY
       if (
         notification.type === 'STATS_COPY' ||
@@ -885,7 +899,7 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
         if (copyMatch) {
           const user = localizeToastActor(copyMatch[1] || notification.userName);
           const countNum = parseInt(copyMatch[2] || copyMatch[3] || '1', 10) || 1;
-          const game = (copyMatch[4]?.trim() || notification.gameName || 'Game');
+          const game = (copyMatch[4]?.trim() || notification.gameName || t('sfCoreExt.toastFallbackGame'));
           return countNum > 1
             ? t('mall.socialToast.copiedMultiple', { user, count: countNum, game })
             : t('mall.socialToast.copiedSingle', { user, game });
@@ -894,14 +908,14 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
         if (enCopyMatch) {
           const user = localizeToastActor(enCopyMatch[1] || notification.userName);
           const countNum = parseInt(enCopyMatch[2] || enCopyMatch[3] || '1', 10) || 1;
-          const game = enCopyMatch[4]?.trim() || notification.gameName || 'Game';
+          const game = enCopyMatch[4]?.trim() || notification.gameName || t('sfCoreExt.toastFallbackGame');
           return countNum > 1
             ? t('mall.socialToast.copiedMultiple', { user, count: countNum, game })
             : t('mall.socialToast.copiedSingle', { user, game });
         }
         return t('mall.socialToast.copiedSingle', {
           user: localizeToastActor(notification.userName),
-          game: notification.gameName || 'Game',
+          game: notification.gameName || t('sfCoreExt.toastFallbackGame'),
         });
       }
 
@@ -911,12 +925,12 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
         if (buyMatch) {
           const user = localizeToastActor(buyMatch[1] || notification.userName);
           const qty = buyMatch[2] ? `${buyMatch[2]} ` : '';
-          const item = localizeToastItemTitle(buyMatch[3] || notification.productName || 'Package');
+          const item = localizeToastItemTitle(buyMatch[3] || notification.productName || t('sfCoreExt.toastFallbackPackage'));
           return t('mall.socialToast.purchasedItem', { user, item: `${qty}${item}` });
         }
         return t('mall.socialToast.purchasedItem', {
           user: localizeToastActor(notification.userName),
-          item: localizeToastItemTitle(notification.productName || 'Package'),
+          item: localizeToastItemTitle(notification.productName || t('sfCoreExt.toastFallbackPackage')),
         });
       }
 
@@ -961,13 +975,13 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
         const claimMatch = raw.match(/^(.*?)\s+(?:vừa nhận(?:\s+mã quà tặng sự kiện|\s+thành công(?:\s+giftcode)?|\s+giftcode)?|just claimed(?:\s+event giftcode for)?)\s+(.*)$/i);
         if (claimMatch) {
           const user = localizeToastActor(claimMatch[1] || notification.userName);
-          const rawCampaign = (claimMatch[2] || notification.giveawayTitle || 'Event').replace(/^giftcode\s+/i, '').trim();
+          const rawCampaign = (claimMatch[2] || notification.giveawayTitle || t('sfCoreExt.toastFallbackEvent')).replace(/^giftcode\s+/i, '').trim();
           const campaign = localizeToastItemTitle(rawCampaign);
           return t('mall.socialToast.claimedGiveaway', { user, campaign });
         }
         return t('mall.socialToast.claimedGiveaway', {
           user: localizeToastActor(notification.userName),
-          campaign: localizeToastItemTitle(notification.giveawayTitle || 'Event'),
+          campaign: localizeToastItemTitle(notification.giveawayTitle || t('sfCoreExt.toastFallbackEvent')),
         });
       }
 
@@ -995,14 +1009,14 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
         }
         return t('mall.socialToast.restockedProduct', {
           count: 5,
-          title: localizeToastItemTitle(notification.productName || notification.giveawayTitle || 'Items'),
+          title: localizeToastItemTitle(notification.productName || notification.giveawayTitle || t('sfCoreExt.toastFallbackItems')),
         });
       }
 
       return raw;
     }
 
-    // Language === 'vi'
+    // Vietnamese locale
     const statsEnMatch = raw.match(/^System just recorded\s+([\d.,]+)\s+giftcode copies today!?$/i);
     if (statsEnMatch) {
       return t('mall.socialToast.trendingMessage', { count: statsEnMatch[1] });
@@ -1036,7 +1050,10 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
     if (notification.type === 'STATS_COPY' || notification.title.includes('Sôi động') || notification.title.includes('Thống kê')) {
       return t('mall.socialToast.trendingTitle');
     }
-    return isEn ? t('mall.socialToast.orderTitle') : notification.title;
+    if (shouldTranslateFromVi) {
+      return t('mall.socialToast.orderTitle');
+    }
+    return notification.title;
   };
 
   const getDisplayTimeAgo = () => {
@@ -1059,7 +1076,10 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
     if (secMatch) {
       return t('mall.socialToast.secondsAgo', { count: secMatch[1] });
     }
-    return isEn ? t('mall.socialToast.justNow') : raw;
+    if (shouldTranslateFromVi) {
+      return t('mall.socialToast.justNow');
+    }
+    return raw;
   };
 
   const displayMessage = getDisplayMessage();

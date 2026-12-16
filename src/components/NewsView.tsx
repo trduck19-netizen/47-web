@@ -198,8 +198,8 @@ export const NewsView: React.FC<NewsViewProps> = ({
 
     return Array.from(map.entries())
       .map(([slug, name]) => ({ slug, name }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-  }, [articles]);
+      .sort((a, b) => a.name.localeCompare(b.name, dateLocale));
+  }, [articles, dateLocale]);
 
   // Filtered articles
   const filteredArticles = useMemo(() => {

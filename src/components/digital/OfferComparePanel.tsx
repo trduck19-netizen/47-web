@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Store, ShieldCheck, Layers } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { fetchCatalogOffers, type ComparedOfferRow } from '../../services/digitalFeaturesService';
 
 export interface OfferComparePanelProps {
@@ -115,7 +116,7 @@ export const OfferComparePanel: React.FC<OfferComparePanelProps> = ({
                     )}
                   </td>
                   <td className="px-2 py-2 text-right font-bold text-foreground">
-                    {offer.price_core.toLocaleString(language === 'en' ? 'en-US' : 'vi-VN')}
+                    {offer.price_core.toLocaleString(getStorefrontLocaleTag(language))}
                   </td>
                   <td className="px-2.5 py-2 text-right">
                     {isCurrent ? (

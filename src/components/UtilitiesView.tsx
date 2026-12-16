@@ -39,7 +39,7 @@ import confetti from 'canvas-confetti';
 import { CyberLoader } from './CyberLoader';
 import { dataService } from '../services/dataService';
 import { marketingService } from '../services/marketingService';
-import { formatCore, smartVietnameseMatch } from '../utils/textUtils';
+import { formatCore, smartVietnameseMatch, stripAccents } from '../utils/textUtils';
 import { ProductDetailModal } from './ProductDetailModal';
 import { getProductPackages, getProductMinPrice, groupUtilitiesByTheme } from '../utils/productPackageUtils';
 import type { ProductPackageVariant } from '../types/game';
@@ -51,6 +51,7 @@ import { eventSchedulerService } from '../services/eventSchedulerService';
 import { templateService } from '../services/templateService';
 import { useBrand } from '../context/BrandContext';
 import { useLanguage } from '../context/LanguageContext';
+import { pickCmsLocaleOverride } from '../i18n/storefrontMultilangText';
 
 interface UtilitiesViewProps {
   onShowToast: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
@@ -86,7 +87,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
   onClearSelectedUtility,
 }) => {
   const { platformWalletEnabled } = useBrand();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [utilities, setUtilities] = useState<UtilityProduct[]>(() => dataService.getUtilityProducts().map((u) => templateService.resolveUtility(u)));
   const [activeMainTab, setActiveMainTab] = useState<'catalog' | 'wheel'>('catalog');
   const [selectedPackage, setSelectedPackage] = useState<ProductPackageVariant | null>(null);
@@ -257,7 +258,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
       const shareUrl = `${origin}/utilities#utility=${item.id}`;
       if (navigator.clipboard) {
         navigator.clipboard.writeText(shareUrl);
-        onShowToast('Đã sao chép link tiện ích!', `Đường dẫn: ${shareUrl}`, 'success');
+        onShowToast(t('sfViewsExt.util_toastLinkCopiedTitle'), t('sfViewsExt.util_toastLinkCopiedDesc', { url: shareUrl }), 'success');
       }
     }
   };
@@ -266,7 +267,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
     if (e) e.stopPropagation();
     if (!currentUser && onOpenAuth) {
       onOpenAuth();
-      onShowToast('Cần đăng nhập', 'Vui lòng đăng nhập để mua sản phẩm tiện ích.', 'info');
+      onShowToast(t('sfViewsExt.common_loginRequiredTitle'), t('sfViewsExt.util_loginRequiredDesc'), 'info');
       return;
     }
     setCheckoutUtility(item);
@@ -341,15 +342,18 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
 
     if (!isBalanceEnough) {
       onShowToast(
-        'Số Dư Core Không Đủ',
-        `Bạn cần ${formatCore(totalPrice)} nhưng ví hiện chỉ có ${formatCore(userBalance)}. Vui lòng nạp thêm Core để thanh toán.`,
+        t('sfViewsExt.util_insufficientBalanceTitle'),
+        t('sfViewsExt.util_insufficientBalanceDesc', {
+          needed: formatCore(totalPrice, language),
+          balance: formatCore(userBalance, language),
+        }),
         'error'
       );
       return;
     }
 
     if (realStock <= 0) {
-      onShowToast('Hết hàng', 'Sản phẩm tiện ích tạm thời hết hàng trong kho.', 'error');
+      onShowToast(t('sfViewsExt.util_outOfStock'), t('sfViewsExt.util_outOfStockToastDesc'), 'error');
       return;
     }
 
@@ -370,7 +374,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
           origin: { y: 0.6 },
           colors: ['#06B6D4', '#8B5CF6', '#10B981', '#F59E0B'],
         });
-        onShowToast('Thanh toán thành công!', `Đã giao ${safeQty} sản phẩm tiện ích tức thì.`, 'success');
+        onShowToast(t('sfViewsExt.util_paySuccessTitle'), t('sfViewsExt.util_paySuccessDesc', { qty: safeQty }), 'success');
 
         // Record real order into Marketing Service
         const activeUser = currentUser || (typeof window !== 'undefined' ? dataService.getCurrentUser() : null);
@@ -399,31 +403,31 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
           }
         }
       } else {
-        if (res.message && res.message.includes('Phiên đăng nhập') && onOpenAuth) {
+        if (res.message && stripAccents(res.message).includes('phien dang nhap') && onOpenAuth) {
           onOpenAuth();
         }
-        onShowToast('Thất bại', res.message || 'Không thể hoàn tất đơn hàng.', 'error');
+        onShowToast(t('sfViewsExt.common_failed'), res.message || t('sfViewsExt.util_orderFailFallback'), 'error');
       }
     } catch (err: any) {
       setIsProcessing(false);
-      onShowToast('Lỗi', err?.message || 'Không thể hoàn tất đơn hàng.', 'error');
+      onShowToast(t('sfViewsExt.common_error'), err?.message || t('sfViewsExt.util_orderFailFallback'), 'error');
     }
   };
 
   const handleCopySingleCode = (code: string, idx: number) => {
     navigator.clipboard.writeText(code);
-    marketingService.recordRealCopy(checkoutUtility?.title || 'Mã tiện ích', '', 1, activeUser);
+    marketingService.recordRealCopy(checkoutUtility?.title || t('sfViewsExt.util_codeFallback'), '', 1, activeUser);
     setCopiedCodeIdx(idx);
-    onShowToast('Đã sao chép thông tin!', code, 'success');
+    onShowToast(t('sfViewsExt.util_toastInfoCopied'), code, 'success');
     setTimeout(() => setCopiedCodeIdx(null), 2000);
   };
 
   const handleCopyAllCodes = () => {
     if (!completedOrder) return;
     navigator.clipboard.writeText(completedOrder.code_content);
-    marketingService.recordRealCopy(checkoutUtility?.title || 'Mã tiện ích', '', quantity, activeUser);
+    marketingService.recordRealCopy(checkoutUtility?.title || t('sfViewsExt.util_codeFallback'), '', quantity, activeUser);
     setCopiedAll(true);
-    onShowToast('Đã sao chép tất cả!', completedOrder.code_content, 'success');
+    onShowToast(t('sfViewsExt.util_toastAllCopied'), completedOrder.code_content, 'success');
     setTimeout(() => setCopiedAll(false), 2000);
   };
 
@@ -494,7 +498,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
   });
 
   const categoryTabs = [
-    { id: 'all', label: 'Tất cả tiện ích', icon: Layers, rawIcon: '' },
+    { id: 'all', label: t('sfViewsExt.util_catAll'), icon: Layers, rawIcon: '' },
     ...visibleCategories.map((cat) => {
       let IconComponent = Sparkles;
       if (cat.id === 'account') IconComponent = Tv;
@@ -523,14 +527,13 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
           <div className="space-y-1 max-w-2xl">
             <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-teal-500/15 text-teal-400 text-[11px] sm:text-xs font-semibold border border-teal-500/30">
               <Wrench className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
-              <span>{cmsIntro?.extraData?.badge || 'Dịch Vụ Số & Sản Phẩm Ngoài Lề'}</span>
+              <span>{pickCmsLocaleOverride(language, cmsIntro?.extraData?.badge) || t('sfViewsExt.util_bannerBadge')}</span>
             </div>
             <h1 className="font-display font-extrabold text-base sm:text-3xl text-foreground">
-              {cmsIntro?.title || 'Tiện Ích & Dịch Vụ Chính Hãng'}
+              {pickCmsLocaleOverride(language, cmsIntro?.title) || t('sfViewsExt.util_bannerTitle')}
             </h1>
             <p className="text-[11px] sm:text-xs text-slate-300 leading-relaxed line-clamp-2 sm:line-clamp-none">
-              {cmsIntro?.content ||
-                'Tài khoản Premium giải trí, key bản quyền phần mềm, Cloud VPS treo game và các công cụ tiện ích số độc quyền. Giao hàng tự động 100%.'}
+              {pickCmsLocaleOverride(language, cmsIntro?.content) || t('sfViewsExt.util_bannerDesc')}
             </p>
           </div>
 
@@ -538,10 +541,10 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
             <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400 shrink-0" />
             <div>
               <span className="font-heading font-bold text-[11px] sm:text-xs text-foreground block">
-                {cmsIntro?.extraData?.warrantyTitle || 'Bảo Hành 1 Đổi 1'}
+                {pickCmsLocaleOverride(language, cmsIntro?.extraData?.warrantyTitle) || t('sfViewsExt.util_warrantyTitle')}
               </span>
               <span className="text-[9px] sm:text-[10px] text-slate-300">
-                {cmsIntro?.extraData?.warrantyDesc || 'Hỗ trợ kỹ thuật 24/7 tức thì'}
+                {pickCmsLocaleOverride(language, cmsIntro?.extraData?.warrantyDesc) || t('sfViewsExt.util_warrantyDesc')}
               </span>
             </div>
           </div>
@@ -559,7 +562,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
           }`}
         >
           <Wrench className="w-3.5 h-3.5" />
-          <span>Kho Tiện Ích & Dịch Vụ ({utilities.length})</span>
+          <span>{t('sfViewsExt.util_tabCatalog', { count: utilities.length })}</span>
         </button>
         <button
           onClick={() => setActiveMainTab('wheel')}
@@ -570,7 +573,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
           }`}
         >
           <Dices className="w-3.5 h-3.5 text-amber-300" />
-          <span>🎡 Vòng Quay May Mắn</span>
+          <span>{t('sfViewsExt.util_tabWheel')}</span>
         </button>
       </div>
 
@@ -623,7 +626,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm kiếm tiện ích, tài khoản, key..."
+              placeholder={t('sfViewsExt.util_searchPlaceholder')}
               className="w-full pl-9 pr-4 py-2 rounded-xl bg-card border border-border text-base sm:text-xs text-foreground placeholder-slate-400 focus:ring-2 focus:ring-teal-500 focus:outline-none"
             />
           </div>
@@ -638,8 +641,8 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                   ? 'bg-teal-600 text-white shadow-sm'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
               }`}
-              title="Lưới tiện ích"
-              aria-label="Chế độ lưới"
+              title={t('sfViewsExt.util_gridViewTitle')}
+              aria-label={t('sfViewsExt.util_gridViewAria')}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
             </button>
@@ -651,8 +654,8 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                   ? 'bg-teal-600 text-white shadow-sm'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
               }`}
-              title="Danh sách hàng ngang"
-              aria-label="Chế độ danh sách"
+              title={t('sfViewsExt.util_listViewTitle')}
+              aria-label={t('sfViewsExt.util_listViewAria')}
             >
               <List className="w-3.5 h-3.5" />
             </button>
@@ -667,10 +670,10 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
             <Package className="w-7 h-7" />
           </div>
           <h3 className="font-heading font-bold text-base sm:text-lg text-foreground mb-1">
-            Không tìm thấy tiện ích nào
+            {t('sfViewsExt.util_emptyTitle')}
           </h3>
           <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-            Vui lòng thử đổi từ khóa tìm kiếm hoặc chọn danh mục khác.
+            {t('sfViewsExt.util_emptyDesc')}
           </p>
         </div>
       ) : viewMode === 'list' ? (
@@ -717,12 +720,12 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
                     <span className="text-[9px] sm:text-[10px] font-semibold px-1.5 py-0.2 rounded bg-teal-500/15 text-teal-300 border border-teal-500/30 truncate max-w-[120px] sm:max-w-none">
-                      {item.category_label || (item.category ? item.category.toUpperCase() : 'TIỆN ÍCH')}
+                      {item.category_label || (item.category ? item.category.toUpperCase() : t('sfViewsExt.util_categoryFallbackUpper'))}
                     </span>
                     {isFlashSaleUpcoming && flashSale && (
                       <EventCountdownBadge
                         targetDate={flashSale.event.start_time}
-                        label="Sắp Sale:"
+                        label={t('sfViewsExt.util_saleUpcomingLabel')}
                         theme={flashSale.event.theme || 'fire'}
                         variant="pill"
                         onExpire={() => setUtilities([...dataService.getUtilities()])}
@@ -731,7 +734,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                     {isFlashSaleLive && flashSale && (
                       <EventCountdownBadge
                         targetDate={flashSale.event.end_time}
-                        label="Hết hạn:"
+                        label={t('sfViewsExt.util_saleEndsLabel')}
                         theme={flashSale.event.theme || 'fire'}
                         variant="pill"
                         onExpire={() => setUtilities([...dataService.getUtilities()])}
@@ -744,14 +747,14 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                   <div className="flex items-center gap-2 text-[10px] sm:text-[11px] text-muted-foreground mt-0.5">
                     {item.stock_quantity <= 0 && (item as any).show_stock_count !== false && (
                       <span className="font-mono text-rose-400 font-bold">
-                        Hết hàng
+                        {t('sfViewsExt.util_outOfStock')}
                       </span>
                     )}
                     {isGlobalSoldEnabled && item.show_sold_count !== false && (
                       <>
                         {item.stock_quantity <= 0 && (item as any).show_stock_count !== false && <span>•</span>}
                         <span className="font-mono text-amber-400/90 hidden xs:inline">
-                          Đã bán: {marketingService.getSoldDisplay(item)}
+                          {t('sfViewsExt.util_soldCount', { count: marketingService.getSoldDisplay(item) })}
                         </span>
                       </>
                     )}
@@ -762,17 +765,17 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                 <div className="flex items-center gap-2 sm:gap-3 shrink-0" onClick={(e) => e.stopPropagation()}>
                   <div className="text-right">
                     <div className="font-display font-black text-xs sm:text-sm md:text-base text-emerald-400 flex items-center justify-end gap-1">
-                      {item.packages && item.packages.length > 1 && <span className="text-[10px] text-muted-foreground font-normal">Từ</span>}
-                      <span>{formatCore(effectivePrice)}</span>
+                      {item.packages && item.packages.length > 1 && <span className="text-[10px] text-muted-foreground font-normal">{t('sfViewsExt.util_priceFrom')}</span>}
+                      <span>{formatCore(effectivePrice, language)}</span>
                     </div>
                     {item.packages && item.packages.length > 1 && (
                       <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-teal-500/20 text-teal-300 border border-teal-500/30 inline-block">
-                        {item.packages.length} gói
+                        {t('sfViewsExt.util_packagesCount', { count: item.packages.length })}
                       </span>
                     )}
                     {(item.original_price > effectivePrice || isFlashSaleLive) && (
                       <div className="text-[9px] sm:text-[10px] text-slate-400 line-through font-mono hidden xs:block">
-                        {formatCore(item.original_price || item.current_price)}
+                        {formatCore(item.original_price || item.current_price, language)}
                       </div>
                     )}
                   </div>
@@ -795,14 +798,18 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                         : 'bg-teal-600 hover:bg-teal-500 text-white'
                     }`}
                   >
-                    <span>{item.packages && item.packages.length > 1 ? 'Chọn Gói' : (isFlashSaleLive ? 'Săn Sale' : 'Mua')}</span>
+                    <span>
+                      {item.packages && item.packages.length > 1
+                        ? t('sfViewsExt.util_choosePackageBtn')
+                        : (isFlashSaleLive ? t('sfViewsExt.util_huntSaleShort') : t('sfViewsExt.util_buyShort'))}
+                    </span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
 
                   <button
                     onClick={(e) => handleShareUtility(item, e)}
                     className="p-1.5 rounded-lg bg-muted/40 hover:bg-muted text-slate-400 hover:text-foreground transition-all cursor-pointer active:scale-90 hidden sm:flex"
-                    title="Chia sẻ link tiện ích"
+                    title={t('sfViewsExt.util_shareTitle')}
                   >
                     <Share2 className="w-3.5 h-3.5" />
                   </button>
@@ -852,12 +859,12 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1 flex-wrap mb-0.5">
                           <span className="text-[9px] sm:text-[10px] font-semibold px-1.5 py-0.2 rounded bg-teal-500/15 text-teal-300 border border-teal-500/30 truncate max-w-full block">
-                            {item.category_label || (item.category ? item.category.toUpperCase() : 'TIỆN ÍCH')}
+                            {item.category_label || (item.category ? item.category.toUpperCase() : t('sfViewsExt.util_categoryFallbackUpper'))}
                           </span>
                           {isFlashSaleUpcoming && flashSale && (
                             <EventCountdownBadge
                               targetDate={flashSale.event.start_time}
-                              label="Sale:"
+                              label={t('sfViewsExt.util_saleShortLabel')}
                               theme={flashSale.event.theme || 'fire'}
                               variant="pill"
                               onExpire={() => setUtilities([...dataService.getUtilities()])}
@@ -866,7 +873,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                           {isFlashSaleLive && flashSale && (
                             <EventCountdownBadge
                               targetDate={flashSale.event.end_time}
-                              label="Hết:"
+                              label={t('sfViewsExt.util_endsShortLabel')}
                               theme={flashSale.event.theme || 'fire'}
                               variant="pill"
                               onExpire={() => setUtilities([...dataService.getUtilities()])}
@@ -883,8 +890,8 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                     <button
                       onClick={(e) => handleShareUtility(item, e)}
                       className="p-1.5 rounded-lg bg-muted/40 hover:bg-muted text-slate-400 hover:text-foreground transition-all cursor-pointer active:scale-90 shrink-0"
-                      title="Chia sẻ link tiện ích"
-                      aria-label="Chia sẻ tiện ích"
+                      title={t('sfViewsExt.util_shareTitle')}
+                      aria-label={t('sfViewsExt.util_shareAria')}
                     >
                       <Share2 className="w-3.5 h-3.5" />
                     </button>
@@ -912,24 +919,24 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                   <div className="flex items-baseline justify-between sm:block">
                     <div className="flex items-baseline gap-1">
                       <span className="font-display font-black text-xs sm:text-sm md:text-base text-emerald-400 flex items-center gap-1">
-                        {item.packages && item.packages.length > 1 && <span className="text-[10px] text-muted-foreground font-normal">Từ</span>}
-                        <span>{formatCore(effectivePrice)}</span>
+                        {item.packages && item.packages.length > 1 && <span className="text-[10px] text-muted-foreground font-normal">{t('sfViewsExt.util_priceFrom')}</span>}
+                        <span>{formatCore(effectivePrice, language)}</span>
                       </span>
                       {(item.original_price > effectivePrice || isFlashSaleLive) && (
                         <span className="text-[9px] sm:text-[10px] text-slate-400 line-through font-mono hidden xs:inline">
-                          {formatCore(item.original_price || item.current_price)}
+                          {formatCore(item.original_price || item.current_price, language)}
                         </span>
                       )}
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {item.stock_quantity <= 0 && (item as any).show_stock_count !== false && (
                         <span className="text-[9px] sm:text-[10px] font-mono text-rose-400 font-bold">
-                          Hết hàng
+                          {t('sfViewsExt.util_outOfStock')}
                         </span>
                       )}
                       {isGlobalSoldEnabled && item.show_sold_count !== false && (
                         <span className="text-[9px] sm:text-[10px] font-mono text-amber-400/90">
-                          {item.stock_quantity <= 0 && (item as any).show_stock_count !== false ? '• ' : ''}Đã bán: {marketingService.getSoldDisplay(item)}
+                          {item.stock_quantity <= 0 && (item as any).show_stock_count !== false ? '• ' : ''}{t('sfViewsExt.util_soldCount', { count: marketingService.getSoldDisplay(item) })}
                         </span>
                       )}
                     </div>
@@ -954,10 +961,14 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                     }`}
                   >
                     {item.stock_quantity <= 0 ? (
-                      <span>Hết hàng</span>
+                      <span>{t('sfViewsExt.util_outOfStock')}</span>
                     ) : (
                       <>
-                        <span>{item.packages && item.packages.length > 1 ? 'Chọn Gói' : (isFlashSaleLive ? 'Săn Sale Ngay' : 'Mua Ngay')}</span>
+                        <span>
+                          {item.packages && item.packages.length > 1
+                            ? t('sfViewsExt.util_choosePackageBtn')
+                            : (isFlashSaleLive ? t('sfViewsExt.util_huntSaleNow') : t('sfViewsExt.util_buyNowBtn'))}
+                        </span>
                         <ChevronRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                       </>
                     )}
@@ -993,8 +1004,8 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
           {isProcessing && (
             <CyberLoader
               isOverlay={true}
-              title="ĐANG XỬ LÝ TIỆN ÍCH..."
-              subText="Hệ thống đang kiểm tra ví & xuất mã tiện ích từ kho bảo mật Cloudflare D1..."
+              title={t('sfViewsExt.util_loaderTitle')}
+              subText={t('sfViewsExt.util_loaderSubText')}
             />
           )}
           <div
@@ -1019,7 +1030,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                   </div>
                   <div className="min-w-0 flex-1">
                     <h3 className="font-heading font-bold text-sm sm:text-base text-foreground truncate">
-                      {completedOrder ? 'Nhận Tiện Ích Thành Công' : 'Thanh Toán Tiện Ích'}
+                      {completedOrder ? t('sfViewsExt.util_checkoutTitleSuccess') : t('sfViewsExt.util_checkoutTitlePay')}
                     </h3>
                     <p className="text-xs text-muted-foreground truncate">
                       {effectiveTitle}
@@ -1030,8 +1041,8 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                 <button
                   onClick={() => setCheckoutUtility(null)}
                   className="p-2 sm:p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 hover:border-slate-600 shadow-md cursor-pointer transition-all active:scale-90 flex items-center justify-center shrink-0"
-                  aria-label="Đóng"
-                  title="Đóng"
+                  aria-label={t('sfViewsExt.common_close')}
+                  title={t('sfViewsExt.common_close')}
                 >
                   <X className="w-5 h-5 text-white" />
                 </button>
@@ -1047,10 +1058,10 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
 
                   <div>
                     <h3 className="font-heading font-extrabold text-xl text-foreground">
-                      Nhận Tiện Ích Thành Công!
+                      {t('sfViewsExt.util_orderSuccessHeading')}
                     </h3>
                     <p className="text-xs text-muted-foreground mt-1">
-                      Mã đơn: <strong className="text-foreground font-mono">{completedOrder.id}</strong> • Số lượng: <strong className="text-emerald-400">{((completedOrder.code_items && completedOrder.code_items.length > 0) ? completedOrder.code_items : completedOrder.code_content.split('\n').filter((l: string) => l.trim())).length} sản phẩm</strong>
+                      {t('sfViewsExt.util_orderCodePrefix')} <strong className="text-foreground font-mono">{completedOrder.id}</strong> • {t('sfViewsExt.util_orderQtyPrefix')} <strong className="text-emerald-400">{t('sfViewsExt.util_orderQtyValue', { count: ((completedOrder.code_items && completedOrder.code_items.length > 0) ? completedOrder.code_items : completedOrder.code_content.split('\n').filter((l: string) => l.trim())).length })}</strong>
                     </p>
                   </div>
 
@@ -1063,7 +1074,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                       <div className="p-3 sm:p-4 rounded-2xl bg-muted/70 border border-border space-y-2.5 text-left">
                         <div className="flex items-center justify-between">
                           <span className="text-xs text-muted-foreground font-semibold">
-                            Thông Tin Kích Hoạt / Tài Khoản:
+                            {t('sfViewsExt.util_activationInfoLabel')}
                           </span>
                           {deliveredLines.length > 1 && (
                             <button
@@ -1071,7 +1082,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                               className="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1"
                             >
                               {copiedAll ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                              <span>{copiedAll ? 'Đã sao chép tất cả' : 'Sao chép tất cả'}</span>
+                              <span>{copiedAll ? t('sfViewsExt.util_copiedAllBtn') : t('sfViewsExt.util_copyAllBtn')}</span>
                             </button>
                           )}
                         </div>
@@ -1097,12 +1108,12 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                                 {copiedCodeIdx === idx ? (
                                   <>
                                     <Check className="w-3 h-3" />
-                                    <span className="hidden xs:inline">Đã chép</span>
+                                    <span className="hidden xs:inline">{t('sfViewsExt.common_copied')}</span>
                                   </>
                                 ) : (
                                   <>
                                     <Copy className="w-3 h-3" />
-                                    <span className="hidden xs:inline">Sao chép</span>
+                                    <span className="hidden xs:inline">{t('sfViewsExt.common_copy')}</span>
                                   </>
                                 )}
                               </button>
@@ -1124,14 +1135,14 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
 
                   <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400 flex items-center justify-center gap-2">
                     <ShieldCheck className="w-4 h-4 shrink-0" />
-                    <span>Đơn hàng đã được lưu vào lịch sử & kích hoạt bảo hành 100%.</span>
+                    <span>{t('sfViewsExt.util_warrantyActivatedNote')}</span>
                   </div>
 
                   <button
                     onClick={() => setCheckoutUtility(null)}
                     className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs shadow-sm cursor-pointer"
                   >
-                    Hoàn Tất & Đóng
+                    {t('sfViewsExt.util_doneCloseBtn')}
                   </button>
                 </div>
               ) : (
@@ -1151,22 +1162,22 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                           {effectiveTitle}
                         </h4>
                         <span className="text-xs text-muted-foreground">
-                          {checkoutUtility.category_label || checkoutUtility.category || 'Tiện ích'}
+                          {checkoutUtility.category_label || checkoutUtility.category || t('sfViewsExt.util_categoryFallback')}
                         </span>
                       </div>
                     </div>
                     <div className="text-right">
                       <span className="font-display font-black text-base text-emerald-400 block">
-                        {formatCore(effectivePrice)}
+                        {formatCore(effectivePrice, language)}
                       </span>
                       <span className={`text-[10px] font-semibold flex items-center gap-1 justify-end font-sans ${checkoutDisplayStock > 0 ? 'text-teal-400' : 'text-rose-400'}`}>
                         {checkoutDisplayStock > 0 ? (
                           <>
                             <span className="w-1.5 h-1.5 rounded-full bg-teal-400 animate-pulse" />
-                            <span>Sẵn sàng • Kích hoạt ngay</span>
+                            <span>{t('sfViewsExt.util_readyInstant')}</span>
                           </>
                         ) : (
-                          'Tạm hết hàng'
+                          t('sfViewsExt.util_tempOutOfStock')
                         )}
                       </span>
                     </div>
@@ -1175,10 +1186,10 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                   {/* Quantity Selector */}
                   <div className="p-3.5 rounded-2xl bg-card border border-border flex items-center justify-between gap-3">
                     <div>
-                      <span className="text-xs font-bold text-foreground block">Số Lượng Mua:</span>
+                      <span className="text-xs font-bold text-foreground block">{t('sfViewsExt.util_quantityLabel')}</span>
                       {maxStock <= 0 && (
                         <span className="text-[10px] font-medium block text-rose-400 font-bold">
-                          Sản phẩm hiện đang tạm hết hàng
+                          {t('sfViewsExt.util_productOutOfStockHint')}
                         </span>
                       )}
                     </div>
@@ -1188,7 +1199,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                         onClick={handleDecreaseQty}
                         disabled={safeQty <= 1 || maxStock <= 0}
                         className="w-8 h-8 rounded-xl bg-muted hover:bg-muted/80 text-foreground flex items-center justify-center font-bold text-sm disabled:opacity-40 transition-all cursor-pointer"
-                        aria-label="Giảm số lượng"
+                        aria-label={t('sfViewsExt.util_decreaseQtyAria')}
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
@@ -1205,7 +1216,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                         onClick={handleIncreaseQty}
                         disabled={safeQty >= maxStock || maxStock <= 0}
                         className="w-8 h-8 rounded-xl bg-muted hover:bg-muted/80 text-foreground flex items-center justify-center font-bold text-sm disabled:opacity-40 transition-all cursor-pointer"
-                        aria-label="Tăng số lượng"
+                        aria-label={t('sfViewsExt.util_increaseQtyAria')}
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
@@ -1232,23 +1243,23 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                               <Wallet className="w-5 h-5" />
                             </div>
                             <div>
-                              <span className="text-xs font-bold text-foreground block">Thanh Toán Bằng Ví Core</span>
-                              <span className="text-[11px] text-muted-foreground">Khấu trừ số dư Core trực tiếp</span>
+                              <span className="text-xs font-bold text-foreground block">{t('sfViewsExt.util_payWithCoreTitle')}</span>
+                              <span className="text-[11px] text-muted-foreground">{t('sfViewsExt.util_payWithCoreDesc')}</span>
                             </div>
                           </div>
                           <div className="text-right">
-                            <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">Số dư hiện tại</span>
-                            <span className="text-sm font-black font-display text-teal-400">{formatCore(userBalance)}</span>
+                            <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">{t('sfViewsExt.util_currentBalanceLabel')}</span>
+                            <span className="text-sm font-black font-display text-teal-400">{formatCore(userBalance, language)}</span>
                           </div>
                         </div>
 
                         {/* Total Calculation Row */}
                         <div className="p-2.5 rounded-xl bg-muted/40 border border-border flex items-center justify-between text-xs">
                           <span className="text-muted-foreground">
-                            Tổng tiền ({safeQty} gói x {formatCore(effectivePrice)}):
+                            {t('sfViewsExt.util_totalSummaryLabel', { qty: safeQty, price: formatCore(effectivePrice, language) })}
                           </span>
                           <span className="font-display font-black text-sm text-emerald-400">
-                            {formatCore(totalPrice)}
+                            {formatCore(totalPrice, language)}
                           </span>
                         </div>
 
@@ -1257,9 +1268,13 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                             <div className="flex items-start gap-2">
                               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                               <div>
-                                <p className="font-bold">Số Dư Core Không Đủ</p>
+                                <p className="font-bold">{t('sfViewsExt.util_insufficientBalanceTitle')}</p>
                                 <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
-                                  Cần <strong className="text-foreground font-bold">{formatCore(totalPrice)}</strong>, ví hiện có <strong className="text-foreground font-bold">{formatCore(userBalance)}</strong>. Còn thiếu <strong className="text-amber-400 font-bold">{formatCore(totalPrice - userBalance)}</strong>.
+                                  {t('sfViewsExt.util_insufficientDetail', {
+                                    needed: formatCore(totalPrice, language),
+                                    balance: formatCore(userBalance, language),
+                                    missing: formatCore(totalPrice - userBalance, language),
+                                  })}
                                 </p>
                               </div>
                             </div>
@@ -1268,17 +1283,17 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                               className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:opacity-95 text-slate-950 font-bold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
                             >
                               <PlusCircle className="w-4 h-4" />
-                              <span>Nạp Thêm Core Ngay</span>
+                              <span>{t('sfViewsExt.util_topupCoreBtn')}</span>
                             </button>
                           </div>
                         ) : (
                           <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400 flex items-center justify-between">
                             <div className="flex items-center gap-2">
                               <CheckCircle2 className="w-4 h-4 shrink-0" />
-                              <span>Số dư ví đủ để thanh toán</span>
+                              <span>{t('sfViewsExt.util_balanceEnough')}</span>
                             </div>
                             <span className="text-[11px] text-muted-foreground font-mono">
-                              Sau mua còn: {formatCore(userBalance - totalPrice)}
+                              {t('sfViewsExt.util_balanceAfter', { remaining: formatCore(userBalance - totalPrice, language) })}
                             </span>
                           </div>
                         )}
@@ -1288,11 +1303,11 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                       <div className="grid grid-cols-2 gap-2.5 text-[11px] text-muted-foreground">
                         <div className="p-2.5 rounded-xl bg-muted/30 border border-border flex items-center gap-1.5">
                           <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                          <span>Bảo hành hoàn tiền 100%</span>
+                          <span>{t('sfViewsExt.util_guaranteeRefund')}</span>
                         </div>
                         <div className="p-2.5 rounded-xl bg-muted/30 border border-border flex items-center gap-1.5">
                           <Zap className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-                          <span>Giao thông tin tức thì</span>
+                          <span>{t('sfViewsExt.util_guaranteeInstant')}</span>
                         </div>
                       </div>
 
@@ -1304,12 +1319,14 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                         <Sparkles className="w-4 h-4 text-amber-300" />
                         <span>
                           {isProcessing
-                            ? 'Đang xử lý thanh toán...'
+                            ? t('sfViewsExt.util_ctaProcessing')
                             : maxStock <= 0
-                            ? 'Tiện ích tạm hết hàng'
+                            ? t('sfViewsExt.util_ctaOutOfStock')
                             : !isBalanceEnough
-                            ? `Thiếu ${formatCore(totalPrice - userBalance)} • Nạp Core Ngay`
-                            : `Xác Nhận Mua ${safeQty > 1 ? `(${safeQty} Gói)` : ''} • ${formatCore(totalPrice)}`}
+                            ? t('sfViewsExt.util_ctaInsufficient', { missing: formatCore(totalPrice - userBalance, language) })
+                            : safeQty > 1
+                            ? t('sfViewsExt.util_ctaConfirmMulti', { qty: safeQty, total: formatCore(totalPrice, language) })
+                            : t('sfViewsExt.util_ctaConfirmSingle', { total: formatCore(totalPrice, language) })}
                         </span>
                       </button>
                     </>

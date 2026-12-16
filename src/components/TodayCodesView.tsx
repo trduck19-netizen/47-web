@@ -14,6 +14,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import type { GameItem } from '../types/game';
+import { useLanguage } from '../context/LanguageContext';
 
 interface TodayCodeItem {
   code: string;
@@ -58,6 +59,7 @@ export const TodayCodesView: React.FC<TodayCodesViewProps> = ({
   onShowToast,
   embedded = false,
 }) => {
+  const { t, formatNumber } = useLanguage();
   const [data, setData] = useState<TodayCodesResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [copiedCodes, setCopiedCodes] = useState<Record<string, boolean>>({});
@@ -119,7 +121,11 @@ export const TodayCodesView: React.FC<TodayCodesViewProps> = ({
   const handleCopy = (codeStr: string) => {
     navigator.clipboard.writeText(codeStr);
     setCopiedCodes((prev) => ({ ...prev, [codeStr]: true }));
-    onShowToast('Đã sao chép', `Đã sao chép mã ${codeStr} vào bộ nhớ tạm!`, 'success');
+    onShowToast(
+      t('sfModulesExt.tc_copiedTitle'),
+      t('sfModulesExt.tc_copiedMsg', { code: codeStr }),
+      'success'
+    );
     setTimeout(() => {
       setCopiedCodes((prev) => ({ ...prev, [codeStr]: false }));
     }, 2500);
@@ -149,12 +155,12 @@ export const TodayCodesView: React.FC<TodayCodesViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-card border border-border/80 text-muted-foreground hover:text-foreground hover:border-primary/40 text-xs sm:text-sm font-semibold transition-all cursor-pointer active:scale-95 shadow-sm"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Về Trang Chủ</span>
+            <span>{t('sfModulesExt.tc_backToHome')}</span>
           </button>
         ) : (
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-500 dark:text-amber-400 text-xs font-bold">
             <Flame className="w-3.5 h-3.5" />
-            <span>DANH SÁCH GIFTCODE HẠN DÙNG TRONG NGÀY HÔM NAY</span>
+            <span>{t('sfModulesExt.tc_embeddedBadge')}</span>
           </div>
         )}
 
@@ -163,10 +169,10 @@ export const TodayCodesView: React.FC<TodayCodesViewProps> = ({
           onClick={fetchTodayCodes}
           disabled={isLoading}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-card border border-border/80 text-muted-foreground hover:text-foreground text-xs font-semibold transition-all cursor-pointer active:scale-95 disabled:opacity-50 shadow-sm"
-          title="Làm mới danh sách"
+          title={t('sfModulesExt.tc_refreshTitle')}
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-          <span>Cập nhật</span>
+          <span>{t('sfModulesExt.tc_refreshBtn')}</span>
         </button>
       </div>
 
@@ -178,13 +184,13 @@ export const TodayCodesView: React.FC<TodayCodesViewProps> = ({
           <div className="space-y-2.5 max-w-xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-500 dark:text-amber-300 text-xs font-bold border border-amber-500/30">
               <Flame className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
-              <span>MÃ HẠN NGÀY • CHỈ DÙNG HÔM NAY</span>
+              <span>{t('sfModulesExt.tc_heroBadge')}</span>
             </div>
             <h1 className="text-2xl sm:text-4xl font-black text-foreground tracking-tight">
-              Giftcode Hôm Nay
+              {t('sfModulesExt.tc_heroTitle')}
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              Tổng hợp toàn bộ mã quà tặng chỉ có hiệu lực trong ngày hôm nay. Mã sẽ hết hạn vào <strong className="text-amber-500 dark:text-amber-300">22:30 tối nay</strong>. Hãy tranh thủ nhập ngay vào game kẻo lỡ!
+              {t('sfModulesExt.tc_heroDesc')}
             </p>
           </div>
 
@@ -192,12 +198,12 @@ export const TodayCodesView: React.FC<TodayCodesViewProps> = ({
           <div className="p-4 sm:p-5 rounded-2xl bg-card/95 border border-amber-500/40 backdrop-blur-md flex flex-col items-center justify-center text-center shrink-0 min-w-[220px] shadow-sm">
             <span className="text-[11px] font-semibold text-amber-500 dark:text-amber-300 uppercase tracking-wider flex items-center gap-1.5 mb-2">
               <Clock className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
-              {timeLeft.isExpired ? 'ĐÃ HẾT HẠN HÔM NAY' : 'HẾT HẠN SAU'}
+              {timeLeft.isExpired ? t('sfModulesExt.tc_expiredLabel') : t('sfModulesExt.tc_expiresInLabel')}
             </span>
 
             {timeLeft.isExpired ? (
               <div className="text-sm font-bold text-rose-500 dark:text-rose-400 py-1">
-                Mã hôm nay đã đóng lúc 22:30
+                {t('sfModulesExt.tc_closedAt2230')}
               </div>
             ) : (
               <div className="flex items-center gap-2 font-mono font-black text-2xl sm:text-3xl text-foreground">
@@ -205,27 +211,32 @@ export const TodayCodesView: React.FC<TodayCodesViewProps> = ({
                   <span className="px-2 py-1 rounded-lg bg-muted border border-border">
                     {String(timeLeft.hours).padStart(2, '0')}
                   </span>
-                  <span className="text-[9px] font-sans text-muted-foreground mt-0.5">Giờ</span>
+                  <span className="text-[9px] font-sans text-muted-foreground mt-0.5">{t('sfModulesExt.tc_unitHours')}</span>
                 </div>
                 <span className="text-amber-500 dark:text-amber-400 mb-3">:</span>
                 <div className="flex flex-col items-center">
                   <span className="px-2 py-1 rounded-lg bg-muted border border-border">
                     {String(timeLeft.minutes).padStart(2, '0')}
                   </span>
-                  <span className="text-[9px] font-sans text-muted-foreground mt-0.5">Phút</span>
+                  <span className="text-[9px] font-sans text-muted-foreground mt-0.5">{t('sfModulesExt.tc_unitMinutes')}</span>
                 </div>
                 <span className="text-amber-500 dark:text-amber-400 mb-3">:</span>
                 <div className="flex flex-col items-center">
                   <span className="px-2 py-1 rounded-lg bg-muted border border-border">
                     {String(timeLeft.seconds).padStart(2, '0')}
                   </span>
-                  <span className="text-[9px] font-sans text-muted-foreground mt-0.5">Giây</span>
+                  <span className="text-[9px] font-sans text-muted-foreground mt-0.5">{t('sfModulesExt.tc_unitSeconds')}</span>
                 </div>
               </div>
             )}
 
             <span className="text-[10px] text-muted-foreground mt-2">
-              {data ? `${totalCodes} mã từ ${totalGames} tựa game` : 'Đang đồng bộ...'}
+              {data
+                ? t('sfModulesExt.tc_codesFromGames', {
+                    codes: formatNumber(totalCodes),
+                    games: formatNumber(totalGames),
+                  })
+                : t('sfModulesExt.tc_syncing')}
             </span>
           </div>
         </div>
@@ -235,7 +246,7 @@ export const TodayCodesView: React.FC<TodayCodesViewProps> = ({
       {isLoading ? (
         <div className="py-20 text-center space-y-3">
           <RefreshCw className="w-8 h-8 text-amber-500 dark:text-amber-400 animate-spin mx-auto" />
-          <p className="text-sm text-muted-foreground">Đang tìm các mã có hạn dùng hôm nay...</p>
+          <p className="text-sm text-muted-foreground">{t('sfModulesExt.tc_loadingText')}</p>
         </div>
       ) : !data || data.games.length === 0 ? (
         <div className="p-8 sm:p-12 rounded-3xl bg-card border border-border/80 text-center space-y-4 shadow-sm">
@@ -243,9 +254,9 @@ export const TodayCodesView: React.FC<TodayCodesViewProps> = ({
             <Gift className="w-7 h-7" />
           </div>
           <div className="space-y-1.5 max-w-md mx-auto">
-            <h3 className="text-lg font-bold text-foreground">Hôm Nay Chưa Có Mã Ngày Mới</h3>
+            <h3 className="text-lg font-bold text-foreground">{t('sfModulesExt.tc_emptyTitle')}</h3>
             <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              Hiện tại chưa có mã nào gắn hạn chót trong ngày hôm nay. Hãy quay lại vào các khung giờ phát code sự kiện hoặc tra cứu kho mã vĩnh viễn/dài hạn tại Trang Chủ!
+              {t('sfModulesExt.tc_emptyDesc')}
             </p>
           </div>
           {onBackToHome && (
@@ -255,17 +266,17 @@ export const TodayCodesView: React.FC<TodayCodesViewProps> = ({
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm transition-all cursor-pointer active:scale-95 shadow-lg shadow-amber-500/20"
             >
               <Gamepad2 className="w-4 h-4" />
-              <span>Xem Tất Cả Game & Giftcode</span>
+              <span>{t('sfModulesExt.tc_viewAllGamesBtn')}</span>
             </button>
           )}
         </div>
       ) : (
         <div className="space-y-6">
           <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
-            <span>Đang hiển thị {totalGames} tựa game có mã hôm nay</span>
+            <span>{t('sfModulesExt.tc_showingGames', { count: formatNumber(totalGames) })}</span>
             <span className="flex items-center gap-1 text-emerald-500 dark:text-emerald-400 font-medium">
               <ShieldCheck className="w-3.5 h-3.5" />
-              Mã công khai đã xác minh
+              {t('sfModulesExt.tc_verifiedBadge')}
             </span>
           </div>
 
@@ -298,7 +309,7 @@ export const TodayCodesView: React.FC<TodayCodesViewProps> = ({
                       {grp.game_name}
                     </h3>
                     <p className="text-[11px] text-muted-foreground truncate">
-                      {grp.publisher || 'Nhà phát hành chính thức'}
+                      {grp.publisher || t('sfModulesExt.tc_officialPublisher')}
                     </p>
                   </div>
                   <button
@@ -308,7 +319,7 @@ export const TodayCodesView: React.FC<TodayCodesViewProps> = ({
                       if (targetSlug && targetSlug !== 'undefined') onSelectGame(targetSlug);
                     }}
                     className="p-2 rounded-xl bg-muted/60 hover:bg-amber-500/20 text-muted-foreground hover:text-amber-500 dark:hover:text-amber-400 border border-border/60 transition-all cursor-pointer active:scale-90"
-                    title="Xem toàn bộ mã của game"
+                    title={t('sfModulesExt.tc_viewAllGameCodesTitle')}
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                   </button>
@@ -329,7 +340,7 @@ export const TodayCodesView: React.FC<TodayCodesViewProps> = ({
                               {c.code}
                             </span>
                             <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-sm bg-rose-500/15 text-rose-500 dark:text-rose-400 border border-rose-500/30 shrink-0">
-                              Hôm nay
+                              {t('sfModulesExt.tc_todayTag')}
                             </span>
                           </div>
                           {c.rewards && (
@@ -351,12 +362,12 @@ export const TodayCodesView: React.FC<TodayCodesViewProps> = ({
                           {isCopied ? (
                             <>
                               <Check className="w-3 h-3 stroke-[2.5]" />
-                              <span>Đã chép</span>
+                              <span>{t('sfModulesExt.tc_copiedBtn')}</span>
                             </>
                           ) : (
                             <>
                               <Copy className="w-3 h-3" />
-                              <span>Chép</span>
+                              <span>{t('sfModulesExt.tc_copyBtn')}</span>
                             </>
                           )}
                         </button>

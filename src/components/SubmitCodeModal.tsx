@@ -5,6 +5,7 @@ import { dataService } from '../services/dataService';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { useModalEscape } from '../hooks/useModalEscape';
 import type { GameItem } from '../types/game';
+import { useLanguage } from '../context/LanguageContext';
 
 interface SubmitCodeModalProps {
   isOpen: boolean;
@@ -19,6 +20,7 @@ export const SubmitCodeModal: React.FC<SubmitCodeModalProps> = ({
   games,
   onSuccess,
 }) => {
+  const { t, formatNumber } = useLanguage();
   const currentUser = dataService.getCurrentUser();
   const [selectedSlug, setSelectedSlug] = useState('');
   const [codeValue, setCodeValue] = useState('');
@@ -35,11 +37,11 @@ export const SubmitCodeModal: React.FC<SubmitCodeModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSlug) {
-      setError('Vui lòng chọn tựa game cần đóng góp code.');
+      setError(t('sfModulesExt.sub_errNoGame'));
       return;
     }
     if (!codeValue.trim()) {
-      setError('Vui lòng nhập mã code.');
+      setError(t('sfModulesExt.sub_errNoCode'));
       return;
     }
 
@@ -50,7 +52,7 @@ export const SubmitCodeModal: React.FC<SubmitCodeModalProps> = ({
       selectedSlug,
       codeValue,
       rewards,
-      submitterName || 'Game thủ Cộng đồng',
+      submitterName || t('sfModulesExt.sub_defaultSubmitter'),
       submitterEmail || 'member@member.pine-mall.internal'
     );
     setIsSubmitting(false);
@@ -61,7 +63,7 @@ export const SubmitCodeModal: React.FC<SubmitCodeModalProps> = ({
       setRewards('');
       onClose();
     } else {
-      setError('Có lỗi xảy ra khi lưu mã code. Vui lòng thử lại.');
+      setError(t('sfModulesExt.sub_errSaveFailed'));
     }
   };
 
@@ -84,10 +86,10 @@ export const SubmitCodeModal: React.FC<SubmitCodeModalProps> = ({
             </div>
             <div className="min-w-0 flex-1">
               <h3 className="font-heading font-bold text-base sm:text-lg text-foreground truncate">
-                Đóng Góp Mã Giftcode Mới
+                {t('sfModulesExt.sub_modalTitle')}
               </h3>
               <p className="text-xs text-muted-foreground truncate">
-                Chia sẻ mã code bạn tìm được cho cộng đồng game thủ
+                {t('sfModulesExt.sub_modalSubtitle')}
               </p>
             </div>
           </div>
@@ -95,8 +97,8 @@ export const SubmitCodeModal: React.FC<SubmitCodeModalProps> = ({
           <button
             onClick={onClose}
             className="p-2 sm:p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 hover:border-slate-600 shadow-md cursor-pointer transition-all active:scale-90 flex items-center justify-center shrink-0"
-            aria-label="Đóng"
-            title="Đóng"
+            aria-label={t('sfModulesExt.sub_close')}
+            title={t('sfModulesExt.sub_close')}
           >
             <X className="w-5 h-5 text-white" />
           </button>
@@ -113,7 +115,7 @@ export const SubmitCodeModal: React.FC<SubmitCodeModalProps> = ({
           {/* Select Game */}
           <div>
             <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-              Chọn Tựa Game *
+              {t('sfModulesExt.sub_lblGame')}
             </label>
             <select
               value={selectedSlug}
@@ -122,11 +124,11 @@ export const SubmitCodeModal: React.FC<SubmitCodeModalProps> = ({
               required
             >
               <option value="" className="bg-card text-muted-foreground">
-                -- Chọn một trong 593 tựa game --
+                {t('sfModulesExt.sub_optSelectGame', { count: formatNumber(games.length || 593) })}
               </option>
               {games.map((g) => (
                 <option key={g.id} value={g.slug} className="bg-card text-foreground">
-                  {g.name} ({g.publisher || 'NPH'})
+                  {g.name} ({g.publisher || t('sfModulesExt.sub_defaultPublisher')})
                 </option>
               ))}
             </select>
@@ -135,13 +137,13 @@ export const SubmitCodeModal: React.FC<SubmitCodeModalProps> = ({
           {/* Code Value */}
           <div>
             <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-              Mã Code * (Ví dụ: VIP999, TANTHU2026)
+              {t('sfModulesExt.sub_lblCode')}
             </label>
             <input
               type="text"
               value={codeValue}
               onChange={(e) => setCodeValue(e.target.value.toUpperCase())}
-              placeholder="Nhập chính xác mã giftcode"
+              placeholder={t('sfModulesExt.sub_phCode')}
               className="w-full px-3.5 py-2.5 rounded-xl bg-muted/50 border border-border text-foreground font-mono font-bold text-sm focus:ring-2 focus:ring-primary focus:outline-none uppercase"
               required
             />
@@ -150,13 +152,13 @@ export const SubmitCodeModal: React.FC<SubmitCodeModalProps> = ({
           {/* Rewards info */}
           <div>
             <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-              Phần Thưởng Kèm Theo (Tùy chọn)
+              {t('sfModulesExt.sub_lblRewards')}
             </label>
             <input
               type="text"
               value={rewards}
               onChange={(e) => setRewards(e.target.value)}
-              placeholder="Ví dụ: 500 Kim Cương, Rương Tướng SSR, 10 Vé Quay"
+              placeholder={t('sfModulesExt.sub_phRewards')}
               className="w-full px-3.5 py-2.5 rounded-xl bg-muted/50 border border-border text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
             />
           </div>
@@ -165,19 +167,19 @@ export const SubmitCodeModal: React.FC<SubmitCodeModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                Tên Của Bạn (Tùy chọn)
+                {t('sfModulesExt.sub_lblName')}
               </label>
               <input
                 type="text"
                 value={submitterName}
                 onChange={(e) => setSubmitterName(e.target.value)}
-                placeholder="Ví dụ: Minh Tuấn"
+                placeholder={t('sfModulesExt.sub_phName')}
                 className="w-full px-3.5 py-2 rounded-xl bg-muted/50 border border-border text-foreground text-xs focus:ring-2 focus:ring-primary focus:outline-none"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                Email Liên Hệ (Tùy chọn)
+                {t('sfModulesExt.sub_lblEmail')}
               </label>
               <input
                 type="email"
@@ -196,7 +198,7 @@ export const SubmitCodeModal: React.FC<SubmitCodeModalProps> = ({
               onClick={onClose}
               className="px-4 py-2.5 rounded-xl bg-muted hover:bg-muted/80 text-muted-foreground hover:text-foreground text-xs font-semibold cursor-pointer"
             >
-              Hủy bỏ
+              {t('sfModulesExt.sub_cancelBtn')}
             </button>
             <button
               type="submit"
@@ -204,7 +206,7 @@ export const SubmitCodeModal: React.FC<SubmitCodeModalProps> = ({
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-glow-primary cursor-pointer disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>{isSubmitting ? 'Đang gửi...' : 'Gửi Mã Ngay'}</span>
+              <span>{isSubmitting ? t('sfModulesExt.sub_submittingBtn') : t('sfModulesExt.sub_submitBtn')}</span>
             </button>
           </div>
         </form>

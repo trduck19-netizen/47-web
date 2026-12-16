@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { formatPeerVnd } from './PeerOfferChatCard';
 import { sanitizeImageUrl } from '../../utils/safeImageUrl';
 
@@ -72,6 +73,7 @@ export const PeerMarketView: React.FC<PeerMarketViewProps> = ({
   onOpenChatConversation,
 }) => {
   const { t, language } = useLanguage();
+  const localeTag = getStorefrontLocaleTag(language);
   const formDialogRef = useRef<HTMLDialogElement | null>(null);
   const offerDialogRef = useRef<HTMLDialogElement | null>(null);
   const reportDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -620,7 +622,7 @@ export const PeerMarketView: React.FC<PeerMarketViewProps> = ({
         </div>
         <div className="flex justify-between gap-2">
           <span className="text-slate-600 dark:text-slate-300">{t('peerMarket.platformFeeLabel')}</span>
-          <span className="font-extrabold text-emerald-600 dark:text-emerald-400">0 ₫</span>
+          <span className="font-extrabold text-emerald-600 dark:text-emerald-400">{formatPeerVnd(0, language)}</span>
         </div>
         <div className="flex justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-700">
           <span className="font-semibold text-slate-700 dark:text-slate-200">{t('peerMarket.buyerTotalLabel')}</span>
@@ -770,11 +772,11 @@ export const PeerMarketView: React.FC<PeerMarketViewProps> = ({
                   </div>
                   <div>
                     <span className="font-semibold">{t('peerMarket.lockedAtLabel')}:</span>{' '}
-                    {new Date(selectedTradeData.trade.locked_at).toLocaleString(language === 'en' ? 'en-US' : 'vi-VN')}
+                    {new Date(selectedTradeData.trade.locked_at).toLocaleString(localeTag)}
                   </div>
                   <div>
                     <span className="font-semibold">{t('peerMarket.holdExpiresLabel')}:</span>{' '}
-                    {new Date(selectedTradeData.trade.hold_expires_at).toLocaleString(language === 'en' ? 'en-US' : 'vi-VN')}
+                    {new Date(selectedTradeData.trade.hold_expires_at).toLocaleString(localeTag)}
                   </div>
                 </div>
               </div>
@@ -829,7 +831,7 @@ export const PeerMarketView: React.FC<PeerMarketViewProps> = ({
                       </div>
                       {selectedTradeData.trade.seller_confirmed_delivered_at && (
                         <div className="text-[10px] text-slate-500">
-                          {new Date(selectedTradeData.trade.seller_confirmed_delivered_at).toLocaleString(language === 'en' ? 'en-US' : 'vi-VN')}
+                          {new Date(selectedTradeData.trade.seller_confirmed_delivered_at).toLocaleString(localeTag)}
                         </div>
                       )}
                     </div>
@@ -848,7 +850,7 @@ export const PeerMarketView: React.FC<PeerMarketViewProps> = ({
                       </div>
                       {selectedTradeData.trade.buyer_confirmed_received_at && (
                         <div className="text-[10px] text-slate-500">
-                          {new Date(selectedTradeData.trade.buyer_confirmed_received_at).toLocaleString(language === 'en' ? 'en-US' : 'vi-VN')}
+                          {new Date(selectedTradeData.trade.buyer_confirmed_received_at).toLocaleString(localeTag)}
                         </div>
                       )}
                     </div>
@@ -943,7 +945,7 @@ export const PeerMarketView: React.FC<PeerMarketViewProps> = ({
                         {ev.event_type} · {ev.actor_role}
                       </div>
                       <div className="text-[10px] text-slate-500">
-                        {new Date(ev.created_at).toLocaleString(language === 'en' ? 'en-US' : 'vi-VN')}
+                        {new Date(ev.created_at).toLocaleString(localeTag)}
                       </div>
                     </li>
                   ))}
@@ -1415,7 +1417,7 @@ export const PeerMarketView: React.FC<PeerMarketViewProps> = ({
                     </div>
                     <div className="text-xs text-slate-500">
                       {t('peerMarket.itemPriceLabel')}: <strong>{formatPeerVnd(tr.item_price_vnd, language)}</strong> ·{' '}
-                      {t('peerMarket.platformFeeLabel')}: <strong className="text-emerald-600">0 ₫</strong>
+                      {t('peerMarket.platformFeeLabel')}: <strong className="text-emerald-600">{formatPeerVnd(0, language)}</strong>
                     </div>
                   </div>
                   <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold shrink-0">

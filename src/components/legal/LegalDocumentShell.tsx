@@ -28,7 +28,21 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
-import { getStorefrontLangPrefix } from '../../i18n/storefrontMultilangText';
+import {
+  getStorefrontLangPrefix,
+  getStorefrontLocaleTag,
+  normalizeStorefrontLang,
+  type StorefrontActiveLang,
+} from '../../i18n/storefrontMultilangText';
+
+const LEGAL_LANG_MAP: Record<StorefrontActiveLang, LegalLang> = {
+  vi: 'vi',
+  en: 'en',
+  zh: 'en',
+  th: 'en',
+  lo: 'en',
+  ru: 'en',
+};
 import type { UserProfile } from '../../types/game';
 import {
   buildLegalOfflineHtml,
@@ -147,7 +161,7 @@ export const LegalDocumentShell: React.FC<LegalDocumentShellProps> = ({
 }) => {
   const { t, language } = useLanguage();
   const { brand } = useBrand();
-  const lang: LegalLang = language === 'en' ? 'en' : 'vi';
+  const lang: LegalLang = LEGAL_LANG_MAP[normalizeStorefrontLang(language)];
 
   const [cmsOverride, setCmsOverride] = useState<LegalCmsOverride | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -537,12 +551,12 @@ export const LegalDocumentShell: React.FC<LegalDocumentShellProps> = ({
     if (!storedAcceptance?.acceptedAt) return '';
     try {
       return new Date(storedAcceptance.acceptedAt).toLocaleString(
-        lang === 'en' ? 'en-US' : 'vi-VN'
+        getStorefrontLocaleTag(language)
       );
     } catch {
       return storedAcceptance.acceptedAt;
     }
-  }, [storedAcceptance, lang]);
+  }, [storedAcceptance, language]);
 
   const langPrefix = getStorefrontLangPrefix(language);
   const homeHref = langPrefix ? `${langPrefix}/` : '/';

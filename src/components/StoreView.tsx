@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLanguage } from '../context/LanguageContext';
-import { pickBilingualRecordField } from '../i18n/storefrontMultilangText';
+import { pickBilingualRecordField, pickCmsLocaleOverride } from '../i18n/storefrontMultilangText';
 import {
   ShoppingBag,
   ShoppingCart,
@@ -496,9 +496,9 @@ export const StoreView: React.FC<StoreViewProps> = ({
               const cmsDescRaw = String(cmsIntro?.content || '').trim();
               const isLegacyCmsTitle = legacyDefaultTitles.has(cmsTitleRaw.toLowerCase());
               const isLegacyCmsBadge = legacyDefaultBadges.has(cmsBadgeRaw.toLowerCase());
-              const resolvedBadge = language !== 'vi' ? t('store.badge') : (cmsBadgeRaw && !isLegacyCmsBadge ? cmsBadgeRaw : t('store.badge'));
-              const resolvedTitle = language !== 'vi' ? t('store.headerTitle') : (cmsTitleRaw && !isLegacyCmsTitle ? cmsTitleRaw : t('store.headerTitle'));
-              const resolvedDesc = language !== 'vi' ? t('store.headerDesc') : (cmsDescRaw && !isLegacyCmsTitle ? cmsDescRaw : t('store.headerDesc'));
+              const resolvedBadge = pickCmsLocaleOverride(language, !isLegacyCmsBadge ? cmsBadgeRaw : '', '') || t('store.badge');
+              const resolvedTitle = pickCmsLocaleOverride(language, !isLegacyCmsTitle ? cmsTitleRaw : '', '') || t('store.headerTitle');
+              const resolvedDesc = pickCmsLocaleOverride(language, !isLegacyCmsTitle ? cmsDescRaw : '', '') || t('store.headerDesc');
               return (
                 <>
                   <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[11px] font-bold border border-white/30">
@@ -528,10 +528,10 @@ export const StoreView: React.FC<StoreViewProps> = ({
             <ShieldCheck className="w-4 h-4 text-[#ffe97a] shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <span className="font-heading font-bold text-xs text-white block">
-                {language !== 'vi' ? t('store.warrantyTitle') : (cmsIntro?.extraData?.warrantyTitle || t('store.warrantyTitle'))}
+                {pickCmsLocaleOverride(language, cmsIntro?.extraData?.warrantyTitle, '') || t('store.warrantyTitle')}
               </span>
               <span className="text-[10px] text-orange-50/90 block">
-                {language !== 'vi' ? t('store.warrantyDesc') : (cmsIntro?.extraData?.warrantyDesc || t('store.warrantyDesc'))}
+                {pickCmsLocaleOverride(language, cmsIntro?.extraData?.warrantyDesc, '') || t('store.warrantyDesc')}
               </span>
             </div>
           </div>

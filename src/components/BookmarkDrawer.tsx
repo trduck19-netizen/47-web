@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X, Bookmark, Trash2, ChevronRight, Gift } from 'lucide-react';
 import type { GameItem } from '../types/game';
 import { useModalEscape } from '../hooks/useModalEscape';
+import { useLanguage } from '../context/LanguageContext';
 
 interface BookmarkDrawerProps {
   isOpen: boolean;
@@ -21,6 +22,7 @@ export const BookmarkDrawer: React.FC<BookmarkDrawerProps> = ({
   onSelectGame,
   onClearAll,
 }) => {
+  const { t, formatNumber } = useLanguage();
   const uniqueBookmarkedGames = React.useMemo(() => {
     const seen = new Set<string>();
     return (bookmarkedGames || []).filter((g) => {
@@ -52,18 +54,18 @@ export const BookmarkDrawer: React.FC<BookmarkDrawerProps> = ({
             </div>
             <div>
               <h3 className="font-heading font-bold text-base sm:text-lg text-foreground">
-                Tủ Game Đã Lưu ({uniqueBookmarkedGames.length})
+                {t('sfModulesExt.bm_title', { count: formatNumber(uniqueBookmarkedGames.length) })}
               </h3>
               <p className="text-xs text-muted-foreground">
-                Danh sách các game bạn đang theo dõi giftcode
+                {t('sfModulesExt.bm_subtitle')}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
             className="p-2 sm:p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 hover:border-slate-600 shadow-md cursor-pointer transition-all active:scale-90 flex items-center justify-center shrink-0"
-            aria-label="Đóng"
-            title="Đóng"
+            aria-label={t('sfModulesExt.bm_close')}
+            title={t('sfModulesExt.bm_close')}
           >
             <X className="w-5 h-5 text-white" />
           </button>
@@ -74,9 +76,9 @@ export const BookmarkDrawer: React.FC<BookmarkDrawerProps> = ({
           {uniqueBookmarkedGames.length === 0 ? (
             <div className="py-16 text-center text-muted-foreground">
               <Bookmark className="w-12 h-12 mx-auto mb-3 opacity-30" />
-              <p className="text-sm font-medium text-foreground">Tủ game đang trống</p>
+              <p className="text-sm font-medium text-foreground">{t('sfModulesExt.bm_emptyTitle')}</p>
               <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">
-                Bấm vào biểu tượng bookmark trên các thẻ game để lưu lại và theo dõi mã code nhanh chóng.
+                {t('sfModulesExt.bm_emptyDesc')}
               </p>
             </div>
           ) : (
@@ -117,10 +119,10 @@ export const BookmarkDrawer: React.FC<BookmarkDrawerProps> = ({
                     </h4>
                     <div className="flex items-center gap-2 mt-0.5">
                       <span className="text-[11px] text-muted-foreground truncate">
-                        {game.publisher || 'NPH'}
+                        {game.publisher || t('sfModulesExt.bm_defaultPublisher')}
                       </span>
                       <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-0.5">
-                        <Gift className="w-3 h-3" /> {game.codes_count || 0}
+                        <Gift className="w-3 h-3" /> {formatNumber(game.codes_count || 0)}
                       </span>
                     </div>
                   </div>
@@ -130,7 +132,7 @@ export const BookmarkDrawer: React.FC<BookmarkDrawerProps> = ({
                   <button
                     onClick={() => onRemoveBookmark(game.id)}
                     className="p-1.5 rounded-lg text-muted-foreground hover:text-accent hover:bg-accent/10 transition-colors cursor-pointer"
-                    title="Xóa khỏi tủ game"
+                    title={t('sfModulesExt.bm_removeTitle')}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -156,13 +158,13 @@ export const BookmarkDrawer: React.FC<BookmarkDrawerProps> = ({
               onClick={onClearAll}
               className="text-xs text-muted-foreground hover:text-accent font-semibold transition-colors cursor-pointer"
             >
-              Xóa tất cả
+              {t('sfModulesExt.bm_clearAll')}
             </button>
             <button
               onClick={onClose}
               className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-sm cursor-pointer"
             >
-              Đóng
+              {t('sfModulesExt.bm_close')}
             </button>
           </div>
         )}

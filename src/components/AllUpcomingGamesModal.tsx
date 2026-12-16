@@ -5,6 +5,8 @@ import type { UpcomingGame } from '../types/game';
 import { getUpcomingGameIconUrl, handleUpcomingImageError } from '../utils/upcomingGameIconUtils';
 import { calculateEffectiveOrder, calculateEffectiveSubscribers } from '../utils/upcomingGameGrowthUtils';
 import { useModalEscape } from '../hooks/useModalEscape';
+import { useLanguage } from '../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../i18n/storefrontMultilangText';
 
 interface AllUpcomingGamesModalProps {
   isOpen: boolean;
@@ -62,8 +64,8 @@ function calculateTimeRemaining(targetDateStr?: string | null): TimeRemaining {
   }
 }
 
-function formatReleaseDate(dateStr?: string | null): string {
-  if (!dateStr) return 'Chưa rõ ngày';
+function formatReleaseDate(dateStr: string | null | undefined, unknownLabel: string): string {
+  if (!dateStr) return unknownLabel;
   try {
     const d = new Date(dateStr);
     if (isNaN(d.getTime())) return dateStr;
@@ -86,6 +88,7 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
   onShowToast,
   initialSelectedSlug,
 }) => {
+  const { t, language, formatNumber } = useLanguage();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusTab, setStatusTab] = useState<'ALL' | 'UPCOMING' | 'PENDING' | 'RELEASED'>('ALL');
   const [activeFilter, setActiveFilter] = useState<'ALL' | 'WEEK' | 'MONTH' | 'BOOKMARKED'>('ALL');
@@ -170,7 +173,7 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
     }
 
     if (orderA !== orderB) return orderA - orderB;
-    return String(a.name || '').localeCompare(String(b.name || ''), 'vi');
+    return String(a.name || '').localeCompare(String(b.name || ''), getStorefrontLocaleTag(language));
   });
 
   const handleNotifyClick = (game: UpcomingGame, e: React.MouseEvent) => {
@@ -181,12 +184,12 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
     if (onShowToast) {
       if (!isCurrentlySaved) {
         onShowToast(
-          `Đã bật Báo Code cho "${game.name}"!`,
-          `Game đã được ghim lên đầu danh sách theo dõi của bạn.`,
+          t('sfViewsExt.upcoming_notifyOnTitle', { name: game.name }),
+          t('sfViewsExt.upcoming_notifyOnDesc'),
           'success'
         );
       } else {
-        onShowToast(`Đã tắt Báo Code cho "${game.name}".`, undefined, 'info');
+        onShowToast(t('sfViewsExt.upcoming_notifyOffTitle', { name: game.name }), undefined, 'info');
       }
     }
   };
@@ -209,14 +212,14 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <h3 className="font-heading font-bold text-sm sm:text-base text-foreground truncate">
-                  Lịch Ra Mắt Game & Quà Dự Kiến
+                  {t('sfViewsExt.upcoming_modalTitle')}
                 </h3>
                 <span className="px-1.5 py-0.2 rounded-full text-[10px] sm:text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shrink-0">
                   {upcomingGames.length}
                 </span>
               </div>
               <p className="hidden sm:block text-[11px] text-muted-foreground mt-0.5">
-                Cập nhật giờ G mở server chính thức và danh sách mã quà tặng độc quyền
+                {t('sfViewsExt.upcoming_modalSubtitle')}
               </p>
             </div>
           </div>
@@ -224,8 +227,8 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
           <button
             onClick={onClose}
             className="w-8 h-8 sm:w-8.5 sm:h-8.5 rounded-lg sm:rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 hover:border-slate-600 shadow-sm cursor-pointer transition-all active:scale-95 flex items-center justify-center shrink-0"
-            aria-label="Đóng"
-            title="Đóng"
+            aria-label={t('sfViewsExt.common_close')}
+            title={t('sfViewsExt.common_close')}
           >
             <X className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
           </button>
@@ -243,7 +246,7 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
                   : 'bg-secondary hover:bg-secondary/80 text-muted-foreground'
               }`}
             >
-              Tất Cả ({upcomingGames.length})
+              {t('sfViewsExt.upcoming_tabAll', { count: upcomingGames.length })}
             </button>
             <button
               onClick={() => setStatusTab('UPCOMING')}
@@ -253,7 +256,7 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
                   : 'bg-secondary hover:bg-secondary/80 text-muted-foreground'
               }`}
             >
-              Đang Chờ Mở ({upcomingGames.filter((g) => g.status === 'UPCOMING' || g.status === 'APPROVED').length})
+              {t('sfViewsExt.upcoming_tabUpcoming', { count: upcomingGames.filter((g) => g.status === 'UPCOMING' || g.status === 'APPROVED').length })}
             </button>
             <button
               onClick={() => setStatusTab('PENDING')}
@@ -263,7 +266,7 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
                   : 'bg-secondary hover:bg-secondary/80 text-muted-foreground'
               }`}
             >
-              Chờ Duyệt ({upcomingGames.filter((g) => g.status === 'PENDING').length})
+              {t('sfViewsExt.upcoming_tabPending', { count: upcomingGames.filter((g) => g.status === 'PENDING').length })}
             </button>
             <button
               onClick={() => setStatusTab('RELEASED')}
@@ -273,7 +276,7 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
                   : 'bg-secondary hover:bg-secondary/80 text-muted-foreground'
               }`}
             >
-              Đã Ra Mắt ({upcomingGames.filter((g) => g.status === 'LAUNCHED' || g.status === 'RELEASED').length})
+              {t('sfViewsExt.upcoming_tabReleased', { count: upcomingGames.filter((g) => g.status === 'LAUNCHED' || g.status === 'RELEASED').length })}
             </button>
           </div>
 
@@ -285,7 +288,7 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Tìm theo tên game, nhà phát hành..."
+                placeholder={t('sfViewsExt.upcoming_searchPlaceholder')}
                 className="w-full pl-8 pr-3 py-1.5 rounded-lg sm:rounded-xl bg-secondary/80 border border-border/80 focus:border-cyan-400 text-xs text-foreground placeholder:text-muted-foreground outline-none transition-all"
               />
             </div>
@@ -300,7 +303,7 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
                     : 'bg-secondary hover:bg-secondary/80 text-muted-foreground'
                 }`}
               >
-                Mọi thời gian
+                {t('sfViewsExt.upcoming_filterAllTime')}
               </button>
               <button
                 onClick={() => setActiveFilter('WEEK')}
@@ -310,7 +313,7 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
                     : 'bg-secondary hover:bg-secondary/80 text-muted-foreground'
                 }`}
               >
-                7 ngày tới
+                {t('sfViewsExt.upcoming_filterWeek')}
               </button>
               <button
                 onClick={() => setActiveFilter('MONTH')}
@@ -320,7 +323,7 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
                     : 'bg-secondary hover:bg-secondary/80 text-muted-foreground'
                 }`}
               >
-                Tháng này
+                {t('sfViewsExt.upcoming_filterMonth')}
               </button>
               <button
                 onClick={() => setActiveFilter('BOOKMARKED')}
@@ -331,7 +334,7 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
               }`}
             >
               <Bell className="w-2.5 h-2.5" />
-              <span>Đã Báo</span>
+              <span>{t('sfViewsExt.upcoming_filterBookmarked')}</span>
             </button>
           </div>
         </div>
@@ -342,9 +345,9 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
           {sortedGames.length === 0 ? (
             <div className="py-12 text-center text-muted-foreground">
               <Calendar className="w-10 h-10 mx-auto mb-2 opacity-30 text-cyan-400" />
-              <p className="text-sm font-medium text-foreground">Không tìm thấy tựa game nào</p>
+              <p className="text-sm font-medium text-foreground">{t('sfViewsExt.upcoming_emptyTitle')}</p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Thử thay đổi từ khóa tìm kiếm hoặc chọn mốc thời gian khác.
+                {t('sfViewsExt.upcoming_emptyDesc')}
               </p>
             </div>
           ) : (
@@ -384,7 +387,7 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
                           ) : (
                             <div className="w-full h-full flex flex-col items-center justify-center bg-slate-800/90 text-slate-500 border border-dashed border-cyan-500/30 p-1">
                               <Gamepad2 className="w-4 h-4 text-cyan-400/70" />
-                              <span className="text-[8px] font-bold text-cyan-300/80 leading-none mt-0.5">Chờ Logo</span>
+                              <span className="text-[8px] font-bold text-cyan-300/80 leading-none mt-0.5">{t('sfViewsExt.upcoming_logoPending')}</span>
                             </div>
                           )}
                         </div>
@@ -395,7 +398,7 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
                             </h4>
                             {isTarget && (
                               <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shrink-0">
-                                Đang chọn
+                                {t('sfViewsExt.upcoming_selectedBadge')}
                               </span>
                             )}
                           </div>
@@ -414,23 +417,23 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
                           <div className="flex items-center justify-between w-full">
                             <div className="flex items-center gap-1.5 text-[11px] text-amber-300 font-medium">
                               <Calendar className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                              <span>Chưa rõ ngày ra mắt</span>
+                              <span>{t('sfViewsExt.upcoming_dateTba')}</span>
                             </div>
                             <span className="text-[10px] font-semibold text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded border border-slate-700/60">
-                              Đang cập nhật
+                              {t('sfViewsExt.upcoming_updating')}
                             </span>
                           </div>
                         ) : (
                           <>
                             <div className="flex items-center gap-1 text-[11px] text-muted-foreground truncate">
                               <Calendar className="w-3 h-3 text-cyan-400 shrink-0" />
-                              <span className="font-semibold text-slate-200 truncate">{formatReleaseDate(game.releaseDate)}</span>
+                              <span className="font-semibold text-slate-200 truncate">{formatReleaseDate(game.releaseDate, t('sfViewsExt.upcoming_dateTbaShort'))}</span>
                             </div>
 
                             {time.isReleased ? (
                               <span className="text-[10px] font-bold text-emerald-400 flex items-center gap-1 shrink-0 animate-pulse">
                                 <Sparkles className="w-3 h-3 text-amber-400" />
-                                ĐÃ MỞ SERVER
+                                {t('sfViewsExt.upcoming_serverOpen')}
                               </span>
                             ) : (
                               <div className="font-mono font-bold text-[11px] text-cyan-300 flex items-center gap-0.5 shrink-0">
@@ -452,10 +455,14 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
                         <div className="flex items-center justify-between text-[10px] mb-1">
                           <span className="font-semibold text-amber-400 flex items-center gap-1">
                             <Gift className="w-2.5 h-2.5 text-amber-400" />
-                            <span>Quà dự kiến {expectedCodes.length > 0 ? `(${expectedCodes.length})` : ''}:</span>
+                            <span>
+                              {expectedCodes.length > 0
+                                ? t('sfViewsExt.upcoming_expectedRewardsCount', { count: expectedCodes.length })
+                                : t('sfViewsExt.upcoming_expectedRewards')}
+                            </span>
                           </span>
                           <span className="text-[9px] text-muted-foreground">
-                            {calculateEffectiveSubscribers(game, now).toLocaleString('vi-VN')} người canh
+                            {t('sfViewsExt.upcoming_watchersCount', { count: formatNumber(calculateEffectiveSubscribers(game, now)) })}
                           </span>
                         </div>
                         {expectedCodes.length > 0 ? (
@@ -476,7 +483,7 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
                           </div>
                         ) : (
                           <div className="text-[10px] text-muted-foreground italic bg-secondary/40 px-2 py-0.5 rounded border border-border/50">
-                            Chưa có quà dự kiến (Đang cập nhật từ NPH)
+                            {t('sfViewsExt.upcoming_noExpectedCodes')}
                           </div>
                         )}
                       </div>
@@ -491,17 +498,17 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
                             ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30'
                             : 'bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 shadow-cyan-500/25'
                         }`}
-                        title={isSaved ? 'Đã bật báo code khi mở server' : 'Nhận thông báo & ghim lên theo dõi'}
+                        title={isSaved ? t('sfViewsExt.upcoming_notifyActiveTitle') : t('sfViewsExt.upcoming_notifyInactiveTitle')}
                       >
                         {isSaved ? (
                           <>
                             <Check className="w-3.5 h-3.5 text-emerald-400" />
-                            <span>Đã Báo Code</span>
+                            <span>{t('sfViewsExt.upcoming_notifiedBtn')}</span>
                           </>
                         ) : (
                           <>
                             <Bell className="w-3.5 h-3.5 text-slate-950" />
-                            <span>Báo Code Khi Mở</span>
+                            <span>{t('sfViewsExt.upcoming_notifyBtn')}</span>
                           </>
                         )}
                       </button>
@@ -513,9 +520,9 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
                           className="px-2.5 py-1.5 rounded-lg bg-secondary hover:bg-secondary/80 text-foreground text-xs font-medium border border-border/60 transition-colors flex items-center gap-1 shrink-0"
-                          title="Trang chủ NPH"
+                          title={t('sfViewsExt.upcoming_publisherSiteTitle')}
                         >
-                          <span>Trang Chủ</span>
+                          <span>{t('sfViewsExt.upcoming_homepageBtn')}</span>
                           <ExternalLink className="w-3 h-3 text-muted-foreground" />
                         </a>
                       )}

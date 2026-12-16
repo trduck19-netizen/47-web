@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BellRing, X } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { useModalEscape } from '../../hooks/useModalEscape';
 import { createDigitalWatchRule } from '../../services/digitalFeaturesService';
 
@@ -109,7 +110,7 @@ export const DigitalWatchModal: React.FC<DigitalWatchModalProps> = ({
           </div>
           <div className="text-[11px] text-muted-foreground mt-1">
             {t('digitalFeatures.watch.currentInfo', {
-              price: currentPriceCore.toLocaleString(language === 'en' ? 'en-US' : 'vi-VN'),
+              price: currentPriceCore.toLocaleString(getStorefrontLocaleTag(language)),
               stock: String(currentStock),
             })}
           </div>

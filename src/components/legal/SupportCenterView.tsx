@@ -24,6 +24,21 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
+import {
+  getStorefrontLangPrefix,
+  normalizeStorefrontLang,
+  pickBilingualRecordField,
+  type StorefrontActiveLang,
+} from '../../i18n/storefrontMultilangText';
+
+const LEGAL_LANG_MAP: Record<StorefrontActiveLang, LegalLang> = {
+  vi: 'vi',
+  en: 'en',
+  zh: 'en',
+  th: 'en',
+  lo: 'en',
+  ru: 'en',
+};
 import { dispatchOpenChatIntent } from '../../hooks/useAdaptiveMessaging';
 import type { LegalBrandVars, LegalCmsOverride, LegalLang } from '../../data/legalTypes';
 import {
@@ -77,8 +92,8 @@ const SupportCenterView: React.FC<SupportCenterViewProps> = ({
 }) => {
   const { t, language } = useLanguage();
   const { brand } = useBrand();
-  const lang: LegalLang = language === 'en' ? 'en' : 'vi';
-  const langPrefix = language === 'en' ? '/en' : '';
+  const lang: LegalLang = LEGAL_LANG_MAP[normalizeStorefrontLang(language)];
+  const langPrefix = getStorefrontLangPrefix(language);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [cmsOverride, setCmsOverride] = useState<LegalCmsOverride | null>(null);
@@ -146,10 +161,11 @@ const SupportCenterView: React.FC<SupportCenterViewProps> = ({
     [filteredCategories]
   );
 
-  const customNotice =
-    language === 'en'
-      ? (cmsOverride?.customNoticeEn || '').trim()
-      : (cmsOverride?.customNoticeVi || '').trim();
+  const customNotice = pickBilingualRecordField(
+    language,
+    cmsOverride?.customNoticeVi,
+    cmsOverride?.customNoticeEn
+  );
   const safeVideoEmbedUrl = useMemo(
     () => toSafeYoutubeEmbedUrl(cmsOverride?.videoGuideUrl),
     [cmsOverride?.videoGuideUrl]

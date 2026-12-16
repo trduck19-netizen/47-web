@@ -7,19 +7,19 @@ import confetti from 'canvas-confetti';
 import { useLanguage } from '../../context/LanguageContext';
 
 export const PlatformSolutionsView: React.FC = () => {
-  const { formatCurrency } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [selectedPackage, setSelectedPackage] = useState<'startup' | 'pro' | 'buyout'>('pro');
   const [domainRequested, setDomainRequested] = useState('');
-  const [industryFocus, setIndustryFocus] = useState('Thời Trang & Bán Lẻ');
+  const [industryFocus, setIndustryFocus] = useState('fashion');
   const [isSuccess, setIsSuccess] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName.trim() || !phone.trim()) {
-      alert('Vui lòng nhập họ tên và số điện thoại liên hệ');
+      alert(t('sfModulesExt.sol_alertRequired'));
       return;
     }
 
@@ -58,13 +58,13 @@ export const PlatformSolutionsView: React.FC = () => {
       <div className="text-center space-y-4 max-w-3xl mx-auto">
         <div className="inline-flex items-center space-x-1.5 bg-orange-100 text-orange-700 px-3 py-1 rounded-full text-xs font-bold">
           <Sparkles className="w-4 h-4 text-orange-600" />
-          <span>GIẢI PHÁP SÀN THƯƠNG MẠI ĐA NGÀNH TOÀN DIỆN</span>
+          <span>{t('sfModulesExt.sol_heroBadge')}</span>
         </div>
         <h1 className="text-3xl sm:text-5xl font-black text-gray-900 tracking-tight leading-tight">
-          Sở Hữu Sàn TMĐT Riêng Chuẩn Shopee Mall Chỉ Trong 3 Phút
+          {t('sfModulesExt.sol_heroTitle')}
         </h1>
         <p className="text-sm sm:text-base text-gray-600 leading-relaxed">
-          Đầy đủ hệ thống quản trị sản phẩm vật lý & số, tích hợp sẵn vận chuyển bưu chính GHTK/GHN, cổng thanh toán VietQR SePay, kho voucher đa tầng và kiến trúc Cloudflare Serverless siêu tốc chi phí 0đ.
+          {t('sfModulesExt.sol_heroDesc', { cost: formatCurrency(0) })}
         </p>
       </div>
 
@@ -80,30 +80,30 @@ export const PlatformSolutionsView: React.FC = () => {
           }`}
         >
           <div>
-            <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">Khởi Nghiệp</span>
-            <h3 className="text-xl font-black text-gray-900 mt-1">Thuê Cơ Bản</h3>
+            <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">{t('sfModulesExt.sol_pkg1Tag')}</span>
+            <h3 className="text-xl font-black text-gray-900 mt-1">{t('sfModulesExt.sol_pkg1Name')}</h3>
             <div className="mt-4 flex items-baseline space-x-1">
-              <span className="text-3xl font-extrabold text-orange-600">390.000đ</span>
-              <span className="text-xs text-gray-400">/ tháng</span>
+              <span className="text-3xl font-extrabold text-orange-600">{formatCurrency(390000)}</span>
+              <span className="text-xs text-gray-400">{t('sfModulesExt.sol_perMonth')}</span>
             </div>
-            <p className="text-xs text-gray-500 mt-2">Dành cho cá nhân bán lẻ dưới 500 sản phẩm.</p>
+            <p className="text-xs text-gray-500 mt-2">{t('sfModulesExt.sol_pkg1Desc')}</p>
 
             <ul className="mt-6 space-y-3 text-xs text-gray-600">
               <li className="flex items-center space-x-2">
                 <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Kệ hàng Shopee Mall đa ngành</span>
+                <span>{t('sfModulesExt.sol_pkg1Feat1')}</span>
               </li>
               <li className="flex items-center space-x-2">
                 <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Giao hàng bưu chính & Live tracking</span>
+                <span>{t('sfModulesExt.sol_pkg1Feat2')}</span>
               </li>
               <li className="flex items-center space-x-2">
                 <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Cổng thanh toán tự động VietQR</span>
+                <span>{t('sfModulesExt.sol_pkg1Feat3')}</span>
               </li>
               <li className="flex items-center space-x-2">
                 <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Máy chủ Cloudflare tốc độ &lt; 50ms</span>
+                <span>{t('sfModulesExt.sol_pkg1Feat4')}</span>
               </li>
             </ul>
           </div>
@@ -113,7 +113,7 @@ export const PlatformSolutionsView: React.FC = () => {
               ? 'bg-orange-600 text-white shadow-md'
               : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
           }`}>
-            Chọn Gói Này
+            {t('sfModulesExt.sol_choosePlan')}
           </button>
         </div>
 
@@ -127,38 +127,38 @@ export const PlatformSolutionsView: React.FC = () => {
           }`}
         >
           <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-orange-600 to-amber-500 text-white text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full shadow">
-            KHUYÊN DÙNG NHẤT
+            {t('sfModulesExt.sol_pkg2Badge')}
           </div>
 
           <div>
-            <span className="text-xs font-bold text-orange-600 uppercase tracking-wide">Chuyên Nghiệp</span>
-            <h3 className="text-xl font-black text-gray-900 mt-1">Thuê Trọn Gói</h3>
+            <span className="text-xs font-bold text-orange-600 uppercase tracking-wide">{t('sfModulesExt.sol_pkg2Tag')}</span>
+            <h3 className="text-xl font-black text-gray-900 mt-1">{t('sfModulesExt.sol_pkg2Name')}</h3>
             <div className="mt-4 flex items-baseline space-x-1">
-              <span className="text-3xl font-extrabold text-orange-600">790.000đ</span>
-              <span className="text-xs text-gray-400">/ tháng</span>
+              <span className="text-3xl font-extrabold text-orange-600">{formatCurrency(790000)}</span>
+              <span className="text-xs text-gray-400">{t('sfModulesExt.sol_perMonth')}</span>
             </div>
-            <p className="text-xs text-gray-500 mt-2">Dành cho doanh nghiệp kinh doanh không giới hạn.</p>
+            <p className="text-xs text-gray-500 mt-2">{t('sfModulesExt.sol_pkg2Desc')}</p>
 
             <ul className="mt-6 space-y-3 text-xs text-gray-600">
               <li className="flex items-center space-x-2 font-semibold text-gray-800">
                 <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Gắn tên miền riêng thương hiệu</span>
+                <span>{t('sfModulesExt.sol_pkg2Feat1')}</span>
               </li>
               <li className="flex items-center space-x-2 font-semibold text-gray-800">
                 <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Không giới hạn sản phẩm & đơn hàng</span>
+                <span>{t('sfModulesExt.sol_pkg2Feat2')}</span>
               </li>
               <li className="flex items-center space-x-2 font-semibold text-gray-800">
                 <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Hệ thống Voucher Shopee đa tầng</span>
+                <span>{t('sfModulesExt.sol_pkg2Feat3')}</span>
               </li>
               <li className="flex items-center space-x-2 font-semibold text-gray-800">
                 <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Đa ngôn ngữ i18n (Tiếng Việt + Anh)</span>
+                <span>{t('sfModulesExt.sol_pkg2Feat4')}</span>
               </li>
               <li className="flex items-center space-x-2 font-semibold text-gray-800">
                 <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Hỗ trợ kỹ thuật 24/7 chuyên sâu</span>
+                <span>{t('sfModulesExt.sol_pkg2Feat5')}</span>
               </li>
             </ul>
           </div>
@@ -168,7 +168,7 @@ export const PlatformSolutionsView: React.FC = () => {
               ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-lg shadow-orange-500/25'
               : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
           }`}>
-            Chọn Gói Này
+            {t('sfModulesExt.sol_choosePlan')}
           </button>
         </div>
 
@@ -182,30 +182,30 @@ export const PlatformSolutionsView: React.FC = () => {
           }`}
         >
           <div>
-            <span className="text-xs font-bold text-purple-600 uppercase tracking-wide">Toàn Quyền</span>
-            <h3 className="text-xl font-black text-gray-900 mt-1">Mua Đứt Mã Nguồn</h3>
+            <span className="text-xs font-bold text-purple-600 uppercase tracking-wide">{t('sfModulesExt.sol_pkg3Tag')}</span>
+            <h3 className="text-xl font-black text-gray-900 mt-1">{t('sfModulesExt.sol_pkg3Name')}</h3>
             <div className="mt-4 flex items-baseline space-x-1">
-              <span className="text-3xl font-extrabold text-orange-600">15.000.000đ</span>
-              <span className="text-xs text-gray-400">/ trọn đời</span>
+              <span className="text-3xl font-extrabold text-orange-600">{formatCurrency(15000000)}</span>
+              <span className="text-xs text-gray-400">{t('sfModulesExt.sol_lifetime')}</span>
             </div>
-            <p className="text-xs text-gray-500 mt-2">Bàn giao 100% full source code và tài liệu triển khai.</p>
+            <p className="text-xs text-gray-500 mt-2">{t('sfModulesExt.sol_pkg3Desc')}</p>
 
             <ul className="mt-6 space-y-3 text-xs text-gray-600">
               <li className="flex items-center space-x-2">
                 <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>100% Mã nguồn React + Edge Functions</span>
+                <span>{t('sfModulesExt.sol_pkg3Feat1')}</span>
               </li>
               <li className="flex items-center space-x-2">
                 <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Toàn quyền chỉnh sửa, phát triển và bán lại</span>
+                <span>{t('sfModulesExt.sol_pkg3Feat2')}</span>
               </li>
               <li className="flex items-center space-x-2">
                 <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Database D1 SQLite schema trọn bộ</span>
+                <span>{t('sfModulesExt.sol_pkg3Feat3')}</span>
               </li>
               <li className="flex items-center space-x-2">
                 <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Hướng dẫn tự chủ vận hành 0đ máy chủ</span>
+                <span>{t('sfModulesExt.sol_pkg3Feat4', { cost: formatCurrency(0) })}</span>
               </li>
             </ul>
           </div>
@@ -215,7 +215,7 @@ export const PlatformSolutionsView: React.FC = () => {
               ? 'bg-purple-600 text-white shadow-md'
               : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
           }`}>
-            Chọn Gói Này
+            {t('sfModulesExt.sol_choosePlan')}
           </button>
         </div>
       </div>
@@ -223,10 +223,10 @@ export const PlatformSolutionsView: React.FC = () => {
       {/* Registration Form */}
       <div className="bg-white rounded-2xl p-6 sm:p-8 border border-gray-200 shadow-xl max-w-2xl mx-auto">
         <h3 className="text-lg font-bold text-gray-900 text-center mb-1">
-          Đăng Ký Tư Vấn & Triển Khai Trong 3 Phút
+          {t('sfModulesExt.sol_formTitle')}
         </h3>
         <p className="text-xs text-gray-500 text-center mb-6">
-          Chuyên gia của chúng tôi sẽ liên hệ Zalo tư vấn và thiết lập web ngay lập tức.
+          {t('sfModulesExt.sol_formSubtitle')}
         </p>
 
         {isSuccess ? (
@@ -234,27 +234,27 @@ export const PlatformSolutionsView: React.FC = () => {
             <div className="w-12 h-12 rounded-full bg-emerald-500 text-white flex items-center justify-center mx-auto">
               <Check className="w-6 h-6 stroke-[3]" />
             </div>
-            <h4 className="font-extrabold text-base text-emerald-900">Gửi Yêu Cầu Thành Công!</h4>
+            <h4 className="font-extrabold text-base text-emerald-900">{t('sfModulesExt.sol_successTitle')}</h4>
             <p className="text-xs text-emerald-700 leading-relaxed">
-              Cảm ơn bạn. Chuyên viên kỹ thuật sẽ liên hệ trực tiếp qua số điện thoại <span className="font-bold">{phone}</span> trong vòng 15 phút.
+              {t('sfModulesExt.sol_successDesc', { phone })}
             </p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="font-semibold text-gray-700 block mb-1">Họ và tên *</label>
+                <label className="font-semibold text-gray-700 block mb-1">{t('sfModulesExt.sol_lblFullName')}</label>
                 <input
                   type="text"
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Nguyễn Văn A"
+                  placeholder={t('sfModulesExt.sol_phFullName')}
                   className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-500 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="font-semibold text-gray-700 block mb-1">Số điện thoại (Zalo) *</label>
+                <label className="font-semibold text-gray-700 block mb-1">{t('sfModulesExt.sol_lblPhone')}</label>
                 <input
                   type="text"
                   required
@@ -268,7 +268,7 @@ export const PlatformSolutionsView: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="font-semibold text-gray-700 block mb-1">Email</label>
+                <label className="font-semibold text-gray-700 block mb-1">{t('sfModulesExt.sol_lblEmail')}</label>
                 <input
                   type="email"
                   value={email}
@@ -278,29 +278,29 @@ export const PlatformSolutionsView: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="font-semibold text-gray-700 block mb-1">Tên miền mong muốn (nếu có)</label>
+                <label className="font-semibold text-gray-700 block mb-1">{t('sfModulesExt.sol_lblDomain')}</label>
                 <input
                   type="text"
                   value={domainRequested}
                   onChange={(e) => setDomainRequested(e.target.value)}
-                  placeholder="vd: shopfashion.vn"
+                  placeholder={t('sfModulesExt.sol_phDomain')}
                   className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-500 focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
-              <label className="font-semibold text-gray-700 block mb-1">Ngành hàng bạn muốn kinh doanh</label>
+              <label className="font-semibold text-gray-700 block mb-1">{t('sfModulesExt.sol_lblIndustry')}</label>
               <select
                 value={industryFocus}
                 onChange={(e) => setIndustryFocus(e.target.value)}
                 className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-500 focus:outline-none bg-white"
               >
-                <option value="Thời Trang & Bán Lẻ">Thời Trang & Phụ Kiện</option>
-                <option value="Mỹ Phẩm & Sắc Đẹp">Mỹ Phẩm & Chăm Sóc Sắc Đẹp</option>
-                <option value="Thiết Bị Số & Công Nghệ">Thiết Bị Số & Gaming Gear</option>
-                <option value="Dịch Vụ Số & Khóa Học">Dịch Vụ Số & Khóa Học Trực Tuyến</option>
-                <option value="Đa Ngành Tổng Hợp">Sàn Thương Mại Đa Ngành Tổng Hợp</option>
+                <option value="fashion">{t('sfModulesExt.sol_optFashion')}</option>
+                <option value="beauty">{t('sfModulesExt.sol_optBeauty')}</option>
+                <option value="tech">{t('sfModulesExt.sol_optTech')}</option>
+                <option value="services">{t('sfModulesExt.sol_optServices')}</option>
+                <option value="multi_industry">{t('sfModulesExt.sol_optMulti')}</option>
               </select>
             </div>
 
@@ -308,7 +308,7 @@ export const PlatformSolutionsView: React.FC = () => {
               type="submit"
               className="w-full py-3 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-extrabold text-sm rounded-xl shadow-lg shadow-orange-500/25 transition-all flex items-center justify-center space-x-2"
             >
-              <span>Nhận Tư Vấn & Bàn Giao Web Ngay</span>
+              <span>{t('sfModulesExt.sol_submitCta')}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>

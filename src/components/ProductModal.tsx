@@ -14,7 +14,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   onClose,
   onProceedCheckout,
 }) => {
-  const { formatCurrency, t } = useLanguage();
+  const { formatCurrency, formatNumber, t } = useLanguage();
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | undefined>(
     product.variants && product.variants.length > 0 ? product.variants[0] : undefined
   );
@@ -46,7 +46,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                 className="w-full h-full object-cover"
               />
               <span className="absolute top-2 left-2 bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow">
-                MALL CHÍNH HÃNG
+                {t('sfModulesExt.pm_mallAuthenticBadge')}
               </span>
             </div>
 
@@ -70,11 +70,11 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             <div className="bg-gray-50 rounded-xl p-3 border border-gray-100 space-y-2 text-xs text-gray-600">
               <div className="flex items-center space-x-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Cam kết chính hãng 100% • Đổi trả 7 ngày</span>
+                <span>{t('sfModulesExt.pm_guaranteeAuthentic')}</span>
               </div>
               <div className="flex items-center space-x-2">
                 <Truck className="w-4 h-4 text-orange-600 shrink-0" />
-                <span>Giao hàng toàn quốc 63 tỉnh thành qua GHTK / GHN</span>
+                <span>{t('sfModulesExt.pm_guaranteeShipping')}</span>
               </div>
             </div>
           </div>
@@ -121,7 +121,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               {product.variants && product.variants.length > 0 && (
                 <div className="mt-4 space-y-2">
                   <label className="text-xs font-bold text-gray-700 block">
-                    Phân loại / Biến thể:
+                    {t('sfModulesExt.pm_variantLabel')}
                   </label>
                   <div className="grid grid-cols-2 gap-2 max-h-36 overflow-y-auto pr-1">
                     {product.variants.map((v) => {
@@ -147,7 +147,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
               {/* Quantity */}
               <div className="mt-4 flex items-center justify-between text-xs">
-                <span className="font-bold text-gray-700">Số lượng:</span>
+                <span className="font-bold text-gray-700">{t('sfModulesExt.pm_quantityLabel')}</span>
                 <div className="flex items-center space-x-2">
                   <div className="flex items-center border border-gray-200 rounded-lg overflow-hidden">
                     <button
@@ -164,7 +164,9 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                       +
                     </button>
                   </div>
-                  <span className="text-gray-400">({activeStock} có sẵn)</span>
+                  <span className="text-gray-400">
+                    {t('sfModulesExt.pm_stockAvailable', { count: formatNumber(activeStock) })}
+                  </span>
                 </div>
               </div>
 
@@ -183,7 +185,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                 className="flex-1 py-3 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white rounded-xl font-bold text-sm shadow-lg shadow-orange-500/25 transition-all flex items-center justify-center space-x-2"
               >
                 <ShoppingBag className="w-4 h-4" />
-                <span>Mua Ngay ({formatCurrency(activePrice * quantity)})</span>
+                <span>{t('sfModulesExt.pm_buyNow', { price: formatCurrency(activePrice * quantity) })}</span>
               </button>
             </div>
           </div>

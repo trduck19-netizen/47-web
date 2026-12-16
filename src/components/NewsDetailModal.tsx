@@ -78,7 +78,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({
   const handleCopyCode = (code: string) => {
     if (!code) return;
     navigator.clipboard.writeText(code);
-    marketingService.recordRealCopy(article?.title || 'Giftcode Tin Tức', article?.slug || '', 1);
+    marketingService.recordRealCopy(article?.title || t('sfCoreExt.newsGiftcodeFallback'), article?.slug || '', 1);
     setCopiedCode(code);
     onShowToast(t('news.copiedCodeToast'), code, 'success');
     setTimeout(() => {
@@ -1161,15 +1161,23 @@ const renderInlineMarkdown = (text: string): React.ReactNode => {
   });
 };
 
-const getCategoryTag = (title: string): string => {
-  const t = title.toLowerCase();
-  if (t.includes('youtube') || t.includes('video')) return 'Video';
-  if (t.includes('facebook') || t.includes('fanpage') || t.includes('discord')) return 'Cộng đồng';
-  if (t.includes('trang tin') || t.includes('báo')) return 'Tin tức';
-  if (t.includes('ngày') || t.includes('tháng') || t.includes('năm') || /\d{1,2}\/\d{1,2}/.test(t)) return 'Mốc thời gian';
-  if (t.includes('quà') || t.includes('gift') || t.includes('code') || t.includes('thưởng')) return 'Phần thưởng';
-  if (t.includes('truy kích') || t.includes('che chắn') || t.includes('cường hoá') || t.includes('độc') || t.includes('phản')) return 'Lối chơi';
-  return 'Thông tin';
+const getCategoryTagKey = (title: string): string => {
+  const lower = title.toLowerCase();
+  if (lower.includes('youtube') || lower.includes('video')) return 'sfCoreExt.newsTagVideo';
+  if (lower.includes('facebook') || lower.includes('fanpage') || lower.includes('discord') || lower.includes('community')) {
+    return 'sfCoreExt.newsTagCommunity';
+  }
+  if (lower.includes('trang tin') || lower.includes('báo') || lower.includes('news')) return 'sfCoreExt.newsTagNews';
+  if (lower.includes('ngày') || lower.includes('tháng') || lower.includes('năm') || lower.includes('schedule') || /\d{1,2}\/\d{1,2}/.test(lower)) {
+    return 'sfCoreExt.newsTagTimeline';
+  }
+  if (lower.includes('quà') || lower.includes('gift') || lower.includes('code') || lower.includes('thưởng') || lower.includes('reward')) {
+    return 'sfCoreExt.newsTagRewards';
+  }
+  if (lower.includes('truy kích') || lower.includes('che chắn') || lower.includes('cường hoá') || lower.includes('độc') || lower.includes('phản') || lower.includes('gameplay')) {
+    return 'sfCoreExt.newsTagGameplay';
+  }
+  return 'sfCoreExt.newsTagInfo';
 };
 
 const parseCardItem = (raw: string) => {
@@ -1214,11 +1222,13 @@ const parseCardItem = (raw: string) => {
   return {
     title: cleanTitle,
     desc: cleanDesc,
-    tag: getCategoryTag(cleanTitle),
+    tagKey: getCategoryTagKey(cleanTitle),
   };
 };
 
 const RenderMarkdownContent: React.FC<RenderMarkdownContentProps> = ({ rawText, onCopyCode, copiedCode }) => {
+  const { t } = useLanguage();
+  const defaultCalloutPrefix = t('sfCoreExt.newsCalloutDefaultPrefix');
   // Parse blocks: tables, callouts, lists, sub-headings, images, paragraphs
   const blocks = useMemo(() => {
     if (!rawText) return [];
@@ -1272,7 +1282,7 @@ const RenderMarkdownContent: React.FC<RenderMarkdownContentProps> = ({ rawText, 
       // 4. Check Callout Alert Box (starts with "Lưu ý:", "Chú ý:", "Cảnh báo:", "Quan trọng nhất:", "> ")
       const alertPrefixMatch = trimmed.match(/^(?:>\s*)?(Lưu ý quan trọng|Lưu ý|Chú ý|Cảnh báo|Quan trọng nhất|Rủi ro|Cảnh báo mã)[\:\-]?\s*(.*)$/is);
       if (alertPrefixMatch || trimmed.startsWith('> ')) {
-        const prefix = alertPrefixMatch ? alertPrefixMatch[1] : 'Lưu ý';
+        const prefix = alertPrefixMatch ? alertPrefixMatch[1] : defaultCalloutPrefix;
         const body = alertPrefixMatch ? alertPrefixMatch[2] : trimmed.replace(/^>\s*/, '');
         result.push({
           type: 'callout',
@@ -1303,7 +1313,7 @@ const RenderMarkdownContent: React.FC<RenderMarkdownContentProps> = ({ rawText, 
     });
 
     return result;
-  }, [rawText]);
+  }, [rawText, defaultCalloutPrefix]);
 
   return (
     <>
@@ -1351,7 +1361,7 @@ const RenderMarkdownContent: React.FC<RenderMarkdownContentProps> = ({ rawText, 
                                     }`}
                                   >
                                     {isCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                                    <span>{isCopied ? 'Đã chép' : 'Sao chép'}</span>
+                                    <span>{isCopied ? t('sfCoreExt.copiedShort') : t('sfCoreExt.copyShort')}</span>
                                   </button>
                                 </div>
                               ) : (
@@ -1374,7 +1384,7 @@ const RenderMarkdownContent: React.FC<RenderMarkdownContentProps> = ({ rawText, 
                     className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-2"
                   >
                     {row.map((cell, cIdx) => {
-                      const colHeader = table.headers[cIdx] || `Cột ${cIdx + 1}`;
+                      const colHeader = table.headers[cIdx] || t('sfCoreExt.tableColumnFallback', { index: cIdx + 1 });
                       const isCodeCol = /mã|giftcode|code/i.test(colHeader);
                       const isCopied = copiedCode === cell;
 
@@ -1398,7 +1408,7 @@ const RenderMarkdownContent: React.FC<RenderMarkdownContentProps> = ({ rawText, 
                                 }`}
                               >
                                 {isCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                                <span>{isCopied ? 'Đã chép' : 'Sao chép'}</span>
+                                <span>{isCopied ? t('sfCoreExt.copiedShort') : t('sfCoreExt.copyShort')}</span>
                               </button>
                             </div>
                           ) : (
@@ -1461,7 +1471,7 @@ const RenderMarkdownContent: React.FC<RenderMarkdownContentProps> = ({ rawText, 
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary dark:text-primary-light border border-primary/25">
-                          {card.tag}
+                          {t(card.tagKey)}
                         </span>
                       </div>
                       <h4 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-primary transition-colors leading-snug">
@@ -1508,7 +1518,7 @@ const RenderMarkdownContent: React.FC<RenderMarkdownContentProps> = ({ rawText, 
             <figure key={idx} className="my-6 text-center">
               <img
                 src={optimizeImageUrl(block.data.src, 900)}
-                alt={block.data.alt || 'Ảnh minh họa bài viết'}
+                alt={block.data.alt || t('sfCoreExt.articleIllustrationAlt')}
                 className="w-full max-h-[520px] object-cover rounded-3xl border border-border/80 shadow-lg mx-auto"
                 loading="lazy"
                 decoding="async"

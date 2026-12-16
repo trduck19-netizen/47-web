@@ -23,6 +23,7 @@ import type { UserProfile } from '../types/game';
 import { formatCore } from '../utils/textUtils';
 import { useBrand } from '../context/BrandContext';
 import { useLanguage } from '../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../i18n/storefrontMultilangText';
 
 interface LuckyWheelSectionProps {
   onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -46,7 +47,7 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
   themeContext = 'giveaway',
 }) => {
   const { platformWalletEnabled } = useBrand();
-  const { t } = useLanguage();
+  const { language, t, formatCurrency, formatNumber } = useLanguage();
   const [config, setConfig] = useState<GrowthConfig>(() => growthService.getConfig());
   const [growthData, setGrowthData] = useState<UserGrowthData>(() =>
     growthService.getUserGrowthData(currentUser?.id || 'guest_user')
@@ -157,7 +158,7 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
 
     const result = growthService.spinWheel(currentUser.id, useCore);
     if (!result.success) {
-      onShowToast('Chưa thể quay', result.message, 'info');
+      onShowToast(t('sfModulesExt.lw_cannotSpinTitle'), result.message, 'info');
       return;
     }
 
@@ -190,7 +191,7 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
         });
       } catch {}
 
-      onShowToast('Chúc mừng trúng thưởng!', result.message, 'success');
+      onShowToast(t('sfModulesExt.lw_congratsToastTitle'), result.message, 'success');
     }, 4500);
   };
 
@@ -198,7 +199,7 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
     if (!awardedCode) return;
     navigator.clipboard.writeText(awardedCode);
     setIsCopiedCode(true);
-    onShowToast('Đã sao chép mã!', awardedCode, 'success');
+    onShowToast(t('sfModulesExt.lw_copiedTitle'), awardedCode, 'success');
     setTimeout(() => setIsCopiedCode(false), 2500);
   };
 
@@ -218,41 +219,40 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
           <div className="space-y-2 text-center md:text-left">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400 text-xs font-bold">
               <Sparkles className="w-3.5 h-3.5 animate-pulse" />
-              <span>{themeContext === 'utilities' ? 'Tiện Ích & Săn Quà VIP' : 'Sự Kiện Phát Code & Giveaway May Mắn'}</span>
+              <span>{themeContext === 'utilities' ? t('sfModulesExt.lw_badgeUtilities') : t('sfModulesExt.lw_badgeGiveaway')}</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight font-display">
-              {title || '🎡 Vòng Quay May Mắn — Rinh Code VIP'}
+              {title || t('sfModulesExt.lw_defaultTitle')}
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 max-w-xl">
-              {subtitle ||
-                'Thử vận may mỗi ngày: Nhận Giftcode VIP độc quyền, số dư ví Core, lượt quay thêm và hàng ngàn phần quà cực giá trị!'}
+              {subtitle || t('sfModulesExt.lw_defaultSubtitle')}
             </p>
           </div>
 
           {/* Quick User Stats HUD */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 w-full md:w-auto shrink-0">
             <div className="p-3 rounded-2xl bg-[#0c182c] border border-blue-500/30 text-center shadow-md">
-              <span className="text-[10px] text-blue-300 uppercase font-bold block mb-0.5">Lượt Miễn Phí</span>
+              <span className="text-[10px] text-blue-300 uppercase font-bold block mb-0.5">{t('sfModulesExt.lw_statFreeSpins')}</span>
               <div className="flex items-center justify-center gap-1">
                 <Dices className="w-4 h-4 text-amber-400" />
-                <span className="text-lg font-extrabold font-mono text-amber-300">{freeSpins}</span>
+                <span className="text-lg font-extrabold font-mono text-amber-300">{formatNumber(freeSpins)}</span>
               </div>
             </div>
 
             {platformWalletEnabled && (
               <>
                 <div className="p-3 rounded-2xl bg-[#0c182c] border border-blue-500/30 text-center shadow-md">
-                  <span className="text-[10px] text-blue-300 uppercase font-bold block mb-0.5">Số Dư Ví</span>
+                  <span className="text-[10px] text-blue-300 uppercase font-bold block mb-0.5">{t('sfModulesExt.lw_statWalletBalance')}</span>
                   <div className="flex items-center justify-center gap-1">
                     <Coins className="w-4 h-4 text-emerald-400" />
-                    <span className="text-sm font-extrabold font-mono text-emerald-300">{formatCore(userBalance)}</span>
+                    <span className="text-sm font-extrabold font-mono text-emerald-300">{formatCore(userBalance, language)}</span>
                   </div>
                 </div>
 
                 <div className="col-span-2 sm:col-span-1 p-3 rounded-2xl bg-[#0c182c] border border-blue-500/30 text-center shadow-md">
-                  <span className="text-[10px] text-blue-300 uppercase font-bold block mb-0.5">Giá Quay Core</span>
+                  <span className="text-[10px] text-blue-300 uppercase font-bold block mb-0.5">{t('sfModulesExt.lw_statSpinCost')}</span>
                   <span className="text-sm font-extrabold font-mono text-purple-300">
-                    {spinCost > 0 ? `${spinCost.toLocaleString('vi-VN')}đ` : 'Miễn phí'}
+                    {spinCost > 0 ? formatCurrency(spinCost) : t('sfModulesExt.lw_free')}
                   </span>
                 </div>
               </>
@@ -294,7 +294,9 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
               }`}
             >
               <RotateCw className={`w-5 h-5 sm:w-6 sm:h-6 mb-0.5 ${isSpinning ? 'animate-spin' : ''}`} />
-              <span className="text-[10px] sm:text-xs tracking-wider">{isSpinning ? 'QUAY...' : 'QUAY'}</span>
+              <span className="text-[10px] sm:text-xs tracking-wider">
+                {isSpinning ? t('sfModulesExt.lw_btnSpinning') : t('sfModulesExt.lw_btnSpin')}
+              </span>
             </button>
           </div>
 
@@ -308,7 +310,7 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
                 className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-400 hover:to-rose-400 text-white font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 shadow-lg shadow-amber-500/25 active:scale-95 transition-all cursor-pointer"
               >
                 <Dices className="w-5 h-5" />
-                <span>QUAY MIỄN PHÍ ({freeSpins} LƯỢT CÒN)</span>
+                <span>{t('sfModulesExt.lw_btnSpinFreeCount', { count: formatNumber(freeSpins) })}</span>
               </button>
             ) : platformWalletEnabled && spinCost > 0 ? (
               <button
@@ -318,7 +320,7 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
                 className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 shadow-lg shadow-purple-500/25 active:scale-95 transition-all cursor-pointer"
               >
                 <Coins className="w-5 h-5 text-amber-300" />
-                <span>QUAY BẰNG CORE ({spinCost.toLocaleString('vi-VN')}đ / LƯỢT)</span>
+                <span>{t('sfModulesExt.lw_btnSpinCore', { cost: formatCurrency(spinCost) })}</span>
               </button>
             ) : !platformWalletEnabled && spinCost > 0 ? (
               <div className="w-full py-2.5 px-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 font-semibold text-xs text-center">
@@ -332,7 +334,7 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
                 className="w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg active:scale-95 transition-all cursor-pointer"
               >
                 <Dices className="w-5 h-5" />
-                <span>QUAY NGAY (MIỄN PHÍ)</span>
+                <span>{t('sfModulesExt.lw_btnSpinFreeNow')}</span>
               </button>
             )}
 
@@ -345,7 +347,7 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
                   className="flex items-center gap-1 hover:text-emerald-400 transition-colors cursor-pointer"
                 >
                   <Wallet className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Nạp số dư ví</span>
+                  <span>{t('sfModulesExt.lw_topupWallet')}</span>
                 </button>
               ) : null}
 
@@ -356,7 +358,7 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
                   className="flex items-center gap-1 hover:text-primary-light transition-colors cursor-pointer ml-auto"
                 >
                   <Gift className="w-3.5 h-3.5 text-accent" />
-                  <span>Xem mã đã nhận</span>
+                  <span>{t('sfModulesExt.lw_viewClaimedCodes')}</span>
                 </button>
               ) : null}
             </div>
@@ -377,7 +379,7 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
               }`}
             >
               <Trophy className="w-3.5 h-3.5 text-amber-400" />
-              <span>8 Ô Phần Thưởng</span>
+              <span>{t('sfModulesExt.lw_tabPrizes')}</span>
             </button>
             <button
               type="button"
@@ -389,7 +391,7 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
               }`}
             >
               <Clock className="w-3.5 h-3.5 text-blue-400" />
-              <span>Lịch Sử Của Bạn</span>
+              <span>{t('sfModulesExt.lw_tabHistory')}</span>
             </button>
           </div>
 
@@ -397,8 +399,8 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
             /* 8 Prizes Overview Card */
             <div className="rounded-2xl bg-card/60 border border-border/80 p-4 space-y-2.5 shadow-sm">
               <div className="flex items-center justify-between pb-2 border-b border-border/60 text-xs font-bold text-muted-foreground">
-                <span>Phần Thưởng Trên Bánh Xe</span>
-                <span>Tỷ Lệ / Kho</span>
+                <span>{t('sfModulesExt.lw_prizesColReward')}</span>
+                <span>{t('sfModulesExt.lw_prizesColRate')}</span>
               </div>
               <div className="space-y-2">
                 {slices.map((s, idx) => (
@@ -420,7 +422,9 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
                       <span className="font-mono font-bold text-amber-400">{s.probability}%</span>
                       {s.type === 'GIFTCODE' && s.codesList && (
                         <span className="block text-[10px] text-emerald-400 font-mono">
-                          (Còn {s.remainingCodesCount ?? s.codesList.length} mã)
+                          {t('sfModulesExt.lw_remainingCodes', {
+                            count: formatNumber(s.remainingCodesCount ?? s.codesList.length),
+                          })}
                         </span>
                       )}
                     </div>
@@ -432,7 +436,7 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
             /* User's Recent Spins History */
             <div className="rounded-2xl bg-card/60 border border-border/80 p-4 space-y-2.5 shadow-sm">
               <span className="text-xs font-bold text-muted-foreground block pb-2 border-b border-border/60">
-                Lịch Sử 10 Lần Quay Gần Nhất
+                {t('sfModulesExt.lw_historyHeading')}
               </span>
               {growthData.spinHistory && growthData.spinHistory.length > 0 ? (
                 <div className="space-y-2 max-h-[380px] overflow-y-auto scrollbar-thin">
@@ -444,7 +448,7 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
                       <div className="min-w-0 flex-1">
                         <span className="font-bold text-foreground block truncate">{hist.reward}</span>
                         <span className="text-[10px] text-muted-foreground">
-                          {new Date(hist.timestamp).toLocaleTimeString('vi-VN', {
+                          {new Date(hist.timestamp).toLocaleTimeString(getStorefrontLocaleTag(language), {
                             hour: '2-digit',
                             minute: '2-digit',
                             day: '2-digit',
@@ -453,7 +457,7 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
                         </span>
                       </div>
                       <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20 shrink-0">
-                        <CheckCircle2 className="w-3 h-3" /> Đã nhận
+                        <CheckCircle2 className="w-3 h-3" /> {t('sfModulesExt.lw_claimedBadge')}
                       </span>
                     </div>
                   ))}
@@ -461,8 +465,8 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
               ) : (
                 <div className="py-8 text-center text-muted-foreground text-xs space-y-1">
                   <Dices className="w-8 h-8 mx-auto text-slate-500/50 mb-1" />
-                  <p>Bạn chưa quay lần nào hôm nay.</p>
-                  <p className="text-[11px] text-slate-500">Hãy nhấn nút QUAY để rinh quà nhé!</p>
+                  <p>{t('sfModulesExt.lw_emptyHistoryTitle')}</p>
+                  <p className="text-[11px] text-slate-500">{t('sfModulesExt.lw_emptyHistoryDesc')}</p>
                 </div>
               )}
             </div>
@@ -487,7 +491,7 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
 
             <div>
               <span className="text-xs font-bold text-amber-400 uppercase tracking-widest block mb-1">
-                Chúc Mừng Bạn!
+                {t('sfModulesExt.lw_victoryTitle')}
               </span>
               <h3 className="text-xl font-extrabold text-foreground">{wonSlice.label}</h3>
               {wonSlice.sublabel && <p className="text-xs text-muted-foreground mt-1">{wonSlice.sublabel}</p>}
@@ -496,7 +500,9 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
             {/* Giftcode Display Box */}
             {awardedCode && (
               <div className="p-3.5 rounded-2xl bg-[#0b1728] border border-blue-500/40 space-y-2">
-                <span className="text-[11px] font-bold text-blue-300 block uppercase">Mã Quà Tặng Độc Quyền Của Bạn:</span>
+                <span className="text-[11px] font-bold text-blue-300 block uppercase">
+                  {t('sfModulesExt.lw_victoryCodeLabel')}
+                </span>
                 <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[#102344] border border-blue-500/50">
                   <span className="font-mono font-extrabold text-sm sm:text-base text-amber-300 tracking-wider select-all truncate pl-1">
                     {awardedCode}
@@ -511,24 +517,24 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
                     }`}
                   >
                     {isCopiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{isCopiedCode ? 'Đã sao chép' : 'Sao chép'}</span>
+                    <span>{isCopiedCode ? t('sfModulesExt.lw_copiedBtn') : t('sfModulesExt.lw_copyBtn')}</span>
                   </button>
                 </div>
                 <p className="text-[10px] text-slate-400">
-                  Mã đã được lưu tự động vào mục <span className="text-blue-300 font-bold">[Mã Đã Nhận]</span>.
+                  {t('sfModulesExt.lw_victoryCodeSaved')}
                 </p>
               </div>
             )}
 
             {wonSlice.type === 'CORE' && (
               <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-medium">
-                💰 Tiền thưởng <span className="font-bold text-white">+{wonSlice.value?.toLocaleString('vi-VN')} Core</span> đã được cộng trực tiếp vào số dư ví của bạn!
+                {t('sfModulesExt.lw_victoryCoreMsg', { amount: formatNumber(Number(wonSlice.value) || 0) })}
               </div>
             )}
 
             {wonSlice.type === 'SPIN' && (
               <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-medium">
-                🎲 Bạn nhận được thêm <span className="font-bold text-white">+{wonSlice.value} Lượt Quay</span> may mắn!
+                {t('sfModulesExt.lw_victorySpinMsg', { count: formatNumber(Number(wonSlice.value) || 0) })}
               </div>
             )}
 
@@ -537,7 +543,7 @@ export const LuckyWheelSection: React.FC<LuckyWheelSectionProps> = ({
               onClick={() => setIsVictoryModalOpen(false)}
               className="w-full py-2.5 rounded-xl bg-muted hover:bg-muted/80 text-foreground text-xs font-bold transition-colors cursor-pointer"
             >
-              Đóng & Quay Tiếp
+              {t('sfModulesExt.lw_closeAndSpinAgain')}
             </button>
           </div>
         </div>

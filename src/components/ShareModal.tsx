@@ -3,6 +3,7 @@ import { getActiveBrandIdentity } from '../utils/brandRuntime';
 import { createPortal } from 'react-dom';
 import { X, Copy, Check, Share2, Globe, Send, MessageCircle, Gift, Sparkles, ShoppingBag, Wrench } from 'lucide-react';
 import { useModalEscape } from '../hooks/useModalEscape';
+import { useLanguage } from '../context/LanguageContext';
 
 export interface ShareModalProps {
   isOpen: boolean;
@@ -27,6 +28,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   badge,
   onShowToast,
 }) => {
+  const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
 
   useModalEscape(isOpen, onClose);
@@ -35,27 +37,27 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
   const headerConfig = {
     game: {
-      label: 'Chia Sẻ Giftcode Game',
+      label: t('sfModulesExt.sh_headerGame'),
       icon: Gift,
       color: 'text-primary-light bg-primary/20',
     },
     giveaway: {
-      label: 'Chia Sẻ Sự Kiện Giveaway',
+      label: t('sfModulesExt.sh_headerGiveaway'),
       icon: Sparkles,
       color: 'text-accent bg-accent/20',
     },
     product: {
-      label: 'Chia Sẻ Gói Cửa Hàng',
+      label: t('sfModulesExt.sh_headerProduct'),
       icon: ShoppingBag,
       color: 'text-secondary bg-secondary/20',
     },
     utility: {
-      label: 'Chia Sẻ Sản Phẩm Tiện Ích',
+      label: t('sfModulesExt.sh_headerUtility'),
       icon: Wrench,
       color: 'text-teal-400 bg-teal-500/20',
     },
   }[itemType] || {
-    label: 'Chia Sẻ Liên Kết',
+    label: t('sfModulesExt.sh_headerDefault'),
     icon: Share2,
     color: 'text-primary-light bg-primary/20',
   };
@@ -95,7 +97,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
       success = fallbackCopyText(shareUrl);
     }
     setCopied(true);
-    onShowToast('Đã sao chép liên kết!', shareUrl, 'success');
+    onShowToast(t('sfModulesExt.sh_copiedToastTitle'), shareUrl, 'success');
     setTimeout(() => setCopied(false), 2200);
   };
 
@@ -167,8 +169,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           <button
             onClick={onClose}
             className="p-2 sm:p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 hover:border-slate-600 shadow-md cursor-pointer transition-all active:scale-90 flex items-center justify-center shrink-0"
-            aria-label="Đóng"
-            title="Đóng"
+            aria-label={t('sfModulesExt.sh_close')}
+            title={t('sfModulesExt.sh_close')}
           >
             <X className="w-5 h-5 text-white" />
           </button>
@@ -188,16 +190,16 @@ export const ShareModal: React.FC<ShareModalProps> = ({
               />
               <div
                 className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-background"
-                title="Đã gắn ảnh đại diện game chính xác"
+                title={t('sfModulesExt.sh_verifiedAvatarTitle')}
               />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 mb-0.5">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-primary bg-primary/10 px-1.5 py-0.5 rounded">
-                  {badge || (itemType === 'giveaway' ? 'Sự Kiện Hot' : 'Game Chuẩn')}
+                  {badge || (itemType === 'giveaway' ? t('sfModulesExt.sh_badgeGiveaway') : t('sfModulesExt.sh_badgeGame'))}
                 </span>
                 <span className="text-[10px] text-emerald-400 font-semibold flex items-center gap-0.5">
-                  <Check className="w-3 h-3" /> Ảnh đại diện chuẩn
+                  <Check className="w-3 h-3" /> {t('sfModulesExt.sh_verifiedAvatarBadge')}
                 </span>
               </div>
               <h4 className="font-heading font-bold text-xs sm:text-sm text-foreground truncate">
@@ -217,7 +219,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             className="w-full mt-3 py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:opacity-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-95"
           >
             <Share2 className="w-4 h-4" />
-            <span>Chia Sẻ Lên Ứng Dụng (Zalo, Messenger...)</span>
+            <span>{t('sfModulesExt.sh_nativeShareBtn')}</span>
           </button>
         )}
 
@@ -284,11 +286,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           <div className="flex items-center justify-between mb-1.5">
             <label className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
               <Globe className="w-3.5 h-3.5 text-accent" />
-              <span>Liên Kết Chia Sẻ (Deep Link)</span>
+              <span>{t('sfModulesExt.sh_shareLinkLabel')}</span>
             </label>
             {copied && (
               <span className="text-[11px] font-bold text-emerald-400 animate-fade-in flex items-center gap-1">
-                <Check className="w-3 h-3" /> Đã lưu vào bộ nhớ tạm!
+                <Check className="w-3 h-3" /> {t('sfModulesExt.sh_savedToClipboard')}
               </span>
             )}
           </div>
@@ -308,17 +310,17 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                   ? 'bg-emerald-500 text-white'
                   : 'bg-gradient-to-r from-primary to-accent hover:opacity-90 text-white shadow-glow-primary'
               }`}
-              title="Copy nhanh link"
+              title={t('sfModulesExt.sh_quickCopyTitle')}
             >
               {copied ? (
                 <>
                   <Check className="w-3.5 h-3.5" />
-                  <span>Đã copy link ✓</span>
+                  <span>{t('sfModulesExt.sh_copiedLinkBtn')}</span>
                 </>
               ) : (
                 <>
                   <Copy className="w-3.5 h-3.5" />
-                  <span>Copy nhanh link</span>
+                  <span>{t('sfModulesExt.sh_quickCopyBtn')}</span>
                 </>
               )}
             </button>

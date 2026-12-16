@@ -1,5 +1,11 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
+import { tStatic } from '../context/LanguageContext';
+import {
+  getStorefrontLangPrefix,
+  normalizeStorefrontLang,
+  type StorefrontActiveLang,
+} from '../i18n/storefrontMultilangText';
 
 interface Props {
   children: ReactNode;
@@ -12,30 +18,37 @@ interface State {
   error: Error | null;
 }
 
-const ERROR_COPY = {
-  vi: {
-    title: 'Đã có sự cố hiển thị nhỏ xảy ra',
-    subtitle: 'Hệ thống đã tự động ngăn ngừa màn hình đen và bảo vệ trạng thái an toàn cho bạn.',
-    goHome: 'Về Trang Chủ',
-    reload: 'Tải lại trang',
-  },
-  en: {
-    title: 'Something went wrong',
-    subtitle: 'We automatically prevented a blank screen and protected your active session.',
-    goHome: 'Go Home',
-    reload: 'Reload Page',
-  },
+const ERROR_FALLBACK_EN = {
+  title: 'Something went wrong',
+  subtitle: 'We automatically prevented a blank screen and protected your active session.',
+  goHome: 'Go Home',
+  reload: 'Reload Page',
 } as const;
 
-function resolveErrorUiLang(): 'vi' | 'en' {
-  if (typeof document !== 'undefined') {
-    const htmlLang = String(document.documentElement?.lang || '').toLowerCase();
-    if (htmlLang.startsWith('vi')) return 'vi';
+function resolveErrorUiLang(): StorefrontActiveLang {
+  if (typeof window !== 'undefined') {
+    const pathMatch = (window.location.pathname || '').match(/^\/(vi|en|zh|lo|th|ru)(?=\/|$)/i);
+    if (pathMatch) return normalizeStorefrontLang(pathMatch[1]);
   }
-  if (typeof window !== 'undefined' && /^\/vi(?=\/|$)/i.test(window.location.pathname || '')) {
-    return 'vi';
+  if (typeof document !== 'undefined') {
+    const htmlLang = String(document.documentElement?.lang || '').trim();
+    if (htmlLang) return normalizeStorefrontLang(htmlLang);
   }
   return 'en';
+}
+
+function resolveErrorCopy(lang: StorefrontActiveLang) {
+  const pick = (key: string, fallback: string) => {
+    const val = tStatic(key, lang);
+    const leaf = key.split('.').pop() || key;
+    return val && val !== leaf && val !== key ? val : fallback;
+  };
+  return {
+    title: pick('sfCoreExt.errorBoundaryTitle', ERROR_FALLBACK_EN.title),
+    subtitle: pick('sfCoreExt.errorBoundarySubtitle', ERROR_FALLBACK_EN.subtitle),
+    goHome: pick('sfCoreExt.errorBoundaryGoHome', ERROR_FALLBACK_EN.goHome),
+    reload: pick('sfCoreExt.errorBoundaryReload', ERROR_FALLBACK_EN.reload),
+  };
 }
 
 export class ErrorBoundary extends Component<Props, State> {
@@ -94,8 +107,8 @@ export class ErrorBoundary extends Component<Props, State> {
   private handleGoHome = () => {
     this.setState({ hasError: false, error: null });
     if (typeof window !== 'undefined') {
-      const lang = resolveErrorUiLang();
-      window.location.href = lang === 'vi' ? '/vi/' : '/';
+      const prefix = getStorefrontLangPrefix(resolveErrorUiLang());
+      window.location.href = prefix ? `${prefix}/` : '/';
     }
   };
 
@@ -107,7 +120,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public render() {
     if (this.state.hasError) {
-      const copy = ERROR_COPY[resolveErrorUiLang()];
+      const copy = resolveErrorCopy(resolveErrorUiLang());
       return (
         <div className="min-h-screen bg-background flex items-center justify-center p-4 text-foreground">
           <div className="w-full max-w-md rounded-2xl bg-card border border-border p-6 sm:p-8 text-center shadow-2xl backdrop-blur-xl">

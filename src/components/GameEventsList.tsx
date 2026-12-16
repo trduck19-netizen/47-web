@@ -19,6 +19,8 @@ import {
 import { gameEventService } from '../services/gameEventService';
 import type { GameEventItem, GameEventTimeStatus, GameEventSourceType } from '../types/gameEvent';
 import { getGameEventTimeStatus, sortGameEvents } from '../types/gameEvent';
+import { useLanguage } from '../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../i18n/storefrontMultilangText';
 
 interface GameEventsListProps {
   onShowToast: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
@@ -29,6 +31,7 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
   onShowToast,
   onSelectGameSlug,
 }) => {
+  const { language, t, formatDateTime, formatNumber } = useLanguage();
   const [events, setEvents] = useState<GameEventItem[]>(() => {
     try {
       return gameEventService.getPublishedEvents();
@@ -63,21 +66,10 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
     return () => window.removeEventListener('pine_game_events_updated', loadData);
   }, []);
 
-  // Format date time in Vietnam format (e.g., 23:59 02/11/2026)
-  const formatDateTimeVN = (iso?: string) => {
+  // Format date time according to active locale
+  const formatEventDateTime = (iso?: string) => {
     if (!iso) return '';
-    try {
-      const d = new Date(iso);
-      if (isNaN(d.getTime())) return iso;
-      const hours = String(d.getHours()).padStart(2, '0');
-      const mins = String(d.getMinutes()).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      const year = d.getFullYear();
-      return `${hours}:${mins} ${day}/${month}/${year}`;
-    } catch {
-      return iso;
-    }
+    return formatDateTime(iso);
   };
 
   // Distinct games for dropdown
@@ -88,10 +80,11 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
         map.set(ev.game_slug, ev.game_name);
       }
     });
+    const localeTag = getStorefrontLocaleTag(language);
     return Array.from(map.entries())
       .map(([slug, name]) => ({ slug, name }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-  }, [events]);
+      .sort((a, b) => a.name.localeCompare(b.name, localeTag));
+  }, [events, language]);
 
   // Counts for filters
   const counts = useMemo(() => {
@@ -146,10 +139,10 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
     try {
       navigator.clipboard.writeText(code);
       setCopiedCode(code);
-      onShowToast('Đã sao chép mã!', `Giftcode "${code}" đã được lưu vào bộ nhớ tạm.`, 'success');
+      onShowToast(t('sfModulesExt.gev_copiedTitle'), t('sfModulesExt.gev_copiedMsg', { code }), 'success');
       setTimeout(() => setCopiedCode(null), 3000);
     } catch {
-      onShowToast('Lỗi sao chép', 'Vui lòng sao chép thủ công.', 'error');
+      onShowToast(t('sfModulesExt.gev_copyErrTitle'), t('sfModulesExt.gev_copyErrMsg'), 'error');
     }
   };
 
@@ -160,14 +153,14 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-400 text-[11px] font-bold">
             <Radio className="w-3 h-3 text-blue-400" />
-            <span>Fanpage: {name}</span>
+            <span>{t('sfModulesExt.gev_srcFanpage', { name })}</span>
           </span>
         );
       case 'GROUP':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-500/10 border border-purple-500/30 text-purple-400 text-[11px] font-bold">
             <Users className="w-3 h-3 text-purple-400" />
-            <span>Group: {name}</span>
+            <span>{t('sfModulesExt.gev_srcGroup', { name })}</span>
           </span>
         );
       case 'WEB':
@@ -175,7 +168,7 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold">
             <Globe className="w-3 h-3 text-emerald-400" />
-            <span>Web: {name}</span>
+            <span>{t('sfModulesExt.gev_srcWeb', { name })}</span>
           </span>
         );
     }
@@ -189,7 +182,7 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-black shadow-xs">
           <Clock className="w-3.5 h-3.5 text-amber-400" />
-          <span>Chưa rõ hạn</span>
+          <span>{t('sfModulesExt.gev_statusNoEndDate')}</span>
         </span>
       );
     }
@@ -199,14 +192,14 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-600 text-white text-xs font-black shadow-sm">
             <span className="w-2 h-2 rounded-full bg-white animate-ping" />
-            <span>Đang diễn ra</span>
+            <span>{t('sfModulesExt.gev_statusHappening')}</span>
           </span>
         );
       case 'UPCOMING':
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-black shadow-xs">
             <Calendar className="w-3.5 h-3.5 text-sky-400" />
-            <span>Sắp tới</span>
+            <span>{t('sfModulesExt.gev_statusUpcoming')}</span>
           </span>
         );
       case 'ENDED':
@@ -214,7 +207,7 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-700/50 border border-slate-600/50 text-slate-400 text-xs font-bold">
             <Clock className="w-3.5 h-3.5 text-slate-400" />
-            <span>Đã kết thúc</span>
+            <span>{t('sfModulesExt.gev_statusEnded')}</span>
           </span>
         );
     }
@@ -228,13 +221,13 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold">
               <Zap className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-              <span>SỰ KIỆN GAME & KHUYẾN MÃI NGOÀI GAME</span>
+              <span>{t('sfModulesExt.gev_heroBadge')}</span>
             </div>
             <h1 className="text-xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-2.5">
-              <span>Sự Kiện Game Mới Nhất 2026</span>
+              <span>{t('sfModulesExt.gev_heroTitle')}</span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Tổng hợp sự kiện có thời hạn từ Fanpage, Group cộng đồng và Website chính thức của game. Tóm tắt nhanh cách tham gia, hạn nhận quà và link tham gia trực tiếp.
+              {t('sfModulesExt.gev_heroDesc')}
             </p>
           </div>
 
@@ -242,16 +235,16 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
           <div className="flex items-center gap-3 bg-slate-900/80 p-3 sm:p-4 rounded-2xl border border-white/10 shrink-0 self-start md:self-auto">
             <div className="text-center px-3">
               <div className="text-xl sm:text-2xl font-black text-amber-400 font-mono">
-                {counts.all}
+                {formatNumber(counts.all)}
               </div>
-              <div className="text-[11px] text-slate-400 font-medium">Sự Kiện</div>
+              <div className="text-[11px] text-slate-400 font-medium">{t('sfModulesExt.gev_statEvents')}</div>
             </div>
             <div className="w-px h-8 bg-white/10" />
             <div className="text-center px-3">
               <div className="text-xl sm:text-2xl font-black text-emerald-400 font-mono">
-                {counts.happening}
+                {formatNumber(counts.happening)}
               </div>
-              <div className="text-[11px] text-slate-400 font-medium">Đang Diễn Ra</div>
+              <div className="text-[11px] text-slate-400 font-medium">{t('sfModulesExt.gev_statHappening')}</div>
             </div>
           </div>
         </div>
@@ -270,7 +263,7 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
                 : 'bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground'
             }`}
           >
-            Tất Cả ({counts.all})
+            {t('sfModulesExt.gev_filterAll', { count: formatNumber(counts.all) })}
           </button>
           <button
             type="button"
@@ -282,7 +275,7 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
             }`}
           >
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            Đang Diễn Ra ({counts.happening})
+            {t('sfModulesExt.gev_filterHappening', { count: formatNumber(counts.happening) })}
           </button>
           <button
             type="button"
@@ -294,7 +287,7 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
             }`}
           >
             <Calendar className="w-3 h-3" />
-            Sắp Tới ({counts.upcoming})
+            {t('sfModulesExt.gev_filterUpcoming', { count: formatNumber(counts.upcoming) })}
           </button>
           <button
             type="button"
@@ -306,7 +299,7 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
             }`}
           >
             <Clock className="w-3 h-3" />
-            Đã Kết Thúc ({counts.ended})
+            {t('sfModulesExt.gev_filterEnded', { count: formatNumber(counts.ended) })}
           </button>
         </div>
 
@@ -318,7 +311,7 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
             onChange={(e) => setSelectedGameSlug(e.target.value)}
             className="w-40 sm:w-48 bg-background border border-border rounded-xl px-2.5 py-2 text-xs font-semibold text-foreground focus:outline-hidden focus:border-primary truncate"
           >
-            <option value="all">🎮 Tất cả tựa game</option>
+            <option value="all">{t('sfModulesExt.gev_allGamesOption')}</option>
             {gameOptions.map((g) => (
               <option key={g.slug} value={g.slug}>
                 {g.name}
@@ -333,7 +326,7 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm theo sự kiện, game..."
+              placeholder={t('sfModulesExt.gev_searchPlaceholder')}
               className="w-full bg-background border border-border rounded-xl pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:border-primary"
             />
           </div>
@@ -346,9 +339,9 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
           <div className="w-14 h-14 rounded-full bg-muted/60 flex items-center justify-center mx-auto text-muted-foreground">
             <Zap className="w-7 h-7" />
           </div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">Không tìm thấy sự kiện phù hợp</h3>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">{t('sfModulesExt.gev_emptyTitle')}</h3>
           <p className="text-xs text-muted-foreground max-w-md mx-auto">
-            Thử thay đổi bộ lọc trạng thái thời gian hoặc tìm kiếm bằng tên tựa game khác.
+            {t('sfModulesExt.gev_emptyDesc')}
           </p>
         </div>
       ) : (
@@ -373,7 +366,7 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
                     <div
                       className="flex items-center gap-2.5 min-w-0 cursor-pointer group"
                       onClick={() => onSelectGameSlug && onSelectGameSlug(event.game_slug)}
-                      title={`Xem chi tiết & mã của game ${event.game_name}`}
+                      title={t('sfModulesExt.gev_viewGameTitle', { name: event.game_name })}
                     >
                       <img
                         src={event.game_icon || `/game_icons/${event.game_slug}.webp`}
@@ -407,10 +400,10 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/40 px-3 py-1.5 rounded-xl border border-border/40">
                     <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
                     {event.is_no_end_date ? (
-                      <span className="font-semibold text-amber-400">Thời gian: Chưa rõ hạn kết thúc</span>
+                      <span className="font-semibold text-amber-400">{t('sfModulesExt.gev_timeNoEndDate')}</span>
                     ) : (
                       <span className="font-mono text-[11px] truncate">
-                        {formatDateTimeVN(event.start_time)} ➔ {formatDateTimeVN(event.end_time)}
+                        {formatEventDateTime(event.start_time)} ➔ {formatEventDateTime(event.end_time)}
                       </span>
                     )}
                   </div>
@@ -418,7 +411,7 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
                   {/* How to join (Participation instructions) */}
                   <div className="space-y-1">
                     <span className="text-[11px] font-bold text-primary-light uppercase tracking-wide">
-                      Cách tham gia:
+                      {t('sfModulesExt.gev_howToJoin')}
                     </span>
                     <p className="text-xs text-muted-foreground leading-relaxed line-clamp-3 bg-background/50 p-2.5 rounded-xl border border-border/40">
                       {event.how_to_join}
@@ -430,7 +423,7 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
                     <div className="p-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <Gift className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span className="text-[11px] font-bold text-amber-300">Code:</span>
+                        <span className="text-[11px] font-bold text-amber-300">{t('sfModulesExt.gev_codeLabel')}</span>
                         <code className="text-xs font-black font-mono text-amber-200 bg-amber-500/20 px-2 py-0.5 rounded-md truncate">
                           {event.related_code}
                         </code>
@@ -443,12 +436,12 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
                         {copiedCode === event.related_code ? (
                           <>
                             <Check className="w-3 h-3" />
-                            <span>Đã chép</span>
+                            <span>{t('sfModulesExt.gev_copiedBtn')}</span>
                           </>
                         ) : (
                           <>
                             <Copy className="w-3 h-3" />
-                            <span>Sao chép</span>
+                            <span>{t('sfModulesExt.gev_copyBtn')}</span>
                           </>
                         )}
                       </button>
@@ -458,7 +451,7 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
 
                 {/* Card Footer: 2 Action Buttons */}
                 <div className="p-4 sm:p-5 pt-0 grid grid-cols-2 gap-2 border-t border-border/40 mt-3 pt-3">
-                  {/* Button 1: Xem code trên web */}
+                  {/* Button 1: View codes on site */}
                   <button
                     type="button"
                     onClick={() => {
@@ -469,22 +462,22 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
                       }
                     }}
                     className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 text-xs font-bold transition-all active:scale-95 cursor-pointer truncate"
-                    title={`Xem danh sách giftcode game ${event.game_name} trên Pine Universal Mall`}
+                    title={t('sfModulesExt.gev_viewCodesTitle', { name: event.game_name })}
                   >
                     <Gift className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">Xem code trên web</span>
+                    <span className="truncate">{t('sfModulesExt.gev_viewCodesBtn')}</span>
                   </button>
 
-                  {/* Button 2: Sự kiện chính thức (opens source_url) */}
+                  {/* Button 2: Official event (opens source_url) */}
                   <a
                     href={event.source_url}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-muted hover:bg-muted/80 text-slate-900 dark:text-slate-100 border border-border text-xs font-bold transition-all active:scale-95 cursor-pointer truncate"
-                    title={`Mở bài đăng sự kiện chính thức tại ${event.source_name}`}
+                    title={t('sfModulesExt.gev_officialPostTitle', { source: event.source_name })}
                   >
                     <ExternalLink className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                    <span className="truncate">Sự kiện chính thức</span>
+                    <span className="truncate">{t('sfModulesExt.gev_officialEventBtn')}</span>
                   </a>
                 </div>
               </div>

@@ -3,7 +3,7 @@ import { Send, Smartphone, Store } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
 import { LanguageSelector } from '../LanguageSelector';
-import { getSellerPortalHref, getStorefrontLangPrefix } from '../../i18n/storefrontMultilangText';
+import { getSellerPortalHref, getStorefrontLangPrefix, pickCmsLocaleOverride } from '../../i18n/storefrontMultilangText';
 import type { CommercePolicyType } from '../../data/commercePoliciesData';
 import { LegalEntityIdentityBlock } from '../legal/LegalEntityIdentityBlock';
 
@@ -340,7 +340,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
               )}
               <li>
                 <a
-                  href={language === 'vi' ? `${langPrefix}/quang-cao` : `${langPrefix}/ads`}
+                  href={`${langPrefix}${pickCmsLocaleOverride(language, '/quang-cao', '/ads') || '/ads'}`}
                   onClick={handleSpaLink(() => onNavigateSponsoredAds?.())}
                   className={linkClass}
                 >

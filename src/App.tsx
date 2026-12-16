@@ -204,7 +204,6 @@ export const App: React.FC = () => {
   tRef.current = t;
   const popStateSeqRef = useRef(0);
   const pendingModalBackRef = useRef(false);
-  const isEn = language === 'en';
 
   // Navigation Tab State (Dedicated Admin vs Dedicated Seller Portal vs Universal Mall Client Shell)
   const [currentTab, setCurrentTab] = useState<'admin' | 'seller' | 'mall'>(() => {
@@ -762,7 +761,7 @@ export const App: React.FC = () => {
       }
     ) => {
       if (sub === 'seller') {
-        const targetUrl = withLangPrefix('/seller', language === 'vi' ? 'vi' : 'en');
+        const targetUrl = withLangPrefix('/seller', language);
         const opened = window.open(targetUrl, '_blank', 'noopener,noreferrer');
         if (!opened) {
           window.location.href = targetUrl;
@@ -1123,25 +1122,24 @@ export const App: React.FC = () => {
         fallback={
           <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center gap-3 text-white">
             <div className="w-10 h-10 rounded-full border-4 border-indigo-500 border-t-transparent animate-spin" />
-            <p className="text-sm font-medium">{isEn ? (t?.common?.loadingAdminPanel || 'Loading Admin Panel...') : (t?.common?.loadingAdminPanel || 'Đang tải Admin Panel...')}</p>
+            <p className="text-sm font-medium">{t('common.loadingAdminPanel')}</p>
           </div>
         }
       >
         <AdminApp
           onBackToClient={() => {
-            const isVi = language === 'vi' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/vi'));
+            const targetPath = withLangPrefix('/', language);
             const host = typeof window !== 'undefined' ? window.location.hostname : '';
             if (host.includes('admin-universal-mall') || host.startsWith('admin.')) {
-              const target = isVi ? 'https://universal-mall-shop.pages.dev/vi/' : 'https://universal-mall-shop.pages.dev/';
+              const target = `https://universal-mall-shop.pages.dev${targetPath}`;
               const newWin = window.open(target, '_blank');
               if (!newWin || newWin.closed || typeof newWin.closed === 'undefined') {
                 window.location.href = target;
               }
               return;
             }
-            const targetPath = isVi ? '/vi/' : '/';
             const curPath = window.location.pathname.toLowerCase();
-            if (curPath.startsWith('/admin') || curPath.startsWith('/en/admin') || curPath.startsWith('/vi/admin')) {
+            if (curPath.startsWith('/admin') || /^\/(en|vi|zh|lo|th|ru)\/admin(?=\/|$)/.test(curPath)) {
               window.location.href = targetPath;
             } else {
               handleSelectMallView('store');
@@ -1198,7 +1196,7 @@ export const App: React.FC = () => {
         />
 
         <main className={isMessagesAppShell ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'flex-1'}>
-          <Suspense fallback={<div className="py-20 flex justify-center"><CyberLoader title={isEn ? (t?.common?.loadingInterface || 'LOADING INTERFACE...') : (t?.common?.loadingInterface || 'ĐANG TẢI GIAO DIỆN...')} subText={isEn ? (t?.common?.loadingData || 'Loading data...') : (t?.common?.loadingData || 'Đang nạp dữ liệu...')} /></div>}>
+          <Suspense fallback={<div className="py-20 flex justify-center"><CyberLoader title={t('common.loadingInterface')} subText={t('common.loadingData')} /></div>}>
             <UniversalMallView
               key={`mall-locale-${localeRenderNonce}`}
               allGames={dataService.getGames().length > 0 ? dataService.getGames() : allGamesList}

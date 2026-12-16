@@ -24,7 +24,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   onQuickBuy,
   searchQuery,
 }) => {
-  const { t } = useLanguage();
+  const { t, formatNumber } = useLanguage();
   const [selectedSubCategory, setSelectedSubCategory] = useState<string>('all');
 
   const industryConfig = INDUSTRY_CONFIGS[currentIndustry] || INDUSTRY_CONFIGS['fashion'];
@@ -84,15 +84,15 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-2 text-xs">
               <span className="bg-black/20 backdrop-blur-sm px-3 py-1.5 rounded-lg flex items-center space-x-1.5 font-medium">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span>100% Chính Hãng</span>
+                <span>{t('sfModulesExt.sfv_badgeAuthentic')}</span>
               </span>
               <span className="bg-black/20 backdrop-blur-sm px-3 py-1.5 rounded-lg flex items-center space-x-1.5 font-medium">
                 <Truck className="w-4 h-4 text-amber-300" />
-                <span>Giao Toàn Quốc 63 Tỉnh</span>
+                <span>{t('sfModulesExt.sfv_badgeNationwide')}</span>
               </span>
               <span className="bg-black/20 backdrop-blur-sm px-3 py-1.5 rounded-lg flex items-center space-x-1.5 font-medium">
                 <Tag className="w-4 h-4 text-yellow-300" />
-                <span>Voucher Đa Tầng 50K</span>
+                <span>{t('sfModulesExt.sfv_badgeVoucher')}</span>
               </span>
             </div>
           </div>
@@ -131,7 +131,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               <h2 className="font-extrabold text-base sm:text-lg tracking-wide uppercase flex items-center space-x-2">
                 <span>{t('home.flashSale')}</span>
               </h2>
-              <p className="text-red-100 text-[11px]">Giảm tới 72% • Số lượng có hạn</p>
+              <p className="text-red-100 text-[11px]">{t('sfModulesExt.sfv_flashSaleSub')}</p>
             </div>
           </div>
 
@@ -179,7 +179,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           <div className="flex items-center space-x-2">
             <Sparkles className="w-5 h-5 text-orange-600" />
             <h2 className="font-extrabold text-base sm:text-lg text-gray-900 tracking-tight">
-              {industryConfig.name} ({filteredProducts.length} sản phẩm)
+              {industryConfig.name} ({t('sfModulesExt.sfv_productsCount', { count: formatNumber(filteredProducts.length) })})
             </h2>
           </div>
         </div>
@@ -198,8 +198,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         ) : (
           <div className="bg-white rounded-2xl p-12 text-center text-gray-400 border border-gray-100 shadow-sm space-y-3">
             <Filter className="w-10 h-10 mx-auto text-gray-300" />
-            <p className="font-bold text-gray-700 text-sm">Chưa có sản phẩm phù hợp</p>
-            <p className="text-xs">Vui lòng thử tìm kiếm với từ khóa khác hoặc chọn danh mục khác.</p>
+            <p className="font-bold text-gray-700 text-sm">{t('sfModulesExt.sfv_emptyTitle')}</p>
+            <p className="text-xs">{t('sfModulesExt.sfv_emptyDesc')}</p>
           </div>
         )}
       </section>

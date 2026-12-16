@@ -406,7 +406,7 @@ export const AppSecondaryModals: React.FC<AppSecondaryModalsProps> = ({
           onOpenReceivedCodes={onOpenReceivedCodes}
           onNavigateToSellerCenter={() => {
             onCloseProfileModal();
-            window.open(withLangPrefix('/seller', language === 'vi' ? 'vi' : 'en'), '_blank', 'noopener,noreferrer');
+            window.open(withLangPrefix('/seller', language), '_blank', 'noopener,noreferrer');
           }}
           onLogout={onLogout}
           onShowToast={onShowToast}

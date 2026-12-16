@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
+import { getStorefrontLocaleTag, pickBilingualRecordField } from '../../i18n/storefrontMultilangText';
 import { mapPlatformWalletErrorCode } from '../../utils/brandRuntime';
 import type { UserProfile } from '../../types/game';
 import {
@@ -46,7 +47,7 @@ const SponsoredAdsPortalView: React.FC<SponsoredAdsPortalViewProps> = ({
   onShowToast,
 }) => {
   const { t, language } = useLanguage();
-  const numLocale = language === 'en' ? 'en-US' : 'vi-VN';
+  const numLocale = getStorefrontLocaleTag(language);
   const { brand, platformWalletEnabled } = useBrand();
   const unit = brand.coreUnitName || 'Core';
 
@@ -331,7 +332,7 @@ const SponsoredAdsPortalView: React.FC<SponsoredAdsPortalViewProps> = ({
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
-                {language === 'en' ? z.name_en : z.name_vi}
+                {pickBilingualRecordField(language, z.name_vi, z.name_en)}
               </span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0">
                 {t('sponsored.portal.freeSlotsBadge', {
@@ -595,7 +596,7 @@ const SponsoredAdsPortalView: React.FC<SponsoredAdsPortalViewProps> = ({
             </div>
             <div>
               <div className="text-xs font-extrabold text-slate-900 dark:text-white line-clamp-2">
-                {(language === 'en' ? extTitleEn || extTitleVi : extTitleVi || extTitleEn) ||
+                {pickBilingualRecordField(language, extTitleVi, extTitleEn) ||
                   t('sponsored.portal.previewDefaultTitle')}
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">

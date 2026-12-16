@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useBrand } from '../context/BrandContext';
+import { getStorefrontLocaleTag } from '../i18n/storefrontMultilangText';
 import type { UserProfile } from '../types/game';
 import { AccessibleModalShell } from './ui/AccessibleModalShell';
 
@@ -144,7 +145,7 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
 }) => {
   const { t, language } = useLanguage();
   const { platformWalletEnabled } = useBrand();
-  const locale = language === 'en' ? 'en-US' : 'vi-VN';
+  const locale = getStorefrontLocaleTag(language);
 
   const [keys, setKeys] = useState<UserAiKey[]>([]);
   const [alerts, setAlerts] = useState<SecurityAlert[]>([]);

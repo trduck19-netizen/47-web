@@ -42,11 +42,13 @@ import { dataService } from '../services/dataService';
 import { marketingService, PRESET_VIRTUAL_ACCOUNTS } from '../services/marketingService';
 import type { GiveawayCampaign, ClaimedCodeRecord, UserProfile, GiveawayRewardPackage } from '../types/game';
 import { groupGiveawaysByGame, getGiveawayPackages } from '../utils/productPackageUtils';
-import { formatRelativeDate, formatFullDateTime, smartVietnameseMatch } from '../utils/textUtils';
+import { formatRelativeDate, formatFullDateTime, smartVietnameseMatch, stripAccents } from '../utils/textUtils';
 import { EventCountdownBadge } from './countdown/EventCountdownBadge';
 import { useEventCountdown } from '../hooks/useEventCountdown';
 import { eventSchedulerService } from '../services/eventSchedulerService';
 import { templateService } from '../services/templateService';
+import { useLanguage } from '../context/LanguageContext';
+import { getStorefrontLocaleTag, pickCmsLocaleOverride } from '../i18n/storefrontMultilangText';
 
 interface GiveawaysViewProps {
   onShowToast: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
@@ -105,6 +107,7 @@ const LiveWaitingRoomBadge: React.FC<{
   className?: string;
   variant?: 'card' | 'modal';
 }> = ({ campaignId = 'default', minUsers = 25, maxUsers = 85, className = '', variant = 'card' }) => {
+  const { t } = useLanguage();
   const min = Math.max(1, minUsers || 25);
   const max = Math.max(min + 1, maxUsers || 85);
   const mid = Math.floor((min + max) / 2);
@@ -139,11 +142,11 @@ const LiveWaitingRoomBadge: React.FC<{
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75"></span>
             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-teal-500"></span>
           </span>
-          <span className="font-semibold text-teal-300">Phòng chờ trực tuyến:</span>
+          <span className="font-semibold text-teal-300">{t('sfViewsExt.gw_waitingRoomLabel')}</span>
         </div>
         <span className="font-mono font-bold text-teal-400 flex items-center gap-1.5">
           <Users className="w-3.5 h-3.5" />
-          <span>{count} người đang chờ</span>
+          <span>{t('sfViewsExt.gw_waitingCount', { count })}</span>
         </span>
       </div>
     );
@@ -156,7 +159,7 @@ const LiveWaitingRoomBadge: React.FC<{
         <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-teal-500"></span>
       </span>
       <Users className="w-3 h-3 text-teal-400" />
-      <span>{count} người đang chờ</span>
+      <span>{t('sfViewsExt.gw_waitingCount', { count })}</span>
     </div>
   );
 };
@@ -169,6 +172,7 @@ const GlobalReleaseBadge: React.FC<{
   onExpire?: () => void;
   className?: string;
 }> = ({ campaign, onExpire, className = '' }) => {
+  const { t } = useLanguage();
   const globalSec = Number(campaign.global_cooldown_seconds || 0);
   const lastClaimAt = campaign.last_global_claim_at;
   const targetDate = React.useMemo(() => {
@@ -187,9 +191,9 @@ const GlobalReleaseBadge: React.FC<{
   return (
     <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border backdrop-blur-md bg-gradient-to-r from-amber-950/80 via-orange-950/80 to-yellow-950/80 border-amber-500/40 text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.25)] ${className}`}>
       <Clock className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-      <span className="text-[11px] opacity-80">Mã tiếp theo:</span>
+      <span className="text-[11px] opacity-80">{t('sfViewsExt.gw_nextCodeIn')}</span>
       <span className="font-mono font-bold tracking-wider text-amber-300">
-        {pad(minutes)}p {pad(seconds)}s
+        {t('sfViewsExt.gw_minSecFormat', { m: pad(minutes), s: pad(seconds) })}
       </span>
     </div>
   );
@@ -232,6 +236,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
   handleExpireRefresh,
   onShareGiveaway,
 }) => {
+  const { t, language } = useLanguage();
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   const packages = getGiveawayPackages(campaign);
@@ -287,10 +292,12 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
   const isCooldownActive = cooldownRemainingMs > 0;
   const remH = Math.floor(cooldownRemainingMs / (1000 * 3600));
   const remM = Math.ceil((cooldownRemainingMs % (1000 * 3600)) / (1000 * 60));
-  const cooldownWaitText = remH > 0 ? `${remH} giờ ${remM} phút` : `${remM} phút`;
+  const cooldownWaitText = remH > 0
+    ? t('sfViewsExt.gw_hoursMinutes', { h: remH, m: remM })
+    : t('sfViewsExt.gw_minutesOnly', { m: remM });
   const cdBadgeText = cooldownMinutes >= 60 && cooldownMinutes % 60 === 0
-    ? `${cooldownMinutes / 60}h`
-    : `${cooldownMinutes}p`;
+    ? t('sfViewsExt.gw_shortHour', { h: cooldownMinutes / 60 })
+    : t('sfViewsExt.gw_shortMin', { m: cooldownMinutes });
 
   // Account age calculation
   const minAccountAgeDays = isAdmin ? 0 : (Number(campaign.min_account_age_days) || 0);
@@ -349,7 +356,8 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
   // Masked recipient username
   const lastClaimerMasked = (() => {
     const rawName = String(campaign.last_claimer_name || '').trim();
-    if (rawName && rawName.toLowerCase() !== 'người chơi trước' && rawName.toLowerCase() !== 'đồng đạo trước') {
+    const normRaw = stripAccents(rawName);
+    if (rawName && normRaw !== 'nguoi choi truoc' && normRaw !== 'dong dao truoc') {
       return marketingService.maskName(rawName);
     }
     const campId = String(campaign.id || '');
@@ -366,7 +374,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
     navigator.clipboard.writeText(code);
     marketingService.recordRealCopy(campaign.title || 'Giveaway Giftcode', campaign.id || '', 1);
     setCopiedCode(code);
-    onShowToast('Đã sao chép mã!', code, 'success');
+    onShowToast(t('sfViewsExt.gw_toastCodeCopied'), code, 'success');
     setTimeout(() => setCopiedCode(null), 2000);
   };
 
@@ -389,8 +397,8 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                 onShareGiveaway(campaign, e);
               }}
               className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-accent hover:text-white border border-slate-700 hover:border-slate-600 shadow-md cursor-pointer transition-all active:scale-90 flex items-center justify-center shrink-0"
-              aria-label="Chia sẻ sự kiện"
-              title="Chia sẻ sự kiện (Copy nhanh link)"
+              aria-label={t('sfViewsExt.gw_shareEventAria')}
+              title={t('sfViewsExt.gw_shareEventTitle')}
             >
               <Share2 className="w-5 h-5" />
             </button>
@@ -399,8 +407,8 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
             type="button"
             onClick={onClose}
             className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 hover:border-slate-600 shadow-md cursor-pointer transition-all active:scale-90 flex items-center justify-center shrink-0"
-            aria-label="Đóng"
-            title="Đóng"
+            aria-label={t('sfViewsExt.common_close')}
+            title={t('sfViewsExt.common_close')}
           >
             <X className="w-5 h-5 text-white" />
           </button>
@@ -433,15 +441,15 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
               {/* Requirement 1: Xóa chữ Chính Thức NPH, Xóa chữ Hết code */}
               {isEnded ? (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30">
-                  Đã kết thúc
+                  {t('sfViewsExt.gw_statusEnded')}
                 </span>
               ) : isNotStarted ? (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                  Sắp mở
+                  {t('sfViewsExt.gw_statusUpcoming')}
                 </span>
               ) : remaining <= 0 ? null : (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                  Đang phát mã
+                  {t('sfViewsExt.gw_statusLive')}
                 </span>
               )}
             </div>
@@ -462,10 +470,10 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-extrabold text-foreground uppercase tracking-wider flex items-center gap-1.5">
                   <Gift className="w-4 h-4 text-accent" />
-                  <span>Chọn Gói Quà Tặng Bạn Muốn Giật ({packages.length} gói):</span>
+                  <span>{t('sfViewsExt.gw_selectPackageHeading', { count: packages.length })}</span>
                 </span>
                 <span className="text-[10px] text-accent font-bold font-mono">
-                  {activePackage?.name || 'Mặc định'}
+                  {activePackage?.name || t('sfViewsExt.gw_defaultPackage')}
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -494,9 +502,9 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                       <p className="text-[10px] text-muted-foreground line-clamp-1">{pkg.rewards}</p>
                       <div className="mt-1.5 flex items-center justify-between text-[10px] font-mono">
                         <span className={pkgStock > 0 ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
-                          {pkgStock > 0 ? `Còn ${pkgStock} mã` : 'Hết mã'}
+                          {pkgStock > 0 ? t('sfViewsExt.gw_pkgStockLeft', { count: pkgStock }) : t('sfViewsExt.gw_outOfCodes')}
                         </span>
-                        {isSelected && pkgStock > 0 && <span className="text-[9px] text-accent font-bold">✓ Đang chọn</span>}
+                        {isSelected && pkgStock > 0 && <span className="text-[9px] text-accent font-bold">{t('sfViewsExt.gw_pkgSelected')}</span>}
                       </div>
                     </button>
                   );
@@ -509,7 +517,11 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
           <div className="p-3.5 rounded-2xl bg-muted/60 border border-border/80 space-y-1.5">
             <div className="flex items-center gap-1.5 text-xs font-bold text-accent">
               <Gift className="w-4 h-4" />
-              <span>Chi Tiết Phần Thưởng Code{packages.length > 1 ? ` (${activePackage?.name || campaign.title})` : ''}:</span>
+              <span>
+                {packages.length > 1
+                  ? t('sfViewsExt.gw_rewardsDetailHeadingPkg', { name: activePackage?.name || campaign.title })
+                  : t('sfViewsExt.gw_rewardsDetailHeading')}
+              </span>
             </div>
             <p className="text-xs sm:text-sm text-foreground/90 font-medium leading-relaxed">
               {activePackage?.rewards || campaign.rewards}
@@ -533,13 +545,13 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                     {lastClaimerMasked}
                   </strong>
                   <span className="text-foreground/80 font-normal">
-                    (Đạo hữu nhận thưởng lần trước)
+                    {t('sfViewsExt.gw_lastClaimerLabel')}
                   </span>
                 </span>
               </div>
             </div>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0">
-              Đã trao quà
+              {t('sfViewsExt.gw_rewardDeliveredBadge')}
             </span>
           </div>
 
@@ -547,7 +559,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
           {(() => {
             const rawBannerLink = campaign.custom_banner_link && campaign.custom_banner_link.trim();
             const effectiveBannerLink = rawBannerLink || 'https://zalo.me/g/qdtlmj2tebfa0baraedg';
-            const effectiveBannerText = (campaign.custom_banner_text && campaign.custom_banner_text.trim()) || 'Tham gia nhóm zalo của web tại đây';
+            const effectiveBannerText = (campaign.custom_banner_text && campaign.custom_banner_text.trim()) || t('sfViewsExt.gw_defaultCommunityBanner');
             
             // Chỉ ẩn khi người quản trị chủ động tắt tường minh bằng false
             if (campaign.custom_banner_enabled === false) return null;
@@ -571,7 +583,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                   </span>
                 </div>
                 <div className="flex items-center gap-1 text-[10px] font-bold text-blue-400 shrink-0">
-                  <span>Mở link</span>
+                  <span>{t('sfViewsExt.gw_openLinkBtn')}</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </div>
               </div>
@@ -583,10 +595,10 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-extrabold text-foreground uppercase tracking-wider flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span>Điều kiện tham gia sự kiện:</span>
+                <span>{t('sfViewsExt.gw_eligibilityHeading')}</span>
               </span>
               <span className="text-[10px] text-muted-foreground font-mono">
-                {currentUser ? 'Đã kiểm tra tài khoản' : 'Cần đăng nhập'}
+                {currentUser ? t('sfViewsExt.gw_accountChecked') : t('sfViewsExt.common_loginRequiredTitle')}
               </span>
             </div>
 
@@ -602,7 +614,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                 <div className="flex items-center gap-2 min-w-0">
                   <User className="w-3.5 h-3.5 text-primary-light shrink-0" />
                   <span className="truncate">
-                    {isUnlimitedUser ? 'Không giới hạn mã/tài khoản' : `Tối đa ${rawMaxPerUser || 1} mã / TK`}
+                    {isUnlimitedUser ? t('sfViewsExt.gw_unlimitedPerAccount') : t('sfViewsExt.gw_maxPerAccount', { max: rawMaxPerUser || 1 })}
                   </span>
                 </div>
                 <span className="text-[10px] font-bold shrink-0">
@@ -621,10 +633,10 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span className="truncate">Hồi chiêu: {cdBadgeText} giữa 2 lần nhận</span>
+                    <span className="truncate">{t('sfViewsExt.gw_cooldownBetween', { cd: cdBadgeText })}</span>
                   </div>
                   <span className="text-[10px] font-bold shrink-0">
-                    {isCooldownActive ? `Còn ${cooldownWaitText}` : 'Sẵn sàng'}
+                    {isCooldownActive ? t('sfViewsExt.gw_remainingTime', { time: cooldownWaitText }) : t('sfViewsExt.gw_ready')}
                   </span>
                 </div>
               )}
@@ -641,15 +653,15 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                   <div className="flex items-center gap-2 min-w-0">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                     <span className="truncate">
-                      Tuổi nick yêu cầu: ≥ {campaign.min_account_age_days} ngày
+                      {t('sfViewsExt.gw_minAgeRequired', { days: campaign.min_account_age_days })}
                     </span>
                   </div>
                   <span className="text-[10px] font-bold shrink-0">
                     {currentUser
                       ? isAgeEligible
-                        ? `Đạt (${userAgeDays} ngày)`
-                        : `Chưa đạt (${userAgeDays}/${campaign.min_account_age_days} ngày)`
-                      : `≥ ${campaign.min_account_age_days} ngày`}
+                        ? t('sfViewsExt.gw_ageEligible', { days: userAgeDays })
+                        : t('sfViewsExt.gw_ageNotEligible', { cur: userAgeDays, min: campaign.min_account_age_days })
+                      : t('sfViewsExt.gw_ageMinShort', { days: campaign.min_account_age_days })}
                   </span>
                 </div>
               )}
@@ -666,11 +678,15 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                   <div className="flex items-center gap-2 min-w-0">
                     <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                     <span className="truncate">
-                      Giãn cách phát mã toàn sàn: {campaign.global_cooldown_seconds >= 60 ? `${Math.floor(campaign.global_cooldown_seconds / 60)} phút` : `${campaign.global_cooldown_seconds}s`} / 1 mã
+                      {t('sfViewsExt.gw_globalIntervalLabel', {
+                        interval: campaign.global_cooldown_seconds >= 60
+                          ? t('sfViewsExt.gw_minutesOnly', { m: Math.floor(campaign.global_cooldown_seconds / 60) })
+                          : t('sfViewsExt.gw_shortSec', { s: campaign.global_cooldown_seconds }),
+                      })}
                     </span>
                   </div>
                   <span className="text-[10px] font-bold shrink-0">
-                    {isModalGlobalCooling ? '⏳ Đang chờ đợt tiếp' : '🟢 Sẵn sàng'}
+                    {isModalGlobalCooling ? t('sfViewsExt.gw_waitingNextWave') : t('sfViewsExt.gw_readyGreen')}
                   </span>
                 </div>
               )}
@@ -682,14 +698,14 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
             <div className="flex items-center justify-between text-xs font-mono">
               {campaign.show_claimed_count !== false ? (
                 <span>
-                  Đã trao: <strong className="text-amber-400">{displayClaimed} mã</strong>
+                  {t('sfViewsExt.gw_deliveredLabel')} <strong className="text-amber-400">{t('sfViewsExt.gw_codesUnit', { count: displayClaimed })}</strong>
                 </span>
               ) : (
                 <span></span>
               )}
               {(campaign as any).show_remaining_count !== false && (
                 <span>
-                  Còn lại: <strong className="text-accent">{displayRemaining} mã</strong>
+                  {t('sfViewsExt.gw_remainingLabel')} <strong className="text-accent">{t('sfViewsExt.gw_codesUnit', { count: displayRemaining })}</strong>
                 </span>
               )}
             </div>
@@ -707,10 +723,10 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
               <Calendar className="w-4 h-4 text-primary-light shrink-0" />
               <div>
                 <span className="text-[10px] font-bold text-muted-foreground uppercase block">
-                  Thời gian sự kiện:
+                  {t('sfViewsExt.gw_eventScheduleLabel')}
                 </span>
                 <span className="text-xs font-mono text-foreground font-semibold">
-                  {campaign.start_time ? formatRelativeDate(campaign.start_time) : 'Đang mở'} — {campaign.end_time ? formatRelativeDate(campaign.end_time) : 'Vô thời hạn'}
+                  {campaign.start_time ? formatRelativeDate(campaign.start_time, language) : t('sfViewsExt.gw_nowOpen')} — {campaign.end_time ? formatRelativeDate(campaign.end_time, language) : t('sfViewsExt.gw_noEndDate')}
                 </span>
               </div>
             </div>
@@ -721,7 +737,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
             <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold text-emerald-400 block">
-                  Mã bạn đã giật tại sự kiện này ({userCampaignClaims.length} mã):
+                  {t('sfViewsExt.gw_claimedInEventHeading', { count: userCampaignClaims.length })}
                 </span>
               </div>
               <div className="space-y-1.5 max-h-28 overflow-y-auto pr-1">
@@ -737,7 +753,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                       {c.claimed_at && (
                         <span className="text-[10px] text-muted-foreground font-mono flex items-center gap-1 mt-0.5">
                           <Clock className="w-3 h-3 text-emerald-400 shrink-0" />
-                          <span>Nhận lúc: {formatFullDateTime(c.claimed_at)}</span>
+                          <span>{t('sfViewsExt.gw_claimedAtPrefix')} {formatFullDateTime(c.claimed_at, language)}</span>
                         </span>
                       )}
                     </div>
@@ -746,7 +762,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                       className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 text-[10px] font-bold flex items-center gap-1 transition-colors shrink-0 cursor-pointer"
                     >
                       {copiedCode === c.code_value ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                      <span>Sao chép</span>
+                      <span>{t('sfViewsExt.common_copy')}</span>
                     </button>
                   </div>
                 ))}
@@ -762,24 +778,24 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
               onClick={() => {
                 onClose();
                 onOpenAuth();
-                onShowToast('Cần đăng nhập', 'Vui lòng đăng nhập hoặc đăng ký tài khoản để giật mã quà tặng.', 'info');
+                onShowToast(t('sfViewsExt.common_loginRequiredTitle'), t('sfViewsExt.gw_loginToClaimDesc'), 'info');
               }}
               className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-primary to-accent text-white font-display font-bold text-xs sm:text-sm shadow-glow-primary hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer flex items-center justify-center gap-2"
             >
               <LogIn className="w-4 h-4" />
-              <span>Đăng Nhập Ngay Để Giật Code</span>
+              <span>{t('sfViewsExt.gw_loginToClaimBtn')}</span>
             </button>
           ) : isNotStarted ? (
             <div className="space-y-3">
               <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-red-950/60 via-orange-950/60 to-amber-950/60 border border-orange-500/30 text-center space-y-2">
                 <div className="text-xs font-bold text-orange-300 uppercase tracking-wider flex items-center justify-center gap-1.5">
                   <Flame className="w-4 h-4 text-orange-400 fill-orange-400 animate-pulse" />
-                  <span>Sự Kiện Sắp Diễn Ra — Đếm Ngược Đến Giờ G:</span>
+                  <span>{t('sfViewsExt.gw_upcomingCountdownHeading')}</span>
                 </div>
                 <div className="flex justify-center">
                   <EventCountdownBadge
                     targetDate={campaign.start_time}
-                    label="Mở sau:"
+                    label={t('sfViewsExt.gw_opensInLabel')}
                     theme="fire"
                     variant="detailed"
                     onExpire={() => {
@@ -795,7 +811,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                 className="w-full py-3.5 rounded-2xl bg-muted/60 text-muted-foreground border border-border text-xs font-bold flex items-center justify-center gap-2 cursor-not-allowed"
               >
                 <Clock className="w-4 h-4" />
-                <span>Chờ Đến Giờ Mở Sự Kiện ({formatRelativeDate(campaign.start_time)})</span>
+                <span>{t('sfViewsExt.gw_waitUntilOpenBtn', { date: formatRelativeDate(campaign.start_time, language) })}</span>
               </button>
             </div>
           ) : isEnded ? (
@@ -803,7 +819,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
               disabled
               className="w-full py-3.5 rounded-2xl bg-muted/60 text-muted-foreground border border-border text-xs font-bold flex items-center justify-center gap-2 cursor-not-allowed"
             >
-              <span>Sự Kiện Đã Kết Thúc</span>
+              <span>{t('sfViewsExt.gw_eventEndedBtn')}</span>
             </button>
           ) : isModalGlobalCooling ? (
             /* Requirement 6: Thu gọn thông báo đếm ngược thành nút bấm nhỏ gọn như cũ */
@@ -813,18 +829,21 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                 className="w-full py-3.5 rounded-2xl bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-bold flex items-center justify-center gap-2 cursor-not-allowed shadow-sm"
               >
                 <Clock className="w-4 h-4 text-amber-400 animate-pulse" />
-                <span>Đang Chờ Đợt Mã Tiếp Theo (Còn {globalCooldownWaitText})</span>
+                <span>{t('sfViewsExt.gw_waitingNextWaveBtn', { time: globalCooldownWaitText })}</span>
               </button>
 
               <p className="text-[11px] text-amber-300/80 text-center leading-relaxed px-2">
                 {(() => {
-                  const lastUser = campaign.last_claimer_name || 'người chơi trước';
-                  const template =
-                    campaign.custom_cooldown_msg ||
-                    'Đợt phát trước đạo hữu {last_user} đã nhanh tay nhận mã, vui lòng đợi đợt tiếp theo sau {time_left}.';
-                  return template
-                    .replace(/\{last_user\}|\{claimer\}|\{last_claimer\}|\{last_claimer_name\}|\{user\}/gi, lastUser)
-                    .replace(/\{time_left\}|\{seconds\}|\{sec\}/gi, globalCooldownWaitText);
+                  const lastUser = campaign.last_claimer_name || t('sfViewsExt.gw_prevPlayerFallback');
+                  if (campaign.custom_cooldown_msg) {
+                    return campaign.custom_cooldown_msg
+                      .replace(/\{last_user\}|\{claimer\}|\{last_claimer\}|\{last_claimer_name\}|\{user\}/gi, lastUser)
+                      .replace(/\{time_left\}|\{seconds\}|\{sec\}/gi, globalCooldownWaitText);
+                  }
+                  return t('sfViewsExt.gw_cooldownDefaultMsg', {
+                    last_user: lastUser,
+                    time_left: globalCooldownWaitText,
+                  });
                 })()}
               </p>
 
@@ -835,7 +854,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                   className="w-full py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 mt-1"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>👑 [Admin] Bỏ qua chờ đợt — Giật thử nghiệm ngay</span>
+                  <span>{t('sfViewsExt.gw_adminBypassCooldownBtn')}</span>
                 </button>
               )}
 
@@ -856,7 +875,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                   className="w-full py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Xem lại mã bạn đã nhận ({userClaimCount})</span>
+                  <span>{t('sfViewsExt.gw_viewMyClaimedCount', { count: userClaimCount })}</span>
                 </button>
               )}
             </div>
@@ -868,7 +887,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                   className="w-full py-3.5 rounded-2xl bg-rose-500/15 text-rose-400 border border-rose-500/30 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-not-allowed"
                 >
                   <PowerOff className="w-4 h-4 text-rose-400" />
-                  <span>Sự Kiện Đã Đóng (Tạm Dừng Phát Mã)</span>
+                  <span>{t('sfViewsExt.gw_eventClosedPausedBtn')}</span>
                 </button>
               ) : (
                 <button
@@ -876,7 +895,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                   className="w-full py-3.5 rounded-2xl bg-muted/60 text-muted-foreground border border-border text-xs font-bold flex items-center justify-center gap-2 cursor-not-allowed"
                 >
                   <Clock className="w-4 h-4 text-amber-400" />
-                  <span>Chờ Đợt Mã Mới</span>
+                  <span>{t('sfViewsExt.gw_waitNewWaveBtn')}</span>
                 </button>
               )}
               {userClaimCount > 0 && (
@@ -896,7 +915,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                   className="w-full py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Xem lại mã bạn đã nhận ({userClaimCount})</span>
+                  <span>{t('sfViewsExt.gw_viewMyClaimedCount', { count: userClaimCount })}</span>
                 </button>
               )}
             </div>
@@ -920,7 +939,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                 className="w-full py-3.5 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Xem {userClaimCount} Mã Đã Nhận & Sao Chép</span>
+                <span>{t('sfViewsExt.gw_viewAndCopyCodesBtn', { count: userClaimCount })}</span>
               </button>
             </div>
           ) : isCooldownActive ? (
@@ -929,13 +948,13 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                 onClose();
                 handleOpenLimitNotice(
                   campaign,
-                  `Bạn đang trong thời gian hồi chiêu (${cdBadgeText}). Vui lòng quay lại sau ${cooldownWaitText} để giật mã tiếp theo.`
+                  t('sfViewsExt.gw_cooldownNoticeMsg', { cd: cdBadgeText, wait: cooldownWaitText })
                 );
               }}
               className="w-full py-3.5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all"
             >
               <Clock className="w-4 h-4 animate-spin text-amber-400" />
-              <span>Đang Hồi Chiêu (Còn {cooldownWaitText})</span>
+              <span>{t('sfViewsExt.gw_coolingDownBtn', { wait: cooldownWaitText })}</span>
             </button>
           ) : !isAgeEligible ? (
             <button
@@ -943,13 +962,13 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                 onClose();
                 handleOpenLimitNotice(
                   campaign,
-                  `Tài khoản của bạn mới được tạo ${Math.max(0, userAgeDays)} ngày. Sự kiện này yêu cầu tài khoản tối thiểu ${minAccountAgeDays} ngày tuổi mới đủ điều kiện giật code.`
+                  t('sfViewsExt.gw_minAgeNoticeMsg', { cur: Math.max(0, userAgeDays), min: minAccountAgeDays })
                 );
               }}
               className="w-full py-3.5 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all"
             >
               <ShieldCheck className="w-4 h-4 text-rose-400" />
-              <span>Chưa Đủ Điều Kiện Tuổi Nick ({userAgeDays}/{minAccountAgeDays} ngày)</span>
+              <span>{t('sfViewsExt.gw_minAgeBtn', { cur: userAgeDays, min: minAccountAgeDays })}</span>
             </button>
           ) : (
             <div className="space-y-2">
@@ -970,7 +989,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                 {claimingId === campaign.id ? (
                   <>
                     <Loader2 className="w-5 h-5 animate-spin text-white" />
-                    <span>Đang Kết Nối Nhận Mã...</span>
+                    <span>{t('sfViewsExt.gw_claimingBtn')}</span>
                   </>
                 ) : (
                   <>
@@ -978,9 +997,9 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                     <span>
                       {userClaimCount > 0
                         ? isAdmin
-                          ? `👑 [Admin] Giật Thêm Mã (Đã có ${userClaimCount} mã)`
-                          : `⚡ Giật Thêm Mã Mới (${userClaimCount}/${isUnlimitedUser ? '∞' : rawMaxPerUser || 1})`
-                        : '⚡ GIẬT MÃ CODE NGAY (MIỄN PHÍ)'}
+                          ? t('sfViewsExt.gw_adminClaimMoreBtn', { count: userClaimCount })
+                          : t('sfViewsExt.gw_claimMoreBtn', { count: userClaimCount, max: isUnlimitedUser ? '∞' : rawMaxPerUser || 1 })
+                        : t('sfViewsExt.gw_claimNowFreeBtn')}
                     </span>
                   </>
                 )}
@@ -997,10 +1016,10 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                   onShareGiveaway(campaign, e);
                 }}
                 className="flex-1 py-2.5 rounded-xl bg-accent/15 hover:bg-accent/25 text-accent border border-accent/30 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95"
-                title="Chia sẻ sự kiện và copy nhanh liên kết"
+                title={t('sfViewsExt.gw_shareCopyLinkTitle')}
               >
                 <Share2 className="w-4 h-4" />
-                <span>Chia Sẻ & Copy Link</span>
+                <span>{t('sfViewsExt.gw_shareCopyLinkBtn')}</span>
               </button>
             )}
             <button
@@ -1008,7 +1027,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
               onClick={onClose}
               className={`${onShareGiveaway ? 'flex-1' : 'w-full'} py-2.5 rounded-xl bg-muted hover:bg-card text-muted-foreground hover:text-foreground text-xs font-semibold transition-colors cursor-pointer text-center`}
             >
-              Đóng cửa sổ
+              {t('sfViewsExt.gw_closeWindowBtn')}
             </button>
           </div>
         </div>
@@ -1053,6 +1072,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
   initialGiveawayId,
   onClearInitialGiveawayId,
 }) => {
+  const { t, language } = useLanguage();
   const [giveaways, setGiveaways] = useState<GiveawayCampaign[]>([]);
   // Gom nhóm các chiến dịch Giveaway cùng Tựa Game thành chiến dịch đại diện
   const groupedCampaigns = useMemo(() => groupGiveawaysByGame(giveaways), [giveaways]);
@@ -1297,7 +1317,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
   const handleClaim = async (campaign: GiveawayCampaign, targetPackageId?: string) => {
     if (!currentUser) {
       onOpenAuth();
-      onShowToast('Cần đăng nhập', 'Vui lòng đăng nhập hoặc đăng ký tài khoản để giật mã quà tặng miễn phí.', 'info');
+      onShowToast(t('sfViewsExt.common_loginRequiredTitle'), t('sfViewsExt.gw_loginToClaimFreeDesc'), 'info');
       return;
     }
     if (claimingId) return;
@@ -1315,7 +1335,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
 
       if (!res.success) {
         if ((res as any).errorCode === 'GLOBAL_COOLDOWN_ACTIVE') {
-          onShowToast('Đang chờ đợt mã tiếp theo', res.message || 'Mã vừa được giật bởi người chơi khác! Vui lòng chờ đợt mở kế tiếp.', 'info');
+          onShowToast(t('sfViewsExt.gw_globalCdToastTitle'), res.message || t('sfViewsExt.gw_globalCdToastDesc'), 'info');
           loadData();
           return;
         }
@@ -1329,9 +1349,9 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
             isNew: false,
             isAdminBypass: res.isAdminBypass || isAdmin,
           });
-          onShowToast('Mã quà tặng của bạn', `Bạn đã nhận mã này trước đó: ${myPrevCode}`, 'info');
+          onShowToast(t('sfViewsExt.gw_yourGiftcodeTitle'), t('sfViewsExt.gw_alreadyClaimedDesc', { code: myPrevCode }), 'info');
         } else {
-          onShowToast('Không thể nhận mã', res.message || 'Kho mã sự kiện hiện đã hết.', 'error');
+          onShowToast(t('sfViewsExt.gw_cannotClaimTitle'), res.message || t('sfViewsExt.gw_poolEmptyDesc'), 'error');
         }
         loadData();
         return;
@@ -1361,9 +1381,9 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
 
           onShowToast(
             res.isAdminBypass || isAdmin
-              ? '👑 [Admin Mode] Giật mã mới thành công!'
-              : '🎉 Giật code thành công!',
-            res.message || `Mã mới của bạn: ${res.code}`,
+              ? t('sfViewsExt.gw_adminClaimSuccessTitle')
+              : t('sfViewsExt.gw_claimSuccessTitle'),
+            res.message || t('sfViewsExt.gw_newCodeDesc', { code: res.code }),
             'success'
           );
         } else {
@@ -1376,8 +1396,8 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
           });
 
           onShowToast(
-            'Mã quà tặng của bạn',
-            `Đây là mã bạn đã nhận trước đó: ${res.code}`,
+            t('sfViewsExt.gw_yourGiftcodeTitle'),
+            t('sfViewsExt.gw_alreadyClaimedDesc', { code: res.code }),
             'info'
           );
         }
@@ -1385,7 +1405,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
       }
     } catch (err: any) {
       setClaimingId(null);
-      onShowToast('Lỗi nhận mã', err?.message || 'Có lỗi xảy ra, vui lòng thử lại sau.', 'error');
+      onShowToast(t('sfViewsExt.gw_claimErrorTitle'), err?.message || t('sfViewsExt.gw_genericErrorDesc'), 'error');
     } finally {
       setClaimingId(null);
     }
@@ -1397,9 +1417,9 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
     let msg = customMsg;
     if (!msg) {
       if (existing.length >= maxUser) {
-        msg = `Bạn đã nhận tối đa ${existing.length}/${maxUser} lượt giftcode cho sự kiện này. Mỗi tài khoản chỉ được nhận theo đúng hạn ngạch quy định.`;
+        msg = t('sfViewsExt.gw_limitReachedMsg', { count: existing.length, max: maxUser });
       } else {
-        msg = `Chưa đủ điều kiện tham gia sự kiện này. Vui lòng kiểm tra các điều kiện yêu cầu bên dưới.`;
+        msg = t('sfViewsExt.gw_notEligibleMsg');
       }
     }
     setLimitNoticeModal({
@@ -1413,7 +1433,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
     navigator.clipboard.writeText(code);
     marketingService.recordRealCopy('Giveaway Giftcode', '', 1);
     setCopiedCode(code);
-    onShowToast('Đã sao chép mã!', code, 'success');
+    onShowToast(t('sfViewsExt.gw_toastCodeCopied'), code, 'success');
     setTimeout(() => setCopiedCode(null), 2000);
   };
 
@@ -1421,35 +1441,58 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
     if (uniqueClaimedList.length === 0) return;
     const text =
       uniqueClaimedList
-        .map(
-          (c, idx) =>
-            `${idx + 1}. [${c.game_name}] Mã: ${c.code_value} | Thưởng: ${c.rewards} (Nhận: ${formatFullDateTime(c.claimed_at)})`
+        .map((c, idx) =>
+          t('sfViewsExt.gw_copyAllLine', {
+            idx: idx + 1,
+            gameName: c.game_name,
+            code: c.code_value,
+            rewards: c.rewards,
+            time: formatFullDateTime(c.claimed_at, language),
+          })
         )
-        .join('\n') + `\n\n📌 Nguồn: ${getActiveBrandIdentity().brandName} - Săn Giftcode VIP Miễn Phí tại ${typeof window !== 'undefined' ? window.location.origin : 'https://universal-mall-shop.pages.dev'}`;
+        .join('\n') +
+      t('sfViewsExt.gw_copyAllFooter', {
+        brandName: getActiveBrandIdentity().brandName,
+        origin: typeof window !== 'undefined' ? window.location.origin : 'https://universal-mall-shop.pages.dev',
+      });
     navigator.clipboard.writeText(text);
     marketingService.recordRealCopy('Giveaway Giftcode', '', uniqueClaimedList.length);
-    onShowToast('Đã sao chép tất cả mã!', `Đã chép toàn bộ ${uniqueClaimedList.length} giftcode vào clipboard.`, 'success');
+    onShowToast(
+      t('sfViewsExt.gw_copiedAllTitle'),
+      t('sfViewsExt.gw_copiedAllDesc', { count: uniqueClaimedList.length }),
+      'success'
+    );
   };
 
   const handleExportTxtFile = () => {
     if (uniqueClaimedList.length === 0) return;
     const bName = getActiveBrandIdentity().brandName.toUpperCase();
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://universal-mall-shop.pages.dev';
-    const header = `=== DANH SÁCH GIFTCODE ĐÃ SĂN - ${bName} ===\nThời gian xuất: ${new Date().toLocaleString('vi-VN')}\nTổng số mã: ${uniqueClaimedList.length}\nTra cứu thêm mã mới: ${origin}\n\n`;
+    const header = t('sfViewsExt.gw_exportHeader', {
+      brandName: bName,
+      time: new Date().toLocaleString(getStorefrontLocaleTag(language)),
+      count: uniqueClaimedList.length,
+      origin,
+    });
     const body = uniqueClaimedList
-      .map(
-        (c, idx) =>
-          `[MÃ #${idx + 1}]\nGame: ${c.game_name}\nMã Code: ${c.code_value}\nPhần Thưởng: ${c.rewards}\nThời Gian Nhận: ${formatFullDateTime(c.claimed_at)}\n----------------------------------------`
+      .map((c, idx) =>
+        t('sfViewsExt.gw_exportItem', {
+          idx: idx + 1,
+          gameName: c.game_name,
+          code: c.code_value,
+          rewards: c.rewards,
+          time: formatFullDateTime(c.claimed_at, language),
+        })
       )
       .join('\n\n');
     const blob = new Blob([header + body], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `giftcodes_da_san_${Date.now()}.txt`;
+    a.download = `claimed_giftcodes_${Date.now()}.txt`;
     a.click();
     URL.revokeObjectURL(url);
-    onShowToast('Đã tải file .txt', 'Danh sách giftcode đã được lưu vào máy của bạn.', 'success');
+    onShowToast(t('sfViewsExt.gw_exportSuccessTitle'), t('sfViewsExt.gw_exportSuccessDesc'), 'success');
   };
 
   // Filter & sort campaigns (Mặc định ưu tiên hàng còn lên trên đầu)
@@ -1537,20 +1580,19 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
           <div className="space-y-1 sm:space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-accent/15 text-accent text-[11px] sm:text-xs font-semibold border border-accent/30">
               <Flame className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
-              <span>{cmsIntro?.extraData?.badge || 'Sự Kiện Giật Code Giới Hạn'}</span>
+              <span>{pickCmsLocaleOverride(language, cmsIntro?.extraData?.badge) || t('sfViewsExt.gw_bannerBadge')}</span>
             </div>
             <h1 className="font-display font-extrabold text-lg sm:text-4xl text-foreground">
-              {cmsIntro?.title || 'Săn Giftcode Độc Quyền Miễn Phí'}
+              {pickCmsLocaleOverride(language, cmsIntro?.title) || t('sfViewsExt.gw_bannerTitle')}
             </h1>
             <p className="text-[11px] sm:text-sm text-muted-foreground leading-relaxed line-clamp-2 sm:line-clamp-none">
-              {cmsIntro?.content ||
-                'Các chiến dịch phát code độc quyền số lượng có hạn tài trợ từ NPH và sự kiện cộng đồng CH Play. Kích hoạt trực tiếp ngay trong game.'}
+              {pickCmsLocaleOverride(language, cmsIntro?.content) || t('sfViewsExt.gw_bannerDesc')}
             </p>
 
             {isAdmin && (
               <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-xl bg-purple-500/15 border border-purple-500/40 text-purple-300 text-[11px] sm:text-xs font-bold mt-1">
                 <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span>Chế độ Admin: Bạn có thể giật thử nghiệm liên tục mã mới từ kho.</span>
+                <span>{t('sfViewsExt.gw_adminModeNote')}</span>
               </div>
             )}
           </div>
@@ -1566,7 +1608,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
-              <span>Sự Kiện ({groupedCampaigns.length})</span>
+              <span>{t('sfViewsExt.gw_tabEvents', { count: groupedCampaigns.length })}</span>
             </button>
             <button
               onClick={() => setActiveTab('wheel')}
@@ -1577,7 +1619,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
               }`}
             >
               <Dices className="w-3.5 h-3.5 text-amber-300" />
-              <span>🎡 Vòng Quay May Mắn</span>
+              <span>{t('sfViewsExt.util_tabWheel')}</span>
             </button>
             <button
               onClick={() => setActiveTab('my_codes')}
@@ -1588,7 +1630,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
               }`}
             >
               <History className="w-3.5 h-3.5" />
-              <span>Mã Đã Giật ({uniqueClaimedList.length})</span>
+              <span>{t('sfViewsExt.gw_tabMyCodes', { count: uniqueClaimedList.length })}</span>
             </button>
           </div>
         </div>
@@ -1612,7 +1654,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                       : 'bg-muted/70 text-muted-foreground hover:text-foreground border border-border'
                   }`}
                 >
-                  Tất Cả ({groupedCampaigns.filter((c) => isGwActive(c)).length})
+                  {t('sfViewsExt.gw_filterAll', { count: groupedCampaigns.filter((c) => isGwActive(c)).length })}
                 </button>
                 <button
                   onClick={() => setFilterCategory('available')}
@@ -1623,7 +1665,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                   }`}
                 >
                   <Zap className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Còn Mã ({groupedCampaigns.filter((c) => isGwActive(c) && getCampaignStock(c) > 0).length})</span>
+                  <span>{t('sfViewsExt.gw_filterAvailable', { count: groupedCampaigns.filter((c) => isGwActive(c) && getCampaignStock(c) > 0).length })}</span>
                 </button>
                 <button
                   onClick={() => setFilterCategory('out_of_stock')}
@@ -1634,7 +1676,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                   }`}
                 >
                   <Clock className="w-3.5 h-3.5 text-rose-300" />
-                  <span>Đã Hết / Đã Đóng ({groupedCampaigns.filter((c) => !isGwActive(c) || getCampaignStock(c) <= 0).length})</span>
+                  <span>{t('sfViewsExt.gw_filterOutOfStock', { count: groupedCampaigns.filter((c) => !isGwActive(c) || getCampaignStock(c) <= 0).length })}</span>
                 </button>
                 <button
                   onClick={() => setFilterCategory('hot')}
@@ -1645,7 +1687,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                   }`}
                 >
                   <Flame className="w-3.5 h-3.5 text-amber-300" />
-                  <span>Sự Kiện Hot</span>
+                  <span>{t('sfViewsExt.gw_filterHot')}</span>
                 </button>
                 <button
                   onClick={() => setFilterCategory('mine')}
@@ -1656,7 +1698,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                   }`}
                 >
                   <PackageCheck className="w-3.5 h-3.5" />
-                  <span>Đã Nhận ({uniqueClaimedList.length})</span>
+                  <span>{t('sfViewsExt.gw_filterMine', { count: uniqueClaimedList.length })}</span>
                 </button>
               </div>
               <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-6 bg-gradient-to-l from-background to-transparent sm:hidden z-10" />
@@ -1669,7 +1711,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm theo game, quà tặng..."
+                placeholder={t('sfViewsExt.gw_searchPlaceholder')}
                 className="w-full pl-9 pr-3 py-2 rounded-xl bg-card border border-border text-base sm:text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary transition-all"
               />
               {searchQuery && (
@@ -1688,19 +1730,17 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
             <div className="py-20 text-center rounded-3xl bg-card/60 border border-border p-8 space-y-4">
               <Gift className="w-14 h-14 mx-auto text-muted-foreground/30 animate-pulse" />
               <h3 className="font-heading font-bold text-lg text-foreground">
-                {searchQuery ? 'Không tìm thấy đợt phát phù hợp' : 'Hiện tại chưa có đợt phát giftcode nào'}
+                {searchQuery ? t('sfViewsExt.gw_emptySearchTitle') : t('sfViewsExt.gw_emptyTitle')}
               </h3>
               <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                {searchQuery
-                  ? 'Vui lòng thử tìm kiếm với từ khóa khác hoặc xóa bộ lọc để xem toàn bộ sự kiện.'
-                  : 'Các sự kiện và đợt phát mã quà tặng độc quyền sẽ được Ban Quản Trị cập nhật tại đây. Vui lòng quay lại sau!'}
+                {searchQuery ? t('sfViewsExt.gw_emptySearchDesc') : t('sfViewsExt.gw_emptyDesc')}
               </p>
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
                   className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold shadow-glow-primary cursor-pointer"
                 >
-                  Xóa tìm kiếm
+                  {t('sfViewsExt.gw_clearSearchBtn')}
                 </button>
               )}
             </div>
@@ -1753,10 +1793,12 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                 const isCooldownActive = cooldownRemainingMs > 0;
                 const remH = Math.floor(cooldownRemainingMs / (1000 * 3600));
                 const remM = Math.ceil((cooldownRemainingMs % (1000 * 3600)) / (1000 * 60));
-                const cooldownWaitText = remH > 0 ? `${remH}h ${remM}m` : `${remM} phút`;
+                const cooldownWaitText = remH > 0
+                  ? t('sfViewsExt.gw_shortHourMin', { h: remH, m: remM })
+                  : t('sfViewsExt.gw_minutesOnly', { m: remM });
                 const cdBadgeText = cooldownMinutes >= 60 && cooldownMinutes % 60 === 0
-                  ? `${cooldownMinutes / 60}h`
-                  : `${cooldownMinutes}p`;
+                  ? t('sfViewsExt.gw_shortHour', { h: cooldownMinutes / 60 })
+                  : t('sfViewsExt.gw_shortMin', { m: cooldownMinutes });
 
                 // Account age calculation (bypassed for Admin)
                 const minAccountAgeDays = isAdmin ? 0 : (Number(campaign.min_account_age_days) || 0);
@@ -1825,7 +1867,9 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                               {campaign.game_name}
                             </h4>
                             <span className="text-[11px] font-mono text-slate-300 block truncate">
-                              Hạn đến: {campaign.end_time ? formatRelativeDate(campaign.end_time) : 'Vô thời hạn'}
+                              {t('sfViewsExt.gw_expiresAt', {
+                                date: campaign.end_time ? formatRelativeDate(campaign.end_time, language) : t('sfViewsExt.gw_noEndDate'),
+                              })}
                             </span>
                           </div>
                         </div>
@@ -1833,11 +1877,11 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                         <div className="flex items-center gap-1.5 shrink-0">
                           {!isGwActive(campaign) ? (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/30 shrink-0">
-                              ⛔ Đã Đóng
+                              {t('sfViewsExt.gw_badgeClosed')}
                             </span>
                           ) : remaining <= 0 && !isEnded ? (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">
-                              Hết Mã
+                              {t('sfViewsExt.gw_outOfCodes')}
                             </span>
                           ) : null}
                           {onShareGiveaway && (
@@ -1847,8 +1891,8 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                                 onShareGiveaway(campaign, e);
                               }}
                               className="p-1.5 rounded-lg bg-muted/50 hover:bg-muted text-slate-400 hover:text-foreground border border-border/70 transition-all cursor-pointer active:scale-90"
-                              title="Chia sẻ sự kiện săn mã này"
-                              aria-label="Chia sẻ sự kiện giveaway"
+                              title={t('sfViewsExt.gw_shareCardTitle')}
+                              aria-label={t('sfViewsExt.gw_shareEventAria')}
                             >
                               <Share2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </button>
@@ -1860,7 +1904,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                       {/* Campaign Title */}
                       <h3 className="font-heading font-bold text-base text-foreground mb-2 leading-snug">
                         {(!campaign.title || campaign.title.trim().length <= 2)
-                          ? `Code riêng ${campaign.game_name || 'Game'}`
+                          ? t('sfViewsExt.gw_privateCodeForGame', { gameName: campaign.game_name || 'Game' })
                           : campaign.title}
                       </h3>
 
@@ -1891,7 +1935,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                         <div className="mb-2.5">
                           <EventCountdownBadge
                             targetDate={campaign.start_time}
-                            label="Mở sau:"
+                            label={t('sfViewsExt.gw_opensInLabel')}
                             theme="fire"
                             variant="compact"
                             onExpire={() => {
@@ -1906,7 +1950,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                       {campaign.packages && campaign.packages.length > 1 && (
                         <div className="mb-2">
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                            🎁 {campaign.packages.length} gói quà tặng tùy chọn
+                            {t('sfViewsExt.gw_multiPackagesBadge', { count: campaign.packages.length })}
                           </span>
                         </div>
                       )}
@@ -1915,7 +1959,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                       <div className="p-3 rounded-2xl bg-muted/50 border border-border/70 mb-3">
                         <div className="flex items-center gap-1.5 text-xs font-semibold text-primary-light mb-1">
                           <Gift className="w-3.5 h-3.5" />
-                          <span>Phần Thưởng:</span>
+                          <span>{t('sfViewsExt.gw_rewardsLabel')}</span>
                         </div>
                         <p className="text-xs text-slate-200 font-medium leading-snug font-sans">
                           {campaign.rewards}
@@ -1925,13 +1969,13 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                       {/* Campaign Requirement Badges */}
                       <div className="p-2.5 rounded-xl bg-card-hover/80 border border-border/60 mb-3 space-y-1.5">
                         <span className="text-[10px] font-bold text-slate-300 uppercase tracking-wider block">
-                          Điều kiện giật code:
+                          {t('sfViewsExt.gw_cardConditionsLabel')}
                         </span>
                         <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 text-primary-light border border-primary/20 font-medium">
                             <User className="w-3 h-3" />
                             <span>
-                              {isUnlimitedUser ? 'Không giới hạn mã/tài khoản' : `Tối đa ${rawMaxPerUser || 1} mã/tài khoản`}
+                              {isUnlimitedUser ? t('sfViewsExt.gw_unlimitedPerAccount') : t('sfViewsExt.gw_maxPerAccount', { max: rawMaxPerUser || 1 })}
                             </span>
                           </span>
                           {Boolean(cooldownMinutes > 0) && (
@@ -1944,8 +1988,9 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                             >
                               <Clock className="w-3 h-3" />
                               <span>
-                                Hồi chiêu {cdBadgeText}{' '}
-                                {isCooldownActive ? `(còn ${cooldownWaitText})` : ''}
+                                {isCooldownActive
+                                  ? t('sfViewsExt.gw_cardCooldownActive', { cd: cdBadgeText, wait: cooldownWaitText })
+                                  : t('sfViewsExt.gw_cardCooldown', { cd: cdBadgeText })}
                               </span>
                             </span>
                           )}
@@ -1959,11 +2004,11 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                             >
                               <ShieldCheck className="w-3 h-3" />
                               <span>
-                                Tuổi nick ≥ {campaign.min_account_age_days} ngày{' '}
+                                {t('sfViewsExt.gw_cardMinAge', { days: campaign.min_account_age_days })}{' '}
                                 {currentUser
                                   ? isAgeEligible
-                                    ? '(Đạt)'
-                                    : `(${userAgeDays}/${campaign.min_account_age_days}d)`
+                                    ? t('sfViewsExt.gw_cardAgeOk')
+                                    : t('sfViewsExt.gw_cardAgeProgress', { cur: userAgeDays, min: campaign.min_account_age_days })
                                   : ''}
                               </span>
                             </span>
@@ -1971,7 +2016,13 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                           {Boolean(campaign.global_cooldown_seconds && campaign.global_cooldown_seconds > 0) && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-400 border border-purple-500/20 font-medium">
                               <Clock className="w-3 h-3 text-purple-400" />
-                              <span>Giãn cách {campaign.global_cooldown_seconds >= 60 ? `${Math.round(campaign.global_cooldown_seconds / 60)}p` : `${campaign.global_cooldown_seconds}s`}</span>
+                              <span>
+                                {t('sfViewsExt.gw_cardGlobalInterval', {
+                                  interval: campaign.global_cooldown_seconds >= 60
+                                    ? t('sfViewsExt.gw_shortMin', { m: Math.round(campaign.global_cooldown_seconds / 60) })
+                                    : t('sfViewsExt.gw_shortSec', { s: campaign.global_cooldown_seconds }),
+                                })}
+                              </span>
                             </span>
                           )}
                         </div>
@@ -1985,9 +2036,9 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                         <div className="flex items-center justify-between text-xs text-muted-foreground mb-1.5 font-mono">
                           {campaign.show_claimed_count !== false ? (
                             <span>
-                              Đã giật:{' '}
+                              {t('sfViewsExt.gw_claimedLabel')}{' '}
                               <strong className="text-amber-400 font-bold">
-                                {displayClaimed} mã
+                                {t('sfViewsExt.gw_codesUnit', { count: displayClaimed })}
                               </strong>
                             </span>
                           ) : (
@@ -1995,7 +2046,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                           )}
                           {(campaign as any).show_remaining_count !== false && (
                             <span>
-                              Còn lại: <strong className="text-accent">{displayRemaining}</strong> mã
+                              {t('sfViewsExt.gw_remainingLabel')} <strong className="text-accent">{displayRemaining}</strong> {t('sfViewsExt.gw_codesSuffix')}
                             </span>
                           )}
                         </div>
@@ -2018,7 +2069,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                             className="py-2.5 px-3 rounded-xl bg-muted/80 hover:bg-muted text-foreground border border-border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all hover:border-primary/40"
                           >
                             <Info className="w-3.5 h-3.5 text-primary-light" />
-                            <span>Chi Tiết</span>
+                            <span>{t('sfViewsExt.gw_detailBtn')}</span>
                           </button>
 
                           {!currentUser ? (
@@ -2026,12 +2077,12 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                               onClick={(e) => {
                                 e.stopPropagation();
                                 onOpenAuth();
-                                onShowToast('Cần đăng nhập', 'Vui lòng đăng nhập để tham gia giật mã quà tặng.', 'info');
+                                onShowToast(t('sfViewsExt.common_loginRequiredTitle'), t('sfViewsExt.gw_loginCardDesc'), 'info');
                               }}
                               className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold text-xs shadow-glow-primary hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-1.5"
                             >
                               <LogIn className="w-3.5 h-3.5" />
-                              <span>Đăng Nhập</span>
+                              <span>{t('sfViewsExt.gw_loginShortBtn')}</span>
                             </button>
                           ) : isNotStarted ? (
                             <button
@@ -2042,14 +2093,14 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                               className="py-2.5 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95"
                             >
                               <Clock className="w-3.5 h-3.5 text-amber-400" />
-                              <span>Chờ Mở</span>
+                              <span>{t('sfViewsExt.gw_waitOpenShort')}</span>
                             </button>
                           ) : isEnded ? (
                             <button
                               disabled
                               className="py-2.5 px-3 rounded-xl bg-muted/60 text-muted-foreground border border-border text-xs font-semibold flex items-center justify-center gap-1 cursor-not-allowed"
                             >
-                              <span>Đã Hết Hạn</span>
+                              <span>{t('sfViewsExt.gw_expiredShort')}</span>
                             </button>
                           ) : !isGwActive(campaign) ? (
                             <button
@@ -2057,7 +2108,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                               className="py-2.5 px-3 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/25 text-xs font-bold flex items-center justify-center gap-1.5 cursor-not-allowed opacity-80"
                             >
                               <PowerOff className="w-3.5 h-3.5 text-rose-400" />
-                              <span>Sự Kiện Đã Đóng</span>
+                              <span>{t('sfViewsExt.gw_closedShort')}</span>
                             </button>
                           ) : remaining <= 0 ? (
                             <button
@@ -2068,7 +2119,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                               className="py-2.5 px-3 rounded-xl bg-muted/80 hover:bg-muted text-foreground border border-border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all hover:border-primary/40"
                             >
                               <Clock className="w-3.5 h-3.5 text-amber-400" />
-                              <span>Chờ Đợt Mới</span>
+                              <span>{t('sfViewsExt.gw_waitWaveShort')}</span>
                             </button>
                           ) : isMaxReached ? (
                             <button
@@ -2089,7 +2140,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                               className="py-2.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Xem Mã</span>
+                              <span>{t('sfViewsExt.gw_viewCodeShort')}</span>
                             </button>
                           ) : isCooldownActive ? (
                             <button
@@ -2097,13 +2148,18 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                                 e.stopPropagation();
                                 handleOpenLimitNotice(
                                   campaign,
-                                  `Bạn đang trong thời gian hồi chiêu (${cdBadgeText}). Vui lòng quay lại sau ${remH > 0 ? `${remH} giờ ${remM} phút` : `${remM} phút`} để giật mã tiếp theo.`
+                                  t('sfViewsExt.gw_cooldownNoticeMsg', {
+                                    cd: cdBadgeText,
+                                    wait: remH > 0
+                                      ? t('sfViewsExt.gw_hoursMinutes', { h: remH, m: remM })
+                                      : t('sfViewsExt.gw_minutesOnly', { m: remM }),
+                                  })
                                 );
                               }}
                               className="py-2.5 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                             >
                               <Clock className="w-3.5 h-3.5 animate-spin text-amber-400" />
-                              <span>Hồi Chiêu</span>
+                              <span>{t('sfViewsExt.gw_cooldownShort')}</span>
                             </button>
                           ) : !isAgeEligible ? (
                             <button
@@ -2111,13 +2167,13 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                                 e.stopPropagation();
                                 handleOpenLimitNotice(
                                   campaign,
-                                  `Tài khoản của bạn mới được tạo ${Math.max(0, userAgeDays)} ngày. Sự kiện này yêu cầu tài khoản tối thiểu ${minAccountAgeDays} ngày tuổi mới đủ điều kiện giật code.`
+                                  t('sfViewsExt.gw_minAgeNoticeMsg', { cur: Math.max(0, userAgeDays), min: minAccountAgeDays })
                                 );
                               }}
                               className="py-2.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                             >
                               <ShieldCheck className="w-3.5 h-3.5 text-rose-400" />
-                              <span>Tuổi Nick</span>
+                              <span>{t('sfViewsExt.gw_accountAgeShort')}</span>
                             </button>
                           ) : isCardGlobalCooling ? (
                             <button
@@ -2128,7 +2184,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                               className="py-2.5 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                             >
                               <Clock className="w-3.5 h-3.5 text-amber-400" />
-                              <span>Chờ Đợt Mã</span>
+                              <span>{t('sfViewsExt.gw_waitWaveBtn')}</span>
                             </button>
                           ) : (
                             <button
@@ -2151,13 +2207,13 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                               <span>
                                 {campaign.packages && campaign.packages.length > 1
                                   ? userClaimCount > 0
-                                    ? `Chọn Gói (${userClaimCount})`
-                                    : 'Chọn Gói Quà'
+                                    ? t('sfViewsExt.gw_selectPkgCount', { count: userClaimCount })
+                                    : t('sfViewsExt.gw_selectPkgBtn')
                                   : userClaimCount > 0
                                   ? isAdmin
-                                    ? `Giật Mã (${userClaimCount})`
-                                    : `Giật Thêm (${userClaimCount})`
-                                  : 'Giật Mã'}
+                                    ? t('sfViewsExt.gw_claimCountBtn', { count: userClaimCount })
+                                    : t('sfViewsExt.gw_claimMoreCountBtn', { count: userClaimCount })
+                                  : t('sfViewsExt.gw_claimShortBtn')}
                               </span>
                             </button>
                           )}
@@ -2181,7 +2237,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                             className="w-full py-1 text-[11px] text-emerald-400 hover:text-emerald-300 font-semibold flex items-center justify-center gap-1 transition-colors"
                           >
                             <CheckCircle2 className="w-3 h-3" />
-                            <span>Bạn đã có {userClaimCount} mã - Nhấn để xem lại</span>
+                            <span>{t('sfViewsExt.gw_alreadyHaveCodesLink', { count: userClaimCount })}</span>
                           </button>
                         )}
                       </div>
@@ -2204,10 +2260,10 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                 </div>
                 <div>
                   <h3 className="font-heading font-bold text-sm sm:text-base text-foreground">
-                    Hướng Dẫn 3 Bước Kích Hoạt Mã Quà Tặng Ingame
+                    {t('sfViewsExt.gw_redeemGuideTitle')}
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    Cách nhập giftcode chuẩn và nhận quà trực tiếp về hòm thư trò chơi
+                    {t('sfViewsExt.gw_redeemGuideSubtitle')}
                   </p>
                 </div>
               </div>
@@ -2224,9 +2280,9 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                   <div className="w-7 h-7 rounded-lg bg-primary/20 text-primary-light font-bold flex items-center justify-center">
                     1
                   </div>
-                  <h4 className="font-bold text-foreground text-sm">Giật & Sao Chép Mã</h4>
+                  <h4 className="font-bold text-foreground text-sm">{t('sfViewsExt.gw_guideStep1Title')}</h4>
                   <p className="text-muted-foreground leading-relaxed">
-                    Chọn sự kiện bạn muốn tham gia, nhấn <strong>"Giật Mã"</strong>. Hệ thống sẽ cấp ngay một mã giftcode độc quyền, nhấn <strong>"Sao chép"</strong> để lưu vào bộ nhớ tạm.
+                    {t('sfViewsExt.gw_guideStep1Desc')}
                   </p>
                 </div>
 
@@ -2234,9 +2290,9 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                   <div className="w-7 h-7 rounded-lg bg-accent/20 text-accent font-bold flex items-center justify-center">
                     2
                   </div>
-                  <h4 className="font-bold text-foreground text-sm">Vào Game & Trung Tâm Đổi Quà</h4>
+                  <h4 className="font-bold text-foreground text-sm">{t('sfViewsExt.gw_guideStep2Title')}</h4>
                   <p className="text-muted-foreground leading-relaxed">
-                    Mở game của bạn, nhấn vào <strong>Avatar nhân vật</strong> hoặc mục <strong>Cài đặt (Settings)</strong>, tìm phần <strong>"Đổi Quà / Giftcode"</strong>.
+                    {t('sfViewsExt.gw_guideStep2Desc')}
                   </p>
                 </div>
 
@@ -2244,9 +2300,9 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                   <div className="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 font-bold flex items-center justify-center">
                     3
                   </div>
-                  <h4 className="font-bold text-foreground text-sm">Nhận Quà Hòm Thư Ingame</h4>
+                  <h4 className="font-bold text-foreground text-sm">{t('sfViewsExt.gw_guideStep3Title')}</h4>
                   <p className="text-muted-foreground leading-relaxed">
-                    Dán mã vừa chép và nhấn <strong>Xác nhận</strong>. Quà tặng ingame sẽ được hệ thống gửi tự động về <strong>Hòm Thư</strong> tài khoản của bạn ngay lập tức!
+                    {t('sfViewsExt.gw_guideStep3Desc')}
                   </p>
                 </div>
               </div>
@@ -2268,33 +2324,33 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
             <div className="py-16 text-center rounded-3xl bg-card border border-border p-8 space-y-4">
               <Gift className="w-12 h-12 mx-auto text-muted-foreground/40" />
               <h3 className="font-heading font-bold text-lg text-foreground">
-                Vui lòng đăng nhập để xem kho mã đã giật
+                {t('sfViewsExt.gw_myCodesLoginTitle')}
               </h3>
               <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                Đăng nhập hoặc đăng ký tài khoản để lưu trữ và quản lý tất cả giftcode bạn đã săn được.
+                {t('sfViewsExt.gw_myCodesLoginDesc')}
               </p>
               <button
                 onClick={onOpenAuth}
                 className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-glow-primary cursor-pointer inline-flex items-center gap-2"
               >
                 <LogIn className="w-4 h-4" />
-                <span>Đăng Nhập / Đăng Ký Ngay</span>
+                <span>{t('sfViewsExt.common_loginOrRegisterNow')}</span>
               </button>
             </div>
           ) : uniqueClaimedList.length === 0 ? (
             <div className="py-16 text-center rounded-3xl bg-card border border-border p-8">
               <Gift className="w-12 h-12 mx-auto mb-3 text-muted-foreground/40" />
               <h3 className="font-heading font-bold text-lg text-foreground mb-1">
-                Bạn chưa giật mã code nào
+                {t('sfViewsExt.gw_myCodesEmptyTitle')}
               </h3>
               <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-4">
-                Chuyển qua tab "Đang Mở" để tham gia các sự kiện phát giftcode độc quyền miễn phí ngay!
+                {t('sfViewsExt.gw_myCodesEmptyDesc')}
               </p>
               <button
                 onClick={() => setActiveTab('campaigns')}
                 className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold shadow-glow-primary cursor-pointer"
               >
-                Khám phá sự kiện ngay
+                {t('sfViewsExt.gw_exploreEventsBtn')}
               </button>
             </div>
           ) : (
@@ -2304,25 +2360,25 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                 <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
                   <PackageCheck className="w-4 h-4 text-emerald-400" />
                   <span>
-                    Tổng cộng: <strong className="text-primary-light font-bold">{uniqueClaimedList.length}</strong> giftcode đã lưu trong ví của bạn
+                    {t('sfViewsExt.gw_totalSavedCodes', { count: uniqueClaimedList.length })}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 self-stretch sm:self-auto">
                   <button
                     onClick={handleCopyAllCodes}
                     className="flex-1 sm:flex-initial px-3.5 py-2 rounded-xl bg-muted hover:bg-card text-foreground border border-border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                    title="Sao chép toàn bộ mã"
+                    title={t('sfViewsExt.gw_copyAllTitle')}
                   >
                     <Copy className="w-3.5 h-3.5" />
-                    <span>Sao Chép Tất Cả</span>
+                    <span>{t('sfViewsExt.gw_copyAllBtn')}</span>
                   </button>
                   <button
                     onClick={handleExportTxtFile}
                     className="flex-1 sm:flex-initial px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer"
-                    title="Tải về file text"
+                    title={t('sfViewsExt.gw_exportTxtTitle')}
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>Tải File .TXT</span>
+                    <span>{t('sfViewsExt.gw_exportTxtBtn')}</span>
                   </button>
                 </div>
               </div>
@@ -2359,7 +2415,8 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                         <div className="flex items-center gap-1.5 mt-1.5 text-[11px] text-primary-light font-mono">
                           <Clock className="w-3.5 h-3.5 shrink-0 text-accent" />
                           <span>
-                            Nhận lúc: <strong className="text-foreground">{formatFullDateTime(item.claimed_at)}</strong>
+                            {t('sfViewsExt.gw_claimedAtPrefix')}{' '}
+                            <strong className="text-foreground">{formatFullDateTime(item.claimed_at, language)}</strong>
                           </span>
                         </div>
                       </div>
@@ -2376,12 +2433,12 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                         {copiedCode === item.code_value ? (
                           <>
                             <Check className="w-3.5 h-3.5" />
-                            <span>Đã chép</span>
+                            <span>{t('sfViewsExt.common_copied')}</span>
                           </>
                         ) : (
                           <>
                             <Copy className="w-3.5 h-3.5" />
-                            <span>Chép</span>
+                            <span>{t('sfViewsExt.common_copyShort')}</span>
                           </>
                         )}
                       </button>
@@ -2398,8 +2455,8 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
       {claimingId && typeof document !== 'undefined' && createPortal(
         <CyberLoader
           isOverlay={true}
-          title="ĐANG GIẬT CODE..."
-          subText="Hệ thống đang kết nối kho giftcode Cloudflare D1 để phân phối mã quà tặng..."
+          title={t('sfViewsExt.gw_loaderTitle')}
+          subText={t('sfViewsExt.gw_loaderSubText')}
         />,
         document.body
       )}
@@ -2426,8 +2483,8 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                 <button
                   onClick={() => setClaimedRewardModal(null)}
                   className="absolute top-4 right-4 p-2 sm:p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 hover:border-slate-600 shadow-md cursor-pointer transition-all active:scale-90 flex items-center justify-center shrink-0 z-10"
-                  aria-label="Đóng"
-                  title="Đóng"
+                  aria-label={t('sfViewsExt.common_close')}
+                  title={t('sfViewsExt.common_close')}
                 >
                   <X className="w-5 h-5 text-white" />
                 </button>
@@ -2440,10 +2497,10 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                     </div>
                     <div className="space-y-1">
                       <h3 className="font-heading font-black text-xl text-foreground">
-                        Đang Mở Rương Quà Tặng...
+                        {t('sfViewsExt.gw_unboxingTitle')}
                       </h3>
                       <p className="text-xs text-accent font-mono animate-pulse">
-                        ✦ Bóc tách giftcode từ máy chủ ✦
+                        {t('sfViewsExt.gw_unboxingSub')}
                       </p>
                     </div>
                   </div>
@@ -2471,12 +2528,12 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                           {claimedRewardModal.isNew !== false ? (
                             <>
                               <CheckCircle2 className="w-3 h-3" />
-                              <span>Giật Code Mới Thành Công</span>
+                              <span>{t('sfViewsExt.gw_revealNewBadge')}</span>
                             </>
                           ) : (
                             <>
                               <AlertCircle className="w-3 h-3 text-amber-400" />
-                              <span>Mã Quà Tặng Đã Nhận Trước Đó</span>
+                              <span>{t('sfViewsExt.gw_revealOldBadge')}</span>
                             </>
                           )}
                         </div>
@@ -2494,10 +2551,10 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                           <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                           <div className="space-y-0.5">
                             <strong className="text-amber-300 font-bold block text-[12px]">
-                              ⚠️ BẠN ĐÃ NHẬN MÃ NÀY TRƯỚC ĐÓ (MÃ CŨ ĐÃ LƯU)
+                              {t('sfViewsExt.gw_revealOldWarnTitle')}
                             </strong>
                             <p className="text-amber-200/90 leading-relaxed text-[11px]">
-                              Đây là giftcode đã được lưu trong lịch sử tài khoản của bạn. Mỗi mã chỉ dùng được 1 lần trong game. Nếu bạn đã kích hoạt trước đó, mã sẽ không thể nhập lại.
+                              {t('sfViewsExt.gw_revealOldWarnDesc')}
                             </p>
                           </div>
                         </div>
@@ -2506,7 +2563,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                       {isAdmin && (
                         <div className="text-[11px] text-purple-400 font-semibold bg-purple-500/10 border border-purple-500/30 rounded-xl px-2.5 py-1 inline-flex items-center gap-1 mx-auto">
                           <Crown className="w-3 h-3 text-amber-400" />
-                          <span>[Admin Test Mode] Mã được trích xuất trực tiếp từ kho</span>
+                          <span>{t('sfViewsExt.gw_adminTestNote')}</span>
                         </div>
                       )}
                     </div>
@@ -2525,7 +2582,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                       </div>
                       <div className="min-w-0 flex-1">
                         <span className="text-[10px] text-muted-foreground font-bold uppercase block">
-                          Phần thưởng nhận được:
+                          {t('sfViewsExt.gw_rewardReceivedLabel')}
                         </span>
                         <p className="text-xs text-accent font-semibold truncate mt-0.5">
                           🎁 {claimedRewardModal.campaign.rewards}
@@ -2536,14 +2593,14 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                     {/* Primary Code Box */}
                     <div className="p-4 rounded-2xl bg-muted/70 border border-border space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs text-muted-foreground font-bold">Mã Giftcode Ingame:</span>
+                        <span className="text-xs text-muted-foreground font-bold">{t('sfViewsExt.gw_ingameCodeLabel')}</span>
                         {claimedRewardModal.isNew !== false ? (
                           <span className="text-[10px] text-emerald-400 font-mono font-bold bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
-                            Mã Mới ✦ Sẵn Sàng Kích Hoạt
+                            {t('sfViewsExt.gw_codeReadyTag')}
                           </span>
                         ) : (
                           <span className="text-[10px] text-amber-400 font-mono font-bold bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20">
-                            Mã Cũ ✦ Đã Lưu Trong Lịch Sử
+                            {t('sfViewsExt.gw_codeSavedTag')}
                           </span>
                         )}
                       </div>
@@ -2558,12 +2615,12 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                           {copiedCode === claimedRewardModal.code ? (
                             <>
                               <Check className="w-3.5 h-3.5" />
-                              <span>Đã chép</span>
+                              <span>{t('sfViewsExt.common_copied')}</span>
                             </>
                           ) : (
                             <>
                               <Copy className="w-3.5 h-3.5" />
-                              <span>Sao chép</span>
+                              <span>{t('sfViewsExt.common_copy')}</span>
                             </>
                           )}
                         </button>
@@ -2574,7 +2631,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                     {allMyCampaignCodes.length > 1 && (
                       <div className="p-3 rounded-2xl bg-card-hover/90 border border-border/80 space-y-2 max-h-36 overflow-y-auto">
                         <span className="text-[11px] font-bold text-foreground block">
-                          Tất cả các mã bạn đã giật tại sự kiện này ({allMyCampaignCodes.length} mã):
+                          {t('sfViewsExt.gw_allEventCodesHeading', { count: allMyCampaignCodes.length })}
                         </span>
                         <div className="space-y-1.5">
                           {allMyCampaignCodes.map((c) => (
@@ -2587,7 +2644,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                                 onClick={() => handleCopy(c.code_value)}
                                 className="px-2 py-1 rounded bg-muted hover:bg-card text-muted-foreground hover:text-foreground text-[10px] font-bold cursor-pointer"
                               >
-                                {copiedCode === c.code_value ? 'Đã chép' : 'Chép'}
+                                {copiedCode === c.code_value ? t('sfViewsExt.common_copied') : t('sfViewsExt.common_copyShort')}
                               </button>
                             </div>
                           ))}
@@ -2606,7 +2663,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                         className="w-full py-2.5 rounded-xl bg-gradient-to-r from-primary to-primary-hover text-white font-bold text-xs shadow-glow-primary transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-[0.98]"
                       >
                         <Copy className="w-3.5 h-3.5" />
-                        <span>Sao Chép Mã & Đóng</span>
+                        <span>{t('sfViewsExt.gw_copyAndCloseBtn')}</span>
                       </button>
 
                       {/* 2. Secondary: Claim another code if quota permits */}
@@ -2621,7 +2678,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                         >
                           <Sparkles className="w-3.5 h-3.5" />
                           <span>
-                            {isAdmin ? '👑 [Admin] Giật Thêm 1 Mã Tiếp' : '⚡ Giật Thêm 1 Mã Nữa'}
+                            {isAdmin ? t('sfViewsExt.gw_adminClaimOneMore') : t('sfViewsExt.gw_claimOneMore')}
                           </span>
                         </button>
                       )}
@@ -2638,7 +2695,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                             className="py-2 px-2.5 rounded-xl bg-accent/15 hover:bg-accent/25 text-accent border border-accent/30 text-[11px] font-bold transition-colors cursor-pointer flex items-center justify-center gap-1 truncate"
                           >
                             <Share2 className="w-3 h-3 shrink-0" />
-                            <span className="truncate">Chia Sẻ</span>
+                            <span className="truncate">{t('sfViewsExt.common_share')}</span>
                           </button>
                         ) : (
                           <div />
@@ -2652,7 +2709,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                           className="py-2 px-2.5 rounded-xl bg-muted hover:bg-card text-muted-foreground hover:text-foreground border border-border text-[11px] font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1 truncate text-center"
                         >
                           <History className="w-3 h-3 shrink-0" />
-                          <span className="truncate">Kho Mã ({uniqueClaimedList.length})</span>
+                          <span className="truncate">{t('sfViewsExt.gw_vaultBtnCount', { count: uniqueClaimedList.length })}</span>
                         </button>
                       </div>
                     </div>
@@ -2683,16 +2740,17 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                 </div>
                 <div>
                   <h3 className="font-heading font-extrabold text-base text-foreground leading-snug">
-                    Thông Báo Giới Hạn Quà Tặng
+                    {t('sfViewsExt.gw_limitModalTitle')}
                   </h3>
                   <span className="text-xs text-amber-400 font-medium block">
-                    Đã đạt giới hạn hoặc chưa đủ điều kiện nhận
+                    {t('sfViewsExt.gw_limitModalSub')}
                   </span>
                 </div>
               </div>
               <button
                 onClick={() => setLimitNoticeModal(null)}
                 className="p-1.5 rounded-xl bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                aria-label={t('sfViewsExt.common_close')}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2734,7 +2792,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
             {limitNoticeModal.existingCodes.length > 0 && (
               <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-2">
                 <span className="text-[11px] font-bold text-emerald-400 block">
-                  Mã quà tặng bạn đã nhận trước đó ({limitNoticeModal.existingCodes.length} mã):
+                  {t('sfViewsExt.gw_prevClaimedHeading', { count: limitNoticeModal.existingCodes.length })}
                 </span>
                 <div className="space-y-1.5 max-h-32 overflow-y-auto pr-1">
                   {limitNoticeModal.existingCodes.map((c) => (
@@ -2749,7 +2807,9 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                         {c.claimed_at && (
                           <span className="text-[10px] text-muted-foreground font-mono flex items-center gap-1 mt-0.5">
                             <Clock className="w-3 h-3 text-emerald-400 shrink-0" />
-                            <span>Nhận lúc: {formatFullDateTime(c.claimed_at)}</span>
+                            <span>
+                              {t('sfViewsExt.gw_claimedAtPrefix')} {formatFullDateTime(c.claimed_at, language)}
+                            </span>
                           </span>
                         )}
                       </div>
@@ -2758,7 +2818,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                         className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 text-[10px] font-bold flex items-center gap-1 transition-colors shrink-0 cursor-pointer"
                       >
                         {copiedCode === c.code_value ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                        <span>Sao chép</span>
+                        <span>{t('sfViewsExt.common_copy')}</span>
                       </button>
                     </div>
                   ))}
@@ -2776,13 +2836,13 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                 className="py-3 px-3 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold text-xs shadow-glow-primary hover:opacity-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <History className="w-4 h-4" />
-                <span>Xem Kho Mã Đã Giật</span>
+                <span>{t('sfViewsExt.gw_viewMyCodesBtn')}</span>
               </button>
               <button
                 onClick={() => setLimitNoticeModal(null)}
                 className="py-3 px-3 rounded-xl bg-muted hover:bg-muted/80 text-foreground font-bold text-xs border border-border transition-colors cursor-pointer"
               >
-                Đóng
+                {t('sfViewsExt.common_close')}
               </button>
             </div>
           </div>

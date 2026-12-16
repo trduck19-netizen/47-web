@@ -1,6 +1,7 @@
 import React from 'react';
 import { BookOpen, ExternalLink } from 'lucide-react';
 import { GuideLinkItem } from '../types/game';
+import { translateForLanguage, useLanguage } from '../context/LanguageContext';
 
 export function formatSafeUrl(url: string): string {
   const trimmed = (url || '').trim();
@@ -20,7 +21,8 @@ export function resolveGuideLinks(
   showGuide?: boolean,
   guideLinks?: GuideLinkItem[],
   guideUrl?: string,
-  guideText?: string
+  guideText?: string,
+  defaultText?: string
 ): GuideLinkItem[] {
   if (showGuide === false) return [];
 
@@ -30,9 +32,13 @@ export function resolveGuideLinks(
   }
 
   if (guideUrl && guideUrl.trim() !== '') {
+    const fallbackLabel =
+      defaultText && defaultText.trim()
+        ? defaultText.trim()
+        : translateForLanguage(undefined, 'sfCoreExt.viewDetailedGuideHere');
     return [
       {
-        text: guideText && guideText.trim() ? guideText.trim() : 'Xem hướng dẫn chi tiết tại đây',
+        text: guideText && guideText.trim() ? guideText.trim() : fallbackLabel,
         url: guideUrl.trim(),
       },
     ];
@@ -60,7 +66,10 @@ export const GuideLinksBanner: React.FC<GuideLinksBannerProps> = ({
   size = 'md',
   className = '',
 }) => {
-  const links = resolveGuideLinks(showGuide, guideLinks, guideUrl, guideText);
+  const { t } = useLanguage();
+  const defaultGuideText = t('sfCoreExt.viewDetailedGuideHere');
+  const localizedAnchorToken = t('sfCoreExt.guideHereAnchor').trim();
+  const links = resolveGuideLinks(showGuide, guideLinks, guideUrl, guideText, defaultGuideText);
   if (links.length === 0) return null;
 
   const isTeal = theme === 'teal';
@@ -80,14 +89,24 @@ export const GuideLinksBanner: React.FC<GuideLinksBannerProps> = ({
 
   const renderSingleLine = (item: GuideLinkItem) => {
     const safeUrl = formatSafeUrl(item.url);
-    const text = item.text || 'Xem hướng dẫn chi tiết tại đây';
+    const text = item.text || defaultGuideText;
     const lower = text.toLowerCase();
-    const taiDayIdx = lower.indexOf('tại đây');
+    const anchorCandidates = [localizedAnchorToken, 'tại đây', 'here'].filter(Boolean);
+    let anchorIdx = -1;
+    let anchorLen = 0;
+    for (const token of anchorCandidates) {
+      const idx = lower.indexOf(token.toLowerCase());
+      if (idx !== -1) {
+        anchorIdx = idx;
+        anchorLen = token.length;
+        break;
+      }
+    }
 
-    if (taiDayIdx !== -1) {
-      const prefix = text.slice(0, taiDayIdx);
-      const taiDayWord = text.slice(taiDayIdx, taiDayIdx + 7);
-      const suffix = text.slice(taiDayIdx + 7);
+    if (anchorIdx !== -1) {
+      const prefix = text.slice(0, anchorIdx);
+      const anchorWord = text.slice(anchorIdx, anchorIdx + anchorLen);
+      const suffix = text.slice(anchorIdx + anchorLen);
 
       return (
         <span>
@@ -99,7 +118,7 @@ export const GuideLinksBanner: React.FC<GuideLinksBannerProps> = ({
             className={linkClasses}
             onClick={(e) => e.stopPropagation()}
           >
-            {taiDayWord}
+            {anchorWord}
             <ExternalLink className={isSm ? 'w-2.5 h-2.5 inline-block shrink-0' : 'w-3.5 h-3.5 inline-block shrink-0'} />
           </a>
           {suffix && <span className="text-foreground/90 font-medium">{suffix}</span>}

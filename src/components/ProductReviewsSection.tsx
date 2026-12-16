@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Star, MessageSquare, CheckCircle, ShieldAlert, Send, LogIn, ThumbsUp, RefreshCw } from 'lucide-react';
 import type { UserProfile } from '../types/game';
 import { useLanguage } from '../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../i18n/storefrontMultilangText';
 
 export type ProductReviewsLoadState = 'loading' | 'ready' | 'error';
 
@@ -52,7 +53,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
   const [commentInput, setCommentInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [hoverRating, setHoverRating] = useState<number | null>(null);
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   const abortRef = useRef<AbortController | null>(null);
   const requestSeqRef = useRef(0);
@@ -431,7 +432,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
           {data?.reviews && data.reviews.length > 0 && (
             <div className="space-y-2.5 pt-2">
               <h5 className="text-xs font-bold text-foreground">
-                Nhận xét gần đây ({data.reviews.length})
+                {t('sfCoreExt.recentReviewsHeading', { count: data.reviews.length })}
               </h5>
               <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1 scrollbar-thin">
                 {data.reviews.map((rev) => (
@@ -442,7 +443,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-foreground">
-                          {rev.user_name || 'Khách hàng'}
+                          {rev.user_name || t('sfCoreExt.defaultReviewerName')}
                         </span>
                         <div className="flex items-center gap-0.5">
                           {[1, 2, 3, 4, 5].map((s) => (
@@ -458,7 +459,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
                         </div>
                       </div>
                       <span className="text-[10px] text-muted-foreground font-mono">
-                        {new Date(rev.created_at).toLocaleDateString('vi-VN')}
+                        {new Date(rev.created_at).toLocaleDateString(getStorefrontLocaleTag(language))}
                       </span>
                     </div>
                     {rev.comment && (

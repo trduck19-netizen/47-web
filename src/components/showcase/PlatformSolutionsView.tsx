@@ -42,8 +42,7 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
   onNavigateBack,
   onOpenStoreDemo,
 }) => {
-  const { language, t } = useLanguage();
-  const isEn = language === 'en';
+  const { t, formatCurrency } = useLanguage();
 
   // Form State
   const [fullName, setFullName] = useState('');
@@ -53,7 +52,7 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
   const [industry, setIndustry] = useState<string>('gaming');
   const [planType, setPlanType] = useState<string>('rental_business');
   const [expectedDomain, setExpectedDomain] = useState('');
-  const [budgetRange, setBudgetRange] = useState('Dưới 10 triệu');
+  const [budgetRange, setBudgetRange] = useState('5M - 10M VND');
   const [note, setNote] = useState('');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -69,7 +68,7 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName.trim() || !phone.trim() || !shopName.trim()) {
-      setErrorMessage('Vui lòng điền đủ Họ tên, Số điện thoại và Tên shop dự kiến.');
+      setErrorMessage(t('sfModulesExt.sc_errMissingRequired'));
       return;
     }
 
@@ -99,10 +98,14 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
         setExpectedDomain('');
         setNote('');
       } else {
-        setErrorMessage(res.message || 'Không thể gửi đăng ký, vui lòng thử lại.');
+        setErrorMessage(res.message || t('sfModulesExt.sc_errSubmitFailed'));
       }
     } catch (err: any) {
-      setErrorMessage('Lỗi gửi hồ sơ: ' + (err?.message || 'Không xác định'));
+      setErrorMessage(
+        t('sfModulesExt.sc_errSubmitPrefix', {
+          message: err?.message || t('sfModulesExt.sc_errUnknown'),
+        })
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -111,136 +114,118 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
   const industriesList = [
     {
       id: 'gaming',
-      title: 'Gaming & Phần Mềm',
+      title: t('sfModulesExt.sc_indGamingTitle'),
       icon: Gamepad2,
       color: 'from-cyan-500 to-blue-600',
-      tag: 'Phát Code 0s Tự Động',
-      desc: 'Bán giftcode game, tài khoản VIP, thẻ nạp, bản quyền key phần mềm. Hệ thống tự động trích xuất mã và giao tức thì 0 giây sau khi quét VietQR.',
+      tag: t('sfModulesExt.sc_indGamingTag'),
+      desc: t('sfModulesExt.sc_indGamingDesc'),
     },
     {
       id: 'fashion',
-      title: 'Thời Trang & Phụ Kiện',
+      title: t('sfModulesExt.sc_indFashionTitle'),
       icon: ShoppingBag,
       color: 'from-amber-500 to-orange-600',
-      tag: 'Đầy Đủ Size & Màu Sắc',
-      desc: 'Quần áo streetwear, sneaker, túi xách. Quản lý phân loại biến thể kích cỡ (S/M/L/XL), màu sắc, tự động tính phí vận chuyển và xuất đơn GHTK / GHN.',
+      tag: t('sfModulesExt.sc_indFashionTag'),
+      desc: t('sfModulesExt.sc_indFashionDesc'),
     },
     {
       id: 'beauty',
-      title: 'Mỹ Phẩm & Skincare',
+      title: t('sfModulesExt.sc_indBeautyTitle'),
       icon: Heart,
       color: 'from-rose-500 to-pink-600',
-      tag: 'Chuẩn Thương Hiệu Đẳng Cấp',
-      desc: 'Serum, son môi, kem dưỡng da, nước hoa. Thiết kế tông màu tinh tế, hình ảnh chuẩn HD, thông số chi tiết dung tích và xuất xứ chính hãng.',
+      tag: t('sfModulesExt.sc_indBeautyTag'),
+      desc: t('sfModulesExt.sc_indBeautyDesc'),
     },
     {
       id: 'tech',
-      title: 'Công Nghệ & Điện Tử',
+      title: t('sfModulesExt.sc_indTechTitle'),
       icon: Cpu,
       color: 'from-indigo-500 to-purple-600',
-      tag: 'Bảo Hành & Serial Số',
-      desc: 'Tai nghe gaming, chuột không dây, cáp sạc, linh kiện. Quản lý thông số kỹ thuật đa dạng, số serial bảo hành và tình trạng tồn kho chuẩn xác.',
+      tag: t('sfModulesExt.sc_indTechTag'),
+      desc: t('sfModulesExt.sc_indTechDesc'),
     },
     {
       id: 'services',
-      title: 'Dịch Vụ Số & Khóa Học',
+      title: t('sfModulesExt.sc_indServicesTitle'),
       icon: BookOpen,
       color: 'from-emerald-500 to-teal-600',
-      tag: 'Kích Hoạt Tài Khoản 0s',
-      desc: 'Khóa học online, tài khoản AI/Canva/Netflix, dịch vụ thiết kế, tư vấn. Tự động gửi link kích hoạt và tài liệu ngay khi thanh toán thành công.',
+      tag: t('sfModulesExt.sc_indServicesTag'),
+      desc: t('sfModulesExt.sc_indServicesDesc'),
     },
   ];
 
   const pricingPlans = [
     {
       id: 'rental_starter',
-      name: 'Thuê Khởi Nghiệp',
-      tagline: 'Phù hợp cá nhân & shop mới bắt đầu bán hàng',
-      price: '390.000',
-      period: 'VNĐ / tháng',
-      badge: 'TIẾT KIỆM',
+      name: t('sfModulesExt.sc_planStarterName'),
+      tagline: t('sfModulesExt.sc_planStarterTagline'),
+      price: formatCurrency(390000),
+      period: t('sfModulesExt.sc_periodPerMonth'),
+      badge: t('sfModulesExt.sc_planStarterBadge'),
       badgeColor: 'bg-neutral-800 text-neutral-300 border border-neutral-700',
       features: [
-        'Triển khai hoàn tất trong 2 phút',
-        'Miễn phí Hosting Cloudflare Pages & D1 (0đ server)',
-        'Cổng VietQR / SePay tự động 0s - Tiền về tài khoản riêng',
-        'Bán song song Sản phẩm số & Hàng vật lý',
-        'Quản lý tối đa 500 sản phẩm & 2.000 đơn hàng/tháng',
-        'White-label đổi tên shop, logo, slogan trong 30s',
-        'Giao diện Quản trị chuẩn Single-Screen (Rule 9)',
-        'Hỗ trợ kỹ thuật qua Zalo 24/7',
+        t('sfModulesExt.sc_planStarterFeat1'),
+        t('sfModulesExt.sc_planStarterFeat2', { cost: formatCurrency(0) }),
+        t('sfModulesExt.sc_planStarterFeat3'),
+        t('sfModulesExt.sc_planStarterFeat4'),
+        t('sfModulesExt.sc_planStarterFeat5'),
+        t('sfModulesExt.sc_planStarterFeat6'),
+        t('sfModulesExt.sc_planStarterFeat7'),
+        t('sfModulesExt.sc_planStarterFeat8'),
       ],
-      ctaText: 'Đăng Ký Gói Khởi Nghiệp',
+      ctaText: t('sfModulesExt.sc_planStarterCta'),
       isPopular: false,
     },
     {
       id: 'rental_business',
-      name: 'Thuê Chuyên Nghiệp',
-      tagline: 'Lựa chọn số 1 cho shop kinh doanh đa ngành tăng trưởng nhanh',
-      price: '790.000',
-      period: 'VNĐ / tháng',
-      badge: '🔥 BÁN CHẠY NHẤT',
+      name: t('sfModulesExt.sc_planBusinessName'),
+      tagline: t('sfModulesExt.sc_planBusinessTagline'),
+      price: formatCurrency(790000),
+      period: t('sfModulesExt.sc_periodPerMonth'),
+      badge: t('sfModulesExt.sc_planBusinessBadge'),
       badgeColor: 'bg-amber-500/20 text-amber-300 border border-amber-500/40',
       features: [
-        'Toàn bộ quyền lợi gói Khởi Nghiệp',
-        'KHÔNG GIỚI HẠN sản phẩm, danh mục và đơn hàng',
-        'Hỗ trợ gắn Tên Miền Riêng (.vn / .com / .shop) miễn phí',
-        '5 Bộ màu sắc giao diện theo ngành hàng chuẩn SEO',
-        'Hệ thống quản lý biến thể Size / Màu sắc / Thuộc tính',
-        'Quản lý vận chuyển & Mã vận đơn (GHTK, GHN, Viettel Post)',
-        'Tích hợp thông báo Email & Telegram Bot tự động',
-        'Đội ngũ kỹ sư hỗ trợ ưu tiên 1-1 riêng biệt',
+        t('sfModulesExt.sc_planBusinessFeat1'),
+        t('sfModulesExt.sc_planBusinessFeat2'),
+        t('sfModulesExt.sc_planBusinessFeat3'),
+        t('sfModulesExt.sc_planBusinessFeat4'),
+        t('sfModulesExt.sc_planBusinessFeat5'),
+        t('sfModulesExt.sc_planBusinessFeat6'),
+        t('sfModulesExt.sc_planBusinessFeat7'),
+        t('sfModulesExt.sc_planBusinessFeat8'),
       ],
-      ctaText: 'Đăng Ký Gói Chuyên Nghiệp',
+      ctaText: t('sfModulesExt.sc_planBusinessCta'),
       isPopular: true,
     },
     {
       id: 'buyout_full',
-      name: 'Sở Hữu Trọn Đời',
-      tagline: 'Mua đứt toàn bộ mã nguồn - Độc quyền sở hữu 100%',
-      price: '15.000.000',
-      period: 'VNĐ / Trọn Gói 1 Lần',
-      badge: '💎 TOÀN QUYỀN SỞ HỮU',
+      name: t('sfModulesExt.sc_planBuyoutName'),
+      tagline: t('sfModulesExt.sc_planBuyoutTagline'),
+      price: formatCurrency(15000000),
+      period: t('sfModulesExt.sc_periodOneTime'),
+      badge: t('sfModulesExt.sc_planBuyoutBadge'),
       badgeColor: 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40',
       features: [
-        'Bàn giao 100% Full Source Code (React 19, Vite, Tailwind, Edge Worker, D1 DB)',
-        'Không phải trả bất kỳ phí thuê định kỳ hàng tháng',
-        'Hỗ trợ cài đặt hoàn chỉnh lên tài khoản Cloudflare riêng của bạn',
-        'Tự do tùy biến, phát triển tính năng và mở rộng không giới hạn',
-        'Tự do mở sàn cho người khác thuê lại (Mô hình SaaS đa khách hàng)',
-        'Bảo hành kỹ thuật & sửa lỗi 12 tháng liên tục',
-        'Tài liệu hướng dẫn triển khai và quản trị chi tiết từ A-Z',
+        t('sfModulesExt.sc_planBuyoutFeat1'),
+        t('sfModulesExt.sc_planBuyoutFeat2'),
+        t('sfModulesExt.sc_planBuyoutFeat3'),
+        t('sfModulesExt.sc_planBuyoutFeat4'),
+        t('sfModulesExt.sc_planBuyoutFeat5'),
+        t('sfModulesExt.sc_planBuyoutFeat6'),
+        t('sfModulesExt.sc_planBuyoutFeat7'),
       ],
-      ctaText: 'Mua Đứt Mã Nguồn Ngay',
+      ctaText: t('sfModulesExt.sc_planBuyoutCta'),
       isPopular: false,
     },
   ];
 
   const faqs = [
-    {
-      q: 'Tôi không biết lập trình, tôi có thể tự quản lý và bán hàng được không?',
-      a: 'Hoàn toàn được! Nền tảng được thiết kế với giao diện quản trị 100% trực quan bằng tiếng Việt. Bạn chỉ cần vào Quản trị để thêm sản phẩm, tải ảnh, cài giá tiền và dán số tài khoản ngân hàng nhận tiền. Mọi quy trình thanh toán QR, xuất mã code hoặc lưu thông tin giao hàng đều diễn ra tự động 100%.',
-    },
-    {
-      q: 'Tiền khách mua hàng sẽ chuyển về đâu? Có bị giam vốn hay mất phí chiết khấu không?',
-      a: 'Tiền quét mã VietQR sẽ chạy THẲNG VÀO TÀI KHOẢN NGÂN HÀNG CÁ NHÂN HOẶC DOANH NGHIỆP CỦA BẠN ngay lập tức trong 1 giây. Nền tảng không giữ tiền trung gian, không giam vốn và không thu bất kỳ % chiết khấu nào trên doanh thu bán hàng của bạn!',
-    },
-    {
-      q: 'Chi phí vận hành máy chủ (Server Hosting) mỗi tháng là bao nhiêu?',
-      a: 'Chính xác là 0 VNĐ/tháng! Hệ thống được tối ưu hóa chạy trực tiếp trên mạng lưới Cloudflare Pages & Workers toàn cầu kết hợp cơ sở dữ liệu Cloudflare D1. Hạn mức miễn phí của Cloudflare lên tới 100.000 lượt truy cập mỗi ngày, giúp bạn tiết kiệm hàng chục triệu tiền thuê VPS hay máy chủ riêng.',
-    },
-    {
-      q: 'Nếu tôi đang thuê theo tháng, sau này tôi có thể nâng cấp lên Mua Đứt Mã Nguồn không?',
-      a: 'Hoàn toàn được! Toàn bộ số tiền bạn đã thanh toán thuê sàn trong vòng 3 tháng gần nhất sẽ được trừ thẳng vào chi phí gói Mua Đứt Mã Nguồn (15.000.000đ). Toàn bộ dữ liệu sản phẩm, đơn hàng và khách hàng của bạn sẽ được chuyển giao nguyên vẹn.',
-    },
-    {
-      q: 'Thời gian bàn giao website là bao lâu sau khi tôi đăng ký?',
-      a: 'Với gói Thuê Sàn: Chỉ mất đúng 2 phút! Kỹ thuật viên sẽ cấp ngay tài khoản quản trị và link sàn riêng cho bạn. Với gói Mua Đứt: Bàn giao toàn bộ mã nguồn Git Repository và hỗ trợ cài đặt lên tài khoản Cloudflare của bạn trong vòng 2-4 giờ làm việc.',
-    },
-    {
-      q: 'Website có hỗ trợ bán cả hàng vật lý giao tận nhà và hàng số không?',
-      a: 'Có, đây chính là ưu điểm độc bản của nền tảng! Bạn có thể bán song song hàng số (kho thẻ game, acc, bản quyền phần mềm giao tức thì 0s) và hàng vật lý (quần áo, mỹ phẩm, đồ điện tử) với đầy đủ form thu thập Họ tên, SĐT, Địa chỉ nhận hàng toàn quốc và mã vận đơn theo dõi.',
-    },
+    { q: t('sfModulesExt.sc_faq1Q'), a: t('sfModulesExt.sc_faq1A') },
+    { q: t('sfModulesExt.sc_faq2Q'), a: t('sfModulesExt.sc_faq2A') },
+    { q: t('sfModulesExt.sc_faq3Q'), a: t('sfModulesExt.sc_faq3A', { cost: formatCurrency(0) }) },
+    { q: t('sfModulesExt.sc_faq4Q'), a: t('sfModulesExt.sc_faq4A', { price: formatCurrency(15000000) }) },
+    { q: t('sfModulesExt.sc_faq5Q'), a: t('sfModulesExt.sc_faq5A') },
+    { q: t('sfModulesExt.sc_faq6Q'), a: t('sfModulesExt.sc_faq6A') },
   ];
 
   return (
@@ -253,10 +238,10 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
               <button
                 onClick={onNavigateBack}
                 className="p-2 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-neutral-400 hover:text-white transition-colors flex items-center gap-1.5 text-xs font-semibold"
-                title="Quay lại trang mua hàng"
+                title={t('sfModulesExt.sc_backToShopTitle')}
               >
                 <ArrowLeft className="w-4 h-4" />
-                <span className="hidden sm:inline">Quay Lại Sàn</span>
+                <span className="hidden sm:inline">{t('sfModulesExt.sc_backToMall')}</span>
               </button>
             )}
             <div className="flex items-center gap-2.5">
@@ -268,7 +253,7 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
                   E-COMMERCE SaaS <span className="text-amber-400">PRO</span>
                 </span>
                 <span className="text-[10px] block text-neutral-400 uppercase tracking-wider font-semibold">
-                  Giải Pháp Bán & Thuê Sàn Đa Ngành
+                  {t('sfModulesExt.sc_headerSubtitle')}
                 </span>
               </div>
             </div>
@@ -283,13 +268,13 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
               className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 border border-neutral-800 transition-colors"
             >
               <MessageCircle className="w-4 h-4 text-sky-400" />
-              <span className="hidden sm:inline">{isEn ? 'Support Zalo' : 'Chat Zalo 24/7'}</span>
+              <span className="hidden sm:inline">{t('sfModulesExt.sc_chatZalo')}</span>
             </a>
             <a
               href="#pricing-section"
               className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-neutral-950 text-xs font-bold flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all transform active:scale-95"
             >
-              <span>{isEn ? 'Pricing Plans' : 'Xem Báo Giá'}</span>
+              <span>{t('sfModulesExt.sc_viewPricing')}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </a>
           </div>
@@ -304,21 +289,19 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
         <div className="max-w-5xl mx-auto px-4 sm:px-6 text-center relative z-10">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold mb-6 animate-pulse">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>{t.solutions?.badge || (isEn ? '#1 MULTI-INDUSTRY E-COMMERCE PLATFORM' : 'NỀN TẢNG TMĐT ĐA NGÀNH SỐ 1 VIỆT NAM')}</span>
+            <span>{t('sfModulesExt.sc_heroBadge')}</span>
           </div>
 
           <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-tight sm:leading-tight mb-6">
-            {t.solutions?.heroTitle || (isEn ? 'Own Your Multi-Industry E-Commerce Platform' : 'Sở Hữu Sàn TMĐT Đa Ngành Riêng')}
+            {t('sfModulesExt.sc_heroTitle')}
             <br />
             <span className="bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 bg-clip-text text-transparent">
-              {t.solutions?.heroSubtitle || (isEn ? '0 VND Server Cost • Launch in 2 Minutes' : 'Vận Hành 0đ Server • Khởi Chạy 2 Phút')}
+              {t('sfModulesExt.sc_heroSubtitle', { cost: formatCurrency(0) })}
             </span>
           </h1>
 
           <p className="text-neutral-300 text-sm sm:text-lg max-w-3xl mx-auto mb-8 font-normal leading-relaxed">
-            {t.solutions?.heroDesc || (isEn
-              ? 'The complete solution turning any business idea into a high-converting storefront: sell digital products with 0s delivery & physical goods with courier tracking. Built-in VietQR auto-verification directly to your personal bank account!'
-              : 'Giải pháp hoàn chỉnh biến mọi ý tưởng kinh doanh thành sàn thương mại điện tử chuyên nghiệp: Bán song song Sản phẩm số giao 0s (giftcode, tài khoản, khóa học) & Hàng vật lý (thời trang, mỹ phẩm, công nghệ). Tích hợp sẵn VietQR tự động tiền về thẳng tài khoản, không giam vốn!')}
+            {t('sfModulesExt.sc_heroDesc')}
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 mb-12">
@@ -327,7 +310,7 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
               className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-neutral-950 font-black text-sm flex items-center gap-2 shadow-xl shadow-amber-500/25 transition-all transform hover:-translate-y-0.5 active:translate-y-0"
             >
               <Rocket className="w-4 h-4" />
-              <span>{t.solutions?.ctaRegister || (isEn ? 'Rent / Buy Platform Now' : 'Đăng Ký Thuê / Mua Sàn Ngay')}</span>
+              <span>{t('sfModulesExt.sc_ctaRegister')}</span>
             </a>
 
             <button
@@ -341,7 +324,7 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
               className="px-6 py-3.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-100 font-bold text-sm flex items-center gap-2 border border-neutral-700 transition-colors"
             >
               <ExternalLink className="w-4 h-4 text-cyan-400" />
-              <span>{t.solutions?.ctaDemo || (isEn ? 'Explore Live Platform Demo' : 'Trải Nghiệm Live Demo Sàn')}</span>
+              <span>{t('sfModulesExt.sc_ctaDemo')}</span>
             </button>
           </div>
 
@@ -349,34 +332,34 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 max-w-4xl mx-auto">
             <div className="p-4 rounded-xl bg-neutral-900/60 border border-neutral-800/80 backdrop-blur-sm">
               <div className="text-2xl sm:text-3xl font-black text-amber-400 mb-1">
-                {t.solutions?.statDeployTime || (isEn ? '2 Minutes' : '2 Phút')}
+                {t('sfModulesExt.sc_statDeployTime')}
               </div>
               <div className="text-xs text-neutral-400 font-medium">
-                {t.solutions?.statDeployDesc || (isEn ? 'Ready to launch instantly' : 'Bàn giao shop dùng ngay')}
+                {t('sfModulesExt.sc_statDeployDesc')}
               </div>
             </div>
             <div className="p-4 rounded-xl bg-neutral-900/60 border border-neutral-800/80 backdrop-blur-sm">
               <div className="text-2xl sm:text-3xl font-black text-emerald-400 mb-1">
-                {t.solutions?.statHostingCost || (isEn ? '0 VND / Mo' : '0đ / Tháng')}
+                {t('sfModulesExt.sc_statHostingCost', { cost: formatCurrency(0) })}
               </div>
               <div className="text-xs text-neutral-400 font-medium">
-                {t.solutions?.statHostingDesc || (isEn ? 'Cloudflare Edge serverless cost' : 'Phí duy trì máy chủ Cloudflare')}
+                {t('sfModulesExt.sc_statHostingDesc')}
               </div>
             </div>
             <div className="p-4 rounded-xl bg-neutral-900/60 border border-neutral-800/80 backdrop-blur-sm">
               <div className="text-2xl sm:text-3xl font-black text-cyan-400 mb-1">
-                {t.solutions?.statSpeed || '< 100ms'}
+                {'< 100ms'}
               </div>
               <div className="text-xs text-neutral-400 font-medium">
-                {t.solutions?.statSpeedDesc || (isEn ? 'Global Edge response latency' : 'Tốc độ tải trang Edge toàn cầu')}
+                {t('sfModulesExt.sc_statSpeedDesc')}
               </div>
             </div>
             <div className="p-4 rounded-xl bg-neutral-900/60 border border-neutral-800/80 backdrop-blur-sm">
               <div className="text-2xl sm:text-3xl font-black text-rose-400 mb-1">
-                {t.solutions?.statPayment || 'VietQR 0s'}
+                {'VietQR 0s'}
               </div>
               <div className="text-xs text-neutral-400 font-medium">
-                {t.solutions?.statPaymentDesc || (isEn ? 'Direct bank settlement, zero escrow' : 'Tiền thẳng vào tài khoản của bạn')}
+                {t('sfModulesExt.sc_statPaymentDesc')}
               </div>
             </div>
           </div>
@@ -387,10 +370,10 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
       <section className="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-3xl mx-auto mb-16">
           <h2 className="text-2xl sm:text-3xl font-black text-white mb-4">
-            6 Trụ Cột Công Nghệ Độc Bản Của Nền Tảng
+            {t('sfModulesExt.sc_pillarsTitle')}
           </h2>
           <p className="text-neutral-400 text-sm sm:text-base">
-            Không cần thuê lập trình viên, không tốn hàng trăm triệu mua phần mềm. Mọi tính năng tinh vi nhất của các sàn TMĐT lớn đã sẵn sàng phục vụ bạn.
+            {t('sfModulesExt.sc_pillarsSubtitle')}
           </p>
         </div>
 
@@ -400,9 +383,9 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
             <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
               <Zap className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-bold text-white mb-2">1. Siêu Tốc Độ Cloudflare Edge &lt;100ms</h3>
+            <h3 className="text-lg font-bold text-white mb-2">{t('sfModulesExt.sc_pillar1Title')}</h3>
             <p className="text-neutral-400 text-xs sm:text-sm leading-relaxed">
-              Hệ thống vận hành trên mạng lưới 300+ PoPs toàn cầu của Cloudflare. Tải trang tức thì, tự động nén ảnh WebP/AVIF và miễn nhiễm 100% trước các đợt quá tải truy cập.
+              {t('sfModulesExt.sc_pillar1Desc')}
             </p>
           </div>
 
@@ -411,9 +394,9 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
             <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
               <CreditCard className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-bold text-white mb-2">2. VietQR Tự Động 0s • Tiền Về Thẳng Ví</h3>
+            <h3 className="text-lg font-bold text-white mb-2">{t('sfModulesExt.sc_pillar2Title')}</h3>
             <p className="text-neutral-400 text-xs sm:text-sm leading-relaxed">
-              Tích hợp VietQR / SePay quét mã thanh toán tự động xác thực trong 1 giây. Tiền về thẳng tài khoản ngân hàng cá nhân của bạn, 0% chiết khấu sàn, không giam vốn 1 giây nào.
+              {t('sfModulesExt.sc_pillar2Desc')}
             </p>
           </div>
 
@@ -422,9 +405,9 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
             <div className="w-12 h-12 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
               <Package className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-bold text-white mb-2">3. Bán Đa Ngành • Hàng Số & Hàng Vật Lý</h3>
+            <h3 className="text-lg font-bold text-white mb-2">{t('sfModulesExt.sc_pillar3Title')}</h3>
             <p className="text-neutral-400 text-xs sm:text-sm leading-relaxed">
-              Vừa bán tự động kho mã thẻ, giftcode, tài khoản (0s), vừa quản lý đơn hàng vật lý (Thời trang, Mỹ phẩm, Phụ kiện) với đầy đủ SĐT, Địa chỉ giao hàng và mã vận đơn theo dõi.
+              {t('sfModulesExt.sc_pillar3Desc')}
             </p>
           </div>
 
@@ -433,9 +416,9 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
             <div className="w-12 h-12 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
               <Palette className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-bold text-white mb-2">4. White-Label Đổi Thương Hiệu Trong 30s</h3>
+            <h3 className="text-lg font-bold text-white mb-2">{t('sfModulesExt.sc_pillar4Title')}</h3>
             <p className="text-neutral-400 text-xs sm:text-sm leading-relaxed">
-              Tùy biến toàn diện Tên sàn, Slogan, Logo, Tiền tệ (VNĐ, Core, USD) và 5 bộ màu sắc chủ đạo theo ngành hàng chỉ bằng 1 cú nhấp chuột trong Admin, không cần chạm vào code.
+              {t('sfModulesExt.sc_pillar4Desc')}
             </p>
           </div>
 
@@ -444,9 +427,9 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
             <div className="w-12 h-12 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
               <Layers className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-bold text-white mb-2">5. Quản Trị Chuẩn Single-Screen First</h3>
+            <h3 className="text-lg font-bold text-white mb-2">{t('sfModulesExt.sc_pillar5Title')}</h3>
             <p className="text-neutral-400 text-xs sm:text-sm leading-relaxed">
-              100% giao diện quản lý nằm trọn vẹn trong 1 màn hình máy tính laptop tiêu chuẩn. Không bao giờ tràn ngang (Rule 9), bảng điều khiển tối ưu hóa thao tác siêu nhanh cho chủ shop.
+              {t('sfModulesExt.sc_pillar5Desc')}
             </p>
           </div>
 
@@ -455,9 +438,9 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
             <div className="w-12 h-12 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
               <ShieldCheck className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-bold text-white mb-2">6. CSDL Cloudflare D1 Phân Tán An Toàn</h3>
+            <h3 className="text-lg font-bold text-white mb-2">{t('sfModulesExt.sc_pillar6Title')}</h3>
             <p className="text-neutral-400 text-xs sm:text-sm leading-relaxed">
-              Dữ liệu được lưu trữ trên cơ sở dữ liệu SQL phân tán của Cloudflare, tự động sao lưu, mã hóa và bảo mật chống rò rỉ thông tin khách hàng tuyệt đối theo tiêu chuẩn quốc tế.
+              {t('sfModulesExt.sc_pillar6Desc')}
             </p>
           </div>
         </div>
@@ -468,10 +451,10 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto mb-10">
             <h2 className="text-2xl sm:text-3xl font-black text-white mb-3">
-              Bộ Giao Diện Sẵn Sàng Cho 5 Ngành Hàng Hot Nhất
+              {t('sfModulesExt.sc_demosTitle')}
             </h2>
             <p className="text-neutral-400 text-sm">
-              Chọn ngay ngành hàng của bạn để xem trước cách hệ thống tự động tối ưu danh mục, tiền tệ và cấu trúc sản phẩm.
+              {t('sfModulesExt.sc_demosSubtitle')}
             </p>
           </div>
 
@@ -522,7 +505,7 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
                     }}
                     className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-neutral-950 font-bold text-xs flex items-center gap-2 shadow-md shadow-amber-500/20 transition-transform active:scale-95"
                   >
-                    <span>Mở Ngay Demo Sàn Này</span>
+                    <span>{t('sfModulesExt.sc_openDemoCta')}</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -534,15 +517,15 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="p-3.5 rounded-xl bg-neutral-950/60 border border-neutral-800/80 flex items-center gap-3">
                     <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0" />
-                    <span className="text-xs text-neutral-200 font-medium">Danh mục cấu hình sẵn</span>
+                    <span className="text-xs text-neutral-200 font-medium">{t('sfModulesExt.sc_demoFeat1')}</span>
                   </div>
                   <div className="p-3.5 rounded-xl bg-neutral-950/60 border border-neutral-800/80 flex items-center gap-3">
                     <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0" />
-                    <span className="text-xs text-neutral-200 font-medium">Bảng giá & Thuộc tính chuẩn</span>
+                    <span className="text-xs text-neutral-200 font-medium">{t('sfModulesExt.sc_demoFeat2')}</span>
                   </div>
                   <div className="p-3.5 rounded-xl bg-neutral-950/60 border border-neutral-800/80 flex items-center gap-3">
                     <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0" />
-                    <span className="text-xs text-neutral-200 font-medium">Cổng VietQR 0s đồng bộ</span>
+                    <span className="text-xs text-neutral-200 font-medium">{t('sfModulesExt.sc_demoFeat3')}</span>
                   </div>
                 </div>
               </div>
@@ -556,13 +539,13 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
         <div className="text-center max-w-3xl mx-auto mb-16">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold mb-3">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>BẢNG GIÁ MINH BẠCH • CAM KẾT KHÔNG PHÍ ẨN</span>
+            <span>{t('sfModulesExt.sc_pricingBadge')}</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-black text-white mb-4">
-            Lựa Chọn Gói Dịch Vụ Phù Hợp Với Bạn
+            {t('sfModulesExt.sc_pricingTitle')}
           </h2>
           <p className="text-neutral-400 text-sm sm:text-base">
-            Thuê sàn SaaS vận hành ngay hoặc Mua đứt trọn gói mã nguồn để làm chủ 100% tài sản số của bạn.
+            {t('sfModulesExt.sc_pricingSubtitle')}
           </p>
         </div>
 
@@ -631,10 +614,10 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
                 <Rocket className="w-6 h-6" />
               </div>
               <h2 className="text-2xl sm:text-3xl font-black text-white mb-2">
-                Đăng Ký Tư Vấn & Nhận Sàn Dùng Thử
+                {t('sfModulesExt.sc_formTitle')}
               </h2>
               <p className="text-neutral-400 text-xs sm:text-sm">
-                Điền thông tin bên dưới, kỹ thuật viên sẽ liên hệ lại qua Zalo/SĐT trong vòng 15 phút để cấu hình và bàn giao web cho bạn.
+                {t('sfModulesExt.sc_formSubtitle')}
               </p>
             </div>
 
@@ -643,22 +626,25 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
                 <div className="w-14 h-14 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto mb-4">
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
-                <h3 className="text-lg font-bold text-white mb-2">Đăng Ký Tư Vấn Thành Công!</h3>
+                <h3 className="text-lg font-bold text-white mb-2">{t('sfModulesExt.sc_leadSuccessTitle')}</h3>
                 <p className="text-xs text-neutral-300 mb-3 leading-relaxed">
-                  Cảm ơn bạn <strong className="text-white">{submittedLead.full_name}</strong> đã quan tâm đến giải pháp sàn <strong className="text-amber-400">{submittedLead.shop_name}</strong>.
+                  {t('sfModulesExt.sc_leadSuccessThanks', {
+                    name: submittedLead.full_name,
+                    shop: submittedLead.shop_name,
+                  })}
                 </p>
                 <div className="inline-block px-3 py-1.5 rounded-lg bg-neutral-950 text-emerald-400 font-mono text-xs font-bold mb-4">
-                  Mã Hồ Sơ: {submittedLead.id}
+                  {t('sfModulesExt.sc_leadCodeLabel', { id: submittedLead.id })}
                 </div>
                 <p className="text-xs text-neutral-400 mb-6">
-                  Chuyên viên hỗ trợ sẽ gọi điện hoặc nhắn tin Zalo tới số <strong className="text-white">{submittedLead.phone}</strong> trong ít phút.
+                  {t('sfModulesExt.sc_leadContactSoon', { phone: submittedLead.phone })}
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-3">
                   <button
                     onClick={() => setSubmittedLead(null)}
                     className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-semibold"
                   >
-                    Gửi Đăng Ký Khác
+                    {t('sfModulesExt.sc_leadSubmitAnother')}
                   </button>
                   <a
                     href="https://zalo.me/0988123456"
@@ -667,7 +653,7 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
                     className="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-neutral-950 text-xs font-bold flex items-center gap-1.5"
                   >
                     <MessageCircle className="w-4 h-4" />
-                    <span>Nhắn Zalo Trực Tiếp</span>
+                    <span>{t('sfModulesExt.sc_leadChatZaloDirect')}</span>
                   </a>
                 </div>
               </div>
@@ -682,13 +668,13 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-neutral-300 mb-1.5">
-                      Họ Và Tên Của Bạn <span className="text-rose-500">*</span>
+                      {t('sfModulesExt.sc_lblFullName')} <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      placeholder="Ví dụ: Nguyễn Văn Minh"
+                      placeholder={t('sfModulesExt.sc_phFullName')}
                       required
                       className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 text-white text-xs outline-none"
                     />
@@ -696,13 +682,13 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
 
                   <div>
                     <label className="block text-xs font-bold text-neutral-300 mb-1.5">
-                      Số Điện Thoại / Zalo <span className="text-rose-500">*</span>
+                      {t('sfModulesExt.sc_lblPhone')} <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      placeholder="Ví dụ: 0988123456"
+                      placeholder={t('sfModulesExt.sc_phPhone')}
                       required
                       className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 text-white text-xs outline-none"
                     />
@@ -712,13 +698,13 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-neutral-300 mb-1.5">
-                      Tên Shop / Thương Hiệu Dự Kiến <span className="text-rose-500">*</span>
+                      {t('sfModulesExt.sc_lblShopName')} <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"
                       value={shopName}
                       onChange={(e) => setShopName(e.target.value)}
-                      placeholder="Ví dụ: Vintage Store, CyberGear..."
+                      placeholder={t('sfModulesExt.sc_phShopName')}
                       required
                       className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 text-white text-xs outline-none"
                     />
@@ -726,7 +712,7 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
 
                   <div>
                     <label className="block text-xs font-bold text-neutral-300 mb-1.5">
-                      Email Liên Hệ (Nếu có)
+                      {t('sfModulesExt.sc_lblEmail')}
                     </label>
                     <input
                       type="email"
@@ -741,35 +727,35 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-neutral-300 mb-1.5">
-                      Ngành Hàng Bạn Muốn Kinh Doanh
+                      {t('sfModulesExt.sc_lblIndustry')}
                     </label>
                     <select
                       value={industry}
                       onChange={(e) => setIndustry(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 text-white text-xs outline-none"
                     >
-                      <option value="gaming">Gaming & Thẻ Code (Phát 0s)</option>
-                      <option value="fashion">Thời Trang & Streetwear (Size/Màu)</option>
-                      <option value="beauty">Mỹ Phẩm & Chăm Sóc Da</option>
-                      <option value="tech">Công Nghệ & Phụ Kiện Điện Tử</option>
-                      <option value="services">Dịch Vụ Số & Khóa Học Online</option>
-                      <option value="other">Ngành Hàng Khác</option>
+                      <option value="gaming">{t('sfModulesExt.sc_optIndGaming')}</option>
+                      <option value="fashion">{t('sfModulesExt.sc_optIndFashion')}</option>
+                      <option value="beauty">{t('sfModulesExt.sc_optIndBeauty')}</option>
+                      <option value="tech">{t('sfModulesExt.sc_optIndTech')}</option>
+                      <option value="services">{t('sfModulesExt.sc_optIndServices')}</option>
+                      <option value="other">{t('sfModulesExt.sc_optIndOther')}</option>
                     </select>
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-neutral-300 mb-1.5">
-                      Gói Dịch Vụ Bạn Quan Tâm
+                      {t('sfModulesExt.sc_lblPlan')}
                     </label>
                     <select
                       value={planType}
                       onChange={(e) => setPlanType(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 text-white text-xs outline-none"
                     >
-                      <option value="rental_starter">Thuê Khởi Nghiệp (390.000đ/tháng)</option>
-                      <option value="rental_business">Thuê Chuyên Nghiệp (790.000đ/tháng - Khuyên Dùng)</option>
-                      <option value="buyout_full">Mua Đứt Trọn Gói Mã Nguồn (15.000.000đ 1 Lần)</option>
-                      <option value="enterprise_custom">Yêu Cầu Tùy Biến Riêng (Enterprise)</option>
+                      <option value="rental_starter">{t('sfModulesExt.sc_optPlanStarter', { price: formatCurrency(390000) })}</option>
+                      <option value="rental_business">{t('sfModulesExt.sc_optPlanBusiness', { price: formatCurrency(790000) })}</option>
+                      <option value="buyout_full">{t('sfModulesExt.sc_optPlanBuyout', { price: formatCurrency(15000000) })}</option>
+                      <option value="enterprise_custom">{t('sfModulesExt.sc_optPlanEnterprise')}</option>
                     </select>
                   </div>
                 </div>
@@ -777,43 +763,43 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-neutral-300 mb-1.5">
-                      Tên Miền Dự Kiến (Nếu có)
+                      {t('sfModulesExt.sc_lblDomain')}
                     </label>
                     <input
                       type="text"
                       value={expectedDomain}
                       onChange={(e) => setExpectedDomain(e.target.value)}
-                      placeholder="Ví dụ: tenshop.vn hoặc tenshop.com"
+                      placeholder={t('sfModulesExt.sc_phDomain')}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 text-white text-xs outline-none"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-neutral-300 mb-1.5">
-                      Ngân Sách Dự Kiến Đầu Tư
+                      {t('sfModulesExt.sc_lblBudget')}
                     </label>
                     <select
                       value={budgetRange}
                       onChange={(e) => setBudgetRange(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 text-white text-xs outline-none"
                     >
-                      <option value="Dưới 5 triệu">Dưới 5 triệu VNĐ</option>
-                      <option value="Dưới 10 triệu">5 - 10 triệu VNĐ</option>
-                      <option value="15 - 25 triệu">15 - 25 triệu VNĐ (Mua đứt source code)</option>
-                      <option value="Trên 25 triệu">Trên 25 triệu VNĐ (Mở hệ thống sàn lớn)</option>
+                      <option value="Under 5M VND">{t('sfModulesExt.sc_optBudgetUnder5m')}</option>
+                      <option value="5M - 10M VND">{t('sfModulesExt.sc_optBudget5to10m')}</option>
+                      <option value="15M - 25M VND">{t('sfModulesExt.sc_optBudget15to25m')}</option>
+                      <option value="Over 25M VND">{t('sfModulesExt.sc_optBudgetOver25m')}</option>
                     </select>
                   </div>
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-neutral-300 mb-1.5">
-                    Ghi Chú Yêu Cầu Riêng (Nếu có)
+                    {t('sfModulesExt.sc_lblNote')}
                   </label>
                   <textarea
                     rows={2}
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
-                    placeholder="Mô tả thêm về sản phẩm hoặc mong muốn tính năng của bạn..."
+                    placeholder={t('sfModulesExt.sc_phNote')}
                     className="w-full px-3.5 py-2 rounded-xl bg-neutral-950 border border-neutral-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 text-white text-xs outline-none resize-none"
                   />
                 </div>
@@ -824,11 +810,11 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
                   className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 hover:opacity-95 text-neutral-950 font-black text-sm flex items-center justify-center gap-2 shadow-xl shadow-amber-500/25 transition-all disabled:opacity-50"
                 >
                   {isSubmitting ? (
-                    <span>Đang gửi hồ sơ đăng ký...</span>
+                    <span>{t('sfModulesExt.sc_submitting')}</span>
                   ) : (
                     <>
                       <Rocket className="w-4 h-4" />
-                      <span>Gửi Đăng Ký Tư Vấn & Nhận Sàn Dùng Thử Ngay</span>
+                      <span>{t('sfModulesExt.sc_submitCta')}</span>
                     </>
                   )}
                 </button>
@@ -843,10 +829,10 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
         <div className="text-center mb-12">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-xs font-semibold mb-3">
             <HelpCircle className="w-3.5 h-3.5" />
-            <span>GIẢI ĐÁP THẮC MẮC</span>
+            <span>{t('sfModulesExt.sc_faqBadge')}</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-black text-white">
-            Câu Hỏi Thường Gặp Của Chủ Shop
+            {t('sfModulesExt.sc_faqTitle')}
           </h2>
         </div>
 
@@ -889,9 +875,9 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
             <span>• Cloudflare Edge Native</span>
           </div>
           <div className="flex items-center gap-4 text-neutral-400">
-            <span>Hotline: {getActiveBrandIdentity().supportHotline}</span>
+            <span>{t('sfModulesExt.sc_footerHotline', { phone: getActiveBrandIdentity().supportHotline })}</span>
             <span>•</span>
-            <span>Email: {getActiveBrandIdentity().supportEmail}</span>
+            <span>{t('sfModulesExt.sc_footerEmail', { email: getActiveBrandIdentity().supportEmail })}</span>
           </div>
         </div>
       </footer>

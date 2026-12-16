@@ -34,6 +34,7 @@ import type { ClaimedCodeRecord, OrderRecord } from '../types/game';
 import { formatCore, formatRelativeDate, formatFullDateTime } from '../utils/textUtils';
 import { GuideLinksBanner } from './GuideLinksBanner';
 import { useLanguage } from '../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../i18n/storefrontMultilangText';
 import { useModalEscape } from '../hooks/useModalEscape';
 
 interface MyReceivedCodesModalProps {
@@ -53,7 +54,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
   onNavigateToMissions,
   onOpenAuth,
 }) => {
-  const { t, language } = useLanguage();
+  const { t, language, formatCurrency } = useLanguage();
   const [tab, setTab] = useState<'giveaways' | 'orders' | 'privates' | 'missions' | 'marketplace' | 'billing'>(initialTab);
   const [copied, setCopied] = useState<string | null>(null);
   
@@ -273,15 +274,15 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
       });
       const data = await res.json();
       if (data.success) {
-        onShowToast('Báo lỗi thành công!', data.message, 'success');
+        onShowToast(t('sfViewsExt.vault_reportSuccessTitle'), data.message, 'success');
         setReportingOrder(null);
         setReportNote('');
         loadMarketplaceOrders();
       } else {
-        onShowToast('Lỗi', data.error || 'Báo lỗi thất bại.', 'error');
+        onShowToast(t('sfViewsExt.common_error'), data.error || t('sfViewsExt.vault_reportFailDesc'), 'error');
       }
     } catch {
-      onShowToast('Lỗi', 'Không thể kết nối đến máy chủ.', 'error');
+      onShowToast(t('sfViewsExt.common_error'), t('sfViewsExt.common_serverError'), 'error');
     } finally {
       setIsSubmittingReport(false);
     }
@@ -300,15 +301,15 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
       });
       const data = await res.json();
       if (data.success) {
-        onShowToast('Đánh giá thành công!', data.message, 'success');
+        onShowToast(t('sfViewsExt.vault_rateSuccessTitle'), data.message, 'success');
         setRatingOrder(null);
         setRatingComment('');
         loadMarketplaceOrders();
       } else {
-        onShowToast('Lỗi', data.error || 'Đánh giá thất bại.', 'error');
+        onShowToast(t('sfViewsExt.common_error'), data.error || t('sfViewsExt.vault_rateFailDesc'), 'error');
       }
     } catch {
-      onShowToast('Lỗi', 'Không thể kết nối đến máy chủ.', 'error');
+      onShowToast(t('sfViewsExt.common_error'), t('sfViewsExt.common_serverError'), 'error');
     } finally {
       setIsSubmittingRating(false);
     }
@@ -327,15 +328,15 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
       });
       const data = await res.json();
       if (data.success) {
-        onShowToast('Gửi khiếu nại thành công!', data.message, 'success');
+        onShowToast(t('sfViewsExt.vault_disputeSuccessTitle'), data.message, 'success');
         setDisputeOrder(null);
         setDisputeDetail('');
         loadMarketplaceOrders();
       } else {
-        onShowToast('Lỗi', data.error || 'Gửi khiếu nại thất bại.', 'error');
+        onShowToast(t('sfViewsExt.common_error'), data.error || t('sfViewsExt.vault_disputeFailDesc'), 'error');
       }
     } catch {
-      onShowToast('Lỗi', 'Không thể kết nối đến máy chủ.', 'error');
+      onShowToast(t('sfViewsExt.common_error'), t('sfViewsExt.common_serverError'), 'error');
     } finally {
       setIsSubmittingDispute(false);
     }
@@ -350,13 +351,13 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
       });
       const data = await res.json();
       if (data.success) {
-        onShowToast('Xác nhận thành công!', data.message || 'Đã giải ngân cho người bán.', 'success');
+        onShowToast(t('sfViewsExt.vault_confirmSuccessTitle'), data.message || t('sfViewsExt.vault_confirmSuccessDesc'), 'success');
         loadAll();
       } else {
-        onShowToast('Thông báo', data.message || 'Không thể xác nhận nhận hàng.', 'error');
+        onShowToast(t('sfViewsExt.common_notice'), data.message || t('sfViewsExt.vault_confirmFailDesc'), 'error');
       }
     } catch {
-      onShowToast('Lỗi', 'Không thể kết nối máy chủ.', 'error');
+      onShowToast(t('sfViewsExt.common_error'), t('sfViewsExt.common_serverError'), 'error');
     }
   };
 
@@ -398,23 +399,31 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
   const handleLookup = (e: React.FormEvent) => {
     e.preventDefault();
     if (!lookupEmail.trim()) {
-      onShowToast('Thông báo', 'Vui lòng nhập email để tra cứu mã VIP riêng.', 'info');
+      onShowToast(t('sfViewsExt.common_notice'), t('sfViewsExt.vault_lookupEmptyEmail'), 'info');
       return;
     }
     const found = dataService.getPrivateCodesForEmail(lookupEmail.trim());
     setPrivateCodesList(found);
     if (found.length > 0) {
-      onShowToast('Tìm thấy mã VIP!', `Có ${found.length} mã code dành riêng cho ${lookupEmail}.`, 'success');
+      onShowToast(
+        t('sfViewsExt.vault_vipFoundTitle'),
+        t('sfViewsExt.vault_vipFoundDesc', { count: found.length, email: lookupEmail }),
+        'success'
+      );
     } else {
-      onShowToast('Chưa có mã', `Chưa tìm thấy mã VIP riêng nào cho email ${lookupEmail}.`, 'info');
+      onShowToast(
+        t('sfViewsExt.vault_vipNotFoundTitle'),
+        t('sfViewsExt.vault_vipNotFoundDesc', { email: lookupEmail }),
+        'info'
+      );
     }
   };
 
   const handleCopy = (code: string) => {
     navigator.clipboard.writeText(code);
-    marketingService.recordRealCopy('Mã đã nhận', '', 1);
+    marketingService.recordRealCopy(t('sfViewsExt.vault_receivedCodeRecord'), '', 1);
     setCopied(code);
-    onShowToast('Đã sao chép mã code!', code, 'success');
+    onShowToast(t('sfViewsExt.vault_copiedCodeToast'), code, 'success');
     setTimeout(() => setCopied(null), 2000);
   };
 
@@ -439,10 +448,10 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
               </div>
               <div className="min-w-0 flex-1">
                 <h3 className="font-heading font-bold text-base sm:text-lg text-foreground truncate">
-                  Kho Mã Code Của Tôi
+                  {t('sfViewsExt.vault_modalTitle')}
                 </h3>
                 <p className="text-xs text-muted-foreground truncate">
-                  Mã sự kiện, đơn hàng, nhiệm vụ và mã VIP riêng
+                  {t('sfViewsExt.vault_modalSubtitle')}
                 </p>
               </div>
             </div>
@@ -450,8 +459,8 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
             <button
               onClick={onClose}
               className="p-2 sm:p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 hover:border-slate-600 shadow-md cursor-pointer transition-all active:scale-90 flex items-center justify-center shrink-0"
-              aria-label="Đóng"
-              title="Đóng"
+              aria-label={t('sfViewsExt.common_close')}
+              title={t('sfViewsExt.common_close')}
             >
               <X className="w-5 h-5 text-white" />
             </button>
@@ -469,7 +478,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
             }`}
           >
             <Gift className="w-3.5 h-3.5" />
-            <span>Sự Kiện ({displayClaimedList.length})</span>
+            <span>{t('sfViewsExt.vault_tabGiveaways', { count: displayClaimedList.length })}</span>
           </button>
 
           <button
@@ -484,7 +493,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
             }`}
           >
             <ShoppingBag className="w-3.5 h-3.5" />
-            <span>Đã Mua ({displayOrdersList.length})</span>
+            <span>{t('sfViewsExt.vault_tabOrders', { count: displayOrdersList.length })}</span>
           </button>
 
           <button
@@ -499,7 +508,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
             }`}
           >
             <Store className="w-3.5 h-3.5 text-purple-200" />
-            <span>Sàn TMĐT ({marketplaceOrders.length})</span>
+            <span>{t('sfViewsExt.vault_tabMarketplace', { count: marketplaceOrders.length })}</span>
           </button>
 
           <button
@@ -526,7 +535,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
             }`}
           >
             <Target className="w-3.5 h-3.5 text-amber-300" />
-            <span>Nhiệm Vụ ({missionRewardsList.length})</span>
+            <span>{t('sfViewsExt.vault_tabMissions', { count: missionRewardsList.length })}</span>
           </button>
 
           <button
@@ -538,7 +547,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
             }`}
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            <span>VIP Phát Riêng ({privateCodesList.length})</span>
+            <span>{t('sfViewsExt.vault_tabPrivates', { count: privateCodesList.length })}</span>
           </button>
         </div>
 
@@ -548,8 +557,8 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
             displayClaimedList.length === 0 ? (
               <div className="py-12 text-center text-muted-foreground">
                 <Gift className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                <p className="text-xs">Bạn chưa nhận mã quà tặng nào từ sự kiện giveaway.</p>
-                <p className="text-[11px] text-muted-foreground/70 mt-1">Hãy vào mục "Săn Giveaway" để giật giftcode miễn phí!</p>
+                <p className="text-xs">{t('sfViewsExt.vault_gwEmptyTitle')}</p>
+                <p className="text-[11px] text-muted-foreground/70 mt-1">{t('sfViewsExt.vault_gwEmptyDesc')}</p>
               </div>
             ) : (
               displayClaimedList.map((item) => (
@@ -566,7 +575,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                     </p>
                     <div className="flex items-center gap-1.5 mt-1.5 text-[11px] text-primary-light font-mono">
                       <Clock className="w-3.5 h-3.5 shrink-0 text-accent" />
-                      <span>Thời gian nhận: <strong className="text-foreground">{formatFullDateTime(item.claimed_at)}</strong></span>
+                      <span>{t('sfViewsExt.vault_claimedAtLabel')} <strong className="text-foreground">{formatFullDateTime(item.claimed_at, language)}</strong></span>
                     </div>
                   </div>
 
@@ -581,12 +590,12 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                       {copied === item.code_value ? (
                         <>
                           <Check className="w-3.5 h-3.5" />
-                          <span>Đã chép</span>
+                          <span>{t('sfViewsExt.common_copied')}</span>
                         </>
                       ) : (
                         <>
                           <Copy className="w-3.5 h-3.5" />
-                          <span>Sao chép</span>
+                          <span>{t('sfViewsExt.common_copy')}</span>
                         </>
                       )}
                     </button>
@@ -634,12 +643,12 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                     <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1 flex-wrap">
                       <span>
                         {t('receivedCodesOrders.priceLabel')}{' '}
-                        <strong className="text-amber-500">{formatCore(order.amount || 0)} Core</strong>
+                        <strong className="text-amber-500">{formatCore(order.amount || 0, language)}</strong>
                       </span>
                       <span>•</span>
                       <span>
                         {t('receivedCodesOrders.purchaseTime')}{' '}
-                        <strong className="text-foreground">{formatFullDateTime(order.created_at)}</strong>
+                        <strong className="text-foreground">{formatFullDateTime(order.created_at, language)}</strong>
                       </span>
                     </div>
                   </div>
@@ -677,8 +686,8 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
             marketplaceOrders.length === 0 ? (
               <div className="py-12 text-center text-muted-foreground">
                 <Store className="w-10 h-10 mx-auto mb-2 opacity-30 text-purple-400" />
-                <p className="text-xs">Bạn chưa mua mã nào từ các Gian Hàng trên Sàn TMĐT.</p>
-                <p className="text-[11px] text-muted-foreground/70 mt-1">Truy cập gian hàng người bán để săn mã code giá tốt.</p>
+                <p className="text-xs">{t('sfViewsExt.vault_mktEmptyTitle')}</p>
+                <p className="text-[11px] text-muted-foreground/70 mt-1">{t('sfViewsExt.vault_mktEmptyDesc')}</p>
               </div>
             ) : (
               marketplaceOrders.map((mOrder) => (
@@ -689,7 +698,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20">
-                        {mOrder.seller_name || 'GIAN HÀNG'}
+                        {mOrder.seller_name || t('sfViewsExt.vault_shopFallback')}
                       </span>
                       <h4 className="font-heading font-bold text-sm text-foreground truncate">
                         {mOrder.product_name}
@@ -697,11 +706,11 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                     </div>
 
                     <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1 flex-wrap">
-                      <span>Giá: <strong className="text-amber-500">{mOrder.price_core} Core</strong></span>
+                      <span>{t('sfViewsExt.vault_priceLabel')} <strong className="text-amber-500">{formatCore(Number(mOrder.price_core || 0), language)}</strong></span>
                       <span>•</span>
-                      <span>Mã đơn: <strong className="font-mono text-foreground">{mOrder.order_code}</strong></span>
+                      <span>{t('sfViewsExt.vault_orderCodeLabel')} <strong className="font-mono text-foreground">{mOrder.order_code}</strong></span>
                       <span>•</span>
-                      <span>{formatRelativeDate(mOrder.created_at)}</span>
+                      <span>{formatRelativeDate(mOrder.created_at, language)}</span>
                     </div>
 
                     {/* Hiển thị đánh giá gian hàng đã gửi (§A) */}
@@ -709,21 +718,21 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                       <div className="mt-2 flex items-center gap-2 text-xs flex-wrap">
                         <span className="flex items-center text-amber-400 font-bold bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/20">
                           <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 mr-1" />
-                          {mOrder.rating_stars} sao
+                          {t('sfViewsExt.vault_starsCount', { stars: mOrder.rating_stars })}
                         </span>
                         {mOrder.rating_status === 'PENDING' && (
                           <span className="text-[10px] px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20 font-medium">
-                            Đang chờ duyệt
+                            {t('sfViewsExt.vault_ratingPending')}
                           </span>
                         )}
                         {mOrder.rating_status === 'APPROVED' && (
                           <span className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">
-                            Đã duyệt công khai
+                            {t('sfViewsExt.vault_ratingApproved')}
                           </span>
                         )}
                         {mOrder.rating_status === 'REJECTED' && (
                           <span className="text-[10px] px-2 py-0.5 rounded-md bg-destructive/10 text-destructive border border-destructive/20 font-medium" title={mOrder.rating_reject_reason}>
-                            Bị từ chối {mOrder.rating_reject_reason ? `(${mOrder.rating_reject_reason})` : ''}
+                            {t('sfViewsExt.vault_ratingRejected')} {mOrder.rating_reject_reason ? `(${mOrder.rating_reject_reason})` : ''}
                           </span>
                         )}
                         {mOrder.rating_comment && (
@@ -738,7 +747,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                     {mOrder.replacement_code && (
                       <div className="mt-2 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs">
                         <span className="text-[10px] font-bold text-emerald-500 uppercase tracking-wider block mb-1">
-                          ✓ Shop đã đổi mã mới cho bạn:
+                          {t('sfViewsExt.vault_replacementBanner')}
                         </span>
                         <div className="flex items-center gap-2">
                           <span className="font-mono font-bold text-emerald-400 select-all">
@@ -748,7 +757,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                             onClick={() => handleCopy(mOrder.replacement_code)}
                             className="px-2.5 py-1 rounded-lg bg-emerald-500 text-black text-[11px] font-bold hover:bg-emerald-400 transition-colors"
                           >
-                            Chép mã mới
+                            {t('sfViewsExt.vault_copyReplacementBtn')}
                           </button>
                         </div>
                       </div>
@@ -760,32 +769,32 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                         <div className="text-amber-400 font-bold flex items-center justify-between gap-1.5">
                           <span className="flex items-center gap-1.5">
                             <ShieldAlert className="w-4 h-4 shrink-0" />
-                            <span>Đang trong diện khiếu nại (DISPUTED)</span>
+                            <span>{t('sfViewsExt.vault_disputedTitle')}</span>
                           </span>
                           {mOrder.dispute_id && (
                             <span className="text-[10px] font-mono text-amber-300/90 bg-amber-500/20 px-2 py-0.5 rounded-md">
-                              Mã KN: {mOrder.dispute_id}
+                              {t('sfViewsExt.vault_disputeIdLabel', { id: mOrder.dispute_id })}
                             </span>
                           )}
                         </div>
                         <div className="text-muted-foreground text-[11px]">
-                          Lý do: <strong className="text-foreground">{
-                            mOrder.dispute_reason === 'WRONG_CODE' ? 'Mã sai định dạng / không tồn tại' :
-                            mOrder.dispute_reason === 'USED_CODE' ? 'Mã đã qua sử dụng' :
-                            mOrder.dispute_reason === 'EXPIRED_CODE' ? 'Mã đã hết hạn' :
-                            mOrder.dispute_reason === 'NOT_AS_DESCRIBED' ? 'Mã không đúng mô tả' :
-                            (mOrder.dispute_reason || mOrder.report_reason || 'Khiếu nại mã')
+                          {t('sfViewsExt.vault_reasonLabel')} <strong className="text-foreground">{
+                            mOrder.dispute_reason === 'WRONG_CODE' ? t('sfViewsExt.vault_reasonWrongCode') :
+                            mOrder.dispute_reason === 'USED_CODE' ? t('sfViewsExt.vault_reasonUsedCode') :
+                            mOrder.dispute_reason === 'EXPIRED_CODE' ? t('sfViewsExt.vault_reasonExpiredCode') :
+                            mOrder.dispute_reason === 'NOT_AS_DESCRIBED' ? t('sfViewsExt.vault_reasonNotAsDescribed') :
+                            (mOrder.dispute_reason || mOrder.report_reason || t('sfViewsExt.vault_reasonDefault'))
                           }</strong>
                           {mOrder.dispute_detail && ` — "${mOrder.dispute_detail}"`}
                         </div>
                         {mOrder.dispute_seller_response && (
                           <div className="text-[11px] bg-card p-2 rounded-lg border border-border mt-1">
-                            <span className="text-primary-light font-semibold block">Phản hồi từ người bán:</span>
+                            <span className="text-primary-light font-semibold block">{t('sfViewsExt.vault_sellerResponseLabel')}</span>
                             <span className="text-foreground">{mOrder.dispute_seller_response}</span>
                           </div>
                         )}
                         <div className="text-[10px] text-muted-foreground mt-0.5 italic">
-                          Tiền đơn đang được tạm giữ an toàn, chờ Ban Quản Trị xem xét giải quyết.
+                          {t('sfViewsExt.vault_escrowHoldNote')}
                         </div>
                       </div>
                     )}
@@ -793,7 +802,13 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                     {mOrder.status === 'REPORTED' && (
                       <div className="mt-2 text-[11px] text-destructive font-semibold flex items-center gap-1.5">
                         <AlertCircle className="w-3.5 h-3.5" />
-                        <span>Đã ghi nhận báo lỗi ({mOrder.report_reason === 'expired' ? 'Hết hạn' : 'Không dùng được'}). Bạn có thể bấm nút Khiếu Nại bên cạnh để mở khiếu nại chính thức.</span>
+                        <span>
+                          {t('sfViewsExt.vault_reportedNote', {
+                            reason: mOrder.report_reason === 'expired'
+                              ? t('sfViewsExt.vault_reportReasonExpired')
+                              : t('sfViewsExt.vault_reportReasonNotWorking'),
+                          })}
+                        </span>
                       </div>
                     )}
 
@@ -801,11 +816,14 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                       <div className="mt-2 p-2 rounded-xl bg-purple-500/10 border border-purple-500/20 text-[11px] text-purple-300 font-semibold flex items-center justify-between gap-1.5">
                         <span className="flex items-center gap-1.5">
                           <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-purple-400" />
-                          <span>Người bán / Sàn đã hoàn lại {mOrder.price_core} Core vào ví của bạn. {mOrder.resolution_note || mOrder.dispute_resolution_note || ''}</span>
+                          <span>
+                            {t('sfViewsExt.vault_refundedNote', { amount: formatCore(Number(mOrder.price_core || 0), language) })}{' '}
+                            {mOrder.resolution_note || mOrder.dispute_resolution_note || ''}
+                          </span>
                         </span>
                         {mOrder.dispute_id && (
                           <span className="text-[10px] font-mono text-purple-300/80 shrink-0">
-                            Mã KN: {mOrder.dispute_id}
+                            {t('sfViewsExt.vault_disputeIdLabel', { id: mOrder.dispute_id })}
                           </span>
                         )}
                       </div>
@@ -846,10 +864,10 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                     <button
                       onClick={() => handleCopy(mOrder.delivered_code)}
                       className="px-2.5 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all cursor-pointer flex items-center gap-1"
-                      title="Sao chép mã"
+                      title={t('sfViewsExt.vault_copyCodeTitle')}
                     >
                       <Copy className="w-3.5 h-3.5" />
-                      <span>{copied === mOrder.delivered_code ? 'Đã chép' : 'Chép'}</span>
+                      <span>{copied === mOrder.delivered_code ? t('sfViewsExt.common_copied') : t('sfViewsExt.common_copyShort')}</span>
                     </button>
 
                     {/* Nút Đánh Giá Gian Hàng (§A) */}
@@ -861,10 +879,10 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                           setRatingComment('');
                         }}
                         className="px-2.5 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-400 text-xs font-bold transition-all cursor-pointer flex items-center gap-1"
-                        title="Đánh giá gian hàng người bán"
+                        title={t('sfViewsExt.vault_rateBtnTitle')}
                       >
                         <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                        <span>Đánh Giá</span>
+                        <span>{t('sfViewsExt.vault_rateBtn')}</span>
                       </button>
                     )}
 
@@ -873,10 +891,10 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                       <button
                         onClick={() => handleConfirmReceived(mOrder.id)}
                         className="px-2.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition-all cursor-pointer flex items-center gap-1 shadow-sm"
-                        title="Xác nhận đã nhận hàng thành công và giải ngân cho người bán"
+                        title={t('sfViewsExt.vault_confirmBtnTitle')}
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Đã Nhận Hàng</span>
+                        <span>{t('sfViewsExt.vault_confirmBtn')}</span>
                       </button>
                     )}
 
@@ -906,10 +924,10 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                           setDisputeDetail('');
                         }}
                         className="px-2.5 py-1.5 rounded-xl bg-destructive/10 hover:bg-destructive/20 border border-destructive/20 text-destructive text-xs font-bold transition-all cursor-pointer flex items-center gap-1"
-                        title="Gửi khiếu nại mã lỗi trong 168h giữ tiền"
+                        title={t('sfViewsExt.vault_disputeBtnTitle')}
                       >
                         <ShieldAlert className="w-3.5 h-3.5" />
-                        <span>Khiếu Nại</span>
+                        <span>{t('sfViewsExt.vault_disputeBtn')}</span>
                       </button>
                     )}
                   </div>
@@ -923,9 +941,9 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
               {!currentUser ? (
                 <div className="py-12 text-center text-muted-foreground p-6 rounded-2xl bg-muted/20 border border-border/80">
                   <Target className="w-10 h-10 mx-auto mb-2 opacity-40 text-amber-400" />
-                  <p className="text-sm font-bold text-foreground">Bạn chưa đăng nhập tài khoản</p>
+                  <p className="text-sm font-bold text-foreground">{t('sfViewsExt.vault_notLoggedInTitle')}</p>
                   <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-                    Vui lòng đăng nhập để xem danh sách giftcode và phần thưởng nhận được khi hoàn thành các nhiệm vụ.
+                    {t('sfViewsExt.vault_missionsLoginDesc')}
                   </p>
                   {onOpenAuth && (
                     <button
@@ -933,7 +951,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                       onClick={onOpenAuth}
                       className="mt-4 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all shadow-glow-primary cursor-pointer inline-flex items-center gap-1.5"
                     >
-                      <span>Đăng Nhập Ngay</span>
+                      <span>{t('sfViewsExt.vault_loginNowBtn')}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   )}
@@ -941,9 +959,9 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
               ) : missionRewardsList.length === 0 ? (
                 <div className="py-12 text-center text-muted-foreground p-6 rounded-2xl bg-muted/20 border border-border/80">
                   <Award className="w-10 h-10 mx-auto mb-2 opacity-40 text-amber-400" />
-                  <p className="text-sm font-bold text-foreground">Bạn chưa có mã quà tặng nào từ nhiệm vụ</p>
+                  <p className="text-sm font-bold text-foreground">{t('sfViewsExt.vault_missionsEmptyTitle')}</p>
                   <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
-                    Khi bạn hoàn thành các nhiệm vụ cộng đồng và được hệ thống (hoặc AI) xét duyệt thành công, mã giftcode độc quyền sẽ được tự động chuyển thẳng vào mục này!
+                    {t('sfViewsExt.vault_missionsEmptyDesc')}
                   </p>
                   {onNavigateToMissions && (
                     <button
@@ -952,7 +970,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                       className="mt-4 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-emerald-600 hover:opacity-95 text-white text-xs font-bold transition-all shadow-md cursor-pointer inline-flex items-center gap-1.5"
                     >
                       <Target className="w-3.5 h-3.5" />
-                      <span>Khám Phá & Làm Nhiệm Vụ Ngay</span>
+                      <span>{t('sfViewsExt.vault_exploreMissionsBtn')}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   )}
@@ -960,11 +978,11 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
               ) : (
                 missionRewardsList.map((item: any) => {
                   const isCode = item.reward_type === 'CODE' || (item.reward_delivered && !String(item.reward_delivered).startsWith('+'));
-                  const displayReward = item.reward_delivered || (item.reward_value ? `${item.reward_value}đ` : 'Phần thưởng nhiệm vụ');
+                  const displayReward = item.reward_delivered || (item.reward_value ? formatCurrency(Number(item.reward_value)) : t('sfViewsExt.vault_missionRewardFallback'));
                   const approvalTime = item.reviewed_at || item.updated_at || item.created_at;
                   const reviewerLabel = item.reviewed_by === 'AI' || item.reviewed_by === 'AI_ASSISTANT'
-                    ? 'AI Hệ Thống (Duyệt Tự Động)'
-                    : (item.reviewed_by || 'Ban Quản Trị');
+                    ? t('sfViewsExt.vault_reviewerAi')
+                    : (item.reviewed_by || t('sfViewsExt.vault_reviewerAdmin'));
 
                   return (
                     <div
@@ -975,25 +993,25 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="px-2 py-0.5 rounded-md bg-gradient-to-r from-amber-500/20 to-emerald-500/20 text-amber-300 text-[10px] font-bold border border-amber-500/30 flex items-center gap-1">
                             <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                            HOÀN THÀNH NHIỆM VỤ
+                            {t('sfViewsExt.vault_missionCompletedBadge')}
                           </span>
                           <h4 className="font-heading font-bold text-sm text-foreground truncate">
-                            {item.mission_title || 'Nhiệm vụ cộng đồng'}
+                            {item.mission_title || t('sfViewsExt.vault_communityMissionFallback')}
                           </h4>
                         </div>
 
                         <p className="text-xs text-primary-light font-medium mt-1">
-                          🎁 {isCode ? 'Mã Giftcode Nhận Được' : 'Thưởng Số Dư Ví'}: <strong className="text-emerald-400 font-bold">{displayReward}</strong>
+                          🎁 {isCode ? t('sfViewsExt.vault_missionCodeReceivedLabel') : t('sfViewsExt.vault_missionWalletBonusLabel')}: <strong className="text-emerald-400 font-bold">{displayReward}</strong>
                         </p>
 
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[11px] text-muted-foreground font-mono">
                           {approvalTime && (
                             <span className="flex items-center gap-1 text-emerald-400">
                               <Clock className="w-3.5 h-3.5 shrink-0" />
-                              <span>Thời gian duyệt: <strong className="text-foreground">{formatFullDateTime(approvalTime)}</strong></span>
+                              <span>{t('sfViewsExt.vault_approvedAtLabel')} <strong className="text-foreground">{formatFullDateTime(approvalTime, language)}</strong></span>
                             </span>
                           )}
-                          <span>Duyệt bởi: <strong className="text-foreground">{reviewerLabel}</strong></span>
+                          <span>{t('sfViewsExt.vault_approvedByLabel')} <strong className="text-foreground">{reviewerLabel}</strong></span>
                         </div>
                       </div>
 
@@ -1009,12 +1027,12 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                             {copied === item.reward_delivered ? (
                               <>
                                 <Check className="w-3.5 h-3.5" />
-                                <span>Đã chép</span>
+                                <span>{t('sfViewsExt.common_copied')}</span>
                               </>
                             ) : (
                               <>
                                 <Copy className="w-3.5 h-3.5" />
-                                <span>Sao chép</span>
+                                <span>{t('sfViewsExt.common_copy')}</span>
                               </>
                             )}
                           </button>
@@ -1033,7 +1051,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
               <form onSubmit={handleLookup} className="p-3.5 rounded-2xl bg-muted/40 border border-border space-y-2">
                 <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
                   <Mail className="w-3.5 h-3.5 text-primary-light" />
-                  <span>Tra cứu mã VIP phát riêng theo Email của bạn</span>
+                  <span>{t('sfViewsExt.vault_vipLookupLabel')}</span>
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -1041,7 +1059,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                     required
                     value={lookupEmail}
                     onChange={(e) => setLookupEmail(e.target.value)}
-                    placeholder="Nhập email của bạn (VD: an.nguyen@gmail.com)..."
+                    placeholder={t('sfViewsExt.vault_vipLookupPlaceholder')}
                     className="flex-1 px-3 py-2 rounded-xl bg-card border border-border text-foreground text-xs focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                   <button
@@ -1049,7 +1067,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                     className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-glow-primary shrink-0"
                   >
                     <Search className="w-3.5 h-3.5" />
-                    <span>Kiểm Tra</span>
+                    <span>{t('sfViewsExt.vault_vipCheckBtn')}</span>
                   </button>
                 </div>
               </form>
@@ -1058,10 +1076,10 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                 <div className="py-10 text-center text-muted-foreground">
                   <Sparkles className="w-10 h-10 mx-auto mb-2 opacity-30 text-amber-400" />
                   <p className="text-xs">
-                    {lookupEmail ? `Chưa có mã VIP nào được gửi tới ${lookupEmail}.` : 'Vui lòng nhập email hoặc đăng nhập để xem mã VIP riêng.'}
+                    {lookupEmail ? t('sfViewsExt.vault_vipEmptyForEmail', { email: lookupEmail }) : t('sfViewsExt.vault_vipEmptyPrompt')}
                   </p>
                   <p className="text-[11px] text-muted-foreground/70 mt-1">
-                    Mã VIP sẽ được Ban Quản Trị cấp riêng qua email thành viên thân thiết.
+                    {t('sfViewsExt.vault_vipEmptyHint')}
                   </p>
                 </div>
               ) : (
@@ -1075,10 +1093,10 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-[10px] font-bold border border-amber-500/30">
-                            MÃ VIP RIÊNG
+                            {t('sfViewsExt.vault_vipBadge')}
                           </span>
                           <h4 className="font-heading font-bold text-sm text-foreground truncate">
-                            {priv.title || 'Mã Quà Tặng Độc Quyền VIP'}
+                            {priv.title || t('sfViewsExt.vault_vipTitleFallback')}
                           </h4>
                         </div>
                         <p className="text-xs text-primary-light font-medium mt-1">
@@ -1088,11 +1106,11 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                           {receiveTime && (
                             <span className="flex items-center gap-1 text-amber-300">
                               <Clock className="w-3.5 h-3.5 shrink-0" />
-                              <span>Thời gian cấp: <strong className="text-foreground">{formatFullDateTime(receiveTime)}</strong></span>
+                              <span>{t('sfViewsExt.vault_issuedAtLabel')} <strong className="text-foreground">{formatFullDateTime(receiveTime, language)}</strong></span>
                             </span>
                           )}
-                          <span>Dành cho: {priv.memberEmail}</span>
-                          <span>Hạn dùng: {priv.expiresAt || 'Không giới hạn'}</span>
+                          <span>{t('sfViewsExt.vault_forEmailLabel', { email: priv.memberEmail })}</span>
+                          <span>{t('sfViewsExt.vault_expiresLabel', { expiry: priv.expiresAt || t('sfViewsExt.vault_unlimitedExpiry') })}</span>
                         </div>
                       </div>
 
@@ -1107,12 +1125,12 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                           {copied === priv.codeValue ? (
                             <>
                               <Check className="w-3.5 h-3.5" />
-                              <span>Đã chép</span>
+                              <span>{t('sfViewsExt.common_copied')}</span>
                             </>
                           ) : (
                             <>
                               <Copy className="w-3.5 h-3.5" />
-                              <span>Sao chép</span>
+                              <span>{t('sfViewsExt.common_copy')}</span>
                             </>
                           )}
                         </button>
@@ -1143,7 +1161,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                         <div className="min-w-0">
                           <div className="text-sm font-bold text-foreground truncate">{sub.product_name || sub.product_id}</div>
                           <div className="text-[11px] text-muted-foreground truncate">
-                            {sub.seller_name || 'Shop'} ·{' '}
+                            {sub.seller_name || t('sfViewsExt.vault_shopLabelShort')} ·{' '}
                             {formatCore(Number(sub.unit_price_core || 0), language)}
                           </div>
                         </div>
@@ -1184,7 +1202,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                               {t('buyerBilling.dueAtLabel')}{' '}
                               <strong>
                                 {cyc.due_at
-                                  ? new Date(cyc.due_at).toLocaleString(language === 'en' ? 'en-US' : 'vi-VN')
+                                  ? new Date(cyc.due_at).toLocaleString(getStorefrontLocaleTag(language))
                                   : '—'}
                               </strong>
                             </div>
@@ -1248,7 +1266,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
             <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4 animate-scale-in">
               <div className="flex items-center justify-between">
                 <h4 className="text-sm font-bold text-destructive flex items-center gap-1.5">
-                  <ShieldAlert className="w-4 h-4" /> Báo Lỗi Mã Đã Mua
+                  <ShieldAlert className="w-4 h-4" /> {t('sfViewsExt.vault_reportModalTitle')}
                 </h4>
                 <button onClick={() => setReportingOrder(null)} className="p-1 rounded hover:bg-muted text-muted-foreground">
                   <X className="w-4 h-4" />
@@ -1256,14 +1274,14 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
               </div>
 
               <div className="text-xs bg-muted/60 p-3 rounded-xl space-y-1">
-                <div>Gói: <strong>{reportingOrder.product_name}</strong></div>
-                <div>Shop: <strong>{reportingOrder.seller_name}</strong></div>
-                <div className="font-mono text-muted-foreground text-[11px]">Mã: {reportingOrder.delivered_code}</div>
+                <div>{t('sfViewsExt.vault_packageLabel')} <strong>{reportingOrder.product_name}</strong></div>
+                <div>{t('sfViewsExt.vault_shopPrefixLabel')} <strong>{reportingOrder.seller_name}</strong></div>
+                <div className="font-mono text-muted-foreground text-[11px]">{t('sfViewsExt.vault_codePrefixLabel', { code: reportingOrder.delivered_code })}</div>
               </div>
 
               <form onSubmit={handleReportMarketplaceOrder} className="space-y-3 text-xs">
                 <div>
-                  <label className="block font-semibold mb-1">Lý do báo lỗi *</label>
+                  <label className="block font-semibold mb-1">{t('sfViewsExt.vault_reportReasonLabel')}</label>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -1274,7 +1292,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                           : 'border-border bg-background text-muted-foreground'
                       }`}
                     >
-                      Nhập Không Được
+                      {t('sfViewsExt.vault_reportOptNotWorking')}
                     </button>
                     <button
                       type="button"
@@ -1285,18 +1303,18 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                           : 'border-border bg-background text-muted-foreground'
                       }`}
                     >
-                      Mã Đã Hết Hạn
+                      {t('sfViewsExt.vault_reportOptExpired')}
                     </button>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block font-semibold mb-1">Ghi chú thêm (Tùy chọn)</label>
+                  <label className="block font-semibold mb-1">{t('sfViewsExt.vault_reportNoteLabel')}</label>
                   <input
                     type="text"
                     value={reportNote}
                     onChange={(e) => setReportNote(e.target.value)}
-                    placeholder="Mô tả lỗi gặp phải..."
+                    placeholder={t('sfViewsExt.vault_reportNotePlaceholder')}
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary text-xs"
                   />
                 </div>
@@ -1307,14 +1325,14 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                     onClick={() => setReportingOrder(null)}
                     className="px-3 py-1.5 rounded-xl border border-border hover:bg-muted font-semibold"
                   >
-                    Hủy
+                    {t('sfViewsExt.common_cancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmittingReport}
                     className="px-4 py-1.5 rounded-xl bg-destructive text-white font-bold shadow-sm disabled:opacity-50"
                   >
-                    {isSubmittingReport ? 'Đang gửi...' : 'Gửi Báo Lỗi Cho Shop'}
+                    {isSubmittingReport ? t('sfViewsExt.common_sending') : t('sfViewsExt.vault_submitReportBtn')}
                   </button>
                 </div>
               </form>
@@ -1328,7 +1346,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
             <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4 animate-scale-in">
               <div className="flex items-center justify-between">
                 <h4 className="text-sm font-bold text-amber-400 flex items-center gap-1.5">
-                  <Star className="w-4 h-4 fill-amber-400 text-amber-400" /> Đánh Giá Gian Hàng
+                  <Star className="w-4 h-4 fill-amber-400 text-amber-400" /> {t('sfViewsExt.vault_rateModalTitle')}
                 </h4>
                 <button onClick={() => setRatingOrder(null)} className="p-1 rounded hover:bg-muted text-muted-foreground">
                   <X className="w-4 h-4" />
@@ -1336,14 +1354,14 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
               </div>
 
               <div className="text-xs bg-muted/60 p-3 rounded-xl space-y-1">
-                <div>Shop: <strong>{ratingOrder.seller_name}</strong></div>
-                <div>Gói: <strong>{ratingOrder.product_name}</strong></div>
-                <div className="font-mono text-muted-foreground text-[11px]">Đơn: {ratingOrder.order_code}</div>
+                <div>{t('sfViewsExt.vault_shopPrefixLabel')} <strong>{ratingOrder.seller_name}</strong></div>
+                <div>{t('sfViewsExt.vault_packageLabel')} <strong>{ratingOrder.product_name}</strong></div>
+                <div className="font-mono text-muted-foreground text-[11px]">{t('sfViewsExt.vault_orderPrefixLabel')} {ratingOrder.order_code}</div>
               </div>
 
               <form onSubmit={handleRateMarketplaceOrder} className="space-y-3.5 text-xs">
                 <div>
-                  <label className="block font-semibold mb-1.5">Mức độ hài lòng *</label>
+                  <label className="block font-semibold mb-1.5">{t('sfViewsExt.vault_satisfactionLabel')}</label>
                   <div className="flex items-center justify-center gap-2 p-3 bg-muted/30 rounded-xl border border-border/80">
                     {[1, 2, 3, 4, 5].map((starVal) => (
                       <button
@@ -1363,31 +1381,31 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                     ))}
                   </div>
                   <div className="text-center font-bold text-amber-400 text-xs mt-1">
-                    {ratingStars === 5 ? '5 sao — Rất hài lòng' :
-                     ratingStars === 4 ? '4 sao — Hài lòng' :
-                     ratingStars === 3 ? '3 sao — Bình thường' :
-                     ratingStars === 2 ? '2 sao — Chưa hài lòng' :
-                     '1 sao — Rất thất vọng'}
+                    {ratingStars === 5 ? t('sfViewsExt.vault_rate5') :
+                     ratingStars === 4 ? t('sfViewsExt.vault_rate4') :
+                     ratingStars === 3 ? t('sfViewsExt.vault_rate3') :
+                     ratingStars === 2 ? t('sfViewsExt.vault_rate2') :
+                     t('sfViewsExt.vault_rate1')}
                   </div>
                 </div>
 
                 <div>
-                  <label className="block font-semibold mb-1">Nhận xét chi tiết (Tùy chọn, tối đa 500 ký tự)</label>
+                  <label className="block font-semibold mb-1">{t('sfViewsExt.vault_commentLabel')}</label>
                   <textarea
                     rows={3}
                     maxLength={500}
                     value={ratingComment}
                     onChange={(e) => setRatingComment(e.target.value)}
-                    placeholder="Mã dùng tốt, giao nhanh, shop hỗ trợ nhiệt tình..."
+                    placeholder={t('sfViewsExt.vault_commentPlaceholder')}
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-amber-400 text-xs resize-none"
                   />
                   <div className="text-[10px] text-muted-foreground text-right mt-0.5">
-                    {ratingComment.length}/500 ký tự
+                    {t('sfViewsExt.vault_charCounter', { count: ratingComment.length })}
                   </div>
                 </div>
 
                 <div className="text-[10px] text-muted-foreground bg-muted/30 p-2 rounded-lg">
-                  ℹ️ Đánh giá sẽ được Ban Quản Trị duyệt trước khi hiển thị công khai trên trang gian hàng.
+                  {t('sfViewsExt.vault_ratingModerationNote')}
                 </div>
 
                 <div className="flex justify-end gap-2 pt-1">
@@ -1396,14 +1414,14 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                     onClick={() => setRatingOrder(null)}
                     className="px-3 py-1.5 rounded-xl border border-border hover:bg-muted font-semibold"
                   >
-                    Hủy
+                    {t('sfViewsExt.common_cancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmittingRating}
                     className="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-black font-bold shadow-sm disabled:opacity-50 transition-colors"
                   >
-                    {isSubmittingRating ? 'Đang gửi...' : 'Gửi Đánh Giá'}
+                    {isSubmittingRating ? t('sfViewsExt.common_sending') : t('sfViewsExt.vault_submitRateBtn')}
                   </button>
                 </div>
               </form>
@@ -1417,7 +1435,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
             <div className="bg-card border border-destructive/30 rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4 animate-scale-in">
               <div className="flex items-center justify-between">
                 <h4 className="text-sm font-bold text-destructive flex items-center gap-1.5">
-                  <ShieldAlert className="w-4 h-4" /> Khiếu Nại Đơn Hàng Sàn
+                  <ShieldAlert className="w-4 h-4" /> {t('sfViewsExt.vault_disputeModalTitle')}
                 </h4>
                 <button onClick={() => setDisputeOrder(null)} className="p-1 rounded hover:bg-muted text-muted-foreground">
                   <X className="w-4 h-4" />
@@ -1425,24 +1443,24 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
               </div>
 
               <div className="text-xs bg-muted/60 p-3 rounded-xl space-y-1">
-                <div>Shop: <strong>{disputeOrder.seller_name}</strong></div>
-                <div>Gói: <strong>{disputeOrder.product_name}</strong></div>
-                <div className="font-mono text-muted-foreground text-[11px]">Đơn: {disputeOrder.order_code}</div>
+                <div>{t('sfViewsExt.vault_shopPrefixLabel')} <strong>{disputeOrder.seller_name}</strong></div>
+                <div>{t('sfViewsExt.vault_packageLabel')} <strong>{disputeOrder.product_name}</strong></div>
+                <div className="font-mono text-muted-foreground text-[11px]">{t('sfViewsExt.vault_orderPrefixLabel')} {disputeOrder.order_code}</div>
               </div>
 
               <div className="text-[11px] bg-destructive/10 border border-destructive/20 text-destructive p-2.5 rounded-xl leading-relaxed">
-                ⚠️ Khiếu nại sẽ lập tức chuyển đơn sang trạng thái tranh chấp (DISPUTED) và tạm khóa giải ngân tiền cho shop. Người bán sẽ có cơ hội phản hồi hoặc cấp mã mới.
+                {t('sfViewsExt.vault_disputeWarning')}
               </div>
 
               <form onSubmit={handleDisputeMarketplaceOrder} className="space-y-3 text-xs">
                 <div>
-                  <label className="block font-semibold mb-1">Lý do khiếu nại *</label>
+                  <label className="block font-semibold mb-1">{t('sfViewsExt.vault_disputeReasonLabel')}</label>
                   <div className="grid grid-cols-2 gap-1.5">
                     {[
-                      { id: 'WRONG_CODE', label: 'Mã Sai Định Dạng' },
-                      { id: 'USED_CODE', label: 'Mã Đã Qua Sử Dụng' },
-                      { id: 'EXPIRED_CODE', label: 'Mã Đã Hết Hạn' },
-                      { id: 'NOT_AS_DESCRIBED', label: 'Không Đúng Mô Tả' },
+                      { id: 'WRONG_CODE', label: t('sfViewsExt.vault_disputeOptWrong') },
+                      { id: 'USED_CODE', label: t('sfViewsExt.vault_disputeOptUsed') },
+                      { id: 'EXPIRED_CODE', label: t('sfViewsExt.vault_disputeOptExpired') },
+                      { id: 'NOT_AS_DESCRIBED', label: t('sfViewsExt.vault_disputeOptMismatch') },
                     ].map((opt) => (
                       <button
                         type="button"
@@ -1461,18 +1479,18 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block font-semibold mb-1">Mô tả chi tiết lỗi gặp phải *</label>
+                  <label className="block font-semibold mb-1">{t('sfViewsExt.vault_disputeDetailLabel')}</label>
                   <textarea
                     rows={3}
                     maxLength={500}
                     required
                     value={disputeDetail}
                     onChange={(e) => setDisputeDetail(e.target.value)}
-                    placeholder="Mô tả cụ thể thông báo lỗi khi bạn nhập mã vào game/ứng dụng..."
+                    placeholder={t('sfViewsExt.vault_disputeDetailPlaceholder')}
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-destructive text-xs resize-none"
                   />
                   <div className="text-[10px] text-muted-foreground text-right mt-0.5">
-                    {disputeDetail.length}/500 ký tự
+                    {t('sfViewsExt.vault_charCounter', { count: disputeDetail.length })}
                   </div>
                 </div>
 
@@ -1482,14 +1500,14 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                     onClick={() => setDisputeOrder(null)}
                     className="px-3 py-1.5 rounded-xl border border-border hover:bg-muted font-semibold"
                   >
-                    Hủy
+                    {t('sfViewsExt.common_cancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmittingDispute}
                     className="px-4 py-1.5 rounded-xl bg-destructive hover:opacity-95 text-white font-bold shadow-sm disabled:opacity-50 transition-opacity"
                   >
-                    {isSubmittingDispute ? 'Đang gửi...' : 'Gửi Khiếu Nại Cho Sàn'}
+                    {isSubmittingDispute ? t('sfViewsExt.common_sending') : t('sfViewsExt.vault_submitDisputeBtn')}
                   </button>
                 </div>
               </form>

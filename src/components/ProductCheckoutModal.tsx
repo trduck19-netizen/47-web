@@ -52,7 +52,8 @@ import { getActiveSponsoredAttributions } from '../services/sponsoredService';
 import { marketingService } from '../services/marketingService';
 import { useLanguage } from '../context/LanguageContext';
 import { formatCore } from '../utils/textUtils';
-import { resolveSellerIndustryOption } from '../config/sellerIndustries';
+import { getLocalizedSellerIndustryLabel, resolveSellerIndustryOption } from '../config/sellerIndustries';
+import { getStorefrontLocaleTag } from '../i18n/storefrontMultilangText';
 import { GuideLinksBanner } from './GuideLinksBanner';
 import {
   shippingService,
@@ -220,10 +221,9 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   const matchedCheckoutIndustry =
     resolveSellerIndustryOption((product as any)?.industry_id || (liveProduct as any)?.industry_id) ||
     resolveSellerIndustryOption(rawCheckoutCat);
-  const displayCheckoutCategory =
-    matchedCheckoutIndustry && language !== 'vi'
-      ? matchedCheckoutIndustry.labelEn
-      : rawCheckoutCat;
+  const displayCheckoutCategory = matchedCheckoutIndustry
+    ? getLocalizedSellerIndustryLabel(matchedCheckoutIndustry.id, language, t)
+    : rawCheckoutCat;
   const getLocalizedCarrierEta = (code?: string, fallback?: string) => {
     if (code === 'GHTK') return t('shopeePhysical.carrierEtaGhtk');
     if (code === 'GHN') return t('shopeePhysical.carrierEtaGhn');
@@ -467,7 +467,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     // Ghi nhận snapshot DOM thật lúc lỗi phục vụ chẩn đoán (§3 mục 5)
     const imgEl = qrImgRef.current;
     setDomErrorSnapshot({
-      timestamp: new Date().toLocaleTimeString(),
+      timestamp: new Date().toLocaleTimeString(getStorefrontLocaleTag(language)),
       step: currentStep,
       tierName: tierShort,
       srcPreview: previewSrc,
@@ -3799,8 +3799,8 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                           </span>
                           <span className="text-[11px] text-muted-foreground">
                             {paymentMethod === 'crypto'
-                              ? t('sellerCrypto.fxEstimate', { foreign: estCryptoUsdText, rate: effectiveUsdRate.toLocaleString() })
-                              : t('sellerAlipay.fxEstimate', { foreign: estAlipayCnyText, rate: effectiveAlipayRate.toLocaleString() })}
+                              ? t('sellerCrypto.fxEstimate', { foreign: estCryptoUsdText, rate: effectiveUsdRate.toLocaleString(getStorefrontLocaleTag(language)) })
+                              : t('sellerAlipay.fxEstimate', { foreign: estAlipayCnyText, rate: effectiveAlipayRate.toLocaleString(getStorefrontLocaleTag(language)) })}
                           </span>
                         </div>
                       </div>
@@ -4073,7 +4073,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                         <div className="text-xs bg-background p-2.5 rounded-lg border border-border flex justify-between">
                           <span className="text-muted-foreground font-mono">{momoSession.orderRef}</span>
                           <strong className="font-mono text-fuchsia-600 dark:text-fuchsia-400">
-                            {momoSession.amount.toLocaleString()}đ
+                            {formatCurrency(momoSession.amount)}
                           </strong>
                         </div>
                         <a

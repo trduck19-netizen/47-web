@@ -2,6 +2,7 @@ import React from 'react';
 import { Clock, Flame, Sparkles, Zap } from 'lucide-react';
 import { useEventCountdown } from '../../hooks/useEventCountdown';
 import { ScheduledEventTheme } from '../../types/eventScheduler';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface EventCountdownBadgeProps {
   targetDate: string;
@@ -51,12 +52,14 @@ const themeStyles: Record<ScheduledEventTheme, {
 
 export const EventCountdownBadge: React.FC<EventCountdownBadgeProps> = ({
   targetDate,
-  label = 'Mở sau:',
+  label,
   theme = 'fire',
   variant = 'compact',
   onExpire,
   className = '',
 }) => {
+  const { t } = useLanguage();
+  const resolvedLabel = label ?? t('sfModulesExt.ecd_opensIn');
   const { days, hours, minutes, seconds, isExpired } = useEventCountdown(targetDate, onExpire);
   const styling = themeStyles[theme] || themeStyles.fire;
 
@@ -64,12 +67,13 @@ export const EventCountdownBadge: React.FC<EventCountdownBadgeProps> = ({
     return (
       <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 animate-pulse ${className}`}>
         <Zap className="w-3.5 h-3.5 text-emerald-400" />
-        <span>ĐANG DIỄN RA</span>
+        <span>{t('sfModulesExt.ecd_liveNow')}</span>
       </div>
     );
   }
 
   const pad = (n: number) => String(n).padStart(2, '0');
+  const dayUnitShort = t('sfModulesExt.ecd_unitDayShort');
 
   // Compact variant (suitable for product cards and small lists)
   if (variant === 'compact') {
@@ -78,9 +82,9 @@ export const EventCountdownBadge: React.FC<EventCountdownBadgeProps> = ({
         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border backdrop-blur-md ${styling.container} ${styling.glow} ${className}`}
       >
         <Clock className={`w-3.5 h-3.5 ${styling.iconColor}`} />
-        <span className="text-[11px] opacity-80">{label}</span>
+        <span className="text-[11px] opacity-80">{resolvedLabel}</span>
         <span className={`font-mono font-bold tracking-wider ${styling.textColor}`}>
-          {days > 0 ? `${days}d ` : ''}
+          {days > 0 ? `${days}${dayUnitShort} ` : ''}
           {pad(hours)}:{pad(minutes)}:{pad(seconds)}
         </span>
       </div>
@@ -94,9 +98,9 @@ export const EventCountdownBadge: React.FC<EventCountdownBadgeProps> = ({
         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${styling.container} ${className}`}
       >
         <Flame className={`w-3 h-3 ${styling.iconColor}`} />
-        <span>{label}</span>
+        <span>{resolvedLabel}</span>
         <span className="font-mono font-bold">
-          {days > 0 ? `${days}d ` : ''}
+          {days > 0 ? `${days}${dayUnitShort} ` : ''}
           {pad(hours)}:{pad(minutes)}:{pad(seconds)}
         </span>
       </div>
@@ -110,27 +114,27 @@ export const EventCountdownBadge: React.FC<EventCountdownBadgeProps> = ({
     >
       <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider">
         <Sparkles className={`w-4 h-4 ${styling.iconColor}`} />
-        <span>{label}</span>
+        <span>{resolvedLabel}</span>
       </div>
       <div className="flex items-center gap-1 font-mono text-xs font-bold">
         {days > 0 && (
           <>
             <div className={`px-1.5 py-0.5 rounded border ${styling.numberBg}`}>
-              {pad(days)}<span className="text-[9px] font-sans ml-0.5 opacity-70">N</span>
+              {pad(days)}<span className="text-[9px] font-sans ml-0.5 opacity-70">{t('sfModulesExt.ecd_unitD')}</span>
             </div>
             <span className="opacity-60">:</span>
           </>
         )}
         <div className={`px-1.5 py-0.5 rounded border ${styling.numberBg}`}>
-          {pad(hours)}<span className="text-[9px] font-sans ml-0.5 opacity-70">G</span>
+          {pad(hours)}<span className="text-[9px] font-sans ml-0.5 opacity-70">{t('sfModulesExt.ecd_unitH')}</span>
         </div>
         <span className="opacity-60">:</span>
         <div className={`px-1.5 py-0.5 rounded border ${styling.numberBg}`}>
-          {pad(minutes)}<span className="text-[9px] font-sans ml-0.5 opacity-70">P</span>
+          {pad(minutes)}<span className="text-[9px] font-sans ml-0.5 opacity-70">{t('sfModulesExt.ecd_unitM')}</span>
         </div>
         <span className="opacity-60">:</span>
         <div className={`px-1.5 py-0.5 rounded border ${styling.numberBg} animate-pulse`}>
-          {pad(seconds)}<span className="text-[9px] font-sans ml-0.5 opacity-70">S</span>
+          {pad(seconds)}<span className="text-[9px] font-sans ml-0.5 opacity-70">{t('sfModulesExt.ecd_unitS')}</span>
         </div>
       </div>
     </div>

@@ -51,6 +51,7 @@ import {
   getSellerPortalHref,
   getStorefrontLangPrefix,
   getStorefrontLocaleTag,
+  normalizeStorefrontLang,
   pickBilingualRecordField,
   pickCmsLocaleOverride,
   st,
@@ -228,7 +229,7 @@ export const THEME_ACCENTS: Record<string, {
   border: string;
 }> = {
   orange: {
-    name: 'Cam Shopee',
+    name: 'Shopee Orange',
     headerGradient: 'from-[#ee4d2d] via-[#f53d2d] to-[#ff7337]',
     subNavBg: 'bg-[#d73211]',
     badgeBg: 'text-[#ee4d2d]',
@@ -238,7 +239,7 @@ export const THEME_ACCENTS: Record<string, {
     border: 'border-orange-200',
   },
   blue: {
-    name: 'Xanh Công Nghệ',
+    name: 'Tech Blue',
     headerGradient: 'from-blue-600 to-indigo-600',
     subNavBg: 'bg-blue-800',
     badgeBg: 'text-blue-600',
@@ -248,7 +249,7 @@ export const THEME_ACCENTS: Record<string, {
     border: 'border-blue-200',
   },
   red: {
-    name: 'Đỏ Năng Động',
+    name: 'Vibrant Red',
     headerGradient: 'from-red-600 to-rose-600',
     subNavBg: 'bg-rose-800',
     badgeBg: 'text-rose-600',
@@ -258,7 +259,7 @@ export const THEME_ACCENTS: Record<string, {
     border: 'border-rose-200',
   },
   green: {
-    name: 'Xanh Lá Tươi Mát',
+    name: 'Fresh Green',
     headerGradient: 'from-emerald-600 to-teal-600',
     subNavBg: 'bg-emerald-800',
     badgeBg: 'text-emerald-600',
@@ -268,7 +269,7 @@ export const THEME_ACCENTS: Record<string, {
     border: 'border-emerald-200',
   },
   purple: {
-    name: 'Tím Sang Trọng',
+    name: 'Royal Purple',
     headerGradient: 'from-purple-600 to-indigo-700',
     subNavBg: 'bg-purple-900',
     badgeBg: 'text-purple-600',
@@ -325,6 +326,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   const { t, language } = useLanguage();
   const localeTag = getStorefrontLocaleTag(language);
   const langPrefix = getStorefrontLangPrefix(language);
+  const activeStorefrontLang = normalizeStorefrontLang(language);
 
   // SubView state synced 2-way with App.tsx URL router
   const [subView, setSubViewState] = useState<MallSubView>(controlledSubView || 'home');
@@ -607,11 +609,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       shortName: activeBrand.shortName,
       badge: activeBrand.brandBadge,
       slogan:
-        language === 'vi'
-          ? activeBrand.taglineVi
-          : language === 'en'
-            ? activeBrand.taglineEn
-            : t('mall.slogan'),
+        pickCmsLocaleOverride(language, activeBrand.taglineVi, activeBrand.taglineEn) ||
+        t('mall.slogan'),
       hotline: activeBrand.supportHotline,
       currencyMode: activeBrand.currencyMode,
       coreUnitName: activeBrand.coreUnitName,
@@ -1266,16 +1265,16 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   };
 
   const homeNewsArticles = useMemo(() => {
-    const eligible =
-      language === 'vi'
-        ? publishedNewsArticles
-        : publishedNewsArticles.filter((art) => {
-            const hasEn = Boolean(String((art as any)?.title_en || '').trim());
-            const artLang = String((art as any)?.language || '').trim().toLowerCase();
-            return hasEn || (artLang.length > 0 && artLang === language);
-          });
+    if (activeStorefrontLang === 'vi') {
+      return publishedNewsArticles.slice(0, 3);
+    }
+    const eligible = publishedNewsArticles.filter((art) => {
+      const hasEn = Boolean(String((art as any)?.title_en || '').trim());
+      const artLang = String((art as any)?.language || '').trim().toLowerCase();
+      return hasEn || (artLang.length > 0 && artLang === activeStorefrontLang);
+    });
     return eligible.slice(0, 3);
-  }, [publishedNewsArticles, language]);
+  }, [publishedNewsArticles, activeStorefrontLang]);
 
   // Helper điều hướng liên kết an toàn cho mọi mục trang chủ (Nhóm 3)
   const handleNavigation = (linkUrl?: string, linkTarget: '_self' | '_blank' = '_self', linkType: string = 'internal') => {
@@ -1356,7 +1355,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     const shortcutId = sub.id;
     const customTitle = pickCmsLocaleOverride(language, sub.title_vi, sub.title_en);
     const customBadge = pickCmsLocaleOverride(language, sub.badge_vi, sub.badge_en);
-    const viInternalName = language === 'vi' ? sub.internal_name : undefined;
+    const viInternalName = pickCmsLocaleOverride(language, sub.internal_name, undefined);
 
     // Nếu có link_url được cấu hình, ưu tiên xử lý link_url
     const handleShortcutClick = (defaultAction?: () => void) => {
@@ -1625,7 +1624,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     const navId = sub.id;
     const customTitle = pickCmsLocaleOverride(language, sub.title_vi, sub.title_en);
     const customBadge = pickCmsLocaleOverride(language, sub.badge_vi, sub.badge_en);
-    const viInternalName = language === 'vi' ? sub.internal_name : undefined;
+    const viInternalName = pickCmsLocaleOverride(language, sub.internal_name, undefined);
 
     const handleNavClick = (defaultAction?: () => void) => {
       if (sub.link_url) {
@@ -3103,7 +3102,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         );
       }
       case 'news_section': {
-        if (language !== 'vi' && homeNewsArticles.length === 0) {
+        if (activeStorefrontLang !== 'vi' && homeNewsArticles.length === 0) {
           return null;
         }
         const newsSec = orderedSections.find((s) => s.id === 'news_section');
@@ -3786,22 +3785,22 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   let searchTarget = kw;
                   if (kwLower.includes('polo')) {
                     displayLabel = t('mall.search.suggestionPolo');
-                    searchTarget = language !== 'vi' ? 'polo' : kw;
+                    searchTarget = pickCmsLocaleOverride(language, kw, 'polo') || 'polo';
                   } else if (kwLower.includes('serum') || kwLower.includes('b5')) {
                     displayLabel = t('mall.search.suggestionSerum');
-                    searchTarget = language !== 'vi' ? 'B5' : kw;
+                    searchTarget = pickCmsLocaleOverride(language, kw, 'B5') || 'B5';
                   } else if (kwLower.includes('sạc') || kwLower.includes('gan')) {
                     displayLabel = t('mall.search.suggestionCharger');
-                    searchTarget = language !== 'vi' ? 'GaN' : kw;
+                    searchTarget = pickCmsLocaleOverride(language, kw, 'GaN') || 'GaN';
                   } else if (kwLower.includes('canva')) {
                     displayLabel = t('mall.search.suggestionCanvaPro');
-                    searchTarget = language !== 'vi' ? 'Canva' : kw;
+                    searchTarget = pickCmsLocaleOverride(language, kw, 'Canva') || 'Canva';
                   } else if (kwLower.includes('garena') || kwLower.includes('thẻ nạp')) {
                     displayLabel = t('mall.search.suggestionGarena');
-                    searchTarget = language !== 'vi' ? 'Garena' : kw;
+                    searchTarget = pickCmsLocaleOverride(language, kw, 'Garena') || 'Garena';
                   } else if (kwLower.includes('hoodie')) {
                     displayLabel = t('mall.search.suggestionHoodie');
-                    searchTarget = language !== 'vi' ? 'hoodie' : kw;
+                    searchTarget = pickCmsLocaleOverride(language, kw, 'hoodie') || 'hoodie';
                   }
                   pushChip(displayLabel, searchTarget);
                 }
@@ -4667,7 +4666,11 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                         ? 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-[#ee4d2d] hover:text-white'
                         : 'bg-slate-100 dark:bg-slate-900/60 text-slate-400 dark:text-slate-600 hover:bg-slate-200'
                     }`}
-                    title={count > 0 ? `${count} game bắt đầu bằng ${letter}` : `Chưa có game bắt đầu bằng ${letter}`}
+                    title={
+                      count > 0
+                        ? t('sfCoreExt.azLetterCountTitle', { count, letter })
+                        : t('sfCoreExt.azLetterEmptyTitle', { letter })
+                    }
                   >
                     {letter}
                   </a>
@@ -4685,7 +4688,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       <span className="w-8 h-8 rounded-lg bg-[#ee4d2d] text-white font-extrabold flex items-center justify-center text-sm shadow">
                         {letter}
                       </span>
-                      <span className="text-xs text-slate-500 font-semibold">({gamesInLetter.length} game)</span>
+                      <span className="text-xs text-slate-500 font-semibold">
+                        ({t('sfCoreExt.azLetterGroupCount', { count: gamesInLetter.length })})
+                      </span>
                     </div>
                     {gamesInLetter.length > 0 ? (
                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
@@ -4723,7 +4728,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                                 {getGameDisplayName(g)}
                               </div>
                               <div className="text-[10px] text-slate-400 truncate">
-                                {(g.active_codes_count !== undefined ? g.active_codes_count : (g.codes_count || 0))} mã
+                                {t('sfCoreExt.azCodesCount', {
+                                  count: g.active_codes_count !== undefined ? g.active_codes_count : (g.codes_count || 0),
+                                })}
                               </div>
                             </div>
                           </button>
@@ -4732,7 +4739,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       </div>
                     ) : (
                       <div className="text-xs text-slate-400 dark:text-slate-500 italic py-2 px-3 bg-slate-50 dark:bg-slate-900/40 rounded-lg border border-dashed border-slate-200 dark:border-slate-800">
-                        Hiện chưa có tựa game nào bắt đầu bằng ký tự "{letter}".
+                        {t('sfCoreExt.azLetterNoGames', { letter })}
                       </div>
                     )}
                   </div>

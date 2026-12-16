@@ -1,5 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
+import { normalizeStorefrontLang } from '../i18n/storefrontMultilangText';
+
+const TURNSTILE_LOCALE_MAP: Record<string, string> = {
+  en: 'en',
+  vi: 'vi',
+  zh: 'zh-cn',
+  th: 'th',
+  ru: 'ru',
+  lo: 'auto',
+};
 
 interface TurnstileWidgetProps {
   onTokenChange: (token: string) => void;
@@ -19,8 +29,10 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
   className = '',
 }) => {
   const { t, language } = useLanguage();
-  const isEn = language === 'en';
+  const turnstileLang = TURNSTILE_LOCALE_MAP[normalizeStorefrontLang(language)] || 'auto';
   const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
+  const loadFailedMsgRef = useRef('');
+  loadFailedMsgRef.current = t('sfCoreExt.turnstileLoadFailed');
 
   const [serverEnabled, setServerEnabled] = useState<boolean | null>(null);
   const [sdkReady, setSdkReady] = useState(false);
@@ -82,11 +94,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
       script.defer = true;
       script.onload = () => setSdkReady(true);
       script.onerror = () => {
-        onErrorRef.current?.(
-          isEn
-            ? 'Failed to load security verification widget.'
-            : 'Không thể tải widget bảo mật chống bot. Vui lòng thử lại.'
-        );
+        onErrorRef.current?.(loadFailedMsgRef.current);
       };
       document.head.appendChild(script);
     } else {
@@ -98,7 +106,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
       }, 200);
       return () => clearInterval(interval);
     }
-  }, [serverEnabled, siteKey, isEn]);
+  }, [serverEnabled, siteKey]);
 
   // Render widget explicitly
   useEffect(() => {
@@ -121,7 +129,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
         const id = (window as any).turnstile.render(el, {
           sitekey: siteKey,
           theme,
-          language: isEn ? 'en' : 'vi',
+          language: turnstileLang,
           callback: (token: string) => {
             onTokenChangeRef.current(token);
           },
@@ -147,7 +155,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
         widgetIdRef.current = null;
       }
     };
-  }, [serverEnabled, sdkReady, siteKey, theme, isEn]);
+  }, [serverEnabled, sdkReady, siteKey, theme, turnstileLang]);
 
   // Reset widget when parent triggers reset
   useEffect(() => {
