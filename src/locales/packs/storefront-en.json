@@ -1267,6 +1267,7 @@
     "connectionError": "Failed to connect to Universal QR gateway."
   },
   "digitalCategories": {
+    "sectionSubtitle10": "(10 Official Digital Categories)",
     "all": "All Digital Goods",
     "software_keys": "Software & License Keys",
     "software_keys_short": "Software & Keys",

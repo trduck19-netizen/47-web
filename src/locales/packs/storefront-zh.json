@@ -1267,6 +1267,7 @@
     "connectionError": "无法连接通用二维码渠道。"
   },
   "digitalCategories": {
+    "sectionSubtitle10": "（10个官方数字类目）",
     "all": "全部数字商品",
     "software_keys": "软件与正版密钥",
     "software_keys_short": "软件与密钥",

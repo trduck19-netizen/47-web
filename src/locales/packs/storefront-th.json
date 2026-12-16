@@ -1267,6 +1267,7 @@
     "connectionError": "ไม่สามารถเชื่อมต่อช่องทาง Universal QR ได้"
   },
   "digitalCategories": {
+    "sectionSubtitle10": "(10 หมวดหมู่ดิจิทัลหลัก)",
     "all": "สินค้าดิจิทัลทั้งหมด",
     "software_keys": "ซอฟต์แวร์และคีย์ลิขสิทธิ์",
     "software_keys_short": "ซอฟต์แวร์และคีย์",

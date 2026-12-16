@@ -1267,6 +1267,7 @@
     "connectionError": "Не удалось подключиться к шлюзу Universal QR."
   },
   "digitalCategories": {
+    "sectionSubtitle10": "(10 официальных цифровых категорий)",
     "all": "Все цифровые товары",
     "software_keys": "ПО и лицензионные ключи",
     "software_keys_short": "ПО и ключи",

@@ -2360,7 +2360,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       {t('mall.categories.sectionTitle')}
                     </h3>
                     <span className="hidden md:inline text-xs text-slate-500 font-medium truncate">
-                      {t('mall.categories.sectionSubtitle')}
+                      {tWithFallback(t, 'digitalCategories.sectionSubtitle10', t('mall.categories.sectionSubtitle'))}
                     </span>
                   </div>
 
@@ -2464,7 +2464,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 {paymentCountryFilterChips.shouldShow && (
                   <div
                     data-testid="payment-country-filter-bar"
-                    className="flex items-center gap-1.5 overflow-x-auto scrollbar-none px-3 py-2 border-t border-slate-100 dark:border-slate-800 text-xs"
+                    className="flex flex-wrap items-center gap-1.5 px-3 py-2 border-t border-slate-100 dark:border-slate-800 text-xs"
                   >
                     <span className="flex-none text-[11px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap mr-0.5">
                       {tWithFallback(t, 'paymentCountry.filterLabel', 'Payment country')}:
@@ -2984,7 +2984,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               {paymentCountryFilterChips.shouldShow && !isSectionEnabled('categories_grid') && (
                 <div
                   data-testid="payment-country-filter-bar"
-                  className={`flex items-center gap-1.5 overflow-x-auto scrollbar-none px-2.5 py-2 rounded-lg border text-xs ${
+                  className={`flex flex-wrap items-center gap-1.5 px-2.5 py-2 rounded-lg border text-xs ${
                     isShopeeDark
                       ? 'bg-slate-900/90 border-slate-800'
                       : 'bg-white border-slate-200'

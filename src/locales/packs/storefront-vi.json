@@ -1267,6 +1267,7 @@
     "connectionError": "Không thể kết nối cổng Universal QR."
   },
   "digitalCategories": {
+    "sectionSubtitle10": "(10 Danh Mục Số Chính Hãng)",
     "all": "Tất cả sản phẩm số",
     "software_keys": "Phần mềm & Key bản quyền",
     "software_keys_short": "Phần mềm & Key",
