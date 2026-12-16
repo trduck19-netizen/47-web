@@ -23,6 +23,7 @@ import * as sellerAlipayIndexApi from '../api/seller/alipay/index';
 import * as sellerAlipayTestConnApi from '../api/seller/alipay/test-connection';
 import * as sellerAlipayTxApi from '../api/seller/alipay/transactions';
 import * as adminSellerAlipayApi from '../api/admin/seller-alipay/index';
+import * as adminFxRatesApi from '../api/admin/fx-rates';
 import * as sellerTelegramBotIndexApi from '../api/seller/telegram-bot/index';
 import * as sellerTelegramBotActionsApi from '../api/seller/telegram-bot/actions';
 import * as adminSellerTelegramBotsApi from '../api/admin/seller-telegram-bots/index';
@@ -84,6 +85,14 @@ export async function handleSellerGatewaysRoutes(routeCtx: WorkerRouteContext): 
   // Dual-Mode Serverless Discord Sales Bot routes (+0 lines added to functions/_worker.ts)
   const discordRes = await handleDiscordBotRoutes(routeCtx);
   if (discordRes) return discordRes;
+
+  // Chặng 8.1: Admin 21-Currency FX Rates API (+0 lines added to functions/_worker.ts)
+  if (pathname === '/api/admin/fx-rates') {
+    if (method === 'OPTIONS') return await adminFxRatesApi.onRequestOptions(ctxAny);
+    if (method === 'GET') return await adminFxRatesApi.onRequestGet(ctxAny);
+    if (method === 'PUT') return await adminFxRatesApi.onRequestPut(ctxAny);
+    return methodNotAllowedText();
+  }
 
   // Per-Seller Direct Gateway Webhooks (SePay, MoMo, Crypto, Alipay) & Seller Telegram Webhooks/Auth
   const matchSellerSepayWebhook = pathname.match(/^\/api\/webhooks\/sepay\/seller\/([^/]+)$/);

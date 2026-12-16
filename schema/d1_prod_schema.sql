@@ -1285,6 +1285,73 @@ CREATE TABLE seller_api_key_devices (
   last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
   is_blocked INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE seller_qr_gateways (
+  id TEXT PRIMARY KEY,
+  seller_id TEXT NOT NULL,
+  shop_id TEXT,
+  provider_code TEXT NOT NULL,
+  preset_code TEXT NOT NULL DEFAULT '',
+  engine_type TEXT NOT NULL CHECK (engine_type IN ('LOCAL_EMVCO', 'API_DYNAMIC_QR', 'BALANCE_WEBHOOK', 'SLIP_OCR')),
+  display_label TEXT NOT NULL,
+  settlement_currency TEXT NOT NULL,
+  match_mode TEXT NOT NULL DEFAULT 'MEMO_AND_AMOUNT' CHECK (match_mode IN ('MEMO_AND_AMOUNT', 'EXACT_AMOUNT_ONLY', 'API_ORDER_ID', 'SLIP_OCR_VERIFY', 'MANUAL_CONFIRM')),
+  public_account_json TEXT NOT NULL DEFAULT '{}',
+  credentials_encrypted TEXT,
+  webhook_secret_hash TEXT,
+  is_enabled INTEGER NOT NULL DEFAULT 1 CHECK (is_enabled IN (0, 1)),
+  admin_locked INTEGER NOT NULL DEFAULT 0 CHECK (admin_locked IN (0, 1)),
+  admin_lock_reason TEXT,
+  priority_order INTEGER NOT NULL DEFAULT 100,
+  last_verified_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CHECK ((provider_code = 'CUSTOM_WEBHOOK' AND length(preset_code) > 0) OR (provider_code <> 'CUSTOM_WEBHOOK' AND preset_code = '')),
+  UNIQUE(seller_id, provider_code, preset_code)
+);
+CREATE TABLE seller_qr_payment_intents (
+  id TEXT PRIMARY KEY,
+  parent_order_id TEXT NOT NULL,
+  seller_id TEXT NOT NULL,
+  order_ids_json TEXT NOT NULL,
+  gateway_id TEXT NOT NULL,
+  provider_code TEXT NOT NULL,
+  preset_code TEXT NOT NULL DEFAULT '',
+  engine_type TEXT NOT NULL,
+  match_mode TEXT NOT NULL,
+  amount_core INTEGER NOT NULL CHECK (amount_core > 0),
+  settlement_currency TEXT NOT NULL,
+  currency_exponent INTEGER NOT NULL CHECK (currency_exponent IN (0, 2)),
+  fx_vnd_per_unit_snapshot REAL NOT NULL CHECK (fx_vnd_per_unit_snapshot > 0),
+  fx_spread_pct_snapshot REAL NOT NULL DEFAULT 0,
+  base_minor_amount INTEGER NOT NULL CHECK (base_minor_amount > 0),
+  unique_suffix_minor INTEGER NOT NULL DEFAULT 0 CHECK (unique_suffix_minor >= 0),
+  payable_minor_amount INTEGER NOT NULL CHECK (payable_minor_amount > 0),
+  paid_minor_amount INTEGER NOT NULL DEFAULT 0,
+  payment_memo_code TEXT NOT NULL UNIQUE,
+  external_intent_id TEXT,
+  qr_payload TEXT,
+  qr_image_url TEXT,
+  checkout_url TEXT,
+  buyer_proof_ref TEXT,
+  status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'PAID', 'UNDERPAID', 'EXPIRED', 'LATE_PAID_REVIEW', 'CANCELLED', 'MANUAL_REVIEW')),
+  expires_at TEXT NOT NULL,
+  paid_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE TABLE seller_qr_webhook_events (
+  id TEXT PRIMARY KEY,
+  provider_code TEXT NOT NULL,
+  external_tx_id TEXT NOT NULL,
+  seller_id TEXT NOT NULL,
+  intent_id TEXT,
+  received_minor_amount INTEGER NOT NULL,
+  currency TEXT NOT NULL,
+  process_result TEXT NOT NULL,
+  payload_digest_sha256 TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  UNIQUE(provider_code, external_tx_id)
+);
 CREATE TABLE seller_app_authorizations (
             id TEXT PRIMARY KEY,
             seller_id TEXT NOT NULL,
@@ -3143,6 +3210,13 @@ CREATE INDEX idx_tsl_entity_time ON trust_score_logs(entity_type, entity_id, cre
 CREATE INDEX idx_tsl_pair_cap ON trust_score_logs(entity_type, entity_id, counterparty_id, reason_code, created_at DESC);
 CREATE INDEX idx_sak_dev_key ON seller_api_key_devices(key_id);
 CREATE INDEX idx_sak_dev_key_ip_dev ON seller_api_key_devices(key_id, ip_address, device_id);
+CREATE INDEX idx_seller_qr_gateways_active ON seller_qr_gateways(seller_id, is_enabled, admin_locked, priority_order);
+CREATE INDEX idx_qr_intents_parent_payee ON seller_qr_payment_intents(parent_order_id, seller_id, status);
+CREATE INDEX idx_qr_intents_memo_lookup ON seller_qr_payment_intents(seller_id, payment_memo_code, status);
+CREATE INDEX idx_qr_intents_external_id ON seller_qr_payment_intents(seller_id, provider_code, external_intent_id);
+CREATE INDEX idx_qr_intents_expiry ON seller_qr_payment_intents(status, expires_at);
+CREATE UNIQUE INDEX idx_qr_intents_pending_exact_amt ON seller_qr_payment_intents(seller_id, settlement_currency, payable_minor_amount) WHERE status = 'PENDING' AND match_mode = 'EXACT_AMOUNT_ONLY';
+CREATE INDEX idx_qr_webhook_events_seller ON seller_qr_webhook_events(seller_id, created_at);
 CREATE INDEX idx_uai_dev_ip_dev ON user_ai_api_devices(key_id, ip_address, device_id);
 CREATE INDEX idx_uai_dev_key ON user_ai_api_devices(key_id);
 CREATE INDEX idx_uak_active ON user_ai_api_keys(is_active);
