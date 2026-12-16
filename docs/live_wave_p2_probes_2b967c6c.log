@@ -1,0 +1,14 @@
+{
+  "sha": "2b967c6c",
+  "ts": "2026-12-16T17:26:08.643Z",
+  "shopHealth200": true,
+  "shopBuildId": "2b967c6c",
+  "adminHealth200": true,
+  "adminBuildId": "2b967c6c",
+  "corsHasMcpProtocol": true,
+  "corsHasXSellerId": true,
+  "subscribeGetUnauth401": true,
+  "missions200NoGuidelinesLeak": true,
+  "x402RenewUnauth401": true,
+  "pineStoreActive": true
+}

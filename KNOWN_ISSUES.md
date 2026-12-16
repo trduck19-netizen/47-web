@@ -2,7 +2,7 @@
 
 > **CẢNH BÁO BẮT BUỘC DÀNH CHO AI AGENT & DEVELOPER**:
 > 1. **ĐỌC MỤC 1 TRƯỚC TIÊN**: Mục 1 cô đọng toàn bộ quy chuẩn bất biến theo 4 mảng kỹ thuật rút ra từ hơn 390 đợt sửa lỗi thực chiến.
-> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-421` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-422` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -37,7 +37,12 @@
 
 ---
 
-## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-441 → ISSUE-422)
+## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-442 → ISSUE-423)
+
+### ISSUE-442: Đợt P2 Cứng Hóa Bảo Mật & Tiền Kích Hoạt (`2b967c6c`, Mục 616) — `EXTERNAL_SUPPLIER_SAFE_SELECT` Ẩn `encrypted_api_key` Ở Nhánh PA1 `test`, Global CORS `OPTIONS` `_worker.ts` Chặn Header MCP/Seller, Và Chuẩn Hóa Tên Mạng X402 (`BASE_USDC`/`ARB_USDC`/`BSC_USDT`) Kèm `eth_chainId` + `eth_blockNumber` (16/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *PA1 `action === 'test'` & Global CORS `_worker.ts:678` (`admin/suppliers/[id].ts`, `_worker.ts`)*: `EXTERNAL_SUPPLIER_SAFE_SELECT` cố ý loại cột `encrypted_api_key` khỏi câu `SELECT` dùng chung cho phản hồi Admin JSON; khi kiểm tra kết nối NCC (`action === 'test'`), BẮT BUỘC truy vấn nội bộ riêng `SELECT encrypted_api_key FROM external_suppliers WHERE id = ?` chỉ để giải mã gắn header qua `buildSupplierAuthHeaders()` (không bao giờ trả trường này ra JSON). Mọi header tùy chỉnh mới phục vụ MCP/Portal (`MCP-Protocol-Version`, `X-Seller-Id`) PHẢI khai báo trong `Access-Control-Allow-Headers` của nhánh `OPTIONS` toàn cục tại `functions/_worker.ts:678`, vì nhánh này chặn sớm trước khi chạm sub-router MCP.
+  2. *Enum mạng X402 & `authenticatorData` WebAuthn (`ch5_ch7_routes.ts`, `webauthn_service.ts`, `passkey_routes.ts`)*: `verifyX402OnchainPayment()` chỉ chấp nhận enum mạng `'BASE_USDC' | 'ARB_USDC' | 'BSC_USDT'` (KHÔNG dùng `'BASE'`) và luôn đối chiếu `eth_chainId` + `eth_blockNumber` + `eth_getBlockByNumber`; còn nhánh đăng ký Passkey (`verifyPasskeyRegistration`) bắt buộc kiểm tra `authenticatorData` (RP ID SHA-256 hash + cờ `UP` + `AT`) nên mọi test fixture WebAuthn phải truyền `authenticatorData` hợp lệ thay vì bỏ trống.
 
 ### ISSUE-441: Đợt P1 Tiền Kích Hoạt 15/18 Hạng Mục (`6d818d97`, Mục 615) — Miễn Trừ `GET` VMQ Trước Chặn `POST`, Trả Đúng `downgradedCount` + An Toàn Schema Fixture Cũ Ở `billing-sweep`, Giữ Tên Biến `IS_GOOGLE_OAUTH_ENABLED` (Suite `#71`) & Deploy Windows Từ Worktree Không Dấu Cách Kèm `robocopy dist` (16/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
@@ -135,12 +140,6 @@
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
   1. *Đồng bộ hợp đồng cột `0089`, tab UI `17` & nền kiểm thử `createProdSchemaD1Harness()`*: Bảng `sellers` dùng tên cột `max_images_per_product_override` (KHÔNG phải `max_images_override`); cảnh báo vòng đời `3d`/`24h`/`downgrade_30d`/`expired` chống trùng qua `seller_billing_alert_logs` + `security_logs` (không có bảng `notifications` trong D1 thật); `sanitizeProductImagesList` trả `'MAX_IMAGES_EXCEEDED'` khi trần `< 10` và `'MAX_10_IMAGES_EXCEEDED'` khi `>= 10`; `sellerIndustries.ts` chỉ mặc định `'digital'` cho `'digital_service'` và rơi về `'fashion'` (`physical`) với slug lạ; mọi unit test dùng `waitUntil` trên handler sản phẩm phải track & `Promise.allSettled(pending)` trước `sqlite.close()` để không làm rò `[ai_logs]` sau khi đóng DB.
   2. *Cô lập `DORMANT` khỏi storefront & bất biến 4 shop `ACTIVE`*: Mọi truy vấn công khai (`/api/products`, `/api/stores/:slug`) phải giữ điều kiện `status IN ('ACTIVE','APPROVED','TRIAL')` để shop `DORMANT` cấp sẵn khi đăng ký không lộ ra chợ; `POST /api/seller` phải nâng cấp tại chỗ chính dòng `DORMANT` (`201`), kích hoạt đồng hồ 7 ngày idempotent ở sản phẩm đầu tiên hoặc cấu hình nhận tiền đầu tiên (`bank`, `sepay`, `momo`), bảo toàn item/ảnh cũ khi hạn mức giảm hoặc tụt `<= 30` ngày, không động tới 4 shop `ACTIVE` hiện hữu (`sel_1796908804351_w5l85` giữ `expires_at = NULL`), cập nhật đồng bộ `ALL_SELLER_TABS = 17` (`test_seller_portal_standalone.ts`) và `91` file UI `check:i18n`.
-
-### ISSUE-422: Wave 4 P1/P2 P2P, Săn Deal, Quà Tặng, Nhiệm Vụ, Đánh Giá, Nhắn Tin, Đối Soát/Tranh Chấp, Combo/Watch & Telegram (`8205ca1` + `2b1d126`, Mục 590) — `effectiveSellerCommissionCore`, Cold-Room Skip `BL-33` & `serializeBatchDb` (Bộ Test `#75`) (12/12/2026)
-- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
-  1. *Tịch thu hoa hồng Deal Hunter & Allowlist `PLATFORM_POOL` (`deal_hunter_service.ts`, `seller/deal-hunter/offers.ts`)*: Trong `PLATFORM_POOL`, mọi URL trỏ ra ngoài `ALLOWED_PLATFORM_POOL_PRODUCT_HOSTS` (`shopee.vn`, `tiktok.com`, `shop.tiktok.com`) đều bị từ chối ở cả `buildOutboundAffiliateLink()` & `offers.ts`. Khi tịch thu `seller_commission_core` do tự mua/`fraud_banned`/mất `ACTIVE`, PHẢI bind biến sau điều chỉnh `effectiveSellerCommissionCore` vào guard hậu kiểm trong `settleDealHunterConversionAtomic` (không bind lại giá trị gốc).
-  2. *Phòng lạnh 0 tin nhắn `BL-33` & đồng bộ `e2e_wrangler_trust_visual.mjs` (`messaging_service.ts`)*: `blockConversation` chỉ trừ `-3` Trust Score khi phòng có `>= 1` tin nhắn `BUYER` (`!= 'SYSTEM'`), dẫn tới bài E2E Worker mới `dist/_worker.js` cần kiểm `cold_room_block_skips_penalty_70` rồi mới để buyer gửi 1 tin trước khi test trừ `70 -> 67`. Luôn rebuild `dist/` trước khi chạy test Wrangler E2E cục bộ.
-  3. *Tuần tự hóa `db.batch()` cho kiểm thử `Promise.all` trên `node:sqlite` (`d1-schema-test-helper.mjs`, `test_business_logic_wave4_modules.ts`)*: `sqlite.exec('BEGIN')` trong `d1-schema-test-helper.mjs` không có mutex sẽ lỗi `cannot start a transaction within a transaction` khi chạy `Promise.all` (T3 giveaways & T4 missions); dùng helper `serializeBatchDb()` xếp hàng từng `batch()` tuần tự tương đồng hành vi Cloudflare D1 thật, kết hợp kiểm tra nguyên tử cooldown/quota/clawback tương đối/code `REVOKED`, rating `1..5` & SQL `AVG`/`COUNT`, `resolveAdminDispute('RELEASE')`, slot voucher thấp nhất, và liên kết/hủy Telegram nguyên tử.
 
 ---
 

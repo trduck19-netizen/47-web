@@ -3,7 +3,7 @@
 > node scripts/check-hardcoded-i18n.cjs
 
 🛡️  [I18N GUARD SCANNER] Khởi chạy máy kiểm tự động đa ngôn ngữ toàn sàn (IN_SCOPE + src/**/*.{tsx,jsx} ratchet)...
-   Timestamp: 2026-12-16T16:51:05.759Z
+   Timestamp: 2026-12-16T17:18:50.981Z
    [LOCALE_KEY_PARITY] vi=6729 en=6729 matched=6729/6729 missingInEn=0 missingInVi=0
    [PHẠM VI ĐA NGÔN NGỮ CHUẨN] IN_SCOPE_UI_FILES: 188/188 tệp (vi phạm=0)
    [RATCHET TOÀN SÀN src/**/*.{tsx,jsx}] Đã quét 210 tệp | Tệp còn nợ: 0 | Tổng vi phạm: 0 / Trần baseline: 0 | Hồi quy: 0
@@ -11,5 +11,5 @@
 
 
 ---
-VERIFIED_SHA=6d818d97 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-16T16:51:05.317Z FINISHED_AT=2026-12-16T16:51:06.280Z
+VERIFIED_SHA=2b967c6c DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-16T17:18:50.589Z FINISHED_AT=2026-12-16T17:18:51.471Z
 I18N_EXIT=0

@@ -173,11 +173,11 @@
       }
     },
     "admin-core": {
-      "referenceLeafCount": 1682,
+      "referenceLeafCount": 1683,
       "results": {
         "vi": {
           "ok": true,
-          "leafCount": 1682,
+          "leafCount": 1683,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -185,7 +185,7 @@
         },
         "en": {
           "ok": true,
-          "leafCount": 1682,
+          "leafCount": 1683,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -193,7 +193,7 @@
         },
         "zh": {
           "ok": true,
-          "leafCount": 1682,
+          "leafCount": 1683,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -201,7 +201,7 @@
         },
         "lo": {
           "ok": true,
-          "leafCount": 1682,
+          "leafCount": 1683,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -209,7 +209,7 @@
         },
         "th": {
           "ok": true,
-          "leafCount": 1682,
+          "leafCount": 1683,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -217,7 +217,7 @@
         },
         "ru": {
           "ok": true,
-          "leafCount": 1682,
+          "leafCount": 1683,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -388,5 +388,5 @@
 }
 
 ---
-VERIFIED_SHA=6d818d97 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-16T16:51:06.281Z FINISHED_AT=2026-12-16T16:51:07.035Z
+VERIFIED_SHA=2b967c6c DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-16T17:18:51.472Z FINISHED_AT=2026-12-16T17:18:52.268Z
 LOCALE_PARITY_EXIT=0
