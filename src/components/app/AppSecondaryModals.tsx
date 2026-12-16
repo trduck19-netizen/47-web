@@ -152,7 +152,7 @@ export interface AppSecondaryModalsProps {
   onOpenReceivedCodes: (tab?: ReceivedCodesTab) => void;
 
   isProfileModalOpen: boolean;
-  profileInitialTab: 'profile' | 'security' | 'telegram' | 'missions';
+  profileInitialTab: 'profile' | 'security' | 'telegram' | 'missions' | 'ai_keys';
   onCloseProfileModal: () => void;
 
   isCartOpen: boolean;

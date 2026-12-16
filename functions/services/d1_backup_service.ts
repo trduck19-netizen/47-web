@@ -31,6 +31,8 @@ export const CORE_DR_BACKUP_TABLES = [
   'buyer_bounty_requests',
   'buyer_bounty_proposals',
   'seller_mcp_endpoints',
+  'seller_saas_invoices',
+  'product_trial_grants',
   'security_logs',
 ] as const;
 

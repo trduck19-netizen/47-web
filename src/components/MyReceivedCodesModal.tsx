@@ -24,6 +24,7 @@ import {
   MessageSquare,
   CalendarClock,
   RefreshCw,
+  Download,
 } from 'lucide-react';
 import { dispatchOpenChatIntent } from '../hooks/useAdaptiveMessaging';
 import { dataService } from '../services/dataService';
@@ -67,6 +68,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
   // Marketplace Orders State (§6.3)
   const [marketplaceOrders, setMarketplaceOrders] = useState<any[]>([]);
   const [isLoadingMarketplace, setIsLoadingMarketplace] = useState<boolean>(false);
+  const [signingGrantId, setSigningGrantId] = useState<string | null>(null);
 
   // Daily / Cycle Direct SePay Billing State
   const [billingSubs, setBillingSubs] = useState<any[]>([]);
@@ -165,6 +167,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
     try {
       const res = await fetch('/api/my-seller-orders', {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
       });
       const data = await res.json();
       if (data.success && Array.isArray(data.orders)) {
@@ -172,6 +175,30 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
       }
     } catch {}
     setIsLoadingMarketplace(false);
+  };
+
+  const handleSignR2Download = async (grantId: string) => {
+    const token = localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
+    if (!token || !grantId || signingGrantId) return;
+    setSigningGrantId(grantId);
+    try {
+      const res = await fetch(`/api/downloads/${encodeURIComponent(grantId)}/sign`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
+      });
+      const data: any = await res.json().catch(() => ({}));
+      if (res.ok && data?.success && data?.download_url) {
+        window.open(data.download_url, '_blank', 'noopener,noreferrer');
+        loadMarketplaceOrders();
+      } else {
+        onShowToast(t('r2Releases.downloadBtn'), data?.error || t('r2Releases.downloadErr'), 'error');
+      }
+    } catch {
+      onShowToast(t('r2Releases.downloadBtn'), t('r2Releases.downloadErr'), 'error');
+    } finally {
+      setSigningGrantId(null);
+    }
   };
 
   const loadBillingSubscriptions = async () => {
@@ -786,6 +813,33 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+                    {mOrder.digital_file_grant?.id && (
+                      <button
+                        type="button"
+                        data-testid="buyer-r2-download-btn"
+                        disabled={
+                          signingGrantId === mOrder.digital_file_grant.id ||
+                          Number(mOrder.digital_file_grant.remaining_downloads ?? 0) <= 0
+                        }
+                        onClick={() => handleSignR2Download(mOrder.digital_file_grant.id)}
+                        className="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                        title={[
+                          mOrder.digital_file_grant.file_name,
+                          mOrder.digital_file_grant.version ? `v${mOrder.digital_file_grant.version}` : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      >
+                        <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>{t('r2Releases.downloadBtn')}</span>
+                        <span className="text-[10px] opacity-90">
+                          ({t('r2Releases.downloadsLeft', {
+                            left: Number(mOrder.digital_file_grant.remaining_downloads ?? 0),
+                            max: Number(mOrder.digital_file_grant.max_downloads ?? 5),
+                          })})
+                        </span>
+                      </button>
+                    )}
                     <span className="px-3 py-1.5 rounded-xl bg-muted/80 border border-border font-mono font-bold text-primary-light text-xs shadow-inner select-all">
                       {mOrder.delivered_code}
                     </span>

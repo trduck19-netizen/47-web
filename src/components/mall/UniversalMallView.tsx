@@ -1266,8 +1266,16 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   };
 
   const homeNewsArticles = useMemo(() => {
-    return publishedNewsArticles.slice(0, 3);
-  }, [publishedNewsArticles]);
+    const eligible =
+      language === 'vi'
+        ? publishedNewsArticles
+        : publishedNewsArticles.filter((art) => {
+            const hasEn = Boolean(String((art as any)?.title_en || '').trim());
+            const artLang = String((art as any)?.language || '').trim().toLowerCase();
+            return hasEn || (artLang.length > 0 && artLang === language);
+          });
+    return eligible.slice(0, 3);
+  }, [publishedNewsArticles, language]);
 
   // Helper điều hướng liên kết an toàn cho mọi mục trang chủ (Nhóm 3)
   const handleNavigation = (linkUrl?: string, linkTarget: '_self' | '_blank' = '_self', linkType: string = 'internal') => {
@@ -1863,9 +1871,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       <div className="inline-flex items-center gap-1.5 bg-white/20 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider mb-1 max-w-full break-words">
                         {customHeroBadge || t('mall.hero.slide0Badge')}
                       </div>
-                      <h2 className="text-base sm:text-xl lg:text-2xl font-extrabold tracking-tight leading-snug line-clamp-2 break-words">
+                      <h1 className="text-base sm:text-xl lg:text-2xl font-extrabold tracking-tight leading-snug line-clamp-2 break-words">
                         {customHeroTitle || t('mall.hero.slide0Title')}
-                      </h2>
+                      </h1>
                       <p className="text-[11px] sm:text-xs text-white/90 mt-0.5 max-w-md line-clamp-2 break-words">
                         {(() => {
                           const rawDesc = customHeroDesc || t('mall.hero.slide0Desc');
@@ -1903,9 +1911,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       <div className="inline-flex items-center gap-1.5 bg-white/20 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider mb-1 max-w-full break-words">
                         {platformWalletEnabled ? t('mall.hero.slide1Badge') : t('mall.hero.digitalSlide1Badge')}
                       </div>
-                      <h2 className="text-base sm:text-xl lg:text-2xl font-extrabold tracking-tight leading-snug line-clamp-2 break-words">
+                      <h1 className="text-base sm:text-xl lg:text-2xl font-extrabold tracking-tight leading-snug line-clamp-2 break-words">
                         {t('mall.hero.slide1Title')}
-                      </h2>
+                      </h1>
                       <p className="text-[11px] sm:text-xs text-white/90 mt-0.5 max-w-md line-clamp-2 break-words">
                         {platformWalletEnabled
                           ? t('mall.hero.slide1Desc', { coreUnit: shopBrand.coreUnitName || 'Core' })
@@ -1918,9 +1926,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       <div className="inline-flex items-center gap-1.5 bg-white/20 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider mb-1 max-w-full break-words">
                         {platformWalletEnabled ? t('mall.hero.slide2Badge') : t('mall.hero.digitalSlide2Badge')}
                       </div>
-                      <h2 className="text-base sm:text-xl lg:text-2xl font-extrabold tracking-tight leading-snug line-clamp-2 break-words">
+                      <h1 className="text-base sm:text-xl lg:text-2xl font-extrabold tracking-tight leading-snug line-clamp-2 break-words">
                         {platformWalletEnabled ? t('mall.hero.slide2Title') : t('mall.hero.digitalSlide2Title')}
-                      </h2>
+                      </h1>
                       <p className="text-[11px] sm:text-xs text-white/90 mt-0.5 max-w-md line-clamp-2 break-words">
                         {platformWalletEnabled ? t('mall.hero.slide2Desc') : t('mall.hero.digitalSlide2Desc')}
                       </p>
@@ -3095,6 +3103,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         );
       }
       case 'news_section': {
+        if (language !== 'vi' && homeNewsArticles.length === 0) {
+          return null;
+        }
         const newsSec = orderedSections.find((s) => s.id === 'news_section');
         const customNewsTitle = pickCmsLocaleOverride(language, newsSec?.title_vi, newsSec?.title_en);
         const customNewsBadge = pickCmsLocaleOverride(language, newsSec?.badge_vi, newsSec?.badge_en);

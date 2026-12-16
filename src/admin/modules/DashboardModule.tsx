@@ -643,7 +643,10 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
         <LazyAiMarketplaceKpiCard
           getHeaders={() => {
             const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-            const tok = typeof window !== 'undefined' ? localStorage.getItem('wcg_session_token') : null;
+            const tok =
+              typeof window !== 'undefined'
+                ? localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || ''
+                : '';
             if (tok) headers.Authorization = `Bearer ${tok}`;
             return headers;
           }}
@@ -652,7 +655,10 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           audience="admin"
           getHeaders={() => {
             const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-            const tok = typeof window !== 'undefined' ? localStorage.getItem('wcg_session_token') : null;
+            const tok =
+              typeof window !== 'undefined'
+                ? localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || ''
+                : '';
             if (tok) headers.Authorization = `Bearer ${tok}`;
             return headers;
           }}

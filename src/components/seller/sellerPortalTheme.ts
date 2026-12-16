@@ -183,6 +183,7 @@ const HASH_TO_TAB: Record<string, SellerPortalTabId> = {
   affiliate: 'affiliate',
   'api-keys': 'api_keys',
   api_keys: 'api_keys',
+  approvals: 'api_keys',
   settings: 'settings',
 };
 

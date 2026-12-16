@@ -7112,7 +7112,10 @@
     "uploadFailed": "Tải lên thất bại. Kiểm tra SemVer hoặc cấu hình R2.",
     "loading": "Đang tải danh sách phiên bản...",
     "empty": "Chưa có phiên bản tệp nào được tải lên.",
-    "deleteRelease": "Xóa / Lưu trữ phiên bản"
+    "deleteRelease": "Xóa / Lưu trữ phiên bản",
+    "downloadBtn": "Tải tệp R2",
+    "downloadsLeft": "Còn {left}/{max} lượt",
+    "downloadErr": "Không thể tạo link tải."
   },
   "contractSla": {
     "noWarrantyZero": "Không bảo hành",
@@ -7132,7 +7135,7 @@
     "title": "Top nhu cầu khách tìm chưa có hàng",
     "subtitle": "Các từ khóa trả về 0 kết quả (đã lọc sạch thông tin cá nhân) giúp gian hàng bổ sung hàng đúng nhu cầu.",
     "modeHybrid": "Lai Ngữ Nghĩa + Từ Khóa",
-    "modeLexical": "Chỉ Từ Khóa ()",
+    "modeLexical": "Chỉ Từ Khóa ($0)",
     "loading": "Đang tải thống kê nhu cầu...",
     "empty": "Chưa có truy vấn 0 kết quả nào được ghi nhận.",
     "colQuery": "Từ khóa khách tìm",
@@ -7146,7 +7149,10 @@
     "rejectBtn": "Từ chối",
     "newSellerConfirm": "Yêu cầu xác nhận khi AI mua lần đầu ở shop mới",
     "deepDiscountDraft": "Giảm giá sâu > 30% đã chuyển sang bản nháp chờ duyệt",
-    "bulkEditDraft": "Sửa hàng loạt > 20 sản phẩm/phút đã chuyển sang bản nháp chờ duyệt"
+    "bulkEditDraft": "Sửa hàng loạt > 20 sản phẩm/phút đã chuyển sang bản nháp chờ duyệt",
+    "empty": "Không có yêu cầu AI chờ duyệt.",
+    "decidedOk": "Đã cập nhật trạng thái duyệt.",
+    "actionErr": "Thao tác duyệt thất bại."
   },
   "aiKpis": {
     "title": "KPI Sàn & Hệ Sinh Thái AI (Giờ Việt Nam)",
@@ -7167,7 +7173,11 @@
     "modeR2Preview": "Xem trước tệp R2 (tối đa 15 MB)",
     "modeRemoteMcp": "Dùng thử Remote MCP (Token ngắn hạn)",
     "maxCallsLabel": "Số lượt tải/gọi thử tối đa",
-    "dailyQuotaLabel": "Hạn mức dùng thử / ngày (shop)"
+    "dailyQuotaLabel": "Hạn mức dùng thử / ngày (shop)",
+    "tryBtn": "Dùng thử 1 chạm",
+    "uploadPreview": "Tệp xem trước ≤15MB",
+    "trialReady": "Đã cấp quyền dùng thử",
+    "trialErr": "Không thể dùng thử lúc này."
   },
   "webPush": {
     "title": "Thông báo đẩy trình duyệt (PWA)",

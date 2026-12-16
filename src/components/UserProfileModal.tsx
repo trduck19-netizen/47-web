@@ -49,6 +49,9 @@ import type { Mission } from '../types/mission';
 import { MissionDetailModal } from './MissionDetailModal';
 import { UserAiKeysManager } from './UserAiKeysManager';
 import { WebPushToggleCard } from './shared/WebPushToggleCard';
+const LazyUserAiApprovalsCard = React.lazy(() =>
+  import('./shared/UserAiApprovalsCard').then((m) => ({ default: m.UserAiApprovalsCard }))
+);
 import { formatCore, formatFullDateTime } from '../utils/textUtils';
 import { LanguageSelector } from './LanguageSelector';
 import { useLanguage } from '../context/LanguageContext';
@@ -1801,12 +1804,17 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               </div>
             </div>
           ) : activeTab === 'ai_keys' ? (
-            /* TAB 5: KHÓA API CHO AI CỦA TÔI */
-            <UserAiKeysManager
-              currentUser={currentUser}
-              onShowToast={onShowToast}
-              isDarkMode={isDarkMode}
-            />
+            /* TAB 5: KHÓA API CHO AI CỦA TÔI + CỔNG DUYỆT HITL */
+            <div className="space-y-4">
+              <React.Suspense fallback={null}>
+                <LazyUserAiApprovalsCard onShowToast={onShowToast} />
+              </React.Suspense>
+              <UserAiKeysManager
+                currentUser={currentUser}
+                onShowToast={onShowToast}
+                isDarkMode={isDarkMode}
+              />
+            </div>
           ) : (
             /* TAB 4: BẢO MẬT & MẬT KHẨU */
             <div className="space-y-4">

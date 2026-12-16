@@ -7112,7 +7112,10 @@
     "uploadFailed": "上传失败，请检查版本号或 R2 绑定。",
     "loading": "正在加载版本列表...",
     "empty": "尚未上传任何文件版本。",
-    "deleteRelease": "删除 / 归档版本"
+    "deleteRelease": "删除 / 归档版本",
+    "downloadBtn": "下载 R2",
+    "downloadsLeft": "剩余 {left}/{max} 次",
+    "downloadErr": "生成下载链接失败。"
   },
   "contractSla": {
     "noWarrantyZero": "无质保",
@@ -7132,7 +7135,7 @@
     "title": "热门零结果搜索需求",
     "subtitle": "已脱敏的零结果买家搜索词，帮助店铺上架高需求商品。",
     "modeHybrid": "混合语义 + 关键词",
-    "modeLexical": "纯关键词 ()",
+    "modeLexical": "纯关键词 ($0)",
     "loading": "正在加载搜索需求...",
     "empty": "暂无零结果搜索记录。",
     "colQuery": "搜索词",
@@ -7146,7 +7149,10 @@
     "rejectBtn": "拒绝",
     "newSellerConfirm": "AI 首次向新店铺下单时需人工确认",
     "deepDiscountDraft": "降价超过 30% 已转为草稿待店主审批",
-    "bulkEditDraft": "每分钟批量修改超过 20 件商品已转为草稿待审批"
+    "bulkEditDraft": "每分钟批量修改超过 20 件商品已转为草稿待审批",
+    "empty": "暂无待审批 AI 请求。",
+    "decidedOk": "审批状态已更新。",
+    "actionErr": "审批操作失败。"
   },
   "aiKpis": {
     "title": "平台与 AI 生态核心指标 (KPI)",
@@ -7167,7 +7173,11 @@
     "modeR2Preview": "R2 预览文件（最大 15 MB）",
     "modeRemoteMcp": "Remote MCP 短期试用",
     "maxCallsLabel": "最大试用次数",
-    "dailyQuotaLabel": "店铺每日试用配额"
+    "dailyQuotaLabel": "店铺每日试用配额",
+    "tryBtn": "一键试用",
+    "uploadPreview": "预览文件 ≤15MB",
+    "trialReady": "已发放试用权限",
+    "trialErr": "暂不可试用。"
   },
   "webPush": {
     "title": "浏览器推送通知 (PWA)",

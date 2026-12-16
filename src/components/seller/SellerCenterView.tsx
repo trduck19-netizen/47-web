@@ -66,6 +66,9 @@ const SellerDigitalBundlesPanel = lazyWithRetry(() =>
 const SellerBountyProposalsPanel = lazyWithRetry(() =>
   import('./SellerBountyProposalsPanel').then((m) => ({ default: m.SellerBountyProposalsPanel }))
 );
+const LazyUserAiApprovalsCard = lazyWithRetry(() =>
+  import('../shared/UserAiApprovalsCard').then((m) => ({ default: m.UserAiApprovalsCard }))
+);
 import type { SellerPortalConfigData, SellerPortalTabId, SellerSubRole } from './sellerPortalTheme';
 import type { SellerSepayTopbarSummary } from './SellerPortalTopbar';
 
@@ -3589,6 +3592,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       {activeTab === 'api_keys' && (
         <div className="space-y-6">
           <Suspense fallback={null}>
+            <LazyUserAiApprovalsCard />
             <SellerRemoteMcpCard getHeaders={getHeaders} />
           </Suspense>
 

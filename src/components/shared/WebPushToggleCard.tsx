@@ -11,6 +11,15 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return outputArray;
 }
 
+function getSessionToken(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
+  } catch {
+    return '';
+  }
+}
+
 export const WebPushToggleCard: React.FC = () => {
   const { t } = useLanguage();
   const [supported, setSupported] = useState<boolean>(false);
@@ -23,11 +32,12 @@ export const WebPushToggleCard: React.FC = () => {
   useEffect(() => {
     const ok = typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window;
     setSupported(ok);
-    const token = typeof window !== 'undefined' ? localStorage.getItem('wcg_session_token') : null;
+    const token = getSessionToken();
     if (!ok || !token) return;
 
     fetch('/api/user/push-subscriptions/vapid-public-key', {
       headers: { Authorization: `Bearer ${token}` },
+      credentials: 'same-origin',
     })
       .then((r) => r.json())
       .then((data: any) => {
@@ -45,7 +55,7 @@ export const WebPushToggleCard: React.FC = () => {
   }, []);
 
   const handleToggle = async () => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('wcg_session_token') : null;
+    const token = getSessionToken();
     if (!supported || !token) return;
     setBusy(true);
     setStatusMsg('');
@@ -58,6 +68,7 @@ export const WebPushToggleCard: React.FC = () => {
         await fetch('/api/user/push-subscriptions', {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          credentials: 'same-origin',
           body: JSON.stringify({ endpoint }),
         });
         setSubscribed(false);
@@ -80,6 +91,7 @@ export const WebPushToggleCard: React.FC = () => {
         const res = await fetch('/api/user/push-subscriptions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          credentials: 'same-origin',
           body: JSON.stringify({
             endpoint: sub.endpoint,
             keys: subJson.keys || {},

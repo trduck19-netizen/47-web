@@ -47,6 +47,7 @@ import {
   Ticket,
   Check,
   BellRing,
+  Copy,
 } from 'lucide-react';
 import type { StoreProduct, UtilityProduct, UserProfile, ProductPackageVariant } from '../types/game';
 import { formatCore } from '../utils/textUtils';
@@ -128,6 +129,14 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const [showWatchModal, setShowWatchModal] = useState(false);
   const [showBundleModal, setShowBundleModal] = useState(false);
   const [externalConfirmTarget, setExternalConfirmTarget] = useState<ExternalLinkConfirmTarget | null>(null);
+  const [trialBusy, setTrialBusy] = useState(false);
+  const [trialResult, setTrialResult] = useState<{
+    mode: string;
+    previewUrl?: string;
+    trialToken?: string;
+    instructions?: string;
+    copied?: boolean;
+  } | null>(null);
   const addingToCartRef = useRef(false);
 
   useEffect(() => {
@@ -160,13 +169,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     if (prevFetchedProductIdRef.current !== id) {
       prevFetchedProductIdRef.current = id;
       setFetchedDetail(null);
+      setTrialResult(null);
     }
     if (!id) return;
     const rawAny = rawProduct as any;
     const localHit = dataService.getStoreProducts().find((p) => String(p.id) === id);
     const hasPrice = Number(localHit?.current_price ?? rawAny.current_price ?? rawAny.price_core ?? 0) > 0;
     const hasStock = typeof (localHit?.stock_quantity ?? rawAny.stock_quantity) === 'number';
-    if (localHit && hasPrice && hasStock) return;
+    const hasContractMeta = Boolean((localHit as any)?.license_type && (localHit as any)?.trial_mode !== undefined);
+    if (localHit && hasPrice && hasStock && hasContractMeta) return;
     let cancelled = false;
     fetch(`/api/products/${encodeURIComponent(id)}`, { method: 'GET', cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
@@ -187,7 +198,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     const fresh = rawProduct.id
       ? dataService.getStoreProducts().find((p) => String(p.id) === String(rawProduct.id))
       : undefined;
-    const resolvedBase = fresh || fetchedDetail;
+    const resolvedBase = fresh && fetchedDetail ? { ...fresh, ...fetchedDetail } : fresh || fetchedDetail;
     const fallbackPrice = Number(
       resolvedBase?.current_price ??
         resolvedBase?.price_core ??
@@ -1574,6 +1585,67 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   </span>
                 </div>
 
+                {/* 2b. Machine-Readable Contract / License / KYC / R2 Release Strip (Đợt 5.2 & 7.1) */}
+                {(() => {
+                  const pAny = product as any;
+                  const licRaw = String(pAny.license_type || '').toUpperCase();
+                  const refRaw = String(pAny.refund_policy_code || '').toUpperCase();
+                  const kycRaw = String(pAny.seller_kyc_tier || '').toUpperCase();
+                  const fmtRaw = String(pAny.artifact_format || '').trim();
+                  const relVer = pAny.latest_release?.version ? String(pAny.latest_release.version) : '';
+                  const licLabel =
+                    licRaw === 'COMMERCIAL'
+                      ? t('contractSla.licenseCommercial')
+                      : licRaw === 'TEAM'
+                        ? t('contractSla.licenseTeam')
+                        : licRaw === 'EXTENDED_RESELL'
+                          ? t('contractSla.licenseExtendedResell')
+                          : licRaw === 'PERSONAL'
+                            ? t('contractSla.licensePersonal')
+                            : '';
+                  const refLabel =
+                    refRaw === 'PRO_RATA_LEASE'
+                      ? t('contractSla.refundProRataLease')
+                      : refRaw === 'FINAL_AFTER_REVEAL'
+                        ? t('contractSla.refundFinalAfterReveal')
+                        : refRaw === 'REPLACE_ON_DEFECT'
+                          ? t('contractSla.refundReplaceOnDefect')
+                          : '';
+                  if (!licLabel && !refLabel && !fmtRaw && !relVer && !kycRaw) return null;
+                  return (
+                    <div
+                      data-testid="product-detail-contract-strip"
+                      className="flex flex-wrap items-center gap-1.5 text-[10px]"
+                    >
+                      {licLabel && (
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold">
+                          {t('contractSla.licenseTypeLabel')}: {licLabel}
+                        </span>
+                      )}
+                      {refLabel && (
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-semibold">
+                          {refLabel}
+                        </span>
+                      )}
+                      {fmtRaw && (
+                        <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-mono font-bold">
+                          {fmtRaw}
+                        </span>
+                      )}
+                      {relVer && (
+                        <span className="px-2 py-0.5 rounded-md bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 font-mono font-bold">
+                          v{relVer}
+                        </span>
+                      )}
+                      {kycRaw && kycRaw !== 'BASIC' && (
+                        <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 font-bold">
+                          KYC {kycRaw}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {/* 3. Variant / Package Selector (MOVED ABOVE Buy Buttons & Mobile Description) */}
                 <div
                   ref={variantSectionRef}
@@ -2087,6 +2159,87 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-[#ee4d2d] text-[#ee4d2d]' : ''}`} aria-hidden="true" />
                       </button>
                     </div>
+                    {((product as any).trial_mode === 'R2_PREVIEW' || (product as any).trial_mode === 'REMOTE_MCP_TRIAL') && (
+                      <div className="space-y-2">
+                        <button
+                          type="button"
+                          data-testid="product-detail-trial-btn"
+                          disabled={trialBusy}
+                          onClick={async () => {
+                            if (!currentUser) {
+                              onOpenAuth?.({
+                                product,
+                                packageId: selectedPackage?.id ?? null,
+                                triggerSlot: 'desktop-buy',
+                              });
+                              return;
+                            }
+                            if (trialBusy) return;
+                            const tok =
+                              typeof window !== 'undefined'
+                                ? localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || ''
+                                : '';
+                            setTrialBusy(true);
+                            try {
+                              const res = await fetch(`/api/trials/products/${encodeURIComponent(String(product.id))}`, {
+                                method: 'POST',
+                                headers: {
+                                  'Content-Type': 'application/json',
+                                  ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
+                                },
+                                credentials: 'same-origin',
+                              });
+                              const data: any = await res.json().catch(() => ({}));
+                              if (res.ok && data?.success) {
+                                setTrialResult({
+                                  mode: String(data.trial_mode || ''),
+                                  previewUrl: data.preview_url || undefined,
+                                  trialToken: data.trial_token || undefined,
+                                  instructions: data.instructions || undefined,
+                                });
+                                onShowToast?.(t('productTrial.tryBtn'), t('productTrial.trialReady'), 'success');
+                                if (data.preview_url) {
+                                  window.open(data.preview_url, '_blank', 'noopener,noreferrer');
+                                }
+                              } else {
+                                onShowToast?.(t('productTrial.tryBtn'), data?.error || t('productTrial.trialErr'), 'error');
+                              }
+                            } catch {
+                              onShowToast?.(t('productTrial.tryBtn'), t('productTrial.trialErr'), 'error');
+                            } finally {
+                              setTrialBusy(false);
+                            }
+                          }}
+                          className="w-full min-h-[40px] py-2 px-3 rounded-lg border border-indigo-500/40 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                        >
+                          <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>{t('productTrial.tryBtn')}</span>
+                        </button>
+                        {trialResult?.trialToken && (
+                          <div className="p-2.5 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 text-[11px] space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono font-bold text-indigo-800 dark:text-indigo-200 truncate">
+                                {trialResult.trialToken}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(trialResult.trialToken || '').catch(() => {});
+                                  setTrialResult((prev) => (prev ? { ...prev, copied: true } : prev));
+                                }}
+                                className="px-2 py-0.5 rounded bg-indigo-600 text-white font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+                              >
+                                <Copy className="w-3 h-3" aria-hidden="true" />
+                                <span>{trialResult.copied ? t('sellerSaas.copied') : t('sellerSaas.copyCode')}</span>
+                              </button>
+                            </div>
+                            {trialResult.instructions && (
+                              <p className="text-slate-600 dark:text-slate-300 break-words">{trialResult.instructions}</p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {(product as any).product_type !== 'physical' &&
                       (digitalFlags.features.digital_watch || digitalFlags.features.pick_bundle) && (
                         <div className="flex flex-wrap items-center gap-2 pt-2">

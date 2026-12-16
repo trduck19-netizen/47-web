@@ -64,6 +64,56 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       .bind(buyerId, limit, offset)
       .all<any>();
 
+    const rawOrders = ordersResult.results || [];
+    const grantByOrderId = new Map<string, any>();
+    if (rawOrders.length > 0) {
+      const orderIds = rawOrders.map((o: any) => String(o.id || '')).filter(Boolean);
+      if (orderIds.length > 0) {
+        const placeholders = orderIds.map(() => '?').join(', ');
+        const grantRows = await env.DB
+          .prepare(
+            `SELECT dfg.id, dfg.order_id, dfg.release_id, dfg.updates_policy,
+                    dfg.max_downloads, dfg.download_count, dfg.status, dfg.last_downloaded_at,
+                    r.version AS release_version, r.file_name AS release_file_name,
+                    r.file_size_bytes AS release_file_size_bytes, r.sha256_hex AS release_sha256_hex
+             FROM digital_file_grants dfg
+             LEFT JOIN seller_product_releases r ON r.id = dfg.release_id
+             WHERE dfg.buyer_member_id = ?
+               AND dfg.status = 'ACTIVE'
+               AND dfg.order_id IN (${placeholders})
+             ORDER BY dfg.created_at DESC`
+          )
+          .bind(buyerId, ...orderIds)
+          .all<any>()
+          .catch(() => ({ results: [] as any[] }));
+        for (const g of grantRows?.results || []) {
+          const oid = String(g.order_id || '');
+          if (oid && !grantByOrderId.has(oid)) {
+            const maxDl = Math.max(1, Number(g.max_downloads || 5));
+            const dlCount = Math.max(0, Number(g.download_count || 0));
+            grantByOrderId.set(oid, {
+              id: String(g.id),
+              release_id: String(g.release_id || ''),
+              updates_policy: String(g.updates_policy || 'PINNED_VERSION'),
+              version: g.release_version ? String(g.release_version) : null,
+              file_name: g.release_file_name ? String(g.release_file_name) : null,
+              file_size_bytes: Number(g.release_file_size_bytes || 0),
+              sha256_hex: g.release_sha256_hex ? String(g.release_sha256_hex) : null,
+              download_count: dlCount,
+              max_downloads: maxDl,
+              remaining_downloads: Math.max(0, maxDl - dlCount),
+              status: String(g.status || 'ACTIVE'),
+              last_downloaded_at: g.last_downloaded_at || null,
+            });
+          }
+        }
+      }
+    }
+    const enrichedOrders = rawOrders.map((o: any) => ({
+      ...o,
+      digital_file_grant: grantByOrderId.get(String(o.id || '')) || null,
+    }));
+
     const countResult = await env.DB
       .prepare("SELECT COUNT(*) as total FROM seller_orders WHERE buyer_member_id = ?")
       .bind(buyerId)
@@ -72,7 +122,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        orders: ordersResult.results || [],
+        orders: enrichedOrders,
         pagination: {
           page,
           limit,

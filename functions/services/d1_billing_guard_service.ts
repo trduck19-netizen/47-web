@@ -801,6 +801,7 @@ function hasNonEmptyAuthTokenHeader(headers: Headers, names: string[]): boolean 
  * for unit tests.
  */
 const RE_WEBHOOK_SEPAY_PLATFORM = /^\/api\/webhooks(?:\/sepay)?$/;
+const RE_WEBHOOK_SEPAY_PLATFORM_SAAS = /^\/api\/webhooks\/sepay\/platform-saas$/;
 const RE_WEBHOOK_SEPAY_SELLER = /^\/api\/webhooks\/sepay\/seller\/[^/]+$/;
 const RE_WEBHOOK_MOMO_SELLER = /^\/api\/webhooks\/momo\/seller\/[^/]+$/;
 const RE_WEBHOOK_CRYPTO_SELLER = /^\/api\/webhooks\/crypto\/seller\/[^/]+$/;
@@ -813,6 +814,7 @@ const RE_WEBHOOK_TELEGRAM_PLATFORM = /^\/api\/telegram\/webhook$/;
 
 const KILL_SWITCH_EXEMPT_WEBHOOK_POST_ROUTES: RegExp[] = [
   RE_WEBHOOK_SEPAY_PLATFORM,
+  RE_WEBHOOK_SEPAY_PLATFORM_SAAS,
   RE_WEBHOOK_SEPAY_SELLER,
   RE_WEBHOOK_MOMO_SELLER,
   RE_WEBHOOK_CRYPTO_SELLER,
@@ -838,7 +840,7 @@ export function isKillSwitchExemptWebhookRoute(
 
   if (!hasValidOptionalContentLength(headers)) return false;
 
-  if (RE_WEBHOOK_SEPAY_PLATFORM.test(normalizedPath)) {
+  if (RE_WEBHOOK_SEPAY_PLATFORM.test(normalizedPath) || RE_WEBHOOK_SEPAY_PLATFORM_SAAS.test(normalizedPath)) {
     return hasNonEmptyAuthTokenHeader(headers, [
       'authorization',
       'apikey',

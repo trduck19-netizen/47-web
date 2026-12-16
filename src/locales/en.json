@@ -7112,7 +7112,10 @@
     "uploadFailed": "Upload failed. Check SemVer or R2 binding.",
     "loading": "Loading releases...",
     "empty": "No file releases uploaded yet.",
-    "deleteRelease": "Delete / Archive release"
+    "deleteRelease": "Delete / Archive release",
+    "downloadBtn": "Download R2",
+    "downloadsLeft": "{left}/{max} left",
+    "downloadErr": "Download link failed."
   },
   "contractSla": {
     "noWarrantyZero": "No warranty",
@@ -7132,7 +7135,7 @@
     "title": "Top Unmet Search Demand (Zero Results)",
     "subtitle": "PII-scrubbed customer queries returning 0 results so sellers can list high-demand products.",
     "modeHybrid": "Hybrid Semantic + Lexical",
-    "modeLexical": "Lexical Only ()",
+    "modeLexical": "Lexical Only ($0)",
     "loading": "Loading search demand...",
     "empty": "No zero-result search queries recorded yet.",
     "colQuery": "Search Query",
@@ -7146,7 +7149,10 @@
     "rejectBtn": "Reject",
     "newSellerConfirm": "Require confirmation on AI first order with a new seller",
     "deepDiscountDraft": "Deep discount > 30% saved as draft pending owner approval",
-    "bulkEditDraft": "Bulk edit > 20 products/min saved as draft pending owner approval"
+    "bulkEditDraft": "Bulk edit > 20 products/min saved as draft pending owner approval",
+    "empty": "No pending AI approvals.",
+    "decidedOk": "Approval updated.",
+    "actionErr": "Approval action failed."
   },
   "aiKpis": {
     "title": "Marketplace & AI Ecosystem KPIs",
@@ -7167,7 +7173,11 @@
     "modeR2Preview": "R2 Preview File (max 15 MB)",
     "modeRemoteMcp": "Remote MCP Short-Lived Trial",
     "maxCallsLabel": "Max Trial Calls / Downloads",
-    "dailyQuotaLabel": "Daily Shop Trial Quota"
+    "dailyQuotaLabel": "Daily Shop Trial Quota",
+    "tryBtn": "One-Tap Trial",
+    "uploadPreview": "Preview ≤15MB",
+    "trialReady": "Trial granted",
+    "trialErr": "Trial unavailable."
   },
   "webPush": {
     "title": "Browser Push Notifications (PWA)",

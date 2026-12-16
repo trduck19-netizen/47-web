@@ -115,6 +115,20 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
       .first<any>()
       .catch(() => null);
   }
+  const digitalCfg = await db
+    .prepare(
+      `SELECT delivery_mode, trial_mode, trial_duration_seconds, trial_max_calls,
+              trial_daily_shop_quota, preview_r2_key, preview_file_name, preview_size_bytes
+       FROM seller_product_digital_configs
+       WHERE product_id = ?
+       LIMIT 1`
+    )
+    .bind(sp.id)
+    .first<any>()
+    .catch(() => null);
+  const rawTrialMode = String(digitalCfg?.trial_mode || 'NONE').trim().toUpperCase();
+  const resolvedTrialMode =
+    rawTrialMode === 'R2_PREVIEW' || rawTrialMode === 'REMOTE_MCP_TRIAL' ? rawTrialMode : 'NONE';
   const isStockQtyMode =
     String(sp.product_type || '').toLowerCase() === 'physical' ||
     spFulfillmentUpper === 'MANUAL_SERVICE';
@@ -142,8 +156,15 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
     category_name: sp.category_name || sp.game_name || '',
     product_type: sp.product_type || 'digital',
     fulfillment_mode: sp.fulfillment_mode || (String(sp.product_type || '').toLowerCase() === 'physical' ? 'SHIPPING' : 'AUTO_VAULT'),
-    delivery_mode: isR2FileMode ? 'R2_FILE' : undefined,
+    delivery_mode: isR2FileMode ? 'R2_FILE' : digitalCfg?.delivery_mode || undefined,
     latest_release: latestR2Release || undefined,
+    trial_mode: resolvedTrialMode,
+    trial_max_calls: Number(digitalCfg?.trial_max_calls || 3),
+    trial_duration_seconds: Number(digitalCfg?.trial_duration_seconds || 900),
+    trial_daily_shop_quota: Number(digitalCfg?.trial_daily_shop_quota || 20),
+    preview_file_name: digitalCfg?.preview_file_name ? String(digitalCfg.preview_file_name) : null,
+    preview_size_bytes: Number(digitalCfg?.preview_size_bytes || 0),
+    trial_preview_ready: Boolean(digitalCfg?.preview_r2_key),
     external_platform: sp.external_platform || null,
     external_domain: sp.external_domain || null,
     delivery_type: sp.delivery_type || 'AUTO',

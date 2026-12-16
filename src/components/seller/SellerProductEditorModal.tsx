@@ -89,6 +89,9 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
   const [trialMode, setTrialMode] = useState<string>('NONE');
   const [trialMaxCalls, setTrialMaxCalls] = useState<string>('3');
   const [trialDailyShopQuota, setTrialDailyShopQuota] = useState<string>('20');
+  const [previewFile, setPreviewFile] = useState<File | null>(null);
+  const [uploadingPreview, setUploadingPreview] = useState<boolean>(false);
+  const [previewUploadMsg, setPreviewUploadMsg] = useState<string>('');
   const [lowStockThreshold, setLowStockThreshold] = useState<number>(2);
   const [webhookUrl, setWebhookUrl] = useState<string>('');
   const [externalUrl, setExternalUrl] = useState<string>('');
@@ -172,6 +175,8 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       setTrialMode(String(p.trial_mode || 'NONE'));
       setTrialMaxCalls(String(p.trial_max_calls ?? 3));
       setTrialDailyShopQuota(String(p.trial_daily_shop_quota ?? 20));
+      setPreviewFile(null);
+      setPreviewUploadMsg(p.preview_file_name ? String(p.preview_file_name) : '');
       setLowStockThreshold(Number(p.low_stock_threshold || 2));
       setWebhookUrl(p.webhook_url || '');
       setExternalUrl(p.external_url || '');
@@ -350,7 +355,10 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
         license_type: licenseType,
         refund_policy_code: refundPolicyCode,
         artifact_format: artifactFormat.trim() || null,
-        trial_mode: fulfillmentMode === 'R2_FILE' ? trialMode : 'NONE',
+        trial_mode:
+          fulfillmentMode === 'R2_FILE' || fulfillmentMode === 'WEBHOOK' || fulfillmentMode === 'MANUAL_SERVICE'
+            ? trialMode
+            : 'NONE',
         trial_max_calls: Math.max(1, Math.min(50, parseInt(trialMaxCalls, 10) || 3)),
         trial_daily_shop_quota: Math.max(1, Math.min(1000, parseInt(trialDailyShopQuota, 10) || 20)),
         low_stock_threshold: lowStockThreshold,
@@ -1015,45 +1023,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                   </div>
 
                   {fulfillmentMode === 'R2_FILE' && (
-                    <div className="space-y-3">
-                      <SellerR2ReleasesPanel productId={editingProduct?.id} getHeaders={getHeaders} />
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl border border-border bg-background/60">
-                        <div>
-                          <label className="block font-semibold mb-1">{t('productTrial.modeLabel')}</label>
-                          <select
-                            value={trialMode}
-                            onChange={(e) => setTrialMode(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-border bg-background"
-                          >
-                            <option value="NONE">{t('productTrial.modeNone')}</option>
-                            <option value="R2_PREVIEW">{t('productTrial.modeR2Preview')}</option>
-                            <option value="REMOTE_MCP_TRIAL">{t('productTrial.modeRemoteMcp')}</option>
-                          </select>
-                        </div>
-                        <div>
-                          <label className="block font-semibold mb-1">{t('productTrial.maxCallsLabel')}</label>
-                          <input
-                            type="number"
-                            min={1}
-                            max={50}
-                            value={trialMaxCalls}
-                            onChange={(e) => setTrialMaxCalls(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-border bg-background"
-                          />
-                        </div>
-                        <div>
-                          <label className="block font-semibold mb-1">{t('productTrial.dailyQuotaLabel')}</label>
-                          <input
-                            type="number"
-                            min={1}
-                            max={1000}
-                            value={trialDailyShopQuota}
-                            onChange={(e) => setTrialDailyShopQuota(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-border bg-background"
-                          />
-                        </div>
-                      </div>
-                    </div>
+                    <SellerR2ReleasesPanel productId={editingProduct?.id} getHeaders={getHeaders} />
                   )}
 
                   {fulfillmentMode === 'WEBHOOK' && (
@@ -1067,6 +1037,99 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                         placeholder="https://..."
                         className="w-full px-3 py-2 rounded-xl border border-border bg-background font-mono"
                       />
+                    </div>
+                  )}
+                </div>
+              )}
+              {(fulfillmentMode === 'R2_FILE' || fulfillmentMode === 'WEBHOOK' || fulfillmentMode === 'MANUAL_SERVICE') && (
+                <div className="space-y-3 p-3 rounded-xl border border-border bg-background/60">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block font-semibold mb-1">{t('productTrial.modeLabel')}</label>
+                      <select
+                        value={trialMode}
+                        onChange={(e) => setTrialMode(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-border bg-background"
+                      >
+                        <option value="NONE">{t('productTrial.modeNone')}</option>
+                        {fulfillmentMode === 'R2_FILE' && (
+                          <option value="R2_PREVIEW">{t('productTrial.modeR2Preview')}</option>
+                        )}
+                        <option value="REMOTE_MCP_TRIAL">{t('productTrial.modeRemoteMcp')}</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">{t('productTrial.maxCallsLabel')}</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={50}
+                        value={trialMaxCalls}
+                        onChange={(e) => setTrialMaxCalls(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-border bg-background"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">{t('productTrial.dailyQuotaLabel')}</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={1000}
+                        value={trialDailyShopQuota}
+                        onChange={(e) => setTrialDailyShopQuota(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-border bg-background"
+                      />
+                    </div>
+                  </div>
+                  {fulfillmentMode === 'R2_FILE' && trialMode === 'R2_PREVIEW' && editingProduct?.id && (
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/60 text-xs">
+                      <span className="font-semibold">{t('productTrial.uploadPreview')}:</span>
+                      <input
+                        type="file"
+                        onChange={(e) => setPreviewFile(e.target.files?.[0] || null)}
+                        className="text-xs max-w-[220px]"
+                      />
+                      <button
+                        type="button"
+                        disabled={!previewFile || uploadingPreview}
+                        onClick={async () => {
+                          if (!previewFile || !editingProduct?.id || uploadingPreview) return;
+                          setUploadingPreview(true);
+                          setPreviewUploadMsg('');
+                          try {
+                            const hdrs = { ...getHeaders() };
+                            delete hdrs['Content-Type'];
+                            hdrs['X-File-Name'] = previewFile.name;
+                            const res = await fetch(
+                              `/api/seller/products/${encodeURIComponent(editingProduct.id)}/trial-preview`,
+                              {
+                                method: 'PUT',
+                                headers: hdrs,
+                                body: previewFile,
+                              }
+                            );
+                            const data: any = await res.json().catch(() => ({}));
+                            if (res.ok && data?.success) {
+                              setPreviewUploadMsg(data.preview_file_name || t('r2Releases.uploadSuccess'));
+                              setPreviewFile(null);
+                            } else {
+                              setPreviewUploadMsg(data?.error || t('r2Releases.uploadFailed'));
+                            }
+                          } catch {
+                            setPreviewUploadMsg(t('r2Releases.uploadFailed'));
+                          } finally {
+                            setUploadingPreview(false);
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        {uploadingPreview ? t('r2Releases.uploading') : t('r2Releases.uploadBtn')}
+                      </button>
+                      {previewUploadMsg && (
+                        <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 truncate max-w-[220px]">
+                          {previewUploadMsg}
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>
