@@ -34,6 +34,7 @@ import {
   Dices,
   MessageCircle,
   ExternalLink,
+  PowerOff,
 } from 'lucide-react';
 import { LuckyWheelSection } from './LuckyWheelSection';
 import confetti from 'canvas-confetti';

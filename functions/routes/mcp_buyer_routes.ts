@@ -1121,16 +1121,25 @@ export async function handleBuyerMcpRequest(
 
         const existing = await db
           .prepare(
-            `SELECT id, seller_id, status FROM seller_orders
+            `SELECT id, seller_id, status, released_at, reported_at FROM seller_orders
              WHERE id = ? AND buyer_member_id = ? AND deleted_at IS NULL
                ${scopedSeller ? 'AND seller_id = ?' : ''}
              LIMIT 1`
           )
           .bind(...(scopedSeller ? [orderId, member.id, scopedSeller.id] : [orderId, member.id]))
-          .first<{ id: string; seller_id: string; status: string }>();
+          .first<{ id: string; seller_id: string; status: string; released_at?: string | null; reported_at?: string | null }>();
         if (!existing) return toolErr('ORDER_NOT_FOUND', 'Order not found for this buyer');
 
-        await db
+        const REPORTABLE_ORDER_STATUSES = new Set(['PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED']);
+        const currentStatus = String(existing.status || '').toUpperCase();
+        if (!REPORTABLE_ORDER_STATUSES.has(currentStatus) || existing.released_at || existing.reported_at) {
+          return toolErr(
+            'ORDER_NOT_REPORTABLE',
+            `Order in status ${currentStatus || 'UNKNOWN'} cannot be reported (must be paid/delivered and not yet released or reported).`
+          );
+        }
+
+        const updateRes = await db
           .prepare(
             `UPDATE seller_orders
              SET status = 'REPORTED',
@@ -1138,10 +1147,17 @@ export async function handleBuyerMcpRequest(
                  report_note = ?,
                  reported_at = datetime('now'),
                  updated_at = datetime('now')
-             WHERE id = ? AND buyer_member_id = ?`
+             WHERE id = ?
+               AND buyer_member_id = ?
+               AND UPPER(status) IN ('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED')
+               AND released_at IS NULL
+               AND reported_at IS NULL`
           )
           .bind(reason, note, orderId, member.id)
           .run();
+        if (Number(updateRes.meta?.changes || 0) !== 1) {
+          return toolErr('ORDER_NOT_REPORTABLE', 'Order is no longer eligible to be reported.');
+        }
 
         const trustAfter = await evaluateAndSyncSellerMcpTrust(db, existing.seller_id, { actorIp: clientIp });
         return {

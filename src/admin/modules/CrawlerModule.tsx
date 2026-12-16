@@ -157,7 +157,7 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
           'success'
         );
         fetchDeletedHistory();
-        fetchD1Data();
+        loadData();
       } else {
         onShowToast(
           t('admOpsAExt.cr_toastRestoreFailTitle'),

@@ -1110,8 +1110,29 @@ async function callDynamicQrProviderApi(params: {
     }
 
     let finalObj = json;
-    const pmType = String(pubAcc?.payment_method_type || '').trim();
-    if (!json?.next_action?.qrcode && !json?.qr_code && pmType) {
+    const inferAirwallexPmType = (preset: string | null | undefined, curr: string): string => {
+      const p = String(preset || '').toUpperCase();
+      if (p.includes('ALIPAY_HK')) return 'alipayhk';
+      if (p.includes('ALIPAY')) return 'alipaycn';
+      if (p.includes('WECHAT')) return 'wechatpay';
+      if (p.includes('PAYNOW')) return 'paynow';
+      if (p.includes('PROMPTPAY')) return 'promptpay';
+      if (p.includes('DUITNOW')) return 'duitnow';
+      if (p.includes('QRIS')) return 'qris';
+      if (p.includes('GCASH')) return 'gcash';
+      if (p.includes('DANA')) return 'dana';
+      if (p.includes('KAKAO')) return 'kakaopay';
+      const c = String(curr || '').toUpperCase();
+      if (c === 'SGD') return 'paynow';
+      if (c === 'THB') return 'promptpay';
+      if (c === 'MYR') return 'duitnow';
+      if (c === 'HKD') return 'alipayhk';
+      if (c === 'CNY') return 'alipaycn';
+      if (c === 'IDR') return 'qris';
+      return 'alipaycn';
+    };
+    const pmType = String(pubAcc?.payment_method_type || '').trim() || inferAirwallexPmType(gateway.preset_code, gateway.settlement_currency);
+    if (!json?.next_action?.qrcode && !json?.qr_code && !json?.next_action?.url && !json?.hosted_url) {
       const confirmRes = await safeUniversalQrFetch(
         `${baseUrl}/api/v1/pa/payment_intents/${encodeURIComponent(String(json.id))}/confirm`,
         {
@@ -1122,30 +1143,49 @@ async function callDynamicQrProviderApi(params: {
           },
           body: JSON.stringify({
             request_id: `${memoCode}_cfm_${Date.now()}`,
-            payment_method: { type: pmType },
+            payment_method: {
+              type: pmType,
+              [pmType]: { flow: 'qrcode' },
+            },
           }),
         },
         { sandboxMode, fetchImpl }
       );
       const cfmJson: any = await confirmRes.json().catch(() => ({}));
-      if (confirmRes.ok && cfmJson?.id) {
-        finalObj = cfmJson;
+      if (!confirmRes.ok || !cfmJson?.id) {
+        throw new SellerGatewayConfigError(
+          'AIRWALLEX_CONFIRM_ERROR',
+          cfmJson?.message || `Airwallex confirm (${pmType}) trả mã HTTP ${confirmRes.status}`,
+          502
+        );
       }
+      finalObj = cfmJson;
+    }
+
+    const awxQrPayload = finalObj?.next_action?.qrcode
+      ? String(finalObj.next_action.qrcode)
+      : finalObj?.qr_code
+        ? String(finalObj.qr_code)
+        : null;
+    const awxQrImageUrl = finalObj?.next_action?.qr_code_url ? String(finalObj.next_action.qr_code_url) : null;
+    const awxCheckoutUrl = finalObj?.next_action?.url
+      ? String(finalObj.next_action.url)
+      : finalObj?.hosted_url
+        ? String(finalObj.hosted_url)
+        : null;
+    if (!awxQrPayload && !awxQrImageUrl && !awxCheckoutUrl) {
+      throw new SellerGatewayConfigError(
+        'AIRWALLEX_NO_QR_PAYLOAD',
+        'Airwallex không trả về mã QR hoặc đường dẫn thanh toán hợp lệ.',
+        502
+      );
     }
 
     return {
       externalIntentId: String(finalObj.id || memoCode),
-      qrPayload: finalObj?.next_action?.qrcode
-        ? String(finalObj.next_action.qrcode)
-        : finalObj?.qr_code
-          ? String(finalObj.qr_code)
-          : null,
-      qrImageUrl: finalObj?.next_action?.qr_code_url ? String(finalObj.next_action.qr_code_url) : null,
-      checkoutUrl: finalObj?.next_action?.url
-        ? String(finalObj.next_action.url)
-        : finalObj?.hosted_url
-          ? String(finalObj.hosted_url)
-          : null,
+      qrPayload: awxQrPayload,
+      qrImageUrl: awxQrImageUrl,
+      checkoutUrl: awxCheckoutUrl,
     };
   }
 
@@ -1163,7 +1203,11 @@ async function callDynamicQrProviderApi(params: {
     const amountStr = formatMinorUnits(amountMinor, exponent);
     const paymentOption = 'abapay_khqr';
     const callbackB64 = btoa(webhookUrl);
-    const hashStr = `${reqTime}${merchantId}${tranId}${amountStr}${paymentOption}${gateway.settlement_currency}`;
+    const lifetimeMin = 15;
+    const qrImageTemplate = 'template3_color';
+    // Official ABA PayWay v1 /generate-qr positional HMAC-SHA512 preimage (omitted optional fields = empty string):
+    // req_time + merchant_id + tran_id + amount + [items..purchase_type] + payment_option + callback_url + [return_deeplink] + currency + [custom_fields..payout] + lifetime + qr_image_template
+    const hashStr = `${reqTime}${merchantId}${tranId}${amountStr}${paymentOption}${callbackB64}${gateway.settlement_currency}${lifetimeMin}${qrImageTemplate}`;
     const hash = await hmacBase64('SHA-512', apiKey, hashStr);
 
     const res = await safeUniversalQrFetch(
@@ -1179,8 +1223,8 @@ async function callDynamicQrProviderApi(params: {
           currency: gateway.settlement_currency,
           payment_option: paymentOption,
           callback_url: callbackB64,
-          lifetime: 15,
-          qr_image_template: 'template3_color',
+          lifetime: lifetimeMin,
+          qr_image_template: qrImageTemplate,
           hash,
         }),
       },
@@ -1292,6 +1336,40 @@ export function sanitizeUniversalQrExternalUrl(raw: unknown): string | null {
   }
 }
 
+export function sanitizeUniversalQrImageUrl(raw: unknown): string | null {
+  const url = String(raw || '').trim();
+  if (!url) return null;
+  if (url.startsWith('data:image/')) {
+    if (
+      url.length <= 512_000 &&
+      /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(url)
+    ) {
+      return url;
+    }
+    throw new SellerGatewayConfigError('INVALID_GATEWAY_URL', 'Gateway returned an unsupported or oversized data URI QR image.', 502);
+  }
+  return sanitizeUniversalQrExternalUrl(url);
+}
+
+const ALLOWED_QR_APP_DEEPLINK_SCHEMES = new Set<string>(['abamobilebank:', 'payway:']);
+
+export function sanitizeUniversalQrCheckoutOrDeeplinkUrl(raw: unknown): string | null {
+  const url = String(raw || '').trim();
+  if (!url) return null;
+  if (/[\x00-\x1f\x7f\s"'<>`\\]/.test(url) || url.length > 2048) {
+    throw new SellerGatewayConfigError('INVALID_GATEWAY_URL', 'Gateway returned an unsafe checkout/deeplink URL.', 502);
+  }
+  try {
+    const parsed = new URL(url);
+    if (ALLOWED_QR_APP_DEEPLINK_SCHEMES.has(parsed.protocol.toLowerCase())) {
+      return url;
+    }
+  } catch {
+    throw new SellerGatewayConfigError('INVALID_GATEWAY_URL', 'Gateway returned a malformed URL.', 502);
+  }
+  return sanitizeUniversalQrExternalUrl(url);
+}
+
 export async function createOrReuseUniversalQrIntent(params: {
   db: D1Database;
   env: { MARKETPLACE_CODE_KEY?: string; [k: string]: any };
@@ -1376,8 +1454,8 @@ export async function createOrReuseUniversalQrIntent(params: {
       });
       externalIntentId = apiRes.externalIntentId;
       qrPayload = apiRes.qrPayload;
-      qrImageUrl = sanitizeUniversalQrExternalUrl(apiRes.qrImageUrl);
-      checkoutUrl = sanitizeUniversalQrExternalUrl(apiRes.checkoutUrl);
+      qrImageUrl = sanitizeUniversalQrImageUrl(apiRes.qrImageUrl);
+      checkoutUrl = sanitizeUniversalQrCheckoutOrDeeplinkUrl(apiRes.checkoutUrl);
     } else {
       const spec = UNIVERSAL_QR_PROVIDERS[gateway.provider_code];
       const qrStd = (pubAcc.local_qr_standard || spec?.local_qr_standard) as LocalQrStandard | undefined;

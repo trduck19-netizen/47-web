@@ -199,7 +199,7 @@ export async function evaluateAndSyncSellerMcpTrust(
     seller.mcp_quarantined_until && String(seller.mcp_quarantined_until) > nowIso
   );
 
-  // Count distinct trusted-buyer reports in last 24h (`trust_score >= 70`)
+  // Count distinct trusted-buyer reports in last 24h (`trust_score >= 70`) on genuine paid/reported orders
   const reportStats = await db
     .prepare(
       `SELECT COUNT(*) AS total_reports,
@@ -209,6 +209,8 @@ export async function evaluateAndSyncSellerMcpTrust(
        WHERE so.seller_id = ?
          AND so.deleted_at IS NULL
          AND so.reported_at IS NOT NULL
+         AND UPPER(COALESCE(so.status, '')) IN ('REPORTED', 'DISPUTED')
+         AND COALESCE(so.price_core, 0) > 0
          AND datetime(so.reported_at) >= datetime('now', '-24 hours')
          AND COALESCE(m.trust_score, 0) >= 70`
     )

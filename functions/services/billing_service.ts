@@ -968,6 +968,7 @@ export async function settleSubscriptionCycleFromX402Direct(
   }
 
   const existingTxTag = `x402:${cfgNetwork}:${txHashClean}`;
+  const existingTxTagLower = existingTxTag.toLowerCase();
   if (cycle.status === 'PAID') {
     const expUnix = Math.floor(Date.parse(String(cycle.period_end || new Date().toISOString())) / 1000);
     return {
@@ -981,8 +982,8 @@ export async function settleSubscriptionCycleFromX402Direct(
 
   const [replayRow, crossOrderReplay] = await Promise.all([
     db
-      .prepare('SELECT id FROM seller_billing_cycles WHERE matched_sepay_tx_id = ? LIMIT 1')
-      .bind(existingTxTag)
+      .prepare("SELECT id FROM seller_billing_cycles WHERE LOWER(COALESCE(matched_sepay_tx_id, '')) = ? LIMIT 1")
+      .bind(existingTxTagLower)
       .first<{ id?: string }>()
       .catch(() => null),
     db
@@ -1034,35 +1035,133 @@ export async function settleSubscriptionCycleFromX402Direct(
   const nextPeriodEnd = cycle.period_end || addHoursIso(nextPeriodStart, intervalH);
   const nextDueAt = cycle.billing_mode === 'POSTPAID_DAILY' ? addHoursIso(nextPeriodEnd, intervalH) : nextPeriodEnd;
 
-  const updRes = await db
-    .prepare(
-      `UPDATE seller_billing_cycles
-       SET status = 'PAID',
-           matched_sepay_tx_id = ?,
-           paid_at = ?,
-           updated_at = ?
-       WHERE id = ? AND status IN ('PENDING', 'OVERDUE')`
-    )
-    .bind(existingTxTag, nowIso, nowIso, cycle.id)
-    .run();
-  if (Number(updRes?.meta?.changes || 0) !== 1) {
-    return { ok: false, code: 'CYCLE_ALREADY_SETTLED' };
-  }
+  // Atomic cross-endpoint claim: record tx_hash in seller_crypto_transactions + settle billing cycle + subscription in ONE db.batch()
+  const subTxClaimId = `sx402_sub_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const subGatewayTransId = `${cfgNetwork}:${txHashClean}`;
+  const paidUsdCents = Number(rpcVerify.paidUsdCents || expectedUsdCents || 0);
+  const paidCryptoText = (paidUsdCents / 100).toFixed(2);
+  const hasCryptoTxTableRow = await db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_crypto_transactions' LIMIT 1")
+    .first<{ name?: string }>()
+    .catch(() => null);
+  const hasCryptoTxTable = Boolean(hasCryptoTxTableRow?.name);
 
-  await db
-    .prepare(
-      `UPDATE seller_billing_subscriptions
-       SET status = 'ACTIVE',
-           current_period_start = ?,
-           current_period_end = ?,
-           next_due_at = ?,
-           last_paid_at = ?,
-           overdue_since = NULL,
-           updated_at = ?
-       WHERE id = ?`
-    )
-    .bind(nextPeriodStart, nextPeriodEnd, nextDueAt, nowIso, nowIso, cycle.subscription_id)
-    .run();
+  try {
+    const settleBatch: D1PreparedStatement[] = [
+      db
+        .prepare(
+          hasCryptoTxTable
+            ? `SELECT CASE
+                 WHEN EXISTS (
+                   SELECT 1 FROM seller_billing_cycles WHERE id = ? AND status IN ('PENDING', 'OVERDUE')
+                 )
+                 AND NOT EXISTS (
+                   SELECT 1 FROM seller_billing_cycles WHERE LOWER(COALESCE(matched_sepay_tx_id, '')) = ?
+                 )
+                 AND NOT EXISTS (
+                   SELECT 1 FROM seller_crypto_transactions WHERE pay_currency = ? AND LOWER(COALESCE(tx_hash, '')) = ?
+                 )
+                 THEN 1
+                 ELSE json('{"bad_x402_sub_entry_invariant')
+               END`
+            : `SELECT CASE
+                 WHEN EXISTS (
+                   SELECT 1 FROM seller_billing_cycles WHERE id = ? AND status IN ('PENDING', 'OVERDUE')
+                 )
+                 AND NOT EXISTS (
+                   SELECT 1 FROM seller_billing_cycles WHERE LOWER(COALESCE(matched_sepay_tx_id, '')) = ?
+                 )
+                 THEN 1
+                 ELSE json('{"bad_x402_sub_entry_invariant')
+               END`
+        )
+        .bind(...(hasCryptoTxTable ? [cycle.id, existingTxTagLower, cfgNetwork, txHashClean] : [cycle.id, existingTxTagLower])),
+    ];
+
+    if (hasCryptoTxTable) {
+      settleBatch.push(
+        db
+          .prepare(
+            `INSERT INTO seller_crypto_transactions (
+               id, order_id, parent_order_id, shop_id, buyer_member_id,
+               provider, amount_vnd, expected_usd_cents, paid_usd_cents,
+               pay_currency, pay_amount_crypto, tx_hash, gateway_trans_id,
+               gateway_fee_vnd, status, exception_code, raw_payload_hash, seller_resolution_note, created_at
+             ) VALUES (?, ?, NULL, ?, ?, 'X402_DIRECT', ?, ?, ?, ?, ?, ?, ?, 0, 'SUCCESS', NULL, NULL, ?, ?)`
+          )
+          .bind(
+            subTxClaimId,
+            String(cycle.id),
+            input.sellerId,
+            cycle.buyer_member_id ? String(cycle.buyer_member_id) : null,
+            expectedAmount,
+            expectedUsdCents,
+            paidUsdCents,
+            cfgNetwork,
+            paidCryptoText,
+            txHashClean,
+            subGatewayTransId,
+            `X402_SUBSCRIPTION_CYCLE:${cycle.subscription_id}`,
+            nowIso
+          )
+      );
+    }
+
+    settleBatch.push(
+      db
+        .prepare(
+          `UPDATE seller_billing_cycles
+           SET status = 'PAID',
+               matched_sepay_tx_id = ?,
+               paid_at = ?,
+               updated_at = ?
+           WHERE id = ? AND status IN ('PENDING', 'OVERDUE')`
+        )
+        .bind(existingTxTagLower, nowIso, nowIso, cycle.id),
+      db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_x402_sub_cycle_invariant') END`),
+      db
+        .prepare(
+          `UPDATE seller_billing_subscriptions
+           SET status = 'ACTIVE',
+               current_period_start = ?,
+               current_period_end = ?,
+               next_due_at = ?,
+               last_paid_at = ?,
+               overdue_since = NULL,
+               updated_at = ?
+           WHERE id = ?`
+        )
+        .bind(nextPeriodStart, nextPeriodEnd, nextDueAt, nowIso, nowIso, cycle.subscription_id),
+      db
+        .prepare(
+          `SELECT CASE
+             WHEN EXISTS (
+               SELECT 1 FROM seller_billing_cycles
+               WHERE id = ? AND status = 'PAID' AND LOWER(COALESCE(matched_sepay_tx_id, '')) = ?
+             )
+             THEN 1
+             ELSE json('{"bad_x402_sub_exit_invariant')
+           END`
+        )
+        .bind(cycle.id, existingTxTagLower)
+    );
+
+    await db.batch(settleBatch);
+  } catch (err: any) {
+    const errMsg = String(err?.message || err || '');
+    if (/(?:bad_x402_sub_|malformed JSON|UNIQUE constraint failed)/i.test(errMsg)) {
+      const recheckCycle = await db
+        .prepare('SELECT status FROM seller_billing_cycles WHERE id = ? LIMIT 1')
+        .bind(cycle.id)
+        .first<{ status?: string }>()
+        .catch(() => null);
+      if (recheckCycle?.status === 'PAID') {
+        return { ok: false, code: 'CYCLE_ALREADY_SETTLED' };
+      }
+      return { ok: false, code: 'X402_TX_REPLAY_DETECTED' };
+    }
+    throw err;
+  }
 
   const expiresAtUnix = Math.floor(Date.parse(nextPeriodEnd) / 1000);
   if (intervalH < 24) {

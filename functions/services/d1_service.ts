@@ -6218,6 +6218,30 @@ export async function loadAllGiveawaysD1(db: D1Database, includeCodes: boolean =
       const rem = isClosed ? 0 : (poolLen !== null
         ? poolLen
         : Math.max(0, Number(gw.remaining_codes !== undefined && gw.remaining_codes !== null ? gw.remaining_codes : 0)));
+      const clm = Math.max(
+        0,
+        Number(
+          gw.claimed_codes !== undefined && gw.claimed_codes !== null
+            ? gw.claimed_codes
+            : (meta.claimed_codes ?? fallback.claimed_codes ?? 0)
+        )
+      );
+      const rawTot = Number(
+        gw.total_codes !== undefined && gw.total_codes !== null
+          ? gw.total_codes
+          : (meta.total_codes ?? fallback.total_codes ?? 0)
+      );
+      const tot = Math.max(rawTot, rem + clm);
+      const coverUrl = meta.cover_image_url || gw.cover_image_url || fallback.cover_image_url || null;
+      const iconUrl = meta.game_icon_url || gw.game_icon_url || fallback.game_icon_url || null;
+      const desc = (meta.description !== undefined && meta.description !== '')
+        ? meta.description
+        : (gw.description || fallback.description || '');
+      const rew = (meta.rewards !== undefined && meta.rewards !== '')
+        ? meta.rewards
+        : (gw.rewards || fallback.rewards || '');
+      const startTime = meta.start_time ?? gw.start_time ?? fallback.start_time ?? null;
+      const endTime = meta.end_time ?? gw.end_time ?? fallback.end_time ?? null;
 
       return {
         ...fallback,

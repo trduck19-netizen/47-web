@@ -1045,7 +1045,7 @@ export async function testCryptoConnection(params: {
   };
 }
 
-interface ParsedCryptoWebhookEvent {
+export interface ParsedCryptoWebhookEvent {
   provider: CryptoGatewayProvider;
   orderRef: string;
   gatewayTransId: string;
@@ -1057,7 +1057,7 @@ interface ParsedCryptoWebhookEvent {
   rawStatus: string;
 }
 
-function parseCryptoWebhookPayload(
+export function parseCryptoWebhookPayload(
   provider: CryptoGatewayProvider,
   payload: Record<string, any>
 ): ParsedCryptoWebhookEvent {
@@ -1074,21 +1074,16 @@ function parseCryptoWebhookPayload(
           : null;
     const txHash = payload.payin_hash || payload.txid || payload.tx_hash || null;
 
+    const hasPosNum = (v: unknown): boolean =>
+      v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) && Number(v) > 0;
+
     let paidUsdCents = 0;
-    if (payload.paid_usd_cents !== undefined && Number.isFinite(Number(payload.paid_usd_cents))) {
+    if (hasPosNum(payload.paid_usd_cents)) {
       paidUsdCents = Math.max(0, Math.round(Number(payload.paid_usd_cents)));
     } else if (
-      payload.outcome_amount !== undefined &&
-      String(payload.outcome_currency || '').toLowerCase() === 'usd' &&
-      Number.isFinite(Number(payload.outcome_amount))
-    ) {
-      paidUsdCents = Math.max(0, Math.round(Number(payload.outcome_amount) * 100));
-    } else if (payload.actually_paid_at_fiat !== undefined && Number.isFinite(Number(payload.actually_paid_at_fiat))) {
-      paidUsdCents = Math.max(0, Math.round(Number(payload.actually_paid_at_fiat) * 100));
-    } else if (
-      Number(payload.actually_paid) > 0 &&
-      Number(payload.pay_amount) > 0 &&
-      Number(payload.price_amount) > 0
+      hasPosNum(payload.actually_paid) &&
+      hasPosNum(payload.pay_amount) &&
+      hasPosNum(payload.price_amount)
     ) {
       const actuallyPaid = Number(payload.actually_paid);
       const payAmt = Number(payload.pay_amount);
@@ -1097,7 +1092,14 @@ function parseCryptoWebhookPayload(
         actuallyPaid >= payAmt
           ? Math.round(priceUsd * 100)
           : Math.floor((actuallyPaid / payAmt) * priceUsd * 100);
-    } else if ((rawStatus === 'finished' || rawStatus === 'confirmed') && Number(payload.price_amount) > 0) {
+    } else if (hasPosNum(payload.actually_paid_at_fiat)) {
+      paidUsdCents = Math.max(0, Math.round(Number(payload.actually_paid_at_fiat) * 100));
+    } else if (
+      hasPosNum(payload.outcome_amount) &&
+      String(payload.outcome_currency || '').toLowerCase() === 'usd'
+    ) {
+      paidUsdCents = Math.max(0, Math.round(Number(payload.outcome_amount) * 100));
+    } else if ((rawStatus === 'finished' || rawStatus === 'confirmed') && hasPosNum(payload.price_amount)) {
       paidUsdCents = Math.round(Number(payload.price_amount) * 100);
     }
 
@@ -1297,31 +1299,41 @@ export async function processCryptoIpnWebhook(params: {
 
   if (!claimWon) {
     const existingTx = await db
-      .prepare('SELECT id, status, gateway_fee_vnd FROM seller_crypto_transactions WHERE provider = ? AND gateway_trans_id = ? LIMIT 1')
+      .prepare('SELECT id, status, paid_usd_cents, gateway_fee_vnd FROM seller_crypto_transactions WHERE provider = ? AND gateway_trans_id = ? LIMIT 1')
       .bind(provider, gatewayTransId)
-      .first<{ id: string; status: string; gateway_fee_vnd?: number }>();
+      .first<{ id: string; status: string; paid_usd_cents?: number; gateway_fee_vnd?: number }>();
 
-    if (
-      existingTx &&
-      (existingTx.status === 'WAITING' || existingTx.status === 'CONFIRMING' || existingTx.status === 'PENDING') &&
-      normalizedState !== 'PENDING'
-    ) {
+    const canPromotePending =
+      Boolean(existingTx) &&
+      (existingTx!.status === 'WAITING' || existingTx!.status === 'CONFIRMING' || existingTx!.status === 'PENDING') &&
+      normalizedState !== 'PENDING';
+    const canPromoteUnderpaid =
+      Boolean(existingTx) &&
+      existingTx!.status === 'UNDERPAID' &&
+      normalizedState === 'PAID' &&
+      paidUsdCents > Math.max(0, Number(existingTx!.paid_usd_cents || 0));
+
+    if (canPromotePending || canPromoteUnderpaid) {
       const promoteRes: any = await db
         .prepare(`
           UPDATE seller_crypto_transactions
-          SET status = ?, paid_usd_cents = ?, tx_hash = COALESCE(?, tx_hash), raw_payload_hash = ?
-          WHERE id = ? AND status IN ('WAITING', 'CONFIRMING', 'PENDING')
+          SET status = ?,
+              paid_usd_cents = ?,
+              exception_code = NULL,
+              tx_hash = COALESCE(?, tx_hash),
+              raw_payload_hash = ?
+          WHERE id = ? AND status IN ('WAITING', 'CONFIRMING', 'PENDING', 'UNDERPAID')
         `)
-        .bind(initialTxStatus, paidUsdCents, txHash, rawPayloadHash, existingTx.id)
+        .bind(initialTxStatus, paidUsdCents, txHash, rawPayloadHash, existingTx!.id)
         .run();
       if (Number(promoteRes?.meta?.changes ?? promoteRes?.changes ?? 0) === 1) {
-        activeTxId = existingTx.id;
+        activeTxId = existingTx!.id;
       } else {
         return {
           status: 'DUPLICATE_IDEMPOTENT',
           message: `Giao dịch Crypto ${gatewayTransId} đã được xử lý trước đó.`,
           gatewayTransId,
-          gatewayFeeVnd: Number(existingTx.gateway_fee_vnd || 0),
+          gatewayFeeVnd: Number(existingTx!.gateway_fee_vnd || 0),
         };
       }
     } else {
@@ -2142,14 +2154,40 @@ export async function verifyAndSettleX402DirectPayment(params: {
     expectedUsdCents = convertVndToMinorUnits(requiredAmountVnd, 'USD', fxRates).amountMinor;
   }
 
-  // Fast replay check before external RPC call
-  const existingTx = await db
-    .prepare(
-      'SELECT id, parent_order_id, status FROM seller_crypto_transactions WHERE pay_currency = ? AND LOWER(tx_hash) = ? LIMIT 1'
-    )
-    .bind(network, txHash)
-    .first<{ id: string; parent_order_id?: string | null; status?: string }>()
+  // Fast replay check before external RPC call (both order transactions & subscription billing cycles)
+  const billingCycleTxTagLower = `x402:${network}:${txHash}`.toLowerCase();
+  const hasBillingCyclesTableRow = await db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_billing_cycles' LIMIT 1")
+    .first<{ name?: string }>()
     .catch(() => null);
+  const hasBillingCyclesTable = Boolean(hasBillingCyclesTableRow?.name);
+
+  const [existingTx, existingCycleTx] = await Promise.all([
+    db
+      .prepare(
+        'SELECT id, parent_order_id, status FROM seller_crypto_transactions WHERE pay_currency = ? AND LOWER(tx_hash) = ? LIMIT 1'
+      )
+      .bind(network, txHash)
+      .first<{ id: string; parent_order_id?: string | null; status?: string }>()
+      .catch(() => null),
+    hasBillingCyclesTable
+      ? db
+          .prepare("SELECT id FROM seller_billing_cycles WHERE LOWER(COALESCE(matched_sepay_tx_id, '')) = ? LIMIT 1")
+          .bind(billingCycleTxTagLower)
+          .first<{ id?: string }>()
+          .catch(() => null)
+      : Promise.resolve(null),
+  ]);
+  if (existingCycleTx?.id) {
+    return {
+      httpStatus: 409,
+      status: 'REPLAY_BLOCKED',
+      code: 'X402_TX_REPLAY_DETECTED',
+      txHash,
+      network,
+      message: 'Mã giao dịch on-chain (tx_hash) đã được sử dụng cho chu kỳ thuê bao khác — từ chối replay.',
+    };
+  }
   if (existingTx) {
     if (
       String(existingTx.parent_order_id || '') === parentOrderId &&
@@ -2194,7 +2232,7 @@ export async function verifyAndSettleX402DirectPayment(params: {
   }
   const { confirmations, paidUsdCents, receivedRawUnits } = rpcVerify;
 
-  // Atomic replay lock inside db.batch() with entry/exit json('{"bad_invariant') guards (ISSUE-419)
+  // Atomic replay lock inside db.batch() with entry/exit json('{"bad_invariant') guards (ISSUE-419 + P0-05)
   const txId = `sx402_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const nowIso = new Date().toISOString();
   const gatewayTransId = `${network}:${txHash}`;
@@ -2203,7 +2241,27 @@ export async function verifyAndSettleX402DirectPayment(params: {
   try {
     await db.batch([
       db
-        .prepare(`
+        .prepare(
+          hasBillingCyclesTable
+            ? `
+          SELECT CASE
+            WHEN NOT EXISTS (
+              SELECT 1 FROM seller_crypto_transactions
+              WHERE pay_currency = ? AND LOWER(tx_hash) = ?
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM seller_billing_cycles
+              WHERE LOWER(COALESCE(matched_sepay_tx_id, '')) = ?
+            )
+            AND EXISTS (
+              SELECT 1 FROM seller_orders
+              WHERE parent_order_id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
+            )
+            THEN 1
+            ELSE json('{"bad_x402_claim_invariant')
+          END
+        `
+            : `
           SELECT CASE
             WHEN NOT EXISTS (
               SELECT 1 FROM seller_crypto_transactions
@@ -2216,8 +2274,9 @@ export async function verifyAndSettleX402DirectPayment(params: {
             THEN 1
             ELSE json('{"bad_x402_claim_invariant')
           END
-        `)
-        .bind(network, txHash, parentOrderId),
+        `
+        )
+        .bind(...(hasBillingCyclesTable ? [network, txHash, billingCycleTxTagLower, parentOrderId] : [network, txHash, parentOrderId])),
       db
         .prepare(`
           INSERT INTO seller_crypto_transactions (

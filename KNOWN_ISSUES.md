@@ -37,7 +37,12 @@
 
 ---
 
-## 2. NHẬT KÝ ISSUE GẦN NHẤT (ISSUE-445 → ISSUE-428)
+## 2. NHẬT KÝ ISSUE GẦN NHẤT (ISSUE-446 → ISSUE-428)
+
+### ISSUE-446: Đợt 1/5 — Vá 16 Lỗi P0 Toàn Sàn (Mục 620, Suite `#118`) — `esbuild` Cấm `import('node:crypto')` Tĩnh, `seller_orders` Không Có `paid_at`, X402 Cross-Table Claim & `workerd` R2 Known-Length Stream (16/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Động tải `node:crypto` & `workerd` R2 Streaming (`r2_digital_delivery_service.ts`)*: Trên Cloudflare Workers thật (`workerd`), `R2Bucket.put()` từ chối `ReadableStream` không rõ độ dài (phải dùng `FixedLengthStream(contentLength)` khi có `Content-Length`, `bucket.createMultipartUpload()` với lô 5 MiB khi chunked, hoặc `Uint8Array` cho tệp nhỏ); đồng thời nhánh fallback Node test PHẢI dùng biến động `const nodeModName = 'node:' + 'crypto'; await import(/* @vite-ignore */ nodeModName)` (cấm `import('node:crypto')` tĩnh vì `esbuild` sẽ lỗi build `dist/_worker.js`).
+  2. *Khóa trạng thái MCP `report_order`, PII Broadcast & Rào Tài Chính Nguyên Tử (`mcp_buyer_routes.ts`, `billing_service.ts`, `pay-core.ts`, `d1_core_commerce_service.ts`)*: Bảng `seller_orders` trên `schema/d1_prod_schema.sql` KHÔNG có cột `paid_at` — chặn phá khóa MCP 0đ bằng điều kiện `UPPER(status) IN ('PAID','PROCESSING','SHIPPING','DELIVERED') AND released_at IS NULL AND reported_at IS NULL` kèm lọc `UPPER(status) IN ('REPORTED','DISPUTED') AND price_core > 0` trong `evaluateAndSyncSellerMcpTrust`. Mọi thanh toán X402 thuê bao PHẢI ghi claim vào `seller_crypto_transactions` trong cùng `db.batch()`; mọi email >1 người nhận PHẢI tách theo từng cá nhân; và `checkAndExpireSellerOrdersD1` PHẢI đọc LIVE `affiliate_wholesale_reserved_core` + hoàn kho trong cùng 1 `db.batch()` với `UPDATE status = 'EXPIRED'`.
 
 ### ISSUE-445: Wave 3 — Chặng 10B Chống Spam Auto-Shop & Bot Telegram API Sourcing → `/api/mcp/seller` (`0111`, Mục 619, Suite `#117`) — Phiên Web Là `MEMBER_SESSION`, Cột Thật `mission_ai_api_keys.scope`/`seller_subaccounts`/`seller_telegram_bots`, Không Tạo Vòng Lặp Import & Khóa CAS Chống Duyệt Trùng (16/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:

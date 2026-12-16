@@ -1202,7 +1202,9 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                     ? 'crypto_direct'
                     : paymentMethod === 'alipay'
                       ? 'alipay_direct'
-                      : 'vietqr',
+                      : paymentMethod === 'universal_qr'
+                        ? 'universal_qr'
+                        : 'vietqr',
             };
             if (isPhysical && resolvedPaidId) {
               const shipRes = await shippingService.requestServerWaybill(resolvedPaidId, {
@@ -1305,6 +1307,108 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     }, 2500);
   };
 
+  const handleUniversalQrPaidConfirmed = async (parentOrderId: string) => {
+    if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+    if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
+    setQrStatus('paid');
+    confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+    onShowToast(
+      t('checkoutModal.qrSuccessTitle'),
+      isPhysical ? t('checkoutModal.qrSuccessPhysicalDesc') : t('universalQrCheckout.proofPaidSuccess'),
+      'success'
+    );
+    try {
+      const token = user?.session_token || localStorage.getItem('pine_auth_token') || '';
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+      const res = await fetch(`/api/seller-orders/multi/${encodeURIComponent(parentOrderId)}?t=${Date.now()}`, {
+        headers,
+      });
+      const data: any = res.ok ? await res.json().catch(() => ({})) : {};
+      const children = Array.isArray(data.child_orders) ? data.child_orders : [];
+      const codeList = children.map((c: any) => c.delivered_code).filter(Boolean);
+      const physicalChild = children.find((c: any) => c.product_type === 'physical') || children[0] || null;
+      const resolvedPaidId = String(
+        (isPhysical && physicalChild?.id) ||
+          data?.parent_order?.parent_order_code ||
+          data?.parent_order?.id ||
+          parentOrderId
+      );
+      const resolvedPaidCode = String(
+        (isPhysical && (physicalChild?.order_code || physicalChild?.id)) ||
+          data?.parent_order?.parent_order_code ||
+          data?.parent_order?.id ||
+          parentOrderId
+      );
+      const completedPayload: any = {
+        id: resolvedPaidId,
+        orderCode: resolvedPaidCode,
+        productId: effectiveTargetId,
+        product_id: effectiveTargetId,
+        productTitle: liveProduct?.title,
+        product_title: liveProduct?.title,
+        game_name: liveProduct?.game_name || 'Game',
+        amount: Number(data?.parent_order?.total_amount || finalGrandTotal || totalPrice),
+        quantity: safeQty,
+        unit_price: Math.round(
+          Number(data?.parent_order?.total_amount || finalGrandTotal || totalPrice) / Math.max(1, safeQty)
+        ),
+        code_content: isPhysical ? t('checkoutModal.successPackingStatus') : codeList.join('\n'),
+        code_items: codeList,
+        deliveredCodes: codeList,
+        status: isPhysical ? 'pending' : 'completed',
+        order_type: isPhysical ? 'physical' : 'digital',
+        shipping_name: isPhysical ? shippingName.trim() : undefined,
+        shipping_phone: isPhysical ? shippingPhone.trim() : undefined,
+        shipping_address: isPhysical ? shippingAddress.trim() : undefined,
+        shipping_note: isPhysical ? shippingNote.trim() : undefined,
+        shipping_fee: isPhysical ? finalShippingFee : 0,
+        carrier: isPhysical ? selectedCarrier : undefined,
+        carrier_name: isPhysical ? (CARRIERS[selectedCarrier]?.name || selectedCarrier) : undefined,
+        tracking_code: '',
+        created_at: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        payment_method: 'universal_qr',
+      };
+      if (isPhysical && resolvedPaidId) {
+        const shipRes = await shippingService.requestServerWaybill(resolvedPaidId, {
+          carrierCode: selectedCarrier,
+          shipmentOpId: `shipop_uqr_${resolvedPaidId}`,
+        });
+        if (shipRes.waybillCreated && shipRes.record?.trackingCode) {
+          completedPayload.tracking_code = shipRes.record.trackingCode;
+          setTrackingModalOrder(shipRes.record);
+          setWaybillStatusState('CONFIRMED');
+        } else {
+          setTrackingModalOrder(shipRes.record || null);
+          setWaybillStatusState(shipRes.code === 'CARRIER_TIMEOUT' ? 'TIMEOUT_UNVERIFIED' : 'AWAITING_WAYBILL');
+        }
+      }
+      setCompletedOrder(completedPayload);
+    } catch {
+      setCompletedOrder({
+        id: parentOrderId,
+        orderCode: parentOrderId,
+        productId: effectiveTargetId,
+        product_id: effectiveTargetId,
+        productTitle: liveProduct?.title,
+        product_title: liveProduct?.title,
+        game_name: liveProduct?.game_name || 'Game',
+        amount: Number(finalGrandTotal || totalPrice),
+        quantity: safeQty,
+        unit_price: Math.round(Number(finalGrandTotal || totalPrice) / Math.max(1, safeQty)),
+        code_content: isPhysical ? t('checkoutModal.successPackingStatus') : '',
+        code_items: [],
+        deliveredCodes: [],
+        status: isPhysical ? 'pending' : 'completed',
+        order_type: isPhysical ? 'physical' : 'digital',
+        created_at: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        payment_method: 'universal_qr',
+      } as any);
+    }
+  };
+
   const handleCreateUniversalQrOrder = async () => {
     if (!user) {
       if (onOpenAuth) onOpenAuth();
@@ -1318,6 +1422,22 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     if (selectedPlatformVoucher?.code) {
       setDirectGatewayErrorMsg(t('sellerAlipay.platformVoucherBlocked'));
       return;
+    }
+    if (isPhysical) {
+      if (!shippingName.trim()) {
+        onShowToast(t('checkoutModal.toastMissingNameTitle'), t('checkoutModal.toastMissingNameDesc'), 'error');
+        return;
+      }
+      const cleanPhone = shippingPhone.trim().replace(/\s+/g, '');
+      if (!cleanPhone || !/^(0|\+84)[3|5|7|8|9][0-9]{8}$/.test(cleanPhone)) {
+        onShowToast(t('checkoutModal.toastInvalidPhoneTitle'), t('checkoutModal.toastInvalidPhoneDesc'), 'error');
+        return;
+      }
+      if (!shippingAddress.trim() || shippingAddress.trim().length < 6) {
+        onShowToast(t('checkoutModal.toastMissingAddressTitle'), t('checkoutModal.toastMissingAddressDesc'), 'error');
+        return;
+      }
+      saveShippingCache(shippingName.trim(), shippingPhone.trim(), shippingAddress.trim());
     }
     if (isRiskChecking || isRiskBlocked || isRiskHighUnacked) return;
     setCreatingUniversalQr(true);
@@ -1348,6 +1468,16 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
           sponsored_attributions: getActiveSponsoredAttributions(),
           acknowledge_high_risk: riskAckChecked,
           risk_acknowledged_seller_ids: riskAckChecked && sellerIdForLookup ? [sellerIdForLookup] : [],
+          ...(isPhysical
+            ? {
+                shipping_name: shippingName.trim(),
+                shipping_phone: shippingPhone.trim(),
+                shipping_address: shippingAddress.trim(),
+                shipping_note: shippingNote.trim(),
+                shipping_carrier: selectedCarrier,
+                shipping_fee: finalShippingFee,
+              }
+            : {}),
         }),
         signal: AbortSignal.timeout(15000),
       });
@@ -1377,7 +1507,13 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
         return;
       }
       setUniversalQrSession(initData as UniversalQrSessionData);
+      const parsedExpMs = Date.parse(String(initData.expires_at || orderData.parent_order.expires_at || ''));
+      const expiresAtMs = Number.isFinite(parsedExpMs) && parsedExpMs > Date.now()
+        ? parsedExpMs
+        : Date.now() + 15 * 60 * 1000;
+      setQrSecondsLeft(Math.max(1, Math.floor((expiresAtMs - Date.now()) / 1000)));
       setQrStatus('waiting');
+      startQrPolling(String(orderData.parent_order.id), expiresAtMs, true);
     } catch {
       setDirectGatewayErrorMsg(t('universalQrCheckout.connectionError'));
     } finally {
@@ -4004,8 +4140,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                         Authorization: `Bearer ${user?.session_token || localStorage.getItem('pine_auth_token') || ''}`,
                       })}
                       onPaid={() => {
-                        setQrStatus('paid');
-                        onShowToast(t('common.success'), t('universalQrCheckout.proofPaidSuccess'), 'success');
+                        void handleUniversalQrPaidConfirmed(universalQrSession.parent_order_id);
                       }}
                     />
                   ) : (

@@ -540,10 +540,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           fetchImpl: (context as any).fetchImpl,
         });
       } catch (uqrErr) {
-        if (missingWholesaleTotal > 0 && sellerOwnerMemberId) {
+        if (missingWholesaleTotal > 0 && sellerOwnerMemberId && affiliateReservesToAdd.length > 0) {
+          const guardConds = affiliateReservesToAdd
+            .map(
+              () =>
+                "EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL AND COALESCE(affiliate_wholesale_reserved_core, 0) >= ?)"
+            )
+            .join(' AND ');
+          const guardBinds = affiliateReservesToAdd.flatMap((itemRes) => [itemRes.childId, itemRes.addReserve]);
           const rbBatch: D1PreparedStatement[] = [
-            env.DB.prepare('UPDATE members SET balance = balance + ?, updated_at = ? WHERE id = ?')
-              .bind(missingWholesaleTotal, nowIso, sellerOwnerMemberId),
+            env.DB.prepare(`
+              SELECT CASE
+                WHEN ${guardConds}
+                THEN 1
+                ELSE json('{"bad_uqr_rollback_invariant')
+              END
+            `).bind(...guardBinds),
           ];
           for (const itemRes of affiliateReservesToAdd) {
             rbBatch.push(
@@ -551,10 +563,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 UPDATE seller_orders
                 SET affiliate_wholesale_reserved_core = MAX(0, COALESCE(affiliate_wholesale_reserved_core, 0) - ?),
                     updated_at = ?
-                WHERE id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
-              `).bind(itemRes.addReserve, nowIso, itemRes.childId)
+                WHERE id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL AND COALESCE(affiliate_wholesale_reserved_core, 0) >= ?
+              `).bind(itemRes.addReserve, nowIso, itemRes.childId, itemRes.addReserve),
+              env.DB.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_uqr_rollback_order_invariant') END`)
             );
           }
+          rbBatch.push(
+            env.DB.prepare('UPDATE members SET balance = balance + ?, updated_at = ? WHERE id = ?')
+              .bind(missingWholesaleTotal, nowIso, sellerOwnerMemberId),
+            env.DB.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_uqr_rollback_member_invariant') END`)
+          );
           await env.DB.batch(rbBatch).catch(() => {});
         }
         throw uqrErr;
@@ -955,10 +973,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const rollbackAffiliateReserve = async () => {
-      if (missingWholesaleTotal > 0 && sellerOwnerMemberId) {
+      if (missingWholesaleTotal > 0 && sellerOwnerMemberId && affiliateReservesToAdd.length > 0) {
+        const guardConds = affiliateReservesToAdd
+          .map(
+            () =>
+              "EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL AND COALESCE(affiliate_wholesale_reserved_core, 0) >= ?)"
+          )
+          .join(' AND ');
+        const guardBinds = affiliateReservesToAdd.flatMap((itemRes) => [itemRes.childId, itemRes.addReserve]);
         const rbBatch: D1PreparedStatement[] = [
-          env.DB.prepare('UPDATE members SET balance = balance + ?, updated_at = ? WHERE id = ?')
-            .bind(missingWholesaleTotal, nowIso, sellerOwnerMemberId),
+          env.DB.prepare(`
+            SELECT CASE
+              WHEN ${guardConds}
+              THEN 1
+              ELSE json('{"bad_gw_rollback_invariant')
+            END
+          `).bind(...guardBinds),
         ];
         for (const itemRes of affiliateReservesToAdd) {
           rbBatch.push(
@@ -966,27 +996,33 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               walletEnabled
                 ? `
               UPDATE seller_orders
-              SET affiliate_wholesale_reserved_core = MAX(0, affiliate_wholesale_reserved_core - ?),
+              SET affiliate_wholesale_reserved_core = MAX(0, COALESCE(affiliate_wholesale_reserved_core, 0) - ?),
                   payment_method = 'CORE',
                   payment_channel = 'CORE',
                   updated_at = ?
-              WHERE id = ? AND status = 'PENDING_PAYMENT'
+              WHERE id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL AND COALESCE(affiliate_wholesale_reserved_core, 0) >= ?
             `
                 : `
               UPDATE seller_orders
-              SET affiliate_wholesale_reserved_core = MAX(0, affiliate_wholesale_reserved_core - ?),
+              SET affiliate_wholesale_reserved_core = MAX(0, COALESCE(affiliate_wholesale_reserved_core, 0) - ?),
                   payment_method = ?,
                   payment_channel = ?,
                   updated_at = ?
-              WHERE id = ? AND status = 'PENDING_PAYMENT'
+              WHERE id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL AND COALESCE(affiliate_wholesale_reserved_core, 0) >= ?
             `
             ).bind(
               ...(walletEnabled
-                ? [itemRes.addReserve, nowIso, itemRes.childId]
-                : [itemRes.addReserve, targetPaymentMethod, targetPaymentChannel, nowIso, itemRes.childId])
-            )
+                ? [itemRes.addReserve, nowIso, itemRes.childId, itemRes.addReserve]
+                : [itemRes.addReserve, targetPaymentMethod, targetPaymentChannel, nowIso, itemRes.childId, itemRes.addReserve])
+            ),
+            env.DB.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_gw_rollback_order_invariant') END`)
           );
         }
+        rbBatch.push(
+          env.DB.prepare('UPDATE members SET balance = balance + ?, updated_at = ? WHERE id = ?')
+            .bind(missingWholesaleTotal, nowIso, sellerOwnerMemberId),
+          env.DB.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_gw_rollback_member_invariant') END`)
+        );
         await env.DB.batch(rbBatch).catch(() => {});
       }
     };

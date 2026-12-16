@@ -219,6 +219,7 @@ export const ALLOWED_SHOPEE_HOSTS = new Set<string>([
   'shopee.vn',
   'www.shopee.vn',
   's.shopee.vn',
+  'shope.ee',
   'shp.ee',
   'vn.shp.ee',
   'sv.shopee.vn',
@@ -234,6 +235,7 @@ export const ALLOWED_TIKTOK_HOSTS = new Set<string>([
 
 export const ALLOWED_SHORTENER_HOSTS = new Set<string>([
   's.shopee.vn',
+  'shope.ee',
   'shp.ee',
   'vn.shp.ee',
   'vt.tiktok.com',
@@ -1257,9 +1259,10 @@ export function buildOutboundAffiliateLink(params: {
   platform: DealPlatform;
   credentialMode: DealCredentialMode;
   activeCredentials: Record<string, string>;
+  trustedProviderOffer?: boolean;
 }): string {
   const validatedBase = validateSafeOutboundDealUrl(params.baseTargetUrl, {
-    requireCanonicalProductHost: params.credentialMode === 'PLATFORM_POOL',
+    requireCanonicalProductHost: params.credentialMode === 'PLATFORM_POOL' && !params.trustedProviderOffer,
   });
   const { clickCode, platform, activeCredentials } = params;
 
@@ -1275,7 +1278,7 @@ export function buildOutboundAffiliateLink(params: {
   }
 
   const out = new URL(validatedBase);
-  if (params.credentialMode === 'PLATFORM_POOL') {
+  if (params.credentialMode === 'PLATFORM_POOL' && !params.trustedProviderOffer) {
     for (const stripKey of ['sub_id', 'aff_sid', 'af_siteid', 'aff_id', 'utm_source', 'utm_medium', 'utm_campaign']) {
       out.searchParams.delete(stripKey);
     }
@@ -1287,6 +1290,33 @@ export function buildOutboundAffiliateLink(params: {
     out.searchParams.set('aff_id', activeCredentials.tiktok_affiliate_id);
   }
   return validateSafeOutboundDealUrl(out.toString());
+}
+
+export async function computeTikTokShopOpenApiV2Sign(params: {
+  appSecret: string;
+  apiPath: string;
+  queryParams: Record<string, string>;
+  bodyText: string;
+}): Promise<string> {
+  const sortedKeys = Object.keys(params.queryParams)
+    .filter((k) => k !== 'sign' && k !== 'access_token')
+    .sort();
+  let paramConcat = '';
+  for (const k of sortedKeys) {
+    paramConcat += `${k}${params.queryParams[k]}`;
+  }
+  const signBase = `${params.appSecret}${params.apiPath}${paramConcat}${params.bodyText}${params.appSecret}`;
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(params.appSecret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sigBuf = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(signBase));
+  return Array.from(new Uint8Array(sigBuf))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
 }
 
 async function fetchD1CatalogOffers(
@@ -1383,6 +1413,9 @@ async function fetchExternalProviderAdapterOffers(params: {
           }
           const domainStr = safeUrl.toLowerCase();
           const itemPlatform: DealPlatform = domainStr.includes('tiktok') ? 'TIKTOK' : 'SHOPEE';
+          const rawDiscountVal = toSafeNonNegInt(item.discount, 0);
+          const rawBasePriceVal = toSafeNonNegInt(item.price, 0);
+          const effectiveListedVnd = rawDiscountVal > 0 ? rawDiscountVal : rawBasePriceVal;
           offers.push({
             id: `at_${String(item.id || item.sku || crypto.randomUUID()).slice(0, 36)}`,
             provider: 'ACCESSTRADE',
@@ -1392,8 +1425,8 @@ async function fetchExternalProviderAdapterOffers(params: {
             normalized_keywords: normalizeDealKeywords(String(item.name || '')).join(' '),
             title: String(item.name || 'Verified Offer').slice(0, 180),
             image_url: sanitizeDealImageUrlOrFallback(item.image),
-            listed_price_vnd: toSafeNonNegInt(item.discount ?? item.price, 0),
-            original_price_vnd: toSafeNonNegInt(item.price, 0),
+            listed_price_vnd: effectiveListedVnd,
+            original_price_vnd: Math.max(rawBasePriceVal, effectiveListedVnd),
             shop_name: String(item.merchant || 'AccessTrade Partner'),
             is_mall: true,
             rating_star: 4.9,
@@ -1412,7 +1445,7 @@ async function fetchExternalProviderAdapterOffers(params: {
       const shopeeAppId = creds.app_id || creds.api_key;
       const shopeeSecret = creds.app_secret || creds.api_secret;
       const payloadStr = JSON.stringify({
-        query: `{ productOfferV2(keyword: ${JSON.stringify(queryStr || resolved.external_item_id)}, limit: 8) { nodes { itemId productName priceMin imageUrl offerLink shopName commissionRate } } }`,
+        query: `{ productOfferV2(keyword: ${JSON.stringify(queryStr || resolved.external_item_id)}, limit: 8) { nodes { itemId productName priceMin imageUrl productLink offerLink shopName commissionRate } } }`,
       });
       const ts = Math.floor(Date.now() / 1000);
       const sigBuf = await crypto.subtle.digest(
@@ -1439,7 +1472,7 @@ async function fetchExternalProviderAdapterOffers(params: {
           for (const n of nodes.slice(0, 8)) {
             let safeUrl = '';
             try {
-              safeUrl = validateSafeOutboundDealUrl(String(n.offerLink || ''));
+              safeUrl = validateSafeOutboundDealUrl(String(n.offerLink || n.productLink || ''));
             } catch {
               continue;
             }
@@ -1469,20 +1502,37 @@ async function fetchExternalProviderAdapterOffers(params: {
       } else {
         await res.body?.cancel?.().catch(() => {});
       }
-    } else if (providerRow.provider_id === 'TIKTOK_PARTNER' && (creds.app_key || creds.app_id || creds.api_key) && (creds.access_token || creds.api_secret)) {
-      const tiktokAppKey = creds.app_key || creds.app_id || creds.api_key;
-      const tiktokToken = creds.access_token || creds.api_secret;
-      const endpoint = new URL('https://open-api.tiktokglobalshop.com/affiliate_buyer/202405/products/search');
+    } else if (
+      providerRow.provider_id === 'TIKTOK_PARTNER' &&
+      (creds.app_key || creds.app_id || creds.api_key) &&
+      (creds.app_secret || creds.api_secret) &&
+      creds.access_token
+    ) {
+      const tiktokAppKey = String(creds.app_key || creds.app_id || creds.api_key).trim();
+      const tiktokAppSecret = String(creds.app_secret || creds.api_secret).trim();
+      const tiktokAccessToken = String(creds.access_token).trim();
+      const apiPath = '/affiliate_buyer/202405/products/search';
+      const tsStr = String(Math.floor(Date.now() / 1000));
+      const bodyStr = JSON.stringify({ title_keywords: queryStr || resolved.external_item_id, page_size: 8 });
+      const sign = await computeTikTokShopOpenApiV2Sign({
+        appSecret: tiktokAppSecret,
+        apiPath,
+        queryParams: { app_key: tiktokAppKey, timestamp: tsStr },
+        bodyText: bodyStr,
+      });
+      const endpoint = new URL(`https://open-api.tiktokglobalshop.com${apiPath}`);
       endpoint.searchParams.set('app_key', tiktokAppKey);
+      endpoint.searchParams.set('timestamp', tsStr);
+      endpoint.searchParams.set('sign', sign);
       const res = await fetchImpl(endpoint.toString(), {
         method: 'POST',
         redirect: 'manual',
         signal: AbortSignal.timeout(3500),
         headers: {
           'Content-Type': 'application/json',
-          'x-tts-access-token': tiktokToken,
+          'x-tts-access-token': tiktokAccessToken,
         },
-        body: JSON.stringify({ title_keywords: queryStr || resolved.external_item_id, page_size: 8 }),
+        body: bodyStr,
       });
       if (res.ok) {
         const data = (await res.json().catch(() => ({}))) as any;
@@ -1941,6 +1991,7 @@ export async function resolveDealHunterLink(params: {
         platform: raw.platform,
         credentialMode: surfaceState.credential_mode,
         activeCredentials: activeOutboundCredentials,
+        trustedProviderOffer: raw.provider === 'SHOPEE_OPENAPI' || raw.provider === 'ACCESSTRADE',
       });
     } catch (linkErr: any) {
       // Ephemeral un-matched source fallback URL may remain on a shortener after upstream timeout; preserve safely.

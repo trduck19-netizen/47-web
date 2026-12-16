@@ -4330,7 +4330,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                         <button
                           type="button"
                           onClick={() => {
-                            handleDelete(article.id);
+                            void handleDeleteArticle(article.id, article.title);
                           }}
                           className="px-2.5 py-1 rounded-xl bg-slate-700 hover:bg-rose-600 text-slate-300 hover:text-white text-[11px] font-bold transition-all shrink-0 cursor-pointer"
                         >

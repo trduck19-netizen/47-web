@@ -6717,7 +6717,7 @@ class AdminDataService {
         publisher: ug.publisher,
         category: ug.category,
         rating: 5.0,
-        icon_url: ug.iconUrl || `/game_icons/${ug.slug}.webp`,
+        icon_url: ug.iconUrl || '/package-placeholder.svg',
         banner_url: ug.bannerUrl,
         description: ug.description || `Tổng hợp trọn bộ giftcode ${ug.name} mới nhất 2026.`,
         short_description: `Giftcode ${ug.name} tân thủ mừng mở server.`,
@@ -6728,7 +6728,9 @@ class AdminDataService {
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
-      await this.saveGame(newGame);
+      this.games.unshift(newGame);
+      this.saveGames();
+      this.logAction('CREATE_GAME', newGame.id, 'INFO', { name: newGame.name, source: 'UPCOMING_LAUNCH' });
     }
 
     // 3. Kích hoạt toàn bộ giftcode dự kiến vào kho custom code

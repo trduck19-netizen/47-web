@@ -1934,10 +1934,20 @@ export async function checkAndExpireSellerOrdersD1(
           AND EXISTS (SELECT 1 FROM seller_orders WHERE id = seller_codes.order_id AND status = 'EXPIRED')
       `).bind(oId);
 
+      const isPhysicalOrd = String(ord.product_type || '').toLowerCase() === 'physical';
+      const effectiveFulfillment = String(ord.origin_fulfillment_mode || ord.listing_fulfillment_mode || 'AUTO_VAULT').toUpperCase();
+      const isManualServiceOrd = !isPhysicalOrd && effectiveFulfillment === 'MANUAL_SERVICE';
+      const isAffiliateListing = Number(ord.listing_is_affiliate || 0) === 1 && Boolean(ord.listing_origin_product_id);
+      const stockTargetProductId =
+        isPhysicalOrd || isManualServiceOrd
+          ? (isAffiliateListing ? String(ord.listing_origin_product_id) : String(ord.product_id || ''))
+          : '';
+      const sellerOwnerMemberId = ord.seller_owner_member_id ? String(ord.seller_owner_member_id).trim() : '';
+
       let orderExpiredChanges = 0;
       if (reservedAffCredit > 0 && resolvedAffPartnershipId && hasAffCreditReservedCol && hasSapOpenDebtCol) {
         try {
-          await db.batch([
+          const creditExpBatch: D1PreparedStatement[] = [
             db.prepare(`
               SELECT CASE
                 WHEN EXISTS (
@@ -1952,10 +1962,32 @@ export async function checkAndExpireSellerOrdersD1(
                 ELSE json('{"bad_invariant')
               END
             `).bind(oId, reservedAffCredit, resolvedAffPartnershipId),
+          ];
+          if (sellerOwnerMemberId) {
+            creditExpBatch.push(
+              db.prepare(`
+                UPDATE members
+                SET balance = balance + COALESCE((
+                      SELECT affiliate_wholesale_reserved_core
+                      FROM seller_orders
+                      WHERE id = ? AND status = 'PENDING_PAYMENT' AND NOT ${directPendingBareExpr}
+                    ), 0),
+                    updated_at = datetime('now')
+                WHERE id = ?
+                  AND COALESCE((
+                      SELECT affiliate_wholesale_reserved_core
+                      FROM seller_orders
+                      WHERE id = ? AND status = 'PENDING_PAYMENT' AND NOT ${directPendingBareExpr}
+                    ), 0) > 0
+              `).bind(oId, sellerOwnerMemberId, oId)
+            );
+          }
+          creditExpBatch.push(
             db.prepare(`
               UPDATE seller_orders
               SET status = 'EXPIRED',
                   affiliate_credit_reserved_vnd = 0,
+                  affiliate_wholesale_reserved_core = 0,
                   updated_at = datetime('now')
               WHERE id = ? AND status = 'PENDING_PAYMENT'
                 AND NOT ${directPendingBareExpr}
@@ -1974,13 +2006,25 @@ export async function checkAndExpireSellerOrdersD1(
                 WHEN changes() = 1
                   AND EXISTS (
                     SELECT 1 FROM seller_orders
-                    WHERE id = ? AND status = 'EXPIRED' AND COALESCE(affiliate_credit_reserved_vnd, 0) = 0
+                    WHERE id = ? AND status = 'EXPIRED'
+                      AND COALESCE(affiliate_credit_reserved_vnd, 0) = 0
+                      AND COALESCE(affiliate_wholesale_reserved_core, 0) = 0
                   )
                 THEN 1
                 ELSE json('{"bad_invariant')
               END
-            `).bind(oId),
-          ]);
+            `).bind(oId)
+          );
+          if (stockTargetProductId) {
+            creditExpBatch.push(
+              db.prepare(`
+                UPDATE seller_products
+                SET stock_quantity = stock_quantity + 1, updated_at = datetime('now')
+                WHERE id = ?
+              `).bind(stockTargetProductId)
+            );
+          }
+          await db.batch(creditExpBatch);
           orderExpiredChanges = 1;
         } catch (affExpErr: any) {
           const msg = String(affExpErr?.message || affExpErr || '');
@@ -1990,50 +2034,83 @@ export async function checkAndExpireSellerOrdersD1(
           orderExpiredChanges = 0;
         }
       } else {
-        // 1. Cập nhật đơn con sang EXPIRED (bảo vệ cả DIRECT_SEPAY, DIRECT_MOMO, DIRECT_CRYPTO và DIRECT_ALIPAY pending_manual_code = 1)
-        const stmtOrder = db.prepare(`
-          UPDATE seller_orders
-          SET status = 'EXPIRED', updated_at = datetime('now')
-          WHERE id = ? AND status = 'PENDING_PAYMENT'
-            AND NOT ${directPendingBareExpr}
-        `).bind(oId);
-
-        const expBatch: any[] = await db.batch([stmtOrder, stmtCodes]);
-        orderExpiredChanges = Number(expBatch?.[0]?.meta?.changes ?? expBatch?.[0]?.changes ?? 0);
-      }
-
-      // 2b. Chỉ hoàn kho khi đơn physical HOẶC MANUAL_SERVICE thật sự chuyển PENDING_PAYMENT -> EXPIRED (changes === 1)
-      // Hoàn đúng về origin_product_id (sản phẩm gốc NCC) khi đơn liên shop, ngược lại hoàn về product_id
-      const isPhysicalOrd = String(ord.product_type || '').toLowerCase() === 'physical';
-      const effectiveFulfillment = String(ord.origin_fulfillment_mode || ord.listing_fulfillment_mode || 'AUTO_VAULT').toUpperCase();
-      const isManualServiceOrd = !isPhysicalOrd && effectiveFulfillment === 'MANUAL_SERVICE';
-      if (orderExpiredChanges === 1 && (isPhysicalOrd || isManualServiceOrd)) {
-        const isAffiliateListing = Number(ord.listing_is_affiliate || 0) === 1 && Boolean(ord.listing_origin_product_id);
-        const stockTargetProductId = isAffiliateListing ? String(ord.listing_origin_product_id) : String(ord.product_id || '');
-        if (stockTargetProductId) {
-          await db.prepare(`
-            UPDATE seller_products
-            SET stock_quantity = stock_quantity + 1, updated_at = datetime('now')
-            WHERE id = ?
-          `).bind(stockTargetProductId).run().catch(() => {});
+        // 1. Gộp hoàn vốn sỉ Affiliate (đọc LIVE từ SQL) + chuyển EXPIRED + nhả mã + hoàn kho vào CÙNG 1 db.batch() nguyên tử (P0-07)
+        try {
+          const atomicExpBatch: D1PreparedStatement[] = [
+            db.prepare(`
+              SELECT CASE
+                WHEN EXISTS (
+                  SELECT 1 FROM seller_orders
+                  WHERE id = ? AND status = 'PENDING_PAYMENT'
+                    AND NOT ${directPendingBareExpr}
+                )
+                THEN 1
+                ELSE json('{"bad_expire_entry_invariant')
+              END
+            `).bind(oId),
+          ];
+          if (sellerOwnerMemberId) {
+            atomicExpBatch.push(
+              db.prepare(`
+                UPDATE members
+                SET balance = balance + COALESCE((
+                      SELECT affiliate_wholesale_reserved_core
+                      FROM seller_orders
+                      WHERE id = ? AND status = 'PENDING_PAYMENT' AND NOT ${directPendingBareExpr}
+                    ), 0),
+                    updated_at = datetime('now')
+                WHERE id = ?
+                  AND COALESCE((
+                      SELECT affiliate_wholesale_reserved_core
+                      FROM seller_orders
+                      WHERE id = ? AND status = 'PENDING_PAYMENT' AND NOT ${directPendingBareExpr}
+                    ), 0) > 0
+              `).bind(oId, sellerOwnerMemberId, oId)
+            );
+          }
+          atomicExpBatch.push(
+            db.prepare(`
+              UPDATE seller_orders
+              SET status = 'EXPIRED',
+                  affiliate_wholesale_reserved_core = 0,
+                  updated_at = datetime('now')
+              WHERE id = ? AND status = 'PENDING_PAYMENT'
+                AND NOT ${directPendingBareExpr}
+            `).bind(oId),
+            db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_expire_order_invariant') END`),
+            stmtCodes
+          );
+          if (stockTargetProductId) {
+            atomicExpBatch.push(
+              db.prepare(`
+                UPDATE seller_products
+                SET stock_quantity = stock_quantity + 1, updated_at = datetime('now')
+                WHERE id = ?
+              `).bind(stockTargetProductId)
+            );
+          }
+          atomicExpBatch.push(
+            db.prepare(`
+              SELECT CASE
+                WHEN EXISTS (
+                  SELECT 1 FROM seller_orders
+                  WHERE id = ? AND status = 'EXPIRED'
+                    AND COALESCE(affiliate_wholesale_reserved_core, 0) = 0
+                )
+                THEN 1
+                ELSE json('{"bad_expire_exit_invariant')
+              END
+            `).bind(oId)
+          );
+          await db.batch(atomicExpBatch);
+          orderExpiredChanges = 1;
+        } catch (expErr: any) {
+          const msg = String(expErr?.message || expErr || '');
+          if (!/malformed JSON|bad_expire_/i.test(msg)) {
+            throw expErr;
+          }
+          orderExpiredChanges = 0;
         }
-      }
-
-      // 2c. Nếu đơn Liên Shop cổng trực tiếp đã tạm giữ giá sỉ từ Ví Core chủ Shop bán lại -> hoàn trả nguyên tử
-      const reservedWholesale = Math.max(0, Number(ord.affiliate_wholesale_reserved_core || 0));
-      if (orderExpiredChanges === 1 && reservedWholesale > 0 && ord.seller_owner_member_id) {
-        await db.batch([
-          db.prepare(`
-            UPDATE members
-            SET balance = balance + ?, updated_at = datetime('now')
-            WHERE id = ?
-          `).bind(reservedWholesale, String(ord.seller_owner_member_id)),
-          db.prepare(`
-            UPDATE seller_orders
-            SET affiliate_wholesale_reserved_core = 0, updated_at = datetime('now')
-            WHERE id = ? AND status = 'EXPIRED'
-          `).bind(oId),
-        ]).catch(() => {});
       }
 
       if (orderExpiredChanges === 1) {

@@ -719,18 +719,66 @@ export async function calculateCarrierFee(
       },
     };
   }
+  const resolveVtpDistrictId = async (provinceId: number, districtHint?: string): Promise<number> => {
+    try {
+      const distRes = await fetchImpl(`${urls.vtp}/v2/categories/listDistrict?provinceId=${provinceId}`, {
+        method: 'GET',
+        headers: { Token: creds.vtpToken, Accept: 'application/json' },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!distRes.ok) return 0;
+      const distJson: any = await distRes.json().catch(() => ({}));
+      const list = Array.isArray(distJson?.data) ? distJson.data : [];
+      if (list.length === 0) return 0;
+      const hintNorm = String(districtHint || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/gi, 'd')
+        .toLowerCase()
+        .replace(/\b(quan|huyen|thi xa|thanh pho|tp|q|h)\b/g, '')
+        .replace(/[^a-z0-9]/g, '');
+      if (hintNorm) {
+        const hit = list.find((item: any) => {
+          const nm = String(item?.DISTRICT_NAME || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/đ/gi, 'd')
+            .toLowerCase()
+            .replace(/\b(quan|huyen|thi xa|thanh pho|tp|q|h)\b/g, '')
+            .replace(/[^a-z0-9]/g, '');
+          return nm && (nm.includes(hintNorm) || hintNorm.includes(nm));
+        });
+        if (hit && Number(hit.DISTRICT_ID) > 0) return Number(hit.DISTRICT_ID);
+      }
+      const firstId = Number(list[0]?.DISTRICT_ID || 0);
+      return Number.isFinite(firstId) && firstId > 0 ? firstId : 0;
+    } catch {
+      return 0;
+    }
+  };
   try {
+    const [senderDistrictId, receiverDistrictId] = await Promise.all([
+      resolveVtpDistrictId(resolvedPick.id, creds.senderDistrict),
+      resolveVtpDistrictId(resolvedDest.id, input.district),
+    ]);
+    const vtpPriceBody: Record<string, any> = {
+      PRODUCT_WEIGHT: weight,
+      PRODUCT_PRICE: orderValue,
+      MONEY_COLLECTION: 0,
+      ORDER_SERVICE_ADD: '',
+      ORDER_SERVICE: 'VCN',
+      SENDER_PROVINCE: resolvedPick.id,
+      RECEIVER_PROVINCE: resolvedDest.id,
+      PRODUCT_TYPE: 'HH',
+      NATIONAL_TYPE: 1,
+    };
+    if (senderDistrictId > 0) vtpPriceBody.SENDER_DISTRICT = senderDistrictId;
+    if (receiverDistrictId > 0) vtpPriceBody.RECEIVER_DISTRICT = receiverDistrictId;
+
     const res = await fetchImpl(`${urls.vtp}/v2/order/getPrice`, {
       method: 'POST',
       headers: { Token: creds.vtpToken, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        PRODUCT_WEIGHT: weight,
-        PRODUCT_PRICE: orderValue,
-        MONEY_COLLECTION: 0,
-        ORDER_SERVICE: 'VCN',
-        SENDER_PROVINCE: resolvedPick.id,
-        RECEIVER_PROVINCE: resolvedDest.id,
-      }),
+      body: JSON.stringify(vtpPriceBody),
       signal: AbortSignal.timeout(8000),
     });
     const data: any = await res.json().catch(() => ({}));
@@ -1168,8 +1216,10 @@ async function resolveGhnDistrictAndWard(params: {
         PRODUCT_QUANTITY: items.reduce((acc, i) => acc + (i.quantity || 1), 0),
         PRODUCT_PRICE: orderValue,
         PRODUCT_WEIGHT: weightGrams,
+        PRODUCT_TYPE: 'HH',
         ORDER_PAYMENT: codAmount > 0 ? 3 : 1,
         ORDER_SERVICE: 'VCN',
+        ORDER_SERVICE_ADD: '',
         MONEY_COLLECTION: codAmount,
         ORDER_NOTE: input.note || '',
       }),

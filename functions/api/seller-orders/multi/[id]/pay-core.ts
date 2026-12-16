@@ -788,6 +788,33 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const phase3MConfig = needsAffRecompute ? await getMarketplaceConfig(env.DB) : null;
 
       try {
+        if (pendingChildren.length === 0) {
+          throw new Error('PHASE3_NO_PENDING_CHILDREN');
+        }
+        const pendingChildIds = pendingChildren.map((co: any) => String(co.id));
+        const pendingPlaceholders = pendingChildIds.map(() => '?').join(', ');
+        const affReserveGuards: string[] = [];
+        const affReserveBinds: any[] = [];
+        for (const co of pendingChildren) {
+          const preReserved = Math.max(0, Number(co.affiliate_wholesale_reserved_core || 0));
+          if (preReserved > 0 && co.owner_member_id) {
+            affReserveGuards.push(
+              `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL AND ABS(COALESCE(affiliate_wholesale_reserved_core, 0) - ?) < 0.0001)`
+            );
+            affReserveBinds.push(String(co.id), preReserved);
+          }
+        }
+        const affGuardClause = affReserveGuards.length > 0 ? ` AND ${affReserveGuards.join(' AND ')}` : '';
+        batchStatements.push(
+          env.DB.prepare(`
+            SELECT CASE
+              WHEN (SELECT COUNT(*) FROM seller_orders WHERE id IN (${pendingPlaceholders}) AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL) = ?${affGuardClause}
+              THEN 1
+              ELSE json('{"bad_phase3_entry_invariant')
+            END
+          `).bind(...pendingChildIds, pendingChildIds.length, ...affReserveBinds)
+        );
+
         for (const co of pendingChildren) {
           const isPhysical = co.product_type === 'physical';
           let recomputedAffBreakdown: string | null = null;
@@ -846,7 +873,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                     hold_until = ?,
                     updated_at = ?${affUpdateSql}
                 WHERE id = ? AND status = 'PENDING_PAYMENT'
-              `).bind(physicalHoldUntil, nowIso, ...affBindVal, co.id)
+              `).bind(physicalHoldUntil, nowIso, ...affBindVal, co.id),
+              env.DB.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_phase3_child_invariant') END`)
             );
           } else {
             const digitalHoldHours = Number(co.warranty_hours) || 48;
@@ -932,6 +960,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                         updated_at = ?${affUpdateSql}
                     WHERE id = ? AND status = 'PENDING_PAYMENT'
                   `).bind(deliveredMarker, digitalHoldUntil, nowIso, ...affBindVal, co.id),
+                  env.DB.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_phase3_child_invariant') END`),
                   grantPrepared.statement
                 );
               } else {
@@ -940,7 +969,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                     UPDATE seller_orders
                     SET status = 'PAID', payment_method = 'CORE', payment_channel = 'CORE', affiliate_wholesale_reserved_core = 0, pending_manual_code = 1, hold_until = ?, updated_at = ?${affUpdateSql}
                     WHERE id = ? AND status = 'PENDING_PAYMENT'
-                  `).bind(digitalHoldUntil, nowIso, ...affBindVal, co.id)
+                  `).bind(digitalHoldUntil, nowIso, ...affBindVal, co.id),
+                  env.DB.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_phase3_child_invariant') END`)
                 );
               }
             } else if (isManualService) {
@@ -956,7 +986,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                       hold_until = ?,
                       updated_at = ?${affUpdateSql}
                   WHERE id = ? AND status = 'PENDING_PAYMENT'
-                `).bind(digitalHoldUntil, nowIso, ...affBindVal, co.id)
+                `).bind(digitalHoldUntil, nowIso, ...affBindVal, co.id),
+                env.DB.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_phase3_child_invariant') END`)
               );
             } else {
               if (!env.MARKETPLACE_CODE_KEY || env.MARKETPLACE_CODE_KEY.trim().length < 16) {
@@ -977,7 +1008,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                     UPDATE seller_orders
                     SET status = 'PAID', payment_method = 'CORE', payment_channel = 'CORE', affiliate_wholesale_reserved_core = 0, pending_manual_code = 1, hold_until = ?, updated_at = ?${affUpdateSql}
                     WHERE id = ? AND status = 'PENDING_PAYMENT'
-                  `).bind(digitalHoldUntil, nowIso, ...affBindVal, co.id)
+                  `).bind(digitalHoldUntil, nowIso, ...affBindVal, co.id),
+                  env.DB.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_phase3_child_invariant') END`)
                 );
               } else {
                 batchStatements.push(
@@ -992,7 +1024,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                         hold_until = ?,
                         updated_at = ?${affUpdateSql}
                     WHERE id = ? AND status = 'PENDING_PAYMENT'
-                  `).bind(reservedCode?.id || co.code_id, plainCode, digitalHoldUntil, nowIso, ...affBindVal, co.id)
+                  `).bind(reservedCode?.id || co.code_id, plainCode, digitalHoldUntil, nowIso, ...affBindVal, co.id),
+                  env.DB.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_phase3_child_invariant') END`)
                 );
 
                 if (reservedCode?.id) {
@@ -1014,25 +1047,34 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           }
         }
 
+        // Only runs atomically inside the same batch whose entry guard verified exact pending status & reserved wholesale core
         for (const co of pendingChildren) {
           const preReserved = Math.max(0, Number(co.affiliate_wholesale_reserved_core || 0));
           if (preReserved > 0 && co.owner_member_id) {
             batchStatements.push(
               env.DB.prepare('UPDATE members SET balance = balance + ?, updated_at = ? WHERE id = ?')
-                .bind(preReserved, nowIso, co.owner_member_id)
+                .bind(preReserved, nowIso, co.owner_member_id),
+              env.DB.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_phase3_aff_refund_invariant') END`)
             );
           }
         }
 
         // Chốt đơn cha từ PAYING_CORE -> PAID & đánh dấu attempt -> FULFILLED trong cùng batch
-        // Nếu bất kỳ mã kho nào mất trạng thái RESERVED HOẶC mất quyền sở hữu lease_owner_token, ràng buộc NOT NULL tự hủy toàn bộ batch!
+        // Nếu bất kỳ mã kho nào mất trạng thái RESERVED HOẶC bất kỳ đơn con nào không chuyển sang CORE PAID/PROCESSING HOẶC mất quyền sở hữu lease_owner_token, ràng buộc tự hủy toàn bộ batch!
         const phase3Owner = String(attemptRow.lease_owner_token || '').trim() || null;
         batchStatements.push(
           env.DB.prepare(`
             UPDATE seller_parent_orders
             SET status = 'PAID', payment_method = 'CORE', payment_channel = 'CORE', updated_at = ?
             WHERE id = ? AND status = 'PAYING_CORE'
-          `).bind(nowIso, parentOrder.id)
+          `).bind(nowIso, parentOrder.id),
+          env.DB.prepare(`
+            SELECT CASE
+              WHEN (SELECT COUNT(*) FROM seller_orders WHERE id IN (${pendingPlaceholders}) AND payment_channel = 'CORE' AND status IN ('PAID', 'PROCESSING')) = ?
+              THEN 1
+              ELSE json('{"bad_phase3_exit_children_invariant')
+            END
+          `).bind(...pendingChildIds, pendingChildIds.length)
         );
         if (claimedReservedCodeChecks.length > 0) {
           const existsClauses = claimedReservedCodeChecks
@@ -1790,9 +1832,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     };
 
     // 5A. PHA 1 — Tạo bản ghi lần thanh toán bền vững (LOCKED + lease_owner_token) + Khóa đơn cha nguyên tử
+    const phase1ChildIds = childOrders.map((co: any) => String(co.id));
+    const phase1Placeholders = phase1ChildIds.map(() => '?').join(', ');
     let lockChanges = 0;
     try {
       const lockBatch: any[] = await env.DB.batch([
+        env.DB.prepare(`
+          SELECT CASE
+            WHEN (SELECT COUNT(*) FROM seller_orders WHERE id IN (${phase1Placeholders}) AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL) = ?
+             AND (SELECT COUNT(*) FROM seller_orders WHERE parent_order_id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL) = ?
+            THEN 1
+            ELSE json('{"bad_phase1_children_invariant')
+          END
+        `).bind(...phase1ChildIds, phase1ChildIds.length, parentOrder.id, phase1ChildIds.length),
         env.DB.prepare(`
           INSERT INTO seller_core_payment_attempts (
             id, parent_order_id, buyer_member_id, amount_core, status,
@@ -1819,7 +1871,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           WHERE id = ?
         `).bind(nowIso, parentOrder.id),
       ]);
-      lockChanges = Number(lockBatch?.[1]?.meta?.changes || 0);
+      lockChanges = Number(lockBatch?.[2]?.meta?.changes || 0);
     } catch {
       lockChanges = 0;
     }

@@ -164,9 +164,25 @@ export async function computeStreamSha256Hex(
   };
 }
 
+const R2_MULTIPART_PART_BYTES = 5 * 1024 * 1024; // 5 MiB minimum R2 multipart part size
+const R2_DIRECT_BUFFER_MAX_BYTES = 16 * 1024 * 1024; // 16 MiB safe in-memory buffer ceiling for previews/small uploads
+
+async function computeBytesSha256Hex(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes as BufferSource);
+  return bytesToHex(new Uint8Array(digest));
+}
+
 /**
  * Streams a ReadableStream directly into an R2 bucket while simultaneously computing SHA-256
- * via `stream.tee()` and enforcing a hard byte ceiling through `TransformStream`.
+ * and enforcing a hard byte ceiling.
+ *
+ * Workerd compatibility (P0-12):
+ * 1. If `contentLength` is valid (`1..maxBytes`) and `FixedLengthStream` exists (Cloudflare Workers),
+ *    pipes upload branch through `new FixedLengthStream(contentLength)` so `R2Bucket.put()` succeeds with 0 buffering.
+ * 2. Else if `bucket.createMultipartUpload` exists (Cloudflare Workers chunked upload without Content-Length),
+ *    uploads 5 MiB parts via R2 Multipart Upload (or single `put(Uint8Array)` if total < 5 MiB) while hashing incrementally.
+ * 3. Else if `maxBytes <= 16 MiB` (e.g. trial preview), buffers bounded `Uint8Array` and calls `bucket.put(key, bytes)`.
+ * 4. Else (Node mock buckets in large-file tests), falls back to capped `tee()` streaming.
  */
 export async function streamUploadToR2WithSha256(params: {
   bucket: R2BucketLike;
@@ -174,8 +190,186 @@ export async function streamUploadToR2WithSha256(params: {
   body: ReadableStream<Uint8Array>;
   contentType: string;
   maxBytes: number;
+  contentLength?: number | null;
   customMetadata?: Record<string, string>;
 }): Promise<{ sha256Hex: string; byteLength: number }> {
+  const putOptions = {
+    httpMetadata: { contentType: params.contentType || 'application/octet-stream' },
+    customMetadata: params.customMetadata,
+  };
+  const declaredLen =
+    params.contentLength !== null && params.contentLength !== undefined && Number.isFinite(Number(params.contentLength))
+      ? Math.floor(Number(params.contentLength))
+      : 0;
+  const FixedLenCtor = (globalThis as any).FixedLengthStream as
+    | (new (expectedLength: number) => TransformStream<Uint8Array, Uint8Array>)
+    | undefined;
+
+  // Path 1: Cloudflare Workers FixedLengthStream when exact Content-Length is known and within ceiling
+  if (declaredLen > 0 && declaredLen <= params.maxBytes && typeof FixedLenCtor === 'function') {
+    let streamedBytes = 0;
+    const capStream = new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        streamedBytes += chunk.byteLength;
+        if (streamedBytes > params.maxBytes) {
+          controller.error(new Error('FILE_TOO_LARGE'));
+          return;
+        }
+        controller.enqueue(chunk);
+      },
+    });
+    const capped = params.body.pipeThrough(capStream);
+    const [uploadRaw, hashBranch] = capped.tee();
+    const fixedUploadStream = uploadRaw.pipeThrough(new FixedLenCtor(declaredLen));
+    try {
+      const [, hashResult] = await Promise.all([
+        params.bucket.put(params.r2Key, fixedUploadStream, putOptions),
+        computeStreamSha256Hex(hashBranch),
+      ]);
+      return hashResult;
+    } catch (err) {
+      await params.bucket.delete(params.r2Key).catch(() => {});
+      throw err;
+    }
+  }
+
+  // Path 2: Chunked/unknown-length streaming via R2 Multipart Upload (zero OOM on workerd)
+  if (typeof params.bucket.createMultipartUpload === 'function') {
+    const reader = params.body.getReader();
+    const DigestStreamCtor = (crypto as any)?.DigestStream as
+      | (new (algorithm: string) => { writable: WritableStream<Uint8Array>; digest: Promise<ArrayBuffer> })
+      | undefined;
+    let digestWriter: WritableStreamDefaultWriter<Uint8Array> | null = null;
+    let digestPromise: Promise<ArrayBuffer> | null = null;
+    let nodeHasher: any = null;
+    if (typeof DigestStreamCtor === 'function') {
+      const ds = new DigestStreamCtor('SHA-256');
+      digestWriter = ds.writable.getWriter();
+      digestPromise = ds.digest;
+    } else {
+      const nodeModName = 'node:' + 'crypto';
+      const nodeCrypto = (await import(/* @vite-ignore */ nodeModName)) as {
+        createHash: (alg: string) => { update: (chunk: Uint8Array) => void; digest: (enc: 'hex') => string };
+      };
+      nodeHasher = nodeCrypto.createHash('sha256');
+    }
+
+    let totalBytes = 0;
+    let multipart: Awaited<ReturnType<NonNullable<R2BucketLike['createMultipartUpload']>>> | null = null;
+    const uploadedParts: Array<{ partNumber: number; etag: string }> = [];
+    let partChunks: Uint8Array[] = [];
+    let partBytes = 0;
+    let nextPartNumber = 1;
+
+    const flushPartBuffer = (): Uint8Array => {
+      const merged = new Uint8Array(partBytes);
+      let off = 0;
+      for (const c of partChunks) {
+        merged.set(c, off);
+        off += c.byteLength;
+      }
+      partChunks = [];
+      partBytes = 0;
+      return merged;
+    };
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value || value.byteLength === 0) continue;
+        totalBytes += value.byteLength;
+        if (totalBytes > params.maxBytes) {
+          throw new Error('FILE_TOO_LARGE');
+        }
+        if (digestWriter) {
+          await digestWriter.write(value);
+        } else if (nodeHasher) {
+          nodeHasher.update(value);
+        }
+        partChunks.push(value);
+        partBytes += value.byteLength;
+
+        if (partBytes >= R2_MULTIPART_PART_BYTES) {
+          if (!multipart) {
+            multipart = await params.bucket.createMultipartUpload(params.r2Key, putOptions);
+          }
+          const partPayload = flushPartBuffer();
+          const uploaded = await multipart.uploadPart(nextPartNumber++, partPayload);
+          uploadedParts.push(uploaded);
+        }
+      }
+
+      if (multipart) {
+        if (partBytes > 0) {
+          const tailPayload = flushPartBuffer();
+          const uploaded = await multipart.uploadPart(nextPartNumber++, tailPayload);
+          uploadedParts.push(uploaded);
+        }
+        await multipart.complete(uploadedParts);
+      } else {
+        const wholePayload = flushPartBuffer();
+        await params.bucket.put(params.r2Key, wholePayload, putOptions);
+      }
+
+      let sha256Hex: string;
+      if (digestWriter && digestPromise) {
+        await digestWriter.close();
+        sha256Hex = bytesToHex(new Uint8Array(await digestPromise));
+      } else {
+        sha256Hex = nodeHasher.digest('hex');
+      }
+      return { sha256Hex, byteLength: totalBytes };
+    } catch (err) {
+      if (digestWriter) {
+        await digestWriter.abort(err).catch(() => {});
+      }
+      if (multipart) {
+        await multipart.abort().catch(() => {});
+      }
+      await params.bucket.delete(params.r2Key).catch(() => {});
+      throw err;
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
+  // Path 3: Bounded Uint8Array buffer for small files (<= 16 MiB) — guaranteed known length on every runtime
+  if (params.maxBytes <= R2_DIRECT_BUFFER_MAX_BYTES) {
+    const reader = params.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value || value.byteLength === 0) continue;
+        totalBytes += value.byteLength;
+        if (totalBytes > params.maxBytes) {
+          throw new Error('FILE_TOO_LARGE');
+        }
+        chunks.push(value);
+      }
+      const merged = new Uint8Array(totalBytes);
+      let off = 0;
+      for (const c of chunks) {
+        merged.set(c, off);
+        off += c.byteLength;
+      }
+      const [sha256Hex] = await Promise.all([
+        computeBytesSha256Hex(merged),
+        params.bucket.put(params.r2Key, merged, putOptions),
+      ]);
+      return { sha256Hex, byteLength: totalBytes };
+    } catch (err) {
+      await params.bucket.delete(params.r2Key).catch(() => {});
+      throw err;
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
+  // Path 4: Streaming fallback for Node mock R2 buckets in >16 MiB unit tests
   let streamedBytes = 0;
   const capStream = new TransformStream<Uint8Array, Uint8Array>({
     transform(chunk, controller) {
@@ -193,10 +387,7 @@ export async function streamUploadToR2WithSha256(params: {
 
   try {
     const [, hashResult] = await Promise.all([
-      params.bucket.put(params.r2Key, uploadBranch, {
-        httpMetadata: { contentType: params.contentType || 'application/octet-stream' },
-        customMetadata: params.customMetadata,
-      }),
+      params.bucket.put(params.r2Key, uploadBranch, putOptions),
       computeStreamSha256Hex(hashBranch),
     ]);
     return hashResult;
@@ -555,6 +746,7 @@ export async function handleSellerProductReleasesRoute(
     }
 
     const r2Key = buildReleaseR2Key(sellerId, productId, version, safeFileName);
+    const declaredContentLen = Number(request.headers.get('Content-Length') || 0);
     let uploadMeta: { sha256Hex: string; byteLength: number };
     try {
       uploadMeta = await streamUploadToR2WithSha256({
@@ -563,6 +755,7 @@ export async function handleSellerProductReleasesRoute(
         body: request.body,
         contentType,
         maxBytes: MAX_RELEASE_FILE_BYTES,
+        contentLength: Number.isFinite(declaredContentLen) && declaredContentLen > 0 ? declaredContentLen : null,
         customMetadata: {
           seller_id: sellerId,
           product_id: productId,

@@ -240,6 +240,7 @@ export async function handleSellerTrialPreviewUploadRoute(
   const contentType = String(request.headers.get('Content-Type') || 'application/octet-stream').split(';')[0].trim();
   const r2Key = buildTrialPreviewR2Key(sellerId, productId, safeFileName);
   let meta: { sha256Hex: string; byteLength: number };
+  const declaredContentLen = Number(request.headers.get('Content-Length') || 0);
   try {
     meta = await streamUploadToR2WithSha256({
       bucket,
@@ -247,6 +248,7 @@ export async function handleSellerTrialPreviewUploadRoute(
       body: request.body,
       contentType,
       maxBytes: TRIAL_PREVIEW_MAX_BYTES,
+      contentLength: Number.isFinite(declaredContentLen) && declaredContentLen > 0 ? declaredContentLen : null,
       customMetadata: { seller_id: sellerId, product_id: productId, kind: 'trial_preview' },
     });
   } catch (err: any) {

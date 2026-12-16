@@ -461,6 +461,41 @@ async function dispatchSingleProvider(
 
   if (provider === 'resend') {
     try {
+      if (recipients.length > 1) {
+        const batchPayload = recipients.map((email) => {
+          const item: Record<string, any> = {
+            from: `${displayFromName} <${fromEmail}>`,
+            to: [email],
+            subject,
+            html,
+          };
+          if (replyTo) item.reply_to = replyTo;
+          return item;
+        });
+
+        const res = await fetch('https://api.resend.com/emails/batch', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${cleanKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(batchPayload),
+          signal: AbortSignal.timeout(10000),
+        });
+        const data: any = await res.json().catch(() => null);
+        if (!res.ok) {
+          return {
+            success: false,
+            provider: 'Resend',
+            status: 503,
+            code: 'EMAIL_SEND_FAILED',
+            error: data?.message || data?.error || `Resend batch error status ${res.status}`,
+          };
+        }
+        const firstId = Array.isArray(data?.data) ? data.data[0]?.id : data?.id;
+        return { success: true, provider: 'Resend', messageId: firstId };
+      }
+
       const bodyPayload: Record<string, any> = {
         from: `${displayFromName} <${fromEmail}>`,
         to: recipients,
@@ -502,12 +537,22 @@ async function dispatchSingleProvider(
 
   if (provider === 'brevo') {
     try {
-      const bodyPayload: Record<string, any> = {
-        sender: { name: displayFromName, email: fromEmail },
-        to: recipients.map((email) => (toName && recipients.length === 1 ? { email, name: toName } : { email })),
-        subject,
-        htmlContent: html,
-      };
+      const bodyPayload: Record<string, any> =
+        recipients.length > 1
+          ? {
+              sender: { name: displayFromName, email: fromEmail },
+              subject,
+              htmlContent: html,
+              messageVersions: recipients.map((email) => ({
+                to: [{ email }],
+              })),
+            }
+          : {
+              sender: { name: displayFromName, email: fromEmail },
+              to: recipients.map((email) => (toName ? { email, name: toName } : { email })),
+              subject,
+              htmlContent: html,
+            };
       if (replyTo) bodyPayload.replyTo = { email: replyTo };
 
       const res = await fetch('https://api.brevo.com/v3/smtp/email', {
@@ -530,7 +575,8 @@ async function dispatchSingleProvider(
           error: data?.message || data?.error || `Brevo error status ${res.status}`,
         };
       }
-      return { success: true, provider: 'Brevo', messageId: data?.messageId };
+      const msgId = data?.messageId || (Array.isArray(data?.messageIds) ? data.messageIds[0] : undefined);
+      return { success: true, provider: 'Brevo', messageId: msgId };
     } catch (err: any) {
       return {
         success: false,
@@ -545,13 +591,14 @@ async function dispatchSingleProvider(
   // SendGrid
   try {
     const bodyPayload: Record<string, any> = {
-      personalizations: [
-        {
-          to: recipients.map((email) =>
-            toName && recipients.length === 1 ? { email, name: toName } : { email }
-          ),
-        },
-      ],
+      personalizations:
+        recipients.length > 1
+          ? recipients.map((email) => ({ to: [{ email }] }))
+          : [
+              {
+                to: recipients.map((email) => (toName ? { email, name: toName } : { email })),
+              },
+            ],
       from: { email: fromEmail, name: displayFromName },
       subject,
       content: [{ type: 'text/html', value: html }],

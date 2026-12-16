@@ -12,6 +12,17 @@ export interface R2ObjectBodyLike {
   arrayBuffer?: () => Promise<ArrayBuffer>;
 }
 
+export interface R2UploadedPartLike {
+  partNumber: number;
+  etag: string;
+}
+
+export interface R2MultipartUploadLike {
+  uploadPart: (partNumber: number, value: Uint8Array | ArrayBuffer | ReadableStream<Uint8Array>) => Promise<R2UploadedPartLike>;
+  complete: (uploadedParts: R2UploadedPartLike[]) => Promise<any>;
+  abort: () => Promise<void>;
+}
+
 export interface R2BucketLike {
   put: (
     key: string,
@@ -24,6 +35,13 @@ export interface R2BucketLike {
   get: (key: string) => Promise<R2ObjectBodyLike | null>;
   delete: (key: string | string[]) => Promise<void>;
   list?: (options?: { prefix?: string; cursor?: string; limit?: number }) => Promise<any>;
+  createMultipartUpload?: (
+    key: string,
+    options?: {
+      httpMetadata?: { contentType?: string; contentDisposition?: string; cacheControl?: string };
+      customMetadata?: Record<string, string>;
+    }
+  ) => Promise<R2MultipartUploadLike>;
 }
 
 export interface Env {

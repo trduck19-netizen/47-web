@@ -9,8 +9,48 @@
  */
 import { verifyMemberAuth } from './mission_service';
 import { extractUserAiKeyFromRequest } from './user_ai_api_service';
+import {
+  validateOutboundHttpsUrl,
+  validateOutboundHttpsUrlWithDns,
+} from './supplier_connector_service';
 
 export const WEB_PUSH_MAX_PAYLOAD_BYTES = 180;
+
+const ALLOWED_WEB_PUSH_EXACT_HOSTS = new Set<string>([
+  'fcm.googleapis.com',
+  'android.googleapis.com',
+  'updates.push.services.mozilla.com',
+  'push.services.mozilla.com',
+  'web.push.apple.com',
+]);
+
+const ALLOWED_WEB_PUSH_HOST_SUFFIXES = [
+  '.push.services.mozilla.com',
+  '.push.apple.com',
+  '.notify.windows.com',
+  '.push.xiaomi.com',
+  '.push.hicloud.com',
+];
+
+export function isAllowedWebPushEndpoint(urlStr: string): {
+  ok: boolean;
+  normalizedUrl?: string;
+  hostname?: string;
+  reason?: string;
+} {
+  const staticCheck = validateOutboundHttpsUrl(urlStr);
+  if (!staticCheck.ok || !staticCheck.hostname || !staticCheck.normalizedUrl) {
+    return { ok: false, reason: staticCheck.reason || 'INVALID_PUSH_ENDPOINT' };
+  }
+  const host = staticCheck.hostname.toLowerCase();
+  const isOfficial =
+    ALLOWED_WEB_PUSH_EXACT_HOSTS.has(host) ||
+    ALLOWED_WEB_PUSH_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix) && host.length > suffix.length);
+  if (!isOfficial) {
+    return { ok: false, hostname: host, reason: 'UNTRUSTED_PUSH_PROVIDER_HOST' };
+  }
+  return { ok: true, normalizedUrl: staticCheck.normalizedUrl, hostname: host };
+}
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -264,9 +304,20 @@ export async function handleUserPushSubscriptionsRoute(
     const endpoint = String(body.endpoint || '').trim();
     const p256dh = String(body.keys?.p256dh || body.p256dh || '').trim();
     const authKey = String(body.keys?.auth || body.auth || '').trim();
-    if (!endpoint.startsWith('https://') || endpoint.length > 1000 || !p256dh || !authKey) {
+    if (!endpoint || endpoint.length > 1000 || !p256dh || !authKey) {
       return jsonRes(
         { success: false, code: 'INVALID_PUSH_SUBSCRIPTION', error: 'Valid HTTPS endpoint, p256dh, and auth keys are required.' },
+        400
+      );
+    }
+    const endpointCheck = isAllowedWebPushEndpoint(endpoint);
+    if (!endpointCheck.ok || !endpointCheck.normalizedUrl) {
+      return jsonRes(
+        {
+          success: false,
+          code: 'INVALID_PUSH_ENDPOINT',
+          error: `Unsupported or unsafe Web Push endpoint (${endpointCheck.reason || 'BLOCKED'}).`,
+        },
         400
       );
     }
@@ -295,7 +346,7 @@ export async function handleUserPushSubscriptionsRoute(
            is_active = 1,
            updated_at = excluded.updated_at`
       )
-      .bind(subId, memberId, endpoint, p256dh, authKey, ua, nowIso, nowIso)
+      .bind(subId, memberId, endpointCheck.normalizedUrl, p256dh, authKey, ua, nowIso, nowIso)
       .run();
     return jsonRes({ success: true, platform: 'WEB_PWA', subscribed: true }, 201);
   }
@@ -370,8 +421,19 @@ export async function sendWebPushToMember(
 
   for (const sub of subs) {
     try {
-      const endpointUrl = new URL(sub.endpoint);
-      if (endpointUrl.protocol !== 'https:') continue;
+      const hostCheck = isAllowedWebPushEndpoint(sub.endpoint);
+      if (!hostCheck.ok || !hostCheck.normalizedUrl) {
+        failed += 1;
+        continue;
+      }
+      if (fetchImpl === fetch) {
+        const dnsCheck = await validateOutboundHttpsUrlWithDns(hostCheck.normalizedUrl);
+        if (!dnsCheck.ok) {
+          failed += 1;
+          continue;
+        }
+      }
+      const endpointUrl = new URL(hostCheck.normalizedUrl);
       const [encrypted, jwt] = await Promise.all([
         encryptWebPushPayloadRfc8291({
           payload: payloadBytes,
@@ -386,7 +448,7 @@ export async function sendWebPushToMember(
           ttlSeconds: 3600,
         }),
       ]);
-      const pushRes = await fetchImpl(sub.endpoint, {
+      const pushRes = await fetchImpl(hostCheck.normalizedUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/octet-stream',
@@ -395,6 +457,7 @@ export async function sendWebPushToMember(
           Authorization: `vapid t=${jwt}, k=${vapidPublicKeyB64}`,
         },
         body: encrypted as unknown as BodyInit,
+        redirect: 'manual',
         signal: AbortSignal.timeout(6000),
       });
       if (pushRes.status === 404 || pushRes.status === 410) {

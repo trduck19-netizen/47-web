@@ -36,14 +36,28 @@ function sanitizeMediaUrl(raw: unknown): string | null | undefined {
   if (typeof raw !== 'string') return undefined;
   const trimmed = raw.trim();
   if (!trimmed) return '';
+  if (/[\x00-\x1f\x7f"'<>`\\]/.test(trimmed)) return '';
   if (/^(javascript|vbscript):/i.test(trimmed)) return '';
-  if (
-    trimmed.startsWith('/') ||
-    trimmed.startsWith('https://') ||
-    trimmed.startsWith('http://') ||
-    trimmed.startsWith('data:image/')
-  ) {
-    return trimmed.slice(0, 180000);
+  if (trimmed.startsWith('data:image/')) {
+    if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+      return trimmed.slice(0, 180000);
+    }
+    return '';
+  }
+  if (trimmed.startsWith('/')) {
+    if (trimmed.startsWith('//') || /\s/.test(trimmed)) return '';
+    return trimmed.slice(0, 2048);
+  }
+  if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
+    if (/\s/.test(trimmed)) return '';
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+      if (parsed.username || parsed.password) return '';
+      return parsed.toString().slice(0, 2048);
+    } catch {
+      return '';
+    }
   }
   return '';
 }

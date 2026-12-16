@@ -2936,6 +2936,35 @@ async function renderSeoHtml(
     html = html.replace('</head>', `    ${inlineBrandScript}\n  </head>`);
   }
 
+  const escapeHtmlAttr = (val: unknown): string =>
+    String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;')
+      .replace(/[\r\n\0]+/g, ' ');
+
+  const sanitizeSsrUrl = (rawUrl: string, fallbackUrl: string): string => {
+    const trimmed = String(rawUrl || '').trim();
+    if (!trimmed || /[\s"'<>`\x00-\x1f\x7f]/.test(trimmed)) return fallbackUrl;
+    try {
+      const parsed = new URL(trimmed, origin);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return fallbackUrl;
+      return parsed.toString();
+    } catch {
+      return fallbackUrl;
+    }
+  };
+
+  const safeJsonLdStringify = (obj: unknown): string =>
+    JSON.stringify(obj, null, 2)
+      .replace(/</g, '\\u003c')
+      .replace(/>/g, '\\u003e')
+      .replace(/&/g, '\\u0026')
+      .replace(/\u2028/g, '\\u2028')
+      .replace(/\u2029/g, '\\u2029');
+
   const replaceTitleAndMeta = (
     title: string,
     description: string,
@@ -2943,29 +2972,42 @@ async function renderSeoHtml(
     ogImage: string,
     extraLdJson?: any
   ) => {
-    const fullCanonical = `${origin}${canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`}`;
-    const fullOgImage = ogImage.startsWith('http') ? ogImage : `${origin}${ogImage.startsWith('/') ? ogImage : `/${ogImage}`}`;
+    const safeTitle = escapeHtmlAttr(title);
+    const safeDescription = escapeHtmlAttr(description);
+    const rawCanonical = `${origin}${canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`}`;
+    const fullCanonical = escapeHtmlAttr(sanitizeSsrUrl(rawCanonical, `${origin}/`));
+    const rawOgImage = ogImage.startsWith('http')
+      ? ogImage
+      : `${origin}${ogImage.startsWith('/') ? ogImage : `/${ogImage}`}`;
+    const fullOgImage = escapeHtmlAttr(sanitizeSsrUrl(rawOgImage, `${origin}/og-image.jpg`));
+    const safeOgLocale = escapeHtmlAttr(targetOgLocale);
 
     // 1. Title
-    html = html.replace(/<title>.*?<\/title>/i, `<title>${title}</title>`);
+    html = html.replace(/<title>.*?<\/title>/i, () => `<title>${safeTitle}</title>`);
 
     // 2. Meta description
-    html = html.replace(/<meta\s+name="description"\s+content=".*?"\s*\/?>/i, `<meta name="description" content="${description}">`);
+    html = html.replace(
+      /<meta\s+name="description"\s+content=".*?"\s*\/?>/i,
+      () => `<meta name="description" content="${safeDescription}">`
+    );
 
     // 3. Canonical & 6-language hreflang alternate tags (en + x-default -> unprefixed EN, vi -> /vi/*, zh/lo/th/ru -> /{lang}/*)
     const cleanCanonPath = canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`;
     const baseRelPath = cleanCanonPath.replace(/^\/(vi|en|zh|lo|th|ru)(?=\/|$)/i, '') || '/';
     const buildLangHref = (code: string): string => {
-      if (code === 'en') return `${origin}${baseRelPath}`;
-      const rel = baseRelPath === '/' ? `/${code}/` : `/${code}${baseRelPath}`;
-      return `${origin}${rel}`;
+      const candidate =
+        code === 'en'
+          ? `${origin}${baseRelPath}`
+          : `${origin}${baseRelPath === '/' ? `/${code}/` : `/${code}${baseRelPath}`}`;
+      return escapeHtmlAttr(sanitizeSsrUrl(candidate, `${origin}/`));
     };
     const enHref = buildLangHref('en');
     html = html
       .replace(/<link\s+rel="alternate"\s+hreflang="[^"]*"\s+href="[^"]*"\s*\/?>\s*/gi, '')
       .replace(
         /<link\s+rel="canonical"\s+href=".*?"\s*\/?>/i,
-        `<link rel="canonical" href="${fullCanonical}" />\n` +
+        () =>
+          `<link rel="canonical" href="${fullCanonical}" />\n` +
           `    <link rel="alternate" hreflang="en" href="${enHref}" />\n` +
           `    <link rel="alternate" hreflang="zh" href="${buildLangHref('zh')}" />\n` +
           `    <link rel="alternate" hreflang="th" href="${buildLangHref('th')}" />\n` +
@@ -2980,36 +3022,36 @@ async function renderSeoHtml(
     html = html.replace(/<meta\s+name="twitter:image[^>]*\/?>\s*/gi, '');
 
     // 5. Open Graph tags
-    html = html.replace(/<meta\s+property="og:title"\s+content=".*?"\s*\/?>/i, `<meta property="og:title" content="${title}">`);
-    html = html.replace(/<meta\s+property="og:description"\s+content=".*?"\s*\/?>/i, `<meta property="og:description" content="${description}">`);
-    html = html.replace(/<meta\s+property="og:url"\s+content=".*?"\s*\/?>/i, `<meta property="og:url" content="${fullCanonical}">`);
-    html = html.replace(/<meta\s+property="og:locale"\s+content=".*?"\s*\/?>/i, `<meta property="og:locale" content="${targetOgLocale}">`);
+    html = html.replace(/<meta\s+property="og:title"\s+content=".*?"\s*\/?>/i, () => `<meta property="og:title" content="${safeTitle}">`);
+    html = html.replace(/<meta\s+property="og:description"\s+content=".*?"\s*\/?>/i, () => `<meta property="og:description" content="${safeDescription}">`);
+    html = html.replace(/<meta\s+property="og:url"\s+content=".*?"\s*\/?>/i, () => `<meta property="og:url" content="${fullCanonical}">`);
+    html = html.replace(/<meta\s+property="og:locale"\s+content=".*?"\s*\/?>/i, () => `<meta property="og:locale" content="${safeOgLocale}">`);
 
     const ogImageBlock = `<meta property="og:image" content="${fullOgImage}">\n` +
       `    <meta property="og:image:secure_url" content="${fullOgImage}">\n` +
       `    <meta property="og:image:type" content="image/jpeg">\n` +
       `    <meta property="og:image:width" content="1200">\n` +
       `    <meta property="og:image:height" content="630">\n` +
-      `    <meta property="og:image:alt" content="${title}">`;
-    html = html.replace(/(<meta\s+property="og:url"[^>]*>)/i, `$1\n    ${ogImageBlock}`);
+      `    <meta property="og:image:alt" content="${safeTitle}">`;
+    html = html.replace(/(<meta\s+property="og:url"[^>]*>)/i, (_m: string, tag: string) => `${tag}\n    ${ogImageBlock}`);
 
     // 6. Twitter tags
-    html = html.replace(/<meta\s+name="twitter:title"\s+content=".*?"\s*\/?>/i, `<meta name="twitter:title" content="${title}">`);
-    html = html.replace(/<meta\s+name="twitter:description"\s+content=".*?"\s*\/?>/i, `<meta name="twitter:description" content="${description}">`);
-    html = html.replace(/<meta\s+name="twitter:url"\s+content=".*?"\s*\/?>/i, `<meta name="twitter:url" content="${fullCanonical}">`);
+    html = html.replace(/<meta\s+name="twitter:title"\s+content=".*?"\s*\/?>/i, () => `<meta name="twitter:title" content="${safeTitle}">`);
+    html = html.replace(/<meta\s+name="twitter:description"\s+content=".*?"\s*\/?>/i, () => `<meta name="twitter:description" content="${safeDescription}">`);
+    html = html.replace(/<meta\s+name="twitter:url"\s+content=".*?"\s*\/?>/i, () => `<meta name="twitter:url" content="${fullCanonical}">`);
 
     const twitterImageBlock = `<meta name="twitter:image" content="${fullOgImage}">\n` +
-      `    <meta name="twitter:image:alt" content="${title}">`;
-    html = html.replace(/(<meta\s+name="twitter:url"[^>]*>)/i, `$1\n    ${twitterImageBlock}`);
+      `    <meta name="twitter:image:alt" content="${safeTitle}">`;
+    html = html.replace(/(<meta\s+name="twitter:url"[^>]*>)/i, (_m: string, tag: string) => `${tag}\n    ${twitterImageBlock}`);
 
     // 6. Inject Schema.org JSON-LD (Đảm bảo dọn sạch schema cũ để tránh trùng lặp WebSite/Organization)
     if (extraLdJson) {
       html = html.replace(/<script\s+type=["']application\/ld\+json["']>[\s\S]*?<\/script>\s*/gi, '');
       const schemas = Array.isArray(extraLdJson) ? extraLdJson : [extraLdJson];
       const ldStr = `\n    <!-- Page-Specific Schema.org JSON-LD -->\n` +
-        schemas.map(s => `    <script type="application/ld+json">\n${JSON.stringify(s, null, 2)}\n    </script>`).join('\n') +
+        schemas.map(s => `    <script type="application/ld+json">\n${safeJsonLdStringify(s)}\n    </script>`).join('\n') +
         `\n  </head>`;
-      html = html.replace('</head>', ldStr);
+      html = html.replace('</head>', () => ldStr);
     }
   };
 
