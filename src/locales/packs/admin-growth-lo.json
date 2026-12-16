@@ -1647,7 +1647,7 @@
     "fnPreviewMsgFallback": "ເນື້ອຫາແຈ້ງເຕືອນລອຍແບບລະອຽດ...",
     "fnPreviewExploreFallback": "ສຳຫຼວດ",
     "fnPreviewCloseFallback": "ປິດ",
-    "fnPreviewDismissToday": "✕ ບໍ່ຕ້ອງສະແດງອີກມື້ນີ້",
+    "fnPreviewDismissToday": "ບໍ່ຕ້ອງສະແດງອີກມື້ນີ້",
     "fnSyncInfoBanner": "ແຈ້ງເຕືອນລອຍຈະຊິງຄ໌ທັນທີຜ່ານ Cloudflare KV. ເມື່ອບັນທຶກສຳເລັດ ຜູ້ເຂົ້າຊົມທີ່ກຳລັງໃຊ້ ຫຼື ຫາກໍເຂົ້າເວັບຈະເຫັນການຕັ້ງຄ່າໃໝ່ທັນທີ",
     "mktToastSaveSuccessTitle": "ບັນທຶກການຕັ້ງຄ່າການຕະຫຼາດແລ້ວ!",
     "mktToastSaveSuccessDesc": "ຊິງຄ໌ການຕັ້ງຄ່າໄປຍັງ Cloudflare KV ແລະ ຝັ່ງລູກຄ້າແລ້ວ",

@@ -55,11 +55,13 @@ const shaArg = argv.find((a) => a.startsWith('--sha='))?.slice('--sha='.length) 
 const logFileArg = argv.find((a) => a.startsWith('--log-file='))?.slice('--log-file='.length) || null;
 const screenshotDirArg = argv.find((a) => a.startsWith('--screenshots='))?.slice('--screenshots='.length) || null;
 
-// Ch0 Visual Anomaly Audit:
-// 1. Garbled/replacement font glyphs (\uFFFD replacement char, \u25AF '▯', \u2612 '☒') in visible text.
+// Ch0 + Post-Audit Visual Anomaly Audit:
+// 1. Garbled/replacement/tofu-prone font glyphs in visible text:
+//    - \uFFFD (replacement char), \u25AF ('▯'), \u2610/\u2611/\u2612 ('☐'/'☑'/'☒'),
+//    - \u2715/\u2716 ('✕'/'✖'), \u2794 ('➔'), and Dingbat arrows \u279C-\u27BE ('➜'..'➾').
 // 2. Two identical adjacent <svg> icons inside the same button/[role="button"] (exempting >=3 star rating groups).
 export const AUDIT_GARBLED_GLYPHS_AND_DUP_SVG_EXPR = `(() => {
-  const garbledRe = /[\\uFFFD\\u25AF\\u2612]/g;
+  const garbledRe = /[\\uFFFD\\u25AF\\u2610\\u2611\\u2612\\u2715\\u2716\\u2794\\u279C-\\u27BE]/g;
   const garbledGlyphSamples = [];
   let garbledGlyphCount = 0;
 

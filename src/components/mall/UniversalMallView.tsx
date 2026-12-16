@@ -10,7 +10,7 @@ import {
   ShoppingBag, Package, User, Plus, 
   Layers, Clock, Send, Rocket,
   Calendar, Newspaper, Store, List, FileText, ArrowUpDown, 
-  Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap, Handshake, Gamepad2, KeyRound, ExternalLink
+  Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap, Handshake, Gamepad2, KeyRound, ExternalLink, X
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import {
@@ -3613,7 +3613,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   aria-label={st(language, 'clearSearchAria')}
                   className="min-w-[44px] min-h-[40px] sm:min-w-[28px] sm:min-h-[28px] relative after:content-[''] after:absolute after:-inset-1 sm:after:hidden px-2 text-slate-500 hover:text-slate-700 text-xs cursor-pointer shrink-0 flex items-center justify-center rounded"
                 >
-                  ✕
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               )}
               <button 

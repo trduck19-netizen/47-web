@@ -1647,7 +1647,7 @@
     "fnPreviewMsgFallback": "Detailed floating notification message...",
     "fnPreviewExploreFallback": "Explore",
     "fnPreviewCloseFallback": "Close",
-    "fnPreviewDismissToday": "✕ Don't show again today",
+    "fnPreviewDismissToday": "Don't show again today",
     "fnSyncInfoBanner": "Floating notifications sync instantly via Cloudflare KV. Once saved, active and newly arriving visitors receive your updated configuration right away.",
     "mktToastSaveSuccessTitle": "Marketing settings saved!",
     "mktToastSaveSuccessDesc": "Configuration synced to Cloudflare KV and storefront clients.",

@@ -1,7 +1,19 @@
 import React, { useState, useRef, useEffect, useId, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Globe, Check, ChevronDown } from 'lucide-react';
-import { useLanguage, preloadLocale } from '../context/LanguageContext';
+import { useLanguage, preloadLocale, detectExplicitLanguageFromUrl } from '../context/LanguageContext';
+
+const MULTILINGUAL_FONT_STYLE: React.CSSProperties = {
+  fontFamily:
+    "'Noto Sans Thai', 'Leelawadee UI', Tahoma, 'Noto Sans Lao', 'Lao UI', 'Phetsarath OT', var(--font-multilingual-stack)",
+};
+
+function formatLanguageDisplayLabel(meta: { nativeName: string; name: string }): string {
+  if (!meta.name || meta.nativeName.trim().toLowerCase() === meta.name.trim().toLowerCase()) {
+    return meta.nativeName;
+  }
+  return `${meta.nativeName} · ${meta.name}`;
+}
 
 interface LanguageSelectorProps {
   variant?: 'header' | 'footer' | 'compact' | 'pill' | 'admin';
@@ -36,6 +48,15 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
   const isAdmin = variant === 'admin';
   const baseLanguages = activeLanguages.length > 0 ? activeLanguages : availableLanguages.slice(0, 2);
   const displayLanguages = baseLanguages;
+  const urlExplicitCode =
+    typeof window !== 'undefined'
+      ? detectExplicitLanguageFromUrl(window.location?.pathname || '/', window.location?.search || '')
+      : null;
+  const resolvedCurrentMeta =
+    (!isSwitchingLocale && urlExplicitCode
+      ? availableLanguages.find((l) => l.code === urlExplicitCode)
+      : null) || currentLanguageMeta;
+  const effectiveLangCode = resolvedCurrentMeta.code || language;
 
   const computeFixedCoords = useCallback(() => {
     const trig = triggerRef.current;
@@ -240,7 +261,8 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
         className={`relative z-20 inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 max-w-full ${className}`}
       >
         {displayLanguages.map((lang) => {
-          const isSelected = language === lang.code;
+          const isSelected = effectiveLangCode === lang.code;
+          const displayLabel = formatLanguageDisplayLabel(lang);
           return (
             <button
               key={lang.code}
@@ -260,10 +282,12 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
                   ? 'bg-[#ee4d2d] text-white shadow-xs'
                   : 'text-slate-700 dark:text-slate-300 hover:text-[#ee4d2d] hover:bg-white dark:hover:bg-slate-700'
               }`}
-              title={lang.nativeName}
+              title={displayLabel}
             >
               <span className="text-sm leading-none" aria-hidden="true">{lang.flag}</span>
-              <span translate="no">{lang.nativeName}</span>
+              <span translate="no" lang={lang.code} style={MULTILINGUAL_FONT_STYLE}>
+                {displayLabel}
+              </span>
             </button>
           );
         })}
@@ -277,8 +301,8 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
       onKeyDown={handleMenuKeyDown}
       className={
         isAdmin
-          ? 'w-44 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-1 text-xs space-y-0.5 text-left'
-          : 'w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-1.5 text-xs space-y-1 focus:outline-none text-left'
+          ? 'w-52 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-1 text-xs space-y-0.5 text-left'
+          : 'w-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-1.5 text-xs space-y-1 focus:outline-none text-left'
       }
     >
       <div
@@ -301,7 +325,8 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
         className={isAdmin ? 'space-y-0.5 pt-0.5' : 'py-1 space-y-0.5 max-h-[min(320px,75vh)] overflow-y-auto'}
       >
         {displayLanguages.map((item) => {
-          const isSelected = language === item.code;
+          const isSelected = effectiveLangCode === item.code;
+          const displayLabel = formatLanguageDisplayLabel(item);
           return (
             <button
               key={item.code}
@@ -318,30 +343,30 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
               onClick={() => handleSelect(item.code)}
               className={
                 isAdmin
-                  ? `w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors cursor-pointer ${
+                  ? `w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-indigo-50 text-indigo-700 dark:bg-amber-500/15 dark:text-amber-300 font-bold'
                         : 'hover:bg-slate-100 text-slate-700 dark:hover:bg-slate-800 dark:text-slate-300'
                     }`
-                  : `w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-left transition-colors cursor-pointer ${
+                  : `w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-orange-50 text-[#ee4d2d] dark:bg-[#ee4d2d]/15 dark:text-orange-300 font-bold border border-[#ee4d2d]/20'
                         : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
                     }`
               }
             >
-              <div className="flex items-center gap-2.5">
-                <span className={isAdmin ? 'text-sm leading-none' : 'text-lg leading-none'} aria-hidden="true">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className={isAdmin ? 'text-sm leading-none shrink-0' : 'text-lg leading-none shrink-0'} aria-hidden="true">
                   {item.flag}
                 </span>
-                {isAdmin ? (
-                  <span translate="no">{item.nativeName}</span>
-                ) : (
-                  <div className="flex flex-col">
-                    <span translate="no" className="text-xs font-semibold leading-tight">{item.nativeName}</span>
-                    <span className="text-[10px] text-muted-foreground leading-tight">{item.name}</span>
-                  </div>
-                )}
+                <span
+                  translate="no"
+                  lang={item.code}
+                  style={MULTILINGUAL_FONT_STYLE}
+                  className={isAdmin ? 'text-xs leading-tight truncate' : 'text-xs font-semibold leading-tight truncate'}
+                >
+                  {displayLabel}
+                </span>
               </div>
               {isSelected && <Check className={isAdmin ? 'w-3.5 h-3.5 text-amber-400 shrink-0' : 'w-4 h-4 text-primary shrink-0'} aria-hidden="true" />}
             </button>
@@ -382,9 +407,10 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
         aria-busy={isSwitchingLocale || undefined}
         aria-controls={menuId}
         data-testid={`language-trigger-${variant}`}
+        data-active-lang={resolvedCurrentMeta.code}
       >
         <span className={isAdmin ? 'text-sm leading-none' : 'text-base leading-none sm:text-sm'} aria-hidden="true">
-          {currentLanguageMeta.flag}
+          {resolvedCurrentMeta.flag}
         </span>
         <span
           translate="no"
@@ -396,7 +422,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
                 : 'text-xs font-bold font-mono uppercase hidden sm:inline-block'
           }
         >
-          {currentLanguageMeta.code}
+          {resolvedCurrentMeta.code}
         </span>
         <ChevronDown
           aria-hidden="true"

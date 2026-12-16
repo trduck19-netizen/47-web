@@ -8,6 +8,7 @@ import {
   AlertCircle,
   Sparkles,
   Copy,
+  ArrowRight,
 } from 'lucide-react';
 import {
   voucherService,
@@ -224,9 +225,10 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
                           onClose();
                           onVisitShop(voucher.sellerSlug!);
                         }}
-                        className="text-[10px] font-bold text-[#ee4d2d] hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[10px] font-bold text-[#ee4d2d] hover:underline cursor-pointer"
                       >
-                        {t('voucherHub.goToShopBtn')} ➔
+                        <span>{t('voucherHub.goToShopBtn')}</span>
+                        <ArrowRight className="w-3 h-3 shrink-0" aria-hidden="true" />
                       </button>
                     )}
                   </div>

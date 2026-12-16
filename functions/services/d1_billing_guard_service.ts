@@ -7,6 +7,7 @@
  * at the Edge before any D1 query executes.
  */
 import { logAdminAudit } from './d1_service';
+import { timingSafeEqualStr } from './security_utils';
 import { sendTelegramMessageDetailed } from './telegram_service';
 import {
   buildKillSwitch503LocalizedCopy,
@@ -73,6 +74,7 @@ export interface D1GuardEnv {
   TELEGRAM_GROUP_ID?: string;
   SHOP_ORIGIN?: string;
   ADMIN_ORIGIN?: string;
+  SAAS_OPERATOR_SEPAY_WEBHOOK_SECRET?: string;
 }
 
 export const DEFAULT_D1_GUARD_CONFIG: D1GuardConfig = {
@@ -794,6 +796,81 @@ function hasNonEmptyAuthTokenHeader(headers: Headers, names: string[]): boolean 
 }
 
 /**
+ * Extracts the presented secret for `POST /api/webhooks/sepay/platform-saas`
+ * using the exact header precedence accepted by `seller_saas_service.ts`.
+ */
+export function extractPlatformSaasWebhookSecret(headers: Headers): string {
+  const authHeader = String(headers.get('authorization') || '').trim();
+  if (/^(?:Apikey|Bearer)\s+/i.test(authHeader)) {
+    return authHeader.replace(/^(?:Apikey|Bearer)\s+/i, '').trim();
+  }
+  return String(
+    headers.get('x-sepay-key') ||
+      headers.get('x-api-key') ||
+      headers.get('apikey') ||
+      ''
+  ).trim();
+}
+
+export type PlatformSaasEdgeAuthResult =
+  | { ok: true }
+  | { ok: false; status: 401 | 503; code: string; error: string };
+
+/**
+ * Constant-time RAM/Edge verification for `POST /api/webhooks/sepay/platform-saas`.
+ * Runs BEFORE D1 Kill Switch KV or any D1 query (0 D1 read/write on missing/invalid secret).
+ */
+export function evaluatePlatformSaasWebhookEdgeAuth(
+  headers: Headers,
+  env?: Partial<D1GuardEnv> | null
+): PlatformSaasEdgeAuthResult {
+  const expectedSecret = String(env?.SAAS_OPERATOR_SEPAY_WEBHOOK_SECRET || '').trim();
+  if (expectedSecret.length < 16) {
+    return {
+      ok: false,
+      status: 503,
+      code: 'SAAS_WEBHOOK_NOT_CONFIGURED',
+      error: 'SAAS_OPERATOR_SEPAY_WEBHOOK_SECRET is not configured.',
+    };
+  }
+  const presented = extractPlatformSaasWebhookSecret(headers);
+  if (!presented || !timingSafeEqualStr(presented, expectedSecret)) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'INVALID_WEBHOOK_SECRET',
+      error: 'Invalid webhook secret.',
+    };
+  }
+  return { ok: true };
+}
+
+export function buildPlatformSaasEdgeAuthErrorResponse(
+  auth: Extract<PlatformSaasEdgeAuthResult, { ok: false }>
+): Response {
+  return new Response(
+    JSON.stringify({
+      success: false,
+      code: auth.code,
+      error: auth.error,
+    }),
+    {
+      status: auth.status,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store, no-cache, must-revalidate',
+        'CDN-Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Edge-Auth-Rejected': '1',
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-sepay-key, x-api-key, apikey',
+      },
+    }
+  );
+}
+
+/**
  * Verified inbound webhook routes (POST only). Each handler authenticates the caller with a
  * shared secret / HMAC signature before touching business tables, so letting them through an
  * active kill switch never drops real-money deposits (SePay/MoMo), COD carrier updates,
@@ -835,7 +912,8 @@ export function isKillSwitchExemptWebhookRoute(
   lowerPath: string,
   method: string,
   headers?: Headers | null,
-  url?: URL | null
+  url?: URL | null,
+  env?: Partial<D1GuardEnv> | null
 ): boolean {
   if (String(method || '').toUpperCase() !== 'POST') return false;
   const normalizedPath = normalizeGuardPathname(lowerPath).toLowerCase();
@@ -845,7 +923,10 @@ export function isKillSwitchExemptWebhookRoute(
 
   if (!hasValidOptionalContentLength(headers)) return false;
 
-  if (RE_WEBHOOK_SEPAY_PLATFORM.test(normalizedPath) || RE_WEBHOOK_SEPAY_PLATFORM_SAAS.test(normalizedPath)) {
+  if (RE_WEBHOOK_SEPAY_PLATFORM_SAAS.test(normalizedPath)) {
+    return evaluatePlatformSaasWebhookEdgeAuth(headers, env).ok;
+  }
+  if (RE_WEBHOOK_SEPAY_PLATFORM.test(normalizedPath)) {
     return hasNonEmptyAuthTokenHeader(headers, [
       'authorization',
       'apikey',
@@ -915,7 +996,12 @@ function isAdminPortalHost(host: string): boolean {
   );
 }
 
-export function isKillSwitchExemptRequest(url: URL, method: string, headers?: Headers | null): boolean {
+export function isKillSwitchExemptRequest(
+  url: URL,
+  method: string,
+  headers?: Headers | null,
+  env?: Partial<D1GuardEnv> | null
+): boolean {
   const m = String(method || 'GET').toUpperCase();
   if (m === 'OPTIONS') return true;
   const host = url.hostname.toLowerCase();
@@ -942,7 +1028,7 @@ export function isKillSwitchExemptRequest(url: URL, method: string, headers?: He
   }
 
   // P0-2 (H3-2): signed inbound webhooks (real-money deposits, COD, postbacks, bot updates)
-  if (isKillSwitchExemptWebhookRoute(lowerPath, m, headers, url)) return true;
+  if (isKillSwitchExemptWebhookRoute(lowerPath, m, headers, url, env)) return true;
 
   if (
     isAdminRoutePath(lowerPath) ||

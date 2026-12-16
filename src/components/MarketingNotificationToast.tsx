@@ -782,7 +782,7 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
     switch (pos) {
       case 'bottom-right':
         return {
-          placement: 'bottom-24 left-3 right-3 sm:left-auto sm:right-6 sm:bottom-8 lg:bottom-10',
+          placement: 'bottom-[132px] left-3 right-3 sm:left-auto sm:right-4 sm:bottom-[78px] lg:bottom-[80px]',
           exitClass: 'opacity-0 translate-y-2 pointer-events-none',
         };
       case 'top-left':

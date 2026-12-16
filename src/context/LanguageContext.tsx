@@ -674,6 +674,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     () => isLocaleChunkLoaded(language) || initialLocaleBootSettled
   );
   const [isSwitchingLocale, setIsSwitchingLocale] = useState<boolean>(false);
+  const [pendingLanguage, setPendingLanguage] = useState<string | null>(null);
   const langSwitchSeqRef = useRef<number>(0);
   const pendingSwitchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMountedRef = useRef<boolean>(true);
@@ -793,12 +794,14 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     const reqPacks = resolveRequiredDomainPacks();
     if (!isLocaleChunkLoaded(nextLang, reqPacks) && !loadLocaleSyncInNode(nextLang)) {
       const seq = ++langSwitchSeqRef.current;
+      setPendingLanguage(nextLang);
       setIsSwitchingLocale(true);
       const busyCapTimer = setTimeout(() => {
         if (pendingSwitchTimerRef.current === busyCapTimer) {
           pendingSwitchTimerRef.current = null;
         }
         if (isMountedRef.current && seq === langSwitchSeqRef.current) {
+          setPendingLanguage(null);
           setIsSwitchingLocale(false);
         }
       }, IN_APP_LOCALE_SWITCH_TIMEOUT_MS);
@@ -810,6 +813,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
             pendingSwitchTimerRef.current = null;
           }
           if (!isMountedRef.current || seq !== langSwitchSeqRef.current) return;
+          setPendingLanguage(null);
           setIsSwitchingLocale(false);
           if (loadedDict && isLocaleChunkLoaded(nextLang, reqPacks)) {
             commitUrlSync();
@@ -821,6 +825,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
             pendingSwitchTimerRef.current = null;
           }
           if (isMountedRef.current && seq === langSwitchSeqRef.current) {
+            setPendingLanguage(null);
             setIsSwitchingLocale(false);
           }
         });
@@ -828,6 +833,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     }
 
     langSwitchSeqRef.current += 1;
+    setPendingLanguage(null);
     setIsSwitchingLocale(false);
     commitUrlSync();
     return nextLang;
@@ -871,12 +877,14 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     const reqPacks = resolveRequiredDomainPacks();
     if (!isLocaleChunkLoaded(targetLang, reqPacks) && !loadLocaleSyncInNode(targetLang)) {
       const seq = ++langSwitchSeqRef.current;
+      setPendingLanguage(targetLang);
       setIsSwitchingLocale(true);
       const busyCapTimer = setTimeout(() => {
         if (pendingSwitchTimerRef.current === busyCapTimer) {
           pendingSwitchTimerRef.current = null;
         }
         if (isMountedRef.current && seq === langSwitchSeqRef.current) {
+          setPendingLanguage(null);
           setIsSwitchingLocale(false);
         }
       }, IN_APP_LOCALE_SWITCH_TIMEOUT_MS);
@@ -888,6 +896,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
             pendingSwitchTimerRef.current = null;
           }
           if (!isMountedRef.current || seq !== langSwitchSeqRef.current) return;
+          setPendingLanguage(null);
           setIsSwitchingLocale(false);
           if (loadedDict && isLocaleChunkLoaded(targetLang, reqPacks)) {
             commitLangSwitch();
@@ -899,6 +908,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
             pendingSwitchTimerRef.current = null;
           }
           if (isMountedRef.current && seq === langSwitchSeqRef.current) {
+            setPendingLanguage(null);
             setIsSwitchingLocale(false);
           }
         });
@@ -906,6 +916,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     }
 
     langSwitchSeqRef.current += 1;
+    setPendingLanguage(null);
     setIsSwitchingLocale(false);
     commitLangSwitch();
   }, []);
@@ -933,10 +944,15 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     }
   }, [language]);
 
-  // Lấy meta của ngôn ngữ hiện tại
+  // Lấy meta của ngôn ngữ hiện tại (đồng bộ tức thì 0ms theo pendingLanguage / tiền tố URL /vi/, /en/, /zh/, /th/, /lo/, /ru/)
   const currentLanguageMeta = useMemo(() => {
-    return AVAILABLE_LANGUAGES.find((l) => l.code === language) || AVAILABLE_LANGUAGES[0];
-  }, [language]);
+    const urlExplicitLang =
+      typeof window !== 'undefined'
+        ? detectExplicitLanguageFromUrl(window.location?.pathname || '/', window.location?.search || '')
+        : null;
+    const effectiveDisplayLang = pendingLanguage || urlExplicitLang || language;
+    return AVAILABLE_LANGUAGES.find((l) => l.code === effectiveDisplayLang) || AVAILABLE_LANGUAGES[0];
+  }, [language, pendingLanguage, localeRenderNonce]);
 
   // Tạo hàm dịch đa năng t()
   const translateFn = useCallback(

@@ -4,8 +4,8 @@
 
 @layer base {
   :root {
-    /* Multilingual system font stack (no remote webfonts): Latin/Vietnamese/Cyrillic → system-ui/Segoe UI/Roboto; Thai → Leelawadee UI/Thonburi/Noto Sans Thai; Lao → Lao UI/DokChampa/Phetsarath OT/Noto Sans Lao; CJK → PingFang SC/Hiragino Sans GB/Microsoft YaHei/Noto Sans SC */
-    --font-multilingual-stack: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Tahoma, 'Helvetica Neue', Arial, "Leelawadee UI", "Noto Sans Thai", 'Thonburi', "Lao UI", "DokChampa", "Phetsarath OT", "Noto Sans Lao", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif;
+    /* Multilingual system font stack (no remote webfonts): Latin/Vietnamese/Cyrillic → system-ui/Segoe UI/Roboto; Thai → Noto Sans Thai/Leelawadee UI/Tahoma/Thonburi; Lao → Noto Sans Lao/Lao UI/Phetsarath OT/DokChampa; CJK → PingFang SC/Hiragino Sans GB/Microsoft YaHei/Noto Sans SC */
+    --font-multilingual-stack: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Thai', 'Leelawadee UI', Tahoma, 'Thonburi', 'Noto Sans Lao', 'Lao UI', 'Phetsarath OT', 'DokChampa', 'Helvetica Neue', Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif;
     --color-background: #0B0D19;
     --color-foreground: #F1F5F9;
     --color-card: #13182C;

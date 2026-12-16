@@ -110,6 +110,9 @@ import {
   isKillSwitchExemptRequest,
   readCachedKillSwitchState,
   buildKillSwitch503Response,
+  normalizeGuardPathname,
+  evaluatePlatformSaasWebhookEdgeAuth,
+  buildPlatformSaasEdgeAuthErrorResponse,
 } from './services/d1_billing_guard_service';
 import { enforceEdgeRateLimit } from './services/edge_rate_limit_service';
 import { resolveEdgeGeoLanguageRedirect } from './services/geo_language_service';
@@ -543,8 +546,16 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       return Response.redirect(redirectUrl.toString(), 301);
     }
 
+    // Edge RAM Fail-Closed Auth for B2B SePay Platform SaaS Webhook (0 D1 read/write & 0 KV read on invalid/missing secret)
+    if (method === 'POST' && normalizeGuardPathname(pathname).toLowerCase() === '/api/webhooks/sepay/platform-saas') {
+      const saasEdgeAuth = evaluatePlatformSaasWebhookEdgeAuth(request.headers, env as any);
+      if (!saasEdgeAuth.ok) {
+        return buildPlatformSaasEdgeAuthErrorResponse(saasEdgeAuth);
+      }
+    }
+
     // D1 Billing Kill Switch Gate (Zero-D1-Read KV check before any DB access)
-    if (env.D1_GUARD_KV && !isKillSwitchExemptRequest(url, method, request.headers)) {
+    if (env.D1_GUARD_KV && !isKillSwitchExemptRequest(url, method, request.headers, env as any)) {
       const killState = await readCachedKillSwitchState(env.D1_GUARD_KV);
       if (killState.active) {
         return buildKillSwitch503Response(request, killState);

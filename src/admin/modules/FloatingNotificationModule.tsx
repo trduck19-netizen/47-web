@@ -1664,8 +1664,9 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
 
                         {config.showDoNotShowAgain && (
                           <div className="mt-2 text-center">
-                            <span className="text-[9px] text-zinc-400 hover:text-zinc-300 cursor-pointer">
-                              {t('admGrowthExt.fnPreviewDismissToday')}
+                            <span className="inline-flex items-center justify-center gap-1 text-[9px] text-zinc-400 hover:text-zinc-300 cursor-pointer">
+                              <X className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                              <span>{t('admGrowthExt.fnPreviewDismissToday')}</span>
                             </span>
                           </div>
                         )}

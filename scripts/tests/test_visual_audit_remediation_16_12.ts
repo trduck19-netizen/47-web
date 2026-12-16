@@ -81,8 +81,22 @@ async function run() {
     });
     assert.equal(
       isKillSwitchExemptWebhookRoute('/api/webhooks/sepay/platform-saas', 'POST', signedHeaders),
+      false,
+      'POST /api/webhooks/sepay/platform-saas MUST reject non-empty header when SAAS_OPERATOR_SEPAY_WEBHOOK_SECRET is missing on env'
+    );
+    assert.equal(
+      isKillSwitchExemptWebhookRoute('/api/webhooks/sepay/platform-saas', 'POST', signedHeaders, null, {
+        SAAS_OPERATOR_SEPAY_WEBHOOK_SECRET: 'wrong_secret_value_123456',
+      }),
+      false,
+      'POST /api/webhooks/sepay/platform-saas MUST reject wrong secret at Edge'
+    );
+    assert.equal(
+      isKillSwitchExemptWebhookRoute('/api/webhooks/sepay/platform-saas', 'POST', signedHeaders, null, {
+        SAAS_OPERATOR_SEPAY_WEBHOOK_SECRET: 'sepay_test_key_valid_0001',
+      }),
       true,
-      'Signed POST /api/webhooks/sepay/platform-saas must pass through kill switch'
+      'Constant-time verified POST /api/webhooks/sepay/platform-saas must pass through kill switch'
     );
   }
 

@@ -1899,6 +1899,16 @@ export async function verifyAndSettleX402DirectPayment(params: {
       message: 'Không còn đơn hàng PENDING_PAYMENT nào để tất toán x402.',
     };
   }
+  if (pendingOrders.some((o) => String(o.gateway_payee_seller_id || o.seller_id || '') !== sellerId)) {
+    return {
+      httpStatus: 403,
+      status: 'INVALID_TX',
+      code: 'X402_SELLER_PAYEE_MISMATCH',
+      txHash,
+      network,
+      message: 'Đơn hàng không khớp người bán sở hữu ví nhận X402_DIRECT.',
+    };
+  }
 
   const spec = X402_NETWORK_SPECS[network];
   const rpcUrl = params.rpcUrlOverride || spec.defaultRpcUrl;
@@ -1953,10 +1963,23 @@ export async function verifyAndSettleX402DirectPayment(params: {
     };
   }
 
-  const [receipt, latestBlockHex] = await Promise.all([
+  const [chainIdHex, receipt, latestBlockHex] = await Promise.all([
+    safeX402RpcCall(rpcUrl, 'eth_chainId', [], fetchImpl),
     safeX402RpcCall(rpcUrl, 'eth_getTransactionReceipt', [txHash], fetchImpl),
     safeX402RpcCall(rpcUrl, 'eth_blockNumber', [], fetchImpl),
   ]);
+
+  const rpcChainId = parseHexBigInt(chainIdHex);
+  if (rpcChainId === null || rpcChainId !== BigInt(spec.chainId)) {
+    return {
+      httpStatus: 400,
+      status: 'INVALID_TX',
+      code: 'X402_CHAIN_MISMATCH',
+      txHash,
+      network,
+      message: `RPC trả về chainId không khớp mạng ${spec.network} (yêu cầu chainId ${spec.chainId}).`,
+    };
+  }
 
   if (!receipt || !receipt.blockNumber) {
     return {
@@ -1969,6 +1992,17 @@ export async function verifyAndSettleX402DirectPayment(params: {
       txHash,
       network,
       message: 'Giao dịch chưa xuất hiện trên block — vui lòng kiểm tra lại sau 3 giây.',
+    };
+  }
+
+  if (receipt.transactionHash && String(receipt.transactionHash).trim().toLowerCase() !== txHash) {
+    return {
+      httpStatus: 400,
+      status: 'INVALID_TX',
+      code: 'X402_TX_HASH_MISMATCH',
+      txHash,
+      network,
+      message: 'Receipt on-chain không khớp mã giao dịch tx_hash yêu cầu.',
     };
   }
 

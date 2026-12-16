@@ -135,7 +135,7 @@ export const ToastContainer: React.FC<ToastProps> = ({
 
   if (visibleToasts.length === 0) return null;
 
-  let positionClasses = 'fixed top-3 left-3 right-3 sm:top-auto sm:left-auto sm:right-5 sm:bottom-5 items-center sm:items-end';
+  let positionClasses = 'fixed top-3 left-3 right-3 sm:top-auto sm:left-auto sm:right-4 sm:bottom-[78px] items-center sm:items-end';
   if (position === 'top-center') {
     positionClasses = 'fixed top-4 left-1/2 -translate-x-1/2 items-center';
   } else if (position === 'bottom-center') {
@@ -147,6 +147,8 @@ export const ToastContainer: React.FC<ToastProps> = ({
   return (
     <div
       ref={containerRef}
+      role="region"
+      aria-label={t('toast.noticeTitle')}
       {...(supportsPopover ? ({ popover: 'manual' } as Record<string, unknown>) : {})}
       aria-live="polite"
       className={`${supportsPopover ? 'toast-popover-layer ' : ''}${positionClasses} z-[9999] flex flex-col gap-2 pointer-events-none box-border transition-all duration-200 w-[calc(100vw-24px)] sm:w-auto max-w-[420px]`}

@@ -15,6 +15,7 @@ import {
   ChevronRight,
   ShieldCheck,
   Share2,
+  ArrowRight,
 } from 'lucide-react';
 import { gameEventService } from '../services/gameEventService';
 import type { GameEventItem, GameEventTimeStatus, GameEventSourceType } from '../types/gameEvent';
@@ -402,8 +403,10 @@ export const GameEventsList: React.FC<GameEventsListProps> = ({
                     {event.is_no_end_date ? (
                       <span className="font-semibold text-amber-400">{t('sfModulesExt.gev_timeNoEndDate')}</span>
                     ) : (
-                      <span className="font-mono text-[11px] truncate">
-                        {formatEventDateTime(event.start_time)} ➔ {formatEventDateTime(event.end_time)}
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px] truncate">
+                        <span>{formatEventDateTime(event.start_time)}</span>
+                        <ArrowRight className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>{formatEventDateTime(event.end_time)}</span>
                       </span>
                     )}
                   </div>

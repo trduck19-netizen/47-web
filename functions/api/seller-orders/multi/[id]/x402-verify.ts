@@ -5,6 +5,7 @@ import { verifyMemberAuth } from '../../../../services/mission_service';
 import { SellerGatewayConfigError } from '../../../../services/seller_gateway_shared';
 import {
   SellerCryptoConfigRow,
+  X402_NETWORK_SPECS,
   buildX402PaymentChallenge,
   ensureSellerCryptoSchema,
   evaluateSellerCryptoEligibility,
@@ -133,13 +134,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const headerPayment = (request.headers.get('X-PAYMENT') || request.headers.get('x-payment') || '').trim();
     let txHash = String(body.tx_hash || '').trim();
-    if (!txHash && headerPayment) {
-      if (headerPayment.startsWith('0x')) {
+    let declaredNetworkRaw: unknown = body.network;
+    let declaredChainIdRaw: unknown = body.chain_id;
+    if (headerPayment) {
+      if (!txHash && headerPayment.startsWith('0x')) {
         txHash = headerPayment;
-      } else {
+      } else if (!headerPayment.startsWith('0x')) {
         try {
           const parsedHeader = JSON.parse(atob(headerPayment));
-          if (typeof parsedHeader?.tx_hash === 'string') txHash = parsedHeader.tx_hash.trim();
+          if (!txHash && typeof parsedHeader?.tx_hash === 'string') txHash = parsedHeader.tx_hash.trim();
+          if (declaredNetworkRaw === undefined && parsedHeader?.network !== undefined) {
+            declaredNetworkRaw = parsedHeader.network;
+          }
+          if (declaredChainIdRaw === undefined && parsedHeader?.chain_id !== undefined) {
+            declaredChainIdRaw = parsedHeader.chain_id;
+          }
         } catch {}
       }
     }
@@ -147,6 +156,34 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const totalVnd = pendingOrders.reduce((s: number, o: any) => s + (Number(o.price_core) || 0), 0);
     const fxConv = convertVndToMinorUnits(totalVnd, 'USD', fxRates);
     const network = normalizeX402Network(cryptoCfg.x402_network)!;
+    const expectedSpec = X402_NETWORK_SPECS[network];
+
+    if (declaredNetworkRaw !== undefined && String(declaredNetworkRaw || '').trim() !== '') {
+      const normalizedDeclared = normalizeX402Network(declaredNetworkRaw);
+      if (normalizedDeclared !== network) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'X402_NETWORK_MISMATCH',
+            error: `Mạng thanh toán (${String(declaredNetworkRaw)}) không khớp cấu hình ${network} của gian hàng.`,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+    }
+    if (declaredChainIdRaw !== undefined && String(declaredChainIdRaw || '').trim() !== '') {
+      const parsedChainId = Number(declaredChainIdRaw);
+      if (!Number.isInteger(parsedChainId) || parsedChainId !== expectedSpec.chainId) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'X402_CHAIN_MISMATCH',
+            error: `Chain ID (${String(declaredChainIdRaw)}) không khớp mạng ${network} (chainId ${expectedSpec.chainId}).`,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+    }
 
     if (!txHash) {
       const challenge = buildX402PaymentChallenge({

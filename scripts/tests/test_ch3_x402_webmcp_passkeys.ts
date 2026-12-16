@@ -185,6 +185,9 @@ async function main() {
       // 3c. Insufficient confirmations -> 202 CONFIRMING_ONCHAIN + Retry-After: 3
       const mockRpcConfirming: typeof fetch = async (_url, init) => {
         const rpcBody = JSON.parse(String(init?.body || '{}'));
+        if (rpcBody.method === 'eth_chainId') {
+          return Response.json({ jsonrpc: '2.0', id: 1, result: '0x2105' });
+        }
         if (rpcBody.method === 'eth_blockNumber') {
           return Response.json({ jsonrpc: '2.0', id: 1, result: '0x100' });
         }
@@ -215,6 +218,9 @@ async function main() {
       // 3d. Finality (3 confirmations) -> 200 COMPLETED & vault code delivered atomically
       const mockRpcFinal: typeof fetch = async (_url, init) => {
         const rpcBody = JSON.parse(String(init?.body || '{}'));
+        if (rpcBody.method === 'eth_chainId') {
+          return Response.json({ jsonrpc: '2.0', id: 1, result: '0x2105' });
+        }
         if (rpcBody.method === 'eth_blockNumber') {
           return Response.json({ jsonrpc: '2.0', id: 1, result: '0x102' });
         }

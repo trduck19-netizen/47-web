@@ -7,6 +7,10 @@ import {
   Users,
   AlertTriangle,
   RefreshCw,
+  ShoppingBag,
+  Wallet,
+  Archive,
+  ChevronDown,
 } from 'lucide-react';
 import { StatCard } from '../components/ui/StatCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -423,8 +427,11 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
         </button>
       </div>
 
-      {/* Equal-Height KPI Stats Grid */}
-      <div className="grid grid-cols-2 items-stretch gap-2.5 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
+      {/* Equal-Height Marketplace KPI Stats Grid (4 Real Commerce Pillars) */}
+      <div
+        data-testid="dashboard-primary-kpi-grid"
+        className="grid grid-cols-2 items-stretch gap-2.5 sm:gap-4 md:grid-cols-2 xl:grid-cols-4"
+      >
         <StatCard
           title={t('admShellExt.dashStatRevenueTitle')}
           value={formatVnd(metrics.totalRevenue)}
@@ -432,6 +439,17 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           color="emerald"
           change={revenueChangeBadge}
           subtext={revenueSubtext}
+          onClick={() => onNavigate('orders')}
+        />
+        <StatCard
+          testId="dashboard-orders-stat-card"
+          title={t('admShellExt.dashStatCompletedOrdersTitle')}
+          value={formatNumber(metrics.completedOrders)}
+          icon={ShoppingBag}
+          color="sky"
+          subtext={t('admShellExt.dashStatCompletedOrdersSub', {
+            total: formatNumber(metrics.totalOrders),
+          })}
           onClick={() => onNavigate('orders')}
         />
         <StatCard
@@ -443,150 +461,62 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           onClick={() => onNavigate('members')}
         />
         <StatCard
-          title={t('admShellExt.dashStatGamesTitle')}
-          value={gamesDisplayValue}
-          icon={Gamepad2}
-          color="indigo"
-          subtext={gamesSubtext}
-          onClick={() => onNavigate('games')}
-        />
-        <StatCard
-          testId="dashboard-giftcodes-stat-card"
-          subtextTestId="dashboard-giftcodes-scope-note"
-          subtextTitle={giftcodeScopeTooltip}
-          title={t('admShellExt.dashStatGiftcodesTitle')}
-          value={giftcodesDisplayValue}
-          icon={Gift}
-          color="sky"
-          subtext={giftcodeSubtext}
-          onClick={() => onNavigate('free-codes')}
-        />
-        <StatCard
-          title={t('admShellExt.dashStatPendingTitle')}
-          value={metrics.pendingSubmissions}
-          icon={CheckSquare}
-          color={metrics.pendingSubmissions > 0 ? 'amber' : 'purple'}
-          subtext={
-            metrics.pendingSubmissions > 0
-              ? t('admShellExt.dashStatPendingNeedReview')
-              : t('admShellExt.dashStatPendingAllReviewed')
+          testId="dashboard-wallet-balance-stat-card"
+          title={t('admShellExt.dashStatWalletLedgerTitle')}
+          value={
+            d1WalletSummary !== null
+              ? formatCore(d1WalletSummary.totalMemberBalance)
+              : d1WalletState.status === 'error'
+                ? '—'
+                : '...'
           }
-          onClick={() => onNavigate('giftcodes')}
+          icon={Wallet}
+          color="indigo"
+          subtext={
+            d1WalletTotalCount !== null
+              ? t('admShellExt.dashStatWalletLedgerSub', { count: formatNumber(d1WalletTotalCount) })
+              : d1WalletState.status === 'error'
+                ? t('admShellExt.dashD1WalletUnavailable')
+                : t('admShellExt.dashCountsSyncing')
+          }
+          onClick={() => onNavigate('wallet')}
         />
       </div>
 
-      {/* 2-Column Analytics & Lists */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Multi-variable interactive line chart */}
-        <MultiLineAnalyticsChart onExternalRefresh={refreshFromServer} />
+      {/* Full-Width Multi-Metric Growth Analytics */}
+      <MultiLineAnalyticsChart onExternalRefresh={refreshFromServer} />
 
-        {/* Managed Games Overview (accurate label for current list order) */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              {t('admShellExt.dashManagedGamesTitle')}
-            </h3>
-            <button
-              onClick={() => onNavigate('games')}
-              className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
-            >
-              {t('admShellExt.viewAll')}
-            </button>
-          </div>
+      {/* Đợt 5.5: Marketplace & AI Ecosystem KPIs + Disputes SLA (React.lazy) */}
+      <React.Suspense fallback={null}>
+        <LazyAiMarketplaceKpiCard
+          getHeaders={() => {
+            const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+            const tok =
+              typeof window !== 'undefined'
+                ? localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || ''
+                : '';
+            if (tok) headers.Authorization = `Bearer ${tok}`;
+            return headers;
+          }}
+        />
+      </React.Suspense>
 
-          <div className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
-            {topGames.map((game) => (
-              <div key={game.id} className="flex items-center gap-3 py-3">
-                <div className="relative h-10 w-10 flex-shrink-0 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900/10">
-                  <div className="absolute inset-0 w-full h-full bg-gradient-to-br from-indigo-500 via-purple-600 to-pink-600 flex items-center justify-center text-white text-xs font-bold select-none">
-                    {(game.name || 'G').replace(/[^\p{L}\p{N}\s]/gu, '').trim().slice(0, 2).toUpperCase() || 'GM'}
-                  </div>
-                  <img
-                    src={game.icon_url || `/game_icons/${game.slug}.webp`}
-                    alt={game.name}
-                    referrerPolicy="no-referrer"
-                    className="absolute inset-0 w-full h-full object-cover transition-opacity duration-200"
-                    onError={(e) => {
-                      const target = e.target as HTMLImageElement;
-                      const slug = game.slug || game.id;
-                      if (!target.dataset.triedLocal) {
-                        target.dataset.triedLocal = '1';
-                        target.src = `/game_icons/${slug}.webp`;
-                      } else if (!target.dataset.triedProxy) {
-                        target.dataset.triedProxy = '1';
-                        const raw = game.icon_url && game.icon_url.startsWith('http') ? game.icon_url : '';
-                        target.src = `/api/game-icon?slug=${encodeURIComponent(slug)}${raw ? `&url=${encodeURIComponent(raw)}` : ''}`;
-                      } else {
-                        target.style.opacity = '0';
-                      }
-                    }}
-                  />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                    {game.name}
-                  </p>
-                  <p className="text-[11px] text-slate-400">{game.publisher}</p>
-                </div>
-                <StatusBadge status={game.status} size="sm" />
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* 2-Column Tables: Pending Submissions & Recent Transactions */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Pending Submissions */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
-            <div className="flex items-center gap-2">
-              <CheckSquare className="h-4 w-4 text-amber-500" />
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                {t('admShellExt.dashPendingSubsTitle')}
-              </h3>
-            </div>
-            <button
-              onClick={() => onNavigate('giftcodes')}
-              className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
-            >
-              {t('admShellExt.dashReviewCount', { count: pendingSubmissions.length })}
-            </button>
-          </div>
-
-          <div className="mt-4 space-y-3">
-            {pendingSubmissions.length === 0 ? (
-              <p className="py-6 text-center text-xs text-slate-400">
-                {t('admShellExt.dashNoPendingSubs')}
-              </p>
-            ) : (
-              pendingSubmissions.map((sub) => (
-                <div
-                  key={sub.id}
-                  className="flex items-center justify-between rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                        {sub.codeValue}
-                      </span>
-                      <span className="text-[11px] text-slate-400">({sub.gameSlug})</span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {t('admShellExt.dashSubmittedBy')} <strong className="text-slate-700 dark:text-slate-300">{sub.submitterName}</strong>
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => onNavigate('giftcodes')}
-                    className="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-indigo-700"
-                  >
-                    {t('admShellExt.dashReviewBtn')}
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
+      {/* Balanced 2-Column Marketplace Operations: Top Unmet Search Demand & Recent Balance Changes */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
+        <React.Suspense fallback={null}>
+          <LazyZeroResultDemandCard
+            audience="admin"
+            getHeaders={() => {
+              const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+              const tok =
+                typeof window !== 'undefined'
+                  ? localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || ''
+                  : '';
+              if (tok) headers.Authorization = `Bearer ${tok}`;
+              return headers;
+            }}
+          />
+        </React.Suspense>
 
         {/* Recent Balance Changes */}
         <RecentBalanceChangesWidget
@@ -602,32 +532,172 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
         />
       </div>
 
-      {/* Đợt 5.3 & 5.5: Top Zero-Result Search Demand + AI Marketplace KPIs (React.lazy) */}
-      <React.Suspense fallback={null}>
-        <LazyAiMarketplaceKpiCard
-          getHeaders={() => {
-            const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-            const tok =
-              typeof window !== 'undefined'
-                ? localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || ''
-                : '';
-            if (tok) headers.Authorization = `Bearer ${tok}`;
-            return headers;
-          }}
-        />
-        <LazyZeroResultDemandCard
-          audience="admin"
-          getHeaders={() => {
-            const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-            const tok =
-              typeof window !== 'undefined'
-                ? localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || ''
-                : '';
-            if (tok) headers.Authorization = `Bearer ${tok}`;
-            return headers;
-          }}
-        />
-      </React.Suspense>
+      {/* Retired Stage 1 Legacy Blocks (Games & Free Giftcodes) collapsed by default */}
+      <details
+        data-testid="dashboard-legacy-archive-drawer"
+        className="group rounded-2xl border border-slate-200/80 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/60"
+      >
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white select-none">
+          <div className="flex items-center gap-2 min-w-0">
+            <Archive className="h-4 w-4 text-slate-400 shrink-0" aria-hidden="true" />
+            <span className="truncate">{t('admShellExt.dashLegacyArchiveSummary')}</span>
+          </div>
+          <ChevronDown
+            className="h-4 w-4 text-slate-400 transition-transform duration-200 group-open:rotate-180 shrink-0"
+            aria-hidden="true"
+          />
+        </summary>
+
+        <div className="space-y-4 border-t border-slate-200/80 p-4 dark:border-slate-800">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            {t('admShellExt.dashLegacyArchiveHint')}
+          </p>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <StatCard
+              title={t('admShellExt.dashStatGamesTitle')}
+              value={gamesDisplayValue}
+              icon={Gamepad2}
+              color="indigo"
+              subtext={gamesSubtext}
+              onClick={() => onNavigate('games')}
+            />
+            <StatCard
+              testId="dashboard-giftcodes-stat-card"
+              subtextTestId="dashboard-giftcodes-scope-note"
+              subtextTitle={giftcodeScopeTooltip}
+              title={t('admShellExt.dashStatGiftcodesTitle')}
+              value={giftcodesDisplayValue}
+              icon={Gift}
+              color="sky"
+              subtext={giftcodeSubtext}
+              onClick={() => onNavigate('free-codes')}
+            />
+            <StatCard
+              title={t('admShellExt.dashStatPendingTitle')}
+              value={metrics.pendingSubmissions}
+              icon={CheckSquare}
+              color={metrics.pendingSubmissions > 0 ? 'amber' : 'purple'}
+              subtext={
+                metrics.pendingSubmissions > 0
+                  ? t('admShellExt.dashStatPendingNeedReview')
+                  : t('admShellExt.dashStatPendingAllReviewed')
+              }
+              onClick={() => onNavigate('giftcodes')}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {/* Legacy Managed Games Overview */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  {t('admShellExt.dashManagedGamesTitle')}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('games')}
+                  className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400 cursor-pointer"
+                >
+                  {t('admShellExt.viewAll')}
+                </button>
+              </div>
+
+              <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
+                {topGames.map((game) => (
+                  <div key={game.id} className="flex items-center gap-3 py-2.5">
+                    <div className="relative h-9 w-9 flex-shrink-0 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900/10">
+                      <div className="absolute inset-0 w-full h-full bg-gradient-to-br from-indigo-500 via-purple-600 to-pink-600 flex items-center justify-center text-white text-xs font-bold select-none">
+                        {(game.name || 'G').replace(/[^\p{L}\p{N}\s]/gu, '').trim().slice(0, 2).toUpperCase() || 'GM'}
+                      </div>
+                      <img
+                        src={game.icon_url || `/game_icons/${game.slug}.webp`}
+                        alt={game.name}
+                        referrerPolicy="no-referrer"
+                        className="absolute inset-0 w-full h-full object-cover transition-opacity duration-200"
+                        onError={(e) => {
+                          const target = e.target as HTMLImageElement;
+                          const slug = game.slug || game.id;
+                          if (!target.dataset.triedLocal) {
+                            target.dataset.triedLocal = '1';
+                            target.src = `/game_icons/${slug}.webp`;
+                          } else if (!target.dataset.triedProxy) {
+                            target.dataset.triedProxy = '1';
+                            const raw = game.icon_url && game.icon_url.startsWith('http') ? game.icon_url : '';
+                            target.src = `/api/game-icon?slug=${encodeURIComponent(slug)}${raw ? `&url=${encodeURIComponent(raw)}` : ''}`;
+                          } else {
+                            target.style.opacity = '0';
+                          }
+                        }}
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                        {game.name}
+                      </p>
+                      <p className="text-[11px] text-slate-400">{game.publisher}</p>
+                    </div>
+                    <StatusBadge status={game.status} size="sm" />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Legacy Pending Giftcode Submissions */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+                <div className="flex items-center gap-2">
+                  <CheckSquare className="h-4 w-4 text-amber-500" aria-hidden="true" />
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    {t('admShellExt.dashPendingSubsTitle')}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('giftcodes')}
+                  className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400 cursor-pointer"
+                >
+                  {t('admShellExt.dashReviewCount', { count: pendingSubmissions.length })}
+                </button>
+              </div>
+
+              <div className="mt-3 space-y-2.5">
+                {pendingSubmissions.length === 0 ? (
+                  <p className="py-5 text-center text-xs text-slate-400">
+                    {t('admShellExt.dashNoPendingSubs')}
+                  </p>
+                ) : (
+                  pendingSubmissions.map((sub) => (
+                    <div
+                      key={sub.id}
+                      className="flex items-center justify-between rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                            {sub.codeValue}
+                          </span>
+                          <span className="text-[11px] text-slate-400">({sub.gameSlug})</span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          {t('admShellExt.dashSubmittedBy')} <strong className="text-slate-700 dark:text-slate-300">{sub.submitterName}</strong>
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('giftcodes')}
+                        className="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-indigo-700 cursor-pointer"
+                      >
+                        {t('admShellExt.dashReviewBtn')}
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </details>
     </div>
   );
 };

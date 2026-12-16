@@ -1647,7 +1647,7 @@
     "fnPreviewMsgFallback": "เนื้อหาประกาศลอยแบบละเอียด...",
     "fnPreviewExploreFallback": "สำรวจ",
     "fnPreviewCloseFallback": "ปิด",
-    "fnPreviewDismissToday": "✕ ไม่ต้องแสดงอีกวันนี้",
+    "fnPreviewDismissToday": "ไม่ต้องแสดงอีกวันนี้",
     "fnSyncInfoBanner": "ประกาศลอยจะซิงก์ทันทีผ่าน Cloudflare KV เมื่อบันทึกสำเร็จ ผู้เข้าชมที่ใช้งานอยู่หรือเพิ่งเข้าเว็บจะเห็นการตั้งค่าใหม่ทันที",
     "mktToastSaveSuccessTitle": "บันทึกการตั้งค่าการตลาดแล้ว!",
     "mktToastSaveSuccessDesc": "ซิงก์การตั้งค่าไปยัง Cloudflare KV และฝั่งลูกค้าแล้ว",

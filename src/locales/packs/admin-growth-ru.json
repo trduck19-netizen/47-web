@@ -1647,7 +1647,7 @@
     "fnPreviewMsgFallback": "Подробный текст плавающего уведомления...",
     "fnPreviewExploreFallback": "Подробнее",
     "fnPreviewCloseFallback": "Закрыть",
-    "fnPreviewDismissToday": "✕ Не показывать сегодня",
+    "fnPreviewDismissToday": "Не показывать сегодня",
     "fnSyncInfoBanner": "Плавающие уведомления мгновенно синхронизируются через Cloudflare KV. После сохранения все текущие и новые посетители сразу увидят обновлённые настройки.",
     "mktToastSaveSuccessTitle": "Настройки маркетинга сохранены!",
     "mktToastSaveSuccessDesc": "Настройки синхронизированы с Cloudflare KV и клиентами.",

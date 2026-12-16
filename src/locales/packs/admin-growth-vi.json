@@ -1647,7 +1647,7 @@
     "fnPreviewMsgFallback": "Nội dung thông báo nổi chi tiết...",
     "fnPreviewExploreFallback": "Khám Phá",
     "fnPreviewCloseFallback": "Đóng",
-    "fnPreviewDismissToday": "✕ Không hiển thị lại hôm nay",
+    "fnPreviewDismissToday": "Không hiển thị lại hôm nay",
     "fnSyncInfoBanner": "Thông báo nổi được đồng bộ tức thì qua Cloudflare KV. Khi lưu thành công, bất kỳ người dùng nào đang hoặc vừa vào web sẽ nhận được thông báo theo cấu hình bạn đã đặt.",
     "mktToastSaveSuccessTitle": "Đã lưu cấu hình Marketing!",
     "mktToastSaveSuccessDesc": "Cấu hình đã được đồng bộ lên Cloudflare KV và máy khách.",

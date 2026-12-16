@@ -10,6 +10,7 @@ import {
   Palette,
   ExternalLink,
   ChevronRight,
+  Square,
 } from 'lucide-react';
 import { dataService } from '../services/dataService';
 import {
@@ -606,7 +607,7 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
       onFocusCapture={() => setUserInteracted(true)}
       className={`fixed z-[90] transition-all duration-300 left-2.5 right-16 max-w-[292px] sm:max-w-xs sm:w-[calc(100vw-2rem)] ${
         isLeft ? 'sm:left-4 sm:right-auto' : 'sm:left-auto sm:right-4'
-      } bottom-[calc(66px+env(safe-area-inset-bottom,0px))] sm:bottom-[72px] animate-in slide-in-from-bottom-5 fade-in duration-300`}
+      } bottom-[calc(66px+env(safe-area-inset-bottom,0px))] sm:bottom-[72px] sm:mb-1.5 animate-in slide-in-from-bottom-5 fade-in duration-300`}
     >
       <div className={`relative rounded-2xl p-3 sm:p-4 border backdrop-blur-xl ${themeStyles.card}`}>
         {/* Close button (>= 44x44px hit area on mobile & touch devices; absolute anchors after:absolute) */}
@@ -684,10 +685,12 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
           <div className={`mt-2 pt-2 sm:mt-3 sm:pt-2.5 border-t flex items-center justify-center gap-1.5 ${themeStyles.divider}`}>
             <button
               type="button"
+              data-testid="floating-dismiss-today-btn"
               onClick={() => handleDismiss(true)}
-              className={`text-[10px] transition-colors cursor-pointer ${themeStyles.dismissText}`}
+              className={`inline-flex items-center justify-center gap-1.5 text-[11px] font-medium transition-colors cursor-pointer ${themeStyles.dismissText}`}
             >
-              {t('floatingAnnouncement.dismissTodayCompact')}
+              <Square className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('floatingAnnouncement.dismissTodayLabel')}</span>
             </button>
           </div>
         )}

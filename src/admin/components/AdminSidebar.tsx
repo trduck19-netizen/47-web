@@ -570,10 +570,11 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             {navSearch && (
               <button
                 type="button"
+                aria-label={t('common.close')}
                 onClick={() => setNavSearch('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer flex items-center justify-center"
               >
-                ✕
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
           </div>

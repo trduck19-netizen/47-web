@@ -2081,11 +2081,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                             aria-busy={isRiskChecking}
                             disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
                             onClick={handleAddToCart}
-                            className="flex-1 min-w-0 px-3 min-h-[44px] h-[46px] rounded-lg font-bold text-xs sm:text-sm border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="flex-1 min-w-0 px-2.5 py-2 min-h-[46px] h-auto rounded-lg font-bold text-xs border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                             title={isRiskChecking ? t('shopRisk.checkingRiskHint') : t('productDetailModal.addToCartTitle')}
                           >
                             <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
-                            <span className="truncate">
+                            <span className="leading-tight text-center whitespace-normal">
                               {isRiskChecking
                                 ? t('shopRisk.checkingRiskHint')
                                 : isPhysicalProduct
@@ -2100,10 +2100,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                               aria-busy={isRiskChecking}
                               disabled={isRiskChecking || isRiskBlocked}
                               onClick={() => handleTriggerBuyNow('desktop-buy')}
-                              className="flex-1 min-w-0 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+                              className="flex-1 sm:flex-[1.55] min-w-0 min-h-[46px] h-auto py-2 px-3 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs xl:text-[13px] shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
                             >
                               <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
-                              <span className="truncate">
+                              <span className="leading-tight text-center whitespace-normal">
                                 {isRiskChecking
                                   ? t('shopRisk.checkingRiskHint')
                                   : offerData.campaign?.enabled
@@ -2118,7 +2118,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                               aria-busy={isRiskChecking}
                               disabled={isOutOfStock || isRiskChecking || isRiskBlocked || isRiskHighUnacked}
                               onClick={() => handleTriggerBuyNow('desktop-buy')}
-                              className={`flex-1 min-w-0 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                              className={`flex-1 sm:flex-[1.55] min-w-0 min-h-[46px] h-auto py-2 px-3 rounded-lg font-display font-bold text-xs xl:text-[13px] transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                                 !isOutOfStock && !isRiskBlocked && !isRiskHighUnacked
                                   ? isSelectedEscalating
                                     ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-slate-950 font-black'
@@ -2127,11 +2127,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                               }`}
                             >
                               {isRiskChecking ? (
-                                <span className="truncate">{t('shopRisk.checkingRiskHint')}</span>
+                                <span className="leading-tight text-center whitespace-normal">{t('shopRisk.checkingRiskHint')}</span>
                               ) : (
                                 <>
                                   {isPhysicalProduct ? <Truck className="w-4 h-4 shrink-0" aria-hidden="true" /> : <Zap className={`w-4 h-4 shrink-0 ${isSelectedEscalating ? 'fill-slate-950 text-slate-950' : ''}`} aria-hidden="true" />}
-                                  <span className="truncate">
+                                  <span className="leading-tight text-center whitespace-normal">
                                     {!isOutOfStock
                                       ? (isSelectedEscalating || isSelectedOfferEligible
                                           ? t('productDetailModal.buyNowOffer', { price: formatPriceVal(totalPrice) })
@@ -2698,11 +2698,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   aria-busy={isRiskChecking}
                   disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
                   onClick={handleAddToCart}
-                  className="min-h-[44px] px-2.5 max-w-[112px] sm:max-w-none rounded-xl font-bold text-xs border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1 cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="min-h-[44px] px-2 max-w-[92px] sm:max-w-none rounded-xl font-bold text-[11px] sm:text-xs border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1 cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
                   aria-label={t('productDetailModal.addToCart')}
                 >
                   <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{isRiskChecking ? t('shopRisk.checkingRiskHint') : t('productDetailModal.addToCart')}</span>
+                  <span className="leading-tight text-center whitespace-normal line-clamp-2">{isRiskChecking ? t('shopRisk.checkingRiskHint') : t('productDetailModal.addToCart')}</span>
                 </button>
                 {!currentUser ? (
                   <button
@@ -2711,15 +2711,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     aria-busy={isRiskChecking}
                     disabled={isRiskChecking || isRiskBlocked}
                     onClick={() => handleTriggerBuyNow('mobile-buy')}
-                    className="flex-1 min-w-0 min-h-[44px] py-2.5 px-2.5 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+                    className="flex-1 min-w-0 min-h-[44px] h-auto py-2 px-2.5 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
                   >
                     <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">
+                    <span className="leading-tight text-center whitespace-normal">
                       {isRiskChecking
                         ? t('shopRisk.checkingRiskHint')
-                        : offerData.campaign?.enabled
-                          ? t('productDetailModal.loginForOffer', { price: formatPriceVal(totalPrice) })
-                          : t('productDetailModal.loginToBuy', { price: formatPriceVal(totalPrice) })}
+                        : t('publicStore.loginToBuyBtn')}
                     </span>
                   </button>
                 ) : (
@@ -2729,7 +2727,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     aria-busy={isRiskChecking}
                     disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
                     onClick={() => handleTriggerBuyNow('mobile-buy')}
-                    className={`flex-1 min-w-0 min-h-[44px] py-2.5 px-2.5 rounded-xl font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                    className={`flex-1 min-w-0 min-h-[44px] h-auto py-2 px-2.5 rounded-xl font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                       !isOutOfStock && !isRiskBlocked
                         ? isRiskHighUnacked
                           ? 'bg-amber-600 hover:bg-amber-700 text-white'
@@ -2740,11 +2738,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     }`}
                   >
                     {isRiskChecking ? (
-                      <span className="truncate">{t('shopRisk.checkingRiskHint')}</span>
+                      <span className="leading-tight text-center whitespace-normal">{t('shopRisk.checkingRiskHint')}</span>
                     ) : isOutOfStock ? (
-                      <span className="truncate">{t('productDetailModal.outOfStock')}</span>
+                      <span className="leading-tight text-center whitespace-normal">{t('productDetailModal.outOfStock')}</span>
                     ) : isRiskHighUnacked ? (
-                      <span className="truncate">{t('shopRisk.highAckRequiredHint')}</span>
+                      <span className="leading-tight text-center whitespace-normal">{t('shopRisk.highAckRequiredHint')}</span>
                     ) : (
                       <>
                         {isPhysicalProduct ? (
@@ -2752,10 +2750,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         ) : (
                           <Zap className="w-4 h-4 shrink-0" aria-hidden="true" />
                         )}
-                        <span className="truncate">
-                          {isSelectedEscalating || isSelectedOfferEligible
-                            ? t('productDetailModal.buyNowOffer', { price: formatPriceVal(totalPrice) })
-                            : t('productDetailModal.buyNow', { price: formatPriceVal(totalPrice) })}
+                        <span className="leading-tight text-center whitespace-normal">
+                          {t('publicStore.buyNowBtn')}
                         </span>
                       </>
                     )}

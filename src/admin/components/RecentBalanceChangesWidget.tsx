@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  ArrowRight,
   RotateCcw,
   Sliders,
   Sparkles,
@@ -456,7 +457,7 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
                         <span className="text-slate-400">
                           {formatCore(Number(tx.balanceBefore) || 0, language)}
                         </span>
-                        <span className="text-slate-300 dark:text-slate-600">➔</span>
+                        <ArrowRight className="h-3 w-3 text-slate-400 dark:text-slate-500 shrink-0" aria-hidden="true" />
                         <span className="font-bold text-slate-700 dark:text-slate-200">
                           {formatCore(Number(tx.balanceAfter) || 0, language)}
                         </span>
@@ -474,11 +475,13 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
       {compact && stats.totalCount > Math.min(limit, displayList.length) && onViewAll && (
         <div className="mt-4 border-t border-slate-100 pt-3 text-center dark:border-slate-800">
           <button
+            type="button"
             onClick={onViewAll}
             data-testid="recent-balance-view-all"
-            className="text-xs font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors cursor-pointer"
           >
-            {t('admShellExt.viewAllLedgerCount', { count: formatNumber(stats.totalCount) })}
+            <span>{t('admShellExt.viewAllLedgerCount', { count: formatNumber(stats.totalCount) })}</span>
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </button>
         </div>
       )}

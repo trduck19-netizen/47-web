@@ -14,6 +14,7 @@ import {
   SlidersHorizontal,
   AlertTriangle,
   RotateCcw,
+  X,
 } from 'lucide-react';
 
 import { smartVietnameseMatch } from '../../../utils/textUtils';
@@ -231,9 +232,9 @@ export function DataTable<T extends Record<string, any>>({
                     setSearchTerm('');
                     setCurrentPage(1);
                   }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer flex items-center justify-center"
                 >
-                  ✕
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>

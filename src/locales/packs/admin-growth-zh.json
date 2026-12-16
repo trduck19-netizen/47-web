@@ -1647,7 +1647,7 @@
     "fnPreviewMsgFallback": "浮动通知详细内容...",
     "fnPreviewExploreFallback": "立即探索",
     "fnPreviewCloseFallback": "关闭",
-    "fnPreviewDismissToday": "✕ 今日不再显示",
+    "fnPreviewDismissToday": "今日不再显示",
     "fnSyncInfoBanner": "浮动通知通过 Cloudflare KV 即时同步。保存成功后，当前在线或新进入网站的访客将立即收到您配置的通知。",
     "mktToastSaveSuccessTitle": "营销配置已保存！",
     "mktToastSaveSuccessDesc": "配置已同步至 Cloudflare KV 与客户端。",
