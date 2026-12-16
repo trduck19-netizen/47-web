@@ -231,6 +231,9 @@ export interface DiscordCopyPack {
   warrantyCreated: (disputeId: string, orderCode: string) => string;
   warrantyDuplicate: string;
   orderNotFound: string;
+  orderPendingPayment: (orderCode: string) => string;
+  orderCancelledOrExpired: (orderCode: string, status: string) => string;
+  productNotInBoundShop: string;
   helpText: string;
 }
 
@@ -280,6 +283,11 @@ const COPY_VI: DiscordCopyPack = {
     `Đã tạo phiếu bảo hành **${id}** cho đơn **${code}** (cam kết phản hồi SLA 24h). Chủ shop đã nhận thông báo và sẽ xử lý sớm nhất.`,
   warrantyDuplicate: 'Đơn hàng này đã có phiếu bảo hành đang mở hoặc không đủ điều kiện khiếu nại.',
   orderNotFound: 'Không tìm thấy đơn hàng khớp với tài khoản Discord của bạn.',
+  orderPendingPayment: (code) =>
+    `Đơn hàng **${code}** đang chờ thanh toán (\`PENDING_PAYMENT\`). Mã sản phẩm chỉ được mở khóa và tự động giao ngay sau khi hệ thống xác nhận thanh toán thành công.`,
+  orderCancelledOrExpired: (code, status) =>
+    `Đơn hàng **${code}** đã kết thúc ở trạng thái \`${status}\` và không còn hiệu lực giao mã. Vui lòng tạo đơn mới nếu bạn vẫn muốn mua.`,
+  productNotInBoundShop: 'Sản phẩm này không thuộc gian hàng được gắn với máy chủ/bot Discord hiện tại.',
   helpText:
     '**Hướng dẫn Bot Pine Universal Mall:**\n• `/search <từ khóa>` — Tìm sản phẩm trên toàn sàn / gian hàng\n• `/shop [slug]` — Xem danh mục & mua hàng tức thì\n• `/buy <mã_sp>` — Mua nhanh sản phẩm\n• `/my-order <mã_đơn>` — Xem lại mã đã mua & trạng thái bảo hành\n• `/link-shop <mã>` — (Admin Server) Gắn gian hàng vào máy chủ Discord\n• `/post-panel` — (Admin Server) Ghim bảng bán hàng công khai',
 };
@@ -330,6 +338,11 @@ const COPY_EN: DiscordCopyPack = {
     `Warranty ticket **${id}** created for order **${code}** (24h SLA). The seller has been notified.`,
   warrantyDuplicate: 'This order already has an open warranty dispute or is not eligible.',
   orderNotFound: 'No matching order found for your Discord account.',
+  orderPendingPayment: (code) =>
+    `Order **${code}** is still awaiting payment (\`PENDING_PAYMENT\`). Your digital code will only be unlocked and delivered once payment is confirmed.`,
+  orderCancelledOrExpired: (code, status) =>
+    `Order **${code}** is closed with status \`${status}\` and is no longer eligible for code delivery. Please create a new order if needed.`,
+  productNotInBoundShop: 'This product does not belong to the store bound to this Discord bot or server.',
   helpText:
     '**Pine Universal Mall Discord Bot Commands:**\n• `/search <keyword>` — Search marketplace / store products\n• `/shop [slug]` — Browse catalog & buy instantly\n• `/buy <product_id>` — Quick checkout\n• `/my-order <order_code>` — View delivered code & warranty status\n• `/link-shop <code>` — (Server Admin) Link your store to this server\n• `/post-panel` — (Server Admin) Post a public storefront panel',
 };
@@ -1127,25 +1140,37 @@ export async function searchGlobalMallDiscordProducts(
 export async function releaseExpiredDiscordBotHolds(db: D1Database): Promise<{ expiredOrders: number; expiredSessions: number }> {
   const expiredOrders = await checkAndExpireSellerOrdersD1(db).catch(() => 0);
   const nowIso = new Date().toISOString();
+
+  // 1) Mark Discord session CANCELLED_EXPIRED ONLY when the underlying order is EXPIRED or CANCELLED
   const sessRes = await db
     .prepare(
       `UPDATE seller_discord_bot_sessions
        SET delivery_status = 'CANCELLED_EXPIRED',
            interaction_token_encrypted = NULL
        WHERE delivery_status = 'PENDING'
-         AND (
-           token_expires_at <= ?
-           OR EXISTS (
-             SELECT 1 FROM seller_orders so
-             WHERE so.id = seller_discord_bot_sessions.order_id
-               AND so.status IN ('EXPIRED', 'CANCELLED')
-           )
+         AND EXISTS (
+           SELECT 1 FROM seller_orders so
+           WHERE so.id = seller_discord_bot_sessions.order_id
+             AND so.status IN ('EXPIRED', 'CANCELLED')
          )
          AND NOT EXISTS (
            SELECT 1 FROM seller_orders so
            WHERE so.id = seller_discord_bot_sessions.order_id
              AND so.status IN ('PAID', 'DELIVERED', 'COMPLETED', 'DISPUTED')
          )`
+    )
+    .run()
+    .catch(() => ({ meta: { changes: 0 } }));
+
+  // 2) When only the 15-minute Discord interaction token expires while the order is NOT expired/cancelled,
+  //    wipe interaction_token_encrypted ONLY and keep delivery_status = 'PENDING' so DM fallback still works.
+  await db
+    .prepare(
+      `UPDATE seller_discord_bot_sessions
+       SET interaction_token_encrypted = NULL
+       WHERE delivery_status = 'PENDING'
+         AND token_expires_at <= ?
+         AND interaction_token_encrypted IS NOT NULL`
     )
     .bind(nowIso)
     .run()
@@ -1166,6 +1191,7 @@ export async function createDiscordDirectOrder(params: {
   applicationId: string;
   discordUserId: string;
   discordUsername: string;
+  boundSellerId?: string | null;
   guildId?: string | null;
   channelId?: string | null;
   interactionToken: string;
@@ -1173,7 +1199,7 @@ export async function createDiscordDirectOrder(params: {
   ctx?: { waitUntil?: (p: Promise<any>) => void } | null;
   fetchImpl?: typeof fetch;
 }): Promise<{ ok: boolean; payload: Record<string, unknown>; orderId?: string; parentOrderId?: string; orderCode?: string }> {
-  const { db, env, origin, productId, gateway, botMode, applicationId, discordUserId, discordUsername, interactionToken, locale, ctx, fetchImpl = fetch } = params;
+  const { db, env, origin, productId, gateway, botMode, applicationId, discordUserId, discordUsername, boundSellerId, interactionToken, locale, ctx, fetchImpl = fetch } = params;
   const copy = getDiscordCopy(locale);
 
   // Lazy expire stale 15-minute holds before checking pending cap
@@ -1200,6 +1226,9 @@ export async function createDiscordDirectOrder(params: {
 
   if (!product || product.seller_status !== 'ACTIVE' || Number(product.fraud_banned) === 1 || Number(product.is_vacation) === 1) {
     return { ok: false, payload: { flags: DISCORD_EPHEMERAL_FLAG, content: copy.shopNotActive } };
+  }
+  if (boundSellerId && String(product.seller_id) !== String(boundSellerId)) {
+    return { ok: false, payload: { flags: DISCORD_EPHEMERAL_FLAG, content: copy.productNotInBoundShop } };
   }
 
   const gwInfo = await getSellerActiveDiscordGateways(db, String(product.seller_id));
@@ -1762,7 +1791,10 @@ async function loadDeliveredCodesForSession(
       `SELECT so.product_name, sc.code_encrypted
        FROM seller_orders so
        LEFT JOIN seller_codes sc ON sc.id = so.code_id
-       WHERE so.id = ? LIMIT 1`
+       WHERE so.id = ?
+         AND so.status IN ('PAID', 'DELIVERED', 'COMPLETED')
+         AND sc.status = 'SOLD'
+       LIMIT 1`
     )
     .bind(session.order_id)
     .first<{ product_name: string; code_encrypted: string | null }>();
@@ -2425,6 +2457,7 @@ export async function handleDiscordInteraction(params: {
             applicationId: appId,
             discordUserId,
             discordUsername,
+            boundSellerId,
             guildId,
             channelId,
             interactionToken,
@@ -2451,13 +2484,32 @@ export async function handleDiscordInteraction(params: {
             await replyPatch({ flags: DISCORD_EPHEMERAL_FLAG, content: locCopy.orderNotFound });
             return;
           }
+          const orderMeta = await db
+            .prepare(`SELECT status, product_name FROM seller_orders WHERE id = ? LIMIT 1`)
+            .bind(sess.order_id)
+            .first<{ status: string | null; product_name: string | null }>();
+          const orderStatus = String(orderMeta?.status || '').toUpperCase();
+          if (orderStatus === 'PENDING_PAYMENT' || orderStatus === 'PENDING' || orderStatus === 'RESERVED') {
+            await replyPatch({
+              flags: DISCORD_EPHEMERAL_FLAG,
+              content: locCopy.orderPendingPayment(sess.order_code),
+            });
+            return;
+          }
+          if (orderStatus !== 'PAID' && orderStatus !== 'DELIVERED' && orderStatus !== 'COMPLETED') {
+            await replyPatch({
+              flags: DISCORD_EPHEMERAL_FLAG,
+              content: locCopy.orderCancelledOrExpired(sess.order_code, orderStatus || 'EXPIRED'),
+            });
+            return;
+          }
           const loaded = await loadDeliveredCodesForSession(db, env, sess);
           const slaUrl = `${origin.replace(/\/+$/, '')}/ho-tro`;
           await replyPatch(
             buildDeliveredOrderEphemeralPayload({
               copy: locCopy,
               orderCode: sess.order_code,
-              productName: loaded.productName,
+              productName: String(orderMeta?.product_name || loaded.productName || 'Digital Item'),
               codes: loaded.codes,
               slaUrl,
               disputeId: sess.dispute_id,
@@ -2479,6 +2531,7 @@ export async function handleDiscordInteraction(params: {
             applicationId: appId,
             discordUserId,
             discordUsername,
+            boundSellerId,
             guildId,
             channelId,
             interactionToken,
@@ -2504,6 +2557,7 @@ export async function handleDiscordInteraction(params: {
             applicationId: appId,
             discordUserId,
             discordUsername,
+            boundSellerId,
             guildId,
             channelId,
             interactionToken,
@@ -2534,7 +2588,7 @@ export async function handleDiscordInteraction(params: {
         if (customId.startsWith('dc:page:')) {
           const parts = customId.split(':');
           const isSeller = parts[2] === 's';
-          const sellerScope = isSeller ? parts[3] : undefined;
+          const sellerScope = boundSellerId ? boundSellerId : isSeller ? parts[3] : undefined;
           const nextPage = Math.max(0, Number(isSeller ? parts[4] : parts[3]) || 0);
           const products = await searchGlobalMallDiscordProducts(env, { sellerId: sellerScope, limit: 24 });
           await replyPatch(
@@ -2544,7 +2598,7 @@ export async function handleDiscordInteraction(params: {
               title: boundShopName ? locCopy.panelTitle(boundShopName) : locCopy.globalPanelTitle,
               copy: locCopy,
               ephemeral: true,
-              pagePrefix: isSeller ? `dc:page:s:${sellerScope}` : 'dc:page:g',
+              pagePrefix: sellerScope ? `dc:page:s:${sellerScope}` : 'dc:page:g',
             })
           );
           return;
@@ -2616,6 +2670,7 @@ async function handleProductCheckoutEntry(params: {
   applicationId: string;
   discordUserId: string;
   discordUsername: string;
+  boundSellerId?: string | null;
   guildId?: string | null;
   channelId?: string | null;
   interactionToken: string;
@@ -2624,7 +2679,7 @@ async function handleProductCheckoutEntry(params: {
   ctx?: { waitUntil?: (p: Promise<any>) => void } | null;
   fetchImpl?: typeof fetch;
 }): Promise<void> {
-  const { db, env, origin, productId, locale, replyPatch } = params;
+  const { db, env, origin, productId, boundSellerId, locale, replyPatch } = params;
   const copy = getDiscordCopy(locale);
 
   const product = await db
@@ -2647,6 +2702,10 @@ async function handleProductCheckoutEntry(params: {
 
   if (!product || product.seller_status !== 'ACTIVE') {
     await replyPatch({ flags: DISCORD_EPHEMERAL_FLAG, content: copy.shopNotActive });
+    return;
+  }
+  if (boundSellerId && String(product.seller_id) !== String(boundSellerId)) {
+    await replyPatch({ flags: DISCORD_EPHEMERAL_FLAG, content: copy.productNotInBoundShop });
     return;
   }
 
@@ -2673,6 +2732,7 @@ async function handleProductCheckoutEntry(params: {
       applicationId: params.applicationId,
       discordUserId: params.discordUserId,
       discordUsername: params.discordUsername,
+      boundSellerId,
       guildId: params.guildId,
       channelId: params.channelId,
       interactionToken: params.interactionToken,

@@ -99,7 +99,18 @@ export const onRequestPost: PagesFunction<SellerDiscordServiceEnv> = async (cont
     if (!bot || !bot.application_id || !bot.bot_token_encrypted) {
       return jsonRes({ success: false, code: 'BYO_BOT_NOT_CONFIGURED', error: 'Vui lòng lưu cấu hình BYO Bot trước khi đồng bộ lệnh.' }, 400);
     }
-    const token = await decryptGatewaySecret(bot.bot_token_encrypted, env.MARKETPLACE_CODE_KEY);
+    if (Number(bot.admin_locked || 0) === 1) {
+      return jsonRes({ success: false, code: 'DISCORD_BOT_ADMIN_LOCKED', error: 'Bot Discord của gian hàng đang bị Quản trị viên sàn tạm khóa.' }, 403);
+    }
+    let token = '';
+    try {
+      token = await decryptGatewaySecret(bot.bot_token_encrypted, env.MARKETPLACE_CODE_KEY);
+    } catch {
+      return jsonRes({ success: false, code: 'DISCORD_SECRET_DECRYPT_FAILED', error: 'Không thể giải mã Bot Token. Vui lòng lưu lại cấu hình Bot Token mới.' }, 500);
+    }
+    if (!token) {
+      return jsonRes({ success: false, code: 'DISCORD_SECRET_DECRYPT_FAILED', error: 'Bot Token giải mã rỗng. Vui lòng cập nhật lại Bot Token.' }, 400);
+    }
     const syncRes = await discordRegisterGlobalCommands(bot.application_id, token, false);
     if (!syncRes.ok) {
       return jsonRes({ success: false, code: 'DISCORD_SYNC_FAILED', error: syncRes.error || 'Sync failed' }, 502);
@@ -114,13 +125,21 @@ export const onRequestPost: PagesFunction<SellerDiscordServiceEnv> = async (cont
 
   if (action === 'test_owner_webhook') {
     const bot = await env.DB
-      .prepare('SELECT owner_webhook_url_encrypted FROM seller_discord_bots WHERE seller_id = ? LIMIT 1')
+      .prepare('SELECT admin_locked, owner_webhook_url_encrypted FROM seller_discord_bots WHERE seller_id = ? LIMIT 1')
       .bind(seller.id)
-      .first<{ owner_webhook_url_encrypted: string | null }>();
+      .first<{ admin_locked: number | null; owner_webhook_url_encrypted: string | null }>();
+    if (Number(bot?.admin_locked || 0) === 1) {
+      return jsonRes({ success: false, code: 'DISCORD_BOT_ADMIN_LOCKED', error: 'Bot Discord của gian hàng đang bị Quản trị viên sàn tạm khóa.' }, 403);
+    }
     if (!bot?.owner_webhook_url_encrypted) {
       return jsonRes({ success: false, code: 'OWNER_WEBHOOK_NOT_CONFIGURED', error: 'Chưa cấu hình Discord Webhook thông báo.' }, 400);
     }
-    const url = await decryptGatewaySecret(bot.owner_webhook_url_encrypted, env.MARKETPLACE_CODE_KEY);
+    let url = '';
+    try {
+      url = await decryptGatewaySecret(bot.owner_webhook_url_encrypted, env.MARKETPLACE_CODE_KEY);
+    } catch {
+      return jsonRes({ success: false, code: 'DISCORD_SECRET_DECRYPT_FAILED', error: 'Không thể giải mã URL Discord Webhook. Vui lòng lưu lại cấu hình.' }, 500);
+    }
     if (!isValidDiscordWebhookUrl(url)) {
       return jsonRes({ success: false, code: 'INVALID_DISCORD_WEBHOOK_URL', error: 'URL Discord Webhook không hợp lệ.' }, 400);
     }

@@ -897,7 +897,308 @@ async function runTests() {
       console.log('✅ Check 9 PASS: Lazy UI wiring, Rule 8 scope, #/discord-bot alias, 6-lang packs & 0 Dingbats');
     }
 
-    console.log('\n🎉 SUITE #106 (DUAL-MODE DISCORD SALES BOT) ALL 9/9 CHECKS PASSED!');
+    // ── Check 10 (P0-HOTFIX): Zero-Payment /my-order Guard, DM Fallback Split Hold, boundSellerId Isolation & actions.ts Lock/Decrypt ──
+    {
+      // Ensure a fresh IN_STOCK code exists for sel_top -> sp_alpha_auto
+      const hotfixPlainCode = 'SECRET-UNPAID-P0-HOTFIX-999';
+      const hotfixCodeEnc = await encryptCode(hotfixPlainCode, CODE_KEY);
+      await db
+        .prepare(
+          `INSERT INTO seller_codes (id, seller_id, product_id, code_encrypted, status, created_at)
+           VALUES ('sc_hotfix_p0_1', 'sel_top', 'sp_alpha_auto', ?, 'IN_STOCK', datetime('now'))`
+        )
+        .bind(hotfixCodeEnc)
+        .run();
+
+      const p0BuyerId = '888111222333444555';
+      const pendingOrd = await createDiscordDirectOrder({
+        db,
+        env: baseEnv,
+        origin: 'https://universal-mall-shop.pages.dev',
+        productId: 'sp_alpha_auto',
+        gateway: 'SEPAY',
+        botMode: 'PLATFORM_SHARED',
+        applicationId: platAppId,
+        discordUserId: p0BuyerId,
+        discordUsername: 'UnpaidAttacker',
+        interactionToken: 'tok_unpaid_p0_1',
+        locale: 'en',
+      });
+      assert.equal(pendingOrd.ok, true);
+      assert.ok(pendingOrd.orderId && pendingOrd.orderCode);
+
+      // 1) [P0 CRITICAL] /my-order on PENDING_PAYMENT order MUST NOT decrypt/leak reserved code!
+      const runMyOrder = async (interactionId: string) => {
+        const patches: any[] = [];
+        const myOrderFetch: typeof fetch = (async (_u: any, init?: any) => {
+          patches.push(init?.body ? JSON.parse(String(init.body)) : null);
+          return new Response(JSON.stringify({ id: 'ok' }), { status: 200 });
+        }) as any;
+        const res = await handleDiscordInteraction({
+          db,
+          env: baseEnv,
+          origin: 'https://universal-mall-shop.pages.dev',
+          mode: 'PLATFORM_SHARED',
+          interaction: {
+            id: interactionId,
+            type: 2,
+            token: `tok_${interactionId}`,
+            locale: 'en-US',
+            user: { id: p0BuyerId, username: 'UnpaidAttacker' },
+            data: { name: 'my-order', options: [{ name: 'order_code', value: pendingOrd.orderCode }] },
+          },
+          fetchImpl: myOrderFetch,
+        });
+        if (res.asyncTask) await res.asyncTask;
+        return patches[0] || {};
+      };
+
+      const pendingReply = await runMyOrder('int_p0_myorder_pending');
+      assert.equal(JSON.stringify(pendingReply).includes(hotfixPlainCode), false, 'P0 CRITICAL: PENDING_PAYMENT must NEVER leak code');
+      assert.match(String(pendingReply.content || ''), /PENDING_PAYMENT|awaiting payment/i);
+
+      // Test EXPIRED & CANCELLED statuses MUST NOT decrypt/leak code
+      await db.prepare(`UPDATE seller_orders SET status = 'EXPIRED' WHERE id = ?`).bind(pendingOrd.orderId).run();
+      const expiredReply = await runMyOrder('int_p0_myorder_expired');
+      assert.equal(JSON.stringify(expiredReply).includes(hotfixPlainCode), false, 'P0 CRITICAL: EXPIRED must NEVER leak code');
+      assert.match(String(expiredReply.content || ''), /EXPIRED/i);
+
+      await db.prepare(`UPDATE seller_orders SET status = 'CANCELLED' WHERE id = ?`).bind(pendingOrd.orderId).run();
+      const cancelledReply = await runMyOrder('int_p0_myorder_cancelled');
+      assert.equal(JSON.stringify(cancelledReply).includes(hotfixPlainCode), false, 'P0 CRITICAL: CANCELLED must NEVER leak code');
+      assert.match(String(cancelledReply.content || ''), /CANCELLED/i);
+
+      // Even if order is PAID while seller_codes is still RESERVED (not SOLD), loadDeliveredCodesForSession must NOT decrypt!
+      await db.prepare(`UPDATE seller_orders SET status = 'PAID' WHERE id = ?`).bind(pendingOrd.orderId).run();
+      const reservedCodeReply = await runMyOrder('int_p0_myorder_not_sold');
+      assert.equal(JSON.stringify(reservedCodeReply).includes(hotfixPlainCode), false, 'P0 CRITICAL: sc.status != SOLD must NEVER leak code');
+
+      // Only when BOTH so.status IN (PAID,DELIVERED,COMPLETED) AND sc.status = 'SOLD' does /my-order reveal the code!
+      await db.prepare(`UPDATE seller_orders SET status = 'DELIVERED' WHERE id = ?`).bind(pendingOrd.orderId).run();
+      await db.prepare(`UPDATE seller_codes SET status = 'SOLD' WHERE id = (SELECT code_id FROM seller_orders WHERE id = ?)`).bind(pendingOrd.orderId).run();
+      const paidReply = await runMyOrder('int_p0_myorder_paid_sold');
+      assert.equal(JSON.stringify(paidReply).includes(hotfixPlainCode), true, 'PAID/DELIVERED + SOLD order must return code via /my-order');
+
+      // 2) [P1 HIGH] releaseExpiredDiscordBotHolds preserves delivery_status='PENDING' (clears token only) for DM fallback after 15m!
+      const dmPlainCode = 'DM-FALLBACK-AFTER-15M-CODE';
+      const dmCodeEnc = await encryptCode(dmPlainCode, CODE_KEY);
+      await db
+        .prepare(
+          `INSERT INTO seller_codes (id, seller_id, product_id, code_encrypted, status, created_at)
+           VALUES ('sc_hotfix_dm_1', 'sel_top', 'sp_alpha_auto', ?, 'IN_STOCK', datetime('now'))`
+        )
+        .bind(dmCodeEnc)
+        .run();
+
+      const dmBuyerId = '888222333444555666';
+      const dmOrd = await createDiscordDirectOrder({
+        db,
+        env: baseEnv,
+        origin: 'https://universal-mall-shop.pages.dev',
+        productId: 'sp_alpha_auto',
+        gateway: 'SEPAY',
+        botMode: 'PLATFORM_SHARED',
+        applicationId: platAppId,
+        discordUserId: dmBuyerId,
+        discordUsername: 'LatePayer',
+        interactionToken: 'tok_dm_expire_test',
+        locale: 'en',
+      });
+      assert.equal(dmOrd.ok, true);
+
+      // Expire ONLY Discord's interaction token (token_expires_at in past), keep order PENDING_PAYMENT & unexpired
+      const pastIso = new Date(Date.now() - 120_000).toISOString();
+      await db
+        .prepare(`UPDATE seller_discord_bot_sessions SET token_expires_at = ? WHERE order_id = ?`)
+        .bind(pastIso, dmOrd.orderId)
+        .run();
+
+      await releaseExpiredDiscordBotHolds(db);
+      const dmSessAfterSweep = await db
+        .prepare(`SELECT delivery_status, interaction_token_encrypted FROM seller_discord_bot_sessions WHERE order_id = ?`)
+        .bind(dmOrd.orderId)
+        .first<{ delivery_status: string; interaction_token_encrypted: string | null }>();
+      assert.equal(dmSessAfterSweep?.delivery_status, 'PENDING', 'P1 HIGH: expired token alone must keep delivery_status=PENDING');
+      assert.equal(dmSessAfterSweep?.interaction_token_encrypted, null, 'P1 HIGH: expired interaction token must be wiped');
+
+      // Now settle order after minute 15 -> DM fallback MUST deliver code!
+      await db.prepare(`UPDATE seller_orders SET status = 'DELIVERED' WHERE id = ?`).bind(dmOrd.orderId).run();
+      await db.prepare(`UPDATE seller_codes SET status = 'SOLD' WHERE id = (SELECT code_id FROM seller_orders WHERE id = ?)`).bind(dmOrd.orderId).run();
+      const dmCalls: Array<{ url: string; body: any }> = [];
+      const dmFetch: typeof fetch = (async (u: any, init?: any) => {
+        const url = String(u);
+        dmCalls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null });
+        if (url.includes('/users/@me/channels')) {
+          return new Response(JSON.stringify({ id: 'dm_chan_999' }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ id: 'dm_msg_ok' }), { status: 200 });
+      }) as any;
+      const dmDeliv = await notifySellerDiscordBotOrderSettled(db, baseEnv, {
+        sellerId: 'sel_top',
+        orders: [{ id: dmOrd.orderId!, product_id: 'sp_alpha_auto', product_name: 'Cursor Pro Key 1M', price_core: 50000, order_code: dmOrd.orderCode! }],
+        deliveredCodes: [],
+        paymentChannel: 'DIRECT_SEPAY',
+        fetchImpl: dmFetch,
+      });
+      assert.equal(dmDeliv.dmFallbackCount, 1, 'DM fallback must deliver code after 15m token expiry');
+      assert.ok(dmCalls.some((c) => c.url.includes('/channels/dm_chan_999/messages') && JSON.stringify(c.body).includes(dmPlainCode)));
+
+      // Conversely, when order IS expired, releaseExpiredDiscordBotHolds MUST mark session CANCELLED_EXPIRED
+      const expCodeEnc = await encryptCode('EXPIRED-HOLD-CODE-001', CODE_KEY);
+      await db
+        .prepare(`INSERT INTO seller_codes (id, seller_id, product_id, code_encrypted, status, created_at) VALUES ('sc_hotfix_exp_1', 'sel_top', 'sp_alpha_auto', ?, 'IN_STOCK', datetime('now'))`)
+        .bind(expCodeEnc)
+        .run();
+      const expOrd = await createDiscordDirectOrder({
+        db,
+        env: baseEnv,
+        origin: 'https://universal-mall-shop.pages.dev',
+        productId: 'sp_alpha_auto',
+        gateway: 'SEPAY',
+        botMode: 'PLATFORM_SHARED',
+        applicationId: platAppId,
+        discordUserId: '888333444555666777',
+        discordUsername: 'ExpiredBuyer',
+        interactionToken: 'tok_exp_order',
+        locale: 'en',
+      });
+      assert.equal(expOrd.ok, true);
+      await db.prepare(`UPDATE seller_orders SET status = 'EXPIRED' WHERE id = ?`).bind(expOrd.orderId).run();
+      const sweepExp = await releaseExpiredDiscordBotHolds(db);
+      assert.ok(sweepExp.expiredSessions >= 1);
+      const expSess = await db.prepare(`SELECT delivery_status, interaction_token_encrypted FROM seller_discord_bot_sessions WHERE order_id = ?`).bind(expOrd.orderId).first<any>();
+      assert.equal(expSess?.delivery_status, 'CANCELLED_EXPIRED');
+      assert.equal(expSess?.interaction_token_encrypted, null);
+
+      // 3) [P1/P2] boundSellerId enforcement in handleProductCheckoutEntry & createDiscordDirectOrder (BYO_BOT & Linked Guild)
+      // Give sel_low an active SePay gateway so sp_beta_auto (already seeded with IN_STOCK sc_4) would normally be buyable on global mall
+      const lowWhHash = await hashSecretSha256('sepay_wh_secret_beta_0001');
+      await db
+        .prepare(
+          `INSERT INTO seller_sepay_configs (seller_id, is_enabled, bank_name, account_number, account_holder, payment_prefix, webhook_key_hash, created_at, updated_at)
+           VALUES ('sel_low', 1, 'VCB', '9998887776', 'LOW SHOP', 'BET', ?, datetime('now'), datetime('now'))`
+        )
+        .bind(lowWhHash)
+        .run();
+
+      // Direct createDiscordDirectOrder with boundSellerId='sel_top' trying to buy 'sp_beta_auto' -> BLOCKED
+      const crossDirect = await createDiscordDirectOrder({
+        db,
+        env: baseEnv,
+        origin: 'https://universal-mall-shop.pages.dev',
+        productId: 'sp_beta_auto',
+        gateway: 'SEPAY',
+        botMode: 'BYO_BOT',
+        applicationId: byoAppId,
+        discordUserId: '888444555666777888',
+        discordUsername: 'CrossShopBypass',
+        boundSellerId: 'sel_top',
+        interactionToken: 'tok_cross_1',
+        locale: 'en',
+      });
+      assert.equal(crossDirect.ok, false, 'createDiscordDirectOrder must block cross-shop product when boundSellerId is set');
+      assert.match(String(crossDirect.payload.content || ''), /does not belong to the store/i);
+
+      // BYO_BOT /buy, dc:pick_product, and dc:pay targeting sp_beta_auto MUST all be blocked
+      for (const [intId, inter] of [
+        ['int_byo_cross_buy', { id: 'int_byo_cross_buy', type: 2, token: 't1', locale: 'en-US', user: { id: '888444555666777888', username: 'X' }, data: { name: 'buy', options: [{ name: 'product_id', value: 'sp_beta_auto' }] } }],
+        ['int_byo_cross_pick', { id: 'int_byo_cross_pick', type: 3, token: 't2', locale: 'en-US', user: { id: '888444555666777888', username: 'X' }, data: { custom_id: 'dc:pick_product', values: ['sp_beta_auto'] } }],
+        ['int_byo_cross_pay', { id: 'int_byo_cross_pay', type: 3, token: 't3', locale: 'en-US', user: { id: '888444555666777888', username: 'X' }, data: { custom_id: 'dc:pay:sp_beta_auto:SEPAY' } }],
+      ] as Array<[string, any]>) {
+        const patches: any[] = [];
+        const pFetch: typeof fetch = (async (_u: any, init?: any) => {
+          patches.push(init?.body ? JSON.parse(String(init.body)) : null);
+          return new Response(JSON.stringify({ id: 'ok' }), { status: 200 });
+        }) as any;
+        const r = await handleDiscordInteraction({
+          db,
+          env: baseEnv,
+          origin: 'https://universal-mall-shop.pages.dev',
+          mode: 'BYO_BOT',
+          byoSellerId: 'sel_top',
+          interaction: inter,
+          fetchImpl: pFetch,
+        });
+        if (r.asyncTask) await r.asyncTask;
+        assert.match(String(patches[0]?.content || ''), /does not belong to the store/i, `${intId} must reject cross-shop checkout`);
+      }
+
+      // Linked Guild (PLATFORM_SHARED, guild_id='555555555555555555' linked to sel_top in Check 3) targeting sp_beta_auto -> BLOCKED
+      {
+        const patches: any[] = [];
+        const pFetch: typeof fetch = (async (_u: any, init?: any) => {
+          patches.push(init?.body ? JSON.parse(String(init.body)) : null);
+          return new Response(JSON.stringify({ id: 'ok' }), { status: 200 });
+        }) as any;
+        const r = await handleDiscordInteraction({
+          db,
+          env: baseEnv,
+          origin: 'https://universal-mall-shop.pages.dev',
+          mode: 'PLATFORM_SHARED',
+          interaction: {
+            id: 'int_guild_cross_buy',
+            type: 2,
+            token: 'tg1',
+            locale: 'en-US',
+            guild_id: '555555555555555555',
+            member: { user: { id: '888444555666777888', username: 'X' } },
+            data: { name: 'buy', options: [{ name: 'product_id', value: 'sp_beta_auto' }] },
+          },
+          fetchImpl: pFetch,
+        });
+        if (r.asyncTask) await r.asyncTask;
+        assert.match(String(patches[0]?.content || ''), /does not belong to the store/i, 'Linked Guild /buy must enforce boundSellerId');
+      }
+      const crossOrdersCount = await db
+        .prepare(`SELECT COUNT(*) AS cnt FROM seller_orders WHERE seller_id = 'sel_low' AND buyer_member_id = 'discord:888444555666777888'`)
+        .first<{ cnt: number }>();
+      assert.equal(Number(crossOrdersCount?.cnt || 0), 0, 'Zero orders may be created on sel_low via sel_top BYO/Linked Guild');
+
+      // 4) [P2] functions/api/seller/discord-bot/actions.ts: admin_locked -> 403 DISCORD_BOT_ADMIN_LOCKED & decryptGatewaySecret try/catch
+      const ownerJwt2 = await createSignedToken('mem_owner1', JWT_SECRET);
+      await db.prepare(`UPDATE seller_discord_bots SET admin_locked = 1 WHERE seller_id = 'sel_top'`).run();
+      for (const act of ['sync_commands', 'test_owner_webhook']) {
+        const lockedRes = await workerEntry.fetch(
+          new Request('https://universal-mall-shop.pages.dev/api/seller/discord-bot/actions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerJwt2}` },
+            body: JSON.stringify({ action: act }),
+          }),
+          baseEnv,
+          { waitUntil: () => {}, passThroughOnException: () => {} } as any
+        );
+        assert.equal(lockedRes.status, 403, `${act} must return 403 when admin_locked=1`);
+        assert.equal((await lockedRes.json() as any).code, 'DISCORD_BOT_ADMIN_LOCKED');
+      }
+
+      // Unlock & corrupt encrypted secrets -> decryptGatewaySecret caught cleanly (no unhandled 500 crash)
+      await db
+        .prepare(
+          `UPDATE seller_discord_bots
+           SET admin_locked = 0,
+               bot_token_encrypted = 'corrupted_invalid_cipher_blob',
+               owner_webhook_url_encrypted = 'corrupted_invalid_cipher_blob'
+           WHERE seller_id = 'sel_top'`
+        )
+        .run();
+      for (const act of ['sync_commands', 'test_owner_webhook']) {
+        const corruptRes = await workerEntry.fetch(
+          new Request('https://universal-mall-shop.pages.dev/api/seller/discord-bot/actions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerJwt2}` },
+            body: JSON.stringify({ action: act }),
+          }),
+          baseEnv,
+          { waitUntil: () => {}, passThroughOnException: () => {} } as any
+        );
+        assert.ok(corruptRes.status === 400 || corruptRes.status === 500, `${act} must handle decrypt failure gracefully (got ${corruptRes.status})`);
+        assert.equal((await corruptRes.json() as any).code, 'DISCORD_SECRET_DECRYPT_FAILED');
+      }
+
+      console.log('✅ Check 10 PASS: P0-HOTFIX (/my-order unpaid guard, 15m DM fallback hold split, boundSellerId isolation, actions.ts admin_locked + decrypt catch)');
+    }
+
+    console.log('\n🎉 SUITE #106 (DUAL-MODE DISCORD SALES BOT) ALL 10/10 CHECKS PASSED!');
   } finally {
     raw.close();
   }
