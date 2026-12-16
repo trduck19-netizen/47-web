@@ -276,7 +276,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       cutoff_iso: res?.cutoffIso || null,
     };
   } catch (err: any) {
-    saasProDowngrade = { ok: false, downgraded_count: 0, error: String(err?.message || 'Seller Pro SaaS downgrade sweep failed') };
+    const msg = String(err?.message || 'Seller Pro SaaS downgrade sweep failed');
+    if (/no such (column|table)/i.test(msg)) {
+      saasProDowngrade = { ok: true, skipped: true, downgraded_count: 0 };
+    } else {
+      saasProDowngrade = { ok: false, downgraded_count: 0, error: msg };
+    }
   }
 
   const failedPhases: string[] = [];
