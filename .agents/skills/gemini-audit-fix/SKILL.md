@@ -1,6 +1,7 @@
 ---
 name: gemini-audit-fix
-description: Kéo báo cáo kiểm tra mới nhất từ Gemini (Issue #2 / docs/GEMINI_AUDIT.md), phân tích gốc rễ các hạng mục quan trọng, sửa triệt để, kiểm chứng đạt chuẩn, cập nhật STATUS thành FIXED và push lên main. Kích hoạt khi người dùng nói "xử lý báo cáo Gemini", "sửa lỗi theo báo cáo Gemini", "đọc GEMINI_AUDIT.md", hoặc yêu cầu kéo/xử lý bản kiểm tra của Gemini.
+description: >-
+  Kéo báo cáo kiểm tra mới nhất từ Gemini (Issue #2 / docs/GEMINI_AUDIT.md), phân tích gốc rễ các hạng mục quan trọng, sửa triệt để, kiểm chứng đạt chuẩn, cập nhật STATUS thành FIXED và push lên main. Kích hoạt khi người dùng nói "xử lý báo cáo Gemini", "sửa lỗi theo báo cáo Gemini", "đọc GEMINI_AUDIT.md", hoặc yêu cầu kéo/xử lý bản kiểm tra của Gemini.
 ---
 
 # Quy Trình Kéo & Xử Lý Báo Cáo Kiểm Tra Từ Gemini (`47-web`)
