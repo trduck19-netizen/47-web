@@ -2,7 +2,7 @@
 
 > **CẢNH BÁO BẮT BUỘC DÀNH CHO AI AGENT & DEVELOPER**:
 > 1. **ĐỌC MỤC 1 TRƯỚC TIÊN**: Mục 1 cô đọng toàn bộ quy chuẩn bất biến theo 4 mảng kỹ thuật rút ra từ hơn 390 đợt sửa lỗi thực chiến.
-> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-407` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-411` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -37,7 +37,12 @@
 
 ---
 
-## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-430 → ISSUE-411)
+## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-431 → ISSUE-412)
+
+### ISSUE-431: Hậu Kiểm Trực Quan & Rà Soát Sâu Nhịp 3 (`43a58c65`, Mục 605) — Khóa Token Duy Nhất `pine_auth_token`, Chống IDOR + Fallback Fixture Cũ Cho `digital_file_grants`, Trần `src/App.tsx <= 1,500` Dòng & Ngân Sách `th-*.js < 650 KiB` (16/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Khóa phiên duy nhất `pine_auth_token` (cấm `wcg_session_token`)*: Toàn bộ Storefront/Seller/Admin lưu JWT tại `pine_auth_token` (`localStorage || sessionStorage`, kèm `credentials: 'same-origin'`). Đọc sai `wcg_session_token` làm Web Push im lặng và 2 thẻ Admin KPI/Demand dính `401` trên live — đã khóa hồi quy bằng **Suite `#103`** (`test_visual_audit_remediation_16_12.ts`).
+  2. *Khớp cột thật `digital_file_grants` & tương thích ngược + Trần `App.tsx <= 1,500` / `th-*.js < 650 KiB`*: Bảng `digital_file_grants` không có cột `expires_at` và chỉ được ghép theo `WHERE buyer_member_id = ? AND status = 'ACTIVE'` kèm `.catch(() => ({ results: [] }))` để không vỡ fixture SQLite cũ; mọi thêm route ở `src/App.tsx` phải giữ `<= 1,500` dòng (Suite `#82`); mọi thêm khóa locale phải tái dùng khóa sẵn có giữ `th-*.js < 650.00 KiB` (`648.50 KiB`); và khi thêm webhook B2B mới (`/api/webhooks/sepay/platform-saas`) bắt buộc thêm miễn trừ có kiểm header chữ ký tại `d1_billing_guard_service.ts`.
 
 ### ISSUE-430: Vá Toàn Diện Tồn Kho Ví Sàn TẮT, Trailing/Lazy Flush & `X-Epoch-Skip` (`93317fe4`, Mục 599) — `checkAnyProductStockDepleted` Cho `MANUAL_SERVICE`/Affiliate, `resolvePrimaryDb` Lazy Flush, Gated `.unref()` Cho Timer Ngắn & Bảng `inventory_codes` Không Có `deleted_at` (15/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
@@ -146,13 +151,6 @@
   2. *SSRF Langfuse IPv6 & DoH Status (`functions/services/ai_guardrails_service.ts`)*: Các mẫu regex IPv6 sơ khai bỏ lọt IPv4-compatible (`::127.0.0.1`), 6to4 (`2002:7f00:1::1`), Teredo, NAT64 và trả fail-open cho chuỗi lỗi; đồng thời `Number(data.Status)` ép `null`/`""`/`false` về `0` (NOERROR). Luôn dùng bộ phân tích RFC 4291 8-hextet fail-closed, chặn dấu chấm cuối & cổng ngoài `443`, ép `redirect: 'manual'` và khóa `typeof data.Status === 'number' && Number.isInteger(data.Status)` thuộc `{0, 3}` trên cả `A` lẫn `AAAA`.
   3. *Flash tiếng Việt pre-paint & Deep-link `#/ai-rag`/`?tab=` (`index.html`, `src/main.tsx`, `src/App.tsx`, `AdminApp.tsx`)*: Script inline trong `index.html` có thể đóng `#app-preloader` trước khi `ensureInitialLocaleReady()` tải xong chunk `/zh|/lo|/th|/ru`, và `AdminApp` chuẩn hóa hash về `#/ai-control-center` trước khi module lazy mount sẽ làm rơi `?tab=knowledge`. Luôn khóa preloader bằng `window.__PINE_LOCALE_BOOT_PENDING__` + `isLocaleReady`, chờ `loadLocaleChunk` có `langSwitchSeqRef` khi `popstate`, và bảo toàn `?tab=` (map `#/ai-rag → ?tab=knowledge`) + gắn `hashchange` trong `AiControlCenterModule`.
   4. *Rào `aiLogsTableEnsuredInBatch` trên D1 mới & Vệ sinh log không tham lam (`verify-and-apply-d1-migrations.mjs`, `scripts/lib/log-sanitizer.mjs`, `deploy-all.mjs`)*: Trên D1 mới hoàn toàn (`e2e_wrangler_trust_visual.mjs`), `tableSet` được chụp *trước* batch nên `tableSet.has('ai_automation_logs')` là `false` dù cùng batch vừa tạo bảng — PHẢI tách `ALTER TABLE` (giữ trong `tableSet.has`) khỏi `CREATE INDEX`/dấu `0082`/`0083` (chạy khi `tableSet.has || aiLogsTableEnsuredInBatch`). Trong `log-sanitizer.mjs`, dùng regex không tham lam phân biệt dấu câu để xóa sạch ANSI + đường dẫn người dùng (cả dạng bare-home lẫn JSON-escaped `C:\\Users\\...`), và luôn chạy cổng `check-hygiene` **trước** khi in `DEPLOY_ALL_EXIT=0`.
-
-### ISSUE-411: Đợt 2 Chuẩn Hóa AI Sản Xuất (`802e12b`, Mục 575) — Bắt Buộc Đăng Ký Tuyến `/api/*` Mới Trong `functions/_worker.ts`, Chữ Ký 4 Tham Số `getSettingD1`, Cân Bằng 1:1 `functionCall`/`functionResponse` + Chốt `declaredToolNames`, Bẫy Quoting `spawnSync` `--file=` & `$0/$1` Trên Windows, và Reset Loading Khi Abort Trên `AiTraceLogsModal` (09/12/2026)
-- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
-  1. *Router Edge tùy chỉnh `functions/_worker.ts` không tự định tuyến file Pages Functions*: Mọi endpoint mới tạo dưới `functions/api/**` (như `functions/api/admin/ai/knowledge.ts`) sẽ trả **`HTTP 404`** trên live nếu chưa được import và gắn tường minh trong `functions/_worker.ts` (`OPTIONS/GET/POST/PUT/DELETE`). **Quy chuẩn bắt buộc**: Luôn đăng ký route mới trong `functions/_worker.ts`, khóa bằng unit test kiểm chứng wiring và chạy live HTTP probe (`401`/`200`) sau deploy.
-  2. *Bẫy chữ ký 4 tham số `getSettingD1(db, key, defaultValue, bypassCache)`*: Truyền object `{ bypassCache: false }` vào tham số thứ 3 sẽ biến object thành `defaultValue` và đầu độc bộ nhớ đệm isolate. Luôn truyền đủ 4 tham số vị trí `getSettingD1(db, key, null, false)` (hoặc `true` cho kill-switch).
-  3. *Hợp đồng Gemini 3.x Function Calling & Bảo mật RAG/Tools (`gemini_ai_service.ts`, `ai_tools_service.ts`, `ai_knowledge_service.ts`)*: Mọi lượt gọi nhiều tool song song PHẢI trả đủ số `functionResponse` 1:1 với `functionCall` (`MAX_TOOL_CALLS_REACHED` cho lượt vượt ngưỡng) và giữ nguyên `thoughtSignature`; tầng thực thi server PHẢI khóa theo `declaredToolNames` (không tin tên tool LLM trả về khi `allowEscalationTicketTool: false`); leo cấp `LITE → STRONG` PHẢI bảo toàn `executedToolTranscript` và bỏ qua khi `toolForceEscalate` hoặc `blockReason`; quét đầu độc KB đủ cả 6 trường mọi mức độ và khóa `is_custom` (`POST` `409` / `PUT` `404`).
-  4. *Windows `spawnSync` Wrangler `--file=`, chuỗi `$0`/`$1` trong PowerShell & Abort loading UI*: Khi gọi `spawnSync('cmd', ['/c', 'npx', ...args])` trên Windows, không bọc thêm dấu ngoặc kép thừa quanh `--file=${sqlFile}` (sẽ truyền nguyên dấu `"` vào Wrangler); cấm sửa tệp locale có ký tự `$0`/`$1.00` bằng PowerShell double-quoted string (luôn dùng Node script hoặc here-string nháy đơn `'...'`); và trên `AiTraceLogsModal.tsx`, khi hủy request do đổi tab/đóng modal phải reset đồng bộ toàn bộ 5 cờ loading để nút không bị treo.
 
 ---
 

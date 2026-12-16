@@ -1,0 +1,97 @@
+# TypeScript Per-File Diff-Zero & Ratchet Audit Log
+TIMESTAMP_UTC=2026-12-16T00:56:04.205Z
+MODE=verify-only
+HEAD_SHA=43a58c65
+PREV_BASELINE_SHA=f40447fb
+COMMIT_RANGE=f40447fb..43a58c65
+COMMITS_IN_RANGE=18
+  - 43a58c65 refactor(app): compact /account/ai-approvals init check to keep App.tsx <= 1500 lines
+  - 7d603e20 chore(test): register Suite #103 test:visual-audit-16-12 in package.json scripts.test
+  - 59071d57 fix(audit): remediate 11 verified P0/P1/P2 visual, auth, R2/trial, HITL & protocol defects (Suite #103)
+  - 014ff020 docs(release): Nhịp 3 Chặng 5 & Chặng 7 Pha B verification evidence, report & CHANGELOG 604 (02d9c7c2) [skip ci]
+  - 02d9c7c2 refactor(worker): extract ch5_ch7_routes.ts (<=3600 lines) & harden legacy SQLite fallbacks + 0105 idempotency
+  - a72fc672 chore(i18n): restore  optional-mode labels and keep Thai locale chunk under 650 KiB budget
+  - 721e5d50 feat(ch7.5): implement Seller Pro SaaS B2B, target_seller_id voucher lock & atomic R2 quota CAS (0105)
+  - 2ba343ed feat(ch7.4): add multi-format digital bundles (INVENTORY/R2/REMOTE_MCP), Web Push RFC 8291 & D1 0104
+  - 232c06a3 feat(ch7.1): add one-tap product trials (15MB R2_PREVIEW, REMOTE_MCP_TRIAL), Starter v2.0.2 & D1 0103
+  - 877b4331 feat(ch5.5): add encrypted D1 DR backup to R2, restore drill script & lazy Admin AI/Marketplace KPIs
+  - cd447581 feat(ch5.4): add 5-level Agent HITL approvals, anti-self-approve, Seller MCP draft guards & D1 0102
+  - 7140d214 feat(ch5.3): add hybrid semantic search (bge-m3 + Vectorize RRF), zero-result demand UI & D1 0101
+  - cc15e572 feat(ch5.2): add license metadata, contract snapshot, warranty=0 fix, 24h dispute SLA & D1 0100
+  - a4e0c892 feat(ch5.1): add R2 digital file delivery, 15m signed URLs, SemVer releases, UI panel & D1 0099
+  - f70f94ae docs(nhip2): add Nhip 2 (Ch3-Ch4.5) release report, metrics, live/CDP logs & rotate CHANGELOG #603 [skip ci]
+  - 70d6200e fix(ci): invoke run-smart-tests.mjs --all in Gate 7 to avoid Windows cmd.exe 93-chain && stack overflow (0xC0000409)
+  - 8eb64fe9 test(ch3): update 2 legacy industry count assertions from 11 to 12 for agent_consumables
+  - aa660923 chore(tsc): ratchet scripts/tsc-baseline.json down from 1312 to 1311
+PREV_MAX_TOTAL=1311
+CURRENT_TOTAL=1311
+NEW_MAX_TOTAL=1311
+DELTA_VS_PREV=0
+CHECKED_CHANGED_TS_FILES=61
+PER_FILE_DIFF_ZERO_PASSED=true
+RATCHET_GATE_PASSED=true
+CAN_RATCHET_DOWN=false
+PER_FILE_BREAKDOWN:
+  - functions/_worker.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/admin/seller-products/[id]/approve.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/admin/sellers/[id]/suspend.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/my-seller-orders.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/products/[id].ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/search/index.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/seller-orders/[id]/dispute.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/seller-orders/multi.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/seller/products/[id].ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/seller/products/index.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/api/sponsored/_router.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/routes/agent_protocol_routes.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/routes/ch5_ch7_routes.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/routes/mcp_buyer_routes.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/routes/mcp_seller_routes.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/routes/route_types.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/routes/seller_gateways_routes.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/routes/seller_portal_routes.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/agent_hitl_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/ai_marketplace_kpi_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/contract_sla_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/d1_backup_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/d1_billing_guard_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/d1_service.ts: 14 -> 14 (delta=+0, inBaseline=true)
+  - functions/services/digital_bundle_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/hybrid_search_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/product_trial_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/r2_digital_delivery_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/seller_gateway_shared.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/seller_remote_mcp_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/seller_saas_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/sponsored_slots_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/user_ai_api_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - functions/services/web_push_vapid_service.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_ch5_1_r2_digital_delivery.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_ch5_2_license_contract_sla.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_ch5_3_hybrid_search_zero_results.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_ch5_4_agent_hitl_approvals.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_ch5_5_dr_backup_and_kpis.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_ch7_1_product_trials.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_ch7_4_bundles_and_web_push.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_ch7_5_seller_pro_saas.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_digital_subsections_en_default_geo_ip.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_multi_industry_seller_10_images.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - scripts/tests/test_visual_audit_remediation_16_12.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/App.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/admin/components/AiMarketplaceKpiCard.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/admin/modules/DashboardModule.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/MyReceivedCodesModal.tsx: 6 -> 6 (delta=+0, inBaseline=true)
+  - src/components/ProductDetailModal.tsx: 12 -> 12 (delta=+0, inBaseline=true)
+  - src/components/UserProfileModal.tsx: 16 -> 16 (delta=+0, inBaseline=true)
+  - src/components/app/AppSecondaryModals.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/mall/UniversalMallView.tsx: 24 -> 24 (delta=+0, inBaseline=true)
+  - src/components/seller/SellerCenterView.tsx: 85 -> 85 (delta=+0, inBaseline=true)
+  - src/components/seller/SellerProductEditorModal.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/seller/SellerR2ReleasesPanel.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/seller/SellerSaasProCard.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/seller/sellerPortalTheme.ts: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/shared/UserAiApprovalsCard.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/shared/WebPushToggleCard.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+  - src/components/shared/ZeroResultDemandCard.tsx: 0 -> 0 (delta=+0, inBaseline=false)
+NOTE=verify-only mode: scripts/tsc-baseline.json unchanged
+TSC_RATCHET_EXIT=0
