@@ -1,0 +1,130 @@
+{
+  "sha": "8d4a77be",
+  "generatedAt": "2026-12-16T04:26:37.279Z",
+  "checks": {
+    "desktopEn": {
+      "htmlLang": "en",
+      "overflowPx": 0,
+      "brokenImgs": 0,
+      "headerActiveLang": "en",
+      "headerText": "🇺🇸\nEN",
+      "verticalGapPx": 18,
+      "dismissHasSvg": true,
+      "dismissText": "Don't show again today",
+      "glyphs": 0,
+      "langMenuInfo": [
+        {
+          "code": "en",
+          "text": "🇺🇸 English",
+          "width": 210
+        },
+        {
+          "code": "zh",
+          "text": "🇨🇳 中文 · Chinese",
+          "width": 210
+        },
+        {
+          "code": "th",
+          "text": "🇹🇭 ไทย · Thai",
+          "width": 210
+        },
+        {
+          "code": "vi",
+          "text": "🇻🇳 Tiếng Việt · Vietnamese",
+          "width": 210
+        },
+        {
+          "code": "lo",
+          "text": "🇱🇦 ລາວ · Lao",
+          "width": 210
+        },
+        {
+          "code": "ru",
+          "text": "🇷🇺 Русский · Russian",
+          "width": 210
+        }
+      ],
+      "desktopCtaCheck": null
+    },
+    "desktopVi": {
+      "pathname": "/vi/",
+      "htmlLang": "vi",
+      "activeLangAttr": "vi",
+      "triggerText": "🇻🇳 VI",
+      "overflowPx": 0,
+      "glyphs": 0
+    },
+    "mobileEn": {
+      "overflowPx": 0,
+      "intersects": false,
+      "horizGapPx": 30,
+      "cardRight": 302,
+      "chatLeft": 332,
+      "glyphs": 0,
+      "mobileCtaCheck": null
+    },
+    "adminDesktop": {
+      "overflowPx": 0,
+      "kpiCardsCount": 4,
+      "legacyDrawerPresent": true,
+      "legacyDrawerOpen": false,
+      "ordersLabelText": "Completed Orders",
+      "eyeGapPx": 97,
+      "viewAllHasSvg": true,
+      "viewAllText": "View all 24 balance changes in Ledger",
+      "glyphs": 0,
+      "adminLangOpts": [
+        {
+          "code": "en",
+          "text": "🇺🇸 English"
+        },
+        {
+          "code": "zh",
+          "text": "🇨🇳 中文 · Chinese"
+        },
+        {
+          "code": "th",
+          "text": "🇹🇭 ไทย · Thai"
+        },
+        {
+          "code": "vi",
+          "text": "🇻🇳 Tiếng Việt · Vietnamese"
+        },
+        {
+          "code": "lo",
+          "text": "🇱🇦 ລາວ · Lao"
+        },
+        {
+          "code": "ru",
+          "text": "🇷🇺 Русский · Russian"
+        }
+      ]
+    },
+    "adminMobile": {
+      "overflowPx": 0
+    }
+  },
+  "screenshots": [
+    {
+      "file": "docs/visual_evidence/security_7ui_16_12/desktop_en_home_toast_spacing.webp",
+      "bytes": 70212
+    },
+    {
+      "file": "docs/visual_evidence/security_7ui_16_12/desktop_en_lang_menu.webp",
+      "bytes": 71718
+    },
+    {
+      "file": "docs/visual_evidence/security_7ui_16_12/desktop_vi_home.webp",
+      "bytes": 72220
+    },
+    {
+      "file": "docs/visual_evidence/security_7ui_16_12/mobile_en_toast_spacing.webp",
+      "bytes": 42010
+    },
+    {
+      "file": "docs/visual_evidence/security_7ui_16_12/desktop_admin_dashboard.webp",
+      "bytes": 49492
+    }
+  ],
+  "consoleErrors": []
+}

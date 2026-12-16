@@ -2,7 +2,7 @@
 
 > **CẢNH BÁO BẮT BUỘC DÀNH CHO AI AGENT & DEVELOPER**:
 > 1. **ĐỌC MỤC 1 TRƯỚC TIÊN**: Mục 1 cô đọng toàn bộ quy chuẩn bất biến theo 4 mảng kỹ thuật rút ra từ hơn 390 đợt sửa lỗi thực chiến.
-> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-412` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-413` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -37,7 +37,12 @@
 
 ---
 
-## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-432 → ISSUE-413)
+## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-433 → ISSUE-414)
+
+### ISSUE-433: Hậu Kiểm Bảo Mật, 7 Lỗi UI Nhỏ & Mở Khóa CI Linux (`8d4a77be`, Mục 607) — Constant-Time Edge RAM Secret Cho SePay SaaS, `X402_DIRECT` `eth_chainId`/Payee Lock, Cấm Dingbat `✕`/`➔` Trong UI, Giữ Hợp Đồng `flex-1`/`right-16` & Minify `_worker.js <= 8.20 MiB` (16/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Miễn trừ Kill Switch phải đối chiếu constant-time secret tại Edge RAM (`d1_billing_guard_service.ts`, `_worker.ts`) & `X402_DIRECT` `eth_chainId` (`x402-verify.ts`, `seller_crypto_service.ts`)*: Tuyệt đối không mở cửa Cầu Dao D1 cho `POST /api/webhooks/sepay/platform-saas` chỉ dựa vào sự hiện diện của header khác rỗng — PHẢI so khớp `timingSafeEqualStr` với `env.SAAS_OPERATOR_SEPAY_WEBHOOK_SECRET` (`>= 16` ký tự) ngay tại tầng Edge RAM trước D1/KV (`0` D1/KV read → `503`/`401` + `X-Edge-Auth-Rejected: 1`). Trên `X402_DIRECT`, bắt buộc kiểm tra `network`/`chain_id` yêu cầu + `eth_chainId` RPC song song, `receipt.transactionHash === txHash` và ví nhận thuộc chính Seller sở hữu đơn (`403 X402_SELLER_PAYEE_MISMATCH`) cùng khóa replay nguyên tử `UNIQUE (pay_currency, tx_hash)`.
+  2. *Cấm Dingbat Unicode (`✕`, `➔`, `☐`) trên UI & Bảo toàn hợp đồng đa suite (`verify-visual-cdp.mjs`, `FloatingAnnouncement.tsx`, `ProductDetailModal.tsx`, `scripts/build.cjs`)*: Dùng biểu tượng SVG Lucide (`<Square>`, `<X>`, `<ArrowRight>`) thay Dingbat dễ vỡ thành `▯` trên Linux/thiết bị thiếu font; khi chỉnh nút CTA `ProductDetailModal` chống cắt chữ phải giữ `flex-1 sm:flex-[1.55]` (bảo toàn Suite `#70`), khi dịch `FloatingAnnouncement` tránh đè nút Chat phải giữ `left-2.5 right-16 max-w-[292px]` (bảo toàn Suite `#56`); bật `--minify --keep-names` trong `scripts/build.cjs` giữ `dist/_worker.js = 6.99 MiB <= 8.20 MiB`; và khi cần kích hoạt CI Linux (`ci-deploy-pages.yml` vốn có `paths-ignore: docs/**`), phải đẩy cùng lượt với commit code và **không** gắn `[skip ci]` trên commit HEAD.
 
 ### ISSUE-432: Dịch 100% Toàn Bộ Web Sang 6 Ngôn Ngữ (`3aff5cee`, Mục 606) — Kiến Trúc 6 Gói Từ Điển Phân Khu Tải Lười Giữ `th-*.js < 650 KiB`, Không Xóa Khóa Gốc `src/locales/*.json`, Khóa `i18n-baseline = 0/0` & Đồng Bộ `Admin/Seller` 6 Ngôn Ngữ (16/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
@@ -143,12 +148,6 @@
   1. *Đảo ngược nhãn `isDarkMode` & bẫy bọc `<div className="shrink-0">` quanh `<LanguageSelector variant="pill" />` (`UserProfileModal.tsx`, `UniversalMallView.tsx`, `src/locales/*.json`)*: Nhãn `isDarkMode ? 'Chế Độ Sáng' : 'Chế Độ Tối'` + nút `'Chuyển Tối' / 'Chuyển Sáng'` bị đảo ngược cả 2 chiều; nút chuyển theme Topbar PHẢI dùng nhãn hành động rõ nghĩa (`"Chuyển sang chế độ Sáng / Tối"` / `"Switch to Light / Dark Mode"`), đồng thời **TUYỆT ĐỐI KHÔNG** bọc `<LanguageSelector variant="pill" />` trong `<div className="shrink-0">` thiếu `max-w-full min-w-0` (làm vô hiệu `flex-wrap` và cắt pill ngôn ngữ trên `1366×768` & `375×812`).
   2. *Toán tử `||` cho `SUM()` D1 & nuốt lỗi `git log` (`ai_knowledge_service.ts`, `update-tsc-baseline.mjs`)*: Luôn dùng `hasStats ? Number(statsRes.active_cnt ?? 0)` thay `||` để `0` và `NULL` bảng rỗng không rơi sang `chunks.length`; `listCommitsInRange()` PHẢI trả `{ ok, commits, error }` (làm phẳng newline, `sanitizeLogText`, fallback chuỗi rỗng), phát `console.warn` + `COMMITS_IN_RANGE=ERROR` và bỏ qua gọi thừa nếu `git rev-parse HEAD` đã lỗi.
   3. *Phối hợp thay đổi song song trong cùng repo (`dealHunter / 0084`)*: Khi phát hiện tiến trình khác đang ghi dở tệp chưa commit trong working directory, PHẢI dừng trước bước `build`/`deploy:all` để tránh deploy code dở dang hoặc va chạm `git`, chờ phiên song song hoàn tất, kiểm chứng chéo toàn bộ suite + D1 `0084` + `tsc` rồi mới chạy 1 đợt 10-gate Clean-Worktree gộp.
-
-### ISSUE-413: Hậu Kiểm Sau `c03f233` (`eff5f21`, Mục 577) — Hoãn Commit Đổi Ngôn Ngữ Trong App Tới Khi Chunk Về Hẳn (Không Race `1500ms`), Cô Lập Seller `allow_dark_mode=false` & Không Gọi Side-Effect Trong `setState` Updater, Cấm `.style.*` Trong `index.html` (CSP `§4(d1)`), & Tự Xuất Log `tsc_ratchet` + `log_hygiene` (09/12/2026)
-- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
-  1. *Chớp tiếng Việt khi đổi ngôn ngữ trong app trên mạng chậm (`src/context/LanguageContext.tsx`)*: Không dùng `Promise.race([loadLocaleChunk, timeout(1500)])` rồi commit vô điều kiện — cả `setLanguage` và `syncLanguageFromUrl` PHẢI hoãn `commitLangSwitch()`/`commitUrlSync()` cho tới khi `loadedDict && isLocaleChunkLoaded(target)` (`IN_APP_LOCALE_SWITCH_TIMEOUT_MS = 8000` chỉ gỡ `isSwitchingLocale`), đối chiếu đúng danh tính `pendingSwitchTimerRef.current === busyCapTimer` và gắn `aria-busy` ở cả 2 biến thể `LanguageSelector`.
-  2. *SSOT Theme Storefront & Cô lập Admin/Seller (`src/utils/storefrontTheme.ts`, `src/App.tsx`, `UniversalMallView.tsx`, `SellerPortalApp.tsx`, `index.html`)*: Khởi tạo `isDarkMode` từ `readStorefrontThemePreference()` (mặc định `'light'` đồng nhất 6 ngôn ngữ, cấm `useState(true)`); trong `App.tsx` PHẢI cô lập cả `if (currentTab === 'admin') return;` lẫn `if (currentTab === 'seller') return;` để không đè `allow_dark_mode === false` của Seller Portal; gọi `persistStorefrontTheme(...)` bên ngoài updater `setState` (thuần dưới `React.StrictMode`), xử lý `localStorage.clear()` (`ev.key === null`) và TUYỆT ĐỐI không viết `.style.*` trong `index.html` (vi phạm CSP `§4(d1)` — dùng `html.light`/`dark` + `<meta name="color-scheme">` + CSS `:root:has(...)`).
-  3. *Truy vết log `tsc` ratchet theo commit & tổng log giám sát trực tiếp (`scripts/update-tsc-baseline.mjs`, `scripts/check-docs-logs-utf8.mjs`)*: Chạy `npm run tsc:ratchet:log` (hoặc `--verify-only --write-log`) để lưu `docs/tsc_ratchet_<sha>.log` ghi rõ mọi commit & file TS/TSX thay đổi từ `baselineSha` (kèm rào crash `tsc`), và xuất `docs/log_hygiene_<sha>.log` qua `--check-hygiene --sha <sha> --log-file ...` để con số tổng `checked=N, failed=0` có bằng chứng trực tiếp trong repo.
 
 ---
 

@@ -1,0 +1,91 @@
+{
+  "sha": "8d4a77be",
+  "liveOrigin": "https://universal-mall-shop.pages.dev",
+  "generatedAt": "2026-12-16T04:38:06.236Z",
+  "liveChecks": {
+    "desktopEnModal": {
+      "pathname": "/store",
+      "htmlLang": "en",
+      "overflowPx": 0,
+      "text": "Sign In to Buy (VND 9)",
+      "textOverflow": "clip",
+      "whiteSpace": "normal",
+      "spanOverflowX": 0,
+      "btnWidth": 167,
+      "btnHeight": 49,
+      "spanHeight": 33
+    },
+    "desktopViModal": {
+      "pathname": "/vi/store",
+      "htmlLang": "vi",
+      "overflowPx": 0,
+      "text": "Đăng Nhập Để Mua (9đ)",
+      "textOverflow": "clip",
+      "whiteSpace": "normal",
+      "spanOverflowX": 0,
+      "btnWidth": 167,
+      "btnHeight": 49,
+      "spanHeight": 33
+    },
+    "liveViAfterReload": {
+      "pathname": "/vi/store",
+      "htmlLang": "vi",
+      "activeLang": "vi",
+      "text": "🇻🇳 VI"
+    },
+    "desktopRuModal": {
+      "pathname": "/ru/store",
+      "htmlLang": "ru",
+      "overflowPx": 0,
+      "text": "Войдите, чтобы купить (VND 9)",
+      "textOverflow": "clip",
+      "whiteSpace": "normal",
+      "spanOverflowX": 0,
+      "btnWidth": 167,
+      "btnHeight": 49,
+      "spanHeight": 33
+    },
+    "mobileEnModal": {
+      "pathname": "/store",
+      "htmlLang": "en",
+      "overflowPx": 0,
+      "text": "Sign In to Buy",
+      "textOverflow": "clip",
+      "whiteSpace": "normal",
+      "spanOverflowX": 0,
+      "btnWidth": 156,
+      "btnHeight": 44,
+      "spanHeight": 15
+    }
+  },
+  "adminLowerCheck": {
+    "ordersVisible": true,
+    "drawerOpen": false,
+    "viewAllText": "View all 24 balance changes in Ledger",
+    "viewAllHasSvg": true,
+    "glyphs": 0,
+    "brokenImgs": 0
+  },
+  "screenshots": [
+    {
+      "file": "docs/visual_evidence/security_7ui_16_12/desktop_live_en_product_modal.webp",
+      "bytes": 51432
+    },
+    {
+      "file": "docs/visual_evidence/security_7ui_16_12/desktop_live_ru_product_modal.webp",
+      "bytes": 54646
+    },
+    {
+      "file": "docs/visual_evidence/security_7ui_16_12/mobile_live_en_product_modal.webp",
+      "bytes": 30794
+    },
+    {
+      "file": "docs/visual_evidence/security_7ui_16_12/desktop_admin_dashboard_lower.webp",
+      "bytes": 55956
+    },
+    {
+      "file": "docs/visual_evidence/security_7ui_16_12/desktop_admin_dashboard_bottom.webp",
+      "bytes": 54142
+    }
+  ]
+}

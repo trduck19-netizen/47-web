@@ -1,0 +1,72 @@
+# Live Post-Audit Security & Health Probes — SHA 8d4a77be
+TIMESTAMP_UTC=2026-12-16T04:39:09.181Z
+
+=== GET /api/health (rc=0) ===
+HTTP/1.1 200 OK
+Date: Wed, 16 Dec 2026 04:39:09 GMT
+Content-Type: application/json; charset=utf-8
+Content-Length: 390
+Connection: keep-alive
+Access-Control-Allow-Origin: *
+Cache-Control: no-store, no-cache, must-revalidate
+CDN-Cache-Control: no-store
+X-Build-Id: 8d4a77be
+X-Build-Time: 2026-12-16T04:30:19.455Z
+X-Version: 1.0.0-8d4a77be
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=4bkMtIaM7Uwg1Y6KxMi8cx04nB6k05WPuF%2BsIz4txau8jEIxRTrV%2F1EGlrNoE9YfGFQ1ltwzN1qeii7TuhK44lQYUBrqLXO95waghpuNUmIB%2BZvk0oChM272IlpKiHKl0NL8CqhMn%2FB%2BXovNjkpeGzr6ylwpEkLW%2BeSZ1Q%3D%3D"}]}
+Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+Server: cloudflare
+CF-RAY: a6ab00aceb2e04d0-HKG
+alt-svc: h3=":443"; ma=86400
+
+{"ok":true,"status":"healthy","service":"universal-mall-shop","build_id":"8d4a77be","d1_ok":true,"d1_ms":11,"d1_skipped_by_kill_switch":false,"d1_cached":false,"kv_ok":true,"kv_ms":4,"checks":{"d1":{"ok":true,"latency_ms":11,"skipped_by_kill_switch":false,"cached":false},"kv_guard":{"ok":true,"bound":true,"kill_switch_active":false,"latency_ms":4}},"timestamp":"2026-12-16T04:39:09.615Z"}
+
+=== POST /api/webhooks/sepay/platform-saas (spoofed header -> Edge 503) (rc=0) ===
+HTTP/1.1 503 Service Unavailable
+Date: Wed, 16 Dec 2026 04:39:10 GMT
+Content-Type: application/json; charset=utf-8
+Content-Length: 118
+Connection: keep-alive
+Access-Control-Allow-Origin: *
+Cache-Control: no-store, no-cache, must-revalidate
+Access-Control-Allow-Headers: Content-Type, Authorization, x-sepay-key, x-api-key, apikey
+Access-Control-Allow-Methods: POST, OPTIONS
+CDN-Cache-Control: no-store
+X-Build-Id: 8d4a77be
+X-Build-Time: 2026-12-16T04:30:19.455Z
+X-Content-Type-Options: nosniff
+X-Edge-Auth-Rejected: 1
+X-Version: 1.0.0-8d4a77be
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=qMax%2BhNRtSlYvEnt01%2FpyA2UUTvFDOlZ2W8bWQro3Tzfc3AZVGWytLWdcaOikSAcAoN8ATLCSZdyX2K5wRIArYC2dfT1SOHGFuTTCH5dIBo4hTDLCvN3U2L0YML%2B1pvKSUgM%2FePihSKPpSVA0KpnWQ%3D%3D"}]}
+Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+Server: cloudflare
+CF-RAY: a6ab00af6e6c84b7-HKG
+alt-svc: h3=":443"; ma=86400
+
+{"success":false,"code":"SAAS_WEBHOOK_NOT_CONFIGURED","error":"SAAS_OPERATOR_SEPAY_WEBHOOK_SECRET is not configured."}
+
+=== POST /api/webhooks/sepay/platform-saas (missing header -> Edge 503) (rc=0) ===
+HTTP/1.1 503 Service Unavailable
+Date: Wed, 16 Dec 2026 04:39:10 GMT
+Content-Type: application/json; charset=utf-8
+Content-Length: 118
+Connection: keep-alive
+Access-Control-Allow-Origin: *
+Cache-Control: no-store, no-cache, must-revalidate
+Access-Control-Allow-Headers: Content-Type, Authorization, x-sepay-key, x-api-key, apikey
+Access-Control-Allow-Methods: POST, OPTIONS
+CDN-Cache-Control: no-store
+X-Build-Id: 8d4a77be
+X-Build-Time: 2026-12-16T04:30:19.455Z
+X-Content-Type-Options: nosniff
+X-Edge-Auth-Rejected: 1
+X-Version: 1.0.0-8d4a77be
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=mWEfgb%2FlYuwrZbvaRHsIT4bTn6GkRRIzE2Z%2Fgp8Av24Gd1FjBhKcBqsRV0hw%2FzMiMwJoZs3nPBTMl%2FmsmMxW%2F0Ah%2BaIrBIt52J8VRFbZqR43e%2F1MDcRNOg7zH0bBN14phJeiBq%2FLQ0MzknTgkK8M%2B2C7LitKkzjiAqEylg%3D%3D"}]}
+Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+Server: cloudflare
+CF-RAY: a6ab00b09f591ec0-HKG
+alt-svc: h3=":443"; ma=86400
+
+{"success":false,"code":"SAAS_WEBHOOK_NOT_CONFIGURED","error":"SAAS_OPERATOR_SEPAY_WEBHOOK_SECRET is not configured."}
+
+POST_AUDIT_LIVE_PROBES_EXIT=0
