@@ -3,13 +3,13 @@
 > node scripts/check-hardcoded-i18n.cjs
 
 🛡️  [I18N GUARD SCANNER] Khởi chạy máy kiểm tự động đa ngôn ngữ toàn sàn (IN_SCOPE + src/**/*.{tsx,jsx} ratchet)...
-   Timestamp: 2026-12-16T00:45:42.171Z
+   Timestamp: 2026-12-16T03:33:55.759Z
    [LOCALE_KEY_PARITY] vi=6729 en=6729 matched=6729/6729 missingInEn=0 missingInVi=0
-   [PHẠM VI ĐA NGÔN NGỮ CHUẨN] IN_SCOPE_UI_FILES: 106/106 tệp (vi phạm=0)
-   [RATCHET TOÀN SÀN src/**/*.{tsx,jsx}] Đã quét 201 tệp | Tệp còn nợ: 61 | Tổng vi phạm: 3277 / Trần baseline: 3277 | Hồi quy: 0
-✅ [I18N SCANNER PASSED] IN_SCOPE 106/106 sạch 0 lỗi & Toàn sàn 201 tệp đạt chuẩn bánh cóc (3277/3277 vi phạm, 0 hồi quy).
+   [PHẠM VI ĐA NGÔN NGỮ CHUẨN] IN_SCOPE_UI_FILES: 178/178 tệp (vi phạm=0)
+   [RATCHET TOÀN SÀN src/**/*.{tsx,jsx}] Đã quét 201 tệp | Tệp còn nợ: 0 | Tổng vi phạm: 0 / Trần baseline: 0 | Hồi quy: 0
+✅ [I18N SCANNER PASSED] IN_SCOPE 178/178 sạch 0 lỗi & Toàn sàn 201 tệp đạt chuẩn bánh cóc (0/0 vi phạm, 0 hồi quy).
 
 
 ---
-VERIFIED_SHA=43a58c65 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-16T00:45:41.759Z FINISHED_AT=2026-12-16T00:45:42.599Z
+VERIFIED_SHA=3aff5cee DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-16T03:33:55.361Z FINISHED_AT=2026-12-16T03:33:56.196Z
 I18N_EXIT=0

@@ -64,9 +64,329 @@
       "emptyCount": 0,
       "placeholderMismatchCount": 0
     }
+  },
+  "packsSummary": {
+    "storefront": {
+      "referenceLeafCount": 1226,
+      "results": {
+        "vi": {
+          "ok": true,
+          "leafCount": 1226,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "en": {
+          "ok": true,
+          "leafCount": 1226,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "zh": {
+          "ok": true,
+          "leafCount": 1226,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "lo": {
+          "ok": true,
+          "leafCount": 1226,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "th": {
+          "ok": true,
+          "leafCount": 1226,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "ru": {
+          "ok": true,
+          "leafCount": 1226,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        }
+      }
+    },
+    "seller": {
+      "referenceLeafCount": 466,
+      "results": {
+        "vi": {
+          "ok": true,
+          "leafCount": 466,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "en": {
+          "ok": true,
+          "leafCount": 466,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "zh": {
+          "ok": true,
+          "leafCount": 466,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "lo": {
+          "ok": true,
+          "leafCount": 466,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "th": {
+          "ok": true,
+          "leafCount": 466,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "ru": {
+          "ok": true,
+          "leafCount": 466,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        }
+      }
+    },
+    "admin-core": {
+      "referenceLeafCount": 1676,
+      "results": {
+        "vi": {
+          "ok": true,
+          "leafCount": 1676,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "en": {
+          "ok": true,
+          "leafCount": 1676,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "zh": {
+          "ok": true,
+          "leafCount": 1676,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "lo": {
+          "ok": true,
+          "leafCount": 1676,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "th": {
+          "ok": true,
+          "leafCount": 1676,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "ru": {
+          "ok": true,
+          "leafCount": 1676,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        }
+      }
+    },
+    "admin-growth": {
+      "referenceLeafCount": 2033,
+      "results": {
+        "vi": {
+          "ok": true,
+          "leafCount": 2033,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "en": {
+          "ok": true,
+          "leafCount": 2033,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "zh": {
+          "ok": true,
+          "leafCount": 2033,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "lo": {
+          "ok": true,
+          "leafCount": 2033,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "th": {
+          "ok": true,
+          "leafCount": 2033,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "ru": {
+          "ok": true,
+          "leafCount": 2033,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        }
+      }
+    },
+    "admin-ops": {
+      "referenceLeafCount": 1725,
+      "results": {
+        "vi": {
+          "ok": true,
+          "leafCount": 1725,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "en": {
+          "ok": true,
+          "leafCount": 1725,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "zh": {
+          "ok": true,
+          "leafCount": 1725,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "lo": {
+          "ok": true,
+          "leafCount": 1725,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "th": {
+          "ok": true,
+          "leafCount": 1725,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "ru": {
+          "ok": true,
+          "leafCount": 1725,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        }
+      }
+    },
+    "admin-ops-b": {
+      "referenceLeafCount": 1512,
+      "results": {
+        "vi": {
+          "ok": true,
+          "leafCount": 1512,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "en": {
+          "ok": true,
+          "leafCount": 1512,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "zh": {
+          "ok": true,
+          "leafCount": 1512,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "lo": {
+          "ok": true,
+          "leafCount": 1512,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "th": {
+          "ok": true,
+          "leafCount": 1512,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "ru": {
+          "ok": true,
+          "leafCount": 1512,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        }
+      }
+    }
   }
 }
 
 ---
-VERIFIED_SHA=43a58c65 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-16T00:45:42.600Z FINISHED_AT=2026-12-16T00:45:43.185Z
+VERIFIED_SHA=3aff5cee DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-16T03:33:56.197Z FINISHED_AT=2026-12-16T03:33:56.843Z
 LOCALE_PARITY_EXIT=0
