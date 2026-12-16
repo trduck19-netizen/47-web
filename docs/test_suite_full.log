@@ -536,13 +536,13 @@ SUMMARY: 32/32 checks passed.
 
 ▶ [17/110] test:auth-admin-reset (node --import tsx --test scripts/tests/test_admin_reset_password.ts)
 ▶ admin password reset and storefront login with shared configuration
-  ✔ requires admin authorization, a non-empty string password and configured pepper (22.4113ms)
-  ✔ reports no successful write for an absent member (0.446ms)
-  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (16.2638ms)
-  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (16.1506ms)
-  ✔ only authorized operators see no-store deployment fingerprints (8.1697ms)
-  ✔ new member bootstrap still accepts its configured initial credentials (28.1881ms)
-✔ admin password reset and storefront login with shared configuration (112.2613ms)
+  ✔ requires admin authorization, a non-empty string password and configured pepper (21.2128ms)
+  ✔ reports no successful write for an absent member (0.4996ms)
+  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.8106ms)
+  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (15.8551ms)
+  ✔ only authorized operators see no-store deployment fingerprints (8.4507ms)
+  ✔ new member bootstrap still accepts its configured initial credentials (33.4804ms)
+✔ admin password reset and storefront login with shared configuration (114.9543ms)
 ℹ tests 7
 ℹ suites 0
 ℹ pass 7
@@ -550,7 +550,7 @@ SUMMARY: 32/32 checks passed.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 676.7876
+ℹ duration_ms 648.5357
 
 ▶ [18/110] test:scam-risk (node --import tsx scripts/tests/test_scam_risk_dot1.ts)
 ✅ [PASS 1] 1. Migration 0070 schema + PEPPER_SALT fail-closed + non-blocking skip
@@ -1942,8 +1942,9 @@ PASS [4] 4. Q3 eligibility (ACTIVE + TRIAL allowed, PENDING blocked), wcg_sk_* 4
 PASS [5] 5. Multi-order group settlement (2 child orders), sibling intent cancellation, VMQ tx_id="1" isolation & directPendingSoExpr
 PASS [6] 6. Global THAI_SLIP_OCR anti-replay across EasySlip <-> SlipOK, verifyThaiSlipReceiver & Webhook Ready/Ping
 PASS [7] 7. SSRF lock, Admin hot-lock instant cache eviction, RAM bad-sig 429 shield, Q2 Kill Switch & repo invariants
+PASS [8] 8. Security Hardening v1.2: webhook currency/cross-gateway lock, Thai slip timestamp window, UTF-8 413, safe 500 & 3 UI guards
 
-ALL 7 SUITE #108 UNIVERSAL QR PAYMENT CORE TESTS PASSED.
+ALL 8 SUITE #108 UNIVERSAL QR PAYMENT CORE TESTS PASSED.
 
 ▶ [107/110] test:digital-categories-payment-country (node --import tsx scripts/tests/test_digital_categories_and_payment_country.ts)
 PASS [1] (a) Migration 0109 DDL applies cleanly on pre-0109 SQLite & Trio registered
@@ -1974,7 +1975,7 @@ ALL 9 TESTS PASSED — Suite #109 (10 Digital Categories + Payment Country Flags
 🎉 Suite #110 (UI-FIX 13 P1 + 6 P2) PASSED: 11/11 checks.
 
 ▶ [109/110] test:e2e-wrangler-messages (node scripts/tests/e2e_wrangler_messages.mjs)
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-16T11:35:40.560Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-16T13:26:20.791Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -1999,7 +2000,7 @@ PASS | admin_replies_to_buyer_support
 Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 
 ▶ [110/110] test:e2e-wrangler-trust (node scripts/tests/e2e_wrangler_trust_visual.mjs)
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-16T11:36:05.894Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-16T13:26:45.581Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -2020,7 +2021,7 @@ PASS | holiday_theme_activates_after_seller_opt_in
 PASS | admin_global_off_hides_holiday_preserving_seller_brand_and_opt_in
 PASS | admin_scheduled_window_re_enables_seller_holiday_automatically
 SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
-SMART_TEST_SUMMARY mode=all suites=110/110 totalPlan=110 failed=0 elapsedMs=256293 SMART_TEST_EXIT=0
+SMART_TEST_SUMMARY mode=all suites=110/110 totalPlan=110 failed=0 elapsedMs=247976 SMART_TEST_EXIT=0
 [SellerProducts risk screening unavailable] MISSING_CONFIGURATION
 [SellerProducts risk screening unavailable] LOOKUP_FAILED
 [Heal order error] table orders has no column named product_id
@@ -2187,7 +2188,7 @@ SMART_TEST_SUMMARY mode=all suites=110/110 totalPlan=110 failed=0 elapsedMs=2562
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:638:19)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:605:3)
-[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797420786616
+[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797427432760
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8088:10)
@@ -2358,7 +2359,7 @@ SMART_TEST_SUMMARY mode=all suites=110/110 totalPlan=110 failed=0 elapsedMs=2562
   errcode: 1,
   errstr: 'SQL logic error'
 }
-[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797420796841_cb62ac294e58ac2a WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
+[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797427442553_b75433748f981385 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_03 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
 [DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwr_m4_03 WATCH_NOTIFY_BATCH_AND_VERIFY_READ_FAILED SQLITE_BUSY: raw_internal_stack_should_not_leak_write
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_01 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
@@ -2438,5 +2439,5 @@ Error initializing AdminDataService: ReferenceError: localStorage is not defined
 [ai-key alert email skipped/failed] Chưa cấu hình API Key gửi email (RESEND_API_KEY / BREVO_API_KEY / SENDGRID_API_KEY).
 
 ---
-VERIFIED_SHA=26c2faa4 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-16T11:32:23.363Z FINISHED_AT=2026-12-16T11:36:39.822Z
+VERIFIED_SHA=6428232d DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-16T13:23:11.387Z FINISHED_AT=2026-12-16T13:27:19.511Z
 FULL_SUITE_EXIT=0

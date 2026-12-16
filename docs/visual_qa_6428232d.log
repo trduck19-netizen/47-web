@@ -1,0 +1,11 @@
+# Live Visual QA Report (Headless Chrome CDP fallback per GEMINI.md §1) — SHA: 6428232d
+TIMESTAMP_UTC=2026-12-16T13:31:20.072Z
+EVIDENCE_DIR=docs/visual_evidence/universal_qr_v1_2_16_12/
+[PASS] vi_desktop_home (1366x768) lang=vi reloadLang=vi overflow=0 brokenImg=0 garbled=0 consoleErr=0 net4xx5xx=0 shot=vi_desktop_home.webp(71.8KiB)
+[PASS] en_desktop_home (1366x768) lang=en reloadLang=en overflow=0 brokenImg=0 garbled=0 consoleErr=0 net4xx5xx=0 shot=en_desktop_home.webp(68.4KiB)
+[PASS] en_desktop_product_modal (1366x768) clicked="Test" title="Test" overflow=0 untranslatedViSpecs=false hasEnSpecLabels=true outOfStockDisabled=true shots=en_desktop_product_modal.webp(46.9KiB),en_desktop_product_modal_specs.webp(46.9KiB) ctas=[{"text":"Add to Cart","disabled":true,"truncated":false},{"text":"Out of stock","disabled":true,"truncated":false},{"text":"Sign in","disabled":false,"truncated":false}]
+[PASS] vi_mobile_home (390x844) lang=vi overflow=0 brokenImg=0 garbled=0 consoleErr=0 net4xx5xx=0 shot=vi_mobile_home.webp(89.2KiB)
+[PASS] vi_mobile_product_modal (390x844) overflow=0 oosDisabled=true shot=vi_mobile_product_modal.webp(61.5KiB) ctas=[{"text":"Đăng nhập","disabled":false,"truncated":false},{"text":"Thêm Giỏ","disabled":true,"truncated":false},{"text":"Tạm Hết Hàng","disabled":true,"truncated":false}]
+[PASS] en_mobile_home (390x844) lang=en overflow=0 brokenImg=0 garbled=0 consoleErr=0 net4xx5xx=0 shot=en_mobile_home.webp(84.6KiB)
+[PASS] admin_desktop_login (1366x768) lang=en overflow=0 brokenImg=0 garbled=0 consoleErr=0 net4xx5xx=0 shot=admin_desktop_login.webp(19.2KiB)
+VISUAL_QA_SUMMARY={"sha":"6428232d","totalScenarios":7,"passedScenarios":7,"allPassed":true}

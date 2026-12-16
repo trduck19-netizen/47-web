@@ -2,7 +2,7 @@
 
 > **CẢNH BÁO BẮT BUỘC DÀNH CHO AI AGENT & DEVELOPER**:
 > 1. **ĐỌC MỤC 1 TRƯỚC TIÊN**: Mục 1 cô đọng toàn bộ quy chuẩn bất biến theo 4 mảng kỹ thuật rút ra từ hơn 390 đợt sửa lỗi thực chiến.
-> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-417` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-418` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -37,7 +37,12 @@
 
 ---
 
-## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-437 → ISSUE-418)
+## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-438 → ISSUE-419)
+
+### ISSUE-438: Cứng Hóa Bảo Mật Universal QR `v1.2` & 3 Điểm UI (`bde8fb96` → `6428232d`, Mục 612) — Khóa Tiền Tệ & Cross-Gateway Trước `isLate`/`UNDERPAID`, Bảo Toàn `CHECK` `MANUAL_REVIEW`, Kiểm Thời Gian Biên Lai Thái Trước Khi Đốt `transRef`, `arrayBuffer().byteLength` UTF-8 & Khóa `SPEC_LABEL_I18N_MAP` Khớp `normalizeVietnamese()` Không Chứa `/` (16/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Chặn cross-currency / cross-gateway, bảo toàn `CHECK` D1 `0108` & tránh đốt oan `transRef` (`seller_universal_qr_service.ts`, `[sellerId].ts`, `verify-qr-slip.ts`)*: Mọi webhook Universal QR PHẢI kiểm theo thứ tự cứng `ALREADY_PAID`/`CANCELLED` → `MISSING_WEBHOOK_CURRENCY` (`verified: true`, không cộng điểm `429` bad-sig shield) → `CURRENCY_MISMATCH` (`intent → MANUAL_REVIEW`, tuyệt đối không đặt status ngoài tập `CHECK` của `0108` và không ghi đè `paid_minor_amount` bằng đơn vị tiền tệ khác) → `GATEWAY_MISMATCH` (`intent → MANUAL_REVIEW`) → `isLate` → `UNDERPAID` → `SETTLED`; luôn suy `evExponent` từ tiền tệ thực nhận trước `parseAmountToMinor` và kiểm giới hạn payload bằng `new Uint8Array(await request.arrayBuffer()).byteLength > 65_536` (`413`) + làm sạch `500` (cấm lộ `err?.message`). Trên `verify-qr-slip.ts`, BẮT BUỘC kiểm `SLIP_CURRENCY_MISMATCH` (`THB`/`764`), `SLIP_TIMESTAMP_MISSING`, `SLIP_TIMESTAMP_BEFORE_ORDER` (`< createdMs - 120s`) và `SLIP_TIMESTAMP_INVALID` (`> now + 300s`) **TRƯỚC** `recordUniversalQrEventAtomic` để biên lai cũ/sai không bao giờ đốt vĩnh viễn `transRef`.
+  2. *`normalizeVietnamese()` biến `/` thành khoảng trắng & kẹp Bezier SVG (`ProductDetailModal.tsx`, `MultiLineAnalyticsChart.tsx`)*: Hàm `normalizeVietnamese()` trong `textUtils.ts` thay mọi ký tự không phải chữ/số (kể cả `/`) bằng khoảng trắng (`'Kết nối / Chuẩn cắm'` → `'ket noi chuan cam'`), nên mọi khóa trong bảng tra `SPEC_LABEL_I18N_MAP` tuyệt đối KHÔNG được chứa dấu `/` (luôn kiểm bằng test runtime `normalizeVietnamese()` trong Suite `#108`); nút mua chính cho khách chưa đăng nhập phải gắn `disabled={isOutOfStock || isRiskChecking || isRiskBlocked}` trên cả Desktop & Mobile (giữ `flex-1 sm:flex-[1.55]` & `t('publicStore.loginToBuyBtn')`); và mọi đường Bezier biểu đồ phải kẹp `cp1y`/`cp2y` trong `[paddingTop, paddingTop + chartHeight]`.
 
 ### ISSUE-437: Vá Khẩn Cấp Discord Bot (`8c2b88de`), Chốt P0.5 (`4e299771`) & Trọn Bộ `13 P1 + 6 P2` UI-FIX (`d54f6845` → `26c2faa4`, Mục 611) — Ràng Buộc Thanh Toán Trước Giải Mã Discord, Z-Index `z-[68]` `UserProfileModal` (`65 < 68 < 70`), `html.light header` Bleach & `whitespace-nowrap shrink-0` Trên `LanguageSelector` Compact (16/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
@@ -138,12 +143,6 @@
   1. *SQLite/D1 ném `'malformed JSON'` thay vì chuỗi nhãn trong `json('{"bad_...')` (`webhooks/sepay.ts`, `missions/submit.ts`)*: Rào `SELECT CASE WHEN ... ELSE json('{"bad_invariant') END` khiến SQLite ném `Error: malformed JSON`, không chứa chuỗi nhãn `'bad_*_invariant'`. Mọi `catch` xử lý rào bất biến `db.batch()` BẮT BUỘC kiểm regex kèm `|malformed JSON` (nếu thiếu sẽ làm yêu cầu trùng/tranh chấp hợp lệ rơi xuống HTTP `500` thay vì `200 DUPLICATE_IDEMPOTENT` / `409`).
   2. *Tương thích DB mock tối giản PR2/legacy trên `verify-and-apply-d1-migrations.mjs` & `pay_core_reaper_service.ts`*: Các bộ test cũ (`test_pr2_d1_ci_gate.ts`, `test_post_audit_3aa639a_hardening.ts`) dựng bảng `members`/`seller_orders` tối giản không có `username` hoặc `payment_channel`. Khi thêm chỉ mục `0088` hoặc truy vấn cột mới trong Reaper, PHẢI kiểm sự tồn tại cột (`memberCols.has('username')`, `getTableColumnsSafe(db, 'seller_orders')`) thay vì gán cứng khiến CI/unit test gãy `SQLITE_ERROR`.
   3. *Hàm `isEdgeTokenRevoked(token, sessionRevokedAt, activeSessionToken)` & Dòng Lịch Sử Auto-Ratchet (`test_post_55979bb_full_closure.ts`)*: `isEdgeTokenRevoked` là hàm đồng bộ nhận chuỗi token + giá trị cột `session_revoked_at` (ms) từ dòng `members`; đồng thời `test_post_55979bb_full_closure.ts` phải kiểm `git merge-base --is-ancestor 00a5647 <baselineSha>` thay vì ghim cứng `=== '00a5647'` để tương thích cổng TSC Auto-Ratchet tiến một chiều (`1,557 → 1,552`).
-
-### ISSUE-418: Lỗ Hổng `Fail-Open` Đối Chiếu `aud` Google OAuth, Thiếu Cột `NOT NULL` Trên `members`, Đồng Bộ `session_token` & Clean-Worktree Deploy Khi `GEMINI.md` Unstaged (`34d0b7c`, Mục 586) (12/12/2026)
-- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
-  1. *Bỏ qua `aud` khi `GOOGLE_CLIENT_ID` rỗng (`functions/services/google_auth_service.ts`, `functions/api/auth/oauth/google.ts`)*: Nhánh `if (expectedClientId && ...)` biến xác thực OAuth thành Fail-Open khi secret chưa cấu hình (nhận ID token ứng dụng khác để đăng nhập theo email, kể cả `ADMIN`). **Quy chuẩn bắt buộc**: Luôn chặn `503 GOOGLE_OAUTH_NOT_CONFIGURED` trước D1 & mạng khi `!isValidGoogleClientId(env.GOOGLE_CLIENT_ID)` (`prefix >= 4` + `.apps.googleusercontent.com`), bắt buộc khớp `aud` vô điều kiện trong `verifyGoogleCredential()`, chặn `ADMIN`/`SUPER_ADMIN`/`OWNER_MASTER` (`403 GOOGLE_ADMIN_LOGIN_FORBIDDEN`) **trước** liên kết `google_id`, chỉ dùng Web Crypto (`crypto.randomUUID`/`crypto.getRandomValues`, `0` `Math.random()`), điền đủ cột `NOT NULL` (`full_name`, `password_hash` sentinel) và ghi `session_token` + `last_login` khớp `GET /api/auth/me`.
-  2. *Tự ẩn nút dead trên `AuthModal` & Deploy khi giữ nguyên `M GEMINI.md` (`src/components/AuthModal.tsx`, `scripts/deploy-all.mjs`)*: Chỉ render nút Google ở cả 2 tab và nạp `accounts.google.com/gsi/client` khi `VITE_GOOGLE_CLIENT_ID` hợp lệ; khi worktree chính có tệp giữ riêng ngoài phạm vi (như `M GEMINI.md`), `deploy-all.mjs --use-verified-dist` sẽ dừng ở `DIRTY_PRE=1`, nên chạy `deploy-all.mjs` bên trong một detached worktree sạch tạm của `<headSha>` kèm bản sao `dist/` đã xác minh và `NODE_MODULES` junction (`finally` gỡ sạch).
-
 
 ---
 
