@@ -317,3 +317,98 @@ export async function handleUserPushSubscriptionsRoute(
 
   return jsonRes({ success: false, code: 'METHOD_NOT_ALLOWED', error: 'Method Not Allowed' }, 405);
 }
+
+/**
+ * Dispatches an encrypted RFC 8291 Web Push notification to all active PWA subscriptions
+ * of a member (`user_push_subscriptions`). Fail-soft when VAPID secrets are not configured;
+ * automatically prunes stale 404/410 subscriptions from D1.
+ */
+export async function sendWebPushToMember(
+  db: D1Database | undefined,
+  env: any,
+  memberId: string,
+  payload: { title: string; body: string; url?: string; tag?: string },
+  fetchImpl: typeof fetch = fetch
+): Promise<{ sent: number; cleaned: number; failed: number; skipped?: boolean }> {
+  const cleanMemberId = String(memberId || '').trim();
+  if (!db || !cleanMemberId || !isWebPushConfigured(env)) {
+    return { sent: 0, cleaned: 0, failed: 0, skipped: true };
+  }
+
+  const rowsRes = await db
+    .prepare(
+      `SELECT id, endpoint, p256dh_b64, auth_b64
+       FROM user_push_subscriptions
+       WHERE member_id = ? AND is_active = 1
+       ORDER BY updated_at DESC
+       LIMIT 20`
+    )
+    .bind(cleanMemberId)
+    .all<{ id: string; endpoint: string; p256dh_b64: string; auth_b64: string }>()
+    .catch(() => ({ results: [] }));
+
+  const subs = rowsRes?.results || [];
+  if (subs.length === 0) {
+    return { sent: 0, cleaned: 0, failed: 0 };
+  }
+
+  const vapidPublicKeyB64 = String(env.VAPID_PUBLIC_KEY).trim();
+  const vapidPrivateKeyRaw = String(env.VAPID_PRIVATE_KEY).trim();
+  const vapidSubject = String(env.VAPID_SUBJECT || 'mailto:support@universal-mall.pages.dev').trim();
+  const payloadBytes = new TextEncoder().encode(
+    JSON.stringify({
+      title: String(payload.title || 'Pine Universal Mall').slice(0, 120),
+      body: String(payload.body || '').slice(0, 240),
+      url: payload.url || '/',
+      tag: payload.tag || 'pine-mall-event',
+    })
+  );
+
+  let sent = 0;
+  let cleaned = 0;
+  let failed = 0;
+
+  for (const sub of subs) {
+    try {
+      const endpointUrl = new URL(sub.endpoint);
+      if (endpointUrl.protocol !== 'https:') continue;
+      const [encrypted, jwt] = await Promise.all([
+        encryptWebPushPayloadRfc8291({
+          payload: payloadBytes,
+          p256dhB64: sub.p256dh_b64,
+          authB64: sub.auth_b64,
+        }),
+        signVapidEs256Jwt({
+          audienceOrigin: endpointUrl.origin,
+          subject: vapidSubject,
+          vapidPublicKeyB64,
+          vapidPrivateKeyRaw,
+          ttlSeconds: 3600,
+        }),
+      ]);
+      const pushRes = await fetchImpl(sub.endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'Content-Encoding': 'aes128gcm',
+          TTL: '86400',
+          Authorization: `vapid t=${jwt}, k=${vapidPublicKeyB64}`,
+        },
+        body: encrypted as unknown as BodyInit,
+        signal: AbortSignal.timeout(6000),
+      });
+      if (pushRes.status === 404 || pushRes.status === 410) {
+        await db.prepare('DELETE FROM user_push_subscriptions WHERE id = ?').bind(sub.id).run().catch(() => {});
+        cleaned += 1;
+      } else if (pushRes.ok) {
+        sent += 1;
+      } else {
+        failed += 1;
+      }
+    } catch {
+      failed += 1;
+    }
+  }
+
+  return { sent, cleaned, failed };
+}

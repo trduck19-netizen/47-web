@@ -146,10 +146,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Kiểm tra xem có yêu cầu rút nào đang PENDING không (chạy TRƯỚC kiểm tra số dư khả dụng để chống oracle dò số dư)
+    // Kiểm tra xem có yêu cầu rút nào đang PENDING hoặc APPROVED chưa giải ngân không (chống chia nhỏ rút liên tiếp <= 500 Core)
     const pendingWithdrawal = await env.DB.prepare(`
       SELECT id FROM seller_withdrawals
-      WHERE seller_id = ? AND status = 'PENDING' AND deleted_at IS NULL
+      WHERE seller_id = ? AND status IN ('PENDING', 'APPROVED') AND deleted_at IS NULL
       LIMIT 1
     `).bind(seller.id).first<any>();
 
@@ -238,7 +238,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             )
             AND NOT EXISTS (
               SELECT 1 FROM seller_withdrawals
-              WHERE seller_id = ? AND status = 'PENDING' AND deleted_at IS NULL
+              WHERE seller_id = ? AND status IN ('PENDING', 'APPROVED') AND deleted_at IS NULL
             )
             THEN 1
             ELSE json('{"bad_withdraw_invariant')

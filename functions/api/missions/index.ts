@@ -200,8 +200,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         claimed_codes: Number(poolRow?.claimed_codes) || 0,
       };
 
+      const missionPayload = isAdmin
+        ? m
+        : (() => {
+            const { ai_prompt_guidelines: _stripped, ...rest } = m;
+            return rest;
+          })();
+
       return {
-        ...m,
+        ...missionPayload,
         views: detailedStats.views,
         participants_count: detailedStats.participants_count,
         guide_steps: guideSteps,

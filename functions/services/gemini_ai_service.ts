@@ -3163,6 +3163,36 @@ export async function handleSupportChatAi(params: {
     }
   }
 
+  // Per-account AI CSKH rate limit (Wave P2 MEDIUM #16: stops single account from exhausting Gemini quota)
+  const actorRateKey = `ai_cskh:${String(conv.buyer_member_id || conv.seller_id || conversationId).trim()}`;
+  const maxCskhPer10Min = Math.max(1, Number((env as any)?.AI_CSKH_MAX_PER_10M || 20));
+  const nowSec = Math.floor(Date.now() / 1000);
+  const windowSec = 600;
+  try {
+    const rlRow = await env.DB.prepare(
+      "SELECT attempts, last_attempt FROM ip_rate_limits WHERE ip_address = ? AND action_type = 'AI_CSKH_MEMBER' LIMIT 1"
+    )
+      .bind(actorRateKey)
+      .first<{ attempts?: number; last_attempt?: number }>()
+      .catch(() => null);
+    const inWindow = rlRow && Number(rlRow.last_attempt || 0) >= nowSec - windowSec;
+    const nextAttempts = inWindow ? Number(rlRow?.attempts || 0) + 1 : 1;
+    await env.DB.prepare(
+      `INSERT INTO ip_rate_limits (ip_address, action_type, attempts, locked_until, last_attempt)
+       VALUES (?, 'AI_CSKH_MEMBER', ?, 0, ?)
+       ON CONFLICT(ip_address, action_type) DO UPDATE SET
+         attempts = excluded.attempts,
+         last_attempt = excluded.last_attempt`
+    )
+      .bind(actorRateKey, nextAttempts, nowSec)
+      .run();
+    if (nextAttempts > maxCskhPer10Min) {
+      return { action: 'SKIPPED' };
+    }
+  } catch {
+    // Fail-soft only if legacy test fixture lacks ip_rate_limits table
+  }
+
   const evalRes = await generateSupportAiSuggestion({ env, conversationId, fetchImpl });
 
   if (

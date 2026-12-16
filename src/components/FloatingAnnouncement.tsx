@@ -23,6 +23,7 @@ import {
 import { RichTextRenderer } from './RichTextRenderer';
 import { homepageSectionsService } from '../services/homepageSectionsService';
 import { useLanguage } from '../context/LanguageContext';
+import { sanitizeSafeNavUrl } from '../utils/safeUrl';
 import { useBrand } from '../context/BrandContext';
 
 function sanitizeWalletOffAnnouncement(rawMessage: string, walletEnabled: boolean): string {
@@ -322,7 +323,10 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
     if (config.ctaTargetBlank) {
       // Default browser behavior for target="_blank"
     } else {
-      window.location.href = link;
+      const safeLink = sanitizeSafeNavUrl(link);
+      if (safeLink) {
+        window.location.href = safeLink;
+      }
       handleDismiss();
     }
   };

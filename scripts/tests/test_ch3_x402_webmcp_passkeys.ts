@@ -358,12 +358,17 @@ async function main() {
       const regClientData = base64UrlEncode(
         new TextEncoder().encode(JSON.stringify({ type: 'webauthn.create', challenge: regOpt.options.challenge, origin }))
       );
+      const regRpHash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(new URL(origin).hostname)));
+      const regAuthDataBytes = new Uint8Array(37);
+      regAuthDataBytes.set(regRpHash, 0);
+      regAuthDataBytes[32] = 0x41; // UP (0x01) | AT (0x40)
+      const regAuthDataB64 = base64UrlEncode(regAuthDataBytes);
 
       const regVerifyRes = await handlePasskeyRoutes({
         request: new Request(`${origin}/api/auth/passkey/register/verify`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerToken}` },
-          body: JSON.stringify({ credential_id: credId, public_key_spki_b64: spkiB64, alg: -7, clientDataJSON: regClientData, label: 'Test Laptop' }),
+          body: JSON.stringify({ credential_id: credId, public_key_spki_b64: spkiB64, alg: -7, clientDataJSON: regClientData, authenticatorData: regAuthDataB64, label: 'Test Laptop' }),
         }),
         env: { DB: db, JWT_SECRET } as any,
         pathname: '/api/auth/passkey/register/verify',

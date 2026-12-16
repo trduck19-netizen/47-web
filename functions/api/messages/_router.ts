@@ -354,6 +354,30 @@ export async function handlePortalMessagingRequest(
               waitUntil(aiTask);
             }
           }
+          if (convRow) {
+            const recipientMemberId =
+              actor.role === 'BUYER'
+                ? String(convRow.seller_owner_member_id || '')
+                : String(convRow.buyer_member_id || '');
+            if (recipientMemberId && recipientMemberId !== String(actor.memberId || '')) {
+              const pushTask = import('../../services/web_push_vapid_service')
+                .then(({ isWebPushConfigured, sendWebPushToMember }) => {
+                  if (!isWebPushConfigured(env)) return;
+                  return sendWebPushToMember(env.DB, env, recipientMemberId, {
+                    title: 'Tin nhắn mới trên Pine Universal Mall',
+                    body: String(body.body || body.message || '').slice(0, 120),
+                    url: '/messages',
+                    tag: `chat-${conversationId}`,
+                  });
+                })
+                .catch(() => {});
+              if (typeof waitUntil === 'function') {
+                waitUntil(pushTask);
+              } else {
+                void pushTask;
+              }
+            }
+          }
           return jsonNoStore({ success: true, ...outcome.data }, outcome.status);
         }
       }

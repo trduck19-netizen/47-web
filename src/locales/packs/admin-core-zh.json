@@ -1163,6 +1163,7 @@
     "ordWarehouseAddrPlaceholder": "门牌号、街道、坊/社区...",
     "ordWebhookSecretLabel": "Webhook 密钥（保护自动更新订单状态的回调接口）",
     "ordWebhookSecretPlaceholder": "输入密钥字符串（留空保持不变）",
+    "ordWebhookSecretUrlHint": "配置 GHN/GHTK 回调时请在 URL 后附加 ?secret=<SECRET>；Viettel Post 支持通过 Token 请求头或 ?secret= 验证。",
     "ordSaveCarrierBtn": "保存物流配置",
     "invDefaultCatLabel": "充值礼包",
     "invDefaultBadge": "热销推荐",

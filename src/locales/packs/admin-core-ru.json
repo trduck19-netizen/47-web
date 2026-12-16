@@ -1163,6 +1163,7 @@
     "ordWarehouseAddrPlaceholder": "Улица, дом, квартал...",
     "ordWebhookSecretLabel": "Секрет Webhook (защита эндпоинтов автообновления статусов)",
     "ordWebhookSecretPlaceholder": "Введите секретную строку (оставьте пустым, чтобы не менять)",
+    "ordWebhookSecretUrlHint": "Добавьте ?secret=<SECRET> к URL при настройке GHN/GHTK; Viettel Post передаёт секрет в заголовке Token или через ?secret=.",
     "ordSaveCarrierBtn": "Сохранить настройки доставки",
     "invDefaultCatLabel": "Пакет пополнения",
     "invDefaultBadge": "ХИТ ПРОДАЖ",

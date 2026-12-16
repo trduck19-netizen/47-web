@@ -529,6 +529,31 @@ export async function handleSellerProductReleasesRoute(
       );
     }
 
+    // Wave P2 MEDIUM #16: Pre-check R2 storage quota BEFORE streaming/writing to bucket.put() (0 wasted R2 writes)
+    const preQuotaRow = await db
+      .prepare('SELECT r2_used_bytes, r2_quota_bytes, saas_plan_tier FROM sellers WHERE id = ? AND deleted_at IS NULL LIMIT 1')
+      .bind(sellerId)
+      .first<{ r2_used_bytes?: number; r2_quota_bytes?: number; saas_plan_tier?: string }>()
+      .catch(() => null);
+    if (preQuotaRow) {
+      const usedB = Math.max(0, Number(preQuotaRow.r2_used_bytes || 0));
+      const quotaB = Math.max(0, Number(preQuotaRow.r2_quota_bytes ?? 209715200));
+      const declaredB = Number(request.headers.get('Content-Length') || 0);
+      if (usedB >= quotaB || (Number.isFinite(declaredB) && declaredB > 0 && usedB + declaredB > quotaB)) {
+        return jsonRes(
+          {
+            success: false,
+            code: 'R2_QUOTA_EXCEEDED',
+            error: 'R2 storage quota exceeded. Delete unused draft releases or upgrade to Seller Pro.',
+            used_bytes: usedB,
+            quota_bytes: quotaB,
+            plan_tier: preQuotaRow.saas_plan_tier || 'FREE',
+          },
+          413
+        );
+      }
+    }
+
     const r2Key = buildReleaseR2Key(sellerId, productId, version, safeFileName);
     let uploadMeta: { sha256Hex: string; byteLength: number };
     try {

@@ -96,9 +96,10 @@ export const onRequestGet = async (context: {
     let finalBytes = bytes;
     let finalContentType = row.content_type || (rawFile.endsWith('.webp') ? 'image/webp' : 'image/jpeg');
 
-    // Hỗ trợ tham số resize linh hoạt ?w= (vd: ?w=480, ?w=800, ?w=1200) cho responsive srcSet
+    // Hỗ trợ chỉ 3 bậc resize cố định ?w=480 | 800 | 1200 cho responsive srcSet (chống CPU/Cache-Key DoS)
+    const ALLOWED_RESIZE_WIDTHS = new Set([480, 800, 1200]);
     const reqWidth = parseInt(urlObj.searchParams.get('w') || '0', 10);
-    if (reqWidth > 0 && reqWidth <= 2000) {
+    if (ALLOWED_RESIZE_WIDTHS.has(reqWidth)) {
       try {
         const decoded: any = await decode(bytes);
         if (decoded && decoded.width > reqWidth) {
@@ -127,6 +128,7 @@ export const onRequestGet = async (context: {
       'Content-Type': finalContentType,
       'Content-Length': finalBytes.length.toString(),
       'Cache-Control': 'public, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
       'X-Image-Source': 'd1-homepage-section-images',
       'X-Image-Compressed': String(row.is_compressed || 0),
     });

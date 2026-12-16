@@ -996,6 +996,24 @@ async function callDynamicQrProviderApi(params: {
 }
 
 /** Create or reuse an active PENDING universal QR intent for a seller's child orders in a parent order */
+export function sanitizeUniversalQrExternalUrl(raw: unknown): string | null {
+  const url = String(raw || '').trim();
+  if (!url) return null;
+  if (url.startsWith('//')) {
+    throw new SellerGatewayConfigError('INVALID_GATEWAY_URL', 'Gateway returned an unsafe protocol-relative URL.', 502);
+  }
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      throw new SellerGatewayConfigError('INVALID_GATEWAY_URL', `Gateway returned disallowed URL protocol: ${parsed.protocol}`, 502);
+    }
+    return url;
+  } catch (err) {
+    if (err instanceof SellerGatewayConfigError) throw err;
+    throw new SellerGatewayConfigError('INVALID_GATEWAY_URL', 'Gateway returned a malformed URL.', 502);
+  }
+}
+
 export async function createOrReuseUniversalQrIntent(params: {
   db: D1Database;
   env: { MARKETPLACE_CODE_KEY?: string; [k: string]: any };
@@ -1080,8 +1098,8 @@ export async function createOrReuseUniversalQrIntent(params: {
       });
       externalIntentId = apiRes.externalIntentId;
       qrPayload = apiRes.qrPayload;
-      qrImageUrl = apiRes.qrImageUrl;
-      checkoutUrl = apiRes.checkoutUrl;
+      qrImageUrl = sanitizeUniversalQrExternalUrl(apiRes.qrImageUrl);
+      checkoutUrl = sanitizeUniversalQrExternalUrl(apiRes.checkoutUrl);
     } else {
       const spec = UNIVERSAL_QR_PROVIDERS[gateway.provider_code];
       const qrStd = (pubAcc.local_qr_standard || spec?.local_qr_standard) as LocalQrStandard | undefined;

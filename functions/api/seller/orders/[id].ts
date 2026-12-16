@@ -182,6 +182,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               shipping_carrier = COALESCE(?, shipping_carrier),
               fulfillment_note = COALESCE(?, fulfillment_note),
               delivered_code = COALESCE(?, delivered_code),
+              pending_manual_code = CASE WHEN ? = 'DELIVER_MANUAL' THEN 0 ELSE pending_manual_code END,
               resolution_note = ?,
               updated_at = ?
           WHERE id = ?
@@ -193,6 +194,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           carrier || null,
           shippingNote || null,
           deliveredPayload,
+          action,
           detailsJson,
           nowIso,
           orderId

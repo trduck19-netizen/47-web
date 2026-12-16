@@ -1470,6 +1470,29 @@ export async function settleDirectGatewayOrders(
         paymentChannel,
       });
     } catch {}
+    try {
+      const { isWebPushConfigured, sendWebPushToMember } = await import('./web_push_vapid_service');
+      if (isWebPushConfigured(env)) {
+        const buyerIds = Array.from(
+          new Set(pendingOrders.map((o: any) => String(o?.buyer_member_id || '')).filter(Boolean))
+        );
+        const pushTask = Promise.allSettled(
+          buyerIds.map((bid) =>
+            sendWebPushToMember(db, env, bid, {
+              title: 'Thanh toán đơn hàng thành công',
+              body: `Đơn hàng của bạn (${paymentChannel}) đã được xác nhận.`,
+              url: '/orders',
+              tag: `order-${parentOrderId || sellerId}`,
+            })
+          )
+        );
+        if (ctx && typeof ctx.waitUntil === 'function') {
+          ctx.waitUntil(pushTask);
+        } else {
+          void pushTask;
+        }
+      }
+    } catch {}
 
     stockDepleted = await checkAnyProductStockDepleted(db, settledProductIds);
     await bumpCatalogEpochCoalesced(db, `direct_gateway_settle:${paymentChannel}`, {

@@ -25,6 +25,7 @@ import { recordSoftDelete, isRecordTombstoned } from '../../services/soft_delete
 import { invalidateCatalogEdgeCache } from '../../services/cache_service';
 import { authenticateAdmin } from '../../services/auth_service';
 import { computeSha256, hasScope } from '../../services/mission_service';
+import { safeFetchExternalBytes } from '../../services/ssrf_service';
 
 async function saveUpcomingGamesAndPropagate(
   context: { request: Request; env: Env; waitUntil?: (p: Promise<any>) => void },
@@ -1947,27 +1948,35 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       );
     }
 
-    // 4. Kiểm tra dữ liệu ảnh Base64 hoặc URL ảnh
+    // 4. Kiểm tra dữ liệu ảnh Base64 hoặc URL ảnh (SSRF Layer 1+2 + redirect: 'manual' + cap 2 MiB)
     let rawBase64 = payload?.imageBase64 || payload?.image_base64 || payload?.image || payload?.data;
     const incomingUrl = payload?.image_url || payload?.imageUrl || payload?.url;
     if (!rawBase64 && incomingUrl && typeof incomingUrl === 'string') {
       try {
-        const dlRes = await fetch(incomingUrl, {
+        const dlOut = await safeFetchExternalBytes(incomingUrl, {
           headers: {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)',
-            'Accept': 'image/webp,image/png,image/jpeg,*/*',
+            Accept: 'image/webp,image/png,image/jpeg,*/*',
           },
+          maxBytes: 2 * 1024 * 1024,
+          maxRedirects: 0,
+          timeoutMs: 10_000,
+          fetchImpl: (context as any)?.fetchImpl,
+          dnsFetchImpl: (context as any)?.dnsFetchImpl,
         });
-        if (dlRes.ok) {
-          const ab = await dlRes.arrayBuffer();
-          const u8 = new Uint8Array(ab);
-          let b64Str = '';
-          const chunkSz = 8192;
-          for (let i = 0; i < u8.length; i += chunkSz) {
-            b64Str += String.fromCharCode.apply(null, u8.subarray(i, i + chunkSz) as any);
-          }
-          rawBase64 = btoa(b64Str);
+        if (!dlOut.ok) {
+          return new Response(
+            JSON.stringify({ success: false, code: dlOut.code, error: dlOut.error }),
+            { status: 400, headers: CORS_HEADERS }
+          );
         }
+        const u8 = dlOut.bytes;
+        let b64Str = '';
+        const chunkSz = 8192;
+        for (let i = 0; i < u8.length; i += chunkSz) {
+          b64Str += String.fromCharCode.apply(null, u8.subarray(i, i + chunkSz) as any);
+        }
+        rawBase64 = btoa(b64Str);
       } catch (dlErr: any) {
         return new Response(
           JSON.stringify({ success: false, error: 'Không thể tải ảnh từ URL: ' + dlErr?.message }),

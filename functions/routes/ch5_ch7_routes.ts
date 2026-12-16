@@ -13,6 +13,8 @@ import {
   handleTrialPreviewDownloadRoute,
 } from '../services/product_trial_service';
 import { handleUserPushSubscriptionsRoute } from '../services/web_push_vapid_service';
+import { verifyMemberAuth } from '../services/mission_service';
+import { settleSubscriptionCycleFromX402Direct } from '../services/billing_service';
 
 /**
  * Modular router for MCP, Bounties, Chặng 5 (R2 Downloads, IP Copyright Reports,
@@ -103,6 +105,123 @@ export async function handleCh5Ch7Routes(routeCtx: WorkerRouteContext): Promise<
   }
   if (pathname === '/api/user/push-subscriptions') {
     return await handleUserPushSubscriptionsRoute(request, env as any, false);
+  }
+
+  // 27i. X402_DIRECT Recurring Subscription Cycle #2+ Renewal (Đợt P2 #17)
+  const matchX402Renew = pathname.match(/^\/api\/billing\/subscriptions\/([^/]+)\/x402-renew$/);
+  if (matchX402Renew) {
+    const cors = {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Cache-Control': 'no-store',
+    };
+    const m = request.method.toUpperCase();
+    if (m === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (m !== 'POST') {
+      return new Response(JSON.stringify({ success: false, code: 'METHOD_NOT_ALLOWED', error: 'Method Not Allowed' }), {
+        status: 405,
+        headers: cors,
+      });
+    }
+    const auth = await verifyMemberAuth(request, env as any);
+    if (!auth.authorized || !auth.member) {
+      return new Response(JSON.stringify({ success: false, code: 'UNAUTHORIZED', error: auth.error || 'Unauthorized' }), {
+        status: 401,
+        headers: cors,
+      });
+    }
+    const db = (env as any)?.DB as D1Database | undefined;
+    if (!db) {
+      return new Response(JSON.stringify({ success: false, code: 'DB_UNAVAILABLE', error: 'Database unavailable.' }), {
+        status: 503,
+        headers: cors,
+      });
+    }
+    const subId = decodeURIComponent(matchX402Renew[1]);
+    const sub = await db
+      .prepare('SELECT id, seller_id, buyer_member_id, unit_price_core FROM seller_billing_subscriptions WHERE id = ? LIMIT 1')
+      .bind(subId)
+      .first<{ id: string; seller_id: string; buyer_member_id: string; unit_price_core: number }>()
+      .catch(() => null);
+    if (!sub) {
+      return new Response(JSON.stringify({ success: false, code: 'SUBSCRIPTION_NOT_FOUND', error: 'Subscription not found.' }), {
+        status: 404,
+        headers: cors,
+      });
+    }
+    if (String(sub.buyer_member_id) !== String(auth.member.id)) {
+      return new Response(JSON.stringify({ success: false, code: 'FORBIDDEN', error: 'Forbidden' }), {
+        status: 403,
+        headers: cors,
+      });
+    }
+    const body = (await request.json().catch(() => null)) as any;
+    const txHash = String(body?.tx_hash || body?.txHash || '').trim();
+    const network = String(body?.network || 'BASE_USDC').trim();
+    if (!txHash) {
+      return new Response(JSON.stringify({ success: false, code: 'MISSING_TX_HASH', error: 'tx_hash is required.' }), {
+        status: 400,
+        headers: cors,
+      });
+    }
+    let cycleId = String(body?.cycle_id || body?.cycleId || '').trim();
+    let amountVnd = Number(body?.amount_vnd ?? body?.amountVnd ?? 0);
+    if (!cycleId) {
+      const pendingCycle = await db
+        .prepare(
+          `SELECT id, amount_vnd FROM seller_billing_cycles
+           WHERE subscription_id = ? AND status IN ('PENDING', 'OVERDUE')
+           ORDER BY cycle_no ASC LIMIT 1`
+        )
+        .bind(sub.id)
+        .first<{ id: string; amount_vnd: number }>()
+        .catch(() => null);
+      if (!pendingCycle) {
+        return new Response(JSON.stringify({ success: false, code: 'NO_PENDING_CYCLE', error: 'No pending billing cycle to renew.' }), {
+          status: 404,
+          headers: cors,
+        });
+      }
+      cycleId = pendingCycle.id;
+      if (!(amountVnd > 0)) amountVnd = Number(pendingCycle.amount_vnd || sub.unit_price_core || 0);
+    } else if (!(amountVnd > 0)) {
+      const cycRow = await db
+        .prepare('SELECT amount_vnd FROM seller_billing_cycles WHERE id = ? AND subscription_id = ? LIMIT 1')
+        .bind(cycleId, sub.id)
+        .first<{ amount_vnd: number }>()
+        .catch(() => null);
+      if (!cycRow) {
+        return new Response(JSON.stringify({ success: false, code: 'BILLING_CYCLE_NOT_FOUND', error: 'Billing cycle not found for subscription.' }), {
+          status: 404,
+          headers: cors,
+        });
+      }
+      amountVnd = Number(cycRow.amount_vnd || sub.unit_price_core || 0);
+    }
+
+    const res = await settleSubscriptionCycleFromX402Direct(db, env as any, {
+      sellerId: sub.seller_id,
+      cycleId,
+      invoiceMemoCode: body?.invoice_memo_code ? String(body.invoice_memo_code) : undefined,
+      txHash,
+      network,
+      amountVnd,
+    });
+    if (!res.ok) {
+      const status =
+        res.code === 'X402_TX_ALREADY_USED' || res.code === 'X402_TX_REPLAY'
+          ? 409
+          : res.code === 'X402_RPC_UNREACHABLE'
+          ? 502
+          : 400;
+      return new Response(JSON.stringify({ success: false, code: res.code || 'X402_RENEW_FAILED', error: res.code }), {
+        status,
+        headers: cors,
+      });
+    }
+    return new Response(JSON.stringify({ success: true, ...res }), { status: 200, headers: cors });
   }
 
   return null;

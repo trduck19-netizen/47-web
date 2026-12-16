@@ -1005,7 +1005,7 @@ export interface CatalogSyncResult {
   error?: string;
 }
 
-function buildSupplierAuthHeaders(
+export function buildSupplierAuthHeaders(
   supplier: any,
   decryptedApiKey: string | null
 ): Record<string, string> {

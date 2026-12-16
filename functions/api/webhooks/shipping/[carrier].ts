@@ -218,6 +218,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const incomingSecret = String(
       request.headers.get('X-Shipping-Secret') ||
         request.headers.get('X-Webhook-Secret') ||
+        request.headers.get('Token') ||
         request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ||
         url.searchParams.get('secret') ||
         ''

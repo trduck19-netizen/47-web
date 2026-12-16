@@ -3,7 +3,9 @@ import { verifyAdminAuth } from '../../../services/mission_service';
 import {
   EXTERNAL_SUPPLIER_SAFE_SELECT,
   SupplierConfigError,
+  buildSupplierAuthHeaders,
   calculateResellPrice,
+  decryptSupplierSecret,
   encryptSupplierSecret,
   generateConnectorId,
   maskSecretPrefix,
@@ -355,9 +357,21 @@ export async function handleAdminSupplierByIdRequest(
       }
 
       try {
-        const res = await fetch(dnsCheck.normalizedUrl!, {
+        let decryptedApiKey: string | null = null;
+        if (String(supplier.auth_type || 'BEARER').toUpperCase() !== 'NONE') {
+          const secRow = await env.DB
+            .prepare('SELECT encrypted_api_key FROM external_suppliers WHERE id = ? LIMIT 1')
+            .bind(supplierId)
+            .first<{ encrypted_api_key?: string | null }>()
+            .catch(() => null);
+          if (secRow?.encrypted_api_key) {
+            decryptedApiKey = await decryptSupplierSecret(String(secRow.encrypted_api_key), env);
+          }
+        }
+        const testFetch: typeof fetch = (context as any)?.fetchImpl || fetch;
+        const res = await testFetch(dnsCheck.normalizedUrl!, {
           method: 'GET',
-          headers: { Accept: 'application/json' },
+          headers: buildSupplierAuthHeaders(supplier, decryptedApiKey),
           redirect: 'manual',
           signal: AbortSignal.timeout(6000),
         });

@@ -25,6 +25,7 @@ import { dataService } from '../services/dataService';
 import { optimizeImageUrl } from '../utils/imageCompressor';
 import { safeGameIconUrl, sanitizeImageUrl } from '../utils/safeImageUrl';
 import { useLanguage } from '../context/LanguageContext';
+import { sanitizeSafeNavUrl } from '../utils/safeUrl';
 import { getStorefrontLangPrefix } from '../i18n/storefrontMultilangText';
 import { resolveBcp47Locale } from '../utils/formatUtils';
 import { useModalEscape } from '../hooks/useModalEscape';
@@ -1141,10 +1142,14 @@ const renderInlineMarkdown = (text: string): React.ReactNode => {
     // 4. Markdown Link [...]()
     const linkMatch = part.match(/^\[(.*?)\]\((.*?)\)$/);
     if (linkMatch) {
+      const safeHref = sanitizeSafeNavUrl(linkMatch[2]);
+      if (!safeHref) {
+        return <span key={i}>{linkMatch[1]}</span>;
+      }
       return (
         <a
           key={i}
-          href={linkMatch[2]}
+          href={safeHref}
           target="_blank"
           rel="noopener noreferrer"
           className="text-primary hover:underline font-semibold"

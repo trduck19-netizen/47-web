@@ -211,6 +211,32 @@ export async function handleSellerTrialPreviewUploadRoute(
   const oldPreviewKey = prevCfg?.preview_r2_key ? String(prevCfg.preview_r2_key) : null;
   const oldPreviewSize = Math.max(0, Number(prevCfg?.preview_size_bytes || 0));
 
+  // Wave P2 MEDIUM #16: Pre-check R2 storage quota BEFORE calling bucket.put() (0 wasted R2 writes)
+  const preQuotaRow = await db
+    .prepare('SELECT r2_used_bytes, r2_quota_bytes, saas_plan_tier FROM sellers WHERE id = ? AND deleted_at IS NULL LIMIT 1')
+    .bind(sellerId)
+    .first<{ r2_used_bytes?: number; r2_quota_bytes?: number; saas_plan_tier?: string }>()
+    .catch(() => null);
+  if (preQuotaRow) {
+    const usedB = Math.max(0, Number(preQuotaRow.r2_used_bytes || 0));
+    const quotaB = Math.max(0, Number(preQuotaRow.r2_quota_bytes ?? 209715200));
+    const declaredB = Number(request.headers.get('Content-Length') || 0);
+    const projectedDelta = Number.isFinite(declaredB) && declaredB > 0 ? Math.max(0, declaredB - oldPreviewSize) : (oldPreviewSize === 0 ? 1 : 0);
+    if (projectedDelta > 0 && usedB + projectedDelta > quotaB) {
+      return jsonRes(
+        {
+          success: false,
+          code: 'R2_QUOTA_EXCEEDED',
+          error: 'R2 storage quota exceeded. Free up space or upgrade to Seller Pro.',
+          used_bytes: usedB,
+          quota_bytes: quotaB,
+          plan_tier: preQuotaRow.saas_plan_tier || 'FREE',
+        },
+        413
+      );
+    }
+  }
+
   const contentType = String(request.headers.get('Content-Type') || 'application/octet-stream').split(';')[0].trim();
   const r2Key = buildTrialPreviewR2Key(sellerId, productId, safeFileName);
   let meta: { sha256Hex: string; byteLength: number };

@@ -6,6 +6,7 @@ import { convertToWebp } from '../../services/image_converter_service';
 import { computeSha256, hasScope } from '../../services/mission_service';
 import { authenticateAdmin } from '../../services/auth_service';
 import { getSettingD1, setSettingD1 } from '../../services/d1_service';
+import { isSafeExternalUrl, safeFetchExternalBytes } from '../../services/ssrf_service';
 
 interface Env {
   DB: D1Database;
@@ -43,23 +44,16 @@ const ALLOWED_STORE_HOSTS = [
   'admin-universal-mall.pages.dev',
 ];
 
+function isAllowedStoreHost(host: string): boolean {
+  const clean = String(host || '').toLowerCase().trim();
+  return ALLOWED_STORE_HOSTS.some((allowed) => clean === allowed || clean.endsWith('.' + allowed));
+}
+
 function isSafeStoreUrl(rawUrl: string): boolean {
+  if (!isSafeExternalUrl(rawUrl)) return false;
   try {
     const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host === '::1' ||
-      host.startsWith('10.') ||
-      host.startsWith('192.168.') ||
-      host.startsWith('169.254.') ||
-      /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host)
-    ) {
-      return false;
-    }
-    return ALLOWED_STORE_HOSTS.some((allowed) => host === allowed || host.endsWith('.' + allowed));
+    return isAllowedStoreHost(parsed.hostname);
   } catch {
     return false;
   }
@@ -335,37 +329,45 @@ export const onRequestPost = async (context: {
         finalFetchUrl = finalFetchUrl.replace(/\.(jpg|png)$/i, '.webp');
       }
 
-      let dlRes = await fetch(finalFetchUrl, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-          'Accept': 'image/webp,image/png,image/jpeg,*/*',
-        },
-        signal: AbortSignal.timeout(10000),
+      const fetchHeaders = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        Accept: 'image/webp,image/png,image/jpeg,*/*',
+      };
+      let dlOut = await safeFetchExternalBytes(finalFetchUrl, {
+        headers: fetchHeaders,
+        maxBytes: 2 * 1024 * 1024,
+        maxRedirects: 0,
+        timeoutMs: 10_000,
+        allowedHostMatcher: isAllowedStoreHost,
+        fetchImpl: (context as any)?.fetchImpl,
+        dnsFetchImpl: (context as any)?.dnsFetchImpl,
       });
 
-      // Nếu fetch URL tối ưu bị lỗi, fallback về URL gốc ban đầu
-      if (!dlRes.ok && finalFetchUrl !== candidateUrl) {
+      // Nếu fetch URL tối ưu bị lỗi HTTP upstream (không phải SSRF block), fallback về URL gốc ban đầu
+      if (!dlOut.ok && dlOut.code === 'UPSTREAM_HTTP_ERROR' && finalFetchUrl !== candidateUrl) {
         finalFetchUrl = candidateUrl;
-        dlRes = await fetch(finalFetchUrl, {
-          headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            'Accept': 'image/webp,image/png,image/jpeg,*/*',
-          },
-          signal: AbortSignal.timeout(10000),
+        dlOut = await safeFetchExternalBytes(finalFetchUrl, {
+          headers: fetchHeaders,
+          maxBytes: 2 * 1024 * 1024,
+          maxRedirects: 0,
+          timeoutMs: 10_000,
+          allowedHostMatcher: isAllowedStoreHost,
+          fetchImpl: (context as any)?.fetchImpl,
+          dnsFetchImpl: (context as any)?.dnsFetchImpl,
         });
       }
 
-      if (!dlRes.ok) {
+      if (!dlOut.ok) {
         return new Response(
           JSON.stringify({
             success: false,
-            error: `Không thể tải ảnh từ URL cung cấp (${candidateUrl}). Trạng thái HTTP: ${dlRes.status}.`,
+            code: dlOut.code,
+            error: `Không thể tải ảnh từ URL cung cấp (${candidateUrl}): ${dlOut.error}`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
-      const buf = await dlRes.arrayBuffer();
-      imageBytes = new Uint8Array(buf);
+      imageBytes = dlOut.bytes;
     } catch (dlErr: any) {
       return new Response(
         JSON.stringify({

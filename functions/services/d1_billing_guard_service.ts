@@ -1022,7 +1022,7 @@ export function isKillSwitchExemptWebhookRoute(
   }
   if (RE_WEBHOOK_SHIPPING.test(normalizedPath)) {
     if (
-      hasNonEmptyRawHeader(headers, ['x-shipping-secret', 'x-webhook-secret']) ||
+      hasNonEmptyRawHeader(headers, ['x-shipping-secret', 'x-webhook-secret', 'token']) ||
       hasNonEmptyAuthTokenHeader(headers, ['authorization'])
     ) {
       return true;

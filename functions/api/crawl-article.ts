@@ -6,6 +6,7 @@
  */
 
 import { verifyAdminAuth } from '../services/mission_service';
+import { isSafeExternalUrl, resolveAndValidateHostDns } from '../services/ssrf_service';
 
 interface Env {
   DB?: D1Database;
@@ -13,31 +14,15 @@ interface Env {
   ADMIN_API_KEY?: string;
 }
 
-function isSafeCrawlUrl(rawUrl: string): boolean {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
-    const host = parsed.hostname.toLowerCase();
-    // Block loopback, RFC1918, link-local metadata
-    if (
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host === '::1' ||
-      host.startsWith('10.') ||
-      host.startsWith('192.168.') ||
-      host.startsWith('169.254.') ||
-      /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host)
-    ) {
-      return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export async function onRequest(context: { request: Request; env: Env }): Promise<Response> {
+export async function onRequest(context: {
+  request: Request;
+  env: Env;
+  fetchImpl?: typeof fetch;
+  dnsFetchImpl?: typeof fetch;
+}): Promise<Response> {
   const { request } = context;
+  const fetchImpl = context.fetchImpl ?? fetch;
+  const dnsFetchImpl = context.dnsFetchImpl ?? fetchImpl;
 
   // CORS headers
   const headers = {
@@ -81,30 +66,39 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
     const body: any = await request.json().catch(() => ({}));
     const rawUrl = body.url?.trim();
 
-    if (!rawUrl || !isSafeCrawlUrl(rawUrl)) {
+    if (!rawUrl || !isSafeExternalUrl(rawUrl)) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vui lòng cung cấp URL hợp lệ (bắt đầu bằng http/https và không trỏ vào địa chỉ IP nội bộ)' }),
+        JSON.stringify({ success: false, code: 'SSRF_URL_BLOCKED', error: 'Vui lòng cung cấp URL hợp lệ (bắt đầu bằng http/https và không trỏ vào địa chỉ IP nội bộ)' }),
         { status: 400, headers }
       );
     }
 
     const isSocialMedia = /facebook\.com|fb\.com|fb\.watch|instagram\.com|tiktok\.com|threads\.net|twitter\.com|x\.com/i.test(rawUrl);
 
-    // Fetch the target webpage with realistic browser User-Agent and manual redirects (max 3)
+    // Fetch the target webpage with realistic browser User-Agent and manual redirects (max 3) + full SSRF/DNS check per hop
     let currentUrl = rawUrl;
     let redirectCount = 0;
     const maxRedirects = 3;
     let response: Response | null = null;
 
     while (redirectCount <= maxRedirects) {
-      if (!isSafeCrawlUrl(currentUrl)) {
+      if (!isSafeExternalUrl(currentUrl)) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Redirect bị chặn: URL chuyển hướng trỏ vào địa chỉ IP nội bộ không hợp lệ' }),
+          JSON.stringify({ success: false, code: 'SSRF_REDIRECT_BLOCKED', error: 'Redirect bị chặn: URL chuyển hướng trỏ vào địa chỉ IP nội bộ không hợp lệ' }),
           { status: 400, headers }
         );
       }
 
-      response = await fetch(currentUrl, {
+      const hopHost = new URL(currentUrl).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+      const dnsCheck = await resolveAndValidateHostDns(hopHost, 0, dnsFetchImpl);
+      if (!dnsCheck.ok) {
+        return new Response(
+          JSON.stringify({ success: false, code: 'SSRF_DNS_BLOCKED', error: dnsCheck.error || 'Tên miền phân giải về địa chỉ IP nội bộ bị chặn.' }),
+          { status: 400, headers }
+        );
+      }
+
+      response = await fetchImpl(currentUrl, {
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 (UniversalMall-ArticleBot/1.0)',
           Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
@@ -118,6 +112,12 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
         const location = response.headers.get('location');
         if (!location) break;
         const nextUrl = new URL(location, currentUrl).toString();
+        if (!isSafeExternalUrl(nextUrl)) {
+          return new Response(
+            JSON.stringify({ success: false, code: 'SSRF_REDIRECT_BLOCKED', error: 'Redirect bị chặn: URL chuyển hướng trỏ vào địa chỉ IP nội bộ không hợp lệ' }),
+            { status: 400, headers }
+          );
+        }
         currentUrl = nextUrl;
         redirectCount++;
         continue;

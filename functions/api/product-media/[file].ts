@@ -96,8 +96,9 @@ export const onRequestGet = async (context: {
     let finalBytes: Uint8Array = bytes;
     let finalContentType: string = row.content_type || verifiedMagic.mime;
 
+    const ALLOWED_RESIZE_WIDTHS = new Set([480, 800, 1200]);
     const reqWidth = parseInt(urlObj.searchParams.get('w') || '0', 10);
-    if (reqWidth > 0 && reqWidth <= 1600) {
+    if (ALLOWED_RESIZE_WIDTHS.has(reqWidth)) {
       try {
         const decoded: any = await decode(bytes);
         if (decoded && decoded.width > reqWidth) {

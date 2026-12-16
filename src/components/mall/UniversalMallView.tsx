@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef, Suspense } from 'react';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
+import { sanitizeSafeNavUrl } from '../../utils/safeUrl';
 import type { QuickChatIntent } from '../../hooks/useAdaptiveMessaging';
 import type { GameItem, UserProfile, StoreProduct, UtilityProduct, GiveawayCampaign, UpcomingGame, ProductCategoriesConfig, ProductPackageVariant } from '../../types/game';
 import rawGamesFallback from '../../data/games188.json';
@@ -1532,7 +1533,10 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     } else if (url.startsWith('#')) {
       window.location.hash = url;
     } else {
-      window.location.href = url;
+      const safeUrl = sanitizeSafeNavUrl(url);
+      if (safeUrl) {
+        window.location.href = safeUrl;
+      }
     }
   };
 

@@ -1,7 +1,11 @@
 import { ensureNotificationTablesD1 } from './_emailHelper';
+import { verifyAdminAuth, verifyMemberAuth } from '../../services/mission_service';
 
 interface Env {
   DB?: any;
+  JWT_SECRET?: string;
+  ADMIN_API_KEY?: string;
+  [k: string]: any;
 }
 
 const CORS_HEADERS = {
@@ -170,9 +174,40 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
  */
 export const onRequestGet = async (context: { request: Request; env: Env }) => {
   const { request, env } = context;
+
+  const memberAuth = await verifyMemberAuth(request, env as any);
+  const adminAuth = memberAuth.authorized ? null : await verifyAdminAuth(request, env as any);
+  if (!memberAuth.authorized && !adminAuth?.authorized) {
+    return new Response(
+      JSON.stringify({ success: false, code: 'UNAUTHORIZED', message: 'Vui lòng đăng nhập để xem trạng thái đăng ký thông báo.' }),
+      { status: 401, headers: CORS_HEADERS }
+    );
+  }
+
   const url = new URL(request.url);
-  const email = (url.searchParams.get('email') || '').trim().toLowerCase();
-  const userId = (url.searchParams.get('userId') || '').trim();
+  let email = (url.searchParams.get('email') || '').trim().toLowerCase();
+  let userId = (url.searchParams.get('userId') || '').trim();
+
+  if (memberAuth.authorized && memberAuth.member) {
+    const ownEmail = String(memberAuth.member.email || '').trim().toLowerCase();
+    const ownId = String(memberAuth.member.id || '').trim();
+    if (email && ownEmail && email !== ownEmail) {
+      return new Response(
+        JSON.stringify({ success: false, code: 'FORBIDDEN', message: 'Không được truy vấn đăng ký của email khác.' }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+    if (userId && ownId && userId !== ownId) {
+      return new Response(
+        JSON.stringify({ success: false, code: 'FORBIDDEN', message: 'Không được truy vấn đăng ký của tài khoản khác.' }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+    if (!email && !userId) {
+      email = ownEmail;
+      userId = ownId;
+    }
+  }
 
   if (!email && !userId) {
     return new Response(

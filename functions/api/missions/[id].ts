@@ -140,11 +140,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           'Vary': 'Authorization, Accept-Encoding',
         };
 
+    const missionPayload = isAdmin
+      ? mission
+      : (() => {
+          const { ai_prompt_guidelines: _stripped, ...rest } = mission;
+          return rest;
+        })();
+
     return new Response(
       JSON.stringify({
         success: true,
         mission: {
-          ...mission,
+          ...missionPayload,
           views: detailedStats.views,
           participants_count: detailedStats.participants_count,
           guide_steps: guideSteps,

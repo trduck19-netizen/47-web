@@ -1163,6 +1163,7 @@
     "ordWarehouseAddrPlaceholder": "Street number, ward...",
     "ordWebhookSecretLabel": "Webhook Secret (protects auto-status update endpoints)",
     "ordWebhookSecretPlaceholder": "Enter secret string (leave blank to keep existing)",
+    "ordWebhookSecretUrlHint": "Append ?secret=<SECRET> to the URL when registering GHN/GHTK; Viettel Post authenticates via the Token header or ?secret=.",
     "ordSaveCarrierBtn": "Save Shipping Config",
     "invDefaultCatLabel": "Top-up Pack",
     "invDefaultBadge": "BEST SELLER",

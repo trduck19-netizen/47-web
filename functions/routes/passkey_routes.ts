@@ -19,6 +19,7 @@ import {
   randomBase64Url,
   verifyWebAuthnAssertionSignature,
   verifyWebAuthnClientData,
+  verifyWebAuthnRegistrationAuthenticatorData,
 } from '../services/webauthn_service';
 
 const PASSKEY_CORS: Record<string, string> = {
@@ -277,14 +278,29 @@ export async function handlePasskeyRoutes(routeCtx: WorkerRouteContext): Promise
     const credentialId = String(body.credential_id || body.id || '').trim();
     const publicKeySpkiB64 = String(body.public_key_spki_b64 || body.publicKey || '').trim();
     const clientDataJSON = String(body.clientDataJSON || body.response?.clientDataJSON || '').trim();
+    const authenticatorData = String(body.authenticatorData || body.response?.authenticatorData || '').trim();
     const alg = Number(body.alg ?? -7);
     const label = String(body.label || 'Passkey').trim().slice(0, 60) || 'Passkey';
     const transports = Array.isArray(body.transports)
       ? body.transports.map((t: unknown) => String(t).slice(0, 24)).slice(0, 6)
       : [];
 
-    if (!credentialId || !publicKeySpkiB64 || !clientDataJSON) {
-      return jsonRes({ success: false, code: 'MISSING_PASSKEY_DATA', error: 'Thiếu thông tin đăng ký Passkey.' }, 400);
+    if (!credentialId || !publicKeySpkiB64 || !clientDataJSON || !authenticatorData) {
+      return jsonRes({ success: false, code: 'MISSING_PASSKEY_DATA', error: 'Thiếu thông tin đăng ký Passkey (bao gồm authenticatorData).' }, 400);
+    }
+    const authDataCheck = await verifyWebAuthnRegistrationAuthenticatorData({
+      authenticatorDataB64: authenticatorData,
+      expectedRpId: rpId,
+    });
+    if (!authDataCheck.ok) {
+      return jsonRes(
+        {
+          success: false,
+          code: authDataCheck.error || 'INVALID_AUTHENTICATOR_DATA',
+          error: 'authenticatorData đăng ký Passkey không hợp lệ hoặc sai RP ID / cờ UP+AT.',
+        },
+        400
+      );
     }
     const clientCheck = await verifyWebAuthnClientData({
       clientDataJsonB64: clientDataJSON,

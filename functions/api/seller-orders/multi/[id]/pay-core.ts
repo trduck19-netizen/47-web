@@ -696,6 +696,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               }).catch(() => {});
             }
           }
+          const { isWebPushConfigured, sendWebPushToMember } = await import('../../../../services/web_push_vapid_service');
+          if (isWebPushConfigured(env) && buyer?.id) {
+            const pushTask = sendWebPushToMember(env.DB, env, String(buyer.id), {
+              title: 'Thanh toán Ví Core thành công',
+              body: `Đơn ${parentOrder.parent_order_code || parentOrder.id} đã hoàn tất (${settledChildren.length} mục).`,
+              url: '/orders',
+              tag: `order-core-${parentOrder.id}`,
+            }).catch(() => {});
+            if (typeof (context as any)?.waitUntil === 'function') {
+              (context as any).waitUntil(pushTask);
+            } else {
+              void pushTask;
+            }
+          }
         } catch {}
       }
 

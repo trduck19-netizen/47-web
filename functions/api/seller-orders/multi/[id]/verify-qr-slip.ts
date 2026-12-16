@@ -7,6 +7,8 @@
  *   2. MANUAL_CONFIRM (Local EMVCo): JSON { intent_id, proof_ref } -> transitions PENDING -> MANUAL_REVIEW for seller approval.
  */
 import { verifyMemberAuth } from '../../../../services/mission_service';
+import { enforceUserApiPaymentGuard } from '../../../../services/user_ai_api_service';
+import { validateImageMagicBytes } from '../../../../services/ssrf_service';
 import { SellerGatewayConfigError } from '../../../../services/seller_gateway_shared';
 import {
   type SellerQrGatewayRow,
@@ -53,6 +55,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const payGuard = await enforceUserApiPaymentGuard(env.DB, auth, {
+      action: 'wallet_deposit',
+      endpoint: '/api/seller-orders/multi/verify-qr-slip',
+    });
+    if (!payGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: payGuard.code || 'PAYMENT_PERMISSION_DISABLED',
+          error: payGuard.error || 'Khóa API cá nhân chưa được bật quyền xác nhận thanh toán.',
+        }),
+        { status: payGuard.status || 403, headers: CORS_HEADERS }
+      );
+    }
+
     const parentOrder = await env.DB.prepare(
       'SELECT * FROM seller_parent_orders WHERE (id = ? OR parent_order_code = ?) AND deleted_at IS NULL LIMIT 1'
     )
@@ -88,7 +105,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           );
         }
         imageBytes = await f.arrayBuffer();
-        imageContentType = f.type || 'image/jpeg';
+        const verifiedMagic = validateImageMagicBytes(new Uint8Array(imageBytes));
+        if (!verifiedMagic || !['image/png', 'image/jpeg', 'image/webp'].includes(verifiedMagic.mime)) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'INVALID_SLIP_IMAGE_MAGIC',
+              error: 'Tệp tải lên không phải ảnh biên lai hợp lệ (chỉ chấp nhận PNG, JPEG hoặc WebP).',
+            }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
+        imageContentType = verifiedMagic.mime;
       }
     } else {
       const body = (await request.json().catch(() => null)) as any;
@@ -161,11 +189,39 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Path 2: SLIP_OCR (EasySlip / SlipOK)
+    // Path 2: SLIP_OCR (EasySlip / SlipOK) — cap 5 attempts per intent via ip_rate_limits (HIGH-06)
     if (gateway.engine_type !== 'SLIP_OCR') {
       return new Response(
         JSON.stringify({ success: false, error: 'Cổng này tự động đối soát qua Webhook, không cần tải biên lai thủ công.' }),
         { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const MAX_SLIP_OCR_ATTEMPTS_PER_INTENT = 5;
+    const ocrKey = `qr_ocr:${intent.id}`;
+    const nowSec = Math.floor(Date.now() / 1000);
+    await env.DB.prepare(
+      `INSERT INTO ip_rate_limits (ip_address, action_type, attempts, locked_until, last_attempt)
+       VALUES (?, 'SLIP_OCR_INTENT', 1, 0, ?)
+       ON CONFLICT(ip_address, action_type) DO UPDATE SET
+         attempts = ip_rate_limits.attempts + 1,
+         last_attempt = excluded.last_attempt`
+    )
+      .bind(ocrKey, nowSec)
+      .run();
+    const attemptRow = await env.DB.prepare(
+      "SELECT attempts FROM ip_rate_limits WHERE ip_address = ? AND action_type = 'SLIP_OCR_INTENT' LIMIT 1"
+    )
+      .bind(ocrKey)
+      .first<{ attempts?: number }>();
+    if (Number(attemptRow?.attempts || 0) > MAX_SLIP_OCR_ATTEMPTS_PER_INTENT) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'SLIP_OCR_ATTEMPT_LIMIT',
+          error: 'Đơn hàng đã vượt quá 5 lần kiểm tra biên lai OCR tự động. Vui lòng liên hệ gian hàng hoặc tạo phiên mới.',
+        }),
+        { status: 429, headers: { ...CORS_HEADERS, 'Retry-After': '900' } }
       );
     }
 

@@ -241,3 +241,37 @@ export async function verifyWebAuthnAssertionSignature(params: {
     return { ok: false, error: String(err?.message || 'WEBAUTHN_VERIFY_ERROR') };
   }
 }
+
+/**
+ * Verifies WebAuthn registration `authenticatorData` (Wave P2 MEDIUM #16):
+ * requires >= 37 bytes, constant-time SHA-256(expectedRpId) match on bytes[0..31],
+ * User Present flag (UP = 0x01), and Attested Credential Data flag (AT = 0x40).
+ */
+export async function verifyWebAuthnRegistrationAuthenticatorData(params: {
+  authenticatorDataB64: string;
+  expectedRpId: string;
+}): Promise<{ ok: boolean; signCount?: number; error?: string }> {
+  try {
+    const raw = String(params.authenticatorDataB64 || '').trim();
+    if (!raw) return { ok: false, error: 'MISSING_AUTHENTICATOR_DATA' };
+    const authData = base64UrlDecode(raw);
+    if (authData.length < 37) return { ok: false, error: 'INVALID_AUTHENTICATOR_DATA' };
+
+    const rpIdHashExpected = new Uint8Array(
+      await crypto.subtle.digest('SHA-256', new TextEncoder().encode(params.expectedRpId))
+    );
+    let rpDiff = 0;
+    for (let i = 0; i < 32; i++) rpDiff |= authData[i] ^ rpIdHashExpected[i];
+    if (rpDiff !== 0) return { ok: false, error: 'RP_ID_HASH_MISMATCH' };
+
+    const flags = authData[32];
+    if ((flags & 0x01) === 0) return { ok: false, error: 'USER_PRESENCE_REQUIRED' };
+    if ((flags & 0x40) === 0) return { ok: false, error: 'ATTESTED_CREDENTIAL_DATA_REQUIRED' };
+
+    const signCount =
+      ((authData[33] << 24) | (authData[34] << 16) | (authData[35] << 8) | authData[36]) >>> 0;
+    return { ok: true, signCount };
+  } catch {
+    return { ok: false, error: 'INVALID_AUTHENTICATOR_DATA' };
+  }
+}

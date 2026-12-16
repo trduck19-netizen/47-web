@@ -913,6 +913,124 @@ export async function createCarrierShipment(
     }
   }
 
+const GHN_HUB_FALLBACK_LOCATIONS: Record<number, { districtId: number; wardCode: string }> = {
+  1: { districtId: 1485, wardCode: '1A0607' }, // Hà Nội - Cầu Giấy - Dịch Vọng
+  2: { districtId: 1442, wardCode: '20101' },  // TP. Hồ Chí Minh - Quận 1 - Bến Nghé
+  4: { districtId: 1526, wardCode: '40101' },  // Đà Nẵng - Hải Châu
+  3: { districtId: 1696, wardCode: '30101' },  // Hải Phòng - Hồng Bàng
+  17: { districtId: 1572, wardCode: '550101' }, // Cần Thơ - Ninh Kiều
+};
+
+function normVnPlace(str: string): string {
+  return String(str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/\b(tp\.?|thanh pho|tinh|quan|huyen|thi xa|phuong|xa|thi tran)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+async function resolveGhnDistrictAndWard(params: {
+  ghnBaseUrl: string;
+  token: string;
+  provinceName: string;
+  districtHint?: string;
+  wardHint?: string;
+  destinationAddress?: string;
+  explicitDistrictId?: number;
+  explicitWardCode?: string;
+  resolvedProvinceId: number;
+  fetchImpl: typeof fetch;
+}): Promise<{ ok: true; districtId: number; wardCode: string } | { ok: false; code: string; error: string }> {
+  const explicitDist = Number(params.explicitDistrictId || 0);
+  const explicitWard = String(params.explicitWardCode || '').trim();
+  if (explicitDist > 0 && explicitWard) {
+    return { ok: true, districtId: explicitDist, wardCode: explicitWard };
+  }
+
+  // Dynamic lookup via GHN Master Data API (Provinces -> Districts -> Wards)
+  try {
+    const provRes = await params.fetchImpl(`${params.ghnBaseUrl}/shiip/public-api/master-data/province`, {
+      method: 'GET',
+      headers: { Token: params.token, 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(5000),
+    });
+    const provJson: any = provRes.ok ? await provRes.json().catch(() => null) : null;
+    const provinces: any[] = Array.isArray(provJson?.data) ? provJson.data : [];
+    const targetProv = normVnPlace(params.provinceName);
+    const matchedProv = provinces.find((p) => {
+      const names = [p?.ProvinceName, ...(Array.isArray(p?.NameExtension) ? p.NameExtension : [])]
+        .map((n) => normVnPlace(String(n || '')))
+        .filter(Boolean);
+      return names.some((n) => n === targetProv || n.includes(targetProv) || targetProv.includes(n));
+    });
+
+    if (matchedProv?.ProvinceID) {
+      const distRes = await params.fetchImpl(`${params.ghnBaseUrl}/shiip/public-api/master-data/district`, {
+        method: 'POST',
+        headers: { Token: params.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ province_id: Number(matchedProv.ProvinceID) }),
+        signal: AbortSignal.timeout(5000),
+      });
+      const distJson: any = distRes.ok ? await distRes.json().catch(() => null) : null;
+      const districts: any[] = Array.isArray(distJson?.data) ? distJson.data : [];
+      const distQuery = normVnPlace(params.districtHint || params.destinationAddress || '');
+      const matchedDist =
+        districts.find((d) => {
+          const names = [d?.DistrictName, ...(Array.isArray(d?.NameExtension) ? d.NameExtension : [])]
+            .map((n) => normVnPlace(String(n || '')))
+            .filter(Boolean);
+          return distQuery && names.some((n) => distQuery.includes(n) || n.includes(distQuery));
+        }) || districts[0];
+
+      const chosenDistId = explicitDist > 0 ? explicitDist : Number(matchedDist?.DistrictID || 0);
+      if (chosenDistId > 0) {
+        if (explicitWard) {
+          return { ok: true, districtId: chosenDistId, wardCode: explicitWard };
+        }
+        const wardRes = await params.fetchImpl(`${params.ghnBaseUrl}/shiip/public-api/master-data/ward`, {
+          method: 'POST',
+          headers: { Token: params.token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ district_id: chosenDistId }),
+          signal: AbortSignal.timeout(5000),
+        });
+        const wardJson: any = wardRes.ok ? await wardRes.json().catch(() => null) : null;
+        const wards: any[] = Array.isArray(wardJson?.data) ? wardJson.data : [];
+        const wardQuery = normVnPlace(params.wardHint || params.destinationAddress || '');
+        const matchedWard =
+          wards.find((w) => {
+            const names = [w?.WardName, ...(Array.isArray(w?.NameExtension) ? w.NameExtension : [])]
+              .map((n) => normVnPlace(String(n || '')))
+              .filter(Boolean);
+            return wardQuery && names.some((n) => wardQuery.includes(n) || n.includes(wardQuery));
+          }) || wards[0];
+        const chosenWardCode = String(matchedWard?.WardCode || '').trim();
+        if (chosenWardCode) {
+          return { ok: true, districtId: chosenDistId, wardCode: chosenWardCode };
+        }
+      }
+    }
+  } catch {
+    // Fallback below if GHN master-data is unreachable
+  }
+
+  const hubFallback = GHN_HUB_FALLBACK_LOCATIONS[params.resolvedProvinceId];
+  if (hubFallback) {
+    return {
+      ok: true,
+      districtId: explicitDist > 0 ? explicitDist : hubFallback.districtId,
+      wardCode: explicitWard || hubFallback.wardCode,
+    };
+  }
+  return {
+    ok: false,
+    code: 'GHN_LOCATION_REQUIRED',
+    error: `Không thể tự tra mã Quận/Phường GHN cho tỉnh "${params.provinceName}". Vui lòng cung cấp toDistrictId & toWardCode hợp lệ.`,
+  };
+}
+
   if (carrier === 'GHN') {
     if (!creds.ghnToken || !creds.ghnShopId) {
       return {
@@ -924,6 +1042,28 @@ export async function createCarrierShipment(
       };
     }
     try {
+      const ghnLoc = await resolveGhnDistrictAndWard({
+        ghnBaseUrl: urls.ghn,
+        token: creds.ghnToken,
+        provinceName: input.province || resolvedDest.name,
+        districtHint: input.district,
+        wardHint: input.ward,
+        destinationAddress: input.destinationAddress,
+        explicitDistrictId: input.toDistrictId,
+        explicitWardCode: input.toWardCode,
+        resolvedProvinceId: resolvedDest.id,
+        fetchImpl,
+      });
+      if (!ghnLoc.ok) {
+        return {
+          success: false,
+          configured: true,
+          carrier: 'GHN',
+          code: ghnLoc.code,
+          error: ghnLoc.error,
+        };
+      }
+
       const res = await fetchImpl(`${urls.ghn}/shiip/public-api/v2/shipping-order/create`, {
         method: 'POST',
         headers: {
@@ -939,8 +1079,8 @@ export async function createCarrierShipment(
           to_name: input.customerName,
           to_phone: input.customerPhone,
           to_address: input.destinationAddress,
-          to_ward_code: input.toWardCode || '20308',
-          to_district_id: Number(input.toDistrictId) || (resolvedDest.id === 2 ? 1442 : 1485),
+          to_ward_code: ghnLoc.wardCode,
+          to_district_id: ghnLoc.districtId,
           cod_amount: codAmount,
           insurance_value: orderValue,
           weight: weightGrams,
@@ -1003,17 +1143,25 @@ export async function createCarrierShipment(
     };
   }
   try {
-    const res = await fetchImpl(`${urls.vtp}/v2/order/createOrder`, {
+    const senderFullAddress = [creds.senderAddress, creds.senderWard, creds.senderDistrict, creds.senderProvince]
+      .map((s) => String(s || '').trim())
+      .filter(Boolean)
+      .join(', ') || 'Cầu Giấy, Hà Nội';
+    const receiverFullAddress = [input.destinationAddress, input.ward, input.district, input.province || resolvedDest.name]
+      .map((s) => String(s || '').trim())
+      .filter((s, idx, arr) => Boolean(s) && (idx === 0 || !arr[0].toLowerCase().includes(s.toLowerCase())))
+      .join(', ');
+    const res = await fetchImpl(`${urls.vtp}/v2/order/createOrderNlp`, {
       method: 'POST',
       headers: { Token: creds.vtpToken, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         ORDER_NUMBER: input.orderId,
         SENDER_FULLNAME: creds.senderName || 'Universal Mall',
-        SENDER_ADDRESS: creds.senderAddress || 'Cầu Giấy, Hà Nội',
+        SENDER_ADDRESS: senderFullAddress,
         SENDER_PHONE: creds.senderPhone || '0900000000',
         SENDER_PROVINCE: resolvedPick.id,
         RECEIVER_FULLNAME: input.customerName,
-        RECEIVER_ADDRESS: input.destinationAddress,
+        RECEIVER_ADDRESS: receiverFullAddress || input.destinationAddress,
         RECEIVER_PHONE: input.customerPhone,
         RECEIVER_PROVINCE: resolvedDest.id,
         PRODUCT_NAME: items.map((i) => i.name).join(', ').slice(0, 180),

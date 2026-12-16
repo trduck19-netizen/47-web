@@ -1163,6 +1163,7 @@
     "ordWarehouseAddrPlaceholder": "บ้านเลขที่ ถนน แขวง/ตำบล...",
     "ordWebhookSecretLabel": "Webhook Secret (ปกป้องปลายทางอัปเดตสถานะอัตโนมัติ)",
     "ordWebhookSecretPlaceholder": "กรอกรหัสลับ (เว้นว่างเพื่อใช้ค่าเดิม)",
+    "ordWebhookSecretUrlHint": "ต่อท้าย ?secret=<SECRET> ใน URL เมื่อตั้งค่า GHN/GHTK ส่วน Viettel Post ส่งรหัสลับผ่านเฮดเดอร์ Token หรือ ?secret=",
     "ordSaveCarrierBtn": "บันทึกการตั้งค่าขนส่ง",
     "invDefaultCatLabel": "แพ็กเติมเงิน",
     "invDefaultBadge": "ขายดีสุด",

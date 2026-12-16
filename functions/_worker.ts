@@ -675,7 +675,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         headers: {
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, x-admin-key, X-Tenant-Id, x-tenant-id, x-admin-sync-key, X-Requested-With, X-Forwarded-Sync, Idempotency-Key, idempotency-key, X-Idempotency-Key, x-idempotency-key, X-Cart-Expected-Version, x-cart-expected-version, X-Cron-Secret, x-cron-secret, X-Telegram-Notify-Key, x-telegram-notify-key, Apikey, apikey, x-api-key, X-Api-Key, X-Store-Key, x-store-key, X-User-AI-Key, x-user-ai-key, X-Device-Id, x-device-id, X-Telegram-Init-Data, x-telegram-init-data, Cache-Control, cache-control, Pragma, pragma',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, x-admin-key, X-Tenant-Id, x-tenant-id, x-admin-sync-key, X-Requested-With, X-Forwarded-Sync, Idempotency-Key, idempotency-key, X-Idempotency-Key, x-idempotency-key, X-Cart-Expected-Version, x-cart-expected-version, X-Cron-Secret, x-cron-secret, X-Telegram-Notify-Key, x-telegram-notify-key, Apikey, apikey, x-api-key, X-Api-Key, X-Store-Key, x-store-key, X-Seller-Id, x-seller-id, X-User-AI-Key, x-user-ai-key, X-Device-Id, x-device-id, X-Telegram-Init-Data, x-telegram-init-data, MCP-Protocol-Version, mcp-protocol-version, Cache-Control, cache-control, Pragma, pragma',
           'Access-Control-Max-Age': '86400',
         },
       });

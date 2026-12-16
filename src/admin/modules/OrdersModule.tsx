@@ -1851,7 +1851,10 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white outline-none focus:border-violet-500"
               />
               <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-mono break-words whitespace-normal leading-snug">
-                Webhook: https://universal-mall-shop.pages.dev/api/webhooks/shipping/{'{ghtk|ghn|vtp}'}
+                Webhook: https://universal-mall-shop.pages.dev/api/webhooks/shipping/{'{ghtk|ghn|vtp}'}?secret=&lt;SHIPPING_WEBHOOK_SECRET&gt;
+              </p>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                {t('admCommExt.ordWebhookSecretUrlHint')}
               </p>
             </div>
           </div>

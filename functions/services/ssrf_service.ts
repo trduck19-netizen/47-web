@@ -276,7 +276,11 @@ export function isSafeExternalUrl(urlStr: string): boolean {
 /**
  * Phân giải DNS qua Cloudflare DoH để chống tấn công DNS Rebinding (Chống SSRF cấp 2)
  */
-export async function resolveAndValidateHostDns(hostname: string, depth = 0): Promise<{ ok: boolean; error?: string }> {
+export async function resolveAndValidateHostDns(
+  hostname: string,
+  depth = 0,
+  fetchImpl: typeof fetch = fetch
+): Promise<{ ok: boolean; error?: string }> {
   if (depth > 3) {
     return { ok: false, error: `Chuỗi chuyển hướng DNS CNAME vượt quá giới hạn (Loop detected: ${hostname})` };
   }
@@ -302,8 +306,8 @@ export async function resolveAndValidateHostDns(hostname: string, depth = 0): Pr
     const dohAAAA = `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(hostname)}&type=AAAA`;
 
     const [resA, resAAAA] = await Promise.all([
-      fetch(dohA, { headers: { Accept: 'application/dns-json' }, signal: AbortSignal.timeout(3500) }).catch(() => null),
-      fetch(dohAAAA, { headers: { Accept: 'application/dns-json' }, signal: AbortSignal.timeout(3500) }).catch(() => null),
+      fetchImpl(dohA, { headers: { Accept: 'application/dns-json' }, signal: AbortSignal.timeout(3500) }).catch(() => null),
+      fetchImpl(dohAAAA, { headers: { Accept: 'application/dns-json' }, signal: AbortSignal.timeout(3500) }).catch(() => null),
     ]);
 
     const dataA: any = resA?.ok ? await resA.json().catch(() => null) : null;
@@ -355,7 +359,7 @@ export async function resolveAndValidateHostDns(hostname: string, depth = 0): Pr
 
     if (!hasValidIp && cnamesToFollow.length > 0) {
       for (const target of cnamesToFollow) {
-        const cnameCheck = await resolveAndValidateHostDns(target, depth + 1);
+        const cnameCheck = await resolveAndValidateHostDns(target, depth + 1, fetchImpl);
         if (!cnameCheck.ok) return cnameCheck;
       }
       return { ok: true };
@@ -431,4 +435,121 @@ export function validateImageMagicBytes(bytes: Uint8Array): { mime: string; ext:
   }
 
   return null;
+}
+
+/**
+ * Tải tài nguyên ngoài an toàn (SSRF Layer 1 + Layer 2 DoH DNS + redirect: 'manual' + giới hạn byte streaming).
+ */
+export async function safeFetchExternalBytes(
+  rawUrl: string,
+  opts?: {
+    headers?: Record<string, string>;
+    maxBytes?: number;
+    timeoutMs?: number;
+    maxRedirects?: number;
+    fetchImpl?: typeof fetch;
+    dnsFetchImpl?: typeof fetch;
+    skipDnsCheck?: boolean;
+    allowedHostMatcher?: (hostname: string) => boolean;
+  }
+): Promise<
+  | { ok: true; response: Response; bytes: Uint8Array; finalUrl: string }
+  | { ok: false; code: string; error: string; status?: number }
+> {
+  const maxBytes = Math.max(1024, opts?.maxBytes ?? 2 * 1024 * 1024);
+  const timeoutMs = Math.max(1000, opts?.timeoutMs ?? 10_000);
+  const maxRedirects = Math.max(0, opts?.maxRedirects ?? 0);
+  const fetchImpl = opts?.fetchImpl ?? fetch;
+  const dnsFetchImpl = opts?.dnsFetchImpl ?? fetchImpl;
+
+  let currentUrl = String(rawUrl || '').trim();
+  let redirects = 0;
+
+  while (redirects <= maxRedirects) {
+    if (!currentUrl || !isSafeExternalUrl(currentUrl)) {
+      return { ok: false, code: 'SSRF_URL_BLOCKED', error: 'URL trỏ vào địa chỉ nội bộ hoặc giao thức không hợp lệ.' };
+    }
+    const parsed = new URL(currentUrl);
+    const cleanHost = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (opts?.allowedHostMatcher && !opts.allowedHostMatcher(cleanHost)) {
+      return { ok: false, code: 'SSRF_HOST_NOT_ALLOWED', error: 'Tên miền không thuộc danh sách được phép.' };
+    }
+    if (!opts?.skipDnsCheck) {
+      const dnsRes = await resolveAndValidateHostDns(cleanHost, 0, dnsFetchImpl);
+      if (!dnsRes.ok) {
+        return { ok: false, code: 'SSRF_DNS_BLOCKED', error: dnsRes.error || 'Tên miền phân giải về IP nội bộ bị chặn.' };
+      }
+    }
+
+    const res = await fetchImpl(currentUrl, {
+      headers: opts?.headers,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      if (redirects >= maxRedirects) {
+        return {
+          ok: false,
+          code: 'SSRF_REDIRECT_BLOCKED',
+          error: `Chặn chuyển hướng HTTP ${res.status} để phòng chống SSRF.`,
+          status: res.status,
+        };
+      }
+      const loc = res.headers.get('location');
+      if (!loc) {
+        return { ok: false, code: 'SSRF_REDIRECT_INVALID', error: 'Chuyển hướng thiếu header Location.', status: res.status };
+      }
+      currentUrl = new URL(loc, currentUrl).toString();
+      redirects += 1;
+      continue;
+    }
+
+    if (!res.ok) {
+      return { ok: false, code: 'UPSTREAM_HTTP_ERROR', error: `Upstream HTTP ${res.status}`, status: res.status };
+    }
+
+    const declaredLen = Number(res.headers.get('content-length') || 0);
+    if (Number.isFinite(declaredLen) && declaredLen > maxBytes) {
+      return { ok: false, code: 'RESPONSE_TOO_LARGE', error: `Tệp vượt giới hạn ${maxBytes} bytes.` };
+    }
+
+    if (!res.body) {
+      const ab = await res.arrayBuffer();
+      if (ab.byteLength > maxBytes) {
+        return { ok: false, code: 'RESPONSE_TOO_LARGE', error: `Tệp vượt giới hạn ${maxBytes} bytes.` };
+      }
+      return { ok: true, response: res, bytes: new Uint8Array(ab), finalUrl: currentUrl };
+    }
+
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value && value.byteLength > 0) {
+          total += value.byteLength;
+          if (total > maxBytes) {
+            await reader.cancel().catch(() => {});
+            return { ok: false, code: 'RESPONSE_TOO_LARGE', error: `Tệp vượt giới hạn ${maxBytes} bytes.` };
+          }
+          chunks.push(value);
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    const out = new Uint8Array(total);
+    let offset = 0;
+    for (const c of chunks) {
+      out.set(c, offset);
+      offset += c.byteLength;
+    }
+    return { ok: true, response: res, bytes: out, finalUrl: currentUrl };
+  }
+
+  return { ok: false, code: 'SSRF_REDIRECT_LIMIT', error: 'Vượt quá số lần chuyển hướng cho phép.' };
 }

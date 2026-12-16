@@ -1163,6 +1163,7 @@
     "ordWarehouseAddrPlaceholder": "Số nhà, tên đường, phường...",
     "ordWebhookSecretLabel": "Webhook Secret (bảo vệ endpoint tự động cập nhật trạng thái đơn)",
     "ordWebhookSecretPlaceholder": "Nhập chuỗi bí mật (để trống nếu giữ nguyên)",
+    "ordWebhookSecretUrlHint": "Gắn ?secret=<SECRET> vào URL khi khai báo GHN/GHTK; Viettel Post gửi bí mật qua header Token hoặc ?secret=.",
     "ordSaveCarrierBtn": "Lưu Cấu Hình Vận Chuyển",
     "invDefaultCatLabel": "Gói nạp",
     "invDefaultBadge": "HOT BÁN CHẠY",

@@ -1163,6 +1163,7 @@
     "ordWarehouseAddrPlaceholder": "ເລກເຮືອນ, ຖະໜົນ, ບ້ານ...",
     "ordWebhookSecretLabel": "Webhook Secret (ປ້ອງກັນປາຍທາງອັບເດດສະຖານະອັດຕະໂນມັດ)",
     "ordWebhookSecretPlaceholder": "ປ້ອນລະຫັດລັບ (ປະຫວ່າງໄວ້ເພື່ອຮັກສາຄ່າເດີມ)",
+    "ordWebhookSecretUrlHint": "ຕໍ່ທ້າຍ ?secret=<SECRET> ໃສ່ URL ເມື່ອຕັ້ງຄ່າ GHN/GHTK; Viettel Post ຢືນຢັນຜ່ານ header Token ຫຼື ?secret=.",
     "ordSaveCarrierBtn": "ບັນທຶກການຕັ້ງຄ່າຂົນສົ່ງ",
     "invDefaultCatLabel": "ແພັກເຕີມເງິນ",
     "invDefaultBadge": "ຂາຍດີສຸດ",
