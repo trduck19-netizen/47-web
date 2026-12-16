@@ -2263,6 +2263,13 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                         Boolean(grp.crypto_allowed || grp.available_gateways?.crypto) && !activeParentOrder?.platform_voucher_code;
                                       const canUseAlipay =
                                         Boolean(grp.alipay_allowed || grp.available_gateways?.alipay) && !activeParentOrder?.platform_voucher_code;
+                                      const canUseUniversalQr =
+                                        Boolean(
+                                          grp.universal_qr_allowed ||
+                                            grp.available_gateways?.universal_qr ||
+                                            (Array.isArray(grp.universal_qr_gateways) && grp.universal_qr_gateways.length > 0) ||
+                                            gwMeta?.universal_qr
+                                        ) && !activeParentOrder?.platform_voucher_code;
                                       const hasSepayQr = Boolean(grp.qr_allowed && grp.qr_payload);
                                       const groupAmountVnd = Math.round(Number(grp.total_amount || 0));
                                       const isBelowMomoMin = groupAmountVnd < 1000;
@@ -2301,7 +2308,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                           : gwMeta?.crypto_accepted_currencies || ['USDTTRC20', 'USDTBEP20', 'USDTSOL', 'USDC', 'BTC'];
                                       const selectedCoin = selectedCryptoCoinBySeller[payeeSellerId] || coinList[0] || 'USDTTRC20';
 
-                                      if (!hasSepayQr && !canUseMomo && !canUseCrypto && !canUseAlipay) {
+                                      if (!hasSepayQr && !canUseMomo && !canUseCrypto && !canUseAlipay && !canUseUniversalQr) {
                                         if (isSubmitting || grp.momo_allowed === undefined) {
                                           return null;
                                         }

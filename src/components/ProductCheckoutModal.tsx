@@ -971,11 +971,13 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   }, [isSellerProduct, explicitMomoAvail, sellerSlugForLookup, effectiveTargetId]);
 
   useEffect(() => {
-    const pickDirectFallback = (): 'vietqr' | 'momo' | 'crypto' | 'alipay' | null => {
+    const hasUniversalQr = storeUniversalQrGateways.length > 0;
+    const pickDirectFallback = (): 'vietqr' | 'momo' | 'crypto' | 'alipay' | 'universal_qr' | null => {
       if (isQrAvailable) return 'vietqr';
       if (sellerMomoEligible && !isMomoBelowMin) return 'momo';
       if (sellerCryptoEligible && !isCryptoBelowMin) return 'crypto';
       if (sellerAlipayEligible && !isAlipayBelowMin) return 'alipay';
+      if (hasUniversalQr) return 'universal_qr';
       return null;
     };
     if (!platformWalletEnabled) {
@@ -1003,6 +1005,10 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
         setDirectGatewayErrorMsg('');
         const fb = pickDirectFallback();
         if (fb && fb !== 'alipay') setPaymentMethod(fb);
+      } else if (!hasUniversalQr && paymentMethod === 'universal_qr') {
+        setUniversalQrSession(null);
+        const fb = pickDirectFallback();
+        if (fb && fb !== 'universal_qr') setPaymentMethod(fb);
       } else if (paymentMethod === 'vietqr' && qrStatus === 'error') {
         setQrStatus('idle');
       }
@@ -1037,6 +1043,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     isCryptoBelowMin,
     sellerAlipayEligible,
     isAlipayBelowMin,
+    storeUniversalQrGateways.length,
     paymentMethod,
   ]);
 
@@ -3243,7 +3250,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
 
               {/* Hide the payment selector and all payment details when checkout is blocked. */}
               {!isRiskBlocked && !isRiskChecking && (<>
-              {isSellerProduct && !sellerQrEligible && !sellerMomoEligible && !sellerCryptoEligible && !sellerAlipayEligible && (
+              {isSellerProduct && !sellerQrEligible && !sellerMomoEligible && !sellerCryptoEligible && !sellerAlipayEligible && storeUniversalQrGateways.length === 0 && (
                 <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-[11px] text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2 min-w-0">
                     <AlertCircle className="w-4 h-4 shrink-0" />
@@ -3270,13 +3277,14 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                 </div>
               )}
 
-              {(isQrAvailable || sellerMomoEligible || sellerCryptoEligible || sellerAlipayEligible) && (() => {
+              {(isQrAvailable || sellerMomoEligible || sellerCryptoEligible || sellerAlipayEligible || storeUniversalQrGateways.length > 0) && (() => {
                 const methodCount =
                   (platformWalletEnabled ? 1 : 0) +
                   (isQrAvailable ? 1 : 0) +
                   (sellerMomoEligible ? 1 : 0) +
                   (sellerCryptoEligible ? 1 : 0) +
-                  (sellerAlipayEligible ? 1 : 0);
+                  (sellerAlipayEligible ? 1 : 0) +
+                  (storeUniversalQrGateways.length > 0 ? 1 : 0);
                 const gridColsClass =
                   methodCount >= 4
                     ? 'grid-cols-2 sm:grid-cols-3'
@@ -3437,7 +3445,8 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
               !isQrAvailable &&
               (!sellerMomoEligible || isMomoBelowMin) &&
               (!sellerCryptoEligible || isCryptoBelowMin) &&
-              (!sellerAlipayEligible || isAlipayBelowMin) ? (
+              (!sellerAlipayEligible || isAlipayBelowMin) &&
+              storeUniversalQrGateways.length === 0 ? (
                 <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 space-y-2.5 text-xs">
                   <div className="font-bold text-amber-900 dark:text-amber-300 flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0" />
