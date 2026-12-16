@@ -53,6 +53,12 @@ import { useLanguage } from '../../context/LanguageContext';
 import { PHYSICAL_DEFAULT_IMAGE_URL, sanitizeImageUrl } from '../../utils/safeImageUrl';
 import QRCode from 'qrcode';
 import { UniversalQrPaymentBox, type UniversalQrSessionData } from '../checkout/UniversalQrPaymentBox';
+import { CountryFlagSvg } from '../common/CountryFlagSvg';
+import {
+  pickPreferredCheckoutMethod,
+  resolveActiveBuyerPaymentCountry,
+  tWithFallback,
+} from '../../utils/paymentCountryClient';
 import { ShopRiskBanner, ShopRiskRetry } from '../ShopRiskBanner';
 import { prefetchShopRisk, useShopRiskCheck } from '../../hooks/useShopRiskCheck';
 import { getActiveSponsoredAttributions } from '../../services/sponsoredService';
@@ -308,6 +314,8 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   const [checkoutChannel, setCheckoutChannel] = useState<'CORE' | 'QR' | 'CRYPTO' | 'ALIPAY'>(() =>
     platformWalletEnabled ? 'CORE' : 'QR'
   );
+  const userManuallyPickedChannelRef = useRef<boolean>(false);
+  const [autoPreselectedCartCountry, setAutoPreselectedCartCountry] = useState<string | null>(null);
   const [selectedShopVouchers, setSelectedShopVouchers] = useState<Record<string, string>>({});
   const [selectedPlatformCode, setSelectedPlatformCode] = useState<string>('');
   const [platformVouchersList, setPlatformVouchersList] = useState<VoucherItem[]>([]);
@@ -326,6 +334,72 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       if (selectedPlatformCode) setSelectedPlatformCode('');
     }
   }, [platformWalletEnabled, checkoutChannel, paymentMode, selectedPlatformCode]);
+
+  useEffect(() => {
+    if (isOpen) {
+      userManuallyPickedChannelRef.current = false;
+      setAutoPreselectedCartCountry(null);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || groupedStores.length === 0 || userManuallyPickedChannelRef.current) return;
+    const activeCountry = resolveActiveBuyerPaymentCountry();
+    if (!activeCountry) return;
+
+    const hasSepay = groupedStores.some((s) => Boolean(storeGatewayMeta[s.sellerId]?.sepay));
+    const hasMomo = groupedStores.some((s) => Boolean(storeGatewayMeta[s.sellerId]?.momo));
+    const hasAlipay = groupedStores.some((s) => Boolean(storeGatewayMeta[s.sellerId]?.alipay));
+    const hasCrypto = groupedStores.some((s) => Boolean(storeGatewayMeta[s.sellerId]?.crypto));
+    const allUqrGateways = groupedStores.flatMap(
+      (s) => storeGatewayMeta[s.sellerId]?.universal_qr_gateways || []
+    );
+
+    const preferred = pickPreferredCheckoutMethod(activeCountry, {
+      sepay: hasSepay,
+      vietqr: hasSepay,
+      momo: hasMomo,
+      alipay: hasAlipay,
+      crypto: hasCrypto,
+      universalQrGateways: allUqrGateways,
+    });
+    if (!preferred) return;
+
+    const nextChannel: 'QR' | 'CRYPTO' | 'ALIPAY' =
+      preferred.method === 'alipay'
+        ? 'ALIPAY'
+        : preferred.method === 'crypto'
+          ? 'CRYPTO'
+          : 'QR';
+    setCheckoutChannel(nextChannel);
+    setAutoPreselectedCartCountry(activeCountry);
+
+    const nextUqrBySeller: Record<string, string> = {};
+    for (const store of groupedStores) {
+      const storeUqr = storeGatewayMeta[store.sellerId]?.universal_qr_gateways;
+      if (Array.isArray(storeUqr) && storeUqr.length > 0) {
+        const storePref = pickPreferredCheckoutMethod(activeCountry, {
+          universalQrGateways: storeUqr,
+        });
+        if (storePref?.universalQrGatewayId) {
+          nextUqrBySeller[store.sellerId] = storePref.universalQrGatewayId;
+        }
+      }
+    }
+    if (Object.keys(nextUqrBySeller).length > 0) {
+      setSelectedUniversalQrBySeller((prev) => {
+        let changed = false;
+        const merged = { ...prev };
+        for (const [sid, gwId] of Object.entries(nextUqrBySeller)) {
+          if (!merged[sid]) {
+            merged[sid] = gwId;
+            changed = true;
+          }
+        }
+        return changed ? merged : prev;
+      });
+    }
+  }, [isOpen, groupedStores, storeGatewayMeta]);
 
   // Sync atomic cart snapshot from service & events (items, version, digest, ownerId never diverge)
   const syncCartState = useCallback(() => {
@@ -3707,12 +3781,33 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
               return (
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2 text-[11px]">
-                  <div className="font-bold text-slate-700 dark:text-slate-200">{t('cart.checkoutChannelLabel')}</div>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="font-bold text-slate-700 dark:text-slate-200">{t('cart.checkoutChannelLabel')}</div>
+                    {autoPreselectedCartCountry && (
+                      <span
+                        data-testid="cart-auto-preselected-hint"
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-orange-50 dark:bg-orange-500/15 text-[#c53719] dark:text-orange-300 border border-orange-200/80 dark:border-orange-500/30 text-[10px] font-semibold"
+                      >
+                        <CountryFlagSvg code={autoPreselectedCartCountry} size="xs" decorative />
+                        <span>
+                          {tWithFallback(
+                            t,
+                            'paymentCountry.autoPreselectedHint',
+                            'Auto-selected for your payment country'
+                          )}
+                        </span>
+                      </span>
+                    )}
+                  </div>
                   <div className="grid grid-cols-2 gap-1.5">
                     {platformWalletEnabled && (
                       <button
                         type="button"
-                        onClick={() => setCheckoutChannel('CORE')}
+                        onClick={() => {
+                          userManuallyPickedChannelRef.current = true;
+                          setAutoPreselectedCartCountry(null);
+                          setCheckoutChannel('CORE');
+                        }}
                         className={`py-1.5 px-2.5 rounded-lg border text-left font-bold transition cursor-pointer ${
                           checkoutChannel === 'CORE'
                             ? 'bg-orange-500/10 border-[#ee4d2d] text-[#ee4d2d]'
@@ -3727,7 +3822,11 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                     )}
                     <button
                       type="button"
-                      onClick={() => setCheckoutChannel('QR')}
+                      onClick={() => {
+                        userManuallyPickedChannelRef.current = true;
+                        setAutoPreselectedCartCountry(null);
+                        setCheckoutChannel('QR');
+                      }}
                       className={`py-1.5 px-2.5 rounded-lg border text-left font-bold transition cursor-pointer ${
                         checkoutChannel === 'QR'
                           ? 'bg-emerald-500/10 border-emerald-500 text-emerald-600 dark:text-emerald-400'
@@ -3742,7 +3841,11 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                     {anyStoreCrypto && (
                       <button
                         type="button"
-                        onClick={() => setCheckoutChannel('CRYPTO')}
+                        onClick={() => {
+                          userManuallyPickedChannelRef.current = true;
+                          setAutoPreselectedCartCountry(null);
+                          setCheckoutChannel('CRYPTO');
+                        }}
                         className={`py-1.5 px-2.5 rounded-lg border text-left font-bold transition cursor-pointer ${
                           checkoutChannel === 'CRYPTO'
                             ? 'bg-amber-500/10 border-amber-500 text-amber-700 dark:text-amber-300'
@@ -3761,7 +3864,11 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                     {anyStoreAlipay && (
                       <button
                         type="button"
-                        onClick={() => setCheckoutChannel('ALIPAY')}
+                        onClick={() => {
+                          userManuallyPickedChannelRef.current = true;
+                          setAutoPreselectedCartCountry(null);
+                          setCheckoutChannel('ALIPAY');
+                        }}
                         className={`py-1.5 px-2.5 rounded-lg border text-left font-bold transition cursor-pointer ${
                           checkoutChannel === 'ALIPAY'
                             ? 'bg-sky-500/10 border-sky-500 text-sky-700 dark:text-sky-300'

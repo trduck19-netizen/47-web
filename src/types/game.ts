@@ -280,6 +280,14 @@ export interface StoreProduct {
   resell_discount_pct?: number;
   resell_commission_pct?: number;
   resell_map_price?: number;
+
+  // --- DIGITAL CATEGORIES SSOT & PAYMENT COUNTRY METADATA (v1.2 Final) ---
+  canonical_category?: string;
+  payment_display_country?: string | null;
+  payment_countries?: string[];
+  payment_country_mode?: 'AUTO' | 'MANUAL' | 'GLOBAL' | null;
+  payment_country_verified?: boolean;
+  payment_active_gateways?: string[];
 }
 
 // Store Category Model (Danh Mục Gói Code / Cửa Hàng)

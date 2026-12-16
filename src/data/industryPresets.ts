@@ -1,4 +1,81 @@
 import type { IndustryPreset, ProductCategoriesConfig, ProductCategoryItem } from '../types/game';
+import { DIGITAL_CATEGORIES_LIST, type DigitalCategorySlug } from '../config/digitalCategories';
+
+const DIGITAL_PRESET_UI_META: Record<
+  DigitalCategorySlug,
+  { labelVi: string; icon: string; descVi: string }
+> = {
+  'software-keys': {
+    labelVi: 'Phần Mềm & Key Bản Quyền',
+    icon: '🔑',
+    descVi: 'Key Windows, Office 365, Adobe, VPN & phần mềm kích hoạt bản quyền',
+  },
+  'ai-tools': {
+    labelVi: 'Tài Khoản AI & Công Cụ Pro',
+    icon: '✨',
+    descVi: 'ChatGPT Plus, Claude, Gemini, Cursor & gói SaaS Pro',
+  },
+  'agent-resources': {
+    labelVi: 'API, Proxy & Tài Nguyên Agent',
+    icon: '🤖',
+    descVi: 'API credits, proxy, token thuê giờ, MCP & tài nguyên cho AI Agent',
+  },
+  'code-templates': {
+    labelVi: 'Mã Nguồn, Bot & Script',
+    icon: '💻',
+    descVi: 'Source code, bot tự động hóa, script, plugin & theme web',
+  },
+  'work-templates': {
+    labelVi: 'Mẫu Notion, Excel & Công Việc',
+    icon: '📊',
+    descVi: 'Template Notion, Excel/Sheets, slide, CV & bộ prompt làm việc',
+  },
+  'design-media': {
+    labelVi: 'Thiết Kế, Đồ Họa & Media',
+    icon: '🎨',
+    descVi: 'UI/Figma kits, PSD, font chữ, preset màu, audio & video media',
+  },
+  'ebooks-courses': {
+    labelVi: 'Khóa Học, Ebook & Tài Liệu',
+    icon: '📚',
+    descVi: 'Khóa học trực tuyến, ebook PDF, cẩm nang & tài liệu hướng dẫn',
+  },
+  'vouchers-cards': {
+    labelVi: 'Voucher, Thẻ Nạp & Giftcode',
+    icon: '🎟️',
+    descVi: 'E-voucher, thẻ nạp game, Steam/Apple gift card & mã ưu đãi',
+  },
+  'tickets-vip': {
+    labelVi: 'Vé Sự Kiện, VIP & Giải Trí',
+    icon: '👑',
+    descVi: 'Vé sự kiện số, gói giải trí streaming VIP & nhạc bản quyền',
+  },
+  'other-digital': {
+    labelVi: 'Sản Phẩm Số Khác',
+    icon: '🧩',
+    descVi: 'Dịch vụ số, tiện ích trực tuyến & sản phẩm kỹ thuật số khác',
+  },
+};
+
+const CANONICAL_DIGITAL_PRESET_CATEGORIES: ProductCategoryItem[] = [
+  {
+    id: 'all',
+    label: 'Tất Cả Sản Phẩm',
+    icon: '🛍️',
+    description: 'Toàn bộ sản phẩm số trên sàn Universal Mall',
+    isSystem: true,
+  },
+  ...DIGITAL_CATEGORIES_LIST.map((cat) => {
+    const meta = DIGITAL_PRESET_UI_META[cat.slug];
+    return {
+      id: cat.slug,
+      label: meta?.labelVi || cat.defaultLabelEn,
+      icon: meta?.icon || '📦',
+      description: meta?.descVi || cat.defaultLabelEn,
+      matchKeywords: [...cat.matchKeywords],
+    };
+  }),
+];
 
 export const INDUSTRY_PRESETS: Record<string, IndustryPreset> = {
   universal: {
@@ -20,15 +97,7 @@ export const INDUSTRY_PRESETS: Record<string, IndustryPreset> = {
       'Steam / Garena Gift Card',
       'VPN / Cloud AI',
     ],
-    categories: [
-      { id: 'all', label: 'Tất Cả Sản Phẩm', icon: '🛍️', description: 'Toàn bộ sản phẩm số trên sàn Universal Mall', isSystem: true },
-      { id: 'software_ai', label: 'Phần Mềm & AI', icon: '🤖', description: 'ChatGPT Plus, Claude, Canva Pro, công cụ AI & SaaS', matchKeywords: ['ai', 'chatgpt', 'claude', 'canva', 'saas', 'phần mềm', 'software', 'copilot', 'midjourney', 'adobe', 'software_ai'] },
-      { id: 'agent_consumables', label: 'Tài Nguyên AI Agent', icon: '⚡', description: 'API credits, token thuê giờ, proxy & tài nguyên tiêu hao cho AI Agent', matchKeywords: ['agent', 'mcp', 'x402', 'api credit', 'proxy', 'compute', 'sandbox', 'agent_consumables'] },
-      { id: 'accounts_keys', label: 'Tài Khoản & Key', icon: '🔑', description: 'Key Windows, Office 365, VPN, tài khoản nâng cấp chính chủ', matchKeywords: ['key', 'license', 'windows', 'office', 'vpn', 'tài khoản', 'account', 'premium', 'bản quyền', 'icloud', 'accounts_keys'] },
-      { id: 'evouchers', label: 'Thẻ Quà & Voucher', icon: '🎟️', description: 'E-voucher, thẻ quà tặng Steam, Apple, Grab & mã ưu đãi', matchKeywords: ['voucher', 'e-voucher', 'gift card', 'giftcard', 'thẻ quà', 'vé', 'ticket', 'steam', 'apple', 'evouchers', 'voucher_ticket'] },
-      { id: 'services', label: 'Khóa Học & Dịch Vụ', icon: '🎓', description: 'Khóa học online, tài khoản VIP, thiết kế, marketing', matchKeywords: ['khóa học', 'canva', 'office', 'chatgpt', 'vpn', 'dịch vụ', 'vip', 'tài khoản', 'digital_service'] },
-      { id: 'gaming', label: 'Gaming & Thẻ Nạp', icon: '🎮', description: 'Thẻ game, tài khoản VIP, giftcode & tiện ích', matchKeywords: ['game', 'gói nạp', 'thẻ', 'giftcode', 'liên quân', 'muse', 'test', 'roblox', 'garena', 'gaming', 'entertainment'] },
-    ],
+    categories: CANONICAL_DIGITAL_PRESET_CATEGORIES,
   },
 
   gaming: {

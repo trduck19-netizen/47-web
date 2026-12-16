@@ -42,6 +42,12 @@ import { addressService, type UserAddress } from '../services/addressService';
 import confetti from 'canvas-confetti';
 import QRCode from 'qrcode';
 import { UniversalQrPaymentBox, type UniversalQrSessionData } from './checkout/UniversalQrPaymentBox';
+import { CountryFlagSvg } from './common/CountryFlagSvg';
+import {
+  pickPreferredCheckoutMethod,
+  resolveActiveBuyerPaymentCountry,
+  tWithFallback,
+} from '../utils/paymentCountryClient';
 import { CyberLoader } from './CyberLoader';
 import type { StoreProduct, OrderRecord, UserProfile } from '../types/game';
 import { dataService } from '../services/dataService';
@@ -151,6 +157,8 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'vietqr' | 'momo' | 'crypto' | 'alipay' | 'universal_qr'>(() =>
     platformWalletEnabled ? 'wallet' : 'vietqr'
   );
+  const userManuallyPickedMethodRef = React.useRef<boolean>(false);
+  const [autoPreselectedCountry, setAutoPreselectedCountry] = useState<string | null>(null);
   const [storeUniversalQrGateways, setStoreUniversalQrGateways] = useState<any[]>([]);
   const [selectedUniversalQrGatewayId, setSelectedUniversalQrGatewayId] = useState<string>('');
   const [universalQrSession, setUniversalQrSession] = useState<UniversalQrSessionData | null>(null);
@@ -971,8 +979,57 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   }, [isSellerProduct, explicitMomoAvail, sellerSlugForLookup, effectiveTargetId]);
 
   useEffect(() => {
+    userManuallyPickedMethodRef.current = false;
+    setAutoPreselectedCountry(null);
+  }, [product?.id]);
+
+  useEffect(() => {
+    if (userManuallyPickedMethodRef.current) return;
+    const activeCountry = resolveActiveBuyerPaymentCountry();
+    if (!activeCountry) return;
+    const preferred = pickPreferredCheckoutMethod(activeCountry, {
+      sepay: isQrAvailable,
+      vietqr: isQrAvailable,
+      momo: sellerMomoEligible && !isMomoBelowMin,
+      alipay: sellerAlipayEligible && !isAlipayBelowMin,
+      crypto: sellerCryptoEligible && !isCryptoBelowMin,
+      universalQrGateways: storeUniversalQrGateways,
+    });
+    if (!preferred) return;
+    setPaymentMethod(preferred.method);
+    if (preferred.method === 'universal_qr' && preferred.universalQrGatewayId) {
+      setSelectedUniversalQrGatewayId(preferred.universalQrGatewayId);
+    }
+    setAutoPreselectedCountry(activeCountry);
+  }, [
+    product?.id,
+    isQrAvailable,
+    sellerMomoEligible,
+    isMomoBelowMin,
+    sellerCryptoEligible,
+    isCryptoBelowMin,
+    sellerAlipayEligible,
+    isAlipayBelowMin,
+    storeUniversalQrGateways,
+  ]);
+
+  useEffect(() => {
     const hasUniversalQr = storeUniversalQrGateways.length > 0;
     const pickDirectFallback = (): 'vietqr' | 'momo' | 'crypto' | 'alipay' | 'universal_qr' | null => {
+      const preferred = pickPreferredCheckoutMethod(resolveActiveBuyerPaymentCountry(), {
+        sepay: isQrAvailable,
+        vietqr: isQrAvailable,
+        momo: sellerMomoEligible && !isMomoBelowMin,
+        alipay: sellerAlipayEligible && !isAlipayBelowMin,
+        crypto: sellerCryptoEligible && !isCryptoBelowMin,
+        universalQrGateways: storeUniversalQrGateways,
+      });
+      if (preferred) {
+        if (preferred.method === 'universal_qr' && preferred.universalQrGatewayId) {
+          setSelectedUniversalQrGatewayId(preferred.universalQrGatewayId);
+        }
+        return preferred.method;
+      }
       if (isQrAvailable) return 'vietqr';
       if (sellerMomoEligible && !isMomoBelowMin) return 'momo';
       if (sellerCryptoEligible && !isCryptoBelowMin) return 'crypto';
@@ -3298,12 +3355,31 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                   <legend className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">
                     {t('shopeePhysical.paymentMethodLegend')}
                   </legend>
+                  {autoPreselectedCountry && (
+                    <div
+                      data-testid="checkout-auto-preselected-hint"
+                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-orange-50 dark:bg-orange-500/15 text-[#c53719] dark:text-orange-300 border border-orange-200/80 dark:border-orange-500/30 text-[10.5px] font-semibold"
+                    >
+                      <CountryFlagSvg code={autoPreselectedCountry} size="xs" decorative />
+                      <span>
+                        {tWithFallback(
+                          t,
+                          'paymentCountry.autoPreselectedHint',
+                          'Auto-selected for your payment country'
+                        )}
+                      </span>
+                    </div>
+                  )}
                   <div className={`grid ${gridColsClass} gap-2 p-1 bg-muted/50 border border-border/80 rounded-2xl`}>
                     {platformWalletEnabled && (
                       <button
                         type="button"
                         aria-pressed={paymentMethod === 'wallet'}
-                        onClick={() => setPaymentMethod('wallet')}
+                        onClick={() => {
+                          userManuallyPickedMethodRef.current = true;
+                          setAutoPreselectedCountry(null);
+                          setPaymentMethod('wallet');
+                        }}
                         className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 font-bold text-xs transition-all cursor-pointer ${
                           paymentMethod === 'wallet'
                             ? 'bg-card text-foreground shadow-sm border border-[#ee4d2d]/60 font-black'
@@ -3318,7 +3394,11 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                       <button
                         type="button"
                         aria-pressed={paymentMethod === 'vietqr'}
-                        onClick={() => setPaymentMethod('vietqr')}
+                        onClick={() => {
+                          userManuallyPickedMethodRef.current = true;
+                          setAutoPreselectedCountry(null);
+                          setPaymentMethod('vietqr');
+                        }}
                         className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 font-bold text-xs transition-all cursor-pointer ${
                           paymentMethod === 'vietqr'
                             ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm font-black'
@@ -3334,7 +3414,11 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                         type="button"
                         disabled={isMomoBelowMin}
                         aria-pressed={paymentMethod === 'momo'}
-                        onClick={() => setPaymentMethod('momo')}
+                        onClick={() => {
+                          userManuallyPickedMethodRef.current = true;
+                          setAutoPreselectedCountry(null);
+                          setPaymentMethod('momo');
+                        }}
                         title={isMomoBelowMin ? t('sellerMomo.momoMinAmountHint') : t('sellerMomo.payWithShopMomoBtn')}
                         className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 font-bold text-xs transition-all ${
                           isMomoBelowMin
@@ -3354,6 +3438,8 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                         disabled={isCryptoBelowMin}
                         aria-pressed={paymentMethod === 'crypto'}
                         onClick={() => {
+                          userManuallyPickedMethodRef.current = true;
+                          setAutoPreselectedCountry(null);
                           setDirectGatewaySession(null);
                           setDirectGatewayErrorMsg('');
                           setPaymentMethod('crypto');
@@ -3381,6 +3467,8 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                         disabled={isAlipayBelowMin}
                         aria-pressed={paymentMethod === 'alipay'}
                         onClick={() => {
+                          userManuallyPickedMethodRef.current = true;
+                          setAutoPreselectedCountry(null);
                           setDirectGatewaySession(null);
                           setDirectGatewayErrorMsg('');
                           setPaymentMethod('alipay');
@@ -3407,6 +3495,8 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                         type="button"
                         aria-pressed={paymentMethod === 'universal_qr'}
                         onClick={() => {
+                          userManuallyPickedMethodRef.current = true;
+                          setAutoPreselectedCountry(null);
                           setDirectGatewaySession(null);
                           setDirectGatewayErrorMsg('');
                           setPaymentMethod('universal_qr');

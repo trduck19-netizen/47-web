@@ -74,6 +74,7 @@ import {
   type ExternalLinkConfirmTarget,
 } from '../mall/ExternalLinkConfirmDialog';
 import { ShopRiskBanner } from '../ShopRiskBanner';
+import { PaymentCountryBadge } from '../common/PaymentCountryBadge';
 import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 import type { StoreProduct } from '../../types/game';
 import { extractTelegramMiniAppInitData } from '../../utils/telegramMiniApp';
@@ -1216,6 +1217,12 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                       {t('publicStore.badgeOnline')}
                     </span>
                   )}
+                  <PaymentCountryBadge
+                    displayCountry={store.payment_display_country}
+                    countries={store.payment_countries}
+                    gateways={store.payment_active_gateways}
+                    verified={Boolean(store.payment_country_verified)}
+                  />
                 </div>
 
                 <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white truncate">
@@ -1961,6 +1968,30 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                               <span className="px-2 py-0.5 rounded-md bg-muted font-semibold">
                                 {t('publicStore.warrantyBadge', { type: p.warranty_type || '24H' })}
                               </span>
+                              <PaymentCountryBadge
+                                displayCountry={
+                                  p.payment_display_country !== undefined
+                                    ? p.payment_display_country
+                                    : store?.payment_display_country
+                                }
+                                countries={
+                                  p.payment_countries !== undefined
+                                    ? p.payment_countries
+                                    : store?.payment_countries
+                                }
+                                gateways={
+                                  p.payment_active_gateways !== undefined
+                                    ? p.payment_active_gateways
+                                    : store?.payment_active_gateways
+                                }
+                                verified={Boolean(
+                                  p.payment_country_verified !== undefined
+                                    ? p.payment_country_verified
+                                    : store?.payment_country_verified
+                                )}
+                                fulfillmentMode={p.fulfillment_mode}
+                                compact
+                              />
                               {Number(p.sold_count || 0) > 0 && (
                                 <span className="ml-auto font-bold text-foreground">
                                   {t('publicStore.soldCount', { count: Number(p.sold_count) })}

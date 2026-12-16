@@ -628,7 +628,7 @@ export const HOMEPAGE_SUBSECTIONS_REGISTRY: readonly HomepageSubsectionDefinitio
   },
 
   // ==========================================================================
-  // NHÓM 3: TAB NGÀNH HÀNG TOÀN SÀN (6 BẬT SỐ MẶC ĐỊNH + 3 ẨN VẬT LÝ - Parent: categories_grid)
+  // NHÓM 3: TAB NGÀNH HÀNG TOÀN SÀN (TẤT CẢ + 10 NGÀNH HÀNG SỐ MẶC ĐỊNH + 3 ẨN VẬT LÝ - Parent: categories_grid)
   // ==========================================================================
   {
     id: 'cat_all',
@@ -645,74 +645,144 @@ export const HOMEPAGE_SUBSECTIONS_REGISTRY: readonly HomepageSubsectionDefinitio
     icon: 'Package',
   },
   {
-    id: 'cat_software_ai',
+    id: 'cat_software_keys',
     parentId: 'categories_grid',
     group: 'categories',
     groupNameVi: SUBSECTION_GROUP_NAMES.categories.vi,
     groupNameEn: SUBSECTION_GROUP_NAMES.categories.en,
-    nameVi: viLocale.homepageSectionsModule.subsections.cat_software_ai.name,
-    nameEn: enLocale.homepageSectionsModule.subsections.cat_software_ai.name,
-    descriptionVi: viLocale.homepageSectionsModule.subsections.cat_software_ai.description,
-    descriptionEn: enLocale.homepageSectionsModule.subsections.cat_software_ai.description,
+    nameVi: viLocale.homepageSectionsModule.subsections.cat_software_keys.name,
+    nameEn: enLocale.homepageSectionsModule.subsections.cat_software_keys.name,
+    descriptionVi: viLocale.homepageSectionsModule.subsections.cat_software_keys.description,
+    descriptionEn: enLocale.homepageSectionsModule.subsections.cat_software_keys.description,
     defaultEnabled: true,
     defaultOrder: 2,
-    icon: 'Cpu',
-  },
-  {
-    id: 'cat_accounts_keys',
-    parentId: 'categories_grid',
-    group: 'categories',
-    groupNameVi: SUBSECTION_GROUP_NAMES.categories.vi,
-    groupNameEn: SUBSECTION_GROUP_NAMES.categories.en,
-    nameVi: viLocale.homepageSectionsModule.subsections.cat_accounts_keys.name,
-    nameEn: enLocale.homepageSectionsModule.subsections.cat_accounts_keys.name,
-    descriptionVi: viLocale.homepageSectionsModule.subsections.cat_accounts_keys.description,
-    descriptionEn: enLocale.homepageSectionsModule.subsections.cat_accounts_keys.description,
-    defaultEnabled: true,
-    defaultOrder: 3,
     icon: 'KeyRound',
   },
   {
-    id: 'cat_evouchers',
+    id: 'cat_ai_tools',
     parentId: 'categories_grid',
     group: 'categories',
     groupNameVi: SUBSECTION_GROUP_NAMES.categories.vi,
     groupNameEn: SUBSECTION_GROUP_NAMES.categories.en,
-    nameVi: viLocale.homepageSectionsModule.subsections.cat_evouchers.name,
-    nameEn: enLocale.homepageSectionsModule.subsections.cat_evouchers.name,
-    descriptionVi: viLocale.homepageSectionsModule.subsections.cat_evouchers.description,
-    descriptionEn: enLocale.homepageSectionsModule.subsections.cat_evouchers.description,
+    nameVi: viLocale.homepageSectionsModule.subsections.cat_ai_tools.name,
+    nameEn: enLocale.homepageSectionsModule.subsections.cat_ai_tools.name,
+    descriptionVi: viLocale.homepageSectionsModule.subsections.cat_ai_tools.description,
+    descriptionEn: enLocale.homepageSectionsModule.subsections.cat_ai_tools.description,
+    defaultEnabled: true,
+    defaultOrder: 3,
+    icon: 'Sparkles',
+  },
+  {
+    id: 'cat_agent_resources',
+    parentId: 'categories_grid',
+    group: 'categories',
+    groupNameVi: SUBSECTION_GROUP_NAMES.categories.vi,
+    groupNameEn: SUBSECTION_GROUP_NAMES.categories.en,
+    nameVi: viLocale.homepageSectionsModule.subsections.cat_agent_resources.name,
+    nameEn: enLocale.homepageSectionsModule.subsections.cat_agent_resources.name,
+    descriptionVi: viLocale.homepageSectionsModule.subsections.cat_agent_resources.description,
+    descriptionEn: enLocale.homepageSectionsModule.subsections.cat_agent_resources.description,
     defaultEnabled: true,
     defaultOrder: 4,
-    icon: 'Ticket',
+    icon: 'Bot',
   },
   {
-    id: 'cat_services',
+    id: 'cat_code_templates',
     parentId: 'categories_grid',
     group: 'categories',
     groupNameVi: SUBSECTION_GROUP_NAMES.categories.vi,
     groupNameEn: SUBSECTION_GROUP_NAMES.categories.en,
-    nameVi: viLocale.homepageSectionsModule.subsections.cat_services.name,
-    nameEn: enLocale.homepageSectionsModule.subsections.cat_services.name,
-    descriptionVi: viLocale.homepageSectionsModule.subsections.cat_services.description,
-    descriptionEn: enLocale.homepageSectionsModule.subsections.cat_services.description,
+    nameVi: viLocale.homepageSectionsModule.subsections.cat_code_templates.name,
+    nameEn: enLocale.homepageSectionsModule.subsections.cat_code_templates.name,
+    descriptionVi: viLocale.homepageSectionsModule.subsections.cat_code_templates.description,
+    descriptionEn: enLocale.homepageSectionsModule.subsections.cat_code_templates.description,
     defaultEnabled: true,
     defaultOrder: 5,
-    icon: 'GraduationCap',
+    icon: 'Code2',
   },
   {
-    id: 'cat_gaming',
+    id: 'cat_work_templates',
     parentId: 'categories_grid',
     group: 'categories',
     groupNameVi: SUBSECTION_GROUP_NAMES.categories.vi,
     groupNameEn: SUBSECTION_GROUP_NAMES.categories.en,
-    nameVi: viLocale.homepageSectionsModule.subsections.cat_gaming.name,
-    nameEn: enLocale.homepageSectionsModule.subsections.cat_gaming.name,
-    descriptionVi: viLocale.homepageSectionsModule.subsections.cat_gaming.description,
-    descriptionEn: enLocale.homepageSectionsModule.subsections.cat_gaming.description,
+    nameVi: viLocale.homepageSectionsModule.subsections.cat_work_templates.name,
+    nameEn: enLocale.homepageSectionsModule.subsections.cat_work_templates.name,
+    descriptionVi: viLocale.homepageSectionsModule.subsections.cat_work_templates.description,
+    descriptionEn: enLocale.homepageSectionsModule.subsections.cat_work_templates.description,
     defaultEnabled: true,
     defaultOrder: 6,
-    icon: 'Gamepad2',
+    icon: 'FileSpreadsheet',
+  },
+  {
+    id: 'cat_design_media',
+    parentId: 'categories_grid',
+    group: 'categories',
+    groupNameVi: SUBSECTION_GROUP_NAMES.categories.vi,
+    groupNameEn: SUBSECTION_GROUP_NAMES.categories.en,
+    nameVi: viLocale.homepageSectionsModule.subsections.cat_design_media.name,
+    nameEn: enLocale.homepageSectionsModule.subsections.cat_design_media.name,
+    descriptionVi: viLocale.homepageSectionsModule.subsections.cat_design_media.description,
+    descriptionEn: enLocale.homepageSectionsModule.subsections.cat_design_media.description,
+    defaultEnabled: true,
+    defaultOrder: 7,
+    icon: 'Palette',
+  },
+  {
+    id: 'cat_ebooks_courses',
+    parentId: 'categories_grid',
+    group: 'categories',
+    groupNameVi: SUBSECTION_GROUP_NAMES.categories.vi,
+    groupNameEn: SUBSECTION_GROUP_NAMES.categories.en,
+    nameVi: viLocale.homepageSectionsModule.subsections.cat_ebooks_courses.name,
+    nameEn: enLocale.homepageSectionsModule.subsections.cat_ebooks_courses.name,
+    descriptionVi: viLocale.homepageSectionsModule.subsections.cat_ebooks_courses.description,
+    descriptionEn: enLocale.homepageSectionsModule.subsections.cat_ebooks_courses.description,
+    defaultEnabled: true,
+    defaultOrder: 8,
+    icon: 'BookOpen',
+  },
+  {
+    id: 'cat_vouchers_cards',
+    parentId: 'categories_grid',
+    group: 'categories',
+    groupNameVi: SUBSECTION_GROUP_NAMES.categories.vi,
+    groupNameEn: SUBSECTION_GROUP_NAMES.categories.en,
+    nameVi: viLocale.homepageSectionsModule.subsections.cat_vouchers_cards.name,
+    nameEn: enLocale.homepageSectionsModule.subsections.cat_vouchers_cards.name,
+    descriptionVi: viLocale.homepageSectionsModule.subsections.cat_vouchers_cards.description,
+    descriptionEn: enLocale.homepageSectionsModule.subsections.cat_vouchers_cards.description,
+    defaultEnabled: true,
+    defaultOrder: 9,
+    icon: 'TicketPercent',
+  },
+  {
+    id: 'cat_tickets_vip',
+    parentId: 'categories_grid',
+    group: 'categories',
+    groupNameVi: SUBSECTION_GROUP_NAMES.categories.vi,
+    groupNameEn: SUBSECTION_GROUP_NAMES.categories.en,
+    nameVi: viLocale.homepageSectionsModule.subsections.cat_tickets_vip.name,
+    nameEn: enLocale.homepageSectionsModule.subsections.cat_tickets_vip.name,
+    descriptionVi: viLocale.homepageSectionsModule.subsections.cat_tickets_vip.description,
+    descriptionEn: enLocale.homepageSectionsModule.subsections.cat_tickets_vip.description,
+    defaultEnabled: true,
+    defaultOrder: 10,
+    icon: 'Crown',
+  },
+  {
+    id: 'cat_other_digital',
+    parentId: 'categories_grid',
+    group: 'categories',
+    groupNameVi: SUBSECTION_GROUP_NAMES.categories.vi,
+    groupNameEn: SUBSECTION_GROUP_NAMES.categories.en,
+    nameVi: viLocale.homepageSectionsModule.subsections.cat_other_digital.name,
+    nameEn: enLocale.homepageSectionsModule.subsections.cat_other_digital.name,
+    descriptionVi: viLocale.homepageSectionsModule.subsections.cat_other_digital.description,
+    descriptionEn: enLocale.homepageSectionsModule.subsections.cat_other_digital.description,
+    defaultEnabled: true,
+    defaultOrder: 11,
+    icon: 'Layers',
   },
   {
     id: 'cat_fashion',
@@ -725,7 +795,7 @@ export const HOMEPAGE_SUBSECTIONS_REGISTRY: readonly HomepageSubsectionDefinitio
     descriptionVi: viLocale.homepageSectionsModule.subsections.cat_fashion.description,
     descriptionEn: enLocale.homepageSectionsModule.subsections.cat_fashion.description,
     defaultEnabled: false,
-    defaultOrder: 7,
+    defaultOrder: 12,
     icon: 'Shirt',
   },
   {
@@ -739,7 +809,7 @@ export const HOMEPAGE_SUBSECTIONS_REGISTRY: readonly HomepageSubsectionDefinitio
     descriptionVi: viLocale.homepageSectionsModule.subsections.cat_beauty.description,
     descriptionEn: enLocale.homepageSectionsModule.subsections.cat_beauty.description,
     defaultEnabled: false,
-    defaultOrder: 8,
+    defaultOrder: 13,
     icon: 'Sparkles',
   },
   {
@@ -753,7 +823,7 @@ export const HOMEPAGE_SUBSECTIONS_REGISTRY: readonly HomepageSubsectionDefinitio
     descriptionVi: viLocale.homepageSectionsModule.subsections.cat_tech.description,
     descriptionEn: enLocale.homepageSectionsModule.subsections.cat_tech.description,
     defaultEnabled: false,
-    defaultOrder: 9,
+    defaultOrder: 14,
     icon: 'Smartphone',
   },
 
@@ -786,6 +856,16 @@ export const VALID_HOMEPAGE_SECTION_IDS = new Set<string>(
 export const VALID_HOMEPAGE_SUBSECTION_IDS = new Set<string>(
   HOMEPAGE_SUBSECTIONS_REGISTRY.map((sub) => sub.id)
 );
+
+const DEPRECATED_LEGACY_CATEGORY_SUBSECTION_IDS = new Set<string>([
+  'cat_software_ai',
+  'cat_accounts_keys',
+  'cat_evouchers',
+  'cat_services',
+  'cat_gaming',
+  'cat_agent_consumables',
+  'cat_entertainment',
+]);
 
 /**
  * Trả về danh sách mục con mặc định cho một mục lớn
@@ -924,6 +1004,7 @@ export function mergeSubsectionsConfig(
 
   savedSubsections.forEach((item, index) => {
     if (!item || typeof item !== 'object' || typeof item.id !== 'string') return;
+    if (!item.is_custom && DEPRECATED_LEGACY_CATEGORY_SUBSECTION_IDS.has(item.id)) return;
     const isCustom = Boolean(item.is_custom || item.id.startsWith('custom_') || !VALID_HOMEPAGE_SUBSECTION_IDS.has(item.id));
 
     if (VALID_HOMEPAGE_SUBSECTION_IDS.has(item.id) && !isCustom) {
@@ -1173,6 +1254,7 @@ export function validateHomepageSectionsPayload(body: any): {
         if (!subItem || typeof subItem !== 'object') continue;
         const subId = String(subItem.id || '').trim();
         if (!subId || seenSubIds.has(subId)) continue;
+        if (!subItem.is_custom && DEPRECATED_LEGACY_CATEGORY_SUBSECTION_IDS.has(subId)) continue;
 
         const isCustom = Boolean(subItem.is_custom || subId.startsWith('custom_') || !VALID_HOMEPAGE_SUBSECTION_IDS.has(subId));
         const def = registeredSubDefs.find((d) => d.id === subId);

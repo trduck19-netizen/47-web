@@ -147,6 +147,46 @@ export const HOMEPAGE_SECTIONS_VI_LOCALE = {
         name: 'Tất Cả',
         description: 'Tab hiển thị toàn bộ các sản phẩm thuộc mọi ngành hàng trên sàn.',
       },
+      cat_software_keys: {
+        name: 'Phần Mềm & Key Bản Quyền',
+        description: 'Tab lọc phần mềm bản quyền, mã key Windows, Office, VPN và kích hoạt tự động.',
+      },
+      cat_ai_tools: {
+        name: 'Tài Khoản AI & Công Cụ Pro',
+        description: 'Tab lọc tài khoản AI (ChatGPT, Claude, Gemini, Cursor) và công cụ SaaS Pro.',
+      },
+      cat_agent_resources: {
+        name: 'API, Proxy & Tài Nguyên Agent',
+        description: 'Tab lọc API credits, proxy, token thuê giờ, MCP và tài nguyên cho AI Agent.',
+      },
+      cat_code_templates: {
+        name: 'Mã Nguồn, Bot & Script',
+        description: 'Tab lọc source code, bot tự động hóa, script, plugin và theme web.',
+      },
+      cat_work_templates: {
+        name: 'Mẫu Notion, Excel & Công Việc',
+        description: 'Tab lọc template Notion, Excel/Sheets, slide thuyết trình và bộ prompt làm việc.',
+      },
+      cat_design_media: {
+        name: 'Thiết Kế, Đồ Họa & Media',
+        description: 'Tab lọc bộ UI/Figma, PSD, font chữ, preset màu, âm thanh và tài nguyên video.',
+      },
+      cat_ebooks_courses: {
+        name: 'Khóa Học, Ebook & Tài Liệu',
+        description: 'Tab lọc khóa học trực tuyến, ebook PDF, cẩm nang và tài liệu chuyên sâu.',
+      },
+      cat_vouchers_cards: {
+        name: 'Voucher, Thẻ Nạp & Giftcode',
+        description: 'Tab lọc e-voucher, thẻ nạp game, Steam/Apple gift card và mã ưu đãi số.',
+      },
+      cat_tickets_vip: {
+        name: 'Vé Sự Kiện, VIP & Giải Trí',
+        description: 'Tab lọc vé sự kiện điện tử, gói giải trí streaming VIP, nhạc và phim bản quyền.',
+      },
+      cat_other_digital: {
+        name: 'Sản Phẩm Số Khác',
+        description: 'Tab lọc các dịch vụ số, tiện ích trực tuyến và sản phẩm kỹ thuật số khác.',
+      },
       cat_software_ai: {
         name: 'Phần Mềm & AI',
         description: 'Tab lọc phần mềm bản quyền, công cụ AI và gói SaaS.',
@@ -328,6 +368,46 @@ export const HOMEPAGE_SECTIONS_EN_LOCALE = {
       cat_all: {
         name: 'All Categories',
         description: 'Category tab displaying all products across all mall industries.',
+      },
+      cat_software_keys: {
+        name: 'Software & License Keys',
+        description: 'Filter tab for licensed software, Windows/Office/VPN keys, and instant activations.',
+      },
+      cat_ai_tools: {
+        name: 'AI Accounts & Pro Tools',
+        description: 'Filter tab for AI accounts (ChatGPT, Claude, Gemini, Cursor) and Pro SaaS tools.',
+      },
+      cat_agent_resources: {
+        name: 'API, Proxy & Agent Resources',
+        description: 'Filter tab for API credits, proxies, tokens, MCP, and AI Agent consumables.',
+      },
+      cat_code_templates: {
+        name: 'Source Code, Bots & Scripts',
+        description: 'Filter tab for source code, automation bots, scripts, plugins, and web themes.',
+      },
+      cat_work_templates: {
+        name: 'Notion, Excel & Work Templates',
+        description: 'Filter tab for Notion, Excel/Sheets templates, decks, resumes, and prompt packs.',
+      },
+      cat_design_media: {
+        name: 'Design, Graphics & Media',
+        description: 'Filter tab for UI/Figma kits, PSD assets, fonts, presets, audio, and video media.',
+      },
+      cat_ebooks_courses: {
+        name: 'Courses, Ebooks & Guides',
+        description: 'Filter tab for online courses, PDF ebooks, handbooks, and learning guides.',
+      },
+      cat_vouchers_cards: {
+        name: 'Vouchers, Top-Up & Giftcodes',
+        description: 'Filter tab for e-vouchers, top-up cards, gift cards, and digital giftcodes.',
+      },
+      cat_tickets_vip: {
+        name: 'Event Tickets, VIP & Entertainment',
+        description: 'Filter tab for digital event tickets, VIP streaming subscriptions, and entertainment.',
+      },
+      cat_other_digital: {
+        name: 'Other Digital Goods',
+        description: 'Filter tab for online services, digital utilities, and other digital goods.',
       },
       cat_software_ai: {
         name: 'Software & AI',
