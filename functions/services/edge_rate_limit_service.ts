@@ -65,6 +65,19 @@ export function getEdgeRateLimitStoreSizesForTests(): Record<EdgeStoreKind, numb
 }
 
 /**
+ * Zero-D1-write RAM sliding-window counter in the isolated `auth` store
+ * (used e.g. for Discord Interactions invalid Ed25519 signature brute-force throttling).
+ */
+export function checkEdgeRamAuthRateLimit(
+  bucketKey: string,
+  limit: number,
+  windowMs: number,
+  nowMs = Date.now()
+): { allowed: boolean; remaining: number; resetEpochSec: number; retryAfterSec: number } {
+  return checkAndIncrementSlidingWindow('auth', bucketKey, limit, windowMs, nowMs);
+}
+
+/**
  * Returns the ONLY trusted client IP (`CF-Connecting-IP`) or `noip:pool` when absent.
  * Never trusts `X-Forwarded-For` / `True-Client-IP` (ISSUE-412).
  */

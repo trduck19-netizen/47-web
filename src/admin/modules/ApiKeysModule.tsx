@@ -117,6 +117,7 @@ export type ApiKeyScope =
   | 'SELLER_SEPAY_MANAGE'
   | 'SELLER_GATEWAYS_MANAGE'
   | 'SELLER_TELEGRAM_BOT_MANAGE'
+  | 'SELLER_DISCORD_BOT_MANAGE'
   | 'SELLER_MEDIA_MANAGE'
   | 'SELLER_VOUCHERS_MANAGE'
   | 'ADMIN_SELLER_VOUCHERS_MANAGE'
@@ -434,6 +435,17 @@ export const ALL_API_SCOPES: ScopeOption[] = [
     badgeBg: 'bg-sky-500/10',
     badgeText: 'text-sky-500',
     badgeBorder: 'border-sky-500/20',
+    icon: ShieldAlert,
+  },
+  {
+    id: 'SELLER_DISCORD_BOT_MANAGE',
+    name: 'admApiExt.akScope_SELLER_DISCORD_BOT_MANAGE_name',
+    category: 'admApiExt.akCat_marketplace',
+    description: 'admApiExt.akScope_SELLER_DISCORD_BOT_MANAGE_desc',
+    color: 'indigo',
+    badgeBg: 'bg-indigo-500/10',
+    badgeText: 'text-indigo-500',
+    badgeBorder: 'border-indigo-500/20',
     icon: ShieldAlert,
   },
   {

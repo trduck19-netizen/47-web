@@ -595,7 +595,9 @@
     "akScope_UNIVERSAL_MALL_FULL_name": "ສິດເຕັມແພລດຟອມ Universal Mall (Universal Mall Platform Full)",
     "akScope_UNIVERSAL_MALL_FULL_desc": "ສິດເຕັມໃນການບໍລິຫານແພລດຟອມ: ສິນຄ້າ, ໝວດໝູ່, ຄູປອງຫຼາຍລະດັບ, ການຂົນສົ່ງ ແລະ ລູກຄ້າ B2B",
     "akScope_ADMIN_FULL_name": "ສິດຜູ້ດູແລລະບົບສູງສຸດຄົບວົງຈອນ (Master Admin Full)",
-    "akScope_ADMIN_FULL_desc": "ຖືຄອງສິດ 100% ທັງໝົດເທິງເວັບໄຊ ສາມາດຈັດການທຸກໂມດູລຜູ້ດູແລລະບົບໄດ້"
+    "akScope_ADMIN_FULL_desc": "ຖືຄອງສິດ 100% ທັງໝົດເທິງເວັບໄຊ ສາມາດຈັດການທຸກໂມດູລຜູ້ດູແລລະບົບໄດ້",
+    "akScope_SELLER_DISCORD_BOT_MANAGE_name": "ການຄຸ້ມຄອງບອດ Discord ຮ້ານຄ້າ (Dual-Mode Discord API)",
+    "akScope_SELLER_DISCORD_BOT_MANAGE_desc": "ຄຸ້ມຄອງບອດຂາຍສິນຄ້າ Discord 2 ໂໝດ (/api/admin/seller-discord-bots/*): ຊິງຄ໌ຄຳສັ່ງບອດແພລດຟອມ, ນະໂຍບາຍທົ່ວລະບົບ/ອະນຸມັດ/Seller Pro, ອະນຸມັດ/ປະຕິເສດ/ລັອກ BYO Bot ແລະ ຍົກເລີກເຊີບເວີ."
   },
   "admGrowthExt": {
     "vlaServerError": "ເຊີເວີຕອບກັບລະຫັດ {status}: {statusText}",

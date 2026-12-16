@@ -75,6 +75,9 @@ export interface D1GuardEnv {
   SHOP_ORIGIN?: string;
   ADMIN_ORIGIN?: string;
   SAAS_OPERATOR_SEPAY_WEBHOOK_SECRET?: string;
+  DISCORD_PLATFORM_APP_ID?: string;
+  DISCORD_PLATFORM_PUBLIC_KEY?: string;
+  DISCORD_PLATFORM_BOT_TOKEN?: string;
 }
 
 export const DEFAULT_D1_GUARD_CONFIG: D1GuardConfig = {

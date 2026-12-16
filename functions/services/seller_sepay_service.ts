@@ -1219,10 +1219,19 @@ export async function settleDirectSepayTransfer(
     }
   }
 
-  // 9. Post-settlement Seller Telegram Bot delivery & owner alert hook (idempotent, non-blocking)
+  // 9. Post-settlement Seller Telegram & Discord Bot delivery & owner alert hooks (idempotent, non-blocking)
   try {
     const { notifySellerTelegramBotOrderSettled } = await import('./seller_telegram_bot_service');
     await notifySellerTelegramBotOrderSettled(db, env as any, {
+      sellerId,
+      orders: pendingOrders,
+      deliveredCodes,
+      paymentChannel: 'DIRECT_SEPAY',
+    });
+  } catch {}
+  try {
+    const { notifySellerDiscordBotOrderSettled } = await import('./seller_discord_bot_service');
+    await notifySellerDiscordBotOrderSettled(db, env as any, {
       sellerId,
       orders: pendingOrders,
       deliveredCodes,

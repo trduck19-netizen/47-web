@@ -595,7 +595,9 @@
     "akScope_UNIVERSAL_MALL_FULL_name": "สิทธิ์เต็มแพลตฟอร์ม Universal Mall (Universal Mall Platform Full)",
     "akScope_UNIVERSAL_MALL_FULL_desc": "สิทธิ์เต็มในการบริหารแพลตฟอร์ม: สินค้า หมวดหมู่ คูปองหลายระดับ การจัดส่ง และลูกค้าองค์กร B2B",
     "akScope_ADMIN_FULL_name": "สิทธิ์ผู้ดูแลระบบสูงสุดเต็มรูปแบบ (Master Admin Full)",
-    "akScope_ADMIN_FULL_desc": "ถือครองสิทธิ์ 100% ทั้งหมดบนเว็บไซต์ สามารถจัดการทุกโมดูลผู้ดูแลระบบได้"
+    "akScope_ADMIN_FULL_desc": "ถือครองสิทธิ์ 100% ทั้งหมดบนเว็บไซต์ สามารถจัดการทุกโมดูลผู้ดูแลระบบได้",
+    "akScope_SELLER_DISCORD_BOT_MANAGE_name": "การจัดการบอท Discord ร้านค้า (Dual-Mode Discord API)",
+    "akScope_SELLER_DISCORD_BOT_MANAGE_desc": "ควบคุมบอทขายสินค้า Discord 2 โหมดทั้งหมด (/api/admin/seller-discord-bots/*): ซิงค์คำสั่งบอทแพลตฟอร์ม, สวิตช์นโยบายรวม/อนุมัติ/Seller Pro, อนุมัติ/ปฏิเสธ/ล็อก BYO Bot และยกเลิกเซิร์ฟเวอร์"
   },
   "admGrowthExt": {
     "vlaServerError": "เซิร์ฟเวอร์ตอบกลับรหัส {status}: {statusText}",

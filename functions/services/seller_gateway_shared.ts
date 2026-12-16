@@ -1417,6 +1417,15 @@ export async function settleDirectGatewayOrders(
         paymentChannel,
       });
     } catch {}
+    try {
+      const { notifySellerDiscordBotOrderSettled } = await import('./seller_discord_bot_service');
+      await notifySellerDiscordBotOrderSettled(db, env as any, {
+        sellerId,
+        orders: pendingOrders,
+        deliveredCodes,
+        paymentChannel,
+      });
+    } catch {}
 
     stockDepleted = await checkAnyProductStockDepleted(db, settledProductIds);
     await bumpCatalogEpochCoalesced(db, `direct_gateway_settle:${paymentChannel}`, {

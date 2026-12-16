@@ -595,7 +595,9 @@
     "akScope_UNIVERSAL_MALL_FULL_name": "全行业电商平台完全权限 (Universal Mall Platform Full)",
     "akScope_UNIVERSAL_MALL_FULL_desc": "全面掌控平台核心业务：商品、类目、多层级优惠券、快递物流与 B2B 企业客户。",
     "akScope_ADMIN_FULL_name": "最高超级管理完全权限 (Master Admin Full)",
-    "akScope_ADMIN_FULL_desc": "拥有网站 100% 全部权限，可访问并控制所有后台管理模块。"
+    "akScope_ADMIN_FULL_desc": "拥有网站 100% 全部权限，可访问并控制所有后台管理模块。",
+    "akScope_SELLER_DISCORD_BOT_MANAGE_name": "商家 Discord 机器人治理（双模式 Discord API）",
+    "akScope_SELLER_DISCORD_BOT_MANAGE_desc": "全面管理双模式 Discord 销售机器人（/api/admin/seller-discord-bots/*）：同步平台命令、全局策略开关（总开关/审核/Pro 门槛）、审批/拒绝/锁定商家 BYO 机器人及解绑服务器。"
   },
   "admGrowthExt": {
     "vlaServerError": "服务器返回状态码 {status}：{statusText}",

@@ -470,6 +470,9 @@ export function hasScope(scopeStr: string | undefined | null, requiredScope: str
   if (target === 'SELLER_TELEGRAM_BOT_MANAGE') {
     return false; // Tier-0 strict: explicit SELLER_TELEGRAM_BOT_MANAGE or ADMIN_FULL only
   }
+  if (target === 'SELLER_DISCORD_BOT_MANAGE') {
+    return false; // Tier-0 strict: explicit SELLER_DISCORD_BOT_MANAGE or ADMIN_FULL only
+  }
   if (target === 'DEAL_HUNTER_MANAGE') {
     return has('DEAL_HUNTER_MANAGE') || has('DEAL_HUNTER_SETTLE') || has('UNIVERSAL_MALL_FULL');
   }

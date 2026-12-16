@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import {
   Bot,
+  MessageSquare,
   RefreshCw,
   CheckCircle2,
   XCircle,
@@ -15,6 +16,17 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { AccessibleModalShell } from '../../components/ui/AccessibleModalShell';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
+
+const LazyAdminSellerDiscordBotsPanel = lazyWithRetry(() => import('../components/AdminSellerDiscordBotsPanel'));
+
+function readInitialAdminBotChannel(): 'telegram' | 'discord' {
+  if (typeof window === 'undefined') return 'telegram';
+  const h = String(window.location.hash || '').toLowerCase();
+  const s = String(window.location.search || '').toLowerCase();
+  if (h.includes('discord') || s.includes('channel=discord')) return 'discord';
+  return 'telegram';
+}
 
 interface AdminSellerTelegramBotsModuleProps {
   onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
@@ -26,6 +38,7 @@ export const AdminSellerTelegramBotsModule: React.FC<AdminSellerTelegramBotsModu
   onShowToast,
 }) => {
   const { t, formatCurrency } = useLanguage();
+  const [botChannel, setBotChannel] = useState<'telegram' | 'discord'>(readInitialAdminBotChannel);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [savingPolicy, setSavingPolicy] = useState<boolean>(false);
@@ -212,8 +225,78 @@ export const AdminSellerTelegramBotsModule: React.FC<AdminSellerTelegramBotsModu
     );
   };
 
+  const renderAdminChannelSwitcher = () => (
+    <div
+      role="tablist"
+      {...({ focusgroup: 'tablist nomemory' } as any)}
+      aria-label={t('adminSellerDiscordBots.channelSwitcherLabel')}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          setBotChannel((prev) => (prev === 'telegram' ? 'discord' : 'telegram'));
+        }
+      }}
+      className="flex items-center gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-fit max-w-full overflow-x-auto"
+    >
+      <button
+        type="button"
+        role="tab"
+        id="admin-bot-tab-telegram"
+        aria-selected={botChannel === 'telegram'}
+        {...(botChannel === 'telegram' ? ({ focusgroupstart: '' } as any) : {})}
+        onClick={() => setBotChannel('telegram')}
+        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap border-b-2 transition-colors ${
+          botChannel === 'telegram'
+            ? 'bg-white dark:bg-slate-800 text-sky-700 dark:text-sky-300 border-sky-600 shadow-sm'
+            : 'text-slate-600 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-white'
+        }`}
+      >
+        <Bot className="w-3.5 h-3.5 shrink-0" />
+        <span>{t('adminSellerDiscordBots.tabTelegram')}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        id="admin-bot-tab-discord"
+        aria-selected={botChannel === 'discord'}
+        {...(botChannel === 'discord' ? ({ focusgroupstart: '' } as any) : {})}
+        onClick={() => setBotChannel('discord')}
+        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap border-b-2 transition-colors ${
+          botChannel === 'discord'
+            ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 border-indigo-600 shadow-sm'
+            : 'text-slate-600 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-white'
+        }`}
+      >
+        <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+        <span>{t('adminSellerDiscordBots.tabDiscord')}</span>
+      </button>
+    </div>
+  );
+
+  if (botChannel === 'discord') {
+    return (
+      <div className="space-y-4 w-full min-w-0">
+        {renderAdminChannelSwitcher()}
+        <div role="tabpanel" aria-labelledby="admin-bot-tab-discord">
+          <Suspense
+            fallback={
+              <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+                <RefreshCw className="w-4 h-4 animate-spin" />
+                <span>{t('adminSellerDiscordBots.loading')}</span>
+              </div>
+            }
+          >
+            <LazyAdminSellerDiscordBotsPanel onShowToast={onShowToast} />
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 w-full min-w-0">
+      {renderAdminChannelSwitcher()}
+      <div role="tabpanel" aria-labelledby="admin-bot-tab-telegram" className="space-y-4 w-full min-w-0">
       {/* Header + 2 Master Governance Switches */}
       <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -628,6 +711,7 @@ export const AdminSellerTelegramBotsModule: React.FC<AdminSellerTelegramBotsModu
           </button>
         </div>
       </AccessibleModalShell>
+      </div>
     </div>
   );
 };

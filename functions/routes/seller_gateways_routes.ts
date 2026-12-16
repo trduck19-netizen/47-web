@@ -62,6 +62,7 @@ import * as sellerTelegramBotWebhookApi from '../api/webhooks/telegram/seller/[b
 import * as telegramSellerLinkApi from '../api/telegram/seller-link';
 import * as telegramMiniAppAuthApi from '../api/telegram/miniapp-auth';
 import { handlePlatformSaasSepayWebhookRoute } from '../services/seller_saas_service';
+import { handleDiscordBotRoutes } from './discord_bot_routes';
 import { methodNotAllowedText, type WorkerRouteContext } from './route_types';
 
 /**
@@ -79,6 +80,10 @@ export async function handleSellerGatewaysRoutes(routeCtx: WorkerRouteContext): 
   if (pathname === '/api/webhooks/sepay/platform-saas') {
     return await handlePlatformSaasSepayWebhookRoute(context.request, context.env);
   }
+
+  // Dual-Mode Serverless Discord Sales Bot routes (+0 lines added to functions/_worker.ts)
+  const discordRes = await handleDiscordBotRoutes(routeCtx);
+  if (discordRes) return discordRes;
 
   // Per-Seller Direct Gateway Webhooks (SePay, MoMo, Crypto, Alipay) & Seller Telegram Webhooks/Auth
   const matchSellerSepayWebhook = pathname.match(/^\/api\/webhooks\/sepay\/seller\/([^/]+)$/);

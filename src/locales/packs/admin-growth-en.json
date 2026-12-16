@@ -595,7 +595,9 @@
     "akScope_UNIVERSAL_MALL_FULL_name": "Universal Mall Platform Full (Universal Mall Platform Full)",
     "akScope_UNIVERSAL_MALL_FULL_desc": "Full operational command of the Mall: Products, Categories, Multi-Tier Vouchers, Postal Shipping, and B2B Leads.",
     "akScope_ADMIN_FULL_name": "Master Admin Full Privileges (Master Admin Full)",
-    "akScope_ADMIN_FULL_desc": "Grants 100% of all platform permissions with unrestricted access to every admin module."
+    "akScope_ADMIN_FULL_desc": "Grants 100% of all platform permissions with unrestricted access to every admin module.",
+    "akScope_SELLER_DISCORD_BOT_MANAGE_name": "Seller Discord Bots Governance (Dual-Mode Discord API)",
+    "akScope_SELLER_DISCORD_BOT_MANAGE_desc": "Full governance over Dual-Mode Discord sales bots (/api/admin/seller-discord-bots/*): platform command sync, global policy toggles (global/approval/Pro gate), approve/reject/lock seller BYO bots, and unlink Discord servers."
   },
   "admGrowthExt": {
     "vlaServerError": "Server responded with {status}: {statusText}",

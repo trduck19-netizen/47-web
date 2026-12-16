@@ -1517,6 +1517,12 @@ export async function evaluateAndSweepBillingState(
   try {
     // Re-check global lock AFTER acquiring scoped lock to avoid TOCTOU overlap
     // (finally block always releases activeLockToken if we yield to global sweep).
+    if (isGlobalSweep) {
+      try {
+        const { releaseExpiredDiscordBotHolds } = await import('./seller_discord_bot_service');
+        await releaseExpiredDiscordBotHolds(db);
+      } catch {}
+    }
     if (!isGlobalSweep) {
       const globalHeld = await db
         .prepare("SELECT 1 FROM billing_sweep_locks WHERE lock_key = 'global_billing_sweep' AND expires_at > ? LIMIT 1")

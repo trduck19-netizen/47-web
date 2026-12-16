@@ -595,7 +595,9 @@
     "akScope_UNIVERSAL_MALL_FULL_name": "Toàn Quyền Nền Tảng Sàn TMĐT Đa Ngành (Universal Mall Platform Full)",
     "akScope_UNIVERSAL_MALL_FULL_desc": "Toàn quyền điều hành toàn bộ Sàn: Sản phẩm, Danh mục, Voucher đa tầng, Vận chuyển bưu chính và Khách hàng B2B.",
     "akScope_ADMIN_FULL_name": "Toàn Quyền Quản Trị Tối Cao (Master Admin Full)",
-    "akScope_ADMIN_FULL_desc": "Sở hữu 100% tất cả các quyền trên website, có thể can thiệp vào mọi module quản trị."
+    "akScope_ADMIN_FULL_desc": "Sở hữu 100% tất cả các quyền trên website, có thể can thiệp vào mọi module quản trị.",
+    "akScope_SELLER_DISCORD_BOT_MANAGE_name": "Quản trị Bot Discord Gian Hàng (Dual-Mode Discord API)",
+    "akScope_SELLER_DISCORD_BOT_MANAGE_desc": "Toàn quyền quản trị hệ thống Bot bán hàng Discord 2 chế độ (/api/admin/seller-discord-bots/*): đồng bộ lệnh Bot sàn, bật/tắt chính sách toàn sàn/duyệt tay/cổng Seller Pro, duyệt/từ chối/khóa khẩn BYO Bot và gỡ server."
   },
   "admGrowthExt": {
     "vlaServerError": "Máy chủ phản hồi mã {status}: {statusText}",
