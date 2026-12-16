@@ -20,6 +20,10 @@ import {
 import { SELLER_INITIAL_REPUTATION } from '../../services/trust_service';
 import { enqueueScamRiskJob, syncSellerPaymentIdentifiersAndAssess } from '../../services/scam_risk_service';
 import {
+  evaluateAutoShopOnboardingGuard,
+  recordAutoShopOnboardingLog,
+} from '../../services/auto_shop_guard_service';
+import {
   BRAND_PRESET_IDS,
   isHolidayOrAutoPresetId,
 } from '../../../src/components/seller/storefrontThemes';
@@ -476,6 +480,35 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
+    // Chặng 10B: Auto-Shop Anti-Spam Guard (reserved slugs, banned account, 24h IP/device velocity, soft risk)
+    const onboardingGuard = await evaluateAutoShopOnboardingGuard({
+      db: env.DB,
+      request,
+      member: member as any,
+      requestedSlug: cleanSlug,
+      requestedName: cleanName,
+    });
+    if (onboardingGuard.decision === 'BLOCKED_SPAM') {
+      await recordAutoShopOnboardingLog(env.DB, {
+        memberId: member.id,
+        requestedSlug: cleanSlug,
+        guard: onboardingGuard,
+        finalDecision: 'BLOCKED_SPAM',
+        actorName: member.username || member.email,
+        actorEmail: member.email,
+      });
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: onboardingGuard.blockCode || 'AUTO_SHOP_BLOCKED',
+          error: onboardingGuard.blockError || 'Yêu cầu mở gian hàng bị chặn bởi bộ lọc chống spam.',
+          risk_score: onboardingGuard.riskScore,
+          reasons: onboardingGuard.reasons,
+        }),
+        { status: onboardingGuard.blockStatus || 400, headers: CORS_HEADERS }
+      );
+    }
+
     const isFirstTimeRegistration = !existingOwnShop || isDormantUpgrade;
     const sellerCols = await getSellersColumnsSafe(env.DB);
     const has0089Cols = hasLifecycle0089Columns(sellerCols);
@@ -709,7 +742,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
 
     if (isFirstTimeRegistration && hasRequiredAutoApproveIdentity) {
-      if (marketplaceCfg?.auto_approve_seller_enabled === true && isRiskSafeZero) {
+      if (
+        marketplaceCfg?.auto_approve_seller_enabled === true &&
+        isRiskSafeZero &&
+        onboardingGuard.decision === 'AUTO_APPROVED'
+      ) {
         const targetStatus: 'TRIAL' | 'ACTIVE' =
           marketplaceCfg.auto_approve_seller_target_status === 'ACTIVE' ? 'ACTIVE' : 'TRIAL';
         const approvedNowIso = new Date().toISOString();
@@ -812,7 +849,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       auth.authSource !== 'USER_API_KEY' &&
       marketplaceCfg &&
       marketplaceCfg.auto_provision_default_shop_on_register !== false &&
-      isRiskSafeZero
+      isRiskSafeZero &&
+      onboardingGuard.decision === 'AUTO_APPROVED'
     ) {
       const profileNowIso = new Date().toISOString();
       const profileTrialExpiryIso = new Date(
@@ -885,6 +923,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         });
       }
     }
+
+    await recordAutoShopOnboardingLog(env.DB, {
+      memberId: member.id,
+      requestedSlug: cleanSlug,
+      guard: onboardingGuard,
+      finalDecision:
+        finalApprovalMode === 'AUTO' || finalApprovalMode === 'AUTO_PROVISION_PROFILE'
+          ? 'AUTO_APPROVED'
+          : 'QUEUED_REVIEW',
+      sellerId,
+      actorName: member.username || member.email,
+      actorEmail: member.email,
+    });
 
     if (typeof context.waitUntil === 'function') {
       context.waitUntil(

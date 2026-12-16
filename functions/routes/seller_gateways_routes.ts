@@ -66,6 +66,7 @@ import * as telegramSellerLinkApi from '../api/telegram/seller-link';
 import * as telegramMiniAppAuthApi from '../api/telegram/miniapp-auth';
 import { handlePlatformSaasSepayWebhookRoute } from '../services/seller_saas_service';
 import { handleDiscordBotRoutes } from './discord_bot_routes';
+import { handleSourcingBotRoutes } from './sourcing_bot_routes';
 import { handleUniversalQrRoutes } from './universal_qr_routes';
 import { methodNotAllowedText, type WorkerRouteContext } from './route_types';
 
@@ -92,6 +93,10 @@ export async function handleSellerGatewaysRoutes(routeCtx: WorkerRouteContext): 
   // Chặng 8.3: Universal QR Payment Core routes (+0 lines added to functions/_worker.ts)
   const uqrRes = await handleUniversalQrRoutes(routeCtx);
   if (uqrRes) return uqrRes;
+
+  // Chặng 10B: Bot Telegram API Sourcing & Auto-Shop Governance routes (+0 lines added to functions/_worker.ts)
+  const sourcingRes = await handleSourcingBotRoutes(routeCtx);
+  if (sourcingRes) return sourcingRes;
 
   // Chặng 8.1: Admin 21-Currency FX Rates API (+0 lines added to functions/_worker.ts)
   if (pathname === '/api/admin/fx-rates') {

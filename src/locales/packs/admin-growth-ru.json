@@ -608,7 +608,9 @@
     "supAuthBasic": "Базовая авторизация",
     "supAuthNone": "Без авторизации",
     "supMarkupPercent": "Процент (%)",
-    "supMarkupFixed": "Фиксированная (Core)"
+    "supMarkupFixed": "Фиксированная (Core)",
+    "akScope_SELLER_SOURCING_BOT_MANAGE_name": "Управление ботом API-сорсинга и Auto-Shop",
+    "akScope_SELLER_SOURCING_BOT_MANAGE_desc": "Управление глобальными переключателями бота API-сорсинга (ручное одобрение / автопубликация), блокировка конфигураций продавцов и аудит антиспам-логов Auto-Shop."
   },
   "admGrowthExt": {
     "vlaServerError": "Сервер вернул код {status}: {statusText}",

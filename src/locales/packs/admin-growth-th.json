@@ -608,7 +608,9 @@
     "supAuthBasic": "ยืนยันตัวตน Basic",
     "supAuthNone": "ไม่ใช้การยืนยัน",
     "supMarkupPercent": "ตามเปอร์เซ็นต์ (%)",
-    "supMarkupFixed": "คงที่ (Core)"
+    "supMarkupFixed": "คงที่ (Core)",
+    "akScope_SELLER_SOURCING_BOT_MANAGE_name": "จัดการบอทค้นหาสินค้า API และควบคุมเปิดร้านอัตโนมัติ",
+    "akScope_SELLER_SOURCING_BOT_MANAGE_desc": "จัดการสวิตช์บอทค้นหาสินค้า API ทั้งระบบ (รออนุมัติ / โพสต์อัตโนมัติ) ล็อกการตั้งค่าต่อร้าน และตรวจสอบบันทึกกันสแปมเปิดร้านอัตโนมัติ"
   },
   "admGrowthExt": {
     "vlaServerError": "เซิร์ฟเวอร์ตอบกลับรหัส {status}: {statusText}",

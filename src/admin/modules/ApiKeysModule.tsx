@@ -118,6 +118,7 @@ export type ApiKeyScope =
   | 'SELLER_GATEWAYS_MANAGE'
   | 'SELLER_TELEGRAM_BOT_MANAGE'
   | 'SELLER_DISCORD_BOT_MANAGE'
+  | 'SELLER_SOURCING_BOT_MANAGE'
   | 'SELLER_MEDIA_MANAGE'
   | 'SELLER_VOUCHERS_MANAGE'
   | 'ADMIN_SELLER_VOUCHERS_MANAGE'
@@ -447,6 +448,17 @@ export const ALL_API_SCOPES: ScopeOption[] = [
     badgeText: 'text-indigo-500',
     badgeBorder: 'border-indigo-500/20',
     icon: ShieldAlert,
+  },
+  {
+    id: 'SELLER_SOURCING_BOT_MANAGE',
+    name: 'admApiExt.akScope_SELLER_SOURCING_BOT_MANAGE_name',
+    category: 'admApiExt.akCat_marketplace',
+    description: 'admApiExt.akScope_SELLER_SOURCING_BOT_MANAGE_desc',
+    color: 'emerald',
+    badgeBg: 'bg-emerald-500/10',
+    badgeText: 'text-emerald-600 dark:text-emerald-400',
+    badgeBorder: 'border-emerald-500/20',
+    icon: Boxes,
   },
   {
     id: 'AUTOMATION_CENTER_FULL',

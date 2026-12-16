@@ -272,7 +272,39 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
     request,
     { name: 'universal-mall-seller-mcp', version: '1.0.0' },
     SELLER_MCP_TOOLS,
-    async (toolName, args) => {
+    async (toolName, args) =>
+      executeSellerMcpToolDirect({
+        db,
+        env,
+        seller,
+        toolName,
+        args,
+        scope,
+        sandbox,
+        clientIp,
+      })
+  );
+}
+
+/**
+ * Chặng 10B: Direct SSOT executor for Seller MCP tools (shared by `/api/mcp/seller`
+ * JSON-RPC handler and `seller_sourcing_bot_service.ts` publishing bridge).
+ */
+export async function executeSellerMcpToolDirect(params: {
+  db: D1Database;
+  env: any;
+  seller: any;
+  toolName: string;
+  args: Record<string, any>;
+  scope?: string;
+  sandbox?: boolean;
+  clientIp?: string | null;
+}): Promise<any> {
+  const { db, env, seller, toolName, args } = params;
+  const scope = String(params.scope || 'FULL').toUpperCase();
+  const sandbox = Boolean(params.sandbox);
+  const clientIp = params.clientIp ?? null;
+
       const readOnlyTools = new Set(['list_my_products', 'list_orders', 'get_shop_trust_status']);
       if (scope === 'READ_ONLY' && !readOnlyTools.has(toolName)) {
         return toolErr('SCOPE_READ_ONLY', 'Store API key with READ_ONLY scope cannot execute mutating tools');
@@ -1016,6 +1048,4 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
       }
 
       return toolErr('UNKNOWN_TOOL', `Unsupported tool: ${toolName}`);
-    }
-  );
 }

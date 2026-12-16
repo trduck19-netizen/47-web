@@ -608,7 +608,9 @@
     "supAuthBasic": "ຢືນຢັນ Basic",
     "supAuthNone": "ບໍ່ຢືນຢັນ",
     "supMarkupPercent": "ຕາມເປີເຊັນ (%)",
-    "supMarkupFixed": "ຄົງທີ່ (Core)"
+    "supMarkupFixed": "ຄົງທີ່ (Core)",
+    "akScope_SELLER_SOURCING_BOT_MANAGE_name": "ຄຸ້ມຄອງບັອດຊອກຫາສິນຄ້າ API ແລະ ຄວບຄຸມເປີດຮ້ານອັດຕະໂນມັດ",
+    "akScope_SELLER_SOURCING_BOT_MANAGE_desc": "ຈັດການສະວິດບັອດຊອກຫາສິນຄ້າ API ທັງລະບົບ (ລໍຖ້າອະນຸມັດ / ລົງຂາຍອັດຕະໂນມັດ), ລັອກການຕັ້ງຄ່າແຕ່ລະຮ້ານ ແລະ ກວດສອບບັນທຶກກັນສະແປມເປີດຮ້ານ."
   },
   "admGrowthExt": {
     "vlaServerError": "ເຊີເວີຕອບກັບລະຫັດ {status}: {statusText}",

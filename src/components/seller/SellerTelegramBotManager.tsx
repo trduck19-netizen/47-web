@@ -20,6 +20,7 @@ import {
   Lock,
   Sparkles,
   Search,
+  Radar,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
@@ -27,10 +28,14 @@ import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
 
 const LazySellerDiscordBotManager = lazyWithRetry(() => import('./SellerDiscordBotManager'));
+const LazySellerSourcingBotPanel = lazyWithRetry(() => import('./SellerSourcingBotPanel'));
 
-function readInitialSellerBotChannel(): 'telegram' | 'discord' {
+type SellerBotChannelTab = 'telegram' | 'discord' | 'sourcing';
+
+function readInitialSellerBotChannel(): SellerBotChannelTab {
   if (typeof window === 'undefined') return 'telegram';
   const h = String(window.location.hash || '').toLowerCase();
+  if (h.includes('sourcing-bot') || h.includes('sourcing_bot')) return 'sourcing';
   if (h.includes('discord-bot') || h.includes('discord_bot')) return 'discord';
   return 'telegram';
 }
@@ -63,12 +68,14 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
 }) => {
   const { t, formatCurrency } = useLanguage();
   const { platformWalletEnabled } = useBrand();
-  const [botChannel, setBotChannel] = useState<'telegram' | 'discord'>(readInitialSellerBotChannel);
+  const [botChannel, setBotChannel] = useState<SellerBotChannelTab>(readInitialSellerBotChannel);
 
   useEffect(() => {
     const syncHash = () => {
       const h = String(window.location.hash || '').toLowerCase();
-      if (h.includes('discord-bot') || h.includes('discord_bot')) {
+      if (h.includes('sourcing-bot') || h.includes('sourcing_bot')) {
+        setBotChannel('sourcing');
+      } else if (h.includes('discord-bot') || h.includes('discord_bot')) {
         setBotChannel('discord');
       } else if (h.includes('telegram-bot') || h.includes('telegram_bot')) {
         setBotChannel('telegram');
@@ -78,10 +85,11 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
     return () => window.removeEventListener('hashchange', syncHash);
   }, []);
 
-  const switchBotChannel = (next: 'telegram' | 'discord') => {
+  const switchBotChannel = (next: SellerBotChannelTab) => {
     setBotChannel(next);
     if (typeof window !== 'undefined') {
-      const targetHash = next === 'discord' ? '#/discord-bot' : '#/telegram-bot';
+      const targetHash =
+        next === 'discord' ? '#/discord-bot' : next === 'sourcing' ? '#/sourcing-bot' : '#/telegram-bot';
       if (window.location.hash !== targetHash) {
         window.history.replaceState(null, '', targetHash);
       }
@@ -430,53 +438,101 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
     );
   };
 
-  const renderChannelSwitcher = () => (
-    <div
-      role="tablist"
-      {...({ focusgroup: 'tablist nomemory' } as any)}
-      aria-label={t('sellerDiscordBot.channelSwitcherLabel')}
-      onKeyDown={(e) => {
-        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-          e.preventDefault();
-          switchBotChannel(botChannel === 'telegram' ? 'discord' : 'telegram');
-        }
-      }}
-      className="flex items-center gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-fit max-w-full overflow-x-auto"
-    >
-      <button
-        type="button"
-        role="tab"
-        id="seller-bot-tab-telegram"
-        aria-selected={botChannel === 'telegram'}
-        {...(botChannel === 'telegram' ? ({ focusgroupstart: '' } as any) : {})}
-        onClick={() => switchBotChannel('telegram')}
-        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap border-b-2 transition-colors ${
-          botChannel === 'telegram'
-            ? 'bg-white dark:bg-slate-800 text-sky-700 dark:text-sky-300 border-sky-600 shadow-sm'
-            : 'text-slate-600 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-white'
-        }`}
+  const renderChannelSwitcher = () => {
+    const channelOrder: SellerBotChannelTab[] = ['telegram', 'discord', 'sourcing'];
+    return (
+      <div
+        role="tablist"
+        {...({ focusgroup: 'tablist nomemory' } as any)}
+        aria-label={t('sellerDiscordBot.channelSwitcherLabel')}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            const idx = channelOrder.indexOf(botChannel);
+            const nextIdx =
+              e.key === 'ArrowRight'
+                ? (idx + 1) % channelOrder.length
+                : (idx - 1 + channelOrder.length) % channelOrder.length;
+            switchBotChannel(channelOrder[nextIdx]);
+          }
+        }}
+        className="flex items-center gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-fit max-w-full overflow-x-auto"
       >
-        <Send className="w-3.5 h-3.5 shrink-0" />
-        <span>{t('sellerDiscordBot.tabTelegram')}</span>
-      </button>
-      <button
-        type="button"
-        role="tab"
-        id="seller-bot-tab-discord"
-        aria-selected={botChannel === 'discord'}
-        {...(botChannel === 'discord' ? ({ focusgroupstart: '' } as any) : {})}
-        onClick={() => switchBotChannel('discord')}
-        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap border-b-2 transition-colors ${
-          botChannel === 'discord'
-            ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 border-indigo-600 shadow-sm'
-            : 'text-slate-600 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-white'
-        }`}
-      >
-        <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-        <span>{t('sellerDiscordBot.tabDiscord')}</span>
-      </button>
-    </div>
-  );
+        <button
+          type="button"
+          role="tab"
+          id="seller-bot-tab-telegram"
+          aria-selected={botChannel === 'telegram'}
+          {...(botChannel === 'telegram' ? ({ focusgroupstart: '' } as any) : {})}
+          onClick={() => switchBotChannel('telegram')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap border-b-2 transition-colors ${
+            botChannel === 'telegram'
+              ? 'bg-white dark:bg-slate-800 text-sky-700 dark:text-sky-300 border-sky-600 shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <Send className="w-3.5 h-3.5 shrink-0" />
+          <span>{t('sellerDiscordBot.tabTelegram')}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="seller-bot-tab-discord"
+          aria-selected={botChannel === 'discord'}
+          {...(botChannel === 'discord' ? ({ focusgroupstart: '' } as any) : {})}
+          onClick={() => switchBotChannel('discord')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap border-b-2 transition-colors ${
+            botChannel === 'discord'
+              ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 border-indigo-600 shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+          <span>{t('sellerDiscordBot.tabDiscord')}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="seller-bot-tab-sourcing"
+          aria-selected={botChannel === 'sourcing'}
+          {...(botChannel === 'sourcing' ? ({ focusgroupstart: '' } as any) : {})}
+          onClick={() => switchBotChannel('sourcing')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap border-b-2 transition-colors ${
+            botChannel === 'sourcing'
+              ? 'bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 border-emerald-600 shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <Radar className="w-3.5 h-3.5 shrink-0" />
+          <span>{t('sellerSourcingBot.tabSourcing')}</span>
+        </button>
+      </div>
+    );
+  };
+
+  if (botChannel === 'sourcing') {
+    return (
+      <div className="space-y-4 w-full min-w-0">
+        {renderChannelSwitcher()}
+        <div role="tabpanel" aria-labelledby="seller-bot-tab-sourcing">
+          <Suspense
+            fallback={
+              <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+                <RefreshCw className="w-4 h-4 animate-spin" />
+                <span>{t('sellerSourcingBot.loading')}</span>
+              </div>
+            }
+          >
+            <LazySellerSourcingBotPanel
+              getHeaders={getHeaders}
+              onRefreshSeller={onRefreshSeller}
+              onShowToast={onShowToast}
+            />
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
 
   if (botChannel === 'discord') {
     return (

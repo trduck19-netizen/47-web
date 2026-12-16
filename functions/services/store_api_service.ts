@@ -279,7 +279,7 @@ export async function verifyStoreApiAccess(
     // Hard block STORE_API_KEY (wcg_sk_*, even scope=FULL) on sensitive payment/webhook/MCP/bot/withdraw/staff/key writes,
     // and also block GET/HEAD on api-keys & rotate-key; preserve GET/HEAD masked read-only on sepay|crypto|momo|alipay|webhooks.
     const isSensitiveSellerPath =
-      /^\/api\/seller\/(sepay|crypto|momo|alipay|qr-gateways|webhooks|mcp-endpoint|rotate-key|api-keys|apps|subaccounts|staff|discord-bot|telegram-bot|withdraw|payment-country|saas)(\/|$)/i.test(pathname) ||
+      /^\/api\/seller\/(sepay|crypto|momo|alipay|qr-gateways|webhooks|mcp-endpoint|rotate-key|api-keys|apps|subaccounts|staff|discord-bot|telegram-bot|sourcing-config|sourcing-scan|sourcing-candidates|withdraw|payment-country|saas)(\/|$)/i.test(pathname) ||
       /\/rotate-key(\/|$)/i.test(pathname);
     const isKeyManagementPath =
       /^\/api\/seller\/(api-keys|rotate-key)(\/|$)/i.test(pathname) ||

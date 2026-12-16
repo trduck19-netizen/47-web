@@ -37,7 +37,12 @@
 
 ---
 
-## 2. NHẬT KÝ ISSUE GẦN NHẤT (ISSUE-444 → ISSUE-428)
+## 2. NHẬT KÝ ISSUE GẦN NHẤT (ISSUE-445 → ISSUE-428)
+
+### ISSUE-445: Wave 3 — Chặng 10B Chống Spam Auto-Shop & Bot Telegram API Sourcing → `/api/mcp/seller` (`0111`, Mục 619, Suite `#117`) — Phiên Web Là `MEMBER_SESSION`, Cột Thật `mission_ai_api_keys.scope`/`seller_subaccounts`/`seller_telegram_bots`, Không Tạo Vòng Lặp Import & Khóa CAS Chống Duyệt Trùng (16/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Định danh phiên `auth.authType === 'MEMBER_SESSION'` & Actor Admin `verifyAdminAuth` (`functions/routes/sourcing_bot_routes.ts`, `store_api_service.ts`)*: `verifyStoreApiAccess()` gắn `authType: 'MEMBER_SESSION'` cho phiên đăng nhập Web (KHÔNG phải `'SESSION'`), còn `verifyAdminAuth()` trả `adminName`/`adminId` (KHÔNG phải `actor`/`email`). Mọi tuyến nhạy cảm của Seller (`sourcing-config`, `sourcing-scan`, `sourcing-candidates`) PHẢI đồng thời thêm vào regex `isSensitiveSellerPath` trong `store_api_service.ts` (chặn `wcg_sk_*` với `403 INTERACTIVE_SESSION_REQUIRED`) và kiểm `auth.authType !== 'MEMBER_SESSION'`.
+  2. *Cột thật D1 & Kiến trúc DAG không vòng lặp (`seller_sourcing_bot_service.ts`, `seller_telegram_bot_service.ts`, `auto_shop_guard_service.ts`)*: Trên `schema/d1_prod_schema.sql`, bảng `mission_ai_api_keys` dùng cột `scope` (số ít), bảng nhân sự là `seller_subaccounts` (không có `seller_staff`), bảng `seller_telegram_bots` lấy `seller_id` làm khóa chính (không có cột `id`), và `auth_service.ts` chặn `status='BANNED'` với `401` trước khi vào `POST /api/seller` (còn `SUSPENDED` đi qua guard `403 ACCOUNT_BLOCKED_FROM_SHOP`). `seller_sourcing_bot_service.ts` dùng helper gửi Telegram riêng để giữ đồ thị import 1 chiều `seller_telegram_bot_service → seller_sourcing_bot_service`, dùng cập nhật CAS `WHERE status = 'PENDING_APPROVAL'` chặn bấm duyệt trùng, giữ `TIER0_RESTRICTED_SCOPE_LIST = 28` & `ALL_SELLER_TABS = 17` và đặt toàn bộ khóa 6 ngôn ngữ vào `src/locales/packs/`.
 
 ### ISSUE-444: Wave 2 — Tách 3 Siêu Tệp (`d1_service`/`sync`/`CrawlerModule`), Fail-Closed Tài Chính & Universal QR Pha 2 (`LOCAL_LAOQR`/`AIRWALLEX`/`ABA_PAYWAY`/`SETU_UPI`) (Mục 618, Suite `#116`) (16/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:

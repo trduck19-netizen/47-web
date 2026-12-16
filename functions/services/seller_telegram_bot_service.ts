@@ -38,6 +38,12 @@ import {
   evaluateSellerMomoEligibility,
 } from './seller_momo_service';
 import { getEffectiveTelegramConfig } from './telegram_service';
+import {
+  decideSellerSourcingCandidate,
+  getSellerSourcingConfig,
+  runSellerApiSourcingScan,
+  upsertSellerSourcingConfig,
+} from './seller_sourcing_bot_service';
 
 export const SETTING_SELLER_TG_GLOBAL_ENABLED = 'seller_telegram_bot_global_enabled';
 export const SETTING_SELLER_TG_REQUIRE_APPROVAL = 'seller_telegram_bot_require_approval';
@@ -2953,7 +2959,9 @@ export async function processSellerTelegramUpdate(params: {
     }
     if (text.startsWith('/help')) {
       const warranty = lang === 'en' ? bot.warranty_note_en || bot.warranty_note_vi : bot.warranty_note_vi || bot.warranty_note_en;
-      const ownerCmdHint = isVerifiedOwnerPrivateChat ? '\n🔐 <i>Owner: /stock, /stock_block</i>' : '';
+      const ownerCmdHint = isVerifiedOwnerPrivateChat
+        ? '\n🔐 <i>Owner: /stock, /stock_block, /source_scan, /source_mode [approval|auto]</i>'
+        : '';
       const supportHtml =
         `💬 <b>${escapeTelegramHtml(seller.name)} — ${lang === 'en' ? 'Support & Warranty' : 'Hỗ trợ & Bảo hành'}</b>\n\n` +
         (bot.support_contact ? `📞 ${lang === 'en' ? 'Support' : 'CSKH'}: ${escapeTelegramHtml(bot.support_contact)}\n` : '') +
@@ -2970,6 +2978,107 @@ export async function processSellerTelegramUpdate(params: {
       const argProdId = text.split(/\s+/)[1]?.trim() || undefined;
       await sendOwnerStockPicker(isBlock ? 'STOCK_BLOCK' : 'STOCK_LINES', argProdId);
       return { handled: true, action: isBlock ? 'owner_stock_block_prompt' : 'owner_stock_prompt' };
+    }
+
+    // Chặng 10B: Owner-only API Sourcing Bot commands (/source_scan & /source_mode)
+    if (
+      text === '/source_scan' ||
+      text.startsWith('/source_scan ') ||
+      text === '/source_mode' ||
+      text.startsWith('/source_mode ')
+    ) {
+      if (!isVerifiedOwnerPrivateChat) {
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          lang === 'en'
+            ? '⛔ Owner-only command. Only the verified shop owner chat can run sourcing controls.'
+            : '⛔ Lệnh chỉ dành cho chủ gian hàng đã xác minh.',
+          undefined,
+          fetchImpl
+        );
+        return { handled: true, action: 'sourcing_owner_only_denied' };
+      }
+
+      if (text === '/source_scan' || text.startsWith('/source_scan ')) {
+        const scanRes = await runSellerApiSourcingScan(db, env, seller.id, {
+          fetchImpl,
+          telegramFetchImpl: fetchImpl,
+          skipDnsCheck: fetchImpl !== fetch,
+          actorTag: `TG_OWNER:${tgUserId}`,
+        });
+        if (!scanRes.ok) {
+          await telegramSendMessage(
+            botToken,
+            tgChatId,
+            `⚠️ Không thể quét nguồn hàng: ${escapeTelegramHtml(scanRes.error || scanRes.code || 'UNKNOWN_ERROR')}`,
+            undefined,
+            fetchImpl
+          );
+          return { handled: true, action: 'owner_source_scan_error' };
+        }
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          `🛰️ <b>Quét nguồn hàng API hoàn tất</b>\n` +
+            `⚙️ Chế độ hiệu lực: <code>${escapeTelegramHtml(scanRes.effectiveMode)}</code>\n` +
+            `🔎 Đã quét: <b>${scanRes.scanned || 0}</b> | ⚡ Tự đăng: <b>${scanRes.autoPublished || 0}</b> | ⏳ Chờ duyệt: <b>${scanRes.queuedApproval || 0}</b>\n` +
+            `🛡️ Bỏ qua (Anti-Loss/Trần giá): <b>${scanRes.skippedGuard || 0}</b> | ♻️ Trùng cũ: <b>${scanRes.skippedExisting || 0}</b>`,
+          undefined,
+          fetchImpl
+        );
+        return { handled: true, action: 'owner_source_scan_ok' };
+      }
+
+      const modeArg = (text.split(/\s+/)[1] || '').trim().toLowerCase();
+      const existingCfg = await getSellerSourcingConfig(db, seller.id);
+      if (!existingCfg) {
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          '⚠️ Chưa cấu hình URL nguồn hàng API. Hãy vào Kênh Người Bán → Bot Telegram → Săn nguồn hàng API để cài đặt trước.',
+          undefined,
+          fetchImpl
+        );
+        return { handled: true, action: 'owner_source_mode_missing_config' };
+      }
+      if (modeArg !== 'approval' && modeArg !== 'auto') {
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          `⚙️ Chế độ hiện tại: <code>${escapeTelegramHtml(existingCfg.publish_mode)}</code>\n` +
+            `Dùng <code>/source_mode approval</code> (duyệt tay trước khi đăng) hoặc <code>/source_mode auto</code> (tự động đăng).`,
+          undefined,
+          fetchImpl
+        );
+        return { handled: true, action: 'owner_source_mode_help' };
+      }
+      const nextMode = modeArg === 'auto' ? 'AUTO_PUBLISH' : 'APPROVAL_REQUIRED';
+      const updRes = await upsertSellerSourcingConfig(
+        db,
+        env,
+        seller.id,
+        { publish_mode: nextMode },
+        { skipDnsCheck: fetchImpl !== fetch }
+      );
+      if (!updRes.ok) {
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          `⛔ Không thể đổi chế độ: ${escapeTelegramHtml(updRes.error)}`,
+          undefined,
+          fetchImpl
+        );
+        return { handled: true, action: 'owner_source_mode_denied' };
+      }
+      await telegramSendMessage(
+        botToken,
+        tgChatId,
+        `✅ Đã chuyển chế độ Bot săn nguồn hàng sang <b>${escapeTelegramHtml(updRes.config.publish_mode)}</b>.`,
+        undefined,
+        fetchImpl
+      );
+      return { handled: true, action: 'owner_source_mode_updated' };
     }
 
     // Wave 2.2: Handle owner raw stock payload reply when an active unexpired session exists
@@ -3197,6 +3306,66 @@ export async function processSellerTelegramUpdate(params: {
     const cbId = String(callback.id || '');
     if (cbId) {
       await telegramAnswerCallbackQuery(botToken, cbId, undefined, false, fetchImpl).catch(() => {});
+    }
+
+    // Chặng 10B: Owner-only sourcing candidate approve/reject callbacks (src_ok:<id> | src_no:<id>)
+    if (data.startsWith('src_ok:') || data.startsWith('src_no:')) {
+      if (!isVerifiedOwnerPrivateChat) {
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          lang === 'en'
+            ? '⛔ Owner-only action. Only the verified shop owner can approve or reject sourcing items.'
+            : '⛔ Thao tác chỉ dành cho chủ gian hàng đã xác minh.',
+          undefined,
+          fetchImpl
+        );
+        return { handled: true, action: 'sourcing_owner_only_denied' };
+      }
+      const candidateId = data.slice(7).trim();
+      const decision = data.startsWith('src_ok:') ? 'APPROVE' : 'REJECT';
+      const decRes = await decideSellerSourcingCandidate(db, env, {
+        sellerId: seller.id,
+        candidateId,
+        decision,
+        actorTag: `TG_OWNER:${tgUserId}`,
+      });
+      if (!decRes.ok) {
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          decRes.alreadyProcessed
+            ? `ℹ️ Sản phẩm ứng viên <code>${escapeTelegramHtml(candidateId)}</code> đã được xử lý trước đó.`
+            : `❌ Không thể xử lý ứng viên: ${escapeTelegramHtml(decRes.error)}`,
+          undefined,
+          fetchImpl
+        );
+        return {
+          handled: true,
+          action: decRes.alreadyProcessed ? 'cb_sourcing_already_processed' : 'cb_sourcing_error',
+        };
+      }
+      if (decRes.status === 'APPROVED_PUBLISHED') {
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          `✅ <b>Đã duyệt & đăng lên gian hàng qua MCP!</b>\n` +
+            `📦 <b>${escapeTelegramHtml(decRes.title || candidateId)}</b>\n` +
+            `🆔 Product ID: <code>${escapeTelegramHtml(decRes.productId || '')}</code>\n` +
+            `🔑 Mã kho đã đồng bộ: <b>${decRes.insertedCodes || 0}</b>`,
+          undefined,
+          fetchImpl
+        );
+        return { handled: true, action: 'cb_sourcing_approve' };
+      }
+      await telegramSendMessage(
+        botToken,
+        tgChatId,
+        `🗑️ Đã bỏ qua sản phẩm ứng viên <b>${escapeTelegramHtml(decRes.title || candidateId)}</b>.`,
+        undefined,
+        fetchImpl
+      );
+      return { handled: true, action: 'cb_sourcing_reject' };
     }
 
     if (data === 'm:home') {

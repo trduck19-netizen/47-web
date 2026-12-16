@@ -608,7 +608,9 @@
     "supAuthBasic": "Basic Auth",
     "supAuthNone": "No Auth",
     "supMarkupPercent": "Percent (%)",
-    "supMarkupFixed": "Fixed (Core)"
+    "supMarkupFixed": "Fixed (Core)",
+    "akScope_SELLER_SOURCING_BOT_MANAGE_name": "Seller API Sourcing Bot & Auto-Shop Governance",
+    "akScope_SELLER_SOURCING_BOT_MANAGE_desc": "Manage global sourcing bot kill-switches (Approval / Auto-Publish), lock per-seller API sourcing configs, and audit auto-shop anti-spam onboarding logs."
   },
   "admGrowthExt": {
     "vlaServerError": "Server responded with {status}: {statusText}",

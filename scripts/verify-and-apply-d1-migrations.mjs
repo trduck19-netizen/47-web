@@ -157,7 +157,8 @@ function main() {
         MAX(CASE WHEN id = '0107_api_key_device_limit_v1' THEN 1 ELSE 0 END) AS has_0107,
         MAX(CASE WHEN id = '0108_universal_qr_payment_core_v1' THEN 1 ELSE 0 END) AS has_0108,
         MAX(CASE WHEN id = '0109_digital_categories_and_payment_country_v1' THEN 1 ELSE 0 END) AS has_0109,
-        MAX(CASE WHEN id = '0110_seller_payment_guarantee_policy_v1' THEN 1 ELSE 0 END) AS has_0110
+        MAX(CASE WHEN id = '0110_seller_payment_guarantee_policy_v1' THEN 1 ELSE 0 END) AS has_0110,
+        MAX(CASE WHEN id = '0111_ch10b_autoshop_and_sourcing_bot_v1' THEN 1 ELSE 0 END) AS has_0111
       FROM schema_migrations;
       PRAGMA table_info(scam_identifier_reports);
       PRAGMA table_info(scam_sync_state);
@@ -235,6 +236,7 @@ function main() {
   const alreadyHas0108 = Number(inspectRes[9]?.results?.[0]?.has_0108 || 0) === 1;
   const alreadyHas0109 = Number(inspectRes[9]?.results?.[0]?.has_0109 || 0) === 1;
   const alreadyHas0110 = Number(inspectRes[9]?.results?.[0]?.has_0110 || 0) === 1;
+  const alreadyHas0111 = Number(inspectRes[9]?.results?.[0]?.has_0111 || 0) === 1;
   const sirCols = new Set((inspectRes[10]?.results || []).map((r) => String(r.name || '')));
   const sssCols = new Set((inspectRes[11]?.results || []).map((r) => String(r.name || '')));
   const raoCols = new Set((inspectRes[12]?.results || []).map((r) => String(r.name || '')));
@@ -2852,6 +2854,82 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0110_seller_payment_guarantee_policy_v1');`);
   }
 
+  // ── 0111_ch10b_autoshop_and_sourcing_bot_v1 (Auto-Shop Anti-Spam Logs + Bot Telegram API Sourcing) ──
+  statementsToApply.push(
+    `CREATE TABLE IF NOT EXISTS seller_sourcing_configs (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL UNIQUE,
+      supplier_id TEXT DEFAULT NULL,
+      source_api_url TEXT NOT NULL,
+      auth_type TEXT NOT NULL DEFAULT 'BEARER' CHECK (auth_type IN ('BEARER', 'API_KEY_HEADER', 'BASIC', 'NONE')),
+      auth_header_name TEXT NOT NULL DEFAULT 'Authorization',
+      credentials_encrypted TEXT DEFAULT NULL,
+      credentials_prefix TEXT DEFAULT NULL,
+      publish_mode TEXT NOT NULL DEFAULT 'APPROVAL_REQUIRED' CHECK (publish_mode IN ('APPROVAL_REQUIRED', 'AUTO_PUBLISH')),
+      markup_type TEXT NOT NULL DEFAULT 'PERCENT' CHECK (markup_type IN ('PERCENT', 'FIXED')),
+      markup_value REAL NOT NULL DEFAULT 15 CHECK (markup_value >= 0),
+      min_margin_pct REAL NOT NULL DEFAULT 5 CHECK (min_margin_pct >= 0),
+      max_unit_price_core INTEGER NOT NULL DEFAULT 5000000 CHECK (max_unit_price_core >= 1000),
+      daily_publish_limit INTEGER NOT NULL DEFAULT 20 CHECK (daily_publish_limit >= 1 AND daily_publish_limit <= 200),
+      default_category TEXT NOT NULL DEFAULT 'digital_service',
+      default_delivery_type TEXT NOT NULL DEFAULT 'AUTO_VAULT' CHECK (default_delivery_type IN ('AUTO_VAULT', 'MANUAL_SERVICE', 'EXTERNAL_LINK')),
+      is_enabled INTEGER NOT NULL DEFAULT 1 CHECK (is_enabled IN (0, 1)),
+      admin_locked INTEGER NOT NULL DEFAULT 0 CHECK (admin_locked IN (0, 1)),
+      admin_lock_reason TEXT DEFAULT NULL,
+      last_synced_at TEXT DEFAULT NULL,
+      last_sync_status TEXT DEFAULT NULL,
+      last_sync_error TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_seller_sourcing_configs_enabled ON seller_sourcing_configs(is_enabled, admin_locked, updated_at);`,
+    `CREATE TABLE IF NOT EXISTS seller_sourcing_candidates (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      config_id TEXT NOT NULL,
+      external_item_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      cost_core INTEGER NOT NULL CHECK (cost_core >= 0),
+      sell_price_core INTEGER NOT NULL CHECK (sell_price_core >= 1000),
+      stock_codes_encrypted TEXT DEFAULT NULL,
+      stock_count INTEGER NOT NULL DEFAULT 0 CHECK (stock_count >= 0),
+      category TEXT NOT NULL DEFAULT 'digital_service',
+      delivery_type TEXT NOT NULL DEFAULT 'AUTO_VAULT',
+      status TEXT NOT NULL DEFAULT 'PENDING_APPROVAL' CHECK (status IN ('PENDING_APPROVAL', 'APPROVED_PUBLISHED', 'AUTO_PUBLISHED', 'REJECTED', 'FAILED')),
+      published_product_id TEXT DEFAULT NULL,
+      telegram_chat_id TEXT DEFAULT NULL,
+      telegram_message_id TEXT DEFAULT NULL,
+      decision_by TEXT DEFAULT NULL,
+      decision_at TEXT DEFAULT NULL,
+      error_message TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+      UNIQUE(seller_id, config_id, external_item_id)
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_seller_sourcing_candidates_seller_status ON seller_sourcing_candidates(seller_id, status, created_at DESC);`,
+    `CREATE INDEX IF NOT EXISTS idx_seller_sourcing_candidates_seller_published_day ON seller_sourcing_candidates(seller_id, status, decision_at);`,
+    `CREATE TABLE IF NOT EXISTS auto_shop_onboarding_logs (
+      id TEXT PRIMARY KEY,
+      member_id TEXT NOT NULL,
+      ip_hash TEXT DEFAULT NULL,
+      device_hash TEXT DEFAULT NULL,
+      requested_slug TEXT NOT NULL,
+      risk_score INTEGER NOT NULL DEFAULT 0 CHECK (risk_score >= 0 AND risk_score <= 100),
+      risk_reasons_json TEXT NOT NULL DEFAULT '[]',
+      decision TEXT NOT NULL CHECK (decision IN ('AUTO_APPROVED', 'QUEUED_REVIEW', 'BLOCKED_SPAM')),
+      seller_id TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_auto_shop_logs_ip_time ON auto_shop_onboarding_logs(ip_hash, created_at);`,
+    `CREATE INDEX IF NOT EXISTS idx_auto_shop_logs_device_time ON auto_shop_onboarding_logs(device_hash, created_at);`,
+    `INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES ('sourcing_bot_global_enabled', 'true', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));`,
+    `INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES ('sourcing_bot_allow_auto_publish', 'true', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));`
+  );
+  if (!alreadyHas0111) {
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0111_ch10b_autoshop_and_sourcing_bot_v1');`);
+  }
+
   // 2. Apply all missing DDL cleanly via temporary SQL file (skipped in --verify-only mode or when nothing to apply)
   if (!isVerifyOnly && statementsToApply.length > 0) {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcg-mig-apply-'));
@@ -2923,7 +3001,8 @@ function main() {
         MAX(CASE WHEN id = '0107_api_key_device_limit_v1' THEN 1 ELSE 0 END) AS has_0107,
         MAX(CASE WHEN id = '0108_universal_qr_payment_core_v1' THEN 1 ELSE 0 END) AS has_0108,
         MAX(CASE WHEN id = '0109_digital_categories_and_payment_country_v1' THEN 1 ELSE 0 END) AS has_0109,
-        MAX(CASE WHEN id = '0110_seller_payment_guarantee_policy_v1' THEN 1 ELSE 0 END) AS has_0110
+        MAX(CASE WHEN id = '0110_seller_payment_guarantee_policy_v1' THEN 1 ELSE 0 END) AS has_0110,
+        MAX(CASE WHEN id = '0111_ch10b_autoshop_and_sourcing_bot_v1' THEN 1 ELSE 0 END) AS has_0111
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
@@ -3011,6 +3090,8 @@ function main() {
       SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table' AND name IN ('seller_qr_gateways', 'seller_qr_payment_intents', 'seller_qr_webhook_events');
       SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'index' AND name IN ('idx_seller_qr_gateways_active', 'idx_qr_intents_parent_payee', 'idx_qr_intents_memo_lookup', 'idx_qr_intents_external_id', 'idx_qr_intents_expiry', 'idx_qr_intents_pending_exact_amt', 'idx_qr_webhook_events_seller');
       SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_sellers_payment_country_mode';
+      SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table' AND name IN ('seller_sourcing_configs', 'seller_sourcing_candidates', 'auto_shop_onboarding_logs');
+      SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'index' AND name IN ('idx_seller_sourcing_configs_enabled', 'idx_seller_sourcing_candidates_seller_status', 'idx_seller_sourcing_candidates_seller_published_day', 'idx_auto_shop_logs_ip_time', 'idx_auto_shop_logs_device_time');
     `,
   });
 
@@ -3067,6 +3148,7 @@ function main() {
   const has0108 = Number(verifyRes[6]?.results?.[0]?.has_0108 || 0) === 1;
   const has0109 = Number(verifyRes[6]?.results?.[0]?.has_0109 || 0) === 1;
   const has0110 = Number(verifyRes[6]?.results?.[0]?.has_0110 || 0) === 1;
+  const has0111 = Number(verifyRes[6]?.results?.[0]?.has_0111 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
   const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
@@ -3393,6 +3475,9 @@ function main() {
   const has0109State = has0109Cols && (!tableSet.has('sellers') || has0109Idx) && has0109;
   const has0110Col = !tableSet.has('sellers') || postSellerCols.has('payment_guarantee_policy');
   const has0110State = has0110Col && has0110;
+  const s0111TablesCount = Number(verifyRes[85]?.results?.[0]?.cnt || 0);
+  const s0111IdxCount = Number(verifyRes[86]?.results?.[0]?.cnt || 0);
+  const has0111State = s0111TablesCount === 3 && s0111IdxCount === 5 && has0111;
 
   const hasMemberTrustScore = postMemberCols.has('trust_score');
   const hasMemberTrustUpdatedAt = postMemberCols.has('trust_updated_at');
@@ -3423,7 +3508,7 @@ function main() {
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
   log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} dot2_appeals=${hasDot2AppealsCols} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
   log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols} has_0077=${has0077} sponsored_tables=${sponsoredTablesCount}/6 has_0078=${has0078} sponsored_hardening_tables=${sponsoredHardeningTablesCount}/3 sp_forfeit_col=${hasSpForfeitCol} has_0079=${has0079} digital_tables=${digitalTablesCount}/7 digital_flags=${digitalFlagsCount}/7 attempt_lease_owner=${hasAttemptLeaseOwnerCol} so_bundle_cols=${hasSoBundleCols} has_0080=${has0080} seller_tg_tables=${sellerTgTablesCount}/6 seller_tg_settings=${sellerTgSettingsCount}/2 has_0081=${has0081} seller_tg_wave2_tables=${sellerTgWave2TablesCount}/2 stc_rate_cols=${hasStcRateCols} has_0082=${has0082} ai_0082_cols=${hasAi0082Cols} ai_trace_idx=${hasAiTraceIdIndex} has_0083=${has0083} ai_kb_tbl=${hasAiKbTable} ai_kb_idx=${hasAiKbIndex} ai_0083_cols=${hasAi0083Cols} ai_routing_idx=${hasAiRoutingIdx} has_0084=${has0084} deal_hunter_tables=${dealHunterTablesCount}/6 deal_hunter_settings=${dealHunterSettingsCount}/11`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081} has_0082=${has0082} has_0083=${has0083} has_0084=${has0084} has_0085=${has0085} has_0086=${has0086} hot_idx_0086=${hotIdx0086Count}/${applicable0086Indexes.length} has_0087=${has0087} hot_idx_0087=${hotIdx0087Count}/${applicable0087Indexes.length} has_0088=${has0088} has_0088_state=${has0088State} has_0089=${has0089} has_0089_state=${has0089State} has_0090=${has0090} has_0090_state=${has0090State} has_0091=${has0091} gw_0091_tables=${gw0091TablesCount}/6 gw_0091_idx=${gw0091IdxCount}/6 has_0091_state=${has0091State} has_0092=${has0092} sas_0092_tbl=${has0092SettlementsTable} sas_0092_idx=${sas0092IdxCount}/3 has_0092_state=${has0092State} has_0093=${has0093} has_0093_state=${has0093State} has_0094=${has0094} has_0094_state=${has0094State} has_0095=${has0095} bounty_0095_tbl=${bounty0095TablesCount}/2 bounty_0095_idx=${bounty0095IdxCount}/3 has_0095_state=${has0095State} has_0096=${has0096} ch3_0096_tbl=${passkey0096TablesCount}/2 ch3_0096_idx=${ch3_0096IdxCount}/5 has_0096_state=${has0096State} has_0097=${has0097} has_0097_state=${has0097State} has_0098=${has0098} mcp_0098_tbl=${mcp0098TablesCount}/2 mcp_0098_idx=${mcp0098IdxCount}/3 has_0098_state=${has0098State} has_0099=${has0099} r2_0099_tbl=${r2_0099TablesCount}/2 r2_0099_idx=${r2_0099IdxCount}/4 has_0099_state=${has0099State} has_0100=${has0100} ip_0100_tbl=${hasIpCopyrightReportsTable} ch52_0100_idx=${ch52_0100IdxCount} has_0100_state=${has0100State} has_0101=${has0101} zrss_0101_tbl=${hasZrssTable} zrss_0101_idx=${hasZrssIdx} has_0101_state=${has0101State} has_0102=${has0102} aaa_0102_tbl=${hasAaaTable} aaa_0102_idx=${aaaIdxCount}/2 has_0102_state=${has0102State} has_0103=${has0103} ptg_0103_tbl=${hasPtgTable} ptg_0103_idx=${ptgIdxCount}/2 has_0103_state=${has0103State} has_0104=${has0104} ups_0104_tbl=${hasUpsTable} ups_0104_idx=${upsIdxCount}/2 has_0104_state=${has0104State} has_0105=${has0105} ssi_0105_tbl=${hasSsiTable} ssi_0105_idx=${ssiIdxCount}/3 has_0105_state=${has0105State} has_0106=${has0106} dc_0106_tbl=${dc0106TablesCount}/5 dc_0106_idx=${dc0106IdxCount}/5 has_0106_state=${has0106State} has_0107=${has0107} sak_0107_col=${hasSak0107Col} sak_0107_tbl=${hasSak0107Tbl} sak_0107_idx=${sak0107IdxCount}/2 has_0107_state=${has0107State} has_0108=${has0108} uqr_0108_tbl=${uqr0108TablesCount}/3 uqr_0108_idx=${uqr0108IdxCount}/7 has_0108_state=${has0108State} has_0109=${has0109} pc_0109_cols=${has0109Cols} pc_0109_idx=${has0109Idx} has_0109_state=${has0109State} has_0110=${has0110} pgp_0110_col=${has0110Col} has_0110_state=${has0110State}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081} has_0082=${has0082} has_0083=${has0083} has_0084=${has0084} has_0085=${has0085} has_0086=${has0086} hot_idx_0086=${hotIdx0086Count}/${applicable0086Indexes.length} has_0087=${has0087} hot_idx_0087=${hotIdx0087Count}/${applicable0087Indexes.length} has_0088=${has0088} has_0088_state=${has0088State} has_0089=${has0089} has_0089_state=${has0089State} has_0090=${has0090} has_0090_state=${has0090State} has_0091=${has0091} gw_0091_tables=${gw0091TablesCount}/6 gw_0091_idx=${gw0091IdxCount}/6 has_0091_state=${has0091State} has_0092=${has0092} sas_0092_tbl=${has0092SettlementsTable} sas_0092_idx=${sas0092IdxCount}/3 has_0092_state=${has0092State} has_0093=${has0093} has_0093_state=${has0093State} has_0094=${has0094} has_0094_state=${has0094State} has_0095=${has0095} bounty_0095_tbl=${bounty0095TablesCount}/2 bounty_0095_idx=${bounty0095IdxCount}/3 has_0095_state=${has0095State} has_0096=${has0096} ch3_0096_tbl=${passkey0096TablesCount}/2 ch3_0096_idx=${ch3_0096IdxCount}/5 has_0096_state=${has0096State} has_0097=${has0097} has_0097_state=${has0097State} has_0098=${has0098} mcp_0098_tbl=${mcp0098TablesCount}/2 mcp_0098_idx=${mcp0098IdxCount}/3 has_0098_state=${has0098State} has_0099=${has0099} r2_0099_tbl=${r2_0099TablesCount}/2 r2_0099_idx=${r2_0099IdxCount}/4 has_0099_state=${has0099State} has_0100=${has0100} ip_0100_tbl=${hasIpCopyrightReportsTable} ch52_0100_idx=${ch52_0100IdxCount} has_0100_state=${has0100State} has_0101=${has0101} zrss_0101_tbl=${hasZrssTable} zrss_0101_idx=${hasZrssIdx} has_0101_state=${has0101State} has_0102=${has0102} aaa_0102_tbl=${hasAaaTable} aaa_0102_idx=${aaaIdxCount}/2 has_0102_state=${has0102State} has_0103=${has0103} ptg_0103_tbl=${hasPtgTable} ptg_0103_idx=${ptgIdxCount}/2 has_0103_state=${has0103State} has_0104=${has0104} ups_0104_tbl=${hasUpsTable} ups_0104_idx=${upsIdxCount}/2 has_0104_state=${has0104State} has_0105=${has0105} ssi_0105_tbl=${hasSsiTable} ssi_0105_idx=${ssiIdxCount}/3 has_0105_state=${has0105State} has_0106=${has0106} dc_0106_tbl=${dc0106TablesCount}/5 dc_0106_idx=${dc0106IdxCount}/5 has_0106_state=${has0106State} has_0107=${has0107} sak_0107_col=${hasSak0107Col} sak_0107_tbl=${hasSak0107Tbl} sak_0107_idx=${sak0107IdxCount}/2 has_0107_state=${has0107State} has_0108=${has0108} uqr_0108_tbl=${uqr0108TablesCount}/3 uqr_0108_idx=${uqr0108IdxCount}/7 has_0108_state=${has0108State} has_0109=${has0109} pc_0109_cols=${has0109Cols} pc_0109_idx=${has0109Idx} has_0109_state=${has0109State} has_0110=${has0110} pgp_0110_col=${has0110Col} has_0110_state=${has0110State} has_0111=${has0111} ch10b_0111_tbl=${s0111TablesCount}/3 ch10b_0111_idx=${s0111IdxCount}/5 has_0111_state=${has0111State}`);
 
   if (
     !hasMemberTrustScore ||
@@ -3476,9 +3561,10 @@ function main() {
     !has0108State ||
     !has0109State ||
     !has0110State ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081 || !has0082 || !has0083 || !has0084 || !has0085 || (all0086IndexesPresentOrScheduled && !has0086) || (all0087IndexesPresentOrScheduled && !has0087) || !has0088 || !has0089 || !has0090 || !has0091 || !has0092 || !has0093 || !has0094 || !has0095 || !has0096 || !has0097 || !has0098 || !has0099 || !has0100 || !has0101 || !has0102 || !has0103 || !has0104 || !has0105 || !has0106 || !has0107 || !has0108 || !has0109 || !has0110))
+    !has0111State ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081 || !has0082 || !has0083 || !has0084 || !has0085 || (all0086IndexesPresentOrScheduled && !has0086) || (all0087IndexesPresentOrScheduled && !has0087) || !has0088 || !has0089 || !has0090 || !has0091 || !has0092 || !has0093 || !has0094 || !has0095 || !has0096 || !has0097 || !has0098 || !has0099 || !has0100 || !has0101 || !has0102 || !has0103 || !has0104 || !has0105 || !has0106 || !has0107 || !has0108 || !has0109 || !has0110 || !has0111))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0110 columns/table/trigger/index/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0111 columns/table/trigger/index/record missing.');
   }
 
   log(`D1_MIGRATE_VERIFY_EXIT=0`);

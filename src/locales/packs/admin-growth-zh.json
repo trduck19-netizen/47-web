@@ -608,7 +608,9 @@
     "supAuthBasic": "Basic 认证",
     "supAuthNone": "无认证",
     "supMarkupPercent": "按百分比 (%)",
-    "supMarkupFixed": "固定金额 (Core)"
+    "supMarkupFixed": "固定金额 (Core)",
+    "akScope_SELLER_SOURCING_BOT_MANAGE_name": "卖家 API 寻源机器人与自动开店治理",
+    "akScope_SELLER_SOURCING_BOT_MANAGE_desc": "管理全平台寻源机器人开关（人工审核/自动上架）、锁定单个卖家 API 寻源配置，并审计自动开店防垃圾注册日志。"
   },
   "admGrowthExt": {
     "vlaServerError": "服务器返回状态码 {status}：{statusText}",
