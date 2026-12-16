@@ -1,0 +1,7 @@
+# Live Visual & Clipboard QA Report (Headless Chrome CDP fallback per GEMINI.md §1) — SHA: 7ee4fc42
+TIMESTAMP_UTC=2026-12-16T14:59:34.307Z
+[PASS] mobile_home_vi_clipboard (390x844) len=2544 offlineSnapshot=true buyerMcp=true sellerMcp=true deviceId=true noRawTokens=true overflow=0 errs=0/0/0
+[PASS] features_desktop_vi_7ee4fc42 (1366x768) preH=224px scrollH=440px snapshot=true buyerMcp=true overflow=0 shot=features_desktop_vi_7ee4fc42.webp(90.2KiB)
+[PASS] features_mobile_en_7ee4fc42 (390x844) preH=224px overflowWrap=anywhere wordBreak=normal snapshot=true sellerMcp=true overflow=0 shot=features_mobile_en_7ee4fc42.webp(94.9KiB)
+VISUAL_QA_PASSED=3/3
+VISUAL_QA_EXIT=0

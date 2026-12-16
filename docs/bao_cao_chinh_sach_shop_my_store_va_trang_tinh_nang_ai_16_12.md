@@ -72,10 +72,17 @@
 
 ## 5. Commit ID & Khôi Phục (`Rollback`)
 
-- **Code commit:** `d3cacf96` (`d3cacf96112a2c36f62f3239a7c6237320ecd056`).
+- **Code commits:**
+  - `d3cacf96` (`d3cacf96112a2c36f62f3239a7c6237320ecd056`) — Để trắng 3 chính sách gian hàng (`0110`), Mobile `My Store`, ô Hero AI Copy & trang `/features` + `/llms.txt`.
+  - `c5c655ed` — Nâng cấp mẫu câu sao chép thành **Self-Contained AI Playbook Prompt** đủ 6 ngôn ngữ (hoạt động 100% cả trên app AI không tự mở URL như Gemini Mobile) + mở tường minh 6 bot AI trong `public/robots.txt` + mở rộng Suite `#111` (`8/8 PASS`).
+  - `7ee4fc42` (`7ee4fc428dc1a2f59fb5c703ba615852791e73ce`) — Cố định `wordBreak: 'normal', overflowWrap: 'anywhere'` trên `<pre>` của `PlatformFeaturesView.tsx` (hết ngắt giữa từ tiếng Anh/Việt trên Mobile `390×844` do `.font-mono { word-break: break-all }`).
+- **Kiểm chứng bản nâng cấp cuối `7ee4fc42`:**
+  - 10-Gate Clean-Worktree: **`10/10 PASS`** (`111/111` suites, `tscPass2=1,222 <= 1,224`, `th-CaTs5ft3.js=648.49 KiB`, `_worker.js=7.20 MiB`, **`leanMatchesDeployExact=true`** — [`docs/release_metrics_7ee4fc42.json`](release_metrics_7ee4fc42.json), [`docs/tsc_ratchet_7ee4fc42.log`](tsc_ratchet_7ee4fc42.log)).
+  - Dual Pages Deploy & Live Probes: `DEPLOY_ALL_EXIT=0` (Shop `https://002519e9.universal-mall-shop.pages.dev`, Admin `https://da85a6b8.admin-universal-mall.pages.dev`, `X-Build-Id=7ee4fc42` — [`docs/deploy_all_7ee4fc42.log`](deploy_all_7ee4fc42.log)), Security **`8/8 PASS`** ([`docs/live_security_probes_7ee4fc42.log`](live_security_probes_7ee4fc42.log)), Policy **`36/36 HTTP 200`** ([`docs/live_policy_links_7ee4fc42.log`](live_policy_links_7ee4fc42.log)), `robots.txt` (`974 B`) mở tường minh `6` bot AI & `/llms.txt`.
+  - Live Clipboard & Visual QA ([`docs/visual_qa_7ee4fc42.log`](visual_qa_7ee4fc42.log)): **`3/3 PASS`** (`mobile_home_vi_clipboard`: sao chép thực tế `2.544` ký tự đủ `BẢN TÓM TẮT CHÍNH THỨC`, `https://universal-mall-shop.pages.dev/api/mcp/buyer`, `/api/mcp/seller`, `X-Device-Id`, `0` placeholder sót; `features_desktop_vi_7ee4fc42.webp` `90.2 KiB` & `features_mobile_en_7ee4fc42.webp` `94.9 KiB`: `preH=224px`, `wordBreak=normal`, `overflowWrap=anywhere`, `0px` overflow) + **`VISUAL_INSPECTION: PASS`**.
 - **Lệnh khôi phục an toàn (`Zero Destructive Git`):**
   ```bash
-  git revert --no-commit d3cacf96
+  git revert --no-commit 7ee4fc42 c5c655ed d3cacf96
   git commit -m "revert: rollback blank store policies, mobile My Store nav & Platform Features AI guide"
   # Cột sellers.payment_guarantee_policy (Migration 0110) mang tính cộng thêm an toàn, không cần xóa cột D1;
   # Deploy lại bằng gói sạch đã kiểm chứng hoặc Rollback deployment trên Cloudflare Pages về bản 6428232d.

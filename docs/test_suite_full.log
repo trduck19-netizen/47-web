@@ -536,13 +536,13 @@ SUMMARY: 32/32 checks passed.
 
 ▶ [17/111] test:auth-admin-reset (node --import tsx --test scripts/tests/test_admin_reset_password.ts)
 ▶ admin password reset and storefront login with shared configuration
-  ✔ requires admin authorization, a non-empty string password and configured pepper (21.6238ms)
-  ✔ reports no successful write for an absent member (0.5622ms)
-  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.7048ms)
-  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (17.1503ms)
-  ✔ only authorized operators see no-store deployment fingerprints (9.5911ms)
-  ✔ new member bootstrap still accepts its configured initial credentials (28.4551ms)
-✔ admin password reset and storefront login with shared configuration (113.2336ms)
+  ✔ requires admin authorization, a non-empty string password and configured pepper (22.5763ms)
+  ✔ reports no successful write for an absent member (0.513ms)
+  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.657ms)
+  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (16.1459ms)
+  ✔ only authorized operators see no-store deployment fingerprints (8.5268ms)
+  ✔ new member bootstrap still accepts its configured initial credentials (28.2694ms)
+✔ admin password reset and storefront login with shared configuration (111.3006ms)
 ℹ tests 7
 ℹ suites 0
 ℹ pass 7
@@ -550,7 +550,7 @@ SUMMARY: 32/32 checks passed.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 659.8703
+ℹ duration_ms 654.7478
 
 ▶ [18/111] test:scam-risk (node --import tsx scripts/tests/test_scam_risk_dot1.ts)
 ✅ [PASS 1] 1. Migration 0070 schema + PEPPER_SALT fail-closed + non-blocking skip
@@ -1982,11 +1982,12 @@ PASS [4] 4. Mobile Bottom Nav replaces Cart with My Store linking to Seller Port
 PASS [5] 5. AI Quick-Connect card replaces 0s Vault promo inside same box with accessible non-disabling Copy button
 PASS [6] 6. Upgraded GET /llms.txt exposes full platform capabilities & step-by-step Buyer/Seller MCP guide with zero secret leaks
 PASS [7] 7. Routing, App.tsx <= 1500 lines, 17 Seller tabs, IN_SCOPE i18n lock & 6-language parity
+PASS [8] 8. Self-contained 6-language AI playbook prompt (works offline without URL fetch) & explicit AI-bot robots.txt
 
-ALL 7 SUITE #111 (BLANK POLICIES, MY STORE NAV, AI COPY BOX & PLATFORM FEATURES) TESTS PASSED.
+ALL 8 SUITE #111 (BLANK POLICIES, MY STORE NAV, AI COPY BOX & PLATFORM FEATURES) TESTS PASSED.
 
 ▶ [110/111] test:e2e-wrangler-messages (node scripts/tests/e2e_wrangler_messages.mjs)
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-16T13:56:42.745Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-16T14:56:26.303Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -2011,7 +2012,7 @@ PASS | admin_replies_to_buyer_support
 Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 
 ▶ [111/111] test:e2e-wrangler-trust (node scripts/tests/e2e_wrangler_trust_visual.mjs)
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-16T13:57:08.392Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-16T14:56:51.327Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -2032,7 +2033,7 @@ PASS | holiday_theme_activates_after_seller_opt_in
 PASS | admin_global_off_hides_holiday_preserving_seller_brand_and_opt_in
 PASS | admin_scheduled_window_re_enables_seller_holiday_automatically
 SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
-SMART_TEST_SUMMARY mode=all suites=111/111 totalPlan=111 failed=0 elapsedMs=270777 SMART_TEST_EXIT=0
+SMART_TEST_SUMMARY mode=all suites=111/111 totalPlan=111 failed=0 elapsedMs=251786 SMART_TEST_EXIT=0
 [SellerProducts risk screening unavailable] MISSING_CONFIGURATION
 [SellerProducts risk screening unavailable] LOOKUP_FAILED
 [Heal order error] table orders has no column named product_id
@@ -2199,7 +2200,7 @@ SMART_TEST_SUMMARY mode=all suites=111/111 totalPlan=111 failed=0 elapsedMs=2707
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:638:19)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:605:3)
-[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797429236020
+[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797432834596
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:8088:10)
@@ -2370,7 +2371,7 @@ SMART_TEST_SUMMARY mode=all suites=111/111 totalPlan=111 failed=0 elapsedMs=2707
   errcode: 1,
   errstr: 'SQL logic error'
 }
-[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797429246027_f9f7681138ad4bdc WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
+[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797432844536_d9acd17c44a3bac9 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_03 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
 [DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwr_m4_03 WATCH_NOTIFY_BATCH_AND_VERIFY_READ_FAILED SQLITE_BUSY: raw_internal_stack_should_not_leak_write
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_01 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
@@ -2450,5 +2451,5 @@ Error initializing AdminDataService: ReferenceError: localStorage is not defined
 [ai-key alert email skipped/failed] Chưa cấu hình API Key gửi email (RESEND_API_KEY / BREVO_API_KEY / SENDGRID_API_KEY).
 
 ---
-VERIFIED_SHA=d3cacf96 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-16T13:53:13.428Z FINISHED_AT=2026-12-16T13:57:44.402Z
+VERIFIED_SHA=7ee4fc42 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-16T14:53:12.497Z FINISHED_AT=2026-12-16T14:57:24.440Z
 FULL_SUITE_EXIT=0

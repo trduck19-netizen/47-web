@@ -1,0 +1,1 @@
+{"ok":true,"mode":"verify-only","baselinePath":"scripts/tsc-baseline.json","prevBaselineSha":"1408bcfb","headSha":"7ee4fc42","maxTotalErrors":1224,"currentTotalErrors":1222,"filesWithDebtCount":130,"checkedChangedTsFiles":210,"perFileDiffZeroPassed":true,"canRatchetDown":true}
