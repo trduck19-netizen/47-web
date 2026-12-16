@@ -274,7 +274,7 @@ test('A7 & A8: Mobile header touch targets >= 44px, Admin password toggle access
 test('B1–B5: AdminTopbar, FormModal/ConfirmModal, DigitalFeatures, StatCard, Orders sync formatting & Config panel contracts', () => {
   const topbarSrc = readRepo('src/admin/components/AdminTopbar.tsx');
   assert.ok(topbarSrc.includes('<h1') && topbarSrc.includes('min-w-0 flex-1') && topbarSrc.includes('admin-topbar-title-region'), 'AdminTopbar must give title generous min-w-0 flex-1 space');
-  assert.ok(topbarSrc.includes('isQuickActionOpen') && topbarSrc.includes("isEn ? 'More' : 'Thêm'"), 'AdminTopbar must consolidate secondary tools into More menu');
+  assert.ok(topbarSrc.includes('isQuickActionOpen') && topbarSrc.includes("t('admShellExt.moreToolsBtn')"), 'AdminTopbar must consolidate secondary tools into More menu');
 
   const sidebarSrc = readRepo('src/admin/components/AdminSidebar.tsx');
   assert.ok(sidebarSrc.includes('aria-current={isActive ? \'page\' : undefined}'), 'AdminSidebar must expose aria-current="page"');
@@ -290,7 +290,7 @@ test('B1–B5: AdminTopbar, FormModal/ConfirmModal, DigitalFeatures, StatCard, O
   assert.ok(dfSrc.includes('min-h-[36px] min-w-[44px]'), 'DigitalFeaturesModule switches must have widened hit targets');
 
   const statCardSrc = readRepo('src/admin/components/ui/StatCard.tsx');
-  assert.ok(statCardSrc.includes('compact?: boolean') && statCardSrc.includes('vs yesterday'), 'StatCard must support compact mode and bilingual default change label');
+  assert.ok(statCardSrc.includes('compact?: boolean') && statCardSrc.includes("t('admShellExt.vsYesterday')"), 'StatCard must support compact mode and 6-lang default change label');
 
   // Orders sync formatter: zero raw COMPLETE_EMPTY in UI label
   const emptyStatusVi = formatOrdersSyncStatus(

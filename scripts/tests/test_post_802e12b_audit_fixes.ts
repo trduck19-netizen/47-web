@@ -588,7 +588,11 @@ async function main() {
     assert.ok(adminAppSrc.includes("currentBase === 'ai-rag' ? '?tab=knowledge'"), 'AdminApp must preserve ?tab=knowledge on #/ai-rag alias');
     assert.ok(appSrc.includes("'#/ai-control-center'") && appSrc.includes("'#/ai-rag'"), 'App.tsx ADMIN_HASH_PREFIXES must include AI Center routes');
     assert.ok(sidebarSrc.includes("id: 'ai-control-center'"), 'AdminSidebar must include ai-control-center item');
-    assert.ok(topbarSrc.includes("'ai-control-center'"), 'AdminTopbar must include ai-control-center title');
+    const adminCoreEn = JSON.parse(readRepo('src/locales/packs/admin-core-en.json'));
+    assert.ok(
+      topbarSrc.includes('admShellExt.tab_') && Boolean(adminCoreEn?.admShellExt?.tab_ai_control_center),
+      'AdminTopbar must include ai-control-center title via 6-lang admShellExt pack'
+    );
     assert.ok(autoSrc.includes('automation-ai-center-card') && autoSrc.includes('onOpenAiCenter'), 'AutomationCenterModule must expose quick-access AI card');
     assert.ok(i18nGuardSrc.includes("'src/admin/modules/AiControlCenterModule.tsx'"), 'AiControlCenterModule must be scanned by check-hardcoded-i18n');
     assert.ok(i18nGuardSrc.includes("'src/admin/modules/AutomationCenterModule.tsx'"), 'AutomationCenterModule must be scanned by check-hardcoded-i18n');
@@ -609,12 +613,12 @@ async function main() {
       'Must remove premature 1500ms race-and-commit that flashed VI dict on slow networks'
     );
     assert.ok(
-      langCtxSrc.includes('if (loadedDict && isLocaleChunkLoaded(targetLang)) {\n            commitLangSwitch();\n          }'),
-      'setLanguage must commit ONLY after loadedDict resolves and target chunk is actually loaded'
+      langCtxSrc.includes('if (loadedDict && isLocaleChunkLoaded(targetLang, reqPacks)) {\n            commitLangSwitch();\n          }'),
+      'setLanguage must commit ONLY after loadedDict resolves and target chunk + domain packs are loaded'
     );
     assert.ok(
-      langCtxSrc.includes('if (loadedDict && isLocaleChunkLoaded(nextLang)) {\n            commitUrlSync();\n          }'),
-      'syncLanguageFromUrl must also defer commit until loadedDict resolves (zero premature VI flash on slow/offline popstate)'
+      langCtxSrc.includes('if (loadedDict && isLocaleChunkLoaded(nextLang, reqPacks)) {\n            commitUrlSync();\n          }'),
+      'syncLanguageFromUrl must also defer commit until loadedDict + domain packs resolve'
     );
     assert.equal(
       langCtxSrc.includes('finalizeUrlSync'),

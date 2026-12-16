@@ -324,8 +324,14 @@ async function run() {
     assert.equal(sidebarSrc.includes("t('adminSidebarStrict.k50')"), false, 'AdminSidebar must remove duplicate SEO News Articles #/news link');
 
     const topbarSrc = readRepo('src/admin/components/AdminTopbar.tsx');
-    for (const tab of ['telegram:', 'messages:', "'automation-center':", "'supplier-connectors':"]) {
-      assert.ok(topbarSrc.includes(tab), `AdminTopbar must define explicit title for ${tab}`);
+    const adminCoreEn = JSON.parse(readRepo('src/locales/packs/admin-core-en.json'));
+    const adminCoreVi = JSON.parse(readRepo('src/locales/packs/admin-core-vi.json'));
+    assert.ok(topbarSrc.includes('admShellExt.tab_'), 'AdminTopbar must resolve tab titles via 6-lang admShellExt.tab_* keys');
+    for (const tabKey of ['tab_telegram', 'tab_messages', 'tab_automation_center', 'tab_supplier_connectors']) {
+      assert.ok(
+        Boolean(adminCoreEn?.admShellExt?.[tabKey]) && Boolean(adminCoreVi?.admShellExt?.[tabKey]),
+        `admin-core locale pack must define explicit title for ${tabKey}`
+      );
     }
 
     const hpSecSrc = readRepo('src/admin/modules/HomepageSectionsModule.tsx');
@@ -353,7 +359,7 @@ async function run() {
       'PrivateCodesModule must gate QuickFomoAdjustModal behind isDevMode'
     );
     assert.ok(
-      privModSrc.includes('clearLabel={`🎮 Tất cả game (${games.length})`}'),
+      privModSrc.includes("clearLabel={t('admOpsAExt.pc_allGamesOption', { count: games.length })}"),
       'PrivateCodesModule filter must use lightweight SearchableGameSelect combobox'
     );
     assert.equal(
@@ -363,8 +369,17 @@ async function run() {
     );
 
     const cmsSrc = readRepo('src/admin/modules/ContentCMSModule.tsx');
-    assert.ok(cmsSrc.includes('3. Mục Giới Thiệu Sự Kiện Giật Code'), 'ContentCMSModule Giveaways heading must be numbered 3.');
-    assert.ok(cmsSrc.includes('9. Tên Website, Logo, Hình Ảnh Nhận Diện'), 'ContentCMSModule Branding heading must be numbered 9.');
+    const opsBVi = JSON.parse(readRepo('src/locales/packs/admin-ops-b-vi.json'));
+    assert.ok(
+      cmsSrc.includes("t('admOpsBExt.cms_sec3Title')") &&
+        String(opsBVi?.admOpsBExt?.cms_sec3Title || '').includes('3. Mục Giới Thiệu Sự Kiện Giật Code'),
+      'ContentCMSModule Giveaways heading must be numbered 3.'
+    );
+    assert.ok(
+      cmsSrc.includes("t('admOpsBExt.cms_sec9Title')") &&
+        String(opsBVi?.admOpsBExt?.cms_sec9Title || '').includes('9. Tên Website, Logo, Hình Ảnh Nhận Diện'),
+      'ContentCMSModule Branding heading must be numbered 9.'
+    );
 
     for (const p of ['src/admin/modules/ProfileModule.tsx', 'src/admin/services/adminDataService.ts', 'src/services/dataService.ts']) {
       assert.equal(readRepo(p).includes('118.69.182.44'), false, `${p} must not contain hardcoded fake IP 118.69.182.44`);

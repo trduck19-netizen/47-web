@@ -202,7 +202,7 @@ async function main() {
 
     const baseline = i18nScanner.loadI18nBaseline(i18nScanner.DEFAULT_BASELINE_PATH);
     assert.ok(baseline !== null, 'scripts/i18n-baseline.json must exist and parse');
-    assert.ok(baseline.maxTotalViolations > 0);
+    assert.ok(baseline.maxTotalViolations >= 0);
     for (const k of Object.keys(baseline.byFile)) {
       assert.equal(k.includes('\\'), false, `Baseline key must use POSIX forward slashes: ${k}`);
     }
@@ -226,23 +226,31 @@ async function main() {
     assert.equal(newFileReg.perFileRegressions.length, 1);
     assert.equal(newFileReg.perFileRegressions[0].isNewOrCleanFile, true);
 
-    // Existing debt file increases by +1 -> rejected
-    const sampleDebtKey = Object.keys(baseline.byFile)[0];
-    assert.ok(sampleDebtKey);
+    // Existing debt file increases by +1 -> rejected (uses synthetic debt baseline when live repo has 0 debt)
+    const sampleDebtKey = Object.keys(baseline.byFile)[0] || 'src/components/SyntheticLegacyDebtFile.tsx';
+    const debtBaseline: I18nBaselinePayload = Object.keys(baseline.byFile).length > 0
+      ? baseline
+      : {
+          ...baseline,
+          maxTotalViolations: 5,
+          filesWithDebtCount: 1,
+          byFile: { [sampleDebtKey]: 5 },
+        };
+    const debtCounts: Record<string, number> = { ...baseCounts, [sampleDebtKey]: debtBaseline.byFile[sampleDebtKey] };
     const incDebtReg = i18nScanner.evaluateRepoI18nRatchet({
-      currentByFile: { ...baseCounts, [sampleDebtKey]: baseline.byFile[sampleDebtKey] + 1 },
-      baseline,
+      currentByFile: { ...debtCounts, [sampleDebtKey]: debtBaseline.byFile[sampleDebtKey] + 1 },
+      baseline: debtBaseline,
     });
     assert.equal(incDebtReg.passed, false);
     assert.equal(incDebtReg.perFileRegressions.some((r) => r.file === sampleDebtKey), true);
 
     // IN_SCOPE file cannot carry debt even if poisoned baseline has it
     const poisonedBaseline: I18nBaselinePayload = {
-      ...baseline,
-      byFile: { ...baseline.byFile, 'src/components/StoreView.tsx': 5 },
+      ...debtBaseline,
+      byFile: { ...debtBaseline.byFile, 'src/components/StoreView.tsx': 5 },
     };
     const inScopeViolation = i18nScanner.evaluateRepoI18nRatchet({
-      currentByFile: { ...baseCounts, 'src/components/StoreView.tsx': 1 },
+      currentByFile: { ...debtCounts, 'src/components/StoreView.tsx': 1 },
       baseline: poisonedBaseline,
     });
     assert.equal(inScopeViolation.passed, false);
@@ -250,8 +258,8 @@ async function main() {
 
     // Decreasing a debt file by -1 passes & marks canRatchetDown=true
     const reducedRes = i18nScanner.evaluateRepoI18nRatchet({
-      currentByFile: { ...baseCounts, [sampleDebtKey]: Math.max(0, baseline.byFile[sampleDebtKey] - 1) },
-      baseline,
+      currentByFile: { ...debtCounts, [sampleDebtKey]: Math.max(0, debtBaseline.byFile[sampleDebtKey] - 1) },
+      baseline: debtBaseline,
     });
     assert.equal(reducedRes.passed, true);
     assert.equal(reducedRes.canRatchetDown, true);

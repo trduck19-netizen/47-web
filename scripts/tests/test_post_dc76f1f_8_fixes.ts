@@ -341,7 +341,10 @@ async function run() {
       resolveSyncedUrlForLanguage('https://universal-mall-shop.pages.dev/', 'vi'),
       '/vi/'
     );
-    assert.ok(readRepo('index.html').includes("pathname === '/vi/admin'"), 'index.html anti-FOUC boot must recognize /vi/admin');
+    assert.ok(
+      readRepo('index.html').includes('/^\\/(?:(?:vi|en|zh|lo|th|ru)\\/)?admin(?:\\/|$)/i.test(pathname)'),
+      'index.html anti-FOUC boot must recognize /{lang}/admin across all 6 languages including /vi/admin'
+    );
   });
 
   // -------------------------------------------------------------------------
@@ -353,8 +356,12 @@ async function run() {
 
     const dashSrc = readRepo('src/admin/modules/DashboardModule.tsx');
     assert.ok(dashSrc.includes('subtextTestId="dashboard-giftcodes-scope-note"'));
-    assert.ok(dashSrc.includes('differs from #/codes rows'));
-    assert.ok(dashSrc.includes('khác bảng #/codes'));
+    const adminCoreEn = JSON.parse(readRepo('src/locales/packs/admin-core-en.json'));
+    const adminCoreVi = JSON.parse(readRepo('src/locales/packs/admin-core-vi.json'));
+    const allDashEn = JSON.stringify(adminCoreEn?.admShellExt || {});
+    const allDashVi = JSON.stringify(adminCoreVi?.admShellExt || {});
+    assert.ok(allDashEn.includes('#/codes'), 'EN admin-core pack must clarify scope vs #/codes');
+    assert.ok(allDashVi.includes('#/codes'), 'VI admin-core pack must clarify scope vs #/codes');
   });
 
   // -------------------------------------------------------------------------

@@ -105,8 +105,14 @@ async function main() {
 
     assert.ok(widgetSrc.includes('totalCount?: number | null'), 'RecentBalanceChangesWidget must accept totalCount prop');
     assert.ok(widgetSrc.includes('latestLedgerAt?: string | null'), 'RecentBalanceChangesWidget must accept latestLedgerAt prop');
-    assert.ok(widgetSrc.includes('Xem tất cả ${stats.totalCount} biến động trong Sổ Cái Ví'), 'VI footer must print stats.totalCount');
-    assert.ok(widgetSrc.includes('View all ${stats.totalCount} balance changes in Ledger'), 'EN footer must print stats.totalCount');
+    assert.ok(
+      widgetSrc.includes("t('admShellExt.viewAllLedgerCount', { count: formatNumber(stats.totalCount) })"),
+      'Footer must print stats.totalCount via 6-lang i18n pack'
+    );
+    const adminCoreVi = JSON.parse(readRepo('src/locales/packs/admin-core-vi.json'));
+    const adminCoreEn = JSON.parse(readRepo('src/locales/packs/admin-core-en.json'));
+    assert.ok(String(adminCoreVi?.admShellExt?.viewAllLedgerCount || '').includes('{count}'), 'VI footer pack must interpolate {count}');
+    assert.ok(String(adminCoreEn?.admShellExt?.viewAllLedgerCount || '').includes('{count}'), 'EN footer pack must interpolate {count}');
     assert.ok(widgetSrc.includes('data-testid="recent-balance-latest-note"'), 'Widget must render latest ledger provenance note');
     assert.equal(
       widgetSrc.includes('Xem tất cả ${transactions.length} biến động'),
@@ -267,9 +273,11 @@ async function main() {
       false,
       'ApiKeysModule must NOT silently rewrite Tier-0 single-mode scope to NEWS_FULL'
     );
+    const adminGrowthEn = JSON.parse(readRepo('src/locales/packs/admin-growth-en.json'));
     assert.ok(
       apiKeysSrc.includes('!capabilities.canCreateAdminFull && TIER0_RESTRICTED_SCOPES.has(String(newKeyScope).toUpperCase().trim())') &&
-        apiKeysSrc.includes('Tier-0 (SUPER_ADMIN / ADMIN_FULL only)'),
+        apiKeysSrc.includes("t('admApiExt.akErrTier0Refused'") &&
+        String(adminGrowthEn?.admApiExt?.akErrTier0Refused || '').includes('Tier-0'),
       'ApiKeysModule must explicitly refuse Tier-0 single-mode pick with error toast'
     );
   });

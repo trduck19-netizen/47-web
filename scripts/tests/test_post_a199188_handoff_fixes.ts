@@ -927,8 +927,19 @@ async function main() {
     const chartSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/admin/components/MultiLineAnalyticsChart.tsx'), 'utf8');
     const dashSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/admin/modules/DashboardModule.tsx'), 'utf8');
     assert(storeSrc.includes('data-testid="store-category-tabs"') && storeSrc.includes('data-category-id={tab.id}'), 'StoreView exposes deterministic tab testids');
-    assert(chartSrc.includes('`${timeRange}d Total`') && chartSrc.includes('`Tổng ${timeRange} ngày`'), 'MultiLineAnalyticsChart labels period total dynamically');
-    assert(dashSrc.includes('Wallet Top-ups (all-time):') && dashSrc.includes('Nạp ví (lũy kế):'), 'DashboardModule clarifies cumulative all-time top-ups');
+    const adminCoreEn = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'src/locales/packs/admin-core-en.json'), 'utf8'));
+    const adminCoreVi = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'src/locales/packs/admin-core-vi.json'), 'utf8'));
+    assert(
+      chartSrc.includes("t('admShellExt.chartPeriodTotal', { days: timeRange })") &&
+        String(adminCoreEn?.admShellExt?.chartPeriodTotal || '').includes('{days}') &&
+        String(adminCoreVi?.admShellExt?.chartPeriodTotal || '').includes('{days}'),
+      'MultiLineAnalyticsChart labels period total dynamically via 6-lang pack'
+    );
+    assert(
+      dashSrc.includes("t('admShellExt.dashWalletTopupsOnly'") &&
+        dashSrc.includes("t('admShellExt.dashWalletTopupsWithSepay'"),
+      'DashboardModule clarifies cumulative all-time top-ups via 6-lang pack'
+    );
 
     // A3 K3 forensics: 11 Mall queries, ZERO Scamer table queries!
     const k3Src = fs.readFileSync(path.join(REPO_ROOT, 'scripts/audit-k3-hkh-forensics.mjs'), 'utf8');

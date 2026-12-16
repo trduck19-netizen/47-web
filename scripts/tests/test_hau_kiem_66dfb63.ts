@@ -947,7 +947,14 @@ async function run() {
   // ==================== T10: Koda §1a, §6, §9 Parity Checks ====================
   await test('T10 (Koda §1a/§6/§9): CodeInventory normal snapshot label, 0029 retention comment, ORDERS_FULL in operational scopes & Scope Catalog', () => {
     const invSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/admin/modules/CodeInventoryModule.tsx'), 'utf8');
-    assert.ok(invSrc.includes('Snapshot (/api/sync)') && invSrc.includes('Bản chụp (Snapshot · /api/sync)'), 'CodeInventory normal state must display Snapshot badge');
+    const adminCoreEn = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'src/locales/packs/admin-core-en.json'), 'utf8'));
+    const adminCoreVi = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'src/locales/packs/admin-core-vi.json'), 'utf8'));
+    assert.ok(
+      invSrc.includes("t('admCommExt.invSnapshotBadge')") &&
+        String(adminCoreEn?.admCommExt?.invSnapshotBadge || '').includes('Snapshot (/api/sync)') &&
+        String(adminCoreVi?.admCommExt?.invSnapshotBadge || '').includes('/api/sync'),
+      'CodeInventory normal state must display Snapshot badge via 6-lang i18n pack'
+    );
 
     const d1Src = fs.readFileSync(path.join(REPO_ROOT, 'functions/services/d1_service.ts'), 'utf8');
     assert.ok(d1Src.includes('Koda §6 retention note'), 'd1_service.ts must document Migration 0029 retention reason');

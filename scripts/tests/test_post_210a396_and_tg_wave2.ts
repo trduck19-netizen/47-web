@@ -927,8 +927,15 @@ async function run() {
     assert.ok(typeof bodyErr.summary.sepayReconciliationError === 'string' && bodyErr.summary.sepayReconciliationError.length > 0);
 
     const dashSrc = readRepo('src/admin/modules/DashboardModule.tsx');
-    assert.ok(dashSrc.includes('sepayReconcileError') && dashSrc.includes('SePay: —'));
-    assert.ok(dashSrc.includes(': sepayVnd !== null\n          ? isEn'), 'Dashboard chip must always display SePay amount including 0 VND when healthy');
+    const adminCoreEn = JSON.parse(readRepo('src/locales/packs/admin-core-en.json'));
+    assert.ok(
+      dashSrc.includes('sepayReconcileError') &&
+        String(adminCoreEn?.admShellExt?.dashWalletTopupsReconcileErr || '').includes('SePay: —')
+    );
+    assert.ok(
+      dashSrc.includes(": sepayVnd !== null\n          ? t('admShellExt.dashWalletTopupsWithSepay'"),
+      'Dashboard chip must always display SePay amount including 0 VND when healthy'
+    );
     assert.ok(dashSrc.includes("const d1WalletSummary = d1WalletState.status === 'ready' ? d1WalletState.summary : null;"));
 
     const newsSrc = readRepo('src/components/NewsView.tsx');

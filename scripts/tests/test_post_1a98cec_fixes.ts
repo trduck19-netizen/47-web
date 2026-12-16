@@ -385,7 +385,7 @@ async function run() {
     }
 
     assert.ok(readRepo('src/components/mall/UniversalMallView.tsx').includes('prefetchCartItemsRisk'));
-    assert.ok(readRepo('functions/_worker.ts').includes("pathname === '/vi/admin'"));
+    assert.ok(readRepo('functions/_worker.ts').includes('isAdminRoutePath(pathname)'));
     assert.ok(readRepo('src/App.tsx').includes("path.startsWith('/vi/admin')"));
     assert.ok(readRepo('src/services/homepageSectionsService.ts').includes("path === '/vi/admin'"));
     assert.ok(readRepo('src/services/marketingService.ts').includes("path === '/vi/admin'"));
